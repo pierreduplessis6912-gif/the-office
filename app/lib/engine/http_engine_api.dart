@@ -1,0 +1,167 @@
+// The REAL way the engine shell reaches the engine: the same EngineApi the shell already runs on, over HTTP, to the routes the backend slice test walks (/engine/receivables, /engine/records/<kind>/<id>, /engine/proposals, /actions/pending,
+// /actions/<id>/confirm), signed in with the same bearer session token the production app uses. NOTHING USES IT YET: the demo entry point (lib/engine_main.dart) runs on recorded answers, and connecting the shell to a real engine business
+// (which needs a signed-in session for a business that is in engine mode) is a separate step that needs Pierre's approval. It holds no credential: the token is handed in, never stored here, never logged, and never put in a URL.
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
+
+import 'engine_api.dart';
+
+class HttpEngineApi implements EngineApi {
+  final String baseUrl;
+  final String sessionToken;
+  final http.Client client;
+  final Duration timeout;
+
+  /// [baseUrl] must be https (or a local address for development); a token is never sent in the clear to anywhere else.
+  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20)})
+      : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
+        client = client ?? http.Client() {
+    final secure = baseUrl.startsWith('https://');
+    final local = baseUrl.startsWith('http://localhost') || baseUrl.startsWith('http://127.0.0.1');
+    if (!secure && !local) throw ArgumentError('The engine address must be https.');
+    if (sessionToken.isEmpty) throw ArgumentError('A session token is needed.');
+  }
+
+  static final RegExp _safeSegment = RegExp(r'^[a-z_]{1,32}$');
+  static const EngineResponse _notFound = EngineResponse(404, <String, Object?>{'error': 'not_found', 'message': 'There is no such record.'});
+
+  Map<String, String> _headers({bool json = false}) => <String, String>{'Authorization': 'Bearer $sessionToken', if (json) 'Content-Type': 'application/json'};
+
+  EngineResponse _wrap(http.Response response) {
+    Object? body;
+    try {
+      body = response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
+    } catch (_) {
+      body = null;
+    }
+    return EngineResponse(response.statusCode, body);
+  }
+
+  Future<EngineResponse> _get(String path) async => _wrap(await client.get(Uri.parse('$baseUrl$path'), headers: _headers()).timeout(timeout));
+
+  Future<EngineResponse> _put(String path, Object body) async => _wrap(await client.put(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
+
+  Future<EngineResponse> _post(String path, Object body) async => _wrap(await client.post(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
+
+  @override
+  Future<EngineResponse> receivables(String party) => _get('/engine/receivables?party=${Uri.encodeQueryComponent(party)}');
+
+  @override
+  Future<EngineResponse> record(String kind, int id) async {
+    if (!_safeSegment.hasMatch(kind) || id < 1) return _notFound;
+    return _get('/engine/records/$kind/$id');
+  }
+
+  @override
+  Future<EngineResponse> proposePayment(Map<String, Object?> payload, String transcript) =>
+      _post('/engine/proposals', <String, Object?>{'capability': 'payment.record', 'payload': payload, 'transcript': transcript, 'source': 'app'});
+
+  @override
+  Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) =>
+      _post('/engine/proposals', <String, Object?>{'capability': capability, 'payload': payload, 'transcript': transcript, 'source': 'app'});
+
+  @override
+  Future<EngineResponse> credits() => _get('/engine/credits');
+
+  @override
+  Future<EngineResponse> createDraft(int partyId) => _post('/engine/drafts', <String, Object?>{'kind': 'invoice', 'direction': 'sell', 'partyId': partyId});
+
+  @override
+  Future<EngineResponse> saveDraft(int draftId, int expectedVersion, int partyId, Map<String, Object?> payload) {
+    if (draftId < 1) return Future<EngineResponse>.value(_notFound);
+    return _put('/engine/drafts/$draftId', <String, Object?>{'expectedVersion': expectedVersion, 'partyId': partyId, 'payload': payload});
+  }
+
+  @override
+  Future<EngineResponse> interpret(String text) => _post('/engine/interpret', <String, Object?>{'text': text});
+
+  @override
+  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
+    // Checked here so nothing useless is sent: the engine checks the same again.
+    if (bytes.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'There is no recording to send.'});
+    if (idempotencyKey.isEmpty || idempotencyKey.length > 100) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'The recording needs a retry key of up to 100 characters.'});
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/audio'))
+      ..headers['Authorization'] = 'Bearer $sessionToken'
+      ..fields['idempotency_key'] = idempotencyKey
+      ..files.add(http.MultipartFile.fromBytes('audio', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
+  }
+
+  static const Set<String> _imageKinds = <String>{'photo', 'document'};
+  static const Set<String> _intents = <String>{'expense', 'supplier_bill'};
+
+  @override
+  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+    // Checked here so nothing useless is sent: the engine checks the same again.
+    if (!_imageKinds.contains(kind)) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'That kind of file cannot be sent.'});
+    if (intent != null && !_intents.contains(intent)) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'That is not something a picture can be recorded as.'});
+    if (bytes.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'There is no file to send.'});
+    if (idempotencyKey.isEmpty || idempotencyKey.length > 100) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'The upload needs a retry key of up to 100 characters.'});
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/$kind'))
+      ..headers['Authorization'] = 'Bearer $sessionToken'
+      ..fields['idempotency_key'] = idempotencyKey
+      ..files.add(http.MultipartFile.fromBytes(kind, bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    if (intent != null) request.fields['intent'] = intent;
+    if (caption != null && caption.trim().isNotEmpty) request.fields['caption'] = caption.trim();
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
+  }
+
+  @override
+  Future<EngineResponse> pending() => _get('/actions/pending');
+
+  @override
+  Future<EngineResponse> expenses() => _get('/engine/expenses');
+
+  @override
+  Future<EngineResponse> stock() => _get('/engine/stock');
+
+  @override
+  Future<EngineResponse> bills() => _get('/engine/supplier-invoices?status=outstanding');
+
+  @override
+  Future<EngineResponse> orders() => _get('/engine/purchase-orders?status=outstanding');
+
+  @override
+  Future<EngineResponse> profitAndLoss(String period) => _get('/engine/ledger/profit-and-loss?period=${Uri.encodeQueryComponent(period)}');
+
+  @override
+  Future<EngineResponse> balanceSheet() => _get('/engine/ledger/balance-sheet');
+
+  @override
+  Future<EngineResponse> reconciliation() => _get('/engine/ledger/reconciliation');
+
+  @override
+  Future<EngineResponse> years() => _get('/engine/ledger/years');
+
+  @override
+  Future<EngineResponse> bankReconciliation() => _get('/engine/ledger/bank-reconciliation');
+
+  @override
+  Future<EngineResponse> bankAccounts() => _get('/engine/ledger/bank-accounts');
+
+  @override
+  Future<EngineResponse> cashFlow(String period) => _get('/engine/ledger/cash-flow?period=${Uri.encodeQueryComponent(period)}');
+
+  @override
+  Future<EngineResponse> invoices() => _get('/engine/invoices');
+
+  @override
+  Future<EngineResponse> quotations() => _get('/engine/quotations');
+
+  @override
+  Future<EngineResponse> attention() => _get('/engine/attention');
+
+  @override
+  Future<EngineResponse> jobs({String? status}) => _get(status == null ? '/engine/jobs' : '/engine/jobs?status=${Uri.encodeQueryComponent(status)}');
+
+  @override
+  Future<EngineResponse> parties({String? role}) => _get(role == null ? '/engine/parties' : '/engine/parties?role=${Uri.encodeQueryComponent(role)}');
+
+  @override
+  Future<EngineResponse> confirm(int actionId) => _post('/actions/$actionId/confirm', <String, Object?>{});
+
+  @override
+  Future<EngineResponse> reject(int actionId) => _post('/actions/$actionId/reject', <String, Object?>{});
+}

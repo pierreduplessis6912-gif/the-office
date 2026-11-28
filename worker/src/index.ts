@@ -24,6 +24,10 @@ import { bulkImportRoute, similarNameTracker } from "./imports";
 import { INVOICE_COLUMNS, matchColumns, parseMoney, readCsv } from "./csv-import";
 import { onboardingRoute } from "./onboarding";
 import { atomically } from "./atomic";
+import { contractForHeldType, executeThroughContract } from "./capability-contract";
+import { actionModeRefusal, engineModeGate, isEngineMode } from "./engine/boundary";
+import { handleEngineRoute } from "./engine/routes";
+import { engineCaptureAudio, engineCaptureImage } from "./engine-capture";
 import { capAfter, capBefore, isCountable } from "./limits";
 import { recordModelUsage } from "./usage";
 import { takeSnapshot } from "./backup";
@@ -476,6 +480,18 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     // opaque blocked-by-CORS failure.
     const gate = await authGate(request, env, url);
     if (gate) return gate;
+
+    // The engine / legacy BOUNDARY (worker/src/engine/boundary.ts, branch engine-phase1): in an engine business every legacy business-write route is refused here, before it runs, and in a legacy
+    // business the engine's own routes are. Everything the engine does not touch (reads, the platform routes, the held-action lifecycle) falls through unchanged.
+    const modeGate = await engineModeGate(request, env, url);
+    if (modeGate) return modeGate;
+    if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
+      const engineMember = await getMemberContext(request, env);
+      if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
+      if (url.pathname === "/engine/capture/audio" && request.method === "POST") return engineCaptureAudio(request, env, { email: engineMember.email, caps: engineMember.caps });   // voice (engine-capture.ts)
+      if ((url.pathname === "/engine/capture/photo" || url.pathname === "/engine/capture/document") && request.method === "POST") return engineCaptureImage(request, env, { email: engineMember.email, caps: engineMember.caps }, url.pathname.endsWith("photo") ? "photo" : "document");
+      return handleEngineRoute(request, env, url, { email: engineMember.email, caps: engineMember.caps });
+    }
 
 
     if (url.pathname === "/" || url.pathname === "/health") {
@@ -1926,7 +1942,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       const membership = await env.OFFICE_DB.prepare("SELECT * FROM memberships WHERE google_email = ?")
         .bind(session.email)
         .first<{ role: string; status: string }>();
-      return Response.json({ signedIn: true, email: session.email, role: membership?.role ?? null });
+      return Response.json({ signedIn: true, email: session.email, role: membership?.role ?? null, mode: (await isEngineMode(env)) ? "engine" : "legacy" });   // which shell the app should show (docs/decisions/app-connection.md, decision 2)
     }
 
     if (url.pathname === "/auth/logout" && request.method === "POST") {
@@ -2241,6 +2257,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       const action = await env.OFFICE_DB.prepare("SELECT id, type, payload, status FROM pending_actions WHERE id = ?")
         .bind(id)
         .first<{ id: number; type: string; payload: string; status: string }>();
+        { const modeRefusal = action ? await actionModeRefusal(env, action.type) : null; if (modeRefusal) return modeRefusal; }
       if (!action || action.status !== "pending") {
         return Response.json({ error: "no pending action with that id" }, { status: 404 });
       }
@@ -2385,6 +2402,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
         )
           .bind(id)
           .first<{ id: number; type: string; payload: string; source_transcript: string; status: string }>();
+        { const modeRefusal = action ? await actionModeRefusal(env, action.type) : null; if (modeRefusal) return modeRefusal; }
 
         if (!action) return Response.json({ error: "no such pending action" }, { status: 404 });
         if (action.status !== "pending") {
@@ -3181,6 +3199,17 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
           });
         }
 
+        // A held type with a declared CAPABILITY CONTRACT (worker/src/capability-contract.ts, the proof on branch claim/proof-1): the contract's OWN permission, this business's
+        // availability and the payload are checked here whatever the old confirm-permission map let through, and the execution and the confirmation are one atomic unit.
+        // Every legacy type above is untouched. A refusal puts the claim back, exactly as the unknown-type case below does.
+        const contract = contractForHeldType(action.type);
+        if (contract) {
+          const member = await getMemberContext(request, env);
+          const decided = await executeThroughContract(env, contract, { id, payload: action.payload }, { email: member?.email ?? null, caps: member?.caps ?? [] });
+          if (decided.status !== 200) await env.OFFICE_DB.prepare("UPDATE pending_actions SET status = 'pending' WHERE id = ?").bind(id).run();
+          return Response.json(decided.body, { status: decided.status });
+        }
+
         // Real, new, per direct instruction: this action was genuinely
         // claimed above (now 'processing'), but no real type matched,
         // so nothing actually happened — reverted back to 'pending'
@@ -3231,6 +3260,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
         )
           .bind(id)
           .first<{ id: number; type: string; payload: string; status: string }>();
+        { const modeRefusal = action ? await actionModeRefusal(env, action.type) : null; if (modeRefusal) return modeRefusal; }
 
         if (!action) return Response.json({ error: "no such pending action" }, { status: 404 });
         if (action.status !== "pending") {

@@ -1,0 +1,158 @@
+{
+  "status": 200,
+  "body": {
+    "status": "ok",
+    "result": {
+      "ref": {
+        "kind": "party",
+        "id": 1
+      },
+      "version": 11,
+      "title": "Mokoena",
+      "fields": [
+        {
+          "key": "name",
+          "label": "Name",
+          "value": "Mokoena"
+        },
+        {
+          "key": "kind",
+          "label": "Kind",
+          "value": "person"
+        },
+        {
+          "key": "roles",
+          "label": "Roles",
+          "value": "customer"
+        },
+        {
+          "key": "email",
+          "label": "Email",
+          "value": null
+        },
+        {
+          "key": "phone",
+          "label": "Phone",
+          "value": null
+        },
+        {
+          "key": "address",
+          "label": "Address",
+          "value": null
+        },
+        {
+          "key": "vatNumber",
+          "label": "VAT number",
+          "value": null
+        },
+        {
+          "key": "outstandingMinor",
+          "label": "Outstanding",
+          "value": 85000,
+          "derivedBy": "ledger.outstandingForParty"
+        },
+        {
+          "key": "unappliedCreditMinor",
+          "label": "Credit owed back",
+          "value": 0,
+          "derivedBy": "ledger.unappliedCreditForParty"
+        }
+      ],
+      "collections": {
+        "documents": [
+          {
+            "id": 1,
+            "number": 1,
+            "kind": "invoice",
+            "issuedOn": "2026-10-01",
+            "grossMinor": 115000,
+            "allocatedMinor": 30000,
+            "outstandingMinor": 85000
+          }
+        ],
+        "payments": [
+          {
+            "id": 2,
+            "direction": "in",
+            "amountMinor": 30000,
+            "occurredOn": "2026-10-20",
+            "unallocatedMinor": 0,
+            "effective": true
+          }
+        ]
+      },
+      "relations": [
+        {
+          "role": "invoice",
+          "ref": {
+            "kind": "document",
+            "id": 1
+          },
+          "label": "invoice 1"
+        },
+        {
+          "role": "payment",
+          "ref": {
+            "kind": "movement",
+            "id": 2
+          },
+          "label": "Payment 2"
+        }
+      ],
+      "actions": [
+        {
+          "capability": "party.edit",
+          "label": "Change this customer",
+          "valid": true,
+          "reason": null
+        },
+        {
+          "capability": "payment.record",
+          "label": "Record a payment",
+          "valid": true,
+          "reason": null
+        }
+      ],
+      "history": [
+        {
+          "eventId": 1,
+          "type": "party.created",
+          "at": "2026-01-01T00:00:00.000Z",
+          "actor": "engine-rehearsal@example.com",
+          "reason": null,
+          "captureId": null,
+          "proposalId": null,
+          "approvedBy": null,
+          "contract": "rehearsal",
+          "contractVersion": 1,
+          "interpretationId": null,
+          "interpreter": null
+        },
+        {
+          "eventId": 8,
+          "type": "payment.recorded",
+          "at": "2026-01-01T00:00:00.000Z",
+          "actor": "engine-rehearsal@example.com",
+          "reason": null,
+          "captureId": null,
+          "proposalId": null,
+          "approvedBy": null,
+          "contract": "rehearsal",
+          "contractVersion": 1,
+          "interpretationId": null,
+          "interpreter": null
+        }
+      ],
+      "exports": [
+        {
+          "kind": "pdf",
+          "available": false
+        },
+        {
+          "kind": "share",
+          "available": false
+        }
+      ]
+    }
+  }
+}

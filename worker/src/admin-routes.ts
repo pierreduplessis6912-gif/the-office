@@ -7,9 +7,10 @@
 export type AdminTier = "read" | "schema" | "write" | "privileged";
 
 export const ADMIN_ROUTE_TIERS: Readonly<Record<string, AdminTier>> = {
-  // ---- read (63): Looks at data and changes nothing, spends nothing.
+  // ---- read (64): Looks at data and changes nothing, spends nothing.
   "GET /debug/directory/plans": "read",
   "GET /admin/health": "read",
+  "GET /admin/engine/status": "read",
   "GET /admin/backup/status": "read",
   "GET /admin/backup/list": "read",
   "GET /debug/directory": "read",
@@ -112,11 +113,15 @@ export const ADMIN_ROUTE_TIERS: Readonly<Record<string, AdminTier>> = {
   "POST /debug/init-tasks-table": "schema",
   "POST /debug/init-variance-dispositions": "schema",
   "POST /debug/init-vat-exempt-column": "schema",
-  // ---- write (26): Changes data, or spends model budget (every route that calls the model or re-runs a recorded note is here, even a GET).
+  // ---- write (27): Changes data, or spends model budget (every route that calls the model or re-runs a recorded note is here, even a GET).
   "GET /debug/trial-tx": "write",
   "POST /admin/schema/retry": "write",
   "POST /admin/backup/run": "write",
+  "POST /admin/engine/provision-sample": "privileged",
+  "POST /admin/engine/ramp": "privileged",
+  "POST /admin/engine/ramp-clear": "privileged",
   "GET /debug/trial-ai": "write",
+  "POST /debug/extract-probe": "write",
   "GET /debug/trial-do": "write",
   "POST /debug/complete-task/:id": "write",
   "GET /debug/backward-reference-test": "write",
@@ -139,7 +144,7 @@ export const ADMIN_ROUTE_TIERS: Readonly<Record<string, AdminTier>> = {
   "POST /debug/resolve-entity-test": "write",
   "POST /debug/retry-quotation": "write",
   "POST /debug/split-topics": "write",
-  // ---- privileged (33): Can change who has access, change the banking details on invoices, delete or merge records, or read everything at once. Needs a SECOND secret (ADMIN_CONFIRM_KEY) on top of the admin key, and is switched off while that secret is not set.
+  // ---- privileged (34): Can change who has access, change the banking details on invoices, delete or merge records, or read everything at once. Needs a SECOND secret (ADMIN_CONFIRM_KEY) on top of the admin key, and is switched off while that secret is not set.
   "POST /debug/directory/plans/set": "privileged",
   "POST /debug/directory/set-plan": "privileged",
   "POST /debug/directory/billing-order": "privileged",

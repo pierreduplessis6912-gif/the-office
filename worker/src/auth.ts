@@ -494,6 +494,70 @@ export const ENFORCE_CAPABILITIES = true;
 // character_fact (staff and supplier details), imported_invoice, and
 // schema_candidate — and any type added in future, until classified.
 export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
+  // The ENGINE's held actions (branch engine-phase1): this says only who may TRY to confirm one. Each contract checks its own engine permission again at the door and at confirm (capability-contract.ts).
+  "engine.payment.record": ["can_manage_invoices"],
+  "engine.payment.correct": ["can_manage_invoices"],
+  "engine.invoice.issue": ["can_manage_invoices"],
+  "engine.party.create": ["can_manage_invoices"],
+  "engine.party.edit": ["can_manage_invoices"],
+  "engine.credit_note.issue": ["can_manage_invoices"],
+  "engine.credit.apply": ["can_manage_invoices"],
+  "engine.refund.record": ["can_manage_invoices"],
+  "engine.credit_note.void": ["can_manage_invoices"],
+  "engine.debit_note.issue": ["can_manage_invoices"],
+  "engine.allocation.remove": ["can_manage_invoices"],
+  "engine.refund.void": ["can_manage_invoices"],
+  "engine.payment.allocate": ["can_manage_invoices"],
+  "engine.payment.refund": ["can_manage_invoices"],
+  "engine.expense.record": ["can_manage_invoices"],
+  "engine.expense.void": ["can_manage_invoices"],
+  "engine.item.create": ["can_manage_invoices"],
+  "engine.item.revise": ["can_manage_invoices"],
+  "engine.location.create": ["can_manage_invoices"],
+  // the person on site may PROPOSE a stock movement (the legacy materials capability), but a money role approves it
+  "engine.stock.receive": ["can_manage_invoices"],
+  "engine.stock.issue": ["can_manage_invoices"],
+  "engine.stock.transfer": ["can_manage_invoices"],
+  "engine.stock.adjust": ["can_manage_invoices"],
+  "engine.stock.reverse": ["can_manage_invoices"],
+  "engine.stock.reserve": ["can_manage_invoices"],
+  "engine.stock.release": ["can_manage_invoices"],
+  "engine.stock.count": ["can_manage_invoices"],
+  "engine.stock.receive_delivery": ["can_manage_invoices"],
+  "engine.item.price": ["can_manage_invoices"],
+  "engine.stock.return": ["can_manage_invoices"],
+  "engine.stock.write_down": ["can_manage_invoices"],
+  "engine.supplier_invoice.record": ["can_manage_invoices"],
+  "engine.supplier_invoice.void": ["can_manage_invoices"],
+  "engine.supplier_payment.record": ["can_manage_invoices"],
+  "engine.purchase_order.create": ["can_manage_invoices"],
+  "engine.purchase_order.cancel": ["can_manage_invoices"],
+  // field staff may PROPOSE a receipt (the legacy materials capability), but approving one needs a money role: the person on site says what arrived, a manager approves it
+  "engine.goods.receive": ["can_manage_invoices"],
+  "engine.business.profile.set": ["can_manage_settings"],
+  "engine.tax_lock.set": ["can_manage_settings"],
+  "engine.books_lock.set": ["can_manage_settings"],
+  "engine.bank_statement.import": ["can_manage_settings"],
+  "engine.year_end.set": ["can_manage_settings"],
+  "engine.bank_account.add": ["can_manage_settings"],
+  "engine.bank.transfer": ["can_manage_settings"],
+  "engine.year.close": ["can_manage_settings"],
+  "engine.year.reopen": ["can_manage_settings"],
+  "engine.bank_match.confirm": ["can_manage_settings"],
+  "engine.bank_match.undo": ["can_manage_settings"],
+  "engine.journal.post": ["can_manage_settings"],
+  "engine.journal.reverse": ["can_manage_settings"],
+  "engine.job.create": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.schedule": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.assign": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.cancel": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.link": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.complete": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.snag_raise": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.snag_close": ["can_manage_invoices", "can_make_quotes"],
+  "engine.quotation.create": ["can_manage_invoices", "can_make_quotes"],
+  "engine.quotation.revise": ["can_manage_invoices", "can_make_quotes"],
+  "engine.quotation.accept": ["can_manage_invoices", "can_make_quotes"],
   invoice: ["can_manage_invoices"],
   quotation: ["can_make_quotes"],
   convert_quote: ["can_manage_invoices"],
@@ -749,6 +813,14 @@ export function intentCreationRefusalInfo(intent: string | null | undefined, cap
 // they only ever create a held action; the confirmation is what is
 // checked, by type, below.
 const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
+  // The engine's record view and its proposals (worker/src/engine): any member may ASK. What a record shows is decided per kind (a record the member may not see answers as one that does not exist) and a proposal is
+  // checked against the engine permission of its capability at the door; the mode gate refuses both in a business that does not use the engine.
+  { method: "GET", path: /^\/engine\/records\/[a-z]+\/\d+$/ },
+  { method: "POST", path: /^\/engine\/proposals$/ },
+  // A model as one more interpreter (engine/interpret.ts): any member may ASK; the model is shown only what this member may already do, and what it chooses goes through the same door, so every permission is checked there.
+  { method: "POST", path: /^\/engine\/interpret$/ },
+  { method: "POST", path: /^\/engine\/capture\/audio$/ },
+  { method: "POST", path: /^\/engine\/capture\/(photo|document)$/ },   // a voice note: stored, heard, then read through the same door as typed text (engine-capture.ts)
   { method: "POST", path: /^\/messages\/text$/ },
   // The history of what the person said and what The Office did (history.ts): open to every member exactly like the message routes, because a member only ever receives their OWN turns; the owner's "everyone" view is checked inside the handler (can_manage_settings).
   { method: "GET", path: /^\/history$/ },
@@ -763,6 +835,38 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
 ];
 
 export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] }> = [
+  // What a customer owes, from the engine's ledger (worker/src/engine): the same knowledge the debtors report needs.
+  // Draft invoices: the same capability that issues an invoice (drafts.edit sits with can_manage_invoices in the engine's own permissions, checked again in the route).
+  { method: "POST", path: /^\/engine\/drafts$/, anyOf: ["can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/drafts\/\d+$/, anyOf: ["can_manage_invoices"] },
+  { method: "PUT", path: /^\/engine\/drafts\/\d+$/, anyOf: ["can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/receivables$/, anyOf: ["can_know_debtors"] },
+  // Finding customers and suppliers (the engine's parties.find): the same people who may read receivables; the contract checks its own engine permission (party.read) again.
+  { method: "GET", path: /^\/engine\/parties$/, anyOf: ["can_know_debtors"] },
+  { method: "GET", path: /^\/engine\/business$/, anyOf: ["can_manage_settings"] },
+  { method: "GET", path: /^\/engine\/credits$/, anyOf: ["can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/vat$/, anyOf: ["can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/expenses$/, anyOf: ["can_know_expense_totals", "can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/purchase-orders$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/items$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/stock$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/stock\/ledger$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/stock\/reservations$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/stock\/reorder$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/stock\/writedowns$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },
+  { method: "GET", path: /^\/engine\/stock\/valuation$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },
+  { method: "GET", path: /^\/engine\/stock\/rollforward$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },
+  // The books (G4, read-only): the owner (settings) and whoever may know profit; the same pair the engine's own ledger.read permission is mapped from (permissions.ts).
+  { method: "GET", path: /^\/engine\/ledger\/(trial-balance|account|profit-and-loss|balance-sheet|suspense|reconciliation|bank-suggestions|bank-reconciliation|bank-accounts|cash-flow|cash-flow-indirect|years)$/, anyOf: ["can_know_profit", "can_manage_settings"] },
+  { method: "GET", path: /^\/engine\/prices$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },
+  { method: "GET", path: /^\/engine\/stock\/fulfilment$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/margin$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },
+  { method: "GET", path: /^\/engine\/goods-unbilled$/, anyOf: ["can_manage_invoices", "can_know_supplier_balances"] },
+  { method: "GET", path: /^\/engine\/supplier-invoices$/, anyOf: ["can_manage_invoices", "can_know_supplier_balances"] },
+  { method: "GET", path: /^\/engine\/invoices$/, anyOf: ["can_know_debtors"] },
+  // What needs attention (needs-attention.md): any member who may read at least one kind of thing on the list may ask; the read itself shows each person only the sections their own permissions allow, so this door only keeps out members who could see none of it.
+  { method: "GET", path: /^\/engine\/attention$/, anyOf: ["can_know_debtors", "can_manage_invoices", "can_know_supplier_balances", "can_know_jobs", "can_make_quotes", "can_know_materials"] },
+  { method: "GET", path: /^\/engine\/quotations$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },
   // Money — accountant and owner.
   { method: "GET", path: /^\/customers\/\d+\/profitability$/, anyOf: ["can_know_profit"] },
   { method: "PATCH", path: /^\/(invoices|customers)\/\d+$/, anyOf: ["can_manage_invoices"] },

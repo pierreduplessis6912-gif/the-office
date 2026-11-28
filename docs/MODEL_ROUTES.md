@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2026-11-28. **Owns:** `worker/src/model-routes.ts`, `tools/model-routes-hotfix.test.js`.
+> **Status:** real. **Verified:** 2026-11-28. **Owns:** `worker/src/model-routes.ts`, `tools/model-routes.test.js`, `tools/model-routes-hotfix.test.js`.
 
 # Model routes: every place The Office calls a model
 
@@ -54,5 +54,5 @@ Nothing: every chat call is on the router (the ledger is empty and a new file ca
 - Flipped with `route-set {"*":"deepseek"}` (run 46037824906): 23 of 23 read by `cloudflare:deepseek-v4.1-flash-1017`, passed 10/10 and 13/13. The switch works end to end. Cleared with `route-clear`.
 - Still to prove: the `ai.ts` routes, area by area, with the existing staging model runs (stock, procurement, jobs, the stack run and the general run).
 
-## This branch (model-router-hotfix)
-Cut from `main` to replace the retired Cloudflare Kimi in every chat call, and nothing else. It needs no secret: with no `MOONSHOT_API_KEY` every call is answered by DeepSeek on Cloudflare and nothing leaves Cloudflare. The staging proofs (the extraction probe, the attention run, the model switch workflow) live on `engine-phase1`; this branch carries a smaller test, `tools/model-routes-hotfix.test.js`.
+## Proving the `ai.ts` routes on staging
+`POST /debug/extract-probe` (admin key, writes nothing; `worker/src/extract-probe.ts`) calls one allowed `ai.ts` function and reports which model answered. Staging mode `extract-model-run` asks 14 cases through it; the pass rule is `docs/decisions/extract-model-run.md`, written before the run. Record: `ops/staging-extract-model-run-last.json`. Not yet run (waiting for Pierre's word).

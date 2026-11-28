@@ -66,6 +66,67 @@ async function businessObjectTests({ check, srcDir }) {
   const woken = new Business(A.state, workerEnv);
   check((await woken.fetch(named('beta-co'))).status === 403 && (await woken.fetch(named('alpha-co'))).status === 200, 'a fresh wake over the same storage still remembers which business it is');
 
+  // ---- an object's OWN identity: the runtime tells it the name it was addressed by, and a claim that does not match is refused BEFORE anything is bound -------------------------------------------------
+  // The finding (Task 3 misroute test): an UNUSED object bound itself to whichever business named it first, before any authentication, so a router fault could permanently give it to the wrong business and lock the real one out.
+  // The router always addresses an object as objectNameFor(business) = "business-<id>", so an object that knows its own name can refuse any other claim, bound or not.
+  const boundTo = (db) => db.prepare("SELECT value FROM object_meta WHERE key = 'business_id'").get()?.value ?? null;
+  const dbG = new DatabaseSync(':memory:'); const G = makeState(dbG); G.state.id = { name: 'business-gamma-co' };
+  const objG = new Business(G.state, workerEnv);
+  const seenBefore = seen.length;
+  const mis = await objG.fetch(named('alpha-co'));
+  check(mis.status === 403 && (await mis.json()).error === 'this object belongs to another business' && seen.length === seenBefore, 'IDENTITY: an UNUSED object whose runtime name is business-gamma-co refuses a claim for alpha-co with a 403, and the request never reaches the pipeline');
+  check(boundTo(dbG) === null, 'IDENTITY: and the refused claim bound NOTHING: the object is still unowned (before the fix it became alpha-co\'s and locked out its real owner)');
+  const own = await objG.fetch(named('gamma-co'));
+  check(own.status === 200 && boundTo(dbG) === 'gamma-co' && seen[seen.length - 1].env.OBJECT_NAME === 'business-gamma-co', 'IDENTITY: its own business is then served and bound, and the pipeline is told the object\'s name (OBJECT_NAME, shown in the health report)');
+  const wokenG = new Business(G.state, workerEnv);
+  check((await wokenG.fetch(named('alpha-co'))).status === 403 && (await wokenG.fetch(named('gamma-co'))).status === 200, 'IDENTITY: a fresh wake over the same storage behaves the same');
+  const dbH = new DatabaseSync(':memory:'); const H = makeState(dbH);   // a runtime that exposes no name, and every stand-in that gives none
+  const objH = new Business(H.state, workerEnv);
+  check((await objH.fetch(named('alpha-co'))).status === 200 && boundTo(dbH) === 'alpha-co' && (await objH.fetch(named('beta-co'))).status === 403 && seen[seen.length - 1].env.OBJECT_NAME === undefined, 'KNOWN LIMITATION (fail-open, deliberate): where the runtime exposes NO object name the object cannot know its identity and keeps the first-claim binding; whether the production runtime exposes it is decided by reading /admin/health (object.identityVisible) on a real object, NOT by this test');
+  const dbI = new DatabaseSync(':memory:'); const I = makeState(dbI); I.state.id = { name: 42 };
+  check((await new Business(I.state, workerEnv).fetch(named('alpha-co'))).status === 200 && boundTo(dbI) === 'alpha-co', 'KNOWN LIMITATION: a name that is not a string is treated as not exposed (fail-open), never as a mismatch, so an unexpected runtime shape cannot lock a business out');
+
+  // ---- the STATES the stored identity can be in (Task: pin the exact refusal behaviour; the review of 2026-11-03) ---------------------------------------------------------------------------------------------------------
+  // Each is what the code does TODAY. Where today's behaviour is fail-closed it is pinned as an invariant; where it is not what the ownership principle wants (only authenticated provisioning should create ownership), it is labelled OBSERVATION: recorded, not endorsed.
+  const sjobs = (ranBy, backups) => ({ consolidate: async (e) => { ranBy.push(e.BUSINESS_ID); }, backup: async (e) => { backups.push(e.BUSINESS_ID); } });
+  const woke = async (name, jobsRan, backupsRan, db = new DatabaseSync(':memory:'), st = null) => {
+    const state = st || makeState(db); if (name && !st) state.state.id = { name };
+    const Cls = bo.makeBusinessObject(serve, sjobs(jobsRan, backupsRan)); const obj = new Cls(state.state, { ...workerEnv, BACKUPS: {} }); await obj.ready;
+    return { db, state, Cls, obj, again: async () => { const o = new Cls(state.state, { ...workerEnv, BACKUPS: {} }); await o.ready; return o; } };
+  };
+  const bindingOf = (db) => db.prepare("SELECT value FROM object_meta WHERE key = 'business_id'").get()?.value ?? null;
+  const unseen = () => seen.length;
+
+  // MISSING: the row is gone from an object that holds a business
+  { const ran = [], bk = []; const x = await woke(null, ran, bk); await x.obj.fetch(named('alpha-co')); x.db.exec("DELETE FROM object_meta WHERE key = 'business_id'");
+    const o2 = await x.again(), r = await o2.fetch(named('beta-co'));
+    check(r.status === 200 && bindingOf(x.db) === 'beta-co', 'OBSERVATION (recorded, NOT endorsed: only authenticated provisioning should create ownership): with no runtime name, an object whose binding row is gone is re-bound by the NEXT valid claim, whichever business that is (here alpha-co\'s object became beta-co\'s)'); }
+  { const ran = [], bk = []; const x = await woke('business-alpha-co', ran, bk); await x.obj.fetch(named('alpha-co')); x.db.exec("DELETE FROM object_meta WHERE key = 'business_id'");
+    const o2 = await x.again(), wrong = await o2.fetch(named('beta-co')), right = await o2.fetch(named('alpha-co'));
+    check(wrong.status === 403 && right.status === 200 && bindingOf(x.db) === 'alpha-co', 'MISSING binding WITH a runtime name: a claim for another business is refused, and the object can only be re-bound to the business its own name says: the name constrains re-binding'); }
+
+  // MALFORMED: a stored value that is not a business id (never validated on the way in, so it fails CLOSED: nobody is served and nothing is rewritten)
+  for (const bad of ['', 'NOT A BUSINESS', 'Alpha-Co', ' alpha-co', 'a']) {
+    const ran = [], bk = []; const x = await woke(null, ran, bk); await x.obj.ready;
+    x.db.prepare("INSERT INTO object_meta (key, value) VALUES ('business_id', ?)").run(bad);
+    const o2 = await x.again(), before = unseen(), r1 = await o2.fetch(named('alpha-co')), r2 = await o2.fetch(named('beta-co'));
+    check(r1.status === 403 && r2.status === 403 && unseen() === before && bindingOf(x.db) === bad, `MALFORMED stored binding ${JSON.stringify(bad)}: EVERY valid claim is refused 403, nothing reaches the pipeline, and the row is left exactly as it was (fail-closed, not repaired)`);
+    await o2.alarm();
+    const skipped = x.db.prepare("SELECT value FROM object_meta WHERE key = 'backup_skipped'").get()?.value || '';
+    check(ran.length === 0 && bk.length === 0 && /does not know its business/.test(skipped) && x.state.alarmSets() >= 1, `MALFORMED stored binding ${JSON.stringify(bad)}: the alarm runs NO job and NO backup, records WHY (the object does not know its business's name), and still arms the next alarm`);
+  }
+
+  // MISMATCHED: a stored binding that disagrees with the runtime name
+  { const ran = [], bk = []; const x = await woke(null, ran, bk); await x.obj.fetch(named('alpha-co'));   // bound to alpha-co with no name known
+    const named2 = makeState(x.db); named2.state.id = { name: 'business-beta-co' };               // the same storage, now woken under a name that does not match the binding
+    const o2 = await woke('business-beta-co', ran, bk, x.db, named2).then((y) => y.obj);
+    const a = await o2.fetch(named('alpha-co')), b = await o2.fetch(named('beta-co'));
+    check(a.status === 403 && b.status === 403 && bindingOf(x.db) === 'alpha-co', 'MISMATCHED (bound to alpha-co, runtime name business-beta-co): a claim for alpha-co is refused by the NAME check, a claim for beta-co by the BINDING check, and the binding is untouched: the object serves nobody');
+    const blind = await woke(null, ran, bk, x.db, makeState(x.db)); const c = await blind.obj.fetch(named('alpha-co'));
+    check(c.status === 200 && bindingOf(x.db) === 'alpha-co', 'MISMATCHED, but the runtime exposes no name: the stored binding is the only authority and the object serves alpha-co (the name witness is absent, so there is nothing to disagree with)');
+    ran.length = 0; await o2.alarm();
+    check(ran.length === 1 && ran[0] === 'alpha-co', 'OBSERVATION (recorded, NOT endorsed): the hourly alarm checks only the STORED binding, never the runtime name, so an object whose name disagrees with its binding still runs its job for the stored business'); }
+
   // ---- a second wake ---------------------------------------------------------------------------------------------------------------------------
   const again = await bo.ensureObjectSchema(objA.db, workerEnv);
   check(again.appliedBaseline === false && again.indexes.created.length === 0 && dbA.prepare('SELECT COUNT(*) AS n FROM customers').get().n === 1, 'a second wake does not redo the baseline, creates no index twice, and keeps the data');

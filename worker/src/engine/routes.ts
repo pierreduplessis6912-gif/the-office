@@ -1,0 +1,214 @@
+// The engine's own HTTP routes (/engine/*), a thin skin over the operation boundary: the route parses the request and calls the SAME function a test or an outside assistant would, then maps the answer to a status.
+// Authentication and the role gate have already run (auth.ts), the mode gate has already refused a legacy business (boundary.ts), and the member's permissions are the engine's, not the route's.
+import type { Env } from "../types";
+import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
+import { interpretSentence } from "./interpret";
+import { periodRange } from "./periods";
+import { createDraft, readDraft, saveDraft } from "./drafts";
+import { EngineError } from "./errors";
+import { permissionsFor } from "./permissions";
+
+export function statusFor(code: string): number {
+  if (code === "not_permitted") return 403;
+  if (code === "not_found" || code === "unknown_capability") return 404;
+  if (code === "invalid_payload" || code === "invalid_input" || code === "invalid_amount" || code === "amount_out_of_range") return 422;
+  return 409;
+}
+const answer = (o: { status: string; result?: unknown; candidates?: unknown; code?: string; message?: string }): Response => {
+  if (o.status === "ok") return Response.json({ status: "ok", result: o.result });
+  if (o.status === "ambiguous") return Response.json({ status: "ambiguous", candidates: o.candidates });
+  return Response.json({ error: o.code, message: o.message }, { status: statusFor(o.code ?? "") });
+};
+
+export async function handleEngineRoute(request: Request, env: Env, url: URL, member: Member): Promise<Response> {
+  try {
+    return await route(request, env, url, member);
+  } catch (e) {
+    // Found 2026-11-09: every member engine read on the real staging-two object answered the front door's generic 500, which says nothing about what failed (by design). On a REHEARSAL deployment (ENGINE_REHEARSAL=1: staging has it, production does not)
+    // an unexpected exception inside an engine route says what it was (its name and message, never a stack, and never anything about another business), so a staging run can show why. Anywhere else it reaches the front door's generic answer, as before.
+    if (env.ENGINE_REHEARSAL !== "1") throw e;
+    const failure = e instanceof Error ? e : new Error(String(e));
+    return Response.json({ error: "engine_route_failed", message: "An engine route failed on this rehearsal deployment.", detail: `${failure.name}: ${failure.message}`.slice(0, 300) }, { status: 500 });
+  }
+}
+
+async function route(request: Request, env: Env, url: URL, member: Member): Promise<Response> {
+  const path = url.pathname;
+  if (request.method === "GET" && path === "/engine/receivables") {
+    const party = url.searchParams.get("party") ?? "";
+    return answer(await invokeRead(env, member, "receivables.query", /^\d+$/.test(party) ? { partyId: Number(party) } : party ? { partyName: party } : {}));
+  }
+  if (request.method === "GET" && path === "/engine/parties") {
+    const name = url.searchParams.get("name"), role = url.searchParams.get("role");
+    return answer(await invokeRead(env, member, "parties.find", { ...(name !== null ? { name } : {}), ...(role !== null ? { role } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/quotations") {
+    const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
+    return answer(await invokeRead(env, member, "quotations.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/attention") return answer(await invokeRead(env, member, "attention.find", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
+  if (request.method === "GET" && path === "/engine/jobs") {
+    const num = (k: string): number | string | undefined => { const v = url.searchParams.get(k); return v === null ? undefined : /^\d+$/.test(v) ? Number(v) : v; };
+    const txt = (k: string): string | undefined => url.searchParams.get(k) ?? undefined;
+    return answer(await invokeRead(env, member, "jobs.find", Object.fromEntries(Object.entries({ partyId: num("partyId"), assigneeId: num("assigneeId"), status: txt("status"), from: txt("from"), to: txt("to"), asOf: txt("asOf") }).filter(([, v]) => v !== undefined))));
+  }
+  if (request.method === "GET" && path === "/engine/invoices") {
+    const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
+    return answer(await invokeRead(env, member, "invoices.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/business") return answer(await invokeRead(env, member, "business.get", {}));
+  if (request.method === "GET" && path === "/engine/credits") {
+    const pid = url.searchParams.get("partyId");
+    return answer(await invokeRead(env, member, "credits.find", pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}));
+  }
+  if (request.method === "GET" && path === "/engine/vat") {
+    const from = url.searchParams.get("from"), to = url.searchParams.get("to");
+    return answer(await invokeRead(env, member, "vat.summary", { ...(from !== null ? { from } : {}), ...(to !== null ? { to } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/expenses") {
+    const q = (k: string) => url.searchParams.get(k);
+    const sid = q("supplierId");
+    return answer(await invokeRead(env, member, "expenses.find", { ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}), ...(q("category") !== null ? { category: q("category") } : {}), ...(sid !== null ? { supplierId: /^\d+$/.test(sid) ? Number(sid) : sid } : {}), ...(q("status") !== null ? { status: q("status") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/purchase-orders") {
+    const q = (k: string) => url.searchParams.get(k);
+    const sid = q("supplierId");
+    return answer(await invokeRead(env, member, "purchase_orders.find", { ...(sid !== null ? { supplierId: /^\d+$/.test(sid) ? Number(sid) : sid } : {}), ...(q("status") !== null ? { status: q("status") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/supplier-invoices") {
+    const q = (k: string) => url.searchParams.get(k);
+    const sid = q("supplierId");
+    return answer(await invokeRead(env, member, "supplier_invoices.find", { ...(sid !== null ? { supplierId: /^\d+$/.test(sid) ? Number(sid) : sid } : {}), ...(q("status") !== null ? { status: q("status") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/items") {
+    const q = (k: string) => url.searchParams.get(k);
+    const flag = (k: string) => (q(k) === "true" ? true : q(k) === "false" ? false : q(k) === null ? undefined : q(k));
+    return answer(await invokeRead(env, member, "items.find", { ...(q("name") !== null ? { name: q("name") } : {}), ...(q("sku") !== null ? { sku: q("sku") } : {}), ...(flag("active") !== undefined ? { active: flag("active") } : {}), ...(flag("belowReorder") !== undefined ? { belowReorder: flag("belowReorder") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/stock") {
+    const q = (k: string) => url.searchParams.get(k);
+    const num = (k: string) => { const v = q(k); return v === null ? undefined : /^\d+$/.test(v) ? Number(v) : v; };
+    return answer(await invokeRead(env, member, "stock.on_hand", { ...(num("itemId") !== undefined ? { itemId: num("itemId") } : {}), ...(num("locationId") !== undefined ? { locationId: num("locationId") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/stock/reservations") {
+    const q = (k: string) => url.searchParams.get(k);
+    const iid = q("itemId");
+    return answer(await invokeRead(env, member, "stock.reservations", { ...(iid !== null ? { itemId: /^\d+$/.test(iid) ? Number(iid) : iid } : {}), ...(q("status") !== null ? { status: q("status") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/stock/writedowns") {
+    const q = (k: string) => url.searchParams.get(k);
+    const iid = q("itemId");
+    return answer(await invokeRead(env, member, "stock.writedowns", { ...(iid !== null ? { itemId: /^\d+$/.test(iid) ? Number(iid) : iid } : {}), ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/stock/valuation") {
+    const q = (k: string) => url.searchParams.get(k);
+    const iid = q("itemId");
+    return answer(await invokeRead(env, member, "stock.valuation", { ...(q("asOf") !== null ? { asOf: q("asOf") } : {}), ...(iid !== null ? { itemId: /^\d+$/.test(iid) ? Number(iid) : iid } : {}) }));
+  }
+  // The books (G4, read-only): each path is one read capability, its query parameters passed through as given (the capability checks them).
+  const LEDGER_READS: Record<string, { id: string; params: string[] }> = {
+    "/engine/ledger/trial-balance": { id: "ledger.trial_balance", params: ["asOf"] }, "/engine/ledger/account": { id: "ledger.account", params: ["code", "from", "to"] },
+    "/engine/ledger/profit-and-loss": { id: "ledger.profit_and_loss", params: ["from", "to"] }, "/engine/ledger/balance-sheet": { id: "ledger.balance_sheet", params: ["asOf"] },
+    "/engine/ledger/suspense": { id: "ledger.suspense", params: [] }, "/engine/ledger/reconciliation": { id: "ledger.reconciliation", params: [] }, "/engine/ledger/bank-suggestions": { id: "ledger.bank_suggestions", params: ["bankAccountId"] }, "/engine/ledger/years": { id: "ledger.years", params: ["asOf"] },
+    "/engine/ledger/bank-accounts": { id: "ledger.bank_accounts", params: [] },
+    "/engine/ledger/bank-reconciliation": { id: "ledger.bank_reconciliation", params: ["asOf", "bankAccountId"] }, "/engine/ledger/cash-flow": { id: "ledger.cash_flow", params: ["from", "to"] }, "/engine/ledger/cash-flow-indirect": { id: "ledger.cash_flow_indirect", params: ["from", "to"] },
+  };
+  if (request.method === "GET" && LEDGER_READS[path]) {
+    const spec = LEDGER_READS[path];
+    const params: Record<string, unknown> = Object.fromEntries(spec.params.filter((k) => url.searchParams.get(k) !== null).map((k) => [k, url.searchParams.get(k)]));
+    if (typeof params.bankAccountId === "string" && /^\d+$/.test(params.bankAccountId)) params.bankAccountId = Number(params.bankAccountId);
+    const today = new Date().toISOString().slice(0, 10);
+    // The app never works out a date: it may ask for "this_month" or "last_month" (profit and loss) or leave the balance sheet's date out (today), and the ENGINE says which dates those are.
+    const period = url.searchParams.get("period");
+    if ((spec.id === "ledger.profit_and_loss" || spec.id === "ledger.cash_flow" || spec.id === "ledger.cash_flow_indirect") && period !== null) { const range = await periodRange(env, period, today); if (!range) return Response.json({ error: "invalid_payload", message: "period must be this_month, last_month, this_financial_year or last_financial_year" }, { status: 422 }); Object.assign(params, range); }
+    if ((spec.id === "ledger.balance_sheet" || spec.id === "ledger.years") && params.asOf === undefined) params.asOf = today;
+    return answer(await invokeRead(env, member, spec.id, params));
+  }
+  if (request.method === "GET" && path === "/engine/stock/rollforward") {
+    const q = (k: string) => url.searchParams.get(k);
+    return answer(await invokeRead(env, member, "stock.rollforward", { ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/prices") {
+    const q = (k: string) => url.searchParams.get(k);
+    const iid = q("itemId");
+    return answer(await invokeRead(env, member, "prices.find", { ...(iid !== null ? { itemId: /^\d+$/.test(iid) ? Number(iid) : iid } : {}), ...(q("asOf") !== null ? { asOf: q("asOf") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/stock/fulfilment") {
+    const cid = url.searchParams.get("customerId");
+    return answer(await invokeRead(env, member, "stock.fulfilment", cid !== null ? { customerId: /^\d+$/.test(cid) ? Number(cid) : cid } : {}));
+  }
+  if (request.method === "GET" && path === "/engine/margin") {
+    const q = (k: string) => url.searchParams.get(k);
+    const num = (k: string) => { const v = q(k); return v === null ? undefined : /^\d+$/.test(v) ? Number(v) : v; };
+    return answer(await invokeRead(env, member, "sales.margin", { ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}), ...(num("customerId") !== undefined ? { customerId: num("customerId") } : {}), ...(num("invoiceId") !== undefined ? { invoiceId: num("invoiceId") } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/goods-unbilled") {
+    const sid = url.searchParams.get("supplierId");
+    return answer(await invokeRead(env, member, "goods.unbilled", sid !== null ? { supplierId: /^\d+$/.test(sid) ? Number(sid) : sid } : {}));
+  }
+  if (request.method === "GET" && path === "/engine/stock/reorder") return answer(await invokeRead(env, member, "stock.reorder_suggestions", {}));
+  if (request.method === "GET" && path === "/engine/stock/ledger") {
+    const q = (k: string) => url.searchParams.get(k);
+    const iid = q("itemId");
+    return answer(await invokeRead(env, member, "stock.ledger", { ...(iid !== null ? { itemId: /^\d+$/.test(iid) ? Number(iid) : iid } : {}), ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}) }));
+  }
+  // Draft invoices (drafts.ts): the one mutable working copy. Opening, reading and saving are not business facts and need no approval; ISSUING the draft is still a held `invoice.issue` proposal a person approves.
+  if (path === "/engine/drafts" || /^\/engine\/drafts\/\d+$/.test(path)) {
+    if (!permissionsFor(member.caps).has("drafts.edit")) return Response.json({ error: "not_permitted", message: "Working on draft invoices needs permission this member does not have, so nothing was done." }, { status: 403 });
+    const ctx = { actorEmail: member.email, contract: "drafts.http", contractVersion: 1 };
+    const refuse = (e: unknown): Response => { if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) }); throw e; };
+    const json = async (): Promise<Record<string, unknown> | null> => { const b = await request.json().catch(() => null); return b && typeof b === "object" && !Array.isArray(b) ? (b as Record<string, unknown>) : null; };
+    const bad = (message: string): Response => Response.json({ error: "invalid_payload", message }, { status: 422 });
+    const draftId = Number(path.split("/")[3]);
+    try {
+      if (request.method === "POST" && path === "/engine/drafts") {
+        const b = await json();
+        if (!b) return bad("the request must be a JSON object");
+        if (b.kind !== "invoice" || b.direction !== "sell") return bad("only an invoice to a customer (kind invoice, direction sell) can be drafted here");
+        if (b.partyId !== undefined && !(typeof b.partyId === "number" && Number.isSafeInteger(b.partyId) && b.partyId >= 1)) return bad("partyId must be a record number");
+        return Response.json(await createDraft(env, { kind: "invoice", direction: "sell", partyId: (b.partyId as number | undefined) ?? null }, ctx));
+      }
+      if (request.method === "GET" && path !== "/engine/drafts") {
+        const d = await readDraft(env, draftId);
+        return Response.json({ id: d.id, kind: d.kind, direction: d.direction, partyId: d.partyId, payload: d.payload, version: d.version, issuedDocumentId: d.issuedDocumentId, validation: d.validation });
+      }
+      if (request.method === "PUT" && path !== "/engine/drafts") {
+        const b = await json();
+        if (!b) return bad("the request must be a JSON object");
+        if (!(typeof b.expectedVersion === "number" && Number.isSafeInteger(b.expectedVersion) && b.expectedVersion >= 1)) return bad("expectedVersion must be the version of the draft that was opened");
+        if (!b.payload || typeof b.payload !== "object" || Array.isArray(b.payload)) return bad("payload must be the draft's contents");
+        if (b.partyId !== undefined && b.partyId !== null && !(typeof b.partyId === "number" && Number.isSafeInteger(b.partyId) && b.partyId >= 1)) return bad("partyId must be a record number");
+        return Response.json(await saveDraft(env, draftId, { expectedVersion: b.expectedVersion, ...(b.partyId !== undefined ? { partyId: b.partyId as number | null } : {}), payload: b.payload as Record<string, unknown> }, ctx));
+      }
+    } catch (e) {
+      return refuse(e);
+    }
+  }
+  const rec = path.match(/^\/engine\/records\/([a-z]+)\/(\d+)$/);
+  if (request.method === "GET" && rec) return answer(await invokeRead(env, member, "records.get", { kind: rec[1], id: Number(rec[2]) }));
+  if (request.method === "POST" && path === "/engine/proposals") {
+    const body = (await request.json().catch(() => null)) as { capability?: unknown; payload?: unknown; transcript?: unknown } | null;
+    if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    const transcript = typeof body.transcript === "string" && body.transcript.trim() ? body.transcript : `(proposed from the app) ${String(body.capability)}`;
+    const r = await proposeCapabilityAs(env, member, { capability: body.capability, payload: body.payload, transcript, source: "app" });
+    return r.status === "held" ? Response.json({ status: "held", actionId: r.actionId, message: r.message }) : Response.json({ error: r.code, message: r.message }, { status: statusFor(r.code) });
+  }
+  if (request.method === "POST" && path === "/engine/interpret") {
+    // A model as one more interpreter (engine/interpret.ts): the sentence goes to the model, and what it understood goes through the same door as every other client; nothing here approves anything.
+    const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
+    if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10));
+    const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
+    return Response.json(a.body, { status: a.status });
+  }
+  return Response.json({ error: "not_found", message: "There is no such engine route." }, { status: 404 });
+}
+
+/** What the interpreter's outcome is answered with, shared by the typed route and the voice route (engine-capture.ts): the status and the body, nothing else. The model's own reply is shown ONLY in a rehearsal. */
+export function interpretAnswer(r: Awaited<ReturnType<typeof interpretSentence>>, rehearsal: boolean): { status: number; body: Record<string, unknown> } {
+  if (r.kind === "held") return { status: 200, body: { status: "held", actionId: r.actionId, message: r.message, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } };
+  if (r.kind === "read") return r.outcome.status === "ok" ? { status: 200, body: { status: "ok", result: r.outcome.result, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } } : r.outcome.status === "ambiguous" ? { status: 200, body: { status: "ambiguous", candidates: r.outcome.candidates, understood: r.understood } } : { status: statusFor(r.outcome.code), body: { error: r.outcome.code, message: r.outcome.message } };
+  if (r.kind === "refused") return { status: statusFor(r.code), body: { error: r.code, message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
+  if (r.kind === "not_understood") return { status: 422, body: { error: "not_understood", message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
+  return { status: 503, body: { error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) } };
+}

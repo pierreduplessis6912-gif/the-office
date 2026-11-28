@@ -40,6 +40,8 @@ export interface Env {
   BUSINESS_OBJECT_NAME?: string;
   // Set by a business's object for each request it serves (never by a client): which business this is. See business-object.ts.
   BUSINESS_ID?: string;
+  // The name this business's object was addressed by (objectNameFor(business)) as the runtime reports it; absent where the runtime exposes none. Set by the object itself, never by a client (business-object.ts, health.ts).
+  OBJECT_NAME?: string;
   CONVERSE_MODE?: string;   // "moonshot" turns the conversation front door on (converse-moonshot.ts): a Kimi model called directly at Moonshot decides to talk or to hand the message to the Office. Unset = off.
   CONVERSE_MODEL?: string;   // the Moonshot model; default kimi-k2.6
   MODEL_ROUTES?: string;   // the model switch (model-routes.ts, set by the "Staging model secrets" workflow): JSON mapping a route, a route prefix or "*" to a catalogue model; absent = the default route (Kimi at Moonshot, DeepSeek on Cloudflare as the fallback)
@@ -78,6 +80,8 @@ export interface Env {
   PAYFAST_SANDBOX_MERCHANT_KEY?: string;
   PAYFAST_SANDBOX_PASSPHRASE?: string;
   PAYFAST_SKIP_CONFIRM?: string;
+  // "1" only on a REHEARSAL deployment (a staging wrangler var; production has none): enables POST /admin/engine/provision-sample (worker/src/engine/admin.ts).
+  ENGINE_REHEARSAL?: string;
   // How long (seconds) the per-request "has this business stopped paying" answer is remembered. Default 60; 0 turns the memory off (the staging rehearsal does, so a change is seen at once).
   ACCESS_CACHE_SECONDS?: string;
   // "0" switches off the per-business model usage metering (usage.ts). On by default.

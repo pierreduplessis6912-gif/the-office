@@ -1,0 +1,31 @@
+{
+  "status": 200,
+  "body": {
+    "status": "ok",
+    "result": {
+      "party": {
+        "id": 1,
+        "name": "Mokoena"
+      },
+      "currency": "ZAR",
+      "totalMinor": 35000,
+      "unappliedCreditMinor": 0,
+      "documents": [
+        {
+          "ref": {
+            "kind": "document",
+            "id": 1
+          },
+          "number": 1,
+          "kind": "invoice",
+          "issuedOn": "2026-10-01",
+          "grossMinor": 115000,
+          "allocatedMinor": 80000,
+          "outstandingMinor": 35000
+        }
+      ],
+      "version": 13,
+      "derivedBy": "ledger.outstandingForParty"
+    }
+  }
+}

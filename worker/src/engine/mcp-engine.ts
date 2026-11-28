@@ -1,0 +1,193 @@
+// THE OUTSIDE-ASSISTANT (MCP) DOOR FOR AN ENGINE BUSINESS (docs/decisions/engine-mcp.md). It is the SAME door a member uses, not a copy: a read goes through invokeRead and a proposal through proposeCapabilityAs, with the key's own member, so the
+// engine's permission, availability and validation rules answer exactly as they do in the app. Three generic tools carry every capability, so nothing is re-implemented and a new capability needs no new tool: list_capabilities (what THIS member
+// may do here, with the shape of each request), read (a read capability) and propose (a write capability, HELD). There is no approve tool and no legacy tool: an outside assistant can only propose, and a person approves in The Office as ever.
+// A tool is offered only if at least one capability it carries is available in this business AND permitted to this member, so a business that has switched nothing on (or a member who may do nothing) is offered nothing.
+import type { Env } from "../types";
+import { isAvailable } from "../capability-contract";
+import { withEngineAvailability } from "./availability";
+import { ENGINE_CONTRACTS, READS } from "./capabilities";
+import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
+import { permissionsFor } from "./permissions";
+
+type ToolOutput = { ok: true; data: unknown } | { ok: false; message: string; outcome: "invalid" | "not_found" | "error" | "limited" };
+interface WhoLike { keyId: string; email: string; role: string; capabilities: string[]; scope: string }
+export interface EngineMcpTool {
+  name: string; description: string; inputSchema: Record<string, unknown>; needsWrite?: boolean; ownerOnly?: boolean; route: null;
+  run: (env: Env, args: Record<string, unknown>, who: WhoLike, origin: string, host: unknown) => Promise<ToolOutput>;
+}
+
+const MAX_PARAMS_CHARS = 20_000, MAX_NOTE = 1000;
+const bad = (message: string): ToolOutput => ({ ok: false, message, outcome: "invalid" });
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const outcomeOf = (code: string): "invalid" | "not_found" | "error" => (code === "not_found" ? "not_found" : code === "error" ? "error" : "invalid");
+const memberOf = (who: WhoLike): Member => ({ email: who.email, caps: who.capabilities });
+
+// The shape of each request, in a sentence: money is in cents (...Minor), tax rates in basis points (1500 = 15%), dates YYYY-MM-DD. The engine's own validation is the authority; these only help an assistant ask correctly.
+const HINTS: Record<string, string> = {
+  "receivables.query": "params {partyName: the customer's name} or {partyId: number}: how much a customer owes.",
+  "records.get": "params {kind: party | document | movement, id: number}: opens a record with its figures and its history.",
+  "parties.find": "params {name?: part of a name, role?: customer | supplier}: customers and suppliers.",
+  "invoices.find": "params {partyId?: number, status?: owing | paid | any, asOf?: date}: every customer invoice, newest first, with what is still owed on each (up to 50). Each row carries dueOn (the recorded due date, or null) and overdue (a recorded due date before that day, with money still owing).",
+  "quotations.find": "params {partyId?: number, status?: open | accepted | superseded | any}: quotations (current ones by default).",
+  "expenses.find": "params {from?, to?: dates, category?, supplierId?: number, status?: recorded | voided | any}: expenses.",
+  "vat.summary": "params {from, to: dates YYYY-MM-DD}: the VAT position for a period (output tax, input tax from recorded expenses, net).",
+  "credits.find": "params {partyId?: number}: credit notes and overpayments that still have credit to apply or refund.",
+  "business.get": "params {}: the business's own details and its tax lock date.",
+  "payment.record": "payload {partyId, amountMinor, currency, occurredOn, allocate: 'oldest_first'}: a payment a customer made.",
+  "payment.correct": "payload: reverse a payment and record the corrected one (see the app for the shape).",
+  "invoice.issue": "payload: issue a prepared draft invoice (see the app for the shape).",
+  "party.create": "payload {kind: person | organisation, name, roles: ['customer' and/or 'supplier'], contact?: {email?, phone?, address?, vatNumber?, paymentTermsDays? (whole days 0 to 365, as text; a customer's default: an invoice issued with no due date of its own falls due that many days after issue)}}: a new customer or supplier.",
+  "party.edit": "payload {partyId, name?, addRoles?, removeRoles?, contact?: {email?, phone?, address?, vatNumber?, paymentTermsDays? (null clears one)}}: change a customer or supplier.",
+  "quotation.create": "payload {partyId, issuedOn, currency, validUntil?, reference?, lines: [{description, quantityMilli (1000 = one), unit?, unitPriceMinor, taxBp (required)}]}: a quotation for a customer.",
+  "quotation.revise": "payload {quotationId, lines?, validUntil?, reference?, issuedOn?}: a new revision of the current quotation.",
+  "quotation.accept": "payload {quotationId}: the customer accepted the current quotation.",
+  "credit_note.issue": "payload {invoiceId, reason, issuedOn, lines: [{invoiceLineNo, quantityMilli, unitPriceMinor}]}: credit an invoice (the tax rate comes from the invoice line).",
+  "credit.apply": "payload {creditNoteId, invoiceId, amountMinor, appliedOn}: apply leftover credit to another invoice of the same customer.",
+  "refund.record": "payload {creditNoteId, amountMinor, refundedOn, method: eft | cash | card | cheque | other}: pay leftover credit back.",
+  "credit_note.void": "payload {creditNoteId, reason, voidedOn}: void a credit note that nothing has been spent from.",
+  "debit_note.issue": "payload {invoiceId, reason, issuedOn, lines: [{invoiceLineNo, quantityMilli, unitPriceMinor}]}: add to an invoice already issued.",
+  "allocation.remove": "payload {allocationId, reason}: undo an allocation of a payment or credit.",
+  "refund.void": "payload {movementId, reason}: void a refund.",
+  "payment.allocate": "payload {paymentId, invoiceId, amountMinor, allocatedOn}: allocate an unapplied payment to an invoice.",
+  "payment.refund": "payload {paymentId, amountMinor, refundedOn, method}: refund an unapplied payment.",
+  "expense.record": "payload {supplierId, incurredOn, method: eft | cash | card | cheque | other, category, currency, amountsIncludeTax: true | false, lines: [{description, amountMinor, taxBp}], amountPaidMinor, taxInvoiceHeld: true | false, supplierInvoiceNumber?, receiptRef?, capital?}: something bought and already paid.",
+  "expense.void": "payload {expenseId, reason, voidedOn}: void an expense.",
+  "purchase_orders.find": "params {supplierId?: number, status?: open | part_received | received | cancelled | closed | outstanding | any}: purchase orders with what has arrived and what is still to receive (outstanding orders by default).",
+  "purchase_order.create": "payload {supplierId, orderedOn, currency, expectedOn?, reference?, lines: [{description, quantityMilli (1000 = one), unit?, unitPriceMinor, taxBp (required)}], lineItems?: [{lineNo, itemId}]}: an order placed with a supplier (a commitment, not a debt). lineItems names the stock item each line is for, so deliveries can go into stock and stock on order counts towards a reorder.",
+  "purchase_order.cancel": "payload {orderId, reason, cancelledOn}: cancel what has not yet arrived on an order (closes it short if part arrived).",
+  "goods.receive": "payload {orderId, receivedOn, lines: [{lineNo, quantityMilli}], deliveryNote?, note?}: goods that arrived against an order (never more than remains; a person with a money role approves it).",
+  "supplier_invoices.find": "params {supplierId?: number, status?: unpaid | part_paid | paid | voided | outstanding | any}: supplier bills with their three-way match, whether they may be paid, and what is still owed (outstanding bills by default).",
+  "supplier_invoice.record": "payload {supplierId, invoicedOn, dueOn?, currency, supplierInvoiceNumber, orderId?, category, taxInvoiceHeld: true | false, capital?, varianceAccepted?, lines: [{orderLineNo?, description, quantityMilli, unitPriceMinor, taxBp (required)}]}: a bill from a supplier; with orderId it is matched against what was ordered and received.",
+  "supplier_invoice.void": "payload {billId, reason, voidedOn}: void a bill that nothing has been paid against.",
+  "supplier_payment.record": "payload {supplierId, amountMinor, currency, paidOn, method: eft | cash | card | cheque | other, allocations: [{billId, amountMinor}] or allocate: 'oldest_first'}: pay a supplier in full against their payable bills.",
+  "items.find": "params {name?: part of a name, sku?: the exact code, active?: true | false, belowReorder?: true | false}: stock items with what is on hand (quantity in thousandths; value and average cost only for those allowed to see costs).",
+  "stock.on_hand": "params {itemId?: number, locationId?: number}: stock on hand per item and per location, and the locations.",
+  "stock.ledger": "params {itemId: number, from?, to?: dates}: every movement of an item, with its value, where it came from and who approved it.",
+  "item.create": "payload {sku, name, unit, reorderLevelMilli?, reorderQtyMilli?, preferredSupplierId?}: a new stock item (quantities are in thousandths).",
+  "item.revise": "payload {itemId, name?, reorderLevelMilli?, reorderQtyMilli?, preferredSupplierId? (null clears), active?}: change an item.",
+  "location.create": "payload {name, kind: warehouse | vehicle | site | in_transit}: a place stock is kept.",
+  "stock.receive": "payload {itemId, locationId, quantityMilli, receivedOn, receipt: {documentId, lineNo}} to put goods from a goods receipt line into stock at its cost, or {..., unitCostMinor} for stock received by hand.",
+  "stock.issue": "payload {itemId, locationId, quantityMilli, issuedOn, reason: job | sale | use | returned_to_supplier | other, jobRef? (required for a job), documentId?, lineNo?}: stock used or sold; it leaves at its average cost and can never go below zero.",
+  "stock.transfer": "payload {itemId, fromLocationId, toLocationId, quantityMilli, movedOn}: move stock between locations (no change in value).",
+  "stock.adjust": "payload {itemId, locationId, direction: in | out, quantityMilli, adjustedOn, reason: damage | loss | theft | found | correction | write_off, note?, unitCostMinor? (stock going in)}: a correction, always explained.",
+  "stock.reverse": "payload {moveId, reason, reversedOn}: reverse a receipt, issue or adjustment (a transfer is corrected by transferring back).",
+  "stock.reservations": "params {itemId?: number, status?: open | part_consumed | consumed | released | outstanding | any}: stock held for quotations, invoices and jobs, with what has been used and what remains (outstanding ones by default).",
+  "stock.reorder_suggestions": "params {}: items whose AVAILABLE stock (on hand less reserved) is at or below their reorder level, with a suggested quantity and preferred supplier. Stock already on order is not subtracted yet.",
+  "stock.reserve": "payload {itemId, quantityMilli, reservedOn, forDocumentId? (a quotation or invoice) and/or forRef? (a job name), locationId?, note?}: hold stock for something (an event: nothing moves). Never more than is available.",
+  "stock.release": "payload {reservationId, reason, releasedOn}: give back what remains of a reservation.",
+  "stock.count": "payload {locationId, countedOn, complete?: true | false, note?, lines: [{itemId, countedMilli, unitCostMinor? (only for stock found where none was on the books)}]}: a stocktake of one location. The engine works out the variances and shows them for approval; complete: true counts the items not listed that have stock there as zero.",
+  "stock.receive_delivery": "payload {receiptId, locationId, receivedOn, lines?: [{lineNo, quantityMilli}]}: put a goods receipt into stock: each line whose order line names an item goes in at that line's cost (all that is left, or the quantities named).",
+  "goods.unbilled": "params {supplierId?: number}: goods received and not yet invoiced, by order line, at the order's own price before tax.",
+  "prices.find": "params {itemId?: number, asOf?: date}: the selling price list: the latest price per item (and the price in force on asOf), with every change and why.",
+  "stock.fulfilment": "params {customerId?: number}: invoiced stock still to issue, by invoice line, with what is available now and how many are short.",
+  "sales.margin": "params {from?, to?: dates, customerId?, invoiceId?: numbers}: revenue, cost of sales and margin per invoice line (margin only for lines issued in full). Needs permission to see costs.",
+  "item.price": "payload {itemId, unitPriceMinor, currency, effectiveFrom, note?}: set the selling price of an item from a date (the latest effective date is the price in force).",
+  "stock.return": "payload {issueMoveId, quantityMilli, locationId, returnedOn, creditNoteId?, note?}: goods a customer sent back go into stock at the ORIGINAL cost of the issue they were taken from, never more than was issued.",
+  "stock.writedowns": "params {itemId?: number, from?, to?: dates}: stock write-downs (diminution) with the amount, reason and the evidence on file. Needs permission to see costs.",
+  "stock.valuation": "params {asOf: date, itemId?: number}: stock valued as at a date: per item the quantity, cost less the diminution recorded, and how much was written down. A place for an accountant to start, not a tax position.",
+  "stock.rollforward": "params {from, to: dates}: opening stock value plus every kind of movement equals closing, with whether it agrees with the valuation at the end.",
+  "stock.write_down": "payload {itemId, amountMinor, reason: damaged | obsolete | slow_moving | market_decline | other, evidence (10 to 200 characters), writtenDownOn}: carry ALL the stock of an item (at every place that holds it) at less, by amountMinor, without moving a unit. A write-down is of the whole item: stock value is kept per item.",
+  "business.profile.set": "payload {legalName?, tradingName?, address?, vatRegistered?, vatNumber?, companyRegistrationNumber?}: the business's own details.",
+  "tax_lock.set": "payload {lockDate}: lock the tax period up to a date (it only moves forward).",
+  "year.close": "payload {yearEnd (the last day of a finished financial year), reason?}: close a financial year: its profit or loss moves into retained earnings and the books are locked to that day. Years close in order and only when the books have no problems.",
+  "year.reopen": "payload {yearEnd, reason}: reopen the latest closed year (the closing journal is reversed and the lock moves back).",
+  "job.create": "payload {partyId (a customer), description, siteAddress?, scheduledOn? (YYYY-MM-DD), assigneeId? (an installer), reference?}: make a job for a customer. The same work for the same customer while one is open is refused, not added twice.",
+  "job.schedule": "payload {jobId, scheduledOn (YYYY-MM-DD, or null to take it off the calendar)}: put a job on a date or move it.",
+  "job.assign": "payload {jobId, assigneeId (an installer, or null to take the person off)}: put someone on a job.",
+  "job.cancel": "payload {jobId, reason}: cancel a job, with a reason. It stays on record.",
+  "job.link": "payload {jobId, documentId}: tie an existing quotation, invoice or expense to an open job (a quotation or invoice must be for the job's customer). The job then shows what it quoted, invoiced, was paid and spent.",
+  "job.complete": "payload {jobId}: mark a job done. A job also shows as done by itself once its tied invoices are paid in full; an open snag always stops it being done.",
+  "job.snag_raise": "payload {jobId, note}: note a snag on a job (a small thing still to put right). The job is not done while a snag is open.",
+  "job.snag_close": "payload {jobId, snagId}: close a snag once it is put right.",
+  "attention.find": "params {asOf?}: what needs attention now, in the order to look: overdue and soon-due supplier bills, customer invoices still owing 30 days after issue (no due date is recorded), overdue jobs, open snags, quotations that ran out, stock below its reorder level. Each item says why and names its record; only what this key may read is listed.",
+  "jobs.find": "params {partyId?, assigneeId?, status? (open by default; done, cancelled or any), from?, to? (dates), asOf?}: jobs with their customer, site, date, person, whether they are overdue, and the money tied to them (quoted, invoiced, paid, spent, left over); dated jobs first, then the ones with no date.",
+  "bank_account.add": "payload {name}: add a bank account (savings, card…); the engine picks its code. Payments and statements may then name it with bankAccountId.",
+  "ledger.bank_accounts": "no params: the bank accounts with their ledger balances (the default account first); a bankAccountId names one of them.",
+  "bank.transfer": "payload {fromAccountId, toAccountId, amountMinor, date, note?}: move money between two of the business's bank accounts (one balanced journal; reversible like any journal). Owner only.",
+  "year_end.set": "payload {month (1 to 12), reason?}: set the month the financial year ends in (February until set).",
+  "bank_match.confirm": "payload {matches: [{bankLineId, journalLineIds: [..]}]}: match statement lines to the entries on the bank account they are (a lump sum may be several entries); they must add up to the line. Matches only what a person approves.",
+  "bank_match.undo": "payload {bankLineId, reason}: undo the match of a statement line (the history stays).",
+  "bank_statement.import": "payload {periodFrom, periodTo, openingMinor, closingMinor, sourceName?, and EITHER lines [{date, description, amountMinor (money in positive, out negative), balanceMinor?}] OR csv (the statement text)}: bring in a bank statement. Lines already imported are skipped. It changes nothing in the books; matching comes later.",
+  "books_lock.set": "payload {lockDate, reason?}: lock the books up to a date: nothing can be posted on or before it. Moving it back (unlocking) needs a reason.",
+  "journal.post": "payload {date, kind: manual | opening, reason, lines: [{account: code, debitMinor | creditMinor}]}: a balanced manual journal (an accrual, a prepayment, depreciation) or the opening balances. Owner only. Accounts the engine keeps from invoices, bills and stock cannot be journalled into.",
+  "ledger.trial_balance": "params {asOf?: date}: every account with its debits and credits to a date, and whether the books balance.",
+  "ledger.account": "params {code, from?, to?}: one account's entries in date order with a running balance, each traced to the fact that caused it.",
+  "ledger.profit_and_loss": "params {from, to: dates}: income, cost of sales, gross profit, expenses and profit for a period, by account.",
+  "ledger.balance_sheet": "params {asOf: date}: assets, liabilities, equity and the profit earned to the date, and whether they balance.",
+  "ledger.bank_suggestions": "params none: for bank statement lines not yet matched, which entries on the bank account they probably are: strong (one fit, the name appears), weak (one fit, no name: ask), ambiguous (several), unexplained (nothing fits: a fee, interest, an unknown deposit).",
+  "ledger.cash_flow_indirect": "params from, to: why cash changed over a period, starting from profit: adjusted by what customers owe, stock, what is owed to suppliers, VAT and the owner's own money in and out; checked against the direct cash flow.",
+  "ledger.years": "params asOf: where the financial year ends (a month; February until the owner sets it), the current and the previous financial year as dates, and the years already closed.",
+  "ledger.bank_reconciliation": "params asOf?: the bank account against the latest bank statement: what the books say, what the statement says, the entries not yet on the statement, the statement lines not yet in the books, and anything unexplained.",
+  "ledger.cash_flow": "params from, to: cash flow for a period from the bank and cash accounts: what came in and went out by cause, opening and closing balance.",
+  "ledger.suspense": "params none: what the engine could not place, which sits in suspense until it is journalled where it belongs.",
+  "ledger.reconciliation": "params none: the receivables, payables and inventory accounts against what the customer, supplier and stock records say, and any difference.",
+  "journal.reverse": "payload {journalEventId, date, reason}: turn a manual journal round with a reversing entry.",
+};
+
+async function scopeOf(env: Env, who: WhoLike) {
+  const scoped = await withEngineAvailability(env);
+  const perms = permissionsFor(who.capabilities);
+  const readable = READS.filter((r) => isAvailable(scoped, r.id) && r.permissions.every((p) => perms.has(p)));
+  const writable = ENGINE_CONTRACTS.filter((c) => isAvailable(scoped, c.id) && (c.permissions ?? []).every((p) => perms.has(p)));
+  return { readable, writable };
+}
+
+const listTool: EngineMcpTool = {
+  name: "list_capabilities", route: null,
+  description: "What this member may do in this business through The Office's engine: each capability with its kind (read or write), what it does and the shape of the request. Reads are answered; writes are only ever PROPOSED (a person approves them in The Office).",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+  async run(env, args, who) {
+    if (Object.keys(args).length > 0) return bad(`unknown argument: ${Object.keys(args)[0].slice(0, 40)}`);
+    const { readable, writable } = await scopeOf(env, who);
+    return { ok: true, data: { capabilities: [...readable.map((r) => ({ id: r.id, kind: "read", label: r.label, hint: HINTS[r.id] ?? r.label })), ...writable.map((c) => ({ id: c.id, kind: "write", label: c.label, hint: HINTS[c.id] ?? c.label }))] } };
+  },
+};
+
+const readTool: EngineMcpTool = {
+  name: "read", route: null,
+  description: "Ask a read capability a question (see list_capabilities for the ones this member may use and the parameters of each). The answer is the engine's own figure, exactly as the app shows it; nothing is changed.",
+  inputSchema: { type: "object", properties: { capability: { type: "string", description: "A read capability from list_capabilities." }, params: { type: "object", description: "Its parameters, as in its hint." } }, required: ["capability"], additionalProperties: false },
+  async run(env, args, who) {
+    for (const k of Object.keys(args)) if (k !== "capability" && k !== "params") return bad(`unknown argument: ${k.slice(0, 40)}`);
+    if (typeof args.capability !== "string") return bad("capability must be text.");
+    const params = args.params === undefined ? {} : args.params;
+    if (!isObj(params)) return bad("params must be an object.");
+    if (JSON.stringify(params).length > MAX_PARAMS_CHARS) return bad("params are too large.");
+    const { readable } = await scopeOf(env, who);
+    if (!readable.some((r) => r.id === args.capability)) return bad("That is not a read capability this member can use here (see list_capabilities).");
+    const r = await invokeRead(env, memberOf(who), args.capability, params);
+    if (r.status === "ok") return { ok: true, data: { status: "ok", result: r.result } };
+    if (r.status === "ambiguous") return { ok: true, data: { status: "ambiguous", candidates: r.candidates } };
+    return { ok: false, message: r.message, outcome: outcomeOf(r.code) };
+  },
+};
+
+const proposeTool: EngineMcpTool = {
+  name: "propose", route: null, needsWrite: true,
+  description: "Propose a change (a write capability from list_capabilities). It is only PROPOSED and HELD: an assistant can never approve, and nothing is recorded until a person approves it in The Office. The engine checks the request exactly as it does in the app and says why if it refuses. Money is in cents (...Minor), tax rates in basis points (1500 = 15%), dates are YYYY-MM-DD.",
+  inputSchema: { type: "object", properties: { capability: { type: "string", description: "A write capability from list_capabilities." }, payload: { type: "object", description: "Its request, as in its hint." }, note: { type: "string", maxLength: MAX_NOTE, description: "Optional: what you were asked or what you read, in your own words; it is kept with the proposal." } }, required: ["capability", "payload"], additionalProperties: false },
+  async run(env, args, who) {
+    for (const k of Object.keys(args)) if (k !== "capability" && k !== "payload" && k !== "note") return bad(`unknown argument: ${k.slice(0, 40)}`);
+    if (typeof args.capability !== "string") return bad("capability must be text.");
+    if (!isObj(args.payload)) return bad("payload must be an object.");
+    if (JSON.stringify(args.payload).length > MAX_PARAMS_CHARS) return bad("payload is too large.");
+    if (args.note !== undefined && (typeof args.note !== "string" || args.note.length > MAX_NOTE)) return bad(`note must be text of up to ${MAX_NOTE} characters.`);
+    if (!ENGINE_CONTRACTS.some((c) => c.id === args.capability)) return bad("That is not a write capability (see list_capabilities).");
+    const transcript = typeof args.note === "string" && args.note.trim() ? `(an outside assistant) ${args.note.trim()}` : `(an outside assistant proposed ${args.capability})`;
+    const r = await proposeCapabilityAs(env, memberOf(who), { capability: args.capability, payload: args.payload, transcript, source: "mcp", interpreter: "model" });
+    if (r.status === "held") return { ok: true, data: { status: "held", actionId: r.actionId, message: `${r.message} A person approves it in The Office; nothing is recorded until then.` } };
+    return { ok: false, message: r.message, outcome: outcomeOf(r.code) };
+  },
+};
+
+/** The engine tools this key may be offered: none unless a capability is available in this business and permitted to this member. */
+export async function engineMcpTools(env: Env, who: WhoLike): Promise<EngineMcpTool[]> {
+  const { readable, writable } = await scopeOf(env, who);
+  const out: EngineMcpTool[] = [];
+  // a capability with no permission of its own (records.get answers per record) is not a reason to offer tools to a member who may do nothing else: an installer is offered nothing
+  if (![...readable, ...writable].some((c) => (c.permissions ?? []).length > 0)) return out;
+  if (readable.length + writable.length > 0) out.push(listTool);
+  if (readable.length > 0) out.push(readTool);
+  if (writable.length > 0) out.push(proposeTool);
+  return out;
+}

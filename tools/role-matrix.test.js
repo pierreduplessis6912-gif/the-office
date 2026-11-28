@@ -1002,6 +1002,84 @@ async function expect(role, method, path, want) {
   // Restore memory (branch claim/restore-1): a restore must not hold every table at once; it reads each part once, before anything is deleted, and one table at a time after.
   await require('./restore-memory.test.js')({ check, bundleTo, srcDir });
 
+  // Engine foundation (branch engine-phase1): the schema the database itself enforces, and the ledger (money, the one insert-only write path, derivations, corrections, atomicity, integrity).
+  await require('./engine-schema.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-ledger.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-integrity.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-gl.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-gl-purchases.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-gl-stock.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-gl-books.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-bank.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-bank-accounts.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-bank-accounts-statements.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-bank-accounts-transfer.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-refund-account.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-jobs.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-job-money.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-job-done.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret-jobs.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-attention.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-invoice-due.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-payment-terms.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-bank-match.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-bank-reports.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-years.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-year-close.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-cash-indirect.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-invoices-find.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-form-payloads.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-gl-reports.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret-books.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-isolation.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-ownership.test.js')({ check, bundleTo, srcDir });
+  await require('./staging-identity.test.js')({ check, bundleTo, srcDir });
+  await require('./backup-manifest.test.js')({ check, bundleTo, srcDir });
+  await require('./restore-proof.test.js')({ check, bundleTo, srcDir });
+  await require('./breakage-runner.test.js')({ check, bundleTo, srcDir });
+  await require('./object-binding.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-boundary.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-mode-read.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-capture-voice.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret-procurement.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-engine-gaps.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-capture-image.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-capture-receipt.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-capture-bill.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-capture-bill-order.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-operations.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-restore.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-fit.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-fit-domains.test.js')({ check, bundleTo, srcDir });
+  await require('./slice-mokoena.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-parties.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-quotations.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-credit-notes.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-tax-documents.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-credit-actions.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-credit-undo-vat.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-expenses.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret-stack.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret-stock.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-mcp.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-restore-stack.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-purchase-orders.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-supplier-invoices.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-ledger.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-control.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-procurement.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-sales.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-valuation.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-admin.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret.test.js')({ check, bundleTo, srcDir });
+  await require('./model-routes.test.js')({ check, bundleTo, srcDir });
+  await require('./extract-probe.test.js')({ check, bundleTo, srcDir });
+  await require('./model-run-judge.test.js')({ check, bundleTo, srcDir });
+  await require('./restore-added-column.test.js')({ check, bundleTo, srcDir });
+
+  // Capability contract proof (branch claim/proof-1): what a declared capability contract must enforce, and that the old declarations cannot get round it.
+  await require('./capability-contract.test.js')({ check, bundleTo, srcDir });
+
   // And the refusal wording that people actually see is unchanged.
   check(/payments, invoices, quotations, or supplier transactions/.test(intentCreationRefusal('payment', RC.installer) || ''), 'money refusal wording changed');
   check(/Managing leads isn't available/.test(intentCreationRefusal('lose_lead', RC.accountant) || ''), 'leads refusal wording changed');

@@ -20,6 +20,7 @@ import { atomically } from "./atomic";
 import { assignPlan, listPlans, setPlan } from "./limits";
 import { healthReport } from "./health";
 import { backupRoute } from "./backup-routes";
+import { engineAdminRoute } from "./engine/admin";
 import { migrationRoute } from "./migration-routes";
 import { addDirectoryMember, createBusiness, findDirectoryConflicts, isBusinessId, listDirectory, normaliseEmail } from "./directory";
 import { convertTrial, extendTrial } from "./freetrial";
@@ -32,6 +33,7 @@ import { billingHealth, billingStatus, createOrder, pingPayFast, setBillingState
 import { callBusiness } from "./routing";
 import { applyIndexes } from "./indexes";
 import { trialAi, trialD1, trialDo, trialTx } from "./trial";
+import { extractProbe } from "./extract-probe";
 import { chat } from "./model-routes";
 import { timingsSummary } from "./timing";
 import { Env, Extraction, HistoryTurn, LineItemWithTotal } from "./types";
@@ -180,6 +182,9 @@ if (url.pathname === "/debug/timings" && request.method === "GET") {
     if (migrationReply) return migrationReply;
     const backupReply = await backupRoute(request, env, url);
     if (backupReply) return backupReply;
+    // The engine's two admin routes (engine/admin.ts): a status read, and a privileged sample provisioning that exists only on a rehearsal deployment.
+    const engineReply = await engineAdminRoute(request, env, url);
+    if (engineReply) return engineReply;
 
 // The shared directory (directory.ts): which email belongs to which business. Worker-level admin routes (the shared layer is the Worker's own D1); the two that write are privileged.
 if (url.pathname === "/debug/directory" && request.method === "GET") {
@@ -235,6 +240,10 @@ if (url.pathname === "/debug/init-indexes" && request.method === "POST") {
       return Response.json(await applyIndexes(env));
     }
 
+// The extraction probe (extract-probe.ts, docs/decisions/extract-model-run.md): one ai.ts model call, answered with the model that made it. Writes nothing.
+if (url.pathname === "/debug/extract-probe" && request.method === "POST") {
+      return extractProbe(request, env);
+    }
 // The architecture trial (trial.ts): what does it cost to run next to the data? Admin key only; touches no business data.
 if (url.pathname === "/debug/trial-d1" && request.method === "GET") {
       return trialD1(env, url);
