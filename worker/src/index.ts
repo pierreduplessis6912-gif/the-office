@@ -4093,7 +4093,7 @@ let created = 0;
 // The application's whole request pipeline: request id, CORS, the front door, timing, the admin audit, and every route. Both the Worker (as it always has) and a business's
 // Durable Object (business-object.ts) run THIS function, so there is exactly one copy of the pipeline and the object cannot drift from the Worker.
 export async function serveRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const corsHeaders = corsHeadersFor(request);
+  const corsHeaders = corsHeadersFor(request, env);
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
@@ -4181,10 +4181,10 @@ export default {
     }
     if (env.BUSINESS_MODE === "object" && env.BUSINESS) {
       // A preflight needs no data, so it never goes to an object.
-      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(request) });
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(request, env) });
       const route = await routeRequest(request, env);
       if (route.kind === "business") return forwardToBusiness(request, env, route.businessId);
-      if (route.kind === "refuse") return Response.json({ error: route.error }, { status: route.status, headers: corsHeadersFor(request) });
+      if (route.kind === "refuse") return Response.json({ error: route.error }, { status: route.status, headers: corsHeadersFor(request, env) });
       // Otherwise the Worker answers it itself: a public route, a refusal (no usable session, a wrong admin key) or a shared-layer admin route. No object is woken.
     }
     return serveRequest(request, env, ctx);

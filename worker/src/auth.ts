@@ -1276,12 +1276,16 @@ const CORS_STATIC_HEADERS = {
 // browser in the first place — the value returned here is harmless
 // either way for those. Only a real browser, sending a real Origin,
 // is actually affected by what this returns.
-export function corsHeadersFor(request: Request): Record<string, string> {
+// The staging web view (staging.yml, mode web-preview) is a separate Pages project. Its address is allowed ONLY on a rehearsal deployment (ENGINE_REHEARSAL = "1", a staging wrangler var; production has none),
+// so production's list above is unchanged.
+const STAGING_WEB_ORIGINS = ["https://the-office-staging-preview.pages.dev"];
+
+export function corsHeadersFor(request: Request, env?: { ENGINE_REHEARSAL?: string }): Record<string, string> {
   const origin = request.headers.get("Origin");
   const headers: Record<string, string> = { ...CORS_STATIC_HEADERS };
   if (!ENFORCE_CORS_ALLOWLIST) {
     headers["Access-Control-Allow-Origin"] = "*";
-  } else if (origin && ALLOWED_ORIGINS.includes(origin)) {
+  } else if (origin && (ALLOWED_ORIGINS.includes(origin) || (env?.ENGINE_REHEARSAL === "1" && STAGING_WEB_ORIGINS.includes(origin)))) {
     headers["Access-Control-Allow-Origin"] = origin;
   }
   // Enforced and no match: the header is left unset, not set to

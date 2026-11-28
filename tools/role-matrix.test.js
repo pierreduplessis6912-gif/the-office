@@ -915,6 +915,7 @@ async function expect(role, method, path, want) {
   // The model probe that measures what prompt size and prompt caching do to latency.
   await require('./trial.test.js')({ check, srcDir });
   await require('./model-routes-hotfix.test.js')({ check, srcDir });
+  await require('./cors-origins.test.js')({ check, bundleTo, srcDir });
   // A read-only freeze for the final copy of a migration.
   await require('./freeze.test.js')({ check, srcDir });
   // A read-only inventory that sizes real data before a migration.
