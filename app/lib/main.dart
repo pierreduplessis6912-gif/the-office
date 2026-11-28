@@ -42,7 +42,8 @@ import 'runtime/word_field.dart';
 
 /// The one thing every future client (Flutter, PWA, desktop) points at.
 /// Changing this one line is the entire cost of a future domain swap.
-const officeApiBase = 'https://office.websitehub.co.za';
+// A STAGING build may point somewhere else (--dart-define=OFFICE_API_BASE=...): the staging web view (staging.yml, mode web-preview) does. Every production build leaves it unset and gets the line above's address.
+const officeApiBase = String.fromEnvironment('OFFICE_API_BASE', defaultValue: 'https://office.websitehub.co.za');
 
 // A refusal the server has explained in its own words. A daily usage limit answers 429 with a plain-language "error" (and "capped": true), so the app shows THAT instead of "Something went wrong (429)".
 // Returns null for every other status, so every other failure keeps exactly the wording it had.
@@ -594,7 +595,9 @@ class _OfficeHomeState extends State<OfficeHome> with TickerProviderStateMixin {
   // rather than trusting a stored token blindly (it could be expired
   // — real, signed tokens carry a real 30-day expiry).
   Future<void> _restoreSession() async {
-    final token = await _secureStorage.read(key: 'session_token');
+    // A staging web build carries a short-lived login for the staging sample business (--dart-define=STAGING_SESSION_TOKEN=..., staging.yml mode web-preview). Empty in every production build, so nothing changes there.
+    const stagingToken = String.fromEnvironment('STAGING_SESSION_TOKEN');
+    final token = stagingToken.isNotEmpty ? stagingToken : await _secureStorage.read(key: 'session_token');
     if (token == null) return;
     try {
       final response = await http.get(

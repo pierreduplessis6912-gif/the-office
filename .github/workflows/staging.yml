@@ -38,6 +38,7 @@ on:
           - jobs-model-run
           - attention-model-run
           - extract-model-run
+          - web-preview
           - capture-proof
         default: rehearsal
       ramp_sizes:
@@ -1054,6 +1055,64 @@ jobs:
             sleep 3
           done
           python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/attention-model-run.json'))['passed'] else 1)"
+
+      - name: Staging web view, login and sample business (mode web-preview, staging only)
+        if: env.MODE == 'web-preview'
+        run: |
+          # The app, built for the web, pointed at STAGING and already signed in to a staging sample business that runs on the engine, so the engine's rooms can be looked at. Staging only; never production.
+          # The login is a 7-day token for the staging business "staging-preview" (fake data only), baked into the staging page; the production app is built without it.
+          set +e
+          BASE="https://${SLUG}.websitehub.co.za"
+          B=staging-preview
+          A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
+          curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d '{"google_email":"staging-preview-owner@example.com","role":"owner"}' "$BASE/debug/create-membership" -o /dev/null -w 'membership %{http_code}\n'
+          MODE0=$(curl -s --max-time 120 "${A[@]}" "$BASE/admin/engine/status" | python3 -c "import json,sys; print(json.load(sys.stdin).get('mode'))")
+          echo "mode before: $MODE0"
+          if [ "$MODE0" != "engine" ]; then
+            curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d "{\"confirm\":\"$B\"}" "$BASE/admin/engine/provision-sample" -o /dev/null -w 'provision %{http_code}\n'
+          fi
+          TOKEN=$(EMAIL="staging-preview-owner@example.com" BIZ="$B" python3 - <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 7 * 24 * 3600 * 1000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print(p + "." + s)
+          PY
+          )
+          echo "::add-mask::$TOKEN"
+          echo "PREVIEW_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          ME=$(curl -s --max-time 60 -H "Authorization: Bearer $TOKEN" "$BASE/auth/me" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('signedIn'), d.get('mode'), d.get('role'))")
+          echo "auth/me with the token: $ME"
+          case "$ME" in "True engine owner") ;; *) echo "::error::the staging login does not open an engine business as owner: $ME"; exit 1;; esac
+
+      - uses: subosito/flutter-action@v2
+        if: env.MODE == 'web-preview'
+        with:
+          channel: stable
+
+      - name: Staging web view, build the app for the web against staging (mode web-preview)
+        if: env.MODE == 'web-preview'
+        run: |
+          cd app
+          if [ ! -d "web" ]; then
+            cp pubspec.yaml /tmp/pubspec.yaml.bak; cp lib/main.dart /tmp/main.dart.bak
+            flutter create --platforms=web --org za.co.websitehub --project-name the_office .
+            cp /tmp/pubspec.yaml.bak pubspec.yaml; cp /tmp/main.dart.bak lib/main.dart
+          fi
+          cp auth-callback-template.html web/auth-callback.html
+          flutter pub get
+          flutter build web --release --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$PREVIEW_TOKEN"
+
+      - name: Staging web view, publish (mode web-preview)
+        if: env.MODE == 'web-preview'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set +e
+          wrangler pages project create the-office-staging-preview --production-branch main 2>&1 | tail -2
+          wrangler pages deploy app/build/web --project-name=the-office-staging-preview --branch main 2>&1 | tail -6
+          echo "The staging web view: https://the-office-staging-preview.pages.dev"
 
       - name: Extraction model run (mode extract-model-run, a fresh staging business only)
         if: env.MODE == 'extract-model-run'
