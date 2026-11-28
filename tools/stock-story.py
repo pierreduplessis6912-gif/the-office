@@ -6,7 +6,7 @@ Usage: stock-story.py BASE TOKEN BUSINESS"""
 import json, sys, urllib.request, urllib.error
 
 BASE, TOKEN, BIZ = sys.argv[1], sys.argv[2], sys.argv[3]
-H = {"Authorization": f"Bearer {TOKEN}", "X-Target-Business": BIZ, "Content-Type": "application/json"}
+H = {"User-Agent": "the-office-stock-story/1", "Authorization": f"Bearer {TOKEN}", "X-Target-Business": BIZ, "Content-Type": "application/json"}
 
 def call(method, path, body=None):
     req = urllib.request.Request(BASE + path, method=method, headers=H, data=None if body is None else json.dumps(body).encode())
@@ -15,7 +15,7 @@ def call(method, path, body=None):
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try: return e.code, json.loads(e.read() or b"{}")
-        except Exception: return e.code, {}
+        except Exception: return e.code, {"raw": "non-JSON body"}
 
 def find(o, keys):
     """first whole number stored under one of the keys, anywhere in the answer"""
