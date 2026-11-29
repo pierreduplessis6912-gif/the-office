@@ -1,23 +1,18 @@
 {
- "commit": "36125c4",
- "when": "2026-11-29T06:35:54.475349+00:00",
+ "commit": "c49f39d",
+ "when": "2026-11-29T06:38:57.057426+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/drilldown_pages_test.dart: a received purchase order offers no Receive goods; a goods receipt offers Put into stock (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'action-into-stock'>]: []>",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::467 tests passed, 1 failed."
+  "\ud83c\udf89 468 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
