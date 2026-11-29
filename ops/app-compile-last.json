@@ -1,24 +1,18 @@
 {
- "commit": "e79dbb7",
- "when": "2026-11-29T09:00:59.217155+00:00",
+ "commit": "e3653bf",
+ "when": "2026-11-29T09:03:35.624669+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/purchase_order_form_test.dart: no supplier, an unreal date or an expected date before the order is not sent (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Choose the supplier first.\": []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/purchase_order_form_test.dart: the quotation form sends lineItems for a line tied to a stock item, and none when no line is (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::469 tests passed, 2 failed."
+  "\ud83c\udf89 471 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
