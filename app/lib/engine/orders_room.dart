@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'record_page.dart';
 
 class OrdersRoom extends StatefulWidget {
   final EngineApi api;
@@ -48,7 +49,7 @@ class _OrdersRoomState extends State<OrdersRoom> {
   Widget _row(AssistantOrder o) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
     final title = o.number == null ? o.supplier : '${o.supplier} · #${o.number}';
-    return Card(
+    return openable(context, widget.api, o.id, Card(
       key: Key('order-row-${o.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -63,7 +64,7 @@ class _OrdersRoomState extends State<OrdersRoom> {
           Text(randFromMinor(o.grossMinor)),
         ]),
       ),
-    );
+    ));
   }
 
   @override

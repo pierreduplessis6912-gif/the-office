@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'item_page.dart';
 
 class StockRoom extends StatefulWidget {
   final EngineApi api;
@@ -47,7 +48,7 @@ class _StockRoomState extends State<StockRoom> {
 
   Widget _row(AssistantStockRow r) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
-    return Card(
+    return InkWell(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemPage(api: widget.api, itemId: r.id, name: r.name))), child: Card(
       key: Key('stock-row-${r.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -65,7 +66,7 @@ class _StockRoomState extends State<StockRoom> {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   @override

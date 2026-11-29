@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'record_page.dart';
 import 'expense_form.dart';
 
 class ExpensesRoom extends StatefulWidget {
@@ -49,7 +50,7 @@ class _ExpensesRoomState extends State<ExpensesRoom> {
 
   Widget _row(AssistantExpense e) {
     final category = e.category.replaceAll('_', ' ');
-    return Card(
+    return openable(context, widget.api, e.id, Card(
       key: Key('expense-row-${e.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -68,7 +69,7 @@ class _ExpensesRoomState extends State<ExpensesRoom> {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   @override

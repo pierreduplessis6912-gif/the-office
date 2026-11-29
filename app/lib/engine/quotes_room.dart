@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'record_page.dart';
 import 'quotation_form.dart';
 
 class QuotesRoom extends StatefulWidget {
@@ -56,7 +57,7 @@ class _QuotesRoomState extends State<QuotesRoom> {
   Widget _row(AssistantQuote q) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
     final title = q.number == null ? q.customer : '${q.customer} · #${q.number}';
-    return Card(
+    return openable(context, widget.api, q.id, Card(
       key: Key('quote-row-${q.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -74,7 +75,7 @@ class _QuotesRoomState extends State<QuotesRoom> {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   @override

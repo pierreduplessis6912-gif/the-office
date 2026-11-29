@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'record_page.dart';
 import 'supplier_payment_form.dart';
 
 class BillsRoom extends StatefulWidget {
@@ -50,7 +51,7 @@ class _BillsRoomState extends State<BillsRoom> {
   Widget _row(AssistantBill b) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
     final ref = b.invoiceNumber.isEmpty ? b.supplier : '${b.supplier} · ${b.invoiceNumber}';
-    return Card(
+    return openable(context, widget.api, b.id, Card(
       key: Key('bill-row-${b.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -67,7 +68,7 @@ class _BillsRoomState extends State<BillsRoom> {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   @override

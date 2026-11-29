@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'record_page.dart';
 import 'invoice_form.dart';
 import 'payment_form.dart';
 import 'refund_form.dart';
@@ -55,7 +56,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
     final title = i.number == null ? i.customer : '${i.customer} · #${i.number}';
     final owing = i.outstandingMinor > 0;
-    return Card(
+    return openable(context, widget.api, i.id, Card(
       key: Key('invoice-row-${i.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -73,7 +74,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   @override

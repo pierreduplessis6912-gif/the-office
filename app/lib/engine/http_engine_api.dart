@@ -115,6 +115,9 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> expenses() => _get('/engine/expenses');
 
   @override
+  Future<EngineResponse> read(String path) => _get(path);
+
+  @override
   Future<EngineResponse> stock() => _get('/engine/stock');
 
   @override

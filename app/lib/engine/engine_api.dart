@@ -31,6 +31,9 @@ Map<String, EngineResponse> engineResponsesFrom(Map<String, String> json) {
 }
 
 abstract class EngineApi {
+  /// Any engine read by its path (for the drill-down pages): GET <path>, for example /engine/stock/ledger?itemId=1.
+  Future<EngineResponse> read(String path);
+
   /// What a customer owes: GET /engine/receivables?party=<name or number>.
   Future<EngineResponse> receivables(String party);
 
@@ -256,6 +259,9 @@ class FixtureEngineApi implements EngineApi {
 
   @override
   Future<EngineResponse> expenses() async => fixtures['assistant-expenses'] ?? _missing;
+
+  @override
+  Future<EngineResponse> read(String path) async => fixtures['read:$path'] ?? _missing;
 
   @override
   Future<EngineResponse> stock() async => fixtures['assistant-stock'] ?? _missing;
