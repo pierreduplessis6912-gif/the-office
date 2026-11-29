@@ -1,18 +1,39 @@
 {
- "commit": "e3653bf",
- "when": "2026-11-29T09:03:35.624669+00:00",
+ "commit": "ccb310d",
+ "when": "2026-11-29T10:18:56.512071+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/drilldown_pages_test.dart: an item shows what is on hand, where, what is promised and every movement (failed)",
+  "Expected: at least one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Goods receipt #1\": []>",
+  "Which: means none were found but some were expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: an issue to a job names the job and sends the quantity in thousandths (failed)",
+  "'package:flutter/src/rendering/object.dart': Failed assertion: line 3693 pos 12: 'attached': is not",
+  "'package:flutter/src/widgets/framework.dart': Failed assertion: line 6286 pos 12:",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: an issue to a job with no job named is not sent (failed)",
+  "'package:flutter/src/widgets/framework.dart': Failed assertion: line 6286 pos 12:",
+  "'package:flutter/src/rendering/object.dart': Failed assertion: line 3693 pos 12: 'attached': is not",
+  "'package:flutter/src/widgets/framework.dart': Failed assertion: line 6286 pos 12:",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Name the job it is for.\": []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: a move sends the two places and the quantity; moving to the same place is refused (failed)",
+  "'package:flutter/src/widgets/framework.dart': Failed assertion: line 6286 pos 12:",
+  "'package:flutter/src/rendering/object.dart': Failed assertion: line 3693 pos 12: 'attached': is not",
+  "'package:flutter/src/widgets/framework.dart': Failed assertion: line 6286 pos 12:",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: nothing in stock means nothing to issue or move (failed)",
+  "'package:flutter/src/widgets/framework.dart': Failed assertion: line 6286 pos 12:"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 471 tests passed."
+  "::error::473 tests passed, 5 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
