@@ -103,7 +103,10 @@ void main() {
       'ref': <String, Object?>{'kind': 'document', 'id': 3},
       'version': 1,
       'title': 'Purchase order #1',
-      'fields': <Object?>[<String, Object?>{'key': 'status', 'label': 'Status', 'value': 'open'}],
+      'fields': <Object?>[
+        <String, Object?>{'key': 'kind', 'label': 'Kind', 'value': 'purchase_order'},
+        <String, Object?>{'key': 'status', 'label': 'Status', 'value': 'open'},
+      ],
       'collections': <String, Object?>{
         'progress': <Object?>[
           <String, Object?>{'lineNo': 1, 'description': 'Vinyl plank 4mm', 'unit': 'm2', 'orderedMilli': 78000, 'receivedMilli': 0, 'remainingMilli': 78000, 'stockedMilli': 0, 'itemId': 1},
