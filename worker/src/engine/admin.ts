@@ -92,6 +92,16 @@ export async function engineAdminRoute(request: Request, env: Env, url: URL): Pr
         await provisionSample(env);
         return Response.json(await engineStatus(env));
       }
+      case "POST /refresh-available": {
+        // Rehearsal only: a staging business keeps the list of capabilities it HAD when it was provisioned, so a capability added since is unavailable to it until the list is topped up. This adds every capability the engine now has to the list (nothing is removed) and changes no business data.
+        if (env.ENGINE_REHEARSAL !== "1") return bad("this route exists only on a rehearsal deployment", 404);
+        const body = (await request.json().catch(() => null)) as { confirm?: string } | null;
+        if (!body || body.confirm !== env.BUSINESS_ID) return bad("confirm must be the business id", 400);
+        if (!(await isEngineMode(env))) return bad("this business is not in engine mode, so nothing was done", 409);
+        const have = await availabilityOf(env);
+        await env.OFFICE_DB.prepare("INSERT INTO eng_config (key, value_json) VALUES ('available', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").bind(JSON.stringify([...new Set([...have, ...CAPABILITY_IDS])])).run();
+        return Response.json({ added: CAPABILITY_IDS.filter((c) => !have.includes(c)), available: (await availabilityOf(env)).length });
+      }
       case "POST /ramp": {
         // The memory RAMP (staging only): fill ONE table with marker rows so a snapshot and a restore can be tried at size on a real object. Same conditions as provisioning; it touches the captures table and nothing else.
         if (env.ENGINE_REHEARSAL !== "1") return bad("this route exists only on a rehearsal deployment", 404);
