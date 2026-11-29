@@ -3,10 +3,10 @@
 // event that created them. This file only READS; facts.ts is the one write path. The same rules (what a valid name, role or contact detail is, and what an edit may do) serve the capability contracts and the fact layer, so they cannot disagree.
 import type { Env } from "../types";
 
-export const PARTY_ROLES = ["customer", "supplier"] as const;
+export const PARTY_ROLES = ["customer", "supplier", "worker"] as const;
 export type PartyRole = (typeof PARTY_ROLES)[number];
-export interface Contact { email?: string; phone?: string; address?: string; vatNumber?: string; paymentTermsDays?: string }
-export const CONTACT_FIELDS = ["email", "phone", "address", "vatNumber", "paymentTermsDays"] as const;
+export interface Contact { email?: string; phone?: string; address?: string; vatNumber?: string; paymentTermsDays?: string; hourlyRateMinor?: string }
+export const CONTACT_FIELDS = ["email", "phone", "address", "vatNumber", "paymentTermsDays", "hourlyRateMinor"] as const;
 export interface PartyProfile { id: number; kind: string; name: string; roles: string[]; contact: Contact; revisionEventIds: number[] }
 export interface Revision { name?: string; addRoles?: string[]; removeRoles?: string[]; contact?: Record<string, string | null> }
 
@@ -35,13 +35,14 @@ const CHECKS: Record<(typeof CONTACT_FIELDS)[number], (s: string) => string | nu
   phone: (s) => (/^\+?[0-9][0-9 ()-]{3,28}[0-9]$/.test(s) ? null : "phone must be a phone number"),
   address: (s) => (s.length <= 300 ? null : "address must be at most 300 characters"),
   paymentTermsDays: (s) => (/^(0|[1-9][0-9]{0,2})$/.test(s) && Number(s) <= 365 ? null : "paymentTermsDays must be a whole number of days from 0 to 365"),
+  hourlyRateMinor: (s) => (/^(0|[1-9][0-9]{0,8})$/.test(s) && Number(s) <= 100_000_000 ? null : "hourlyRateMinor must be the hourly cost in whole cents, 0 to 100000000"),
   vatNumber: (s) => (/^[A-Za-z0-9]{5,20}$/.test(s) ? null : "vatNumber must be 5 to 20 letters or digits, no spaces"),
 };
 // allowNull: an EDIT may clear a field (null); a CREATE may not.
 export function checkContact(v: unknown, allowNull: boolean): Checked<Record<string, string | null>> {
   if (!isObj(v)) return { ok: false, reason: "contact must be an object" };
   const stray = Object.keys(v).find((k) => !(CONTACT_FIELDS as readonly string[]).includes(k));
-  if (stray) return { ok: false, reason: `${stray} is not a contact field (email, phone, address, vatNumber, paymentTermsDays)` };
+  if (stray) return { ok: false, reason: `${stray} is not a contact field (email, phone, address, vatNumber, paymentTermsDays, hourlyRateMinor)` };
   const out: Record<string, string | null> = {};
   for (const k of CONTACT_FIELDS) {
     const x = v[k];
@@ -60,7 +61,7 @@ export function applyRevision(p: PartyProfile, r: Revision): { ok: true; next: P
   const roles = new Set(p.roles);
   for (const x of r.addRoles ?? []) { if (roles.has(x)) return { ok: false, code: "invalid_state", reason: `This party is already a ${x}.` }; roles.add(x); }
   for (const x of r.removeRoles ?? []) { if (!roles.has(x)) return { ok: false, code: "invalid_state", reason: `This party is not a ${x}, so that role cannot be removed.` }; roles.delete(x); }
-  if (roles.size === 0) return { ok: false, code: "invalid_state", reason: "A party must stay a customer or a supplier." };
+  if (roles.size === 0) return { ok: false, code: "invalid_state", reason: "A party must keep at least one role (customer, supplier or worker)." };
   const contact: Contact = { ...p.contact };
   for (const [k, v] of Object.entries(r.contact ?? {})) { if (v === null) delete (contact as Record<string, string>)[k]; else (contact as Record<string, string>)[k] = v; }
   const next: PartyProfile = { ...p, name: r.name ?? p.name, roles: [...roles].sort(), contact };

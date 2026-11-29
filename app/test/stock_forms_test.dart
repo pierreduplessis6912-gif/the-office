@@ -8,6 +8,21 @@ import 'package:the_office/engine/assistant_model.dart';
 import 'package:the_office/engine/stock_forms.dart';
 import 'package:the_office/engine/stocktake_page.dart';
 
+class _StaffApi extends _Api {
+  _StaffApi(super.fixtures);
+
+  @override
+  Future<EngineResponse> parties({String? role}) async => const EngineResponse(200, <String, Object?>{
+        'status': 'ok',
+        'result': <String, Object?>{
+          'parties': [
+            <String, Object?>{'id': 41, 'name': 'Sipho', 'roles': ['worker'], 'contact': <String, Object?>{'hourlyRateMinor': '9500'}},
+            <String, Object?>{'id': 42, 'name': 'Thabo', 'roles': ['worker'], 'contact': <String, Object?>{}},
+          ],
+        },
+      });
+}
+
 class _Api extends FixtureEngineApi {
   final List<List<Object?>> sent = <List<Object?>>[];
   _Api(Map<String, EngineResponse> fixtures) : super(fixtures);
@@ -269,5 +284,26 @@ void main() {
     expect(hoursText(120), '2 h');
     expect(hoursText(150), '2.5 h');
     expect(hoursText(100), '1.67 h');
+  });
+
+  testWidgets('choosing a person fills their hourly rate and sends their name with the time', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final api = _StaffApi(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showLogTimeDialog(c, api, job: jobWith(const <JobStockLine>[]), clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('time-worker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sipho · R95.00 an hour').last);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '95.00'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('time-hours')), '2');
+    await tester.enterText(find.byKey(const Key('time-rate')), '');
+    await tester.tap(find.byKey(const Key('time-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'job.log_time');
+    expect(api.sent.single.last, <String, Object?>{'jobId': 7, 'workedOn': '2026-11-29', 'minutes': 120, 'workerId': 41});
   });
 }

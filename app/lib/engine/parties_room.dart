@@ -77,7 +77,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
   static const _grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
 
   Widget _row(PartyEntry p) {
-    final role = p.isCustomer ? 'Customer' : (p.roles.contains('supplier') ? 'Supplier' : '');
+    final role = p.isCustomer ? 'Customer' : (p.roles.contains('supplier') ? 'Supplier' : (p.isWorker ? 'Staff' : ''));
     final contact = <String>[if (p.email.isNotEmpty) p.email, if (p.phone.isNotEmpty) p.phone].join(' · ');
     return Card(
       key: Key('party-row-${p.id}'),
@@ -135,6 +135,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
       child: ListView(padding: const EdgeInsets.all(12), children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('party-back'), onPressed: () => setState(() => _open = null), icon: const Icon(Icons.arrow_back), label: const Text('Customers and suppliers'))),
         Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        if (p.hourlyRateMinor.isNotEmpty) Text('Hourly rate: R${(int.parse(p.hourlyRateMinor) / 100).toStringAsFixed(2)}', key: const Key('party-hourly'), style: _grey),
         if (p.paymentTermsDays.isNotEmpty) Text('Payment term: ${p.paymentTermsDays} days', key: const Key('party-terms'), style: _grey),
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('party-edit'), onPressed: () => setState(() => _editing = p), icon: const Icon(Icons.edit_outlined), label: const Text('Change details'))),
         body,

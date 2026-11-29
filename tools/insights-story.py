@@ -68,11 +68,21 @@ def finish(job):
         print("no vinyl stock found, so no stock was issued to the lobby job")
     print("done")
 
+def staff():
+    """a person on staff with an hourly rate on their card, and time logged on the lobby job by name alone (the rate comes from the card)"""
+    if named(call("GET", "/engine/parties?name=Sipho")[1], "name", "Sipho") is not None:
+        print("Sipho already exists, so no staff step was done"); return
+    job = named(call("GET", "/engine/jobs?status=any")[1], "reference", "Nkosi lobby")
+    if job is None:
+        print("no lobby job yet, so no staff step was done"); return
+    sipho = step("Staff: Sipho at R95 an hour", "party.create", {"kind": "person", "name": "Sipho", "roles": ["worker"], "contact": {"hourlyRateMinor": "9500"}}, ["id", "partyId"])
+    step("Log 4 hours by Sipho, by name only", "job.log_time", {"jobId": job["id"], "workedOn": "2026-11-27", "minutes": 240, "workerId": sipho, "note": "Skirting and thresholds"})
+
 if named(call("GET", "/engine/parties?name=Nkosi")[1], "name", "Nkosi Properties") is not None:
     lobby_job = named(call("GET", "/engine/jobs?status=any")[1], "reference", "Nkosi lobby")
     if lobby_job is not None and (lobby_job.get("labour") or {}).get("minutes", 0) == 0:
-        print("the story stopped part way last time: finishing it"); finish(lobby_job["id"]); sys.exit(0)
-    print("Nkosi Properties already exists, so nothing was done"); sys.exit(0)
+        print("the story stopped part way last time: finishing it"); finish(lobby_job["id"]); staff(); sys.exit(0)
+    staff(); print("Nkosi Properties already exists, so nothing more was done"); sys.exit(0)
 
 nk = step("Customer: Nkosi Properties", "party.create", {"kind": "organisation", "name": "Nkosi Properties", "roles": ["customer"]}, ["id", "partyId"])
 mk = step("Customer: Mokoena Interiors", "party.create", {"kind": "organisation", "name": "Mokoena Interiors", "roles": ["customer"]}, ["id", "partyId"])
@@ -116,3 +126,4 @@ job = step("Job: Nkosi lobby floor", "job.create", {"partyId": nk, "description"
 step("Link the lobby invoice to the job", "job.link", {"jobId": job, "documentId": lobby})
 step("Link the lobby materials to the job", "job.link", {"jobId": job, "documentId": lobby_mat})
 finish(job)
+staff()

@@ -111,7 +111,7 @@ void main() {
     await tester.tap(find.byKey(const Key('party-form-send')));
     await tester.pump();
     expect(api.proposed, isEmpty);
-    expect(find.text('Choose customer, supplier or both.'), findsOneWidget);
+    expect(find.text('Choose customer, supplier, staff or a mix.'), findsOneWidget);
   });
 
   testWidgets("shows the engine's reason when it refuses and keeps what was typed", (tester) async {
@@ -151,5 +151,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byKey(const Key('party-form-name')), findsNothing);
     expect(api.partiesReads, greaterThan(before));
+  });
+
+  testWidgets('a staff member can be added with an hourly rate, sent as whole cents text', (tester) async {
+    final api = _FormApi(fixtures, _held);
+    await _openForm(tester, api);
+    await tester.enterText(find.byKey(const Key('party-form-name')), 'Sipho');
+    await tester.tap(find.byKey(const Key('party-form-customer')));
+    await tester.tap(find.byKey(const Key('party-form-worker')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('party-form-hourly')), '95');
+    await tester.ensureVisible(find.byKey(const Key('party-form-send')));
+    await tester.tap(find.byKey(const Key('party-form-send')));
+    await tester.pump();
+    await tester.pump();
+    expect(api.proposed.single['payload'], <String, Object?>{'kind': 'person', 'name': 'Sipho', 'roles': <String>['worker'], 'contact': <String, Object?>{'hourlyRateMinor': '9500'}});
   });
 }

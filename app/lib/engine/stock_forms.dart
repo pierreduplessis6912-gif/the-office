@@ -444,16 +444,40 @@ Future<void> showLogTimeDialog(BuildContext context, EngineApi api, {required Jo
   final hours = TextEditingController();
   final rate = TextEditingController();
   final note = TextEditingController();
+  // the people on staff, so a name can stand in for typing the rate each time (none listed is fine: the rate is typed)
+  var staff = <PartyEntry>[];
+  try {
+    final r = await api.parties(role: 'worker');
+    staff = (parsePartyList(r.status, r.body) ?? <PartyEntry>[]).where((x) => x.isWorker).toList();
+  } catch (_) {}
+  if (!context.mounted) return;
+  PartyEntry? who;
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('Log time on ${job.description}'),
-      content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(key: const Key('time-hours'), controller: hours, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'How many hours (for example 2.5)')),
-          TextField(key: const Key('time-rate'), controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you (rand)')),
-          TextField(key: const Key('time-note'), controller: note, decoration: const InputDecoration(labelText: 'What was done (optional)')),
-        ]),
+      content: StatefulBuilder(
+        builder: (ctx, setInner) => SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            if (staff.isNotEmpty)
+              DropdownButtonFormField<int?>(
+                key: const Key('time-worker'),
+                initialValue: who?.id,
+                decoration: const InputDecoration(labelText: 'Who did the work'),
+                items: [
+                  const DropdownMenuItem<int?>(value: null, child: Text('Not named')),
+                  for (final p in staff) DropdownMenuItem<int?>(value: p.id, child: Text(p.hourlyRateMinor.isEmpty ? p.name : '${p.name} · R${(int.parse(p.hourlyRateMinor) / 100).toStringAsFixed(2)} an hour')),
+                ],
+                onChanged: (id) => setInner(() {
+                  who = id == null ? null : staff.firstWhere((x) => x.id == id);
+                  if (who != null && who!.hourlyRateMinor.isNotEmpty) rate.text = (int.parse(who!.hourlyRateMinor) / 100).toStringAsFixed(2);
+                }),
+              ),
+            TextField(key: const Key('time-hours'), controller: hours, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'How many hours (for example 2.5)')),
+            TextField(key: const Key('time-rate'), controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: who == null ? 'What an hour costs you (rand)' : 'What an hour costs you (rand, leave empty to use their rate)')),
+            TextField(key: const Key('time-note'), controller: note, decoration: const InputDecoration(labelText: 'What was done (optional)')),
+          ]),
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
@@ -462,12 +486,14 @@ Future<void> showLogTimeDialog(BuildContext context, EngineApi api, {required Jo
     ),
   );
   final h = double.tryParse(hours.text.trim().replaceAll(',', '.'));
-  final r = randToMinor(rate.text);
+  final rateText = rate.text.trim();
+  final r = rateText.isEmpty ? null : randToMinor(rateText);
   final what = note.text.trim();
   if (ok != true || !context.mounted) return;
   if (h == null || h <= 0 || h > 24) return _say(context, 'Type the hours as a number up to 24, for example 2.5.');
-  if (r == null) return _say(context, 'Type what an hour costs you in rand, for example 120.00.');
-  _say(context, await _propose(api, 'job.log_time', <String, Object?>{'jobId': job.id, 'workedOn': _today(clock), 'minutes': (h * 60).round(), 'rateMinor': r, if (what.isNotEmpty) 'note': what}, 'Log time on ${job.description}'));
+  if (rateText.isNotEmpty && r == null) return _say(context, 'Type what an hour costs you in rand, for example 120.00.');
+  if (r == null && who == null) return _say(context, staff.isEmpty ? 'Type what an hour costs you in rand, for example 120.00.' : 'Type what an hour costs you in rand, for example 120.00, or choose who did the work.');
+  _say(context, await _propose(api, 'job.log_time', <String, Object?>{'jobId': job.id, 'workedOn': _today(clock), 'minutes': (h * 60).round(), if (r != null) 'rateMinor': r, if (who != null) 'workerId': who!.id, if (what.isNotEmpty) 'note': what}, 'Log time on ${job.description}'));
 }
 
 /// Takes back a time entry logged by mistake. Only proposes.

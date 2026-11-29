@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show parseProposal;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'money_input.dart';
 
 class PartyEditForm extends StatefulWidget {
   final EngineApi api;
@@ -23,6 +24,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
   late final _email = TextEditingController(text: widget.party.email);
   late final _address = TextEditingController(text: widget.party.address);
   late final _terms = TextEditingController(text: widget.party.paymentTermsDays);
+  late final _hourly = TextEditingController(text: widget.party.hourlyRateMinor.isEmpty ? '' : (int.parse(widget.party.hourlyRateMinor) / 100).toStringAsFixed(2));
   bool _sending = false;
   bool _sent = false;
   String? _problem;
@@ -34,6 +36,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
     _email.dispose();
     _address.dispose();
     _terms.dispose();
+    _hourly.dispose();
     super.dispose();
   }
 
@@ -46,6 +49,9 @@ class _PartyEditFormState extends State<PartyEditForm> {
       if (!RegExp(r'^(0|[1-9][0-9]{0,2})$').hasMatch(terms)) return setState(() => _problem = 'The payment term is a whole number of days, like 30.');
       if (int.parse(terms) > 365) return setState(() => _problem = 'The payment term can be at most 365 days.');
     }
+    final hourlyText = _hourly.text.trim();
+    final hourly = hourlyText.isEmpty ? null : randToMinor(hourlyText);
+    if (p.isWorker && hourlyText.isNotEmpty && hourly == null) return setState(() => _problem = 'Type the hourly rate in rand, for example 120.00.');
     // only what changed is sent; a detail that had a value and is now empty is cleared (null)
     final contact = <String, Object?>{};
     void detail(String key, String now, String before) {
@@ -61,6 +67,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
     detail('email', _email.text.trim(), p.email);
     detail('address', _address.text.trim(), p.address);
     if (p.isCustomer) detail('paymentTermsDays', terms, p.paymentTermsDays);
+    if (p.isWorker) detail('hourlyRateMinor', hourly == null ? '' : hourly.toString(), p.hourlyRateMinor);
     final payload = <String, Object?>{
       'partyId': p.id,
       if (name != p.name) 'name': name,
@@ -108,6 +115,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
         TextField(key: const Key('party-edit-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
         TextField(key: const Key('party-edit-email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
         TextField(key: const Key('party-edit-address'), controller: _address, decoration: const InputDecoration(labelText: 'Address')),
+        if (widget.party.isWorker) TextField(key: const Key('party-edit-hourly'), controller: _hourly, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you, in rand')),
         if (widget.party.isCustomer) TextField(key: const Key('party-edit-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days')),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-edit-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),

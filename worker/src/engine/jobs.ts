@@ -252,7 +252,7 @@ export function checkSnagCloseInput(v: unknown): Checked<{ jobId: number; snagId
   return { ok: true, value: { jobId: v.jobId, snagId: v.snagId } };
 }
 
-export interface TimeLogInput { jobId: number; workedOn: string; minutes: number; rateMinor: number; workerId?: number; note?: string }
+export interface TimeLogInput { jobId: number; workedOn: string; minutes: number; rateMinor?: number; workerId?: number; note?: string }
 export function checkTimeLogInput(v: unknown): Checked<TimeLogInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
   const stray = Object.keys(v).find((k) => !["jobId", "workedOn", "minutes", "rateMinor", "workerId", "note"].includes(k));
@@ -260,8 +260,9 @@ export function checkTimeLogInput(v: unknown): Checked<TimeLogInput> {
   if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
   const d = checkDate(v.workedOn, "workedOn"); if (!d.ok) return d;
   if (typeof v.minutes !== "number" || !Number.isSafeInteger(v.minutes) || v.minutes < 1 || v.minutes > 1440) return { ok: false, reason: "minutes must be a whole number from 1 to 1440 (a day)" };
-  if (typeof v.rateMinor !== "number" || !Number.isSafeInteger(v.rateMinor) || v.rateMinor < 0 || v.rateMinor > 100_000_000) return { ok: false, reason: "rateMinor must be the hourly rate in whole cents, 0 or more" };
-  const out: TimeLogInput = { jobId: v.jobId, workedOn: d.value, minutes: v.minutes, rateMinor: v.rateMinor };
+  if (v.rateMinor === undefined && v.workerId === undefined) return { ok: false, reason: "give the hourly rate (rateMinor), or the person (workerId) whose own rate is on file" };
+  if (v.rateMinor !== undefined && (typeof v.rateMinor !== "number" || !Number.isSafeInteger(v.rateMinor) || v.rateMinor < 0 || v.rateMinor > 100_000_000)) return { ok: false, reason: "rateMinor must be the hourly rate in whole cents, 0 or more" };
+  const out: TimeLogInput = { jobId: v.jobId, workedOn: d.value, minutes: v.minutes, ...(v.rateMinor !== undefined ? { rateMinor: v.rateMinor as number } : {}) };
   if (v.workerId !== undefined) { if (!whole(v.workerId)) return { ok: false, reason: "workerId must be a record number" }; out.workerId = v.workerId; }
   if (v.note !== undefined) { const n = text(v.note, "note", 200); if (!n.ok) return n; out.note = n.value; }
   return { ok: true, value: out };
@@ -279,8 +280,18 @@ export async function planTimeLog(env: Env, input: TimeLogInput): Promise<TimeLo
   const c = checkTimeLogInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await jobOrThrow(env, c.value.jobId);
   if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so time cannot be logged on it.");
-  if (c.value.workerId !== undefined && !(await partyProfile(env, c.value.workerId))) throw new EngineError("not_found", "There is no such person.");
-  const dup = f.time.find((t) => !t.voided && t.workedOn === c.value.workedOn && t.minutes === c.value.minutes && t.rateMinor === c.value.rateMinor && t.workerId === (c.value.workerId ?? null) && (t.note ?? "") === (c.value.note ?? ""));
+  let rate = c.value.rateMinor;
+  if (c.value.workerId !== undefined) {
+    const who = await partyProfile(env, c.value.workerId);
+    if (!who) throw new EngineError("not_found", "There is no such person.");
+    if (rate === undefined) {
+      const onFile = who.contact.hourlyRateMinor;
+      if (onFile === undefined) throw new EngineError("invalid_state", `${who.name} has no hourly rate on file. Give the rate for this entry, or set it on their card.`);
+      rate = Number(onFile);   // the rate is copied into the entry, so changing a person's rate later never rewrites time already logged
+    }
+  }
+  c.value.rateMinor = rate;
+  const dup = f.time.find((t) => !t.voided && t.workedOn === c.value.workedOn && t.minutes === c.value.minutes && t.rateMinor === rate && t.workerId === (c.value.workerId ?? null) && (t.note ?? "") === (c.value.note ?? ""));
   if (dup) throw new EngineError("duplicate", "That time is already logged on this job. Nothing was added.");
   return c.value;
 }

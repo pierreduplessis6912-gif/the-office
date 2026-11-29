@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../slice_model.dart' show parseProposal;
 import 'engine_api.dart';
+import 'money_input.dart';
 
 class PartyForm extends StatefulWidget {
   final EngineApi api;
@@ -20,9 +21,11 @@ class _PartyFormState extends State<PartyForm> {
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _terms = TextEditingController();
+  final _hourly = TextEditingController();
   bool _organisation = false;
   bool _customer = true;
   bool _supplier = false;
+  bool _worker = false;
   bool _sending = false;
   bool _sent = false;
   String? _problem;
@@ -33,13 +36,17 @@ class _PartyFormState extends State<PartyForm> {
     _phone.dispose();
     _email.dispose();
     _terms.dispose();
+    _hourly.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
     final name = _name.text.trim();
     if (name.isEmpty) return setState(() => _problem = 'Type the name first.');
-    if (!_customer && !_supplier) return setState(() => _problem = 'Choose customer, supplier or both.');
+    if (!_customer && !_supplier && !_worker) return setState(() => _problem = 'Choose customer, supplier, staff or a mix.');
+    final hourlyText = _hourly.text.trim();
+    final hourly = hourlyText.isEmpty ? null : randToMinor(hourlyText);
+    if (_worker && hourlyText.isNotEmpty && hourly == null) return setState(() => _problem = 'Type the hourly rate in rand, for example 120.00.');
     final terms = _terms.text.trim();
     if (_customer && terms.isNotEmpty && !RegExp(r'^(0|[1-9][0-9]{0,2})$').hasMatch(terms)) return setState(() => _problem = 'The payment term is a whole number of days, like 30.');
     if (_customer && terms.isNotEmpty && int.parse(terms) > 365) return setState(() => _problem = 'The payment term can be at most 365 days.');
@@ -47,11 +54,12 @@ class _PartyFormState extends State<PartyForm> {
       if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(),
       if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
       if (_customer && terms.isNotEmpty) 'paymentTermsDays': terms,
+      if (_worker && hourly != null) 'hourlyRateMinor': hourly.toString(),
     };
     final payload = <String, Object?>{
       'kind': _organisation ? 'organisation' : 'person',
       'name': name,
-      'roles': <String>[if (_customer) 'customer', if (_supplier) 'supplier'],
+      'roles': <String>[if (_customer) 'customer', if (_supplier) 'supplier', if (_worker) 'worker'],
       if (contact.isNotEmpty) 'contact': contact,
     };
     setState(() {
@@ -89,7 +97,7 @@ class _PartyFormState extends State<PartyForm> {
     }
     return SafeArea(
       child: ListView(padding: const EdgeInsets.all(12), children: [
-        const Text('New customer or supplier', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        const Text('New customer, supplier or staff', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         TextField(key: const Key('party-form-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
         const SizedBox(height: 8),
@@ -103,10 +111,13 @@ class _PartyFormState extends State<PartyForm> {
           FilterChip(key: const Key('party-form-customer'), label: const Text('Customer'), selected: _customer, onSelected: (v) => setState(() => _customer = v)),
           const SizedBox(width: 8),
           FilterChip(key: const Key('party-form-supplier'), label: const Text('Supplier'), selected: _supplier, onSelected: (v) => setState(() => _supplier = v)),
+          const SizedBox(width: 8),
+          FilterChip(key: const Key('party-form-worker'), label: const Text('Staff'), selected: _worker, onSelected: (v) => setState(() => _worker = v)),
         ]),
         TextField(key: const Key('party-form-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)')),
         TextField(key: const Key('party-form-email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (optional)')),
         if (_customer) TextField(key: const Key('party-form-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days (optional)')),
+        if (_worker) TextField(key: const Key('party-form-hourly'), controller: _hourly, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you, in rand (optional)')),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
         Row(children: [

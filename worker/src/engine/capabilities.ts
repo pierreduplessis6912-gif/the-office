@@ -123,11 +123,11 @@ export const partiesFind: ReadCapability<{ name?: string; role?: string }> = {
     if (params.role !== undefined) { if (typeof params.role !== "string" || !(PARTY_ROLES as readonly string[]).includes(params.role)) return { ok: false, reason: `role must be ${PARTY_ROLES.join(" or ")}` }; out.role = params.role; }
     return { ok: true, value: out };
   },
-  async run(env, _viewer, value) {
+  async run(env, viewer, value) {
     const needle = value.name ? value.name.toLowerCase() : null;
     const hits = (await allProfiles(env)).filter((p) => (!needle || p.name.toLowerCase().includes(needle)) && (!value.role || p.roles.includes(value.role)));
     return {
-      parties: hits.slice(0, 50).map((p) => ({ ref: { kind: "party", id: p.id }, id: p.id, name: p.name, kind: p.kind, roles: p.roles, contact: p.contact })),
+      parties: hits.slice(0, 50).map((p) => ({ ref: { kind: "party", id: p.id }, id: p.id, name: p.name, kind: p.kind, roles: p.roles, contact: showValue(viewer) ? p.contact : Object.fromEntries(Object.entries(p.contact).filter(([k]) => k !== "hourlyRateMinor")) })),
       count: hits.length, truncated: hits.length > 50, derivedBy: "parties.allProfiles",
     };
   },
