@@ -1,23 +1,18 @@
 {
- "commit": "46c72a5",
- "when": "2026-11-29T11:43:03.299759+00:00",
+ "commit": "2c3a93a",
+ "when": "2026-11-29T11:45:48.636515+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/drilldown_pages_test.dart: a job shows the stock held and issued as the engine read it, marks stock tied only by name, and lists its documents (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing \u00b7 by name: []>",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/expenses_room_test.dart: each expense is shown with its supplier, category, date, total and whether the VAT is claimable",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/expenses_room_test.dart: an empty list says so",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/expenses_room_test.dart: a list that cannot be read says so, and Check again reads it once more",
   "::endgroup::",
   "",
-  "::error::481 tests passed, 1 failed."
+  "\ud83c\udf89 482 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
