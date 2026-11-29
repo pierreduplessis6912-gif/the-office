@@ -17,6 +17,12 @@ class _Api extends FixtureEngineApi {
   Future<EngineResponse> read(String path) async => reads[path] ?? const EngineResponse(500, null);
   @override
   Future<EngineResponse> record(String kind, int id) async => records['$kind/$id'] ?? const EngineResponse(404, null);
+  final List<List<Object?>> proposed = <List<Object?>>[];
+  @override
+  Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
+    proposed.add(<Object?>[capability, payload]);
+    return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 9});
+  }
 }
 
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
@@ -147,5 +153,60 @@ void main() {
   testWidgets('a job with no reference shows no stock and says why', (tester) async {
     await _show(tester, JobPage(api: _Api(fixtures), job: job('')));
     expect(find.textContaining('no reference'), findsOneWidget);
+  });
+
+  testWidgets('an open purchase order offers Receive goods, and what is typed goes for approval as a proposal', (tester) async {
+    final po = _ok(<String, Object?>{
+      'ref': <String, Object?>{'kind': 'document', 'id': 3},
+      'version': 1,
+      'title': 'Purchase order #1',
+      'fields': <Object?>[
+        <String, Object?>{'key': 'kind', 'label': 'Kind', 'value': 'purchase_order'},
+        <String, Object?>{'key': 'status', 'label': 'Status', 'value': 'open'},
+      ],
+      'collections': <String, Object?>{
+        'progress': <Object?>[
+          <String, Object?>{'lineNo': 1, 'description': 'Vinyl plank 4mm', 'orderedMilli': 100000, 'receivedMilli': 0, 'remainingMilli': 100000, 'stockedMilli': 0, 'itemId': 1},
+        ],
+      },
+      'relations': <Object?>[],
+      'actions': <Object?>[],
+      'history': <Object?>[],
+    });
+    final api = _Api(fixtures, records: <String, EngineResponse>{'document/3': po});
+    await _show(tester, RecordPage(api: api, kind: 'document', id: 3));
+    expect(find.textContaining('still to come 100'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('action-receive-goods')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.enterText(find.byKey(const Key('receive-line-1')), '80');
+    await tester.tap(find.byKey(const Key('receive-send')));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(api.proposed.length, 1);
+    expect(api.proposed.first.first, 'goods.receive');
+    final payload = api.proposed.first.last as Map<String, Object?>;
+    expect(payload['orderId'], 3);
+    expect((payload['lines'] as List).first, <String, Object?>{'lineNo': 1, 'quantityMilli': 80000});
+  });
+
+  testWidgets('a received purchase order offers no Receive goods; a goods receipt offers Put into stock', (tester) async {
+    Map<String, Object?> rec(String kind, String status) => <String, Object?>{
+          'ref': <String, Object?>{'kind': 'document', 'id': 3},
+          'version': 1,
+          'title': 'Doc',
+          'fields': <Object?>[
+            <String, Object?>{'key': 'kind', 'label': 'Kind', 'value': kind},
+            <String, Object?>{'key': 'status', 'label': 'Status', 'value': status},
+          ],
+          'collections': <String, Object?>{},
+          'relations': <Object?>[],
+          'actions': <Object?>[],
+          'history': <Object?>[],
+        };
+    await _show(tester, RecordPage(api: _Api(fixtures, records: <String, EngineResponse>{'document/3': _ok(rec('purchase_order', 'received'))}), kind: 'document', id: 3));
+    expect(find.byKey(const Key('action-receive-goods')), findsNothing);
+    await _show(tester, RecordPage(api: _Api(fixtures, records: <String, EngineResponse>{'document/3': _ok(rec('goods_receipt', 'received'))}), kind: 'document', id: 3));
+    expect(find.byKey(const Key('action-into-stock')), findsOneWidget);
   });
 }

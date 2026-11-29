@@ -72,6 +72,10 @@ class _RecordPageState extends State<RecordPage> {
       final unit = row['unit'] is String ? ' ${row['unit']}' : '';
       return '${row['description'] ?? ''} · ${_cell('quantityMilli', row['quantityMilli'], currency)}$unit × ${_cell('unitPriceMinor', row['unitPriceMinor'], currency)}';
     }
+    if (collection == 'progress') {
+      final unit = row['unit'] is String ? ' ${row['unit']}' : '';
+      return '${row['description'] ?? ''} · ordered ${_cell('orderedMilli', row['orderedMilli'], currency)}$unit · arrived ${_cell('receivedMilli', row['receivedMilli'], currency)} · in stock ${_cell('stockedMilli', row['stockedMilli'], currency)} · still to come ${_cell('remainingMilli', row['remainingMilli'], currency)}';
+    }
     final parts = <String>[];
     for (final e in row.entries) {
       final text = _cell(e.key, e.value, currency);
@@ -111,6 +115,134 @@ class _RecordPageState extends State<RecordPage> {
         child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600)),
       );
 
+  String _field(SliceRecord r, String key) {
+    for (final f in r.fields) {
+      if (f.key == key) return f.display;
+    }
+    return '';
+  }
+
+  String _today() {
+    final d = DateTime.now();
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
+  }
+
+  /// What can be done from here. Each is only a PROPOSAL: it waits under "To approve" until the person approves it, like every other change.
+  List<Widget> _actionButtons(SliceRecord r) {
+    final kind = _field(r, 'kind');
+    final status = _field(r, 'status');
+    final out = <Widget>[];
+    if (kind == 'purchase_order' && status != 'received' && status != 'cancelled' && status != 'closed') {
+      out.add(OutlinedButton.icon(key: const Key('action-receive-goods'), onPressed: () => _receiveGoods(r), icon: const Icon(Icons.local_shipping_outlined), label: const Text('Receive goods')));
+    }
+    if (kind == 'goods_receipt') {
+      out.add(OutlinedButton.icon(key: const Key('action-into-stock'), onPressed: () => _intoStock(r), icon: const Icon(Icons.inventory_2_outlined), label: const Text('Put into stock')));
+    }
+    for (final a in r.actions) {
+      if (a.capability == 'quotation.accept' && a.valid) {
+        out.add(OutlinedButton.icon(key: const Key('action-accept-quote'), onPressed: () => _send('quotation.accept', <String, Object?>{'quotationId': r.ref.id}, 'Accept quotation ${r.title}'), icon: const Icon(Icons.check_circle_outline), label: Text(a.label)));
+      }
+    }
+    if (out.isEmpty) return const <Widget>[];
+    return <Widget>[
+      _heading('DO SOMETHING'),
+      Wrap(spacing: 8, runSpacing: 8, children: out),
+    ];
+  }
+
+  Future<void> _send(String capability, Map<String, Object?> payload, String said) async {
+    String note;
+    try {
+      final response = await widget.api.propose(capability, payload, said);
+      final b = response.body;
+      note = response.status == 200 && b is Map && b['status'] == 'held' ? 'Sent for approval. Find it under To approve.' : (b is Map && b['message'] is String ? b['message'] as String : 'The Office could not take that.');
+    } catch (_) {
+      note = 'The Office could not take that. Try again.';
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+  }
+
+  Future<void> _receiveGoods(SliceRecord r) async {
+    final progress = r.collections['progress'] ?? const <Map<String, Object?>>[];
+    final open = progress.where((p) => p['remainingMilli'] is int && (p['remainingMilli'] as int) > 0).toList();
+    if (open.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nothing is left to receive on this order.')));
+      return;
+    }
+    final controllers = <int, TextEditingController>{};
+    for (final p in open) {
+      controllers[p['lineNo'] as int] = TextEditingController(text: quantityFromMilli(p['remainingMilli'] as int));
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('What arrived?'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final p in open)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextField(
+                  key: Key('receive-line-${p['lineNo']}'),
+                  controller: controllers[p['lineNo'] as int],
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: '${p['description']} (${quantityFromMilli(p['remainingMilli'] as int)} still to come)'),
+                ),
+              ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('receive-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final lines = <Map<String, Object?>>[];
+    for (final p in open) {
+      final text = controllers[p['lineNo'] as int]!.text.trim();
+      final qty = double.tryParse(text);
+      if (qty == null || qty <= 0) continue;
+      lines.add(<String, Object?>{'lineNo': p['lineNo'], 'quantityMilli': (qty * 1000).round()});
+    }
+    if (lines.isEmpty) return;
+    await _send('goods.receive', <String, Object?>{'orderId': r.ref.id, 'receivedOn': _today(), 'lines': lines}, 'Receive goods on ${r.title}');
+  }
+
+  Future<void> _intoStock(SliceRecord r) async {
+    final locations = <Map<String, Object?>>[];
+    try {
+      final response = await widget.api.read('/engine/stock');
+      final b = response.body;
+      if (response.status == 200 && b is Map && b['result'] is Map && (b['result'] as Map)['locations'] is List) {
+        for (final l in (b['result'] as Map)['locations'] as List) {
+          if (l is Map) locations.add(Map<String, Object?>.from(l));
+        }
+      }
+    } catch (_) {
+      // no locations means nothing to choose from
+    }
+    if (!mounted) return;
+    if (locations.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('There is no stock location to put it in yet.')));
+      return;
+    }
+    final chosen = await showDialog<int>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Put it into which location?'),
+        children: [
+          for (final l in locations)
+            if (l['id'] is int) SimpleDialogOption(key: Key('into-location-${l['id']}'), onPressed: () => Navigator.of(ctx).pop(l['id'] as int), child: Text('${l['name'] ?? 'Location'}')),
+        ],
+      ),
+    );
+    if (chosen == null) return;
+    await _send('stock.receive_delivery', <String, Object?>{'receiptId': r.ref.id, 'locationId': chosen, 'receivedOn': _today()}, 'Put ${r.title} into stock');
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _record;
@@ -143,6 +275,7 @@ class _RecordPageState extends State<RecordPage> {
                 return ref == null ? text : InkWell(onTap: () => _open(ref), child: text);
               }),
           ],
+        ..._actionButtons(r),
         if (r.relations.isNotEmpty) ...[
           _heading('CONNECTED'),
           for (final rel in r.relations)
