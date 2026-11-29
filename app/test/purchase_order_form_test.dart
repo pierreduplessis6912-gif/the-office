@@ -92,6 +92,7 @@ void main() {
     final api = _Api(fixtures);
     await _open(tester, PurchaseOrderForm(key: UniqueKey(), api: api, onClose: () {}, clock: () => DateTime(2026, 11, 29)));
     await tester.ensureVisible(find.byKey(const Key('order-form-send')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('order-form-send')));
     await tester.pump();
     expect(find.text('Choose the supplier first.'), findsOneWidget);
@@ -101,6 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('order-form-expected')), '2026-11-01');
     await tester.ensureVisible(find.byKey(const Key('order-form-send')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('order-form-send')));
     await tester.pump();
     expect(find.text('The expected date is before the order date.'), findsOneWidget);
@@ -117,6 +119,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('quotation-form-line-0-description')), 'Labour');
     await tester.enterText(find.byKey(const Key('quotation-form-line-0-price')), '450');
     await tester.ensureVisible(find.byKey(const Key('quotation-form-send')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('quotation-form-send')));
     await tester.pump();
     await tester.pump();
