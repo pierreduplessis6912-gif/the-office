@@ -1,18 +1,21 @@
 {
- "commit": "e19450c",
- "when": "2026-11-29T05:35:43.105305+00:00",
+ "commit": "9a5bc08",
+ "when": "2026-11-29T06:33:09.030211+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/drilldown_pages_test.dart (failed)",
+  "Failed to load \"/home/runner/work/the-office/the-office/app/test/drilldown_pages_test.dart\":"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 466 tests passed."
+  "::error::460 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
