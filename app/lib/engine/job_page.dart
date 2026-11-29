@@ -107,6 +107,8 @@ class _JobPageState extends State<JobPage> {
         ]),
       );
 
+  String _kindWord(String kind) => kind.isEmpty ? 'Document' : '${kind[0].toUpperCase()}${kind.substring(1).replaceAll('_', ' ')}';
+
   String _q(Object? v) => v is int ? quantityFromMilli(v) : '';
 
   @override
@@ -138,6 +140,18 @@ class _JobPageState extends State<JobPage> {
           if (j.snagNotes.isNotEmpty) ...[
             _heading('OPEN SNAGS'),
             for (final n in j.snagNotes) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(n, style: const TextStyle(color: Color(0xFFB3261E)))),
+          ],
+          if (j.documents.isNotEmpty) ...[
+            _heading('DOCUMENTS FOR THIS JOB'),
+            for (final d in j.documents)
+              ListTile(
+                key: Key('job-doc-${d.id}'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text('${_kindWord(d.kind)}${d.number == null ? '' : ' #${d.number}'}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: d.id))),
+              ),
           ],
           _heading('STOCK PROMISED TO THIS JOB'),
           if (_loading) const Text('Reading…') else if (j.reference.isEmpty) const Text('This job has no reference, so no stock can be tied to it.') else if (_held.isEmpty) const Text('Nothing is being held for it.'),

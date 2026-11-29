@@ -53,6 +53,8 @@ class _InvoiceFormState extends State<InvoiceForm> {
     try {
       final p = await widget.api.parties(role: 'customer');
       final list = parsePartyList(p.status, p.body);
+      final picks = await loadStockPicks(widget.api);
+      _lines.setItems(picks);
       if (!mounted) return;
       setState(() {
         _customers = (list ?? <PartyEntry>[]).where((x) => x.isCustomer).toList();
@@ -86,7 +88,9 @@ class _InvoiceFormState extends State<InvoiceForm> {
       'issuedOn': _date.text.trim(),
       if (ref.isNotEmpty) 'reference': ref,
       if (due.isNotEmpty) 'terms': <String, Object?>{'dueOn': due},
-      'lines': lines,
+      'lines': [
+        for (var i = 0; i < lines.length; i++) <String, Object?>{...lines[i], if (_lines.itemOf(i) != null) 'itemId': _lines.itemOf(i)},
+      ],
     };
     setState(() {
       _sending = true;

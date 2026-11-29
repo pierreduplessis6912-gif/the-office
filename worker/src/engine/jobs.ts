@@ -154,6 +154,14 @@ export async function moneyFor(env: Env, jobId: number): Promise<JobMoney> {
   return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked };
 }
 
+/** The documents tied to a job (quotations, invoices, expenses) that still stand, in the order they were linked, each with its kind and number so a screen can open it. */
+export async function linkedDocuments(env: Env, jobId: number): Promise<Array<{ id: number; kind: string; number: number | null }>> {
+  const docs = await many<{ document_id: number; kind: string; number: number | null }>(env, "SELECT l.document_id, d.kind, n.number FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE l.job_id = ? ORDER BY l.id", jobId);
+  const out: Array<{ id: number; kind: string; number: number | null }> = [];
+  for (const d of docs) if (await isEffective(env, "document", d.document_id)) out.push({ id: d.document_id, kind: d.kind, number: d.number });
+  return out;
+}
+
 export async function jobOrThrow(env: Env, jobId: number): Promise<Folded> {
   if (!(await one(env, "SELECT 1 AS ok FROM eng_job WHERE id = ?", jobId))) throw new EngineError("not_found", "There is no such job.");
   const f = (await foldAll(env)).find((x) => x.id === jobId);

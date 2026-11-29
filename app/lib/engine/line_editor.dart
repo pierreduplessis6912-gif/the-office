@@ -2,9 +2,37 @@
 // the engine's own line shape ({description, quantityMilli, unit, unitPriceMinor, taxBp}); nothing is totalled here, the engine works the totals out and shows them on approval.
 import 'package:flutter/material.dart';
 
+import 'engine_api.dart';
 import 'money_input.dart';
 
+/// A stock item a line can be for: choosing one ties the line to the stock (so a delivery can go into stock, stock can be issued against it, and the reorder counts what is on order).
+class StockPick {
+  final int id;
+  final String name;
+  final String unit;
+  const StockPick(this.id, this.name, this.unit);
+}
+
+/// The active stock items, for the line pickers (GET /engine/items). An unreadable answer is an empty list: the lines then simply have no picker.
+Future<List<StockPick>> loadStockPicks(EngineApi api) async {
+  try {
+    final r = await api.read('/engine/items');
+    final b = r.body;
+    if (r.status != 200 || b is! Map || b['status'] != 'ok' || b['result'] is! Map) return const <StockPick>[];
+    final rows = (b['result'] as Map)['items'];
+    if (rows is! List) return const <StockPick>[];
+    final out = <StockPick>[];
+    for (final x in rows) {
+      if (x is Map && x['id'] is int && x['name'] is String && x['active'] != false) out.add(StockPick(x['id'] as int, x['name'] as String, x['unit'] is String ? x['unit'] as String : ''));
+    }
+    return out;
+  } catch (_) {
+    return const <StockPick>[];
+  }
+}
+
 class _LineRow {
+  int? itemId;
   final description = TextEditingController();
   final quantity = TextEditingController(text: '1');
   final unit = TextEditingController();
@@ -21,6 +49,36 @@ class _LineRow {
 class LineEditorController extends ChangeNotifier {
   final List<_LineRow> _rows = <_LineRow>[_LineRow()];
   int get count => _rows.length;
+
+  List<StockPick> _items = const <StockPick>[];
+  List<StockPick> get items => _items;
+  void setItems(List<StockPick> items) {
+    _items = items;
+    notifyListeners();
+  }
+
+  /// Ties a line to a stock item (or clears it). The line takes the item's name and unit if they were left blank.
+  void pickItem(int i, int? id) {
+    final r = _rows[i];
+    r.itemId = id;
+    if (id != null) {
+      final it = _items.firstWhere((x) => x.id == id, orElse: () => const StockPick(0, '', ''));
+      if (it.id != 0) {
+        if (r.description.text.trim().isEmpty) r.description.text = it.name;
+        if (r.unit.text.trim().isEmpty) r.unit.text = it.unit;
+      }
+    }
+    notifyListeners();
+  }
+
+  /// The item each line names, for the lines that name one: [{lineNo, itemId}] (line numbers start at 1, as the engine's do).
+  List<Map<String, Object?>> lineItems() => <Map<String, Object?>>[
+        for (var i = 0; i < _rows.length; i++)
+          if (_rows[i].itemId != null) <String, Object?>{'lineNo': i + 1, 'itemId': _rows[i].itemId},
+      ];
+
+  /// The item of line [i] (0-based), or null.
+  int? itemOf(int i) => _rows[i].itemId;
 
   void add() {
     _rows.add(_LineRow());
@@ -97,6 +155,17 @@ class LineEditor extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(8),
         child: Column(children: [
+          if (controller.items.isNotEmpty)
+            DropdownButtonFormField<int?>(
+              key: ValueKey<String>('$keyPrefix-line-$i-item-${r.itemId}'),
+              decoration: const InputDecoration(labelText: 'Stock item (optional)'),
+              initialValue: r.itemId,
+              items: [
+                const DropdownMenuItem<int?>(value: null, child: Text('Not a stock item')),
+                for (final it in controller.items) DropdownMenuItem<int?>(value: it.id, child: Text(it.name)),
+              ],
+              onChanged: (id) => controller.pickItem(i, id),
+            ),
           Row(children: [
             Expanded(child: TextField(key: Key('$keyPrefix-line-$i-description'), controller: r.description, decoration: InputDecoration(labelText: 'Line ${i + 1}: what is it'))),
             if (controller.count > 1) IconButton(key: Key('$keyPrefix-line-$i-remove'), tooltip: 'Remove this line', icon: const Icon(Icons.close), onPressed: () => controller.remove(i)),

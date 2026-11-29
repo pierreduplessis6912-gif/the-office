@@ -34,7 +34,7 @@ import { allExpenses, checkExpenseInput, EXPENSE_CATEGORIES, planExpense, planEx
 import { creditAvailable, debitsOf, planCreditApplication, planDebitNote, planRefund, planVoid } from "./credits";
 import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } from "./credits";
 import { attentionItems, recordedDueOn } from "./attention";
-import { allJobs, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
+import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
 
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -1486,7 +1486,7 @@ export const jobsFind: ReadCapability<{ partyId?: number; assigneeId?: number; s
     const { asOf, ...filter } = value;
     const today = asOf ?? businessToday();
     const all = await allJobs(env, filter, today);
-    return { jobs: all.slice(0, 100), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
+    return { jobs: await Promise.all(all.slice(0, 100).map(async (j) => ({ ...j, documents: await linkedDocuments(env, j.id) }))), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
   },
 };
 

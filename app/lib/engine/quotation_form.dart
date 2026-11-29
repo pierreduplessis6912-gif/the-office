@@ -52,6 +52,8 @@ class _QuotationFormState extends State<QuotationForm> {
     try {
       final p = await widget.api.parties(role: 'customer');
       final list = parsePartyList(p.status, p.body);
+      final picks = await loadStockPicks(widget.api);
+      _lines.setItems(picks);
       if (!mounted) return;
       setState(() {
         _customers = (list ?? <PartyEntry>[]).where((x) => x.isCustomer).toList();
@@ -82,6 +84,7 @@ class _QuotationFormState extends State<QuotationForm> {
       if (until.isNotEmpty) 'validUntil': until,
       if (ref.isNotEmpty) 'reference': ref,
       'lines': lines,
+      if (_lines.lineItems().isNotEmpty) 'lineItems': _lines.lineItems(),
     };
     setState(() {
       _sending = true;

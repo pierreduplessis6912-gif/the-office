@@ -27,6 +27,9 @@ module.exports = kit.guard('engine job money (J2)', async ({ check }) => {
   await link(job, quote.id); await link(job, inv.id); await link(job, exp.documentId);
   let m = await money(job);
   check(m.quotedMinor === 115000 && m.invoicedMinor === 115000 && m.paidMinor === 0 && m.spentMinor === 23000 && m.leftOverMinor === -23000 && m.linked === 3, `quoted, invoiced and spent show, nothing paid yet (${JSON.stringify(m)})`);
+  const docsOf = async (id) => (await capabilities.READS.find((q) => q.id === 'jobs.find').run(w.env, { caps: ['job.read'] }, { status: 'any', asOf: '2026-11-17' })).jobs.find((j) => j.id === id).documents;
+  const listed = await docsOf(job);
+  check(Array.isArray(listed) && listed.length === 3 && listed[0].id === quote.id && listed[0].kind === 'quotation' && listed[1].id === inv.id && listed[1].kind === 'invoice' && listed[2].id === exp.documentId && listed[2].kind === 'expense' && (await docsOf(other)).length === 0, `the job lists the documents tied to it, in order, with their kinds, so a screen can open each (${JSON.stringify(listed)})`);
 
   await facts.recordPayment(w.env, { direction: 'in', partyId: mokoena, amountMinor: 50000, currency: 'ZAR', occurredOn: '2026-11-10', method: 'eft', allocations: [{ documentId: inv.id, amountMinor: 50000 }] }, CTX);
   m = await money(job);
