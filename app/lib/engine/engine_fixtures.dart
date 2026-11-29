@@ -313,7 +313,7 @@ const Map<String, String> engineFixtureJson = <String, String>{
       "exports": [
         {
           "kind": "pdf",
-          "available": false
+          "available": true
         },
         {
           "kind": "share",
@@ -614,7 +614,7 @@ const Map<String, String> engineFixtureJson = <String, String>{
       "exports": [
         {
           "kind": "pdf",
-          "available": false
+          "available": true
         },
         {
           "kind": "share",
@@ -852,7 +852,7 @@ const Map<String, String> engineFixtureJson = <String, String>{
       "exports": [
         {
           "kind": "pdf",
-          "available": false
+          "available": true
         },
         {
           "kind": "share",
@@ -1010,7 +1010,7 @@ const Map<String, String> engineFixtureJson = <String, String>{
       "exports": [
         {
           "kind": "pdf",
-          "available": false
+          "available": true
         },
         {
           "kind": "share",
@@ -1159,7 +1159,7 @@ const Map<String, String> engineFixtureJson = <String, String>{
       "exports": [
         {
           "kind": "pdf",
-          "available": false
+          "available": true
         },
         {
           "kind": "share",

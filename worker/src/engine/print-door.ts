@@ -1,9 +1,8 @@
-// The doors to a printed page (routes.ts) share this: reading what was asked for, making the page's model, making a ten-minute link, opening one, and answering with the PDF. The link's path carries WHAT to print and WHO it was made for
+// What the doors to a printed page share, and all of it pure (the engine imports no package): reading what was asked for, making the page's model, and making and reading the path of a ten-minute link. The doors themselves (signing, drawing the PDF) are outside the engine: ../engine-print.ts. The link's path carries WHAT to print and WHO it was made for
 // (the member's name and permissions), and the whole path is signed, so it cannot be altered to print anything else or with more permission; after ten minutes it opens nothing.
 import type { Env } from "../types";
 import type { Member } from "./operations";
-import { PRINTABLE_REPORTS, printRecord, printReport, type PrintModel, type PrintOutcome } from "./print";
-import { renderPdf } from "./print-render";
+import { PRINTABLE_REPORTS, printRecord, printReport, type PrintOutcome } from "./print";
 
 export const PRINT_LINK_TTL_MS = 10 * 60 * 1000;
 export type PrintAsk = { record: string; params?: undefined } | { report: string; params: Record<string, string> };
@@ -37,8 +36,4 @@ export async function openPrintLink(env: Env, path: string): Promise<PrintOutcom
   try { made = JSON.parse(unb64(m[1])); } catch { return { status: "refused", code: "invalid_payload", message: "That link is not valid." }; }
   if (!made || !made.ask || !Array.isArray(made.caps)) return { status: "refused", code: "invalid_payload", message: "That link is not valid." };
   return printAsked(env, { email: made.email ?? null, caps: made.caps }, made.ask);
-}
-
-export async function pdfResponse(model: PrintModel): Promise<Response> {
-  return new Response(await renderPdf(model), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${model.fileName}.pdf"`, "Cache-Control": "private, no-store" } });
 }

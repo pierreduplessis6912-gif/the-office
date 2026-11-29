@@ -1,7 +1,7 @@
-// THE ONE RENDERER. It draws any PrintModel (print.ts) as a PDF and knows nothing about what the page is: a header with the business and the title, who it is for, facts, tables that run over as many pages as they need, totals, notes, and a
+// THE ONE RENDERER. It lives OUTSIDE the engine (the engine imports no package; it only makes the PrintModel, engine/print.ts). It draws any PrintModel as a PDF and knows nothing about what the page is: a header with the business and the title, who it is for, facts, tables that run over as many pages as they need, totals, notes, and a
 // "Page n of m" footer. Text is wrapped, never clipped; a character the standard font cannot draw becomes "?" (so a page can never fail to render). A table wider than six columns is laid on a landscape page.
 import { PDFDocument, PDFFont, PDFPage, StandardFonts, rgb } from "pdf-lib";
-import type { PrintColumn, PrintModel, PrintTable } from "./print";
+import type { PrintColumn, PrintModel, PrintTable } from "./engine/print";
 
 const INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.4, 0.4, 0.44), RULE = rgb(0.8, 0.8, 0.83), SHADE = rgb(0.94, 0.94, 0.96);
 const MARGIN = 40;

@@ -226,7 +226,7 @@
       "exports": [
         {
           "kind": "pdf",
-          "available": false
+          "available": true
         },
         {
           "kind": "share",

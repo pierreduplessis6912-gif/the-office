@@ -7,8 +7,6 @@ import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
 import { EngineError } from "./errors";
 import { permissionsFor } from "./permissions";
-import { parsePrintAsk, printAsked, printLinkPath, openPrintLink, pdfResponse, PRINT_LINK_TTL_MS } from "./print-door";
-import { signDocumentPath } from "../auth";
 
 export function statusFor(code: string): number {
   if (code === "not_permitted") return 403;
@@ -193,23 +191,6 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       return refuse(e);
     }
   }
-  // ONE ROUTE TO A PDF for anything the engine can show: ?record=<kind>/<id> (a document, a party, a payment) or ?report=<name> (with that report's own parameters). It reads through the same capability the screen uses, so a member
-  // prints exactly what they may see, and the page is drawn by one renderer from one neutral model (print.ts, print-render.ts). Two doors, one path behind them:
-  //   GET /engine/export?format=pdf&...        the bytes, for a client that sends its own sign-in;
-  //   GET /engine/export/link?format=pdf&...   a link good for ten minutes that opens the same page with no sign-in (the app hands it to the phone's viewer, as it does for the older documents).
-  // (A path ending in /pdf is the signed-link door in the Worker's router, so neither of these ends that way; the link's own path does.)
-  if (request.method === "GET" && (path === "/engine/export" || path === "/engine/export/link")) {
-    const asked = parsePrintAsk(url);
-    if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });
-    const made = await printAsked(env, member, asked);
-    if (made.status !== "ok") return answer(made);
-    if (path === "/engine/export/link") {
-      const signedPath = printLinkPath(asked, member);
-      const sig = await signDocumentPath(env, signedPath, PRINT_LINK_TTL_MS);
-      return Response.json({ status: "ok", result: { url: `${url.origin}${signedPath}?sig=${sig}`, expiresInSeconds: PRINT_LINK_TTL_MS / 1000, fileName: `${made.model.fileName}.pdf` } });
-    }
-    return pdfResponse(made.model);
-  }
   const rec = path.match(/^\/engine\/records\/([a-z]+)\/(\d+)$/);
   if (request.method === "GET" && rec) return answer(await invokeRead(env, member, "records.get", { kind: rec[1], id: Number(rec[2]) }));
   if (request.method === "POST" && path === "/engine/proposals") {
@@ -237,11 +218,4 @@ export function interpretAnswer(r: Awaited<ReturnType<typeof interpretSentence>>
   if (r.kind === "refused") return { status: statusFor(r.code), body: { error: r.code, message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
   if (r.kind === "not_understood") return { status: 422, body: { error: "not_understood", message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
   return { status: 503, body: { error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) } };
-}
-
-/** The signed link's own door (no sign-in: the signature, checked by the Worker's gate against this exact path, is the authority, and it carries who it was made for and expires in ten minutes). */
-export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
-  const o = await openPrintLink(env, url.pathname);
-  if (o.status !== "ok") return answer(o);
-  return pdfResponse(o.model);
 }

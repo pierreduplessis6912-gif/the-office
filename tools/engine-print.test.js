@@ -8,7 +8,8 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const eng = kit.loadEngine();
   const { facts } = eng;
   const print = kit.bundle('engine/print.ts', 'print');
-  const render = kit.bundle('engine/print-render.ts', 'printrender');
+  const render = kit.bundle('print-render.ts', 'printrender');
+  const outer = kit.bundle('engine-print.ts', 'engineprint');
   const auth = kit.bundle('auth.ts', 'auth');
   const door = kit.bundle('engine/print-door.ts', 'printdoor');
   const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 };
@@ -78,7 +79,7 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const weak = await door.openPrintLink(w.env, door.printLinkPath({ record: 'document/' + inv.id }, blind));
   check(weak.status !== 'ok', 'a link made by a member who may not see the invoice opens nothing');
   check((await door.openPrintLink(w.env, '/engine/print/not-json/pdf')).status !== 'ok' && (await door.openPrintLink(w.env, '/engine/print/' + Buffer.from('{}').toString('base64url') + '/pdf')).status !== 'ok', 'a garbled link opens nothing');
-  const res = await door.pdfResponse(o.model);
+  const res = await outer.pdfResponse(o.model);
   check(res.headers.get('Content-Type') === 'application/pdf' && res.headers.get('Cache-Control').includes('no-store') && res.headers.get('Content-Disposition').includes('invoice-'), 'the page is answered as a PDF that is never stored');
   void job;
 });
