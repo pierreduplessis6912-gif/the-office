@@ -26,7 +26,7 @@ import { onboardingRoute } from "./onboarding";
 import { atomically } from "./atomic";
 import { contractForHeldType, executeThroughContract } from "./capability-contract";
 import { actionModeRefusal, engineModeGate, isEngineMode } from "./engine/boundary";
-import { handleEngineRoute } from "./engine/routes";
+import { handleEngineRoute, handleSignedPrint } from "./engine/routes";
 import { engineCaptureAudio, engineCaptureImage } from "./engine-capture";
 import { capAfter, capBefore, isCountable } from "./limits";
 import { recordModelUsage } from "./usage";
@@ -485,6 +485,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     // business the engine's own routes are. Everything the engine does not touch (reads, the platform routes, the held-action lifecycle) falls through unchanged.
     const modeGate = await engineModeGate(request, env, url);
     if (modeGate) return modeGate;
+    // A ten-minute printed page, opened by a signed link (the Worker's gate has already checked the signature against this exact path): no sign-in, the link carries who it was made for (engine/print-door.ts).
+    if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });

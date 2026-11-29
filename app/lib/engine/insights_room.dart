@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../slice_model.dart' show randFromMinor;
 import 'engine_api.dart';
+import 'print_button.dart';
 import 'record_page.dart';
 
 const _buckets = <String, String>{'notDue': 'Not due yet', 'd1to30': '1 to 30 days late', 'd31to60': '31 to 60 days late', 'd61to90': '61 to 90 days late', 'over90': 'Over 90 days late'};
@@ -75,10 +76,11 @@ class _InsightsRoomState extends State<InsightsRoom> {
   int _n(Object? v) => v is int ? v : 0;
   String _m(Object? v) => v is int ? randFromMinor(v) : '';
 
-  Widget _heading(String text, List<String> measureIds, {Key? infoKey}) => Padding(
+  Widget _heading(String text, List<String> measureIds, {Key? infoKey, String? report}) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
         child: Row(children: [
           Expanded(child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+          if (report != null) PrintButton(key: Key('print-$report'), api: widget.api, ask: printAsk(report: report)),
           IconButton(
             key: infoKey,
             tooltip: 'How is this worked out?',
@@ -251,27 +253,27 @@ class _InsightsRoomState extends State<InsightsRoom> {
     final children = <Widget>[const Text('Insights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))];
     if (!_denied.contains('change')) {
       children
-        ..add(_heading('This month against last', ['period_change'], infoKey: const Key('insights-info-change')))
+        ..add(_heading('This month against last', ['period_change'], infoKey: const Key('insights-info-change'), report: 'change'))
         ..add(_change == null ? _unreadable('change') : _changeBlock(_change!));
     }
     if (!_denied.contains('trend')) {
       children
-        ..add(_heading('Month by month', ['monthly_trend'], infoKey: const Key('insights-info-trend')))
+        ..add(_heading('Month by month', ['monthly_trend'], infoKey: const Key('insights-info-trend'), report: 'monthly'))
         ..add(_trend == null ? _unreadable('trend') : _trendBlock(_trend!));
     }
     if (!_denied.contains('owed')) {
       children
-        ..add(_heading('Owed to you', ['aged_receivables'], infoKey: const Key('insights-info-owed')))
+        ..add(_heading('Owed to you', ['aged_receivables'], infoKey: const Key('insights-info-owed'), report: 'aged_receivables'))
         ..addAll(_owed == null ? [_unreadable('owed')] : _ageBlock(_owed!, 'owed'));
     }
     if (!_denied.contains('owe')) {
       children
-        ..add(_heading('You owe', ['aged_payables'], infoKey: const Key('insights-info-owe')))
+        ..add(_heading('You owe', ['aged_payables'], infoKey: const Key('insights-info-owe'), report: 'aged_payables'))
         ..addAll(_owe == null ? [_unreadable('owe')] : _ageBlock(_owe!, 'owe'));
     }
     if (!_denied.contains('jobs')) {
       children
-        ..add(_heading('What each job earned', ['job_income', 'job_cost', 'job_profit', 'job_margin'], infoKey: const Key('insights-info-jobs')))
+        ..add(_heading('What each job earned', ['job_income', 'job_cost', 'job_profit', 'job_margin'], infoKey: const Key('insights-info-jobs'), report: 'job_profit'))
         ..add(_jobs == null ? _unreadable('jobs') : _jobBlock(_jobs!));
     }
     if (children.length == 1) children.add(const Padding(padding: EdgeInsets.only(top: 12), child: Text('There is nothing here you may read.', key: Key('insights-none'))));

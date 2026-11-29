@@ -1,7 +1,7 @@
 // THE RECORD CONTRACT: one view of a business record that every consumer reads (the screen, the conversation, an outside assistant, an export), so none of them computes a figure of its own and they cannot disagree.
 // A view carries its identity and VERSION (the latest event that touched the record or anything hanging off it: an approval is only for the version it showed), its fields (each derived figure says which derivation
 // produced it), its collections (lines, allocations, the account), its relations (what to follow next), the actions THIS member may take now (each with whether it is valid), and its history. What a member may not see
-// is INDISTINGUISHABLE from what does not exist: recordView returns null for both. Exports (PDF, a share link) arrive with phase 3 and are listed as not yet available.
+// is INDISTINGUISHABLE from what does not exist: recordView returns null for both. The PDF export is live (GET /engine/export/pdf, print.ts); a share link is not yet available.
 import type { Env } from "../types";
 import { allocatedToDocument, documentTotals, isEffective, outstandingForDocument, outstandingForParty, unallocatedForMovement, unappliedCreditForParty } from "./ledger";
 import { readConfig } from "./config";
@@ -99,7 +99,7 @@ export async function history(env: Env, eventIds: number[]): Promise<RecordView[
   return rows.map((r) => ({ eventId: r.id, type: r.type, at: r.occurred_at, actor: r.actor_email, reason: r.reason, captureId: r.capture_id, proposalId: r.proposal_id, approvedBy: r.approved_by, contract: r.contract, contractVersion: r.contract_version, interpretationId: r.proposal_id === null ? null : (understood.get(r.proposal_id)?.id ?? null), interpreter: r.proposal_id === null ? null : (understood.get(r.proposal_id)?.interpreter ?? null) }));
 }
 
-const EXPORTS = [{ kind: "pdf", available: false }, { kind: "share", available: false }];
+const EXPORTS = [{ kind: "pdf", available: true }, { kind: "share", available: false }];
 
 export interface ViewerContext { perms: ReadonlySet<EnginePermission>; available: ReadonlySet<string> }
 const may = (v: ViewerContext, capability: string, permission: EnginePermission) => v.available.has(capability) && v.perms.has(permission);
