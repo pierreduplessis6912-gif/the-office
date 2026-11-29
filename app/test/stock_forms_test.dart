@@ -235,4 +235,39 @@ void main() {
     expect(api.sent.single.last, <String, Object?>{'locationId': 1, 'countedOn': '2026-11-29', 'lines': [<String, Object?>{'itemId': 1, 'countedMilli': 48500}]});
     expect(find.byKey(const Key('stocktake-sent')), findsOneWidget);
   });
+
+  testWidgets('time logged on a job is sent as minutes and the hourly cost in cents, and a removal names the entry', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showLogTimeDialog(c, api, job: jobWith(const <JobStockLine>[]), clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('time-hours')), '2.5');
+    await tester.enterText(find.byKey(const Key('time-rate')), '120');
+    await tester.enterText(find.byKey(const Key('time-note')), 'Laying');
+    await tester.tap(find.byKey(const Key('time-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'job.log_time');
+    expect(api.sent.single.last, <String, Object?>{'jobId': 7, 'workedOn': '2026-11-29', 'minutes': 150, 'rateMinor': 12000, 'note': 'Laying'});
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => voidTimeEntry(c, api, job: jobWith(const <JobStockLine>[]), timeId: 31), child: const Text('void'))));
+    await tester.tap(find.text('void'));
+    await _settle(tester);
+    expect(api.sent.last.first, 'job.time_void');
+    expect(api.sent.last.last, <String, Object?>{'jobId': 7, 'timeId': 31});
+  });
+
+  testWidgets('time without hours or an hourly cost is not sent, and hours read naturally', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showLogTimeDialog(c, api, job: jobWith(const <JobStockLine>[])), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('time-hours')), '2');
+    await tester.tap(find.byKey(const Key('time-send')));
+    await _settle(tester);
+    expect(api.sent, isEmpty);
+    expect(find.text('Type what an hour costs you in rand, for example 120.00.'), findsOneWidget);
+    expect(hoursText(45), '45 min');
+    expect(hoursText(120), '2 h');
+    expect(hoursText(150), '2.5 h');
+    expect(hoursText(100), '1.67 h');
+  });
 }

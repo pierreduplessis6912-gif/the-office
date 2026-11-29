@@ -59,6 +59,8 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "job.created": { creates: "job", note: "one eng_job (its description, site, reference, first date and person live in this event; later job.scheduled and job.assigned events change the date and the person)" },
   "job.linked": { creates: "job_link", note: "one eng_job_link: a quotation, invoice or expense is tied to a job; the money a job shows is DERIVED from its links (jobs.ts)" },
   "job.completed": { creates: null, note: "someone said the job is done; whether a job shows as done is DERIVED (jobs.ts doneOf)" },
+  "job.time_logged": { creates: null, note: "time worked on a job (minutes at an hourly rate); its number is this event's number; it counts until a job.time_voided names it" },
+  "job.time_voided": { creates: null, note: "a time entry on a job is taken back; the entry stays on record but stops counting" },
   "job.snag_raised": { creates: null, note: "a snag is noted on a job; its number is this event's number; it stays open until a job.snag_closed names it" },
   "job.snag_closed": { creates: null, note: "a snag is closed" },
   "job.scheduled": { creates: null, note: "a job is put on a date, moved, or taken off the calendar; the current date is DERIVED by folding the events (jobs.ts)" },

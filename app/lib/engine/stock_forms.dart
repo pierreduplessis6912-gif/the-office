@@ -431,3 +431,46 @@ Future<void> showWriteDownDialog(BuildContext context, EngineApi api, {required 
   if (why.length < 10 || why.length > 200) return _say(context, 'Say what shows it, in 10 to 200 characters.');
   _say(context, await _propose(api, 'stock.write_down', <String, Object?>{'itemId': itemId, 'amountMinor': minor, 'reason': reason, 'evidence': why, 'writtenDownOn': _today(clock)}, 'Write down $itemName'));
 }
+
+/// 90 minutes as "1.5 h", 45 as "45 min", 120 as "2 h".
+String hoursText(int minutes) {
+  if (minutes < 60) return '$minutes min';
+  final h = minutes / 60;
+  return h == h.roundToDouble() ? '${h.round()} h' : '${h.toStringAsFixed(2).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '')} h';
+}
+
+/// Time worked on a job: how long and at what hourly cost (what an hour of that person costs the business, no VAT). It becomes part of what the job cost. Only proposes.
+Future<void> showLogTimeDialog(BuildContext context, EngineApi api, {required JobEntry job, DateTime Function()? clock}) async {
+  final hours = TextEditingController();
+  final rate = TextEditingController();
+  final note = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Log time on ${job.description}'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(key: const Key('time-hours'), controller: hours, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'How many hours (for example 2.5)')),
+          TextField(key: const Key('time-rate'), controller: rate, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you (rand)')),
+          TextField(key: const Key('time-note'), controller: note, decoration: const InputDecoration(labelText: 'What was done (optional)')),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+        FilledButton(key: const Key('time-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+      ],
+    ),
+  );
+  final h = double.tryParse(hours.text.trim().replaceAll(',', '.'));
+  final r = randToMinor(rate.text);
+  final what = note.text.trim();
+  if (ok != true || !context.mounted) return;
+  if (h == null || h <= 0 || h > 24) return _say(context, 'Type the hours as a number up to 24, for example 2.5.');
+  if (r == null) return _say(context, 'Type what an hour costs you in rand, for example 120.00.');
+  _say(context, await _propose(api, 'job.log_time', <String, Object?>{'jobId': job.id, 'workedOn': _today(clock), 'minutes': (h * 60).round(), 'rateMinor': r, if (what.isNotEmpty) 'note': what}, 'Log time on ${job.description}'));
+}
+
+/// Takes back a time entry logged by mistake. Only proposes.
+Future<void> voidTimeEntry(BuildContext context, EngineApi api, {required JobEntry job, required int timeId}) async {
+  _say(context, await _propose(api, 'job.time_void', <String, Object?>{'jobId': job.id, 'timeId': timeId}, 'Remove time logged on ${job.description}'));
+}

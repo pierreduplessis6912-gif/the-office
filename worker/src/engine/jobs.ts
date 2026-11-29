@@ -15,7 +15,7 @@ const whole = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 export interface JobInput { partyId: number; description: string; siteAddress?: string; scheduledOn?: string; assigneeId?: number; reference?: string }
-export const JOB_EVENTS = ["job.created", "job.scheduled", "job.assigned", "job.cancelled", "job.linked", "job.completed", "job.snag_raised", "job.snag_closed"] as const;
+export const JOB_EVENTS = ["job.created", "job.scheduled", "job.assigned", "job.cancelled", "job.linked", "job.completed", "job.snag_raised", "job.snag_closed", "job.time_logged", "job.time_voided"] as const;
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
   if (typeof v !== "string" || !v.trim()) return { ok: false, reason: `${label} must be text` };
@@ -73,11 +73,14 @@ export interface JobView {
   money: JobMoney; snags: Snag[]; openSnags: number; markedDone: boolean;
 }
 // A snag is a small note on a job (a scratch near the door) that stays open until it is closed. Its number is the number of the event that raised it. An open snag stops a job showing as done.
+/** Time worked on a job: minutes at an hourly rate, so the cost is whole cents worked out the same way everywhere. A voided entry stays on record but stops counting. */
+export interface TimeEntry { id: number; workedOn: string; minutes: number; rateMinor: number; costMinor: number; workerId: number | null; note: string | null; voided: boolean }
+export const timeCostMinor = (minutes: number, rateMinor: number): number => Math.round((minutes * rateMinor) / 60);
 export interface Snag { id: number; note: string; open: boolean }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
 export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number }
-interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[] }
+interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
 
 async function foldAll(env: Env): Promise<Folded[]> {
   const jobs = await many<{ id: number; party_id: number; event_id: number }>(env, "SELECT id, party_id, event_id FROM eng_job ORDER BY id");
@@ -86,7 +89,7 @@ async function foldAll(env: Env): Promise<Folded[]> {
   const byId = new Map<number, Folded>();
   const events = await many<{ id: number; type: string; reason: string | null; payload_json: string }>(env, `SELECT id, type, reason, payload_json FROM eng_event WHERE type IN (${JOB_EVENTS.map(() => "?").join(", ")}) ORDER BY id`, ...JOB_EVENTS);
   const parse = (s: string): Record<string, unknown> => { try { const p = JSON.parse(s); return isObj(p) ? p : {}; } catch { return {}; } };
-  for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, reference: null, scheduledOn: null, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [] });
+  for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, reference: null, scheduledOn: null, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [], time: [] });
   for (const e of events) {
     const p = parse(e.payload_json);
     if (e.type === "job.created") {
@@ -106,6 +109,8 @@ async function foldAll(env: Env): Promise<Folded[]> {
     else if (e.type === "job.cancelled") { f.cancelled = true; f.reason = e.reason; }
     else if (e.type === "job.completed") f.completed = true;
     else if (e.type === "job.snag_raised") f.snags.push({ id: e.id, note: typeof p.note === "string" ? p.note : "", open: true });
+    else if (e.type === "job.time_logged") f.time.push({ id: e.id, workedOn: typeof p.workedOn === "string" ? p.workedOn : "", minutes: typeof p.minutes === "number" ? p.minutes : 0, rateMinor: typeof p.rateMinor === "number" ? p.rateMinor : 0, costMinor: timeCostMinor(typeof p.minutes === "number" ? p.minutes : 0, typeof p.rateMinor === "number" ? p.rateMinor : 0), workerId: typeof p.workerId === "number" ? p.workerId : null, note: typeof p.note === "string" ? p.note : null, voided: false });
+    else if (e.type === "job.time_voided") { const t = f.time.find((x) => x.id === p.timeId); if (t) t.voided = true; }
     else if (e.type === "job.snag_closed") { const s = f.snags.find((x) => x.id === p.snagId); if (s) s.open = false; }
   }
   return [...byCreate.values()].sort((a, b) => a.id - b.id);
@@ -247,6 +252,53 @@ export function checkSnagCloseInput(v: unknown): Checked<{ jobId: number; snagId
   return { ok: true, value: { jobId: v.jobId, snagId: v.snagId } };
 }
 
+export interface TimeLogInput { jobId: number; workedOn: string; minutes: number; rateMinor: number; workerId?: number; note?: string }
+export function checkTimeLogInput(v: unknown): Checked<TimeLogInput> {
+  if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
+  const stray = Object.keys(v).find((k) => !["jobId", "workedOn", "minutes", "rateMinor", "workerId", "note"].includes(k));
+  if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
+  const d = checkDate(v.workedOn, "workedOn"); if (!d.ok) return d;
+  if (typeof v.minutes !== "number" || !Number.isSafeInteger(v.minutes) || v.minutes < 1 || v.minutes > 1440) return { ok: false, reason: "minutes must be a whole number from 1 to 1440 (a day)" };
+  if (typeof v.rateMinor !== "number" || !Number.isSafeInteger(v.rateMinor) || v.rateMinor < 0 || v.rateMinor > 100_000_000) return { ok: false, reason: "rateMinor must be the hourly rate in whole cents, 0 or more" };
+  const out: TimeLogInput = { jobId: v.jobId, workedOn: d.value, minutes: v.minutes, rateMinor: v.rateMinor };
+  if (v.workerId !== undefined) { if (!whole(v.workerId)) return { ok: false, reason: "workerId must be a record number" }; out.workerId = v.workerId; }
+  if (v.note !== undefined) { const n = text(v.note, "note", 200); if (!n.ok) return n; out.note = n.value; }
+  return { ok: true, value: out };
+}
+export function checkTimeVoidInput(v: unknown): Checked<{ jobId: number; timeId: number }> {
+  if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
+  const stray = Object.keys(v).find((k) => !["jobId", "timeId"].includes(k));
+  if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
+  if (!whole(v.timeId)) return { ok: false, reason: "timeId must be a record number" };
+  return { ok: true, value: { jobId: v.jobId, timeId: v.timeId } };
+}
+/** Time can be logged on a job that is not cancelled, by a person who exists (when one is named), and never twice the same (same day, minutes, rate, worker and note). */
+export async function planTimeLog(env: Env, input: TimeLogInput): Promise<TimeLogInput> {
+  const c = checkTimeLogInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  const f = await jobOrThrow(env, c.value.jobId);
+  if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so time cannot be logged on it.");
+  if (c.value.workerId !== undefined && !(await partyProfile(env, c.value.workerId))) throw new EngineError("not_found", "There is no such person.");
+  const dup = f.time.find((t) => !t.voided && t.workedOn === c.value.workedOn && t.minutes === c.value.minutes && t.rateMinor === c.value.rateMinor && t.workerId === (c.value.workerId ?? null) && (t.note ?? "") === (c.value.note ?? ""));
+  if (dup) throw new EngineError("duplicate", "That time is already logged on this job. Nothing was added.");
+  return c.value;
+}
+export async function planTimeVoid(env: Env, input: { jobId: number; timeId: number }): Promise<{ jobId: number; timeId: number }> {
+  const c = checkTimeVoidInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  const f = await jobOrThrow(env, c.value.jobId);
+  const t = f.time.find((x) => x.id === c.value.timeId);
+  if (!t) throw new EngineError("not_found", "There is no such time entry on that job.");
+  if (t.voided) throw new EngineError("invalid_state", "That time entry was already removed.");
+  return c.value;
+}
+/** The time on a job still counting, and what it cost. Rates are the owner's own labour cost per hour; no VAT applies. */
+export async function labourFor(env: Env, jobId: number): Promise<{ entries: TimeEntry[]; minutes: number; costMinor: number }> {
+  const f = (await foldAll(env)).find((x) => x.id === jobId);
+  const entries = (f?.time ?? []).filter((t) => !t.voided);
+  return { entries, minutes: entries.reduce((s, t) => s + t.minutes, 0), costMinor: entries.reduce((s, t) => s + t.costMinor, 0) };
+}
+
 // "Mark it done": refused for a cancelled job, one that already shows as done, or one with an open snag (close the snag first).
 export async function planComplete(env: Env, input: { jobId: number }): Promise<{ jobId: number }> {
   const c = checkCompleteInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
@@ -289,7 +341,7 @@ export async function planLink(env: Env, input: { jobId: number; documentId: num
 // The integrity check: every job is for a party that exists and has the customer role as far as the fact goes (roles can change later, so only existence is a violation), and every job event names a real job.
 export async function verifyJobs(env: Env, report: (code: string, detail: string) => void): Promise<void> {
   const ids = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_job")).map((r) => Number(r.id)));
-  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('job.scheduled', 'job.assigned', 'job.cancelled', 'job.linked', 'job.completed', 'job.snag_raised', 'job.snag_closed')")) {
+  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('job.scheduled', 'job.assigned', 'job.cancelled', 'job.linked', 'job.completed', 'job.snag_raised', 'job.time_logged', 'job.time_voided', 'job.snag_closed')")) {
     let p: Record<string, unknown> = {}; try { const x = JSON.parse(e.payload_json); if (isObj(x)) p = x; } catch { /* reported as a malformed payload elsewhere */ }
     if (typeof p.jobId !== "number" || !ids.has(p.jobId)) report("job_inconsistent", `event ${e.id} (${e.type}) names a job that does not exist`);
   }

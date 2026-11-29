@@ -62,8 +62,44 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   const br = blind.rows.find((x) => x.jobId === job);
   check(br.incomeMinor === 200000 && br.stockCostMinor === null && br.costMinor === null && br.profitMinor === null && br.marginPercent === null && blind.totals.profitMinor === null && blind.stockCostShown === false, 'without permission to see stock values there is no cost, profit or margin, never a half figure');
 
+
+  // ---- labour on a job, and the double-count warning
+  const lbl = (jobId) => capabilities.READS.find((q) => q.id === 'jobs.find').run(w.env, { perms: new Set(['job.read', 'stock.value']), available: new Set(kit.ALL_CAPABILITIES), caps: ['job.read', 'stock.read', 'ledger.read'] }, { status: 'any', asOf: TODAY }).then((x) => x.jobs.find((j) => j.id === jobId));
+  const codeOf = async (fn) => { try { await fn(); return null; } catch (e) { return e && e.code ? e.code : 'threw:' + String(e && e.message).slice(0, 80); } };
+  check(!eng.jobs.checkTimeLogInput({ jobId: job, workedOn: '2026-11-27', minutes: 0, rateMinor: 5000 }).ok && !eng.jobs.checkTimeLogInput({ jobId: job, workedOn: '2026-11-27', minutes: 1441, rateMinor: 5000 }).ok && !eng.jobs.checkTimeLogInput({ jobId: job, workedOn: '2026-11-27', minutes: 60, rateMinor: -1 }).ok, 'minutes must be 1 to 1440 and the rate cannot be negative');
+  const t1 = await facts.logJobTime(w.env, { jobId: job, workedOn: '2026-11-27', minutes: 150, rateMinor: 12000, note: 'Laying' }, CTX);   // 2.5 h at R120.00 = R300.00
+  await facts.logJobTime(w.env, { jobId: job, workedOn: '2026-11-28', minutes: 90, rateMinor: 12000 }, CTX);   // 1.5 h = R180.00
+  check(await codeOf(() => facts.logJobTime(w.env, { jobId: job, workedOn: '2026-11-27', minutes: 150, rateMinor: 12000, note: 'Laying' }, CTX)) === 'duplicate', 'the same time cannot be logged twice');
+  check(await codeOf(() => facts.logJobTime(w.env, { jobId: gone, workedOn: '2026-11-27', minutes: 60, rateMinor: 12000 }, CTX)) === 'invalid_state', 'time cannot be logged on a cancelled job');
+  check(await codeOf(() => facts.logJobTime(w.env, { jobId: job, workedOn: '2026-11-27', minutes: 60, rateMinor: 12000, workerId: 99999 }, CTX)) === 'not_found', 'a person who does not exist cannot be named');
+  let lab = (await lbl(job)).labour;
+  check(lab.minutes === 240 && lab.costMinor === 48000 && lab.entries.length === 2 && lab.entries[0].costMinor === 30000, `a job reads its time and what it cost (${JSON.stringify(lab)})`);
+  const withLabour = (await read('reports.job_profit', ['job.read', 'stock.value'], { asOf: TODAY })).rows.find((x) => x.jobId === job);
+  check(withLabour.labourMinor === 48000 && withLabour.labourMinutes === 240 && withLabour.costMinor === 118000 && withLabour.profitMinor === 82000 && withLabour.marginPercent === 41, `labour is part of job cost and so of profit (${JSON.stringify(withLabour)})`);
+  const noValue = (await read('reports.job_profit', ['job.read'], { asOf: TODAY })).rows.find((x) => x.jobId === job);
+  check(noValue.labourMinor === null && noValue.labourMinutes === 240 && (await capabilities.READS.find((q) => q.id === 'jobs.find').run(w.env, { perms: new Set(['job.read']), available: new Set(kit.ALL_CAPABILITIES), caps: ['job.read'] }, { status: 'any', asOf: TODAY })).jobs.find((j) => j.id === job).labour.entries.every((e) => e.rateMinor === null && e.costMinor === null), 'hours are visible to a job reader but rates and labour cost are not');
+  await facts.voidJobTime(w.env, { jobId: job, timeId: t1.timeId }, CTX);
+  lab = (await lbl(job)).labour;
+  check(lab.minutes === 90 && lab.costMinor === 18000 && lab.entries.length === 1, 'a removed time entry stops counting');
+  check(await codeOf(() => facts.voidJobTime(w.env, { jobId: job, timeId: t1.timeId }, CTX)) === 'invalid_state' && await codeOf(() => facts.voidJobTime(w.env, { jobId: job, timeId: 424242 }, CTX)) === 'not_found', 'removing an entry twice, or one that does not exist, is refused');
+  check(withLabour.warnings.length === 1 && (await read('reports.job_profit', ['job.read', 'stock.value'], { asOf: TODAY })).rows.find((x) => x.jobId === idle).warnings.length === 0, 'the job with materials expenses and stock issued is warned, a job with neither is not');
+  const mat = await facts.recordExpense(w.env, { supplierId: vendor, incurredOn: '2026-11-26', method: 'eft', category: 'materials', currency: 'ZAR', amountsIncludeTax: true, lines: [{ description: 'Boards', amountMinor: 11500, taxBp: 1500 }], amountPaidMinor: 11500, taxInvoiceHeld: true }, CTX);
+  await facts.linkToJob(w.env, { jobId: job, documentId: mat.documentId }, CTX);
+  const warned = (await read('reports.job_profit', ['job.read', 'stock.value'], { asOf: TODAY })).rows.find((x) => x.jobId === job);
+  check(warned.warnings.length === 1 && warned.warnings[0].kind === 'materials_and_stock' && /counted twice/.test(warned.warnings[0].text) && warned.expensesMinor === 30000, `materials bought for the job and stock issued to it raise a double-count warning, and both still count (${JSON.stringify(warned.warnings)})`);
+
+  // ---- time: a period against the one before, and month by month
+  const ch = await read('reports.change', ['ledger.read'], { from: '2026-11-01', to: '2026-11-30' });
+  check(ch.previous.from === '2026-10-02' && ch.previous.to === '2026-10-31' && ch.current.from === '2026-11-01', 'the comparison period is the same length straight before');
+  check(ch.change.income.amountMinor === ch.current.totals.incomeMinor - ch.previous.totals.incomeMinor && ch.change.income.percent === (ch.previous.totals.incomeMinor === 0 ? null : Math.round((ch.change.income.amountMinor * 100) / Math.abs(ch.previous.totals.incomeMinor))) && ch.change.income.direction === (ch.change.income.amountMinor > 0 ? 'up' : ch.change.income.amountMinor < 0 ? 'down' : 'unchanged'), 'a change is the difference with its percent of the earlier figure');
+  check(ch.findings.every((f) => f.certainty === 'calculated' && f.basis.length > 0) && ch.notEstablished.some((x) => /why any figure changed/i.test(x)) && !ch.findings.some((f) => /because|caused|due to/i.test(f.statement)), 'findings are calculated, name their basis, and never give a cause');
+  check(Array.isArray(ch.accounts) && ch.accounts.every((a) => a.changeMinor !== 0 && a.changeMinor === a.currentMinor - a.previousMinor), 'the accounts that moved are listed with their difference');
+  const tr = await read('reports.monthly', ['ledger.read'], { asOf: '2026-11-30', months: 3 });
+  check(tr.months.length === 3 && tr.months[0].month === '2026-09' && tr.months[2].month === '2026-11' && tr.months[2].from === '2026-11-01' && tr.months[2].to === '2026-11-30' && tr.months.every((m) => m.profitMinor === m.incomeMinor - m.costOfSalesMinor - m.expensesMinor), 'months run oldest first, each a whole calendar month, and profit is income less costs');
+  check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
+
   const m = await read('measures.list', []);
-  check(m.measures.length === 6 && ['aged_receivables', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 8 && ['aged_receivables', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
 });
 

@@ -25,7 +25,7 @@ import { checkDate } from "./quotations";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
-import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, type JobInput } from "./jobs";
+import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
 
@@ -164,6 +164,12 @@ export async function cancelJob(env: Env, input: { jobId: number; reason: string
 
 export async function completeJob(env: Env, input: { jobId: number }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planComplete(tx, input); return { eventId: await appendEvent(tx, "job.completed", ctx, { jobId: p.jobId }) }; });
+}
+export async function logJobTime(env: Env, input: TimeLogInput, ctx: Ctx): Promise<{ eventId: number; timeId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planTimeLog(tx, input); const eventId = await appendEvent(tx, "job.time_logged", ctx, { ...p }); return { eventId, timeId: eventId }; });
+}
+export async function voidJobTime(env: Env, input: { jobId: number; timeId: number }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planTimeVoid(tx, input); return { eventId: await appendEvent(tx, "job.time_voided", ctx, { jobId: p.jobId, timeId: p.timeId }) }; });
 }
 export async function raiseSnag(env: Env, input: { jobId: number; note: string }, ctx: Ctx): Promise<{ eventId: number; snagId: number }> {
   return inTransaction(env, async (tx) => { const p = await planSnagRaise(tx, input); const eventId = await appendEvent(tx, "job.snag_raised", ctx, { jobId: p.jobId, note: p.note }); return { eventId, snagId: eventId }; });

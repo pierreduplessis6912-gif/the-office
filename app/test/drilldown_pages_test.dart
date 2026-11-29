@@ -156,6 +156,20 @@ void main() {
     expect(find.text('Quotation #1'), findsWidgets);
   });
 
+  testWidgets('a job lists the time worked on it with its cost and a total', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final j = JobEntry(
+      id: 1, partyId: 4, customer: 'Dlamini Homes', description: 'Fit vinyl plank', site: '', reference: '', scheduledOn: '', assignee: '', overdue: false,
+      time: const <JobTimeLine>[JobTimeLine(id: 31, workedOn: '2026-11-27', minutes: 150, rateMinor: 12000, costMinor: 30000, note: 'Laying')], labourMinutes: 150, labourCostMinor: 30000);
+    await _show(tester, JobPage(api: _Api(fixtures), job: j));
+    expect(find.text('2026-11-27 · 2.5 h · Laying · R300.00'), findsOneWidget);
+    expect(find.text('Total 2.5 h · labour cost R300.00'), findsOneWidget);
+    expect(find.byKey(const Key('job-log-time')), findsOneWidget);
+    expect(find.byKey(const Key('job-time-void-31')), findsOneWidget);
+  });
+
   testWidgets('a job with no stock says so, and offers to issue or hold some', (tester) async {
     await _show(tester, JobPage(api: _Api(fixtures), job: job()));
     expect(find.byKey(const Key('job-no-stock')), findsOneWidget);

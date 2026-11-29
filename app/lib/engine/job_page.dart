@@ -76,6 +76,18 @@ class JobPage extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'document', id: d.id))),
               ),
           ],
+          _heading('TIME WORKED'),
+          OutlinedButton.icon(key: const Key('job-log-time'), onPressed: () => showLogTimeDialog(context, api, job: j), icon: const Icon(Icons.timer_outlined), label: const Text('Log time')),
+          if (j.time.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No time has been logged on this job.', key: Key('job-no-time'))),
+          for (final t in j.time)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(children: [
+                Expanded(child: Text('${t.workedOn} · ${hoursText(t.minutes)}${t.note.isEmpty ? '' : ' · ${t.note}'}${t.costMinor == null ? '' : ' · ${randFromMinor(t.costMinor!)}'}')),
+                IconButton(key: Key('job-time-void-${t.id}'), tooltip: 'Remove this entry', icon: const Icon(Icons.close, size: 18), onPressed: () => voidTimeEntry(context, api, job: j, timeId: t.id)),
+              ]),
+            ),
+          if (j.time.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Total ${hoursText(j.labourMinutes)}${j.labourCostMinor == null ? '' : ' · labour cost ${randFromMinor(j.labourCostMinor!)}'}', key: const Key('job-time-total'), style: const TextStyle(fontWeight: FontWeight.w600))),
           _heading('STOCK'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             OutlinedButton.icon(key: const Key('job-issue-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: true), icon: const Icon(Icons.output_outlined), label: const Text('Issue stock to this job')),

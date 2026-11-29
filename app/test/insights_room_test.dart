@@ -86,4 +86,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Each unpaid invoice grouped by days past due.'), findsOneWidget);
   });
+
+  testWidgets('this period against the last, the monthly trend, and the double-count warning are shown as the engine gave them', (tester) async {
+    final change = _ok(<String, Object?>{
+      'current': <String, Object?>{'from': '2026-11-01', 'to': '2026-11-29', 'totals': <String, Object?>{'incomeMinor': 600000, 'costOfSalesMinor': 100000, 'expensesMinor': 150000, 'profitMinor': 350000}},
+      'previous': <String, Object?>{'from': '2026-10-03', 'to': '2026-10-31', 'totals': <String, Object?>{'incomeMinor': 500000, 'costOfSalesMinor': 100000, 'expensesMinor': 200000, 'profitMinor': 200000}},
+      'change': <String, Object?>{
+        'income': <String, Object?>{'amountMinor': 100000, 'percent': 20, 'direction': 'up'},
+        'costOfSales': <String, Object?>{'amountMinor': 0, 'percent': 0, 'direction': 'unchanged'},
+        'expenses': <String, Object?>{'amountMinor': -50000, 'percent': -25, 'direction': 'down'},
+        'profit': <String, Object?>{'amountMinor': 150000, 'percent': 75, 'direction': 'up'},
+      },
+      'findings': [<String, Object?>{'statement': 'Income went up by R1,000.00 (20%): R5,000.00 before, R6,000.00 now.', 'certainty': 'calculated', 'basis': ['profit and loss']}],
+      'notEstablished': ['Why any figure changed: the books record what was booked, not the reason.'],
+    });
+    final trend = _ok(<String, Object?>{
+      'months': [
+        <String, Object?>{'month': '2026-10', 'incomeMinor': 500000, 'costOfSalesMinor': 100000, 'expensesMinor': 200000, 'profitMinor': 200000},
+        <String, Object?>{'month': '2026-11', 'incomeMinor': 600000, 'costOfSalesMinor': 100000, 'expensesMinor': 150000, 'profitMinor': 350000},
+      ],
+    });
+    final jobs = _jobs();
+    ((jobs['rows'] as List).first as Map<String, Object?>)
+      ..['labourMinor'] = 48000
+      ..['labourMinutes'] = 240
+      ..['warnings'] = [<String, Object?>{'kind': 'materials_and_stock', 'text': 'Materials bought for this job (R200.00) and stock issued to it (R500.00) are both counted as cost. If they are the same goods, one of them is counted twice.'}];
+    await _show(tester, <String, EngineResponse>{'/engine/reports/change': change, '/engine/reports/monthly?months=6': trend, '/engine/reports/aged-receivables': _ok(_aged()), '/engine/reports/aged-payables': _ok(_aged()), '/engine/reports/job-profit': _ok(jobs), '/engine/measures': measures});
+    expect(find.byKey(const Key('change-profitMinor')), findsOneWidget);
+    expect(find.text('R3,500.00'), findsWidgets);
+    expect(find.text('▲ 75%'), findsOneWidget);
+    expect(find.text('▼ 25%'), findsOneWidget);
+    expect(find.textContaining('Income went up by R1,000.00'), findsOneWidget);
+    expect(find.byKey(const Key('change-not-established')), findsOneWidget);
+    expect(find.byKey(const Key('trend-profit-2026-11')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('insights-job-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('R480.00'), findsOneWidget);
+    expect(find.byKey(const Key('insights-warning-1')), findsOneWidget);
+  });
 }

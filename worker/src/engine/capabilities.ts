@@ -22,7 +22,7 @@ import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
-import { agedPayables, agedReceivables, jobProfit, MEASURES } from "./measures";
+import { agedPayables, agedReceivables, jobProfit, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { goodsUnbilled } from "./bills";
@@ -35,7 +35,7 @@ import { allExpenses, checkExpenseInput, EXPENSE_CATEGORIES, planExpense, planEx
 import { creditAvailable, debitsOf, planCreditApplication, planDebitNote, planRefund, planVoid } from "./credits";
 import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } from "./credits";
 import { attentionItems, recordedDueOn } from "./attention";
-import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
+import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
 
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -1452,6 +1452,18 @@ export const jobSnagRaise: CapabilityContract<{ jobId: number; note: string }> =
   async check(env, value) { await planSnagRaise(env, value); },
   async execute(env, v, c) { const r = await facts.raiseSnag(env, v, ctxOf(c, "job.snag_raise")); return { snagId: r.snagId, eventId: r.eventId }; },
 };
+export const jobLogTime: CapabilityContract<TimeLogInput> = {
+  id: "job.log_time", heldType: "engine.job.log_time", label: "Logging time worked on a job", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkTimeLogInput(payload); },
+  async check(env, value) { await planTimeLog(env, value); },
+  async execute(env, v, c) { const r = await facts.logJobTime(env, v, ctxOf(c, "job.log_time")); return { timeId: r.timeId, eventId: r.eventId }; },
+};
+export const jobVoidTime: CapabilityContract<{ jobId: number; timeId: number }> = {
+  id: "job.time_void", heldType: "engine.job.time_void", label: "Removing time logged on a job", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkTimeVoidInput(payload); },
+  async check(env, value) { await planTimeVoid(env, value); },
+  async execute(env, v, c) { const r = await facts.voidJobTime(env, v, ctxOf(c, "job.time_void")); return { eventId: r.eventId }; },
+};
 export const jobSnagClose: CapabilityContract<{ jobId: number; snagId: number }> = {
   id: "job.snag_close", heldType: "engine.job.snag_close", label: "Closing a snag", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkSnagCloseInput(payload); },
@@ -1488,7 +1500,7 @@ export const jobsFind: ReadCapability<{ partyId?: number; assigneeId?: number; s
     const today = asOf ?? businessToday();
     const all = await allJobs(env, filter, today);
     const stockMoney = showValue(viewer);
-    return { jobs: await Promise.all(all.slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); return { ...j, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
+    return { jobs: await Promise.all(all.slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); const lab = await labourFor(env, j.id); return { ...j, labour: { minutes: lab.minutes, costMinor: stockMoney ? lab.costMinor : null, entries: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, rateMinor: stockMoney ? t.rateMinor : null, costMinor: stockMoney ? t.costMinor : null, workerId: t.workerId, note: t.note })) }, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
   },
 };
 
@@ -1531,13 +1543,37 @@ export const reportsJobProfit: ReadCapability<{ asOf?: string }> = {
   id: "reports.job_profit", label: "What each job earned and cost", permissions: ["job.read"], validate: agedValidate,
   async run(env, viewer, v) { return { ...(await jobProfit(env, v.asOf ?? businessToday(), showValue(viewer))), derivedBy: "measures.jobProfit" }; },
 };
+export const reportsChange: ReadCapability<{ from?: string; to?: string }> = {
+  id: "reports.change", label: "This period against the one before", permissions: ["ledger.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["from", "to"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if ((params.from === undefined) !== (params.to === undefined)) return { ok: false, reason: "give both from and to, or neither (this month so far)" };
+    if (params.from === undefined) return { ok: true, value: {} };
+    const f = checkDate(params.from, "from"); if (!f.ok) return f; const t = checkDate(params.to, "to"); if (!t.ok) return t;
+    return t.value < f.value ? { ok: false, reason: "to cannot be before from" } : { ok: true, value: { from: f.value, to: t.value } };
+  },
+  async run(env, _v, v) { const r = v.from !== undefined && v.to !== undefined ? { from: v.from, to: v.to } : monthRange(businessToday()); return { ...(await periodChange(env, r.from, r.to)), derivedBy: "measures.periodChange" }; },
+};
+export const reportsMonthly: ReadCapability<{ months?: number; asOf?: string }> = {
+  id: "reports.monthly", label: "Month by month", permissions: ["ledger.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["months", "asOf"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const out: { months?: number; asOf?: string } = {};
+    if (params.months !== undefined) { if (typeof params.months !== "number" || !Number.isSafeInteger(params.months) || params.months < 2 || params.months > 12) return { ok: false, reason: "months must be a whole number from 2 to 12" }; out.months = params.months; }
+    if (params.asOf !== undefined) { const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
+    return { ok: true, value: out };
+  },
+  async run(env, _v, v) { return { ...(await monthlyTrend(env, v.asOf ?? businessToday(), v.months ?? 6)), derivedBy: "measures.monthlyTrend" }; },
+};
 export const measuresList: ReadCapability<Record<string, never>> = {
   id: "measures.list", label: "How the business figures are worked out", permissions: [],
   validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
   async run() { return { measures: MEASURES.map((m) => ({ ...m })) }; },
 };
 
-export const READS: readonly ReadCapability<any>[] = [reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
@@ -1545,5 +1581,5 @@ const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => (
   recordUnderstood: async (env, info) => { await facts.recordInterpretation(env, { captureId: info.captureId, interpreter: info.interpreter, capability: c.id, actionId: info.actionId }); },
   captureOf: async (env, actionId) => (await env.OFFICE_DB.prepare("SELECT capture_id FROM eng_interpretation WHERE json_extract(payload_json, '$.actionId') = ? AND capability = ? ORDER BY id DESC LIMIT 1").bind(actionId, c.id).first<{ capture_id: number }>())?.capture_id ?? null,
 });
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

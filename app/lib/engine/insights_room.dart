@@ -18,7 +18,7 @@ class InsightsRoom extends StatefulWidget {
 }
 
 class _InsightsRoomState extends State<InsightsRoom> {
-  Map<String, Object?>? _owed, _owe, _jobs;
+  Map<String, Object?>? _owed, _owe, _jobs, _change, _trend;
   final Set<String> _denied = <String>{};
   final Set<String> _failed = <String>{};
   Map<String, String> _definitions = <String, String>{};
@@ -47,6 +47,8 @@ class _InsightsRoomState extends State<InsightsRoom> {
   }
 
   Future<void> _load() async {
+    final change = await _get('change', '/engine/reports/change');
+    final trend = await _get('trend', '/engine/reports/monthly?months=6');
     final owed = await _get('owed', '/engine/reports/aged-receivables');
     final owe = await _get('owe', '/engine/reports/aged-payables');
     final jobs = await _get('jobs', '/engine/reports/job-profit');
@@ -59,6 +61,8 @@ class _InsightsRoomState extends State<InsightsRoom> {
     }
     if (!mounted) return;
     setState(() {
+      _change = change;
+      _trend = trend;
       _owed = owed;
       _owe = owe;
       _jobs = jobs;
@@ -143,6 +147,67 @@ class _InsightsRoomState extends State<InsightsRoom> {
     return out;
   }
 
+  Widget _changeBlock(Map<String, Object?> d) {
+    final cur = d['current'] is Map ? Map<String, Object?>.from(d['current'] as Map) : <String, Object?>{};
+    final prev = d['previous'] is Map ? Map<String, Object?>.from(d['previous'] as Map) : <String, Object?>{};
+    final ct = cur['totals'] is Map ? Map<String, Object?>.from(cur['totals'] as Map) : <String, Object?>{};
+    final pt = prev['totals'] is Map ? Map<String, Object?>.from(prev['totals'] as Map) : <String, Object?>{};
+    final ch = d['change'] is Map ? Map<String, Object?>.from(d['change'] as Map) : <String, Object?>{};
+    Widget row(String label, String key, String change) {
+      final c = ch[change] is Map ? Map<String, Object?>.from(ch[change] as Map) : <String, Object?>{};
+      final up = c['direction'] == 'up';
+      final down = c['direction'] == 'down';
+      // for costs a rise is not good news, for income and profit it is: only the arrow is shown, the colour is left neutral
+      final arrow = up ? '▲' : (down ? '▼' : '–');
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          Expanded(child: Text(label)),
+          Text(_m(ct[key]), key: Key('change-$key'), style: const TextStyle(fontWeight: FontWeight.w600)),
+          SizedBox(width: 110, child: Text('$arrow ${c['percent'] is int ? '${(c['percent'] as int).abs()}%' : _m((c['amountMinor'] as int? ?? 0).abs())}', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF8A8A90)))),
+        ]),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('${cur['from']} to ${cur['to']}, against ${prev['from']} to ${prev['to']}', style: const TextStyle(color: Color(0xFF8A8A90), fontSize: 12)),
+      row('Income', 'incomeMinor', 'income'),
+      row('Cost of sales', 'costOfSalesMinor', 'costOfSales'),
+      row('Expenses', 'expensesMinor', 'expenses'),
+      row('Profit', 'profitMinor', 'profit'),
+      Text('Before: income ${_m(pt['incomeMinor'])}, profit ${_m(pt['profitMinor'])}', style: const TextStyle(color: Color(0xFF8A8A90), fontSize: 12)),
+      const SizedBox(height: 6),
+      for (final f in _rows(d['findings'])) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('${f['statement']}', style: const TextStyle(fontSize: 13))),
+      if (d['notEstablished'] is List) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Not known from the books: ${(d['notEstablished'] as List).join(' ')}', key: const Key('change-not-established'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+    ]);
+  }
+
+  Widget _trendBlock(Map<String, Object?> d) {
+    final months = _rows(d['months']);
+    var top = 1;
+    for (final m in months) {
+      if (_n(m['incomeMinor']) > top) top = _n(m['incomeMinor']);
+      if (_n(m['expensesMinor']) + _n(m['costOfSalesMinor']) > top) top = _n(m['expensesMinor']) + _n(m['costOfSalesMinor']);
+    }
+    return Column(children: [
+      for (final m in months)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            SizedBox(width: 62, child: Text('${m['month']}', style: const TextStyle(fontSize: 12))),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                LayoutBuilder(builder: (_, c) => Container(key: Key('trend-income-${m['month']}'), height: 8, width: c.maxWidth * _n(m['incomeMinor']) / top, color: const Color(0xFF2E7D32))),
+                const SizedBox(height: 2),
+                LayoutBuilder(builder: (_, c) => Container(height: 8, width: c.maxWidth * (_n(m['expensesMinor']) + _n(m['costOfSalesMinor'])) / top, color: const Color(0xFFB0B0B8))),
+              ]),
+            ),
+            SizedBox(width: 92, child: Text(_m(m['profitMinor']), key: Key('trend-profit-${m['month']}'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w600, color: _n(m['profitMinor']) < 0 ? const Color(0xFFB3261E) : null))),
+          ]),
+        ),
+      const Align(alignment: Alignment.centerLeft, child: Text('Green is income, grey is costs, the figure is profit.', style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+    ]);
+  }
+
   Widget _jobBlock(Map<String, Object?> data) {
     final rows = _rows(data['rows']);
     final shown = data['stockCostShown'] == true;
@@ -166,6 +231,8 @@ class _InsightsRoomState extends State<InsightsRoom> {
             if (r['varianceToQuoteMinor'] is int) _line('Against the quote', '${(r['varianceToQuoteMinor'] as int) >= 0 ? '+' : ''}${_m(r['varianceToQuoteMinor'])}'),
             _line('Expenses (before VAT)', _m(r['expensesMinor'])),
             if (r['stockCostMinor'] is int) _line('Stock used, at cost', _m(r['stockCostMinor'])),
+            if (r['labourMinor'] is int) _line('Labour (${_n(r['labourMinutes']) / 60} h)', _m(r['labourMinor'])) else if (_n(r['labourMinutes']) > 0) _line('Time logged', '${(_n(r['labourMinutes']) / 60).toStringAsFixed(1)} h'),
+            for (final w in _rows(r['warnings'])) Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12), child: Text('${w['text']}', key: Key('insights-warning-${r['jobId']}'), style: const TextStyle(color: Color(0xFFB3261E), fontSize: 13))),
             _line('Paid so far (with VAT)', _m(r['paidMinor'])),
             for (final d in _rows(r['documents']))
               ListTile(dense: true, contentPadding: const EdgeInsets.only(left: 12), title: Text('${d['kind']}'.replaceAll('_', ' ')), trailing: const Icon(Icons.chevron_right), onTap: () => _open(d['id'] as int)),
@@ -182,6 +249,16 @@ class _InsightsRoomState extends State<InsightsRoom> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: Text('Reading…'));
     final children = <Widget>[const Text('Insights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))];
+    if (!_denied.contains('change')) {
+      children
+        ..add(_heading('This month against last', ['period_change'], infoKey: const Key('insights-info-change')))
+        ..add(_change == null ? _unreadable('change') : _changeBlock(_change!));
+    }
+    if (!_denied.contains('trend')) {
+      children
+        ..add(_heading('Month by month', ['monthly_trend'], infoKey: const Key('insights-info-trend')))
+        ..add(_trend == null ? _unreadable('trend') : _trendBlock(_trend!));
+    }
     if (!_denied.contains('owed')) {
       children
         ..add(_heading('Owed to you', ['aged_receivables'], infoKey: const Key('insights-info-owed')))

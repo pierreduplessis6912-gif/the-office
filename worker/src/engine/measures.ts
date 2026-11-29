@@ -6,8 +6,10 @@
 import type { Env } from "../types";
 import { allBills } from "./bills";
 import { INVOICE_GRACE_DAYS, recordedDueOn } from "./attention";
-import { allJobs } from "./jobs";
+import { allJobs, labourFor } from "./jobs";
+import { expenseInfo } from "./expenses";
 import { allocatedToDocument, documentTotals, isEffective, outstandingForParty } from "./ledger";
+import { profitAndLoss } from "./ledger-reports";
 import { allProfiles } from "./parties";
 import { allQuotations } from "./quotations";
 import { stockForJob } from "./stock";
@@ -18,9 +20,11 @@ export const MEASURES = [
   { id: "aged_receivables", label: "Owed to you, by age", definition: "Each customer invoice still unpaid, grouped by how many days past its due date it is on the chosen date. With no recorded due date, an invoice is due 30 days after it was issued. Credit notes and payments already applied are taken off.", source: "invoices and what has been allocated to them" },
   { id: "aged_payables", label: "You owe, by age", definition: "Each supplier bill still unpaid, grouped by how many days past its due date it is on the chosen date. A bill with no due date counts as not yet due.", source: "supplier invoices and what has been paid against them" },
   { id: "job_income", label: "Job income", definition: "What was invoiced for the job, before VAT, counting only invoices still in force.", source: "invoices tied to the job" },
-  { id: "job_cost", label: "Job cost", definition: "Expenses tied to the job before VAT, plus the stock issued to the job at what it cost when it was bought.", source: "expenses tied to the job and stock issued to it" },
+  { id: "job_cost", label: "Job cost", definition: "Expenses tied to the job before VAT, plus the stock issued to the job at what it cost when it was bought, plus the time logged on the job at the hourly cost entered with it. If materials were bought for the job AND the same stock was issued to it, the row warns that one may be counted twice.", source: "expenses tied to the job, stock issued to it and time logged on it" },
   { id: "job_profit", label: "Job profit to date", definition: "Job income less job cost. A job still being worked on has costs yet to come, so this is profit so far, not the final figure. Shown only to someone who may see stock values.", source: "job income and job cost" },
   { id: "job_margin", label: "Job margin", definition: "Job profit as a share of job income, in whole percent. Not shown when nothing has been invoiced.", source: "job profit and job income" },
+  { id: "period_change", label: "This period against the one before", definition: "Income, cost of sales, expenses and profit from the books for a period, against the period of the same length straight before it. A change is the difference and its percent of the earlier figure (none when the earlier figure was nothing). Nothing here says why a figure changed.", source: "the books' profit and loss" },
+  { id: "monthly_trend", label: "Month by month", definition: "Income, costs and profit from the books for each of the last months, oldest first, so a trend can be seen.", source: "the books' profit and loss" },
 ] as const;
 
 export const AGE_BUCKETS = ["notDue", "d1to30", "d31to60", "d61to90", "over90"] as const;
@@ -28,6 +32,7 @@ export type AgeBucket = (typeof AGE_BUCKETS)[number];
 const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 export const bucketOf = (dueOn: string, asOf: string): AgeBucket => { const late = daysBetween(dueOn, asOf); return late <= 0 ? "notDue" : late <= 30 ? "d1to30" : late <= 60 ? "d31to60" : late <= 90 ? "d61to90" : "over90"; };
+const rand = (minor: number): string => { const [whole, rest] = (Math.abs(minor) / 100).toFixed(2).split("."); return `${minor < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`; };
 const empty = (): Record<AgeBucket, number> => ({ notDue: 0, d1to30: 0, d31to60: 0, d61to90: 0, over90: 0 });
 
 export interface AgedItem { ref: { kind: "document"; id: number }; number: number | null; dueOn: string; dueRecorded: boolean; daysLate: number; bucket: AgeBucket; outstandingMinor: number }
@@ -71,7 +76,7 @@ export async function agedPayables(env: Env, asOf: string): Promise<Aged> {
 
 export interface JobProfitRow {
   jobId: number; description: string; partyId: number; partyName: string; status: "open" | "done" | "cancelled";
-  quotedNetMinor: number; incomeMinor: number; paidMinor: number; invoicedGrossMinor: number; expensesMinor: number; stockCostMinor: number | null; costMinor: number | null; profitMinor: number | null; marginPercent: number | null;
+  quotedNetMinor: number; incomeMinor: number; paidMinor: number; invoicedGrossMinor: number; expensesMinor: number; stockCostMinor: number | null; labourMinor: number | null; labourMinutes: number; warnings: Array<{ kind: string; text: string }>; costMinor: number | null; profitMinor: number | null; marginPercent: number | null;
   varianceToQuoteMinor: number | null; documents: Array<{ id: number; kind: string }>;
 }
 export interface JobProfit { rows: JobProfitRow[]; totals: { incomeMinor: number; costMinor: number | null; profitMinor: number | null }; stockCostShown: boolean; measure: string }
@@ -82,20 +87,65 @@ export async function jobProfit(env: Env, today: string, showStockValue: boolean
   for (const j of await allJobs(env, { status: "any" }, today)) {
     if (j.status === "cancelled") continue;
     const links = await many<{ document_id: number; kind: string }>(env, "SELECT l.document_id, d.kind FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id WHERE l.job_id = ? ORDER BY l.id", j.id);
-    let quoted = 0, income = 0, grossInvoiced = 0, paid = 0, expenses = 0; const documents: Array<{ id: number; kind: string }> = [];
+    let quoted = 0, income = 0, grossInvoiced = 0, paid = 0, expenses = 0, materials = 0; const documents: Array<{ id: number; kind: string }> = [];
     for (const l of links) {
       if (!(await isEffective(env, "document", l.document_id))) continue;
       const t = await documentTotals(env, l.document_id);
       documents.push({ id: l.document_id, kind: l.kind });
       if (l.kind === "quotation") { if (standing.get(l.document_id) !== "superseded") quoted += t.netMinor; }
       else if (l.kind === "invoice") { income += t.netMinor; grossInvoiced += t.grossMinor; paid += await allocatedToDocument(env, l.document_id); }
-      else if (l.kind === "expense") expenses += t.netMinor;
+      else if (l.kind === "expense") { expenses += t.netMinor; if ((await expenseInfo(env, l.document_id))?.category === "materials") materials += t.netMinor; }
     }
     const stock = showStockValue ? (await stockForJob(env, j.id, j.reference)).costMinor : null;
-    const cost = stock === null ? null : expenses + stock, profit = cost === null ? null : income - cost;
-    rows.push({ jobId: j.id, description: j.description, partyId: j.partyId, partyName: j.partyName, status: j.status, quotedNetMinor: quoted, incomeMinor: income, paidMinor: paid, invoicedGrossMinor: grossInvoiced, expensesMinor: expenses, stockCostMinor: stock, costMinor: cost, profitMinor: profit, marginPercent: profit !== null && income > 0 ? Math.round((profit * 100) / income) : null, varianceToQuoteMinor: quoted > 0 && income > 0 ? income - quoted : null, documents });
+    const lab = await labourFor(env, j.id), labour = showStockValue ? lab.costMinor : null;
+    const warnings: Array<{ kind: string; text: string }> = [];
+    if (stock !== null && stock > 0 && materials > 0) warnings.push({ kind: "materials_and_stock", text: `Materials bought for this job (${rand(materials)}) and stock issued to it (${rand(stock)}) are both counted as cost. If they are the same goods, one of them is counted twice.` });
+    const cost = stock === null || labour === null ? null : expenses + stock + labour, profit = cost === null ? null : income - cost;
+    rows.push({ jobId: j.id, description: j.description, partyId: j.partyId, partyName: j.partyName, status: j.status, quotedNetMinor: quoted, incomeMinor: income, paidMinor: paid, invoicedGrossMinor: grossInvoiced, expensesMinor: expenses, stockCostMinor: stock, labourMinor: labour, labourMinutes: lab.minutes, warnings, costMinor: cost, profitMinor: profit, marginPercent: profit !== null && income > 0 ? Math.round((profit * 100) / income) : null, varianceToQuoteMinor: quoted > 0 && income > 0 ? income - quoted : null, documents });
   }
   rows.sort((a, b) => (b.profitMinor ?? Number.NEGATIVE_INFINITY) - (a.profitMinor ?? Number.NEGATIVE_INFINITY) || a.jobId - b.jobId);
   const income = rows.reduce((s, r) => s + r.incomeMinor, 0);
   return { rows, totals: { incomeMinor: income, costMinor: showStockValue ? rows.reduce((s, r) => s + (r.costMinor ?? 0), 0) : null, profitMinor: showStockValue ? rows.reduce((s, r) => s + (r.profitMinor ?? 0), 0) : null }, stockCostShown: showStockValue, measure: "job_profit" };
 }
+
+// ---- time: a period against the one before it, and month by month. Every figure is the books' own profit and loss; this adds only differences, percents and a month grid, never a cause. -------------------------------------------------------
+const monthStart = (iso: string): string => `${iso.slice(0, 7)}-01`;
+const monthEnd = (iso: string): string => { const d = new Date(`${monthStart(iso)}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + 1); d.setUTCDate(0); return d.toISOString().slice(0, 10); };
+const shiftMonths = (iso: string, n: number): string => { const d = new Date(`${monthStart(iso)}T00:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n); return d.toISOString().slice(0, 10); };
+export interface Change { amountMinor: number; percent: number | null; direction: "up" | "down" | "unchanged" }
+const changeOf = (now: number, before: number): Change => ({ amountMinor: now - before, percent: before === 0 ? null : Math.round(((now - before) * 100) / Math.abs(before)), direction: now > before ? "up" : now < before ? "down" : "unchanged" });
+
+export async function periodChange(env: Env, from: string, to: string) {
+  const days = daysBetween(from, to) + 1;
+  const prevTo = addDays(from, -1), prevFrom = addDays(prevTo, -(days - 1));
+  const cur = await profitAndLoss(env, from, to), prev = await profitAndLoss(env, prevFrom, prevTo);
+  const change = { income: changeOf(cur.totals.incomeMinor, prev.totals.incomeMinor), costOfSales: changeOf(cur.totals.costOfSalesMinor, prev.totals.costOfSalesMinor), expenses: changeOf(cur.totals.expensesMinor, prev.totals.expensesMinor), profit: changeOf(cur.totals.profitMinor, prev.totals.profitMinor) };
+  type Line = { code: string; name: string; amountMinor: number };
+  const accounts = new Map<string, { code: string; name: string; type: string; currentMinor: number; previousMinor: number }>();
+  const take = (type: string, lines: Line[], key: "currentMinor" | "previousMinor") => { for (const l of lines) { const a = accounts.get(l.code) ?? { code: l.code, name: l.name, type, currentMinor: 0, previousMinor: 0 }; a[key] += l.amountMinor; accounts.set(l.code, a); } };
+  take("income", cur.income, "currentMinor"); take("cost_of_sales", cur.costOfSales, "currentMinor"); take("expense", cur.expenses, "currentMinor");
+  take("income", prev.income, "previousMinor"); take("cost_of_sales", prev.costOfSales, "previousMinor"); take("expense", prev.expenses, "previousMinor");
+  const lines = [...accounts.values()].map((a) => ({ ...a, changeMinor: a.currentMinor - a.previousMinor })).filter((a) => a.changeMinor !== 0).sort((a, b) => Math.abs(b.changeMinor) - Math.abs(a.changeMinor) || a.code.localeCompare(b.code));
+  const word = (c: Change) => (c.direction === "unchanged" ? "did not change" : `went ${c.direction} by ${rand(Math.abs(c.amountMinor))}${c.percent === null ? "" : ` (${Math.abs(c.percent)}%)`}`);
+  const findings: Array<{ statement: string; certainty: "calculated"; basis: string[] }> = [
+    { statement: `Income ${word(change.income)}: ${rand(prev.totals.incomeMinor)} before, ${rand(cur.totals.incomeMinor)} now.`, certainty: "calculated", basis: ["profit and loss, both periods"] },
+    { statement: `Expenses ${word(change.expenses)}: ${rand(prev.totals.expensesMinor)} before, ${rand(cur.totals.expensesMinor)} now.`, certainty: "calculated", basis: ["profit and loss, both periods"] },
+    { statement: `Profit ${word(change.profit)}: ${rand(prev.totals.profitMinor)} before, ${rand(cur.totals.profitMinor)} now.`, certainty: "calculated", basis: ["profit and loss, both periods"] },
+  ];
+  const top = lines[0];
+  if (top) findings.push({ statement: `The biggest change in any account was ${top.name}: ${top.changeMinor > 0 ? "up" : "down"} ${rand(Math.abs(top.changeMinor))}.`, certainty: "calculated", basis: [`account ${top.code} in both periods`] });
+  return {
+    current: { from, to, totals: cur.totals }, previous: { from: prevFrom, to: prevTo, totals: prev.totals }, change, accounts: lines.slice(0, 10), findings,
+    notEstablished: ["Why any figure changed: the books record what was booked, not the reason.", "Whether a change is a one-off or will repeat.", "Anything not yet booked: this is only what is in the books."], measure: "period_change",
+  };
+}
+
+export async function monthlyTrend(env: Env, asOf: string, months: number) {
+  const out: Array<{ month: string; from: string; to: string; incomeMinor: number; costOfSalesMinor: number; expensesMinor: number; profitMinor: number }> = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const from = shiftMonths(asOf, -i), to = monthEnd(from), t = (await profitAndLoss(env, from, to)).totals;
+    out.push({ month: from.slice(0, 7), from, to, incomeMinor: t.incomeMinor, costOfSalesMinor: t.costOfSalesMinor, expensesMinor: t.expensesMinor, profitMinor: t.profitMinor });
+  }
+  return { months: out, measure: "monthly_trend" };
+}
+export const monthRange = (asOf: string): { from: string; to: string } => ({ from: monthStart(asOf), to: asOf });
