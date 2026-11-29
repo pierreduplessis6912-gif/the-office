@@ -2,6 +2,7 @@
 // validates its input strictly (a field nobody declared is refused, text is never coerced), and says what "valid now" means for it. A write is held for approval and carries the version of the facts it was proposed
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
+import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
 import type { Env } from "../types";
 import type { CapabilityContract } from "../capability-contract";
 import { EngineError } from "./errors";
@@ -525,6 +526,17 @@ export const businessProfileSet: CapabilityContract<ProfileChange> = {
     if (!a.ok) throw new EngineError("invalid_state", a.reason);
   },
   async execute(env, v, c) { const r = await facts.setBusinessProfile(env, v, ctxOf(c, "business.profile.set")); return { eventId: r.eventId }; },
+};
+
+// How the business's documents look (brand.ts): held like every other change, so a new logo or colour is approved before it appears on a customer's page. The logo's picture is prepared and stored outside the engine (../engine-brand.ts), which proposes this with the facts.
+export const businessBrandSet: CapabilityContract<BrandChange> = {
+  id: "business.brand.set", heldType: "engine.business.brand.set", label: "Setting how the documents look", requires: [], permissions: ["business.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkBrandChange(payload); },
+  async check(env, value) {
+    const a = applyBrand(await currentBrand(env), value);
+    if (!a.ok) throw new EngineError("invalid_state", a.reason);
+  },
+  async execute(env, v, c) { const r = await facts.setBrand(env, v, ctxOf(c, "business.brand.set")); return { eventId: r.eventId }; },
 };
 
 interface TaxLockSet { lockDate: string }
@@ -1567,13 +1579,19 @@ export const reportsMonthly: ReadCapability<{ months?: number; asOf?: string }> 
   },
   async run(env, _v, v) { return { ...(await monthlyTrend(env, v.asOf ?? businessToday(), v.months ?? 6)), derivedBy: "measures.monthlyTrend" }; },
 };
+export const businessBrandRead: ReadCapability<Record<string, never>> = {
+  id: "business.brand", label: "How the documents look", permissions: ["business.manage"],
+  validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
+  async run(env) { const brand = await currentBrand(env); return { brand, templates: [...TEMPLATES], fonts: [...FONTS], spacings: [...SPACINGS], defaultAccent: DEFAULT_ACCENT, gaps: brandGaps(brand), derivedBy: "brand.currentBrand" }; },
+};
+
 export const measuresList: ReadCapability<Record<string, never>> = {
   id: "measures.list", label: "How the business figures are worked out", permissions: [],
   validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
   async run() { return { measures: MEASURES.map((m) => ({ ...m })) }; },
 };
 
-export const READS: readonly ReadCapability<any>[] = [reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
@@ -1581,5 +1599,5 @@ const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => (
   recordUnderstood: async (env, info) => { await facts.recordInterpretation(env, { captureId: info.captureId, interpreter: info.interpreter, capability: c.id, actionId: info.actionId }); },
   captureOf: async (env, actionId) => (await env.OFFICE_DB.prepare("SELECT capture_id FROM eng_interpretation WHERE json_extract(payload_json, '$.actionId') = ? AND capability = ? ORDER BY id DESC LIMIT 1").bind(actionId, c.id).first<{ capture_id: number }>())?.capture_id ?? null,
 });
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

@@ -175,6 +175,9 @@ jobs:
           [ai]
           binding = "AI"
 
+          [images]
+          binding = "IMAGES"
+
           [[d1_databases]]
           binding = "OFFICE_DB"
           database_name = "${SLUG}-db"

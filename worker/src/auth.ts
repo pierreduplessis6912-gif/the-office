@@ -535,6 +535,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   // field staff may PROPOSE a receipt (the legacy materials capability), but approving one needs a money role: the person on site says what arrived, a manager approves it
   "engine.goods.receive": ["can_manage_invoices"],
   "engine.business.profile.set": ["can_manage_settings"],
+  "engine.business.brand.set": ["can_manage_settings"],
   "engine.tax_lock.set": ["can_manage_settings"],
   "engine.books_lock.set": ["can_manage_settings"],
   "engine.bank_statement.import": ["can_manage_settings"],
@@ -866,6 +867,9 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/reports\/aged-receivables$/, anyOf: ["can_know_debtors"] },
   { method: "GET", path: /^\/engine\/reports\/aged-payables$/, anyOf: ["can_manage_invoices", "can_know_supplier_balances"] },
   { method: "GET", path: /^\/engine\/reports\/job-profit$/, anyOf: ["can_know_jobs"] },
+  { method: "GET", path: /^\/engine\/brand$/, anyOf: ["can_manage_settings"] },
+  { method: "GET", path: /^\/engine\/brand\/logo$/, anyOf: ["can_manage_settings"] },
+  { method: "POST", path: /^\/engine\/brand\/logo$/, anyOf: ["can_manage_settings"] },
   { method: "GET", path: /^\/engine\/reports\/change$/, anyOf: ["can_know_profit"] },
   { method: "GET", path: /^\/engine\/reports\/monthly$/, anyOf: ["can_know_profit"] },
   { method: "GET", path: /^\/engine\/measures$/, anyOf: ["can_know_debtors", "can_manage_invoices", "can_know_supplier_balances", "can_know_jobs"] },

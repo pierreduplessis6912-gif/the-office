@@ -93,6 +93,7 @@ const HINTS: Record<string, string> = {
   "measures.list": "params {}: how each business figure is defined, in plain words.",
   "stock.rollforward": "params {from, to: dates}: opening stock value plus every kind of movement equals closing, with whether it agrees with the valuation at the end.",
   "stock.write_down": "payload {itemId, amountMinor, reason: damaged | obsolete | slow_moving | market_decline | other, evidence (10 to 200 characters), writtenDownOn}: carry ALL the stock of an item (at every place that holds it) at less, by amountMinor, without moving a unit. A write-down is of the whole item: stock value is kept per item.",
+  "business.brand.set": "payload {template? (classic | modern | minimal), accentColour? (#RRGGBB), font? (sans | serif), spacing? (compact | standard | roomy), phone?, email?, website?, bankDetails?, footerMessage?, invoiceTerms?, quotationTerms?, purchaseOrderTerms?, logo? (the facts of a prepared logo; the upload door makes these)}: how the business's documents look. Each may be null to clear it.",
   "business.profile.set": "payload {legalName?, tradingName?, address?, vatRegistered?, vatNumber?, companyRegistrationNumber?}: the business's own details.",
   "tax_lock.set": "payload {lockDate}: lock the tax period up to a date (it only moves forward).",
   "year.close": "payload {yearEnd (the last day of a finished financial year), reason?}: close a financial year: its profit or loss moves into retained earnings and the books are locked to that day. Years close in order and only when the books have no problems.",

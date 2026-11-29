@@ -28,6 +28,7 @@ import { contractForHeldType, executeThroughContract } from "./capability-contra
 import { actionModeRefusal, engineModeGate, isEngineMode } from "./engine/boundary";
 import { handleEngineRoute } from "./engine/routes";
 import { handlePrintDoor, handleSignedPrint, isPrintDoor } from "./engine-print";
+import { handleBrandLogo, isBrandLogoDoor } from "./engine-brand";
 import { engineCaptureAudio, engineCaptureImage } from "./engine-capture";
 import { capAfter, capBefore, isCountable } from "./limits";
 import { recordModelUsage } from "./usage";
@@ -491,6 +492,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
+      if (isBrandLogoDoor(url.pathname)) return handleBrandLogo(request, env, { email: engineMember.email, caps: engineMember.caps });   // the logo picture (engine-brand.ts)
       if (request.method === "GET" && isPrintDoor(url.pathname)) return handlePrintDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // a printed page, or a link to one (engine-print.ts)
       if (url.pathname === "/engine/capture/audio" && request.method === "POST") return engineCaptureAudio(request, env, { email: engineMember.email, caps: engineMember.caps });   // voice (engine-capture.ts)
       if ((url.pathname === "/engine/capture/photo" || url.pathname === "/engine/capture/document") && request.method === "POST") return engineCaptureImage(request, env, { email: engineMember.email, caps: engineMember.caps }, url.pathname.endsWith("photo") ? "photo" : "document");

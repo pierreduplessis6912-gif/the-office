@@ -27,6 +27,10 @@ bucket_name = "office-backups"
 [ai]
 binding = "AI"
 
+# Images — tidies an uploaded logo (any picture format to PNG, an oversized one brought down to a sharp print size). Free allowance of unique transformations each month; used only by engine-brand.ts.
+[images]
+binding = "IMAGES"
+
 # Vectorize — the slow, batched, cross-customer associative layer.
 # No longer written to or queried directly per-message — KV is the
 # fast, primary per-customer memory now. Vectorize is fed by the

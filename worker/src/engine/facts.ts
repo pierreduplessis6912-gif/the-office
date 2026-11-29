@@ -3,6 +3,7 @@
 // ONE transaction (it all happens or none of it does; an operation called from inside another joins it), and each records an EVENT carrying who did it, under which contract version, from which
 // capture and approval, plus a snapshot of the fact, which the integrity verifier compares for payments, allocations and documents (partial detection after the fact; integrity.ts says what it does and does not cover). Rules about what a document KIND means are not here: they belong to
 // the capability that issues it. What IS here is structural: whole-number money, real relationships, conservation (a payment is never over-allocated, a document is never over-paid).
+import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./brand";
 import type { Env } from "../types";
 import { atomically } from "../atomic";
 import { EngineError } from "./errors";
@@ -406,6 +407,14 @@ export async function issueCreditNote(env: Env, input: { invoiceId: number; reas
 }
 
 // The business's own particulars and its tax lock are EVENTS, never edited rows (business.ts derives the current profile and lock from them). The lock only moves FORWARD.
+export async function setBrand(env: Env, change: BrandChange, ctx: Ctx): Promise<{ eventId: number }> {
+  const c = checkBrandChange(change); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  return inTransaction(env, async (tx) => {
+    const a = applyBrand(await currentBrand(tx), c.value);
+    if (!a.ok) throw new EngineError("invalid_state", a.reason);
+    return { eventId: await appendEvent(tx, "business.brand_set", ctx, c.value) };
+  });
+}
 export async function setBusinessProfile(env: Env, change: ProfileChange, ctx: Ctx): Promise<{ eventId: number }> {
   const c = checkProfileChange(change); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   return inTransaction(env, async (tx) => {
