@@ -124,6 +124,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if ((spec.id === "ledger.balance_sheet" || spec.id === "ledger.years") && params.asOf === undefined) params.asOf = today;
     return answer(await invokeRead(env, member, spec.id, params));
   }
+  if (request.method === "GET" && (path === "/engine/reports/aged-receivables" || path === "/engine/reports/aged-payables" || path === "/engine/reports/job-profit")) {
+    const id = path === "/engine/reports/aged-receivables" ? "reports.aged_receivables" : path === "/engine/reports/aged-payables" ? "reports.aged_payables" : "reports.job_profit";
+    return answer(await invokeRead(env, member, id, url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
+  }
+  if (request.method === "GET" && path === "/engine/measures") return answer(await invokeRead(env, member, "measures.list", {}));
   if (request.method === "GET" && path === "/engine/stock/rollforward") {
     const q = (k: string) => url.searchParams.get(k);
     return answer(await invokeRead(env, member, "stock.rollforward", { ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}) }));

@@ -22,6 +22,7 @@ import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
+import { agedPayables, agedReceivables, jobProfit, MEASURES } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { goodsUnbilled } from "./bills";
@@ -1511,7 +1512,32 @@ export const attentionFind: ReadCapability<{ asOf?: string }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+// ---- governed measures (BI): defined once in measures.ts, read here. -----------------------------------------------------------------------------------------------------------------------------------------------
+const agedValidate = (params: unknown) => {
+  if (!isObj(params)) return { ok: false as const, reason: "the request must be an object" };
+  const s = stray(params, ["asOf"]); if (s) return { ok: false as const, reason: `${s} is not a field of this request` };
+  if (params.asOf === undefined) return { ok: true as const, value: {} as { asOf?: string } };
+  const d = checkDate(params.asOf, "asOf"); return d.ok ? { ok: true as const, value: { asOf: d.value } } : d;
+};
+export const reportsAgedReceivables: ReadCapability<{ asOf?: string }> = {
+  id: "reports.aged_receivables", label: "What customers owe, by age", permissions: ["receivables.read"], validate: agedValidate,
+  async run(env, _v, v) { return { ...(await agedReceivables(env, v.asOf ?? businessToday())), derivedBy: "measures.agedReceivables" }; },
+};
+export const reportsAgedPayables: ReadCapability<{ asOf?: string }> = {
+  id: "reports.aged_payables", label: "What the business owes suppliers, by age", permissions: ["bill.read"], validate: agedValidate,
+  async run(env, _v, v) { return { ...(await agedPayables(env, v.asOf ?? businessToday())), derivedBy: "measures.agedPayables" }; },
+};
+export const reportsJobProfit: ReadCapability<{ asOf?: string }> = {
+  id: "reports.job_profit", label: "What each job earned and cost", permissions: ["job.read"], validate: agedValidate,
+  async run(env, viewer, v) { return { ...(await jobProfit(env, v.asOf ?? businessToday(), showValue(viewer))), derivedBy: "measures.jobProfit" }; },
+};
+export const measuresList: ReadCapability<Record<string, never>> = {
+  id: "measures.list", label: "How the business figures are worked out", permissions: [],
+  validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
+  async run() { return { measures: MEASURES.map((m) => ({ ...m })) }; },
+};
+
+export const READS: readonly ReadCapability<any>[] = [reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

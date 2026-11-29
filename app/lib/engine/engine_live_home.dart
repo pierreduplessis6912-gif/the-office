@@ -11,6 +11,7 @@ import 'expenses_room.dart';
 import 'stock_room.dart';
 import 'bills_room.dart';
 import 'books_room.dart';
+import 'insights_room.dart';
 import 'bank_room.dart';
 import 'orders_room.dart';
 import 'invoices_room.dart';
@@ -122,6 +123,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'expenses' => ExpensesRoom(key: const ValueKey<String>('expenses-live'), api: _api),
         'stock' => StockRoom(key: const ValueKey<String>('stock-live'), api: _api),
         'orders' => OrdersRoom(key: const ValueKey<String>('orders-live'), api: _api),
+        'insights' => InsightsRoom(key: const ValueKey<String>('insights-live'), api: _api),
         'books' => BooksRoom(key: const ValueKey<String>('books-live'), api: _api),
         'bank' => BankRoom(key: const ValueKey<String>('bank-live'), api: _api),
         'invoices' => InvoicesRoom(key: const ValueKey<String>('invoices-live'), api: _api),
@@ -146,6 +148,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         tile('stock', Icons.inventory_2_outlined, 'Stock'),
         tile('bills', Icons.request_quote_outlined, 'Bills to pay'),
         tile('orders', Icons.local_shipping_outlined, 'Orders waiting for goods'),
+        tile('insights', Icons.insights_outlined, 'Insights'),
         tile('books', Icons.account_balance_outlined, 'The books'),
         tile('bank', Icons.savings_outlined, 'The bank'),
         tile('invoices', Icons.request_quote_outlined, 'Invoices'),
