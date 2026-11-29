@@ -1,0 +1,151 @@
+// The drill-down pages (lib/engine/record_page.dart, item_page.dart, job_page.dart). Pinned: a record opens with its title, figures, lines and a tap on a connected record opens that one; a record the engine will not show says so; an item shows on
+// hand, where it is, what is promised and every movement, and a movement from a goods receipt opens that document; a job shows the stock held and issued under its reference and nothing for a job with no reference. Read only, recorded answers.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/engine/assistant_model.dart';
+import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/engine/engine_fixtures.dart';
+import 'package:the_office/engine/item_page.dart';
+import 'package:the_office/engine/job_page.dart';
+import 'package:the_office/engine/record_page.dart';
+
+class _Api extends FixtureEngineApi {
+  final Map<String, EngineResponse> reads;
+  final Map<String, EngineResponse> records;
+  _Api(Map<String, EngineResponse> fixtures, {this.reads = const <String, EngineResponse>{}, this.records = const <String, EngineResponse>{}}) : super(fixtures);
+  @override
+  Future<EngineResponse> read(String path) async => reads[path] ?? const EngineResponse(500, null);
+  @override
+  Future<EngineResponse> record(String kind, int id) async => records['$kind/$id'] ?? const EngineResponse(404, null);
+}
+
+EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
+
+EngineResponse _record(String title, {List<Object?> relations = const <Object?>[]}) => _ok(<String, Object?>{
+      'ref': <String, Object?>{'kind': 'document', 'id': 1},
+      'version': 1,
+      'title': title,
+      'fields': <Object?>[
+        <String, Object?>{'key': 'status', 'label': 'Status', 'value': 'open'},
+        <String, Object?>{'key': 'currency', 'label': 'Currency', 'value': 'ZAR'},
+        <String, Object?>{'key': 'grossMinor', 'label': 'Total', 'value': 128800},
+      ],
+      'collections': <String, Object?>{
+        'lines': <Object?>[
+          <String, Object?>{'lineNo': 1, 'description': 'Vinyl plank 4mm', 'quantityMilli': 100000, 'unit': 'm2', 'unitPriceMinor': 28000, 'taxBp': 1500},
+        ],
+      },
+      'relations': relations,
+      'actions': <Object?>[],
+      'history': <Object?>[
+        <String, Object?>{'eventId': 5, 'type': 'purchase_order.created', 'at': '2026-11-10', 'actor': 'owner@example.com'},
+      ],
+    });
+
+Future<void> _show(WidgetTester tester, Widget page) async {
+  await tester.pumpWidget(MaterialApp(home: page));
+  for (var i = 0; i < 4; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+void main() {
+  final fixtures = engineResponsesFrom(engineFixtureJson);
+
+  testWidgets('a record shows its title, figures and lines; a connected record opens on a tap', (tester) async {
+    final api = _Api(fixtures, records: <String, EngineResponse>{
+      'document/1': _record('Purchase order #1', relations: <Object?>[
+        <String, Object?>{'role': 'receipt', 'ref': <String, Object?>{'kind': 'document', 'id': 2}, 'label': 'Goods receipt'},
+      ]),
+      'document/2': _record('Goods receipt #1'),
+    });
+    await _show(tester, RecordPage(api: api, kind: 'document', id: 1));
+    expect(find.text('Purchase order #1'), findsWidgets);
+    expect(find.textContaining('Vinyl plank 4mm'), findsOneWidget);
+    expect(find.text('R1,288.00'), findsOneWidget);
+    await tester.tap(find.text('Goods receipt'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Goods receipt #1'), findsWidgets);
+  });
+
+  testWidgets('a record the engine will not show says so', (tester) async {
+    await _show(tester, RecordPage(api: _Api(fixtures), kind: 'document', id: 99));
+    expect(find.byKey(const Key('record-unavailable')), findsOneWidget);
+  });
+
+  testWidgets('an item shows what is on hand, where, what is promised and every movement', (tester) async {
+    final api = _Api(fixtures, reads: <String, EngineResponse>{
+      '/engine/stock?itemId=1': _ok(<String, Object?>{
+        'stock': <Object?>[
+          <String, Object?>{'itemId': 1, 'sku': 'VP-4', 'name': 'Vinyl plank 4mm', 'unit': 'm2', 'quantityMilli': 80000, 'reservedMilli': 40000, 'availableMilli': 40000, 'valueMinor': 2240000, 'averageCostMinor': 28000, 'belowReorder': false, 'locations': <Object?>[
+            <String, Object?>{'locationId': 1, 'locationName': 'Warehouse', 'quantityMilli': 50000},
+            <String, Object?>{'locationId': 2, 'locationName': 'Van 1', 'quantityMilli': 30000},
+          ]},
+        ],
+      }),
+      '/engine/stock/ledger?itemId=1': _ok(<String, Object?>{
+        'moves': <Object?>[
+          <String, Object?>{'id': 1, 'kind': 'receive', 'direction': 'in', 'quantityMilli': 80000, 'valueMinor': 2240000, 'locationName': 'Warehouse', 'occurredOn': '2026-11-17', 'sourceDocumentId': 4},
+        ],
+      }),
+      '/engine/stock/reservations?itemId=1': _ok(<String, Object?>{
+        'reservations': <Object?>[
+          <String, Object?>{'id': 40, 'itemId': 1, 'quantityMilli': 40000, 'remainingMilli': 40000, 'forRef': 'Dlamini lounge', 'reservedOn': '2026-11-18'},
+        ],
+      }),
+    }, records: <String, EngineResponse>{'document/4': _record('Goods receipt #1')});
+    await _show(tester, ItemPage(api: api, itemId: 1, name: 'Vinyl plank 4mm'));
+    expect(find.byKey(const Key('item-title')), findsOneWidget);
+    expect(find.text('Warehouse'), findsOneWidget);
+    expect(find.text('Van 1'), findsOneWidget);
+    expect(find.textContaining('Dlamini lounge'), findsOneWidget);
+    expect(find.text('Received'), findsOneWidget);
+    await tester.tap(find.text('Received'));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Goods receipt #1'), findsWidgets);
+  });
+
+  testWidgets('an item the engine cannot read says so', (tester) async {
+    await _show(tester, ItemPage(api: _Api(fixtures), itemId: 7, name: 'Gone'));
+    expect(find.byKey(const Key('item-unavailable')), findsOneWidget);
+  });
+
+  JobEntry job(String reference) => JobEntry(
+        id: 1, partyId: 4, customer: 'Dlamini Homes', description: 'Fit vinyl plank', site: '14 Acacia Road', reference: reference, scheduledOn: '2026-11-30', assignee: '', overdue: false, linked: 0,
+        quotedMinor: 0, invoicedMinor: 0, paidMinor: 0, spentMinor: 0, leftOverMinor: 0, openSnags: 0, snagNotes: const <String>[], openSnagList: const <JobSnag>[], status: 'open');
+
+  testWidgets('a job shows the stock held and issued under its reference', (tester) async {
+    final api = _Api(fixtures, reads: <String, EngineResponse>{
+      '/engine/items': _ok(<String, Object?>{
+        'items': <Object?>[
+          <String, Object?>{'id': 2, 'name': 'Floor adhesive 5L', 'unit': 'each'},
+        ],
+      }),
+      '/engine/stock/ledger?itemId=2': _ok(<String, Object?>{
+        'moves': <Object?>[
+          <String, Object?>{'id': 5, 'kind': 'issue', 'quantityMilli': 12000, 'valueMinor': 540000, 'occurredOn': '2026-11-26', 'jobRef': 'Dlamini lounge'},
+          <String, Object?>{'id': 6, 'kind': 'issue', 'quantityMilli': 1000, 'valueMinor': 45000, 'occurredOn': '2026-11-27', 'jobRef': 'Another job'},
+        ],
+      }),
+      '/engine/stock/reservations?status=any': _ok(<String, Object?>{
+        'reservations': <Object?>[
+          <String, Object?>{'id': 42, 'itemId': 2, 'quantityMilli': 6000, 'remainingMilli': 6000, 'forRef': 'Dlamini lounge', 'status': 'open'},
+        ],
+      }),
+    });
+    await _show(tester, JobPage(api: api, job: job('Dlamini lounge')));
+    expect(find.byKey(const Key('job-title')), findsOneWidget);
+    expect(find.textContaining('Floor adhesive 5L · 12'), findsOneWidget);
+    expect(find.textContaining('Floor adhesive 5L · 6'), findsOneWidget);
+    expect(find.textContaining('Another job'), findsNothing);
+  });
+
+  testWidgets('a job with no reference shows no stock and says why', (tester) async {
+    await _show(tester, JobPage(api: _Api(fixtures), job: job('')));
+    expect(find.textContaining('no reference'), findsOneWidget);
+  });
+}

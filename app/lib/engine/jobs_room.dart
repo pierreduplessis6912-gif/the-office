@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'job_page.dart';
 import 'job_actions.dart';
 import 'job_form.dart';
 
@@ -58,7 +59,7 @@ class _JobsRoomState extends State<JobsRoom> {
 
   Widget _row(JobEntry j) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
-    return Card(
+    return InkWell(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobPage(api: widget.api, job: j))), child: Card(
       key: Key('job-row-${j.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -89,7 +90,7 @@ class _JobsRoomState extends State<JobsRoom> {
           ]),
         ]),
       ),
-    );
+    ));
   }
 
   List<Widget> _group(String key, String title, List<JobEntry> rows) {
