@@ -206,7 +206,7 @@ void main() {
         };
     await _show(tester, RecordPage(api: _Api(fixtures, records: <String, EngineResponse>{'document/3': _ok(rec('purchase_order', 'received'))}), kind: 'document', id: 3));
     expect(find.byKey(const Key('action-receive-goods')), findsNothing);
-    await _show(tester, RecordPage(api: _Api(fixtures, records: <String, EngineResponse>{'document/3': _ok(rec('goods_receipt', 'received'))}), kind: 'document', id: 3));
+    await _show(tester, RecordPage(key: UniqueKey(), api: _Api(fixtures, records: <String, EngineResponse>{'document/3': _ok(rec('goods_receipt', 'received'))}), kind: 'document', id: 3));
     expect(find.byKey(const Key('action-into-stock')), findsOneWidget);
   });
 }
