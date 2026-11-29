@@ -20,7 +20,7 @@ Direction, **not a schedule and not permission to implement anything.** There ar
 ## 3. Business intelligence: governed, explainable numbers
 **Unlocks:** reports the owner can trust and defend.
 - Governed measures and calculations; financial and operational reporting; consistent definitions and periods; reconciliation and exception investigation.
-- **State:** legacy reports as data and an analysis layer exist ([VISION.md](../VISION.md) lists them as built). Governed measures on the engine are **not started**.
+- **State:** legacy reports as data and an analysis layer exist ([VISION.md](../VISION.md) lists them as built). Governed measures on the engine are **started**: worker/src/engine/measures.ts defines aged receivables, aged payables and job profit once (income, cost, profit, margin) with plain-words definitions read at `/engine/measures`, and the app's Insights room shows them with drill-down to the records. Period comparison, trends and the spoken "why did it change" on the engine are **not built**.
 - **Sources:** [CONVERSATIONAL_BI_ARCHITECTURE.md](../CONVERSATIONAL_BI_ARCHITECTURE.md), [reports-and-finance.md](decisions/reports-and-finance.md).
 
 ## 4. Conversational operations: ask, clarify, confirm, act, undo
