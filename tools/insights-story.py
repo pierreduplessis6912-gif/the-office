@@ -54,7 +54,24 @@ def step(label, capability, payload, keys=None):
     print(f"ok  {label}  {json.dumps(c)[:160]}  -> {got}")
     return got
 
+def finish(job):
+    """the last part of the story: the time and the stock on the lobby job (kept apart so an interrupted run can pick up here)"""
+    step("Log 12 hours of fitting", "job.log_time", {"jobId": job, "workedOn": "2026-11-24", "minutes": 720, "rateMinor": 12000, "note": "Prep and fit, two days"})
+    step("Log 6 hours of finishing", "job.log_time", {"jobId": job, "workedOn": "2026-11-26", "minutes": 360, "rateMinor": 12000, "note": "Trims and clean-up"})
+    items = call("GET", "/engine/items")[1]
+    vp = find(named(items, "sku", "VP-4") or {}, ["id"])
+    stock = call("GET", "/engine/stock")[1]
+    wh = find(named(stock, "name", "Warehouse") or {}, ["id", "locationId"])
+    if vp and wh:
+        step("Issue 10 m2 of vinyl to the lobby job", "stock.issue", {"itemId": vp, "locationId": wh, "quantityMilli": 10000, "issuedOn": "2026-11-24", "reason": "job", "jobId": job})
+    else:
+        print("no vinyl stock found, so no stock was issued to the lobby job")
+    print("done")
+
 if named(call("GET", "/engine/parties?name=Nkosi")[1], "name", "Nkosi Properties") is not None:
+    lobby_job = named(call("GET", "/engine/jobs?status=any")[1], "reference", "Nkosi lobby")
+    if lobby_job is not None and (lobby_job.get("labour") or {}).get("minutes", 0) == 0:
+        print("the story stopped part way last time: finishing it"); finish(lobby_job["id"]); sys.exit(0)
     print("Nkosi Properties already exists, so nothing was done"); sys.exit(0)
 
 nk = step("Customer: Nkosi Properties", "party.create", {"kind": "organisation", "name": "Nkosi Properties", "roles": ["customer"]}, ["id", "partyId"])
@@ -98,15 +115,4 @@ step("Bill from Tile & Trim, due in December", "supplier_invoice.record", {"supp
 job = step("Job: Nkosi lobby floor", "job.create", {"partyId": nk, "description": "Lobby floor, Nkosi Properties", "siteAddress": "2 Anchor Street", "scheduledOn": "2026-11-23", "reference": "Nkosi lobby"}, ["jobId", "id"])
 step("Link the lobby invoice to the job", "job.link", {"jobId": job, "documentId": lobby})
 step("Link the lobby materials to the job", "job.link", {"jobId": job, "documentId": lobby_mat})
-step("Log 12 hours of fitting", "job.log_time", {"jobId": job, "workedOn": "2026-11-24", "minutes": 720, "rateMinor": 12000, "note": "Prep and fit, two days"})
-step("Log 6 hours of finishing", "job.log_time", {"jobId": job, "workedOn": "2026-11-26", "minutes": 360, "rateMinor": 12000, "note": "Trims and clean-up"})
-
-items = call("GET", "/engine/items")[1]
-vp = find(named(items, "sku", "VP-4") or {}, ["id"])
-stock = call("GET", "/engine/stock")[1]
-wh = find(named(stock, "name", "Warehouse") or {}, ["id", "locationId"])
-if vp and wh:
-    step("Issue 10 m2 of vinyl to the lobby job", "stock.issue", {"itemId": vp, "locationId": wh, "quantityMilli": 10000, "issuedOn": "2026-11-24", "reason": "job", "jobId": job})
-else:
-    print("no vinyl stock found, so no stock was issued to the lobby job")
-print("done")
+finish(job)
