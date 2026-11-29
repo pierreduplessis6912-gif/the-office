@@ -1,18 +1,18 @@
 {
- "commit": "496e7c5",
- "when": "2026-11-29T05:10:53.931428+00:00",
+ "commit": "e19450c",
+ "when": "2026-11-29T05:35:43.105305+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "success",
  "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/expenses_room_test.dart: each expense is shown with its supplier, category, date, total and whether the VAT is claimable",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/expenses_room_test.dart: an empty list says so",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/expenses_room_test.dart: a list that cannot be read says so, and Check again reads it once more",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 460 tests passed."
+  "\ud83c\udf89 466 tests passed."
  ],
  "build": "success"
 }
