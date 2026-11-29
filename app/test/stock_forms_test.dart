@@ -65,6 +65,9 @@ void main() {
   const spots = <StockSpot>[StockSpot(1, 'Warehouse', 50000), StockSpot(2, 'Van 1', 30000)];
 
   testWidgets('a new item is sent with its reorder figures in thousandths and its usual supplier', (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final api = _Api(fixtures);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ItemForm(api: api, onClose: () {}))));
     await _settle(tester);
@@ -89,6 +92,9 @@ void main() {
   });
 
   testWidgets('a new item with no name, code or unit is not sent', (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final api = _Api(fixtures);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: ItemForm(api: api, onClose: () {}))));
     await _settle(tester);

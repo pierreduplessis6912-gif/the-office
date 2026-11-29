@@ -82,6 +82,9 @@ void main() {
   });
 
   testWidgets('an item shows what is on hand, where, what is promised and every movement', (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final api = _Api(fixtures, reads: <String, EngineResponse>{
       '/engine/stock?itemId=1': _ok(<String, Object?>{
         'stock': <Object?>[
