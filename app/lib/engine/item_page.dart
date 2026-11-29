@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
+import 'item_edit_page.dart';
 import 'record_page.dart';
 import 'stock_forms.dart';
 
@@ -88,6 +89,31 @@ class _ItemPageState extends State<ItemPage> {
   String _q(Object? v) => v is int ? quantityFromMilli(v) : '';
   String _m(Object? v) => v is int ? randFromMinor(v) : '';
 
+  /// The stock card: what the item is, where it comes from and how it is packed, only the parts that have been filled in.
+  List<Widget> _card(Map<String, Object?> it) {
+    final c = it['card'] is Map ? Map<String, Object?>.from(it['card'] as Map) : <String, Object?>{};
+    final unit = it['unit'] is String ? ' ${it['unit']}' : '';
+    final packs = <String>[
+      if (c['packs'] is List)
+        for (final p in c['packs'] as List)
+          if (p is Map && p['name'] is String && p['unitsMilli'] is int) '${p['name']} · ${_q(p['unitsMilli'])}$unit${p['barcode'] is String ? ' · ${p['barcode']}' : ''}',
+    ];
+    final lines = <MapEntry<String, String>>[
+      if (c['description'] is String) MapEntry('Description', c['description'] as String),
+      if (c['category'] is String) MapEntry('Category', c['category'] as String),
+      if (c['brand'] is String) MapEntry('Brand', c['brand'] as String),
+      if (c['barcode'] is String) MapEntry('Barcode', c['barcode'] as String),
+      if (c['supplierCode'] is String) MapEntry('Supplier code', c['supplierCode'] as String),
+      if (c['origin'] is String) MapEntry('From', c['origin'] as String),
+    ];
+    return [
+      const SizedBox(height: 8),
+      if (lines.isEmpty && packs.isEmpty) const Text('No details yet: add a description, barcode or pack sizes with Edit.', key: Key('item-no-card'), style: TextStyle(color: Color(0xFF8A8A90))),
+      for (final l in lines) _line(l.key, l.value),
+      if (packs.isNotEmpty) _line('Pack sizes', packs.join('\n')),
+    ];
+  }
+
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
         child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600)),
@@ -125,6 +151,7 @@ class _ItemPageState extends State<ItemPage> {
       body = ListView(padding: const EdgeInsets.all(16), children: [
         Text(widget.name, key: const Key('item-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         if (it['sku'] is String) Text(it['sku'] as String, style: const TextStyle(color: Color(0xFF8A8A90))),
+        ..._card(it),
         const SizedBox(height: 12),
         _line('On hand', '${_q(it['quantityMilli'])}$unit'),
         if (it['reservedMilli'] is int && (it['reservedMilli'] as int) > 0) _line('Promised to jobs', '${_q(it['reservedMilli'])}$unit'),
@@ -137,6 +164,7 @@ class _ItemPageState extends State<ItemPage> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(key: const Key('item-issue'), onPressed: () => showIssueDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it)), icon: const Icon(Icons.output_outlined), label: const Text('Issue')),
           OutlinedButton.icon(key: const Key('item-move'), onPressed: () => showMoveDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it), places: [for (final p in _places) if (p['id'] is int) StockSpot(p['id'] as int, '${p['name'] ?? 'Location'}', 0)]), icon: const Icon(Icons.swap_horiz), label: const Text('Move')),
+          OutlinedButton.icon(key: const Key('item-edit'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemEditPage(api: widget.api, itemId: widget.itemId, item: it))), icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
           OutlinedButton.icon(key: const Key('item-writedown'), onPressed: () => showWriteDownDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name), icon: const Icon(Icons.trending_down), label: const Text('Write down')),
         ]),
         _heading('WHERE IT IS'),

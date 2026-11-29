@@ -1019,6 +1019,7 @@ async function expect(role, method, path, want) {
   await require('./engine-jobs.test.js')({ check, bundleTo, srcDir });
   await require('./engine-job-money.test.js')({ check, bundleTo, srcDir });
   await require('./engine-job-stock.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-item-card.test.js')({ check, bundleTo, srcDir });
   await require('./engine-job-done.test.js')({ check, bundleTo, srcDir });
   await require('./engine-interpret-jobs.test.js')({ check, bundleTo, srcDir });
   await require('./engine-attention.test.js')({ check, bundleTo, srcDir });

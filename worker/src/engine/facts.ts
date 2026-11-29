@@ -600,10 +600,12 @@ async function insertMove(tx: Env, m: { itemId: number; locationId: number; kind
   }
   return moveId;
 }
+/** The stock-card fields of an item input, exactly as given, for its event. */
+const cardOf = (i: ItemInput) => ({ ...(i.description !== undefined ? { description: i.description } : {}), ...(i.category !== undefined ? { category: i.category } : {}), ...(i.brand !== undefined ? { brand: i.brand } : {}), ...(i.barcode !== undefined ? { barcode: i.barcode } : {}), ...(i.supplierCode !== undefined ? { supplierCode: i.supplierCode } : {}), ...(i.origin !== undefined ? { origin: i.origin } : {}), ...(i.packs !== undefined ? { packs: i.packs } : {}) });
 export async function createItem(env: Env, input: ItemInput, ctx: Ctx): Promise<{ itemId: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     await planItem(tx, input);
-    const eventId = await appendEvent(tx, "item.created", ctx, { sku: input.sku, name: input.name, unit: input.unit, ...(input.reorderLevelMilli !== undefined ? { reorderLevelMilli: input.reorderLevelMilli } : {}), ...(input.reorderQtyMilli !== undefined ? { reorderQtyMilli: input.reorderQtyMilli } : {}), ...(input.preferredSupplierId !== undefined ? { preferredSupplierId: input.preferredSupplierId } : {}) });
+    const eventId = await appendEvent(tx, "item.created", ctx, { sku: input.sku, name: input.name, unit: input.unit, ...(input.reorderLevelMilli !== undefined ? { reorderLevelMilli: input.reorderLevelMilli } : {}), ...(input.reorderQtyMilli !== undefined ? { reorderQtyMilli: input.reorderQtyMilli } : {}), ...(input.preferredSupplierId !== undefined ? { preferredSupplierId: input.preferredSupplierId } : {}), ...cardOf(input) });
     const row = await one<{ id: number }>(tx, "INSERT INTO eng_item (sku, name, unit, event_id) VALUES (?, ?, ?, ?) RETURNING id", input.sku, input.name, input.unit, eventId);
     return { itemId: Number(row!.id), eventId };
   });

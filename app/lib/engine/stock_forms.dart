@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show parseProposal;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'item_card_fields.dart';
 import 'money_input.dart';
 
 String _today(DateTime Function()? clock) {
@@ -41,6 +42,7 @@ class _ItemFormState extends State<ItemForm> {
   final _unit = TextEditingController();
   final _level = TextEditingController();
   final _reorder = TextEditingController();
+  final _card = CardFields();
   List<PartyEntry> _suppliers = <PartyEntry>[];
   int? _supplier;
   bool _sending = false;
@@ -60,6 +62,7 @@ class _ItemFormState extends State<ItemForm> {
     _unit.dispose();
     _level.dispose();
     _reorder.dispose();
+    _card.dispose();
     super.dispose();
   }
 
@@ -91,6 +94,8 @@ class _ItemFormState extends State<ItemForm> {
       reorder = quantityToMilli(_reorder.text);
       if (reorder == null || reorder < 1) return setState(() => _problem = 'Type how much to reorder as a number above zero, for example 100.');
     }
+    final card = _card.payload(revise: false);
+    if (card == null) return setState(() => _problem = _card.problem);
     setState(() {
       _sending = true;
       _problem = null;
@@ -102,6 +107,7 @@ class _ItemFormState extends State<ItemForm> {
       if (level != null) 'reorderLevelMilli': level,
       if (reorder != null) 'reorderQtyMilli': reorder,
       if (_supplier != null) 'preferredSupplierId': _supplier,
+      ...card,
     }, 'Added from the New stock item form');
     if (!mounted) return;
     final held = said.startsWith('Sent');
@@ -142,6 +148,8 @@ class _ItemFormState extends State<ItemForm> {
             ],
             onChanged: (id) => setState(() => _supplier = id),
           ),
+        const Padding(padding: EdgeInsets.only(top: 16), child: Text('MORE ABOUT THIS ITEM (all optional)', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600))),
+        ..._card.build(refresh: () => setState(() {}), unit: _unit.text.trim(), keyPrefix: 'item-form'),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
         Row(children: [

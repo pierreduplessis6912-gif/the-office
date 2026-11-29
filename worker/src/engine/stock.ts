@@ -42,21 +42,57 @@ const text = (v: unknown, label: string, max: number): Checked<string> => (typeo
 const strayOf = (o: Record<string, unknown>, allowed: string[]) => Object.keys(o).find((k) => !allowed.includes(k));
 const qty = (v: unknown, label: string): Checked<number> => (whole(v, 1, MAX_QTY) ? { ok: true, value: v } : { ok: false, reason: `${label} must be a whole number of thousandths, at least 1` });
 
-export interface ItemInput { sku: string; name: string; unit: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number }
+/** The rest of an item's stock card: how it is described, grouped, scanned and bought. Every field is optional text kept as the owner typed it; pack sizes say how many of the item's unit one named pack holds (a box of 10 m2). */
+export interface Pack { name: string; unitsMilli: number; barcode?: string }
+export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; packs: Pack[] }
+export const CARD_TEXT_FIELDS = { description: 500, category: 60, brand: 60, barcode: 40, supplierCode: 60, origin: 60 } as const;
+const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "packs"];
+const MAX_PACKS = 6;
+const cardText = (v: unknown, label: string, max: number, clearable: boolean): Checked<string | null> => {
+  if (v === null && clearable) return { ok: true, value: null };
+  if (typeof v !== "string" || !v.trim() || v.trim().length > max) return { ok: false, reason: `${label} must be 1 to ${max} characters${clearable ? ", or null to clear it" : ""}` };
+  return { ok: true, value: v.trim().replace(/\s+/g, " ") };
+};
+/** Reads the card fields out of [v] into [out]; on a revision [clearable] lets null empty a field and [] empty the pack list. */
+function readCard(v: Record<string, unknown>, out: Partial<{ [K in keyof ItemCard]: ItemCard[K] }>, clearable: boolean): string | null {
+  for (const [k, max] of Object.entries(CARD_TEXT_FIELDS)) {
+    if (v[k] === undefined) continue;
+    const t = cardText(v[k], k, max, clearable); if (!t.ok) return t.reason;
+    (out as Record<string, unknown>)[k] = t.value;
+  }
+  if (v.packs !== undefined) {
+    if (!Array.isArray(v.packs) || v.packs.length > MAX_PACKS || (!clearable && v.packs.length === 0)) return `packs must be a list of 1 to ${MAX_PACKS} packs${clearable ? " (an empty list clears them)" : ""}`;
+    const packs: Pack[] = []; const seen = new Set<string>();
+    for (const x of v.packs) {
+      if (!isObj(x)) return "each pack must be an object {name, unitsMilli, barcode?}";
+      const bad = strayOf(x, ["name", "unitsMilli", "barcode"]); if (bad) return `${bad} is not a field of a pack`;
+      const n = text(x.name, "a pack's name", 30); if (!n.ok) return n.reason;
+      if (!whole(x.unitsMilli, 1, MAX_QTY)) return "a pack's unitsMilli must be a whole number of thousandths, at least 1 (how many of the item's unit the pack holds)";
+      if (seen.has(n.value.toLowerCase())) return `there are two packs called ${n.value}`; seen.add(n.value.toLowerCase());
+      const pack: Pack = { name: n.value, unitsMilli: x.unitsMilli };
+      if (x.barcode !== undefined) { const b = cardText(x.barcode, "a pack's barcode", 40, false); if (!b.ok) return b.reason; pack.barcode = b.value as string; }
+      packs.push(pack);
+    }
+    out.packs = packs;
+  }
+  return null;
+}
+export interface ItemInput extends Partial<Omit<ItemCard, "packs">> { sku: string; name: string; unit: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number; packs?: Pack[] }
 export function checkItemInput(v: unknown): Checked<ItemInput> {
   if (!isObj(v)) return { ok: false, reason: "the item must be an object" };
-  const s = strayOf(v, ["sku", "name", "unit", "reorderLevelMilli", "reorderQtyMilli", "preferredSupplierId"]); if (s) return { ok: false, reason: `${s} is not a field of an item` };
+  const s = strayOf(v, ["sku", "name", "unit", "reorderLevelMilli", "reorderQtyMilli", "preferredSupplierId", ...CARD_KEYS]); if (s) return { ok: false, reason: `${s} is not a field of an item` };
   const sku = text(v.sku, "sku", 40); if (!sku.ok) return sku; const name = text(v.name, "name", 120); if (!name.ok) return name; const unit = text(v.unit, "unit", 20); if (!unit.ok) return unit;
   const out: ItemInput = { sku: sku.value, name: name.value, unit: unit.value };
   if (v.reorderLevelMilli !== undefined) { if (!whole(v.reorderLevelMilli, 0, MAX_QTY)) return { ok: false, reason: "reorderLevelMilli must be a whole number of thousandths, 0 or more" }; out.reorderLevelMilli = v.reorderLevelMilli; }
   if (v.reorderQtyMilli !== undefined) { if (!whole(v.reorderQtyMilli, 1, MAX_QTY)) return { ok: false, reason: "reorderQtyMilli must be a whole number of thousandths, at least 1" }; out.reorderQtyMilli = v.reorderQtyMilli; }
   if (v.preferredSupplierId !== undefined) { if (!whole(v.preferredSupplierId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "preferredSupplierId must be a record number" }; out.preferredSupplierId = v.preferredSupplierId; }
+  const bad = readCard(v, out as Partial<ItemCard>, false); if (bad) return { ok: false, reason: bad };
   return { ok: true, value: out };
 }
-export interface ItemRevision { itemId: number; name?: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number | null; active?: boolean }
+export interface ItemRevision extends Partial<ItemCard> { itemId: number; name?: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number | null; active?: boolean }
 export function checkItemRevision(v: unknown): Checked<ItemRevision> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const s = strayOf(v, ["itemId", "name", "reorderLevelMilli", "reorderQtyMilli", "preferredSupplierId", "active"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+  const s = strayOf(v, ["itemId", "name", "reorderLevelMilli", "reorderQtyMilli", "preferredSupplierId", "active", ...CARD_KEYS]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId must be a record number" };
   const out: ItemRevision = { itemId: v.itemId };
   if (v.name !== undefined) { const n = text(v.name, "name", 120); if (!n.ok) return n; out.name = n.value; }
@@ -64,6 +100,7 @@ export function checkItemRevision(v: unknown): Checked<ItemRevision> {
   if (v.reorderQtyMilli !== undefined) { if (!whole(v.reorderQtyMilli, 1, MAX_QTY)) return { ok: false, reason: "reorderQtyMilli must be a whole number of thousandths, at least 1" }; out.reorderQtyMilli = v.reorderQtyMilli; }
   if (v.preferredSupplierId !== undefined) { if (v.preferredSupplierId !== null && !whole(v.preferredSupplierId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "preferredSupplierId must be a record number, or null to clear it" }; out.preferredSupplierId = v.preferredSupplierId as number | null; }
   if (v.active !== undefined) { if (typeof v.active !== "boolean") return { ok: false, reason: "active must be true or false" }; out.active = v.active; }
+  const bad = readCard(v, out as Partial<ItemCard>, true); if (bad) return { ok: false, reason: bad };
   if (Object.keys(out).length === 1) return { ok: false, reason: "nothing to change: say what about the item changes" };
   return { ok: true, value: out };
 }
@@ -477,14 +514,19 @@ export async function rollforward(env: Env, from: string, to: string): Promise<R
 }
 
 // ---- reading (derived) -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-export interface ItemProfile { id: number; sku: string; name: string; unit: string; reorderLevelMilli: number | null; reorderQtyMilli: number | null; preferredSupplierId: number | null; active: boolean; eventId: number }
+export interface ItemProfile { id: number; sku: string; name: string; unit: string; reorderLevelMilli: number | null; reorderQtyMilli: number | null; preferredSupplierId: number | null; active: boolean; eventId: number; card: ItemCard }
+function applyCard(card: ItemCard, e: Record<string, unknown>) {
+  for (const k of Object.keys(CARD_TEXT_FIELDS) as Array<keyof typeof CARD_TEXT_FIELDS>) { const x = e[k]; if (x === null || typeof x === "string") card[k] = x; }
+  if (Array.isArray(e.packs)) card.packs = e.packs.filter((x): x is Pack => isObj(x) && typeof x.name === "string" && typeof x.unitsMilli === "number").map((x) => ({ name: x.name, unitsMilli: x.unitsMilli, ...(typeof x.barcode === "string" ? { barcode: x.barcode } : {}) }));
+}
 /** An item as it is NOW: the row it was created as, with its creating event's attributes, then every item.revised event in order. */
 export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile | null> {
   const row = await one<{ id: number; sku: string; name: string; unit: string; event_id: number }>(env, "SELECT id, sku, name, unit, event_id FROM eng_item WHERE id = ?", itemId);
   if (!row) return null;
   const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
   const c = parse(created?.payload_json ?? "{}");
-  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id };
+  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [] } };
+  applyCard(p.card, c);
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'item.revised' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)) {
     const r = parse(e.payload_json);
     if (typeof r.name === "string") p.name = r.name;
@@ -492,6 +534,7 @@ export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile
     if (typeof r.reorderQtyMilli === "number") p.reorderQtyMilli = r.reorderQtyMilli;
     if (r.preferredSupplierId === null || typeof r.preferredSupplierId === "number") p.preferredSupplierId = r.preferredSupplierId as number | null;
     if (typeof r.active === "boolean") p.active = r.active;
+    applyCard(p.card, r);
   }
   return p;
 }
@@ -507,7 +550,7 @@ export async function onHand(env: Env, itemId: number, locationId?: number): Pro
 }
 export const averageCostMinor = (quantityMilli: number, valueMinor: number): number | null => (quantityMilli > 0 ? mulDiv(valueMinor, 1000, quantityMilli) : null);
 
-export interface StockRow { itemId: number; sku: string; name: string; unit: string; active: boolean; quantityMilli: number; valueMinor: number; averageCostMinor: number | null; reorderLevelMilli: number | null; belowReorder: boolean; reservedMilli: number; availableMilli: number; shortfallMilli: number; locations: Array<{ locationId: number; locationName: string; quantityMilli: number }> }
+export interface StockRow { itemId: number; sku: string; name: string; unit: string; active: boolean; quantityMilli: number; valueMinor: number; averageCostMinor: number | null; reorderLevelMilli: number | null; reorderQtyMilli: number | null; preferredSupplierId: number | null; card: ItemCard; belowReorder: boolean; reservedMilli: number; availableMilli: number; shortfallMilli: number; locations: Array<{ locationId: number; locationName: string; quantityMilli: number }> }
 export async function stockReport(env: Env, f: { itemId?: number; locationId?: number } = {}): Promise<StockRow[]> {
   const locs = await allLocations(env);
   const out: StockRow[] = [];
@@ -518,7 +561,7 @@ export async function stockReport(env: Env, f: { itemId?: number; locationId?: n
     for (const l of locs) { const q = (await onHand(env, id, l.id)).quantityMilli; if (q !== 0) per.push({ locationId: l.id, locationName: l.name, quantityMilli: q }); }
     if (f.locationId !== undefined && !per.some((x) => x.locationId === f.locationId)) continue;
     const held = await reservedFor(env, id); const avail = total.quantityMilli - held;
-    out.push({ itemId: id, sku: p.sku, name: p.name, unit: p.unit, active: p.active, quantityMilli: f.locationId !== undefined ? (per.find((x) => x.locationId === f.locationId)?.quantityMilli ?? 0) : total.quantityMilli, valueMinor: total.valueMinor, averageCostMinor: averageCostMinor(total.quantityMilli, total.valueMinor), reorderLevelMilli: p.reorderLevelMilli, belowReorder: p.reorderLevelMilli !== null && avail <= p.reorderLevelMilli, reservedMilli: held, availableMilli: avail, shortfallMilli: Math.max(0, held - total.quantityMilli), locations: per });
+    out.push({ itemId: id, sku: p.sku, name: p.name, unit: p.unit, active: p.active, quantityMilli: f.locationId !== undefined ? (per.find((x) => x.locationId === f.locationId)?.quantityMilli ?? 0) : total.quantityMilli, valueMinor: total.valueMinor, averageCostMinor: averageCostMinor(total.quantityMilli, total.valueMinor), reorderLevelMilli: p.reorderLevelMilli, reorderQtyMilli: p.reorderQtyMilli, preferredSupplierId: p.preferredSupplierId, card: p.card, belowReorder: p.reorderLevelMilli !== null && avail <= p.reorderLevelMilli, reservedMilli: held, availableMilli: avail, shortfallMilli: Math.max(0, held - total.quantityMilli), locations: per });
   }
   return out;
 }
@@ -549,12 +592,30 @@ async function requireLocation(env: Env, locationId: number) {
   return l;
 }
 const milli = (n: number) => (n / 1000).toString();
-export async function planItem(env: Env, input: { sku: string; preferredSupplierId?: number }) {
+/** A barcode (the item's own or a pack's) may identify only one thing, or scanning it would be a guess. */
+async function requireFreeBarcodes(env: Env, codes: string[], exceptItemId: number | null) {
+  if (codes.length === 0) return;
+  if (new Set(codes.map((c) => c.toLowerCase())).size !== codes.length) throw new EngineError("duplicate", "The same barcode is used twice on this item.");
+  for (const id of await allItemIds(env)) {
+    if (id === exceptItemId) continue;
+    const p = await itemProfile(env, id); if (!p) continue;
+    const mine = [p.card.barcode, ...p.card.packs.map((k) => k.barcode)].filter((x): x is string => typeof x === "string").map((x) => x.toLowerCase());
+    const hit = codes.find((c) => mine.includes(c.toLowerCase())); if (hit) throw new EngineError("duplicate", `The barcode ${hit} is already on ${p.name}.`);
+  }
+}
+const codesOf = (c: { barcode?: string | null; packs?: Pack[] }) => [c.barcode, ...(c.packs ?? []).map((k) => k.barcode)].filter((x): x is string => typeof x === "string");
+export async function planItem(env: Env, input: { sku: string; preferredSupplierId?: number; barcode?: string | null; packs?: Pack[] }) {
+  await requireFreeBarcodes(env, codesOf(input), null);
   if (await one(env, "SELECT id FROM eng_item WHERE sku = ?", input.sku)) throw new EngineError("duplicate", `There is already an item with the code ${input.sku}.`);
   if (input.preferredSupplierId !== undefined) { const p = await partyProfile(env, input.preferredSupplierId); if (!p) throw new EngineError("not_found", "There is no such supplier."); if (!p.roles.includes("supplier")) throw new EngineError("invalid_state", `${p.name} is not a supplier.`); }
 }
 export async function planItemRevision(env: Env, input: ItemRevision) {
   await requireItem(env, input.itemId, false);
+  if (input.barcode !== undefined || input.packs !== undefined) {
+    const now = await itemProfile(env, input.itemId);
+    const merged = { barcode: input.barcode !== undefined ? input.barcode : now?.card.barcode, packs: input.packs !== undefined ? input.packs : now?.card.packs };
+    await requireFreeBarcodes(env, codesOf(merged), input.itemId);
+  }
   if (input.preferredSupplierId) { const p = await partyProfile(env, input.preferredSupplierId); if (!p) throw new EngineError("not_found", "There is no such supplier."); if (!p.roles.includes("supplier")) throw new EngineError("invalid_state", `${p.name} is not a supplier.`); }
 }
 export async function planLocation(env: Env, input: LocationInput) {
