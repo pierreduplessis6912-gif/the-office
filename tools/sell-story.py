@@ -80,7 +80,7 @@ step("Link the invoice to the job", "job.link", {"jobId": job, "documentId": inv
 
 held = call("GET", "/engine/stock/reservations?status=outstanding")[1]
 res_vp = first_int((rows(held, "itemId", vp) or [{}])[0], ["id"]); res_ad = first_int((rows(held, "itemId", ad) or [{}])[0], ["id"])
-step("Issue 30 m2 vinyl from the van against the invoice line, drawing on what was held", "stock.issue", {"itemId": vp, "locationId": van, "quantityMilli": 30 * M, "issuedOn": "2026-11-28", "reason": "job", "jobRef": "Dlamini lounge", "documentId": invoice, "lineNo": 1, **({"reservationId": res_vp} if res_vp else {})})
-step("Issue 6 adhesive against the invoice line, drawing on what was held", "stock.issue", {"itemId": ad, "locationId": wh, "quantityMilli": 6 * M, "issuedOn": "2026-11-28", "reason": "job", "jobRef": "Dlamini lounge", "documentId": invoice, "lineNo": 2, **({"reservationId": res_ad} if res_ad else {})})
+step("Issue 30 m2 vinyl from the van against the invoice line, drawing on what was held", "stock.issue", {"itemId": vp, "locationId": van, "quantityMilli": 30 * M, "issuedOn": "2026-11-28", "reason": "job", "jobId": job, "documentId": invoice, "lineNo": 1, **({"reservationId": res_vp} if res_vp else {})})
+step("Issue 6 adhesive against the invoice line, drawing on what was held", "stock.issue", {"itemId": ad, "locationId": wh, "quantityMilli": 6 * M, "issuedOn": "2026-11-28", "reason": "job", "jobId": job, "documentId": invoice, "lineNo": 2, **({"reservationId": res_ad} if res_ad else {})})
 step("The customer pays R20,000.00 on account", "payment.record", {"partyId": cus, "amountMinor": 2000000, "currency": "ZAR", "occurredOn": "2026-11-28", "allocate": "oldest_first"})
 print("DONE", json.dumps({"customer": cus, "quotation": quote, "invoice": invoice, "job": job}))

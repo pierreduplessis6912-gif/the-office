@@ -68,7 +68,7 @@ step("Into stock: 80 m2 vinyl", "stock.receive", {"itemId": vp, "locationId": wh
 step("Into stock: 20 adhesive", "stock.receive", {"itemId": ad, "locationId": wh, "quantityMilli": 20 * M, "receivedOn": "2026-11-17", "receipt": {"documentId": grn, "lineNo": 2}}, None)
 step("Move 30 m2 vinyl to the van", "stock.transfer", {"itemId": vp, "fromLocationId": wh, "toLocationId": van, "quantityMilli": 30 * M, "movedOn": "2026-11-18"}, None)
 job = step("Job: Fit vinyl plank at Dlamini Homes", "job.create", {"partyId": cus, "description": "Fit vinyl plank, Dlamini Homes lounge", "siteAddress": "14 Acacia Road", "scheduledOn": "2026-11-30", "reference": "Dlamini lounge"}, ["jobId", "id"])[1]
-step("Hold 40 m2 vinyl for the Dlamini job", "stock.reserve", {"itemId": vp, "quantityMilli": 40 * M, "reservedOn": "2026-11-18", "forRef": "Dlamini lounge", "note": "for the lounge floor"}, None)
-step("Hold 6 adhesive for the Dlamini job", "stock.reserve", {"itemId": ad, "quantityMilli": 6 * M, "reservedOn": "2026-11-18", "forRef": "Dlamini lounge"}, None)
-step("Issue 12 adhesive to the job", "stock.issue", {"itemId": ad, "locationId": wh, "quantityMilli": 12 * M, "issuedOn": "2026-11-26", "reason": "job", "jobRef": "Dlamini lounge"}, None)
+step("Hold 40 m2 vinyl for the Dlamini job", "stock.reserve", {"itemId": vp, "quantityMilli": 40 * M, "reservedOn": "2026-11-18", "jobId": job, "note": "for the lounge floor"}, None)
+step("Hold 6 adhesive for the Dlamini job", "stock.reserve", {"itemId": ad, "quantityMilli": 6 * M, "reservedOn": "2026-11-18", "jobId": job}, None)
+step("Issue 12 adhesive to the job", "stock.issue", {"itemId": ad, "locationId": wh, "quantityMilli": 12 * M, "issuedOn": "2026-11-26", "reason": "job", "jobId": job}, None)
 print("DONE", json.dumps({"supplier": sup, "customer": cus, "order": po, "receipt": grn, "job": job}))
