@@ -2,15 +2,18 @@
 // the engine's own line shape ({description, quantityMilli, unit, unitPriceMinor, taxBp}); nothing is totalled here, the engine works the totals out and shows them on approval.
 import 'package:flutter/material.dart';
 
+import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
 import 'money_input.dart';
+import 'pack_units.dart';
 
 /// A stock item a line can be for: choosing one ties the line to the stock (so a delivery can go into stock, stock can be issued against it, and the reorder counts what is on order).
 class StockPick {
   final int id;
   final String name;
   final String unit;
-  const StockPick(this.id, this.name, this.unit);
+  final List<PackSize> packs;
+  const StockPick(this.id, this.name, this.unit, [this.packs = const <PackSize>[]]);
 }
 
 /// The active stock items, for the line pickers (GET /engine/items). An unreadable answer is an empty list: the lines then simply have no picker.
@@ -23,7 +26,7 @@ Future<List<StockPick>> loadStockPicks(EngineApi api) async {
     if (rows is! List) return const <StockPick>[];
     final out = <StockPick>[];
     for (final x in rows) {
-      if (x is Map && x['id'] is int && x['name'] is String && x['active'] != false) out.add(StockPick(x['id'] as int, x['name'] as String, x['unit'] is String ? x['unit'] as String : ''));
+      if (x is Map && x['id'] is int && x['name'] is String && x['active'] != false) out.add(StockPick(x['id'] as int, x['name'] as String, x['unit'] is String ? x['unit'] as String : '', parsePacks(x['packs'])));
     }
     return out;
   } catch (_) {
@@ -33,6 +36,7 @@ Future<List<StockPick>> loadStockPicks(EngineApi api) async {
 
 class _LineRow {
   int? itemId;
+  PackSize? pack;
   final description = TextEditingController();
   final quantity = TextEditingController(text: '1');
   final unit = TextEditingController();
@@ -61,6 +65,7 @@ class LineEditorController extends ChangeNotifier {
   void pickItem(int i, int? id) {
     final r = _rows[i];
     r.itemId = id;
+    r.pack = null;
     if (id != null) {
       final it = _items.firstWhere((x) => x.id == id, orElse: () => const StockPick(0, '', ''));
       if (it.id != 0) {
@@ -76,6 +81,18 @@ class LineEditorController extends ChangeNotifier {
         for (var i = 0; i < _rows.length; i++)
           if (_rows[i].itemId != null) <String, Object?>{'lineNo': i + 1, 'itemId': _rows[i].itemId},
       ];
+
+  /// The packs the item of line [i] comes in (none when it is not a stock item or has no packs).
+  List<PackSize> packsOf(int i) {
+    final id = _rows[i].itemId;
+    if (id == null) return const <PackSize>[];
+    return _items.firstWhere((x) => x.id == id, orElse: () => const StockPick(0, '', '')).packs;
+  }
+
+  void choosePack(int i, PackSize? pack) {
+    _rows[i].pack = pack;
+    notifyListeners();
+  }
 
   /// The item of line [i] (0-based), or null.
   int? itemOf(int i) => _rows[i].itemId;
@@ -107,7 +124,7 @@ class LineEditorController extends ChangeNotifier {
         problem('$at needs a description.');
         return null;
       }
-      final q = quantityToMilli(r.quantity.text);
+      final q = r.pack == null ? quantityToMilli(r.quantity.text) : unitsMilliOf(r.quantity.text, r.pack);
       if (q == null) {
         problem('$at: type the quantity as a number, for example 2 or 2.5.');
         return null;
@@ -177,6 +194,26 @@ class LineEditor extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(child: TextField(key: Key('$keyPrefix-line-$i-price'), controller: r.price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price (rand)'))),
           ]),
+          if (controller.packsOf(i).isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(children: [
+                Expanded(
+                  child: DropdownButtonFormField<PackSize?>(
+                    key: ValueKey<String>('$keyPrefix-line-$i-pack-${r.pack?.name}'),
+                    decoration: const InputDecoration(labelText: 'Quantity is in'),
+                    initialValue: r.pack,
+                    items: [
+                      DropdownMenuItem<PackSize?>(value: null, child: Text(r.unit.text.trim().isEmpty ? 'Units' : r.unit.text.trim())),
+                      for (final p in controller.packsOf(i)) DropdownMenuItem<PackSize?>(value: p, child: Text('${p.name} (${quantityFromMilli(p.unitsMilli)} ${r.unit.text.trim()})')),
+                    ],
+                    onChanged: (p) => controller.choosePack(i, p),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                ListenableBuilder(listenable: r.quantity, builder: (_, __) => Text(packHint(r.quantity.text, r.pack, r.unit.text.trim()), key: Key('$keyPrefix-line-$i-pack-hint'))),
+              ]),
+            ),
           SwitchListTile(key: Key('$keyPrefix-line-$i-vat'), contentPadding: EdgeInsets.zero, dense: true, title: const Text('Add VAT (15%)'), value: r.vat, onChanged: (v) => controller.toggleVat(i, v)),
         ]),
       ),

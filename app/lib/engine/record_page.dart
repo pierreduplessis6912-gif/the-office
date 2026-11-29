@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
+import 'line_editor.dart' show StockPick, loadStockPicks;
+import 'pack_units.dart';
 
 /// Wraps a list row so a tap opens the record behind it.
 Widget openable(BuildContext context, EngineApi api, int id, Widget child, {String kind = 'document'}) {
@@ -175,37 +177,70 @@ class _RecordPageState extends State<RecordPage> {
     for (final p in open) {
       controllers[p['lineNo'] as int] = TextEditingController(text: quantityFromMilli(p['remainingMilli'] as int));
     }
+    // A line for a stock item that comes in packs can be received in packs (3 boxes), as it will be counted on the delivery note; what is sent is always the item's own unit.
+    final picks = await loadStockPicks(widget.api);
+    if (!mounted) return;
+    PackSize? packOf(Map<String, Object?> p, Map<int, PackSize?> chosen) => chosen[p['lineNo'] as int];
+    List<PackSize> packsFor(Map<String, Object?> p) {
+      final id = p['itemId'];
+      if (id is! int) return const <PackSize>[];
+      return picks.firstWhere((x) => x.id == id, orElse: () => const StockPick(0, '', '')).packs;
+    }
+    final chosen = <int, PackSize?>{};
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('What arrived?'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final p in open)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TextField(
-                  key: Key('receive-line-${p['lineNo']}'),
-                  controller: controllers[p['lineNo'] as int],
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: InputDecoration(labelText: '${p['description']} (${quantityFromMilli(p['remainingMilli'] as int)} still to come)'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setInner) => AlertDialog(
+          title: const Text('What arrived?'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              for (final p in open)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    TextField(
+                      key: Key('receive-line-${p['lineNo']}'),
+                      controller: controllers[p['lineNo'] as int],
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setInner(() {}),
+                      decoration: InputDecoration(labelText: '${p['description']} (${quantityFromMilli(p['remainingMilli'] as int)} still to come)'),
+                    ),
+                    if (packsFor(p).isNotEmpty)
+                      Row(children: [
+                        Expanded(
+                          child: DropdownButtonFormField<PackSize?>(
+                            key: Key('receive-pack-${p['lineNo']}'),
+                            decoration: const InputDecoration(labelText: 'Counted in'),
+                            initialValue: chosen[p['lineNo'] as int],
+                            items: [
+                              DropdownMenuItem<PackSize?>(value: null, child: Text(p['unit'] is String ? p['unit'] as String : 'Units')),
+                              for (final k in packsFor(p)) DropdownMenuItem<PackSize?>(value: k, child: Text(k.name)),
+                            ],
+                            onChanged: (k) => setInner(() => chosen[p['lineNo'] as int] = k),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(packHint(controllers[p['lineNo'] as int]!.text, packOf(p, chosen), p['unit'] is String ? p['unit'] as String : ''), key: Key('receive-hint-${p['lineNo']}')),
+                      ]),
+                  ]),
                 ),
-              ),
-          ]),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            FilledButton(key: const Key('receive-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(key: const Key('receive-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
-        ],
       ),
     );
     if (ok != true) return;
     final lines = <Map<String, Object?>>[];
     for (final p in open) {
       final text = controllers[p['lineNo'] as int]!.text.trim();
-      final qty = double.tryParse(text);
-      if (qty == null || qty <= 0) continue;
-      lines.add(<String, Object?>{'lineNo': p['lineNo'], 'quantityMilli': (qty * 1000).round()});
+      final pack = packOf(p, chosen);
+      final milli = pack == null ? (double.tryParse(text) == null || double.parse(text) <= 0 ? null : (double.parse(text) * 1000).round()) : unitsMilliOf(text, pack);
+      if (milli == null) continue;
+      lines.add(<String, Object?>{'lineNo': p['lineNo'], 'quantityMilli': milli});
     }
     if (lines.isEmpty) return;
     await _send('goods.receive', <String, Object?>{'orderId': r.ref.id, 'receivedOn': _today(), 'lines': lines}, 'Receive goods on ${r.title}');
