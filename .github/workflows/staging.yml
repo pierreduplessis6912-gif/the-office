@@ -1088,6 +1088,7 @@ jobs:
           # The stock story: one product from supplier and purchase order to goods receipt, stock, a van, a job and stock issued to it, walked through the real routes as the owner (tools/stock-story.py). Safe to repeat.
           python3 tools/stock-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the stock story did not finish; see its last line above"
           python3 tools/sell-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the selling half of the story did not finish; see its last line above"
+          python3 tools/insights-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the trading-history half of the story did not finish; see its last line above"
 
       - uses: subosito/flutter-action@v2
         if: env.MODE == 'web-preview'
