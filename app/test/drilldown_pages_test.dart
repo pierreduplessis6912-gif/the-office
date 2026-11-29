@@ -128,6 +128,9 @@ void main() {
         documents: const <JobDocument>[JobDocument(5, 'quotation', 1)]);
 
   testWidgets('a job shows the stock held and issued as the engine read it, marks stock tied only by name, and lists its documents', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final api = _Api(fixtures, records: <String, EngineResponse>{'document/5': _record('Quotation #1')});
     await _show(tester, JobPage(api: api, job: job(
       issued: const <JobStockLine>[
