@@ -108,6 +108,8 @@ void main() {
     expect(find.text('Van 1'), findsOneWidget);
     expect(find.textContaining('Dlamini lounge'), findsOneWidget);
     expect(find.text('Received'), findsOneWidget);
+    await tester.ensureVisible(find.text('Received'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Received'));
     for (var i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));

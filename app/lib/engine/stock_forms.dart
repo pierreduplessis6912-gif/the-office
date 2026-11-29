@@ -185,8 +185,8 @@ Future<void> showNewLocationDialog(BuildContext context, EngineApi api) async {
       ),
     ),
   );
+  // The dialog's controllers are not disposed here: the dialog is still animating away and would use a disposed one. They are small and go with the dialog.
   final typed = name.text.trim();
-  name.dispose();
   if (ok != true || !context.mounted) return;
   if (typed.isEmpty) return _say(context, 'Give the location a name.');
   _say(context, await _propose(api, 'location.create', <String, Object?>{'name': typed, 'kind': kind}, 'Added from the New stock location dialog'));
@@ -246,8 +246,6 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
   );
   final milli = quantityToMilli(qty.text);
   final jobRef = job.text.trim();
-  qty.dispose();
-  job.dispose();
   if (ok != true || !context.mounted) return;
   if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
   if (reason == 'job' && jobRef.isEmpty) return _say(context, 'Name the job it is for.');
@@ -294,7 +292,6 @@ Future<void> showMoveDialog(BuildContext context, EngineApi api, {required int i
     ),
   );
   final milli = quantityToMilli(qty.text);
-  qty.dispose();
   if (ok != true || !context.mounted) return;
   if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
   if (from == to) return _say(context, 'Choose a different place to move it to.');
