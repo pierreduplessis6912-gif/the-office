@@ -137,6 +137,7 @@ class _ItemPageState extends State<ItemPage> {
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(key: const Key('item-issue'), onPressed: () => showIssueDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it)), icon: const Icon(Icons.output_outlined), label: const Text('Issue')),
           OutlinedButton.icon(key: const Key('item-move'), onPressed: () => showMoveDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it), places: [for (final p in _places) if (p['id'] is int) StockSpot(p['id'] as int, '${p['name'] ?? 'Location'}', 0)]), icon: const Icon(Icons.swap_horiz), label: const Text('Move')),
+          OutlinedButton.icon(key: const Key('item-writedown'), onPressed: () => showWriteDownDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name), icon: const Icon(Icons.trending_down), label: const Text('Write down')),
         ]),
         _heading('WHERE IT IS'),
         for (final l in _rows(it['locations'])) _line('${l['locationName'] ?? 'Location'}', '${_q(l['quantityMilli'])}$unit'),

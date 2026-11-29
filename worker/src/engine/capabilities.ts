@@ -22,7 +22,7 @@ import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
-import { checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
+import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { goodsUnbilled } from "./bills";
 import { allReservations, checkCountInput, checkReleaseInput, checkReserveInput, planCount, planRelease, planReserve, reorderSuggestions, reservationDocument, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
@@ -1482,11 +1482,12 @@ export const jobsFind: ReadCapability<{ partyId?: number; assigneeId?: number; s
     if (params.asOf !== undefined) { const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
     return { ok: true, value: out };
   },
-  async run(env, _viewer, value) {
+  async run(env, viewer, value) {
     const { asOf, ...filter } = value;
     const today = asOf ?? businessToday();
     const all = await allJobs(env, filter, today);
-    return { jobs: await Promise.all(all.slice(0, 100).map(async (j) => ({ ...j, documents: await linkedDocuments(env, j.id) }))), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
+    const stockMoney = showValue(viewer);
+    return { jobs: await Promise.all(all.slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); return { ...j, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
   },
 };
 

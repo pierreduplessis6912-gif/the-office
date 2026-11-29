@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
+import 'package:the_office/engine/assistant_model.dart';
 import 'package:the_office/engine/stock_forms.dart';
+import 'package:the_office/engine/stocktake_page.dart';
 
 class _Api extends FixtureEngineApi {
   final List<List<Object?>> sent = <List<Object?>>[];
@@ -15,6 +17,28 @@ class _Api extends FixtureEngineApi {
     sent.add(<Object?>[capability, payload]);
     return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'message': 'Waiting for approval.'});
   }
+
+  @override
+  Future<EngineResponse> read(String path) async => path == '/engine/stock'
+      ? const EngineResponse(200, <String, Object?>{
+          'status': 'ok',
+          'result': <String, Object?>{
+            'stock': [
+              <String, Object?>{
+                'itemId': 1, 'name': 'Vinyl plank 4mm', 'unit': 'm2', 'quantityMilli': 80000, 'availableMilli': 40000,
+                'locations': [
+                  <String, Object?>{'locationId': 1, 'locationName': 'Warehouse', 'quantityMilli': 50000},
+                  <String, Object?>{'locationId': 2, 'locationName': 'Van 1', 'quantityMilli': 30000},
+                ],
+              },
+            ],
+            'locations': [
+              <String, Object?>{'id': 1, 'name': 'Warehouse', 'kind': 'warehouse'},
+              <String, Object?>{'id': 2, 'name': 'Van 1', 'kind': 'vehicle'},
+            ],
+          },
+        })
+      : const EngineResponse(500, null);
 
   @override
   Future<EngineResponse> parties({String? role}) async => const EngineResponse(200, <String, Object?>{
@@ -138,5 +162,71 @@ void main() {
     await tester.pump();
     expect(find.textContaining('none of Vinyl plank 4mm in stock'), findsOneWidget);
     expect(api.sent, isEmpty);
+  });
+
+  JobEntry jobWith(List<JobStockLine> held) => JobEntry(id: 7, partyId: 4, customer: 'Dlamini Homes', description: 'Fit vinyl plank', site: '', reference: 'Dlamini lounge', scheduledOn: '', assignee: '', overdue: false, stockHeld: held);
+
+  testWidgets('stock issued to a job names the job by its record and draws on what is held when there is enough', (tester) async {
+    final api = _Api(fixtures);
+    final job = jobWith(const <JobStockLine>[JobStockLine(id: 42, itemId: 1, name: 'Vinyl plank 4mm', unit: 'm2', quantityMilli: 40000, remainingMilli: 40000)]);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showJobStockDialog(c, api, job: job, issue: true, clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('jobstock-quantity')), '10');
+    await tester.tap(find.byKey(const Key('jobstock-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'stock.issue');
+    expect(api.sent.single.last, <String, Object?>{'itemId': 1, 'locationId': 1, 'quantityMilli': 10000, 'issuedOn': '2026-11-29', 'reason': 'job', 'jobId': 7, 'reservationId': 42});
+  });
+
+  testWidgets('stock held for a job names the job by its record', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showJobStockDialog(c, api, job: jobWith(const <JobStockLine>[]), issue: false, clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('jobstock-quantity')), '5');
+    await tester.tap(find.byKey(const Key('jobstock-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'stock.reserve');
+    expect(api.sent.single.last, <String, Object?>{'itemId': 1, 'quantityMilli': 5000, 'reservedOn': '2026-11-29', 'jobId': 7});
+  });
+
+  testWidgets('a write-down needs an amount and evidence, and sends the whole-item write-down', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showWriteDownDialog(c, api, itemId: 1, itemName: 'Vinyl plank 4mm', clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('writedown-amount')), '450');
+    await tester.enterText(find.byKey(const Key('writedown-evidence')), 'short');
+    await tester.tap(find.byKey(const Key('writedown-send')));
+    await _settle(tester);
+    expect(find.text('Say what shows it, in 10 to 200 characters.'), findsOneWidget);
+    expect(api.sent, isEmpty);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('writedown-amount')), '450');
+    await tester.enterText(find.byKey(const Key('writedown-evidence')), 'Water damage to three packs, photographed');
+    await tester.tap(find.byKey(const Key('writedown-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'stock.write_down');
+    expect(api.sent.single.last, <String, Object?>{'itemId': 1, 'amountMinor': 45000, 'reason': 'damaged', 'evidence': 'Water damage to three packs, photographed', 'writtenDownOn': '2026-11-29'});
+  });
+
+  testWidgets('a stocktake sends only the counts that were typed, for the chosen place, and not "complete" unless switched on', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(MaterialApp(home: StocktakePage(api: api, clock: () => DateTime(2026, 11, 29))));
+    await _settle(tester);
+    expect(find.textContaining('Books: 50'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('stocktake-send')));
+    await tester.pump();
+    expect(find.text('Type at least one count first.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('stocktake-count-1')), '48.5');
+    await tester.ensureVisible(find.byKey(const Key('stocktake-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('stocktake-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'stock.count');
+    expect(api.sent.single.last, <String, Object?>{'locationId': 1, 'countedOn': '2026-11-29', 'lines': [<String, Object?>{'itemId': 1, 'countedMilli': 48500}]});
+    expect(find.byKey(const Key('stocktake-sent')), findsOneWidget);
   });
 }

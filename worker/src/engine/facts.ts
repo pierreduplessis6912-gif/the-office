@@ -633,8 +633,8 @@ export async function receiveStock(env: Env, input: ReceiveInput, ctx: Ctx): Pro
 export async function issueStock(env: Env, input: IssueInput, ctx: Ctx): Promise<{ moveId: number; valueMinor: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     const plan = await planIssue(tx, input);
-    const eventId = await appendEvent(tx, "stock.issued", ctx, { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, reason: input.reason, ...(input.jobRef ? { jobRef: input.jobRef } : {}), ...(input.documentId !== undefined ? { documentId: input.documentId, lineNo: input.lineNo } : {}), ...(input.reservationId !== undefined ? { reservationId: input.reservationId } : {}) });
-    const moveId = await insertMove(tx, { itemId: input.itemId, locationId: input.locationId, kind: "issue", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, sourceDocumentId: input.documentId, sourceLineNo: input.lineNo, reason: input.reason, jobRef: input.jobRef, eventId }, ctx);
+    const eventId = await appendEvent(tx, "stock.issued", ctx, { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, reason: input.reason, ...(plan.jobRef ? { jobRef: plan.jobRef } : {}), ...(input.jobId !== undefined ? { jobId: input.jobId } : {}), ...(input.documentId !== undefined ? { documentId: input.documentId, lineNo: input.lineNo } : {}), ...(input.reservationId !== undefined ? { reservationId: input.reservationId } : {}) });
+    const moveId = await insertMove(tx, { itemId: input.itemId, locationId: input.locationId, kind: "issue", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, sourceDocumentId: input.documentId, sourceLineNo: input.lineNo, reason: input.reason, jobRef: plan.jobRef, eventId }, ctx);
     return { moveId, valueMinor: plan.valueMinor, eventId };
   });
 }
@@ -668,8 +668,8 @@ export async function reverseStockMove(env: Env, input: StockReverseInput, ctx: 
 
 export async function reserveStock(env: Env, input: ReserveInput, ctx: Ctx): Promise<{ reservationId: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
-    await planReserve(tx, input);
-    const eventId = await appendEvent(tx, "stock.reserved", ctx, { itemId: input.itemId, quantityMilli: input.quantityMilli, reservedOn: input.reservedOn, ...(input.locationId !== undefined ? { locationId: input.locationId } : {}), ...(input.forDocumentId !== undefined ? { forDocumentId: input.forDocumentId } : {}), ...(input.forRef ? { forRef: input.forRef } : {}), ...(input.note ? { note: input.note } : {}) });
+    const plan = await planReserve(tx, input);
+    const eventId = await appendEvent(tx, "stock.reserved", ctx, { itemId: input.itemId, quantityMilli: input.quantityMilli, reservedOn: input.reservedOn, ...(input.locationId !== undefined ? { locationId: input.locationId } : {}), ...(input.forDocumentId !== undefined ? { forDocumentId: input.forDocumentId } : {}), ...(plan.forRef ? { forRef: plan.forRef } : {}), ...(input.jobId !== undefined ? { jobId: input.jobId } : {}), ...(input.note ? { note: input.note } : {}) });
     return { reservationId: eventId, eventId };
   });
 }

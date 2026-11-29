@@ -92,16 +92,18 @@ export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
   if (!out.receipt && out.unitCostMinor === undefined) return { ok: false, reason: "give the cost of each unit (unitCostMinor), or the goods receipt line the stock arrived on" };
   return { ok: true, value: out };
 }
-export interface IssueInput { valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; issuedOn: string; reason: string; jobRef?: string; documentId?: number; lineNo?: number; reservationId?: number }
+export interface IssueInput { valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; issuedOn: string; reason: string; jobRef?: string; jobId?: number; documentId?: number; lineNo?: number; reservationId?: number }
 export function checkIssueInput(v: unknown): Checked<IssueInput> {
   if (!isObj(v)) return { ok: false, reason: "the issue must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "issuedOn", "reason", "jobRef", "documentId", "lineNo", "valueMinor", "reservationId"]); if (s) return { ok: false, reason: `${s} is not a field of a stock issue` };
+  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "issuedOn", "reason", "jobRef", "jobId", "documentId", "lineNo", "valueMinor", "reservationId"]); if (s) return { ok: false, reason: `${s} is not a field of a stock issue` };
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.issuedOn, "issuedOn"); if (!d.ok) return d;
   if (typeof v.reason !== "string" || !(ISSUE_REASONS as readonly string[]).includes(v.reason)) return { ok: false, reason: `reason must be one of ${ISSUE_REASONS.join(", ")}` };
   const out: IssueInput = { itemId: v.itemId, locationId: v.locationId, quantityMilli: q.value, issuedOn: d.value, reason: v.reason };
   if (v.jobRef !== undefined) { const j = text(v.jobRef, "jobRef", 60); if (!j.ok) return j; out.jobRef = j.value; }
-  if (v.reason === "job" && out.jobRef === undefined) return { ok: false, reason: "an issue for a job names the job (jobRef)" };
+  if (v.jobId !== undefined) { if (!whole(v.jobId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = v.jobId; }
+  if (v.reason === "job" && out.jobRef === undefined && out.jobId === undefined) return { ok: false, reason: "an issue for a job names the job (jobId, or its jobRef)" };
+  if (out.jobId !== undefined && v.reason !== "job") return { ok: false, reason: "a job is only named on an issue whose reason is job" };
   if (v.valueMinor !== undefined) { if (!whole(v.valueMinor, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "valueMinor must be the value the engine worked out" }; out.valueMinor = v.valueMinor; }
   if (v.reservationId !== undefined) { if (!whole(v.reservationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "reservationId must be a record number" }; out.reservationId = v.reservationId; }
   if ((v.documentId === undefined) !== (v.lineNo === undefined)) return { ok: false, reason: "name both the document and its line (documentId and lineNo), or neither" };
@@ -140,10 +142,10 @@ export function checkReverseInput(v: unknown): Checked<StockReverseInput> {
   return { ok: true, value: { moveId: v.moveId, reason: r.value, reversedOn: d.value } };
 }
 
-export interface ReserveInput { itemId: number; quantityMilli: number; reservedOn: string; locationId?: number; forDocumentId?: number; forRef?: string; note?: string }
+export interface ReserveInput { itemId: number; quantityMilli: number; reservedOn: string; locationId?: number; forDocumentId?: number; forRef?: string; jobId?: number; note?: string }
 export function checkReserveInput(v: unknown): Checked<ReserveInput> {
   if (!isObj(v)) return { ok: false, reason: "the reservation must be an object" };
-  const s = strayOf(v, ["itemId", "quantityMilli", "reservedOn", "locationId", "forDocumentId", "forRef", "note"]); if (s) return { ok: false, reason: `${s} is not a field of a reservation` };
+  const s = strayOf(v, ["itemId", "quantityMilli", "reservedOn", "locationId", "forDocumentId", "forRef", "jobId", "note"]); if (s) return { ok: false, reason: `${s} is not a field of a reservation` };
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId must be a record number" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.reservedOn, "reservedOn"); if (!d.ok) return d;
   const out: ReserveInput = { itemId: v.itemId, quantityMilli: q.value, reservedOn: d.value };
@@ -151,7 +153,8 @@ export function checkReserveInput(v: unknown): Checked<ReserveInput> {
   if (v.forDocumentId !== undefined) { if (!whole(v.forDocumentId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "forDocumentId must be a record number" }; out.forDocumentId = v.forDocumentId; }
   if (v.forRef !== undefined) { const r = text(v.forRef, "forRef", 60); if (!r.ok) return r; out.forRef = r.value; }
   if (v.note !== undefined) { const n = text(v.note, "note", 200); if (!n.ok) return n; out.note = n.value; }
-  if (out.forDocumentId === undefined && out.forRef === undefined) return { ok: false, reason: "say what the stock is held for: a quotation or invoice (forDocumentId) or a named job (forRef)" };
+  if (v.jobId !== undefined) { if (!whole(v.jobId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = v.jobId; }
+  if (out.forDocumentId === undefined && out.forRef === undefined && out.jobId === undefined) return { ok: false, reason: "say what the stock is held for: a quotation or invoice (forDocumentId) or a job (jobId, or a named job forRef)" };
   return { ok: true, value: out };
 }
 export interface ReleaseInput { reservationId: number; reason: string; releasedOn: string }
@@ -193,7 +196,7 @@ export function checkCountInput(v: unknown): Checked<CountInput> {
 
 // ---- reservations (events, derived) ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export type ReservationStatus = "open" | "part_consumed" | "consumed" | "released";
-export interface Reservation { id: number; eventId: number; itemId: number; locationId: number | null; quantityMilli: number; reservedOn: string; forDocumentId: number | null; forRef: string | null; note: string | null; consumedMilli: number; releasedMilli: number; remainingMilli: number; status: ReservationStatus }
+export interface Reservation { id: number; eventId: number; itemId: number; locationId: number | null; quantityMilli: number; reservedOn: string; forDocumentId: number | null; forRef: string | null; forJobId: number | null; note: string | null; consumedMilli: number; releasedMilli: number; remainingMilli: number; status: ReservationStatus }
 /** Every reservation as it stands: what was held, what issues drew on it, what was released, what remains. A reservation's number is the id of the event that made it. */
 export async function allReservations(env: Env, f: { itemId?: number; status?: string } = {}): Promise<Reservation[]> {
   const consumed = new Map<number, number>(), released = new Map<number, number>();
@@ -203,7 +206,7 @@ export async function allReservations(env: Env, f: { itemId?: number; status?: s
   for (const e of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'stock.reserved' ORDER BY id")) {
     const p = parse(e.payload_json); const c = consumed.get(e.id) ?? 0, r = released.get(e.id) ?? 0, q = Number(p.quantityMilli) || 0, remaining = Math.max(0, q - c - r);
     const status: ReservationStatus = remaining > 0 ? (c > 0 ? "part_consumed" : "open") : r > 0 ? "released" : "consumed";
-    const res: Reservation = { id: e.id, eventId: e.id, itemId: Number(p.itemId), locationId: typeof p.locationId === "number" ? p.locationId : null, quantityMilli: q, reservedOn: String(p.reservedOn ?? ""), forDocumentId: typeof p.forDocumentId === "number" ? p.forDocumentId : null, forRef: typeof p.forRef === "string" ? p.forRef : null, note: typeof p.note === "string" ? p.note : null, consumedMilli: c, releasedMilli: r, remainingMilli: remaining, status };
+    const res: Reservation = { id: e.id, eventId: e.id, itemId: Number(p.itemId), locationId: typeof p.locationId === "number" ? p.locationId : null, quantityMilli: q, reservedOn: String(p.reservedOn ?? ""), forDocumentId: typeof p.forDocumentId === "number" ? p.forDocumentId : null, forRef: typeof p.forRef === "string" ? p.forRef : null, forJobId: typeof p.jobId === "number" ? p.jobId : null, note: typeof p.note === "string" ? p.note : null, consumedMilli: c, releasedMilli: r, remainingMilli: remaining, status };
     if (f.itemId !== undefined && res.itemId !== f.itemId) continue;
     const want = f.status ?? "outstanding";
     if (want === "outstanding" ? remaining === 0 : want !== "any" && want !== status) continue;
@@ -519,15 +522,21 @@ export async function stockReport(env: Env, f: { itemId?: number; locationId?: n
   }
   return out;
 }
-export interface LedgerRow { id: number; eventId: number; kind: string; quantityMilli: number; valueMinor: number; direction: "in" | "out"; locationId: number; locationName: string; occurredOn: string; sourceDocumentId: number | null; sourceLineNo: number | null; reason: string | null; jobRef: string | null; pairId: number | null; reversesMoveId: number | null; reversedByMoveId: number | null }
+export interface LedgerRow { id: number; eventId: number; kind: string; quantityMilli: number; valueMinor: number; direction: "in" | "out"; locationId: number; locationName: string; occurredOn: string; sourceDocumentId: number | null; sourceLineNo: number | null; reason: string | null; jobRef: string | null; jobId: number | null; pairId: number | null; reversesMoveId: number | null; reversedByMoveId: number | null }
 export async function stockLedger(env: Env, itemId: number, f: { from?: string; to?: string } = {}): Promise<LedgerRow[]> {
-  const rows = await many<{ id: number; event_id: number; kind: string; quantity_milli: number; value_minor: number; location_id: number; location_name: string; occurred_on: string; source_document_id: number | null; source_line_no: number | null; reason: string | null; job_ref: string | null; pair_id: number | null; reverses_move_id: number | null }>(env, "SELECT m.id, m.event_id, m.kind, m.quantity_milli, m.value_minor, m.location_id, l.name AS location_name, m.occurred_on, m.source_document_id, m.source_line_no, m.reason, m.job_ref, m.pair_id, m.reverses_move_id FROM eng_stock_move m JOIN eng_location l ON l.id = m.location_id WHERE m.item_id = ? ORDER BY m.id", itemId);
+  const rows = await many<{ id: number; event_id: number; kind: string; quantity_milli: number; value_minor: number; location_id: number; location_name: string; occurred_on: string; source_document_id: number | null; source_line_no: number | null; reason: string | null; job_ref: string | null; pair_id: number | null; reverses_move_id: number | null; job_id: number | null }>(env, "SELECT m.id, m.event_id, m.kind, m.quantity_milli, m.value_minor, m.location_id, l.name AS location_name, m.occurred_on, m.source_document_id, m.source_line_no, m.reason, m.job_ref, m.pair_id, m.reverses_move_id, (SELECT json_extract(ev.payload_json, '$.jobId') FROM eng_event ev WHERE ev.id = m.event_id) AS job_id FROM eng_stock_move m JOIN eng_location l ON l.id = m.location_id WHERE m.item_id = ? ORDER BY m.id", itemId);
   const reversedBy = new Map<number, number>();
   for (const r of rows) if (r.reverses_move_id !== null) reversedBy.set(r.reverses_move_id, r.id);
-  return rows.filter((r) => (f.from === undefined || r.occurred_on >= f.from) && (f.to === undefined || r.occurred_on <= f.to)).map((r) => ({ id: r.id, eventId: r.event_id, kind: r.kind, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, direction: (IN_KINDS as readonly string[]).includes(r.kind) ? "in" as const : "out" as const, locationId: r.location_id, locationName: r.location_name, occurredOn: r.occurred_on, sourceDocumentId: r.source_document_id, sourceLineNo: r.source_line_no, reason: r.reason, jobRef: r.job_ref, pairId: r.pair_id, reversesMoveId: r.reverses_move_id, reversedByMoveId: reversedBy.get(r.id) ?? null }));
+  return rows.filter((r) => (f.from === undefined || r.occurred_on >= f.from) && (f.to === undefined || r.occurred_on <= f.to)).map((r) => ({ id: r.id, eventId: r.event_id, kind: r.kind, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, direction: (IN_KINDS as readonly string[]).includes(r.kind) ? "in" as const : "out" as const, locationId: r.location_id, locationName: r.location_name, occurredOn: r.occurred_on, sourceDocumentId: r.source_document_id, sourceLineNo: r.source_line_no, reason: r.reason, jobRef: r.job_ref, jobId: typeof r.job_id === "number" ? r.job_id : null, pairId: r.pair_id, reversesMoveId: r.reverses_move_id, reversedByMoveId: reversedBy.get(r.id) ?? null }));
 }
 
 // ---- planning (reads that decide whether a write may happen) ---------------------------------------------------------------------------------------------------------------------------------------
+/** The name a job goes by on stock rows: its reference, else its description. Null when there is no such job. */
+export async function jobNameOf(env: Env, jobId: number): Promise<string | null> {
+  const r = await one<{ ref: string | null; descr: string | null }>(env, "SELECT json_extract(e.payload_json, '$.reference') AS ref, json_extract(e.payload_json, '$.description') AS descr FROM eng_job j JOIN eng_event e ON e.id = j.event_id WHERE j.id = ?", jobId);
+  if (!r) return null;
+  return (typeof r.ref === "string" && r.ref.trim() ? r.ref : typeof r.descr === "string" && r.descr.trim() ? r.descr : `Job ${jobId}`).slice(0, 60);
+}
 async function requireItem(env: Env, itemId: number, mustBeActive = true): Promise<ItemProfile> {
   const p = await itemProfile(env, itemId);
   if (!p) throw new EngineError("not_found", "There is no such item.");
@@ -581,6 +590,8 @@ export async function planReceive(env: Env, input: ReceiveInput) {
 }
 export async function planIssue(env: Env, input: IssueInput) {
   const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);
+  let jobRef = input.jobRef;
+  if (input.jobId !== undefined) { const name = await jobNameOf(env, input.jobId); if (name === null) throw new EngineError("not_found", "There is no such job."); jobRef = jobRef ?? name; }
   await requireOnHand(env, item, input.locationId, input.quantityMilli, "issued");
   if (input.reservationId !== undefined) {
     const r = (await allReservations(env, { status: "any" })).find((x) => x.id === input.reservationId);
@@ -608,7 +619,7 @@ export async function planIssue(env: Env, input: IssueInput) {
     }
   }
   const total = await onHand(env, input.itemId);
-  return { item, location: loc, valueMinor: outValue(total, input.quantityMilli) };
+  return { item, location: loc, valueMinor: outValue(total, input.quantityMilli), jobRef };
 }
 export async function planTransfer(env: Env, input: TransferInput) {
   const item = await requireItem(env, input.itemId); const from = await requireLocation(env, input.fromLocationId); const to = await requireLocation(env, input.toLocationId);
@@ -645,6 +656,8 @@ export async function planReverse(env: Env, input: StockReverseInput) {
 
 export async function planReserve(env: Env, input: ReserveInput) {
   const item = await requireItem(env, input.itemId);
+  let forRef = input.forRef;
+  if (input.jobId !== undefined) { const name = await jobNameOf(env, input.jobId); if (name === null) throw new EngineError("not_found", "There is no such job."); forRef = forRef ?? name; }
   if (input.locationId !== undefined) await requireLocation(env, input.locationId);
   if (input.forDocumentId !== undefined) {
     const d = await reservationDocument(env, input.forDocumentId);
@@ -657,7 +670,7 @@ export async function planReserve(env: Env, input: ReserveInput) {
     const here = (await onHand(env, input.itemId, input.locationId)).quantityMilli, heldHere = await reservedFor(env, input.itemId, input.locationId);
     if (input.quantityMilli > here - heldHere) throw new EngineError("invalid_state", `Only ${milli(Math.max(0, here - heldHere))} ${item.unit} of ${item.name} is available at that location, so ${milli(input.quantityMilli)} cannot be held there.`);
   }
-  return { item };
+  return { item, forRef };
 }
 export async function planRelease(env: Env, input: ReleaseInput) {
   const r = (await allReservations(env, { status: "any" })).find((x) => x.id === input.reservationId);
@@ -698,4 +711,20 @@ export async function reorderSuggestions(env: Env): Promise<ReorderSuggestion[]>
     out.push({ itemId: id, sku: p.sku, name: p.name, unit: p.unit, onHandMilli: onh, reservedMilli: held, availableMilli: avail, onOrderMilli: onOrder, positionMilli: position, reorderLevelMilli: p.reorderLevelMilli, suggestedQtyMilli: p.reorderQtyMilli ?? Math.max(1, p.reorderLevelMilli - position), shortfallMilli: p.reorderLevelMilli - position, preferredSupplierId: p.preferredSupplierId, preferredSupplierName: sup ? sup.name : null });
   }
   return out.sort((a, b) => b.shortfallMilli - a.shortfallMilli || a.itemId - b.itemId);
+}
+
+/** What stock a job has taken and what is held for it. A row is tied by the job's RECORD (its id was named when the stock was issued or held: tied "job") or, for older rows that only named it, by the job's reference (tied "name"). Issues that were reversed do not count. */
+export interface JobStock { issued: Array<{ moveId: number; itemId: number; name: string; unit: string; quantityMilli: number; valueMinor: number; occurredOn: string; tied: "job" | "name" }>; held: Array<{ reservationId: number; itemId: number; name: string; unit: string; quantityMilli: number; remainingMilli: number; tied: "job" | "name" }>; costMinor: number }
+export async function stockForJob(env: Env, jobId: number, reference: string | null): Promise<JobStock> {
+  const ref = reference && reference.trim() ? reference.trim().toLowerCase() : null;
+  const rows = await many<{ id: number; item_id: number; name: string; unit: string; quantity_milli: number; value_minor: number; occurred_on: string; job_id: number | null }>(env, "SELECT m.id, m.item_id, i.name, i.unit, m.quantity_milli, m.value_minor, m.occurred_on, json_extract(e.payload_json, '$.jobId') AS job_id FROM eng_stock_move m JOIN eng_item i ON i.id = m.item_id JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'issue' AND (json_extract(e.payload_json, '$.jobId') = ? OR (json_extract(e.payload_json, '$.jobId') IS NULL AND ? IS NOT NULL AND lower(m.job_ref) = ?)) AND NOT EXISTS (SELECT 1 FROM eng_stock_move r WHERE r.reverses_move_id = m.id) ORDER BY m.id", jobId, ref, ref);
+  const issued = rows.map((r) => ({ moveId: r.id, itemId: r.item_id, name: r.name, unit: r.unit, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, occurredOn: r.occurred_on, tied: (r.job_id === jobId ? "job" : "name") as "job" | "name" }));
+  const held = [];
+  for (const r of await allReservations(env, { status: "outstanding" })) {
+    const byId = r.forJobId === jobId, byName = r.forJobId === null && ref !== null && r.forRef !== null && r.forRef.trim().toLowerCase() === ref;
+    if (!byId && !byName) continue;
+    const it = await itemProfile(env, r.itemId);
+    held.push({ reservationId: r.id, itemId: r.itemId, name: it ? it.name : `Item ${r.itemId}`, unit: it ? it.unit : "", quantityMilli: r.quantityMilli, remainingMilli: r.remainingMilli, tied: (byId ? "job" : "name") as "job" | "name" });
+  }
+  return { issued, held, costMinor: issued.reduce((sum, r) => sum + r.valueMinor, 0) };
 }

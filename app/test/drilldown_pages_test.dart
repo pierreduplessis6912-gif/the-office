@@ -122,39 +122,39 @@ void main() {
     expect(find.byKey(const Key('item-unavailable')), findsOneWidget);
   });
 
-  JobEntry job(String reference) => JobEntry(
-        id: 1, partyId: 4, customer: 'Dlamini Homes', description: 'Fit vinyl plank', site: '14 Acacia Road', reference: reference, scheduledOn: '2026-11-30', assignee: '', overdue: false, linked: 0,
-        quotedMinor: 0, invoicedMinor: 0, paidMinor: 0, spentMinor: 0, leftOverMinor: 0, openSnags: 0, snagNotes: const <String>[], openSnagList: const <JobSnag>[], status: 'open');
+  JobEntry job({List<JobStockLine> issued = const <JobStockLine>[], List<JobStockLine> held = const <JobStockLine>[], int? cost}) => JobEntry(
+        id: 1, partyId: 4, customer: 'Dlamini Homes', description: 'Fit vinyl plank', site: '14 Acacia Road', reference: 'Dlamini lounge', scheduledOn: '2026-11-30', assignee: '', overdue: false, linked: 0,
+        status: 'open', stockIssued: issued, stockHeld: held, stockCostMinor: cost,
+        documents: const <JobDocument>[JobDocument(5, 'quotation', 1)]);
 
-  testWidgets('a job shows the stock held and issued under its reference', (tester) async {
-    final api = _Api(fixtures, reads: <String, EngineResponse>{
-      '/engine/items': _ok(<String, Object?>{
-        'items': <Object?>[
-          <String, Object?>{'id': 2, 'name': 'Floor adhesive 5L', 'unit': 'each'},
-        ],
-      }),
-      '/engine/stock/ledger?itemId=2': _ok(<String, Object?>{
-        'moves': <Object?>[
-          <String, Object?>{'id': 5, 'kind': 'issue', 'quantityMilli': 12000, 'valueMinor': 540000, 'occurredOn': '2026-11-26', 'jobRef': 'Dlamini lounge'},
-          <String, Object?>{'id': 6, 'kind': 'issue', 'quantityMilli': 1000, 'valueMinor': 45000, 'occurredOn': '2026-11-27', 'jobRef': 'Another job'},
-        ],
-      }),
-      '/engine/stock/reservations?status=any': _ok(<String, Object?>{
-        'reservations': <Object?>[
-          <String, Object?>{'id': 42, 'itemId': 2, 'quantityMilli': 6000, 'remainingMilli': 6000, 'forRef': 'Dlamini lounge', 'status': 'open'},
-        ],
-      }),
-    });
-    await _show(tester, JobPage(api: api, job: job('Dlamini lounge')));
+  testWidgets('a job shows the stock held and issued as the engine read it, marks stock tied only by name, and lists its documents', (tester) async {
+    final api = _Api(fixtures, records: <String, EngineResponse>{'document/5': _record('Quotation #1')});
+    await _show(tester, JobPage(api: api, job: job(
+      issued: const <JobStockLine>[
+        JobStockLine(id: 5, itemId: 2, name: 'Floor adhesive 5L', unit: 'each', quantityMilli: 12000, valueMinor: 540000, occurredOn: '2026-11-26', tied: 'job'),
+        JobStockLine(id: 6, itemId: 2, name: 'Floor adhesive 5L', unit: 'each', quantityMilli: 1000, valueMinor: 45000, occurredOn: '2026-11-27', tied: 'name'),
+      ],
+      held: const <JobStockLine>[JobStockLine(id: 42, itemId: 1, name: 'Vinyl plank 4mm', unit: 'm2', quantityMilli: 40000, remainingMilli: 10000, tied: 'job')],
+      cost: 585000,
+    )));
     expect(find.byKey(const Key('job-title')), findsOneWidget);
-    expect(find.textContaining('Floor adhesive 5L · 12'), findsOneWidget);
-    expect(find.textContaining('Floor adhesive 5L · 6'), findsOneWidget);
-    expect(find.textContaining('Another job'), findsNothing);
+    expect(find.textContaining('Floor adhesive 5L · 12 each · 2026-11-26 · cost R5,400.00'), findsOneWidget);
+    expect(find.textContaining('· by name'), findsOneWidget);
+    expect(find.textContaining('Vinyl plank 4mm · 10 m2 still held (of 40)'), findsOneWidget);
+    expect(find.text('Stock cost to this job: R5,850.00'), findsOneWidget);
+    expect(find.byKey(const Key('job-doc-5')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('job-doc-5')));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Quotation #1'), findsWidgets);
   });
 
-  testWidgets('a job with no reference shows no stock and says why', (tester) async {
-    await _show(tester, JobPage(api: _Api(fixtures), job: job('')));
-    expect(find.textContaining('no reference'), findsOneWidget);
+  testWidgets('a job with no stock says so, and offers to issue or hold some', (tester) async {
+    await _show(tester, JobPage(api: _Api(fixtures), job: job()));
+    expect(find.byKey(const Key('job-no-stock')), findsOneWidget);
+    expect(find.byKey(const Key('job-issue-stock')), findsOneWidget);
+    expect(find.byKey(const Key('job-hold-stock')), findsOneWidget);
   });
 
   testWidgets('an open purchase order offers Receive goods, and what is typed goes for approval as a proposal', (tester) async {

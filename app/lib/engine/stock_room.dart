@@ -7,6 +7,7 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'item_page.dart';
 import 'stock_forms.dart';
+import 'stocktake_page.dart';
 
 class StockRoom extends StatefulWidget {
   final EngineApi api;
@@ -95,10 +96,12 @@ class _StockRoomState extends State<StockRoom> {
             onSelected: (v) {
               if (v == 'item') setState(() => _adding = true);
               if (v == 'location') showNewLocationDialog(context, widget.api);
+              if (v == 'count') Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StocktakePage(api: widget.api)));
             },
             itemBuilder: (_) => const [
               PopupMenuItem<String>(key: Key('stock-add-item'), value: 'item', child: Text('New stock item')),
               PopupMenuItem<String>(key: Key('stock-add-location'), value: 'location', child: Text('New location')),
+              PopupMenuItem<String>(key: Key('stock-count'), value: 'count', child: Text('Count the stock')),
             ],
           ),
           IconButton(key: const Key('stock-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),

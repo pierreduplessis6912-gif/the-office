@@ -297,3 +297,129 @@ Future<void> showMoveDialog(BuildContext context, EngineApi api, {required int i
   if (from == to) return _say(context, 'Choose a different place to move it to.');
   _say(context, await _propose(api, 'stock.transfer', <String, Object?>{'itemId': itemId, 'fromLocationId': from, 'toLocationId': to, 'quantityMilli': milli, 'movedOn': _today(clock)}, 'Move $itemName'));
 }
+
+/// Stock issued to a job, or held for it, tied to the job's RECORD. Issuing draws on what is already held for the job when there is enough. Only proposes.
+Future<void> showJobStockDialog(BuildContext context, EngineApi api, {required JobEntry job, required bool issue, DateTime Function()? clock}) async {
+  final rows = <Map<String, Object?>>[];
+  try {
+    final r = await api.read('/engine/stock');
+    final b = r.body;
+    if (r.status == 200 && b is Map && b['result'] is Map && (b['result'] as Map)['stock'] is List) {
+      for (final x in (b['result'] as Map)['stock'] as List) {
+        if (x is Map && x['itemId'] is int) rows.add(Map<String, Object?>.from(x));
+      }
+    }
+  } catch (_) {
+    // nothing to choose from
+  }
+  if (!context.mounted) return;
+  final usable = rows.where((x) => issue ? ((x['quantityMilli'] as int?) ?? 0) > 0 : ((x['availableMilli'] as int?) ?? 0) > 0).toList();
+  if (usable.isEmpty) return _say(context, issue ? 'There is no stock to issue.' : 'There is no free stock to hold.');
+  final qty = TextEditingController();
+  var itemId = usable.first['itemId'] as int;
+  int? from;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) {
+        final item = usable.firstWhere((x) => x['itemId'] == itemId);
+        final spots = <Map<String, Object?>>[
+          if (item['locations'] is List)
+            for (final l in item['locations'] as List)
+              if (l is Map && l['locationId'] is int && (l['quantityMilli'] as int? ?? 0) > 0) Map<String, Object?>.from(l),
+        ];
+        from ??= spots.isEmpty ? null : spots.first['locationId'] as int;
+        if (from != null && !spots.any((l) => l['locationId'] == from)) from = spots.isEmpty ? null : spots.first['locationId'] as int;
+        final unit = (item['unit'] as String?) ?? '';
+        return AlertDialog(
+          title: Text(issue ? 'Issue stock to ${job.description}' : 'Hold stock for ${job.description}'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<int>(
+                key: const Key('jobstock-item'),
+                decoration: const InputDecoration(labelText: 'Which item'),
+                initialValue: itemId,
+                items: [for (final x in usable) DropdownMenuItem<int>(value: x['itemId'] as int, child: Text('${x['name']} (${quantityFromMilli((issue ? x['quantityMilli'] : x['availableMilli']) as int)} ${x['unit'] ?? ''})'))],
+                onChanged: (v) => setInner(() {
+                  itemId = v ?? itemId;
+                  from = null;
+                }),
+              ),
+              if (issue && spots.isNotEmpty)
+                DropdownButtonFormField<int>(
+                  key: const Key('jobstock-from'),
+                  decoration: const InputDecoration(labelText: 'Take it from'),
+                  initialValue: from,
+                  items: [for (final l in spots) DropdownMenuItem<int>(value: l['locationId'] as int, child: Text('${l['locationName']} (${quantityFromMilli(l['quantityMilli'] as int)} $unit)'))],
+                  onChanged: (v) => setInner(() => from = v ?? from),
+                ),
+              TextField(key: const Key('jobstock-quantity'), controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How much ($unit)')),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+            FilledButton(key: const Key('jobstock-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+          ],
+        );
+      },
+    ),
+  );
+  final milli = quantityToMilli(qty.text);
+  if (ok != true || !context.mounted) return;
+  if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
+  final name = usable.firstWhere((x) => x['itemId'] == itemId)['name'];
+  if (issue) {
+    if (from == null) return _say(context, 'There is none of that in stock to issue.');
+    int? reservation;
+    for (final h in job.stockHeld) {
+      if (h.itemId == itemId && h.remainingMilli >= milli) reservation = h.id;
+    }
+    _say(context, await _propose(api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': 'job', 'jobId': job.id, if (reservation != null) 'reservationId': reservation}, 'Issue $name to ${job.description}'));
+  } else {
+    _say(context, await _propose(api, 'stock.reserve', <String, Object?>{'itemId': itemId, 'quantityMilli': milli, 'reservedOn': _today(clock), 'jobId': job.id}, 'Hold $name for ${job.description}'));
+  }
+}
+
+/// Carrying ALL the stock of an item at less than its book value (damaged, obsolete, slow moving...). The engine keeps the evidence with it. Only proposes.
+Future<void> showWriteDownDialog(BuildContext context, EngineApi api, {required int itemId, required String itemName, DateTime Function()? clock}) async {
+  final amount = TextEditingController();
+  final evidence = TextEditingController();
+  var reason = 'damaged';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) => AlertDialog(
+        title: Text('Write down $itemName'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(key: const Key('writedown-amount'), controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'By how much (rand)')),
+            DropdownButtonFormField<String>(
+              key: const Key('writedown-reason'),
+              decoration: const InputDecoration(labelText: 'Why'),
+              initialValue: reason,
+              items: const [
+                DropdownMenuItem<String>(value: 'damaged', child: Text('Damaged')),
+                DropdownMenuItem<String>(value: 'obsolete', child: Text('Obsolete')),
+                DropdownMenuItem<String>(value: 'slow_moving', child: Text('Slow moving')),
+                DropdownMenuItem<String>(value: 'market_decline', child: Text('Market price fell')),
+                DropdownMenuItem<String>(value: 'other', child: Text('Something else')),
+              ],
+              onChanged: (v) => setInner(() => reason = v ?? 'damaged'),
+            ),
+            TextField(key: const Key('writedown-evidence'), controller: evidence, maxLines: 3, decoration: const InputDecoration(labelText: 'What shows it (10 to 200 characters)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('writedown-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+        ],
+      ),
+    ),
+  );
+  final minor = randToMinor(amount.text);
+  final why = evidence.text.trim();
+  if (ok != true || !context.mounted) return;
+  if (minor == null || minor < 1) return _say(context, 'Type the amount in rand, for example 450.00.');
+  if (why.length < 10 || why.length > 200) return _say(context, 'Say what shows it, in 10 to 200 characters.');
+  _say(context, await _propose(api, 'stock.write_down', <String, Object?>{'itemId': itemId, 'amountMinor': minor, 'reason': reason, 'evidence': why, 'writtenDownOn': _today(clock)}, 'Write down $itemName'));
+}

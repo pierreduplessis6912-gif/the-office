@@ -1,5 +1,6 @@
-// One job as the engine knows it: the customer, the site, the money tied to it, its snags, and the stock that was PROMISED to it and the stock that was ISSUED to it. Stock is tied to a job by the job's reference (the name the stock was issued
-// "for"), so a job with no reference shows no stock. Everything is read (GET /engine/items, /engine/stock/ledger, /engine/stock/reservations) and only formatted here.
+// One job as the engine knows it: the customer, the site, the money tied to it, its documents, its snags, and the STOCK: what it has taken (issued, at cost) and what is held for it. Stock is tied to the job's record when it was issued or held
+// for the job by number (marked as such); older stock that only had the job's name typed on it is shown too and marked "by name". Everything is read from the jobs answer (GET /engine/jobs); nothing is worked out here. The buttons only PROPOSE:
+// issue stock to the job, or hold stock for it.
 import 'package:flutter/material.dart';
 
 import '../slice_model.dart' show randFromMinor;
@@ -7,92 +8,12 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'item_page.dart';
 import 'record_page.dart';
+import 'stock_forms.dart';
 
-class JobPage extends StatefulWidget {
+class JobPage extends StatelessWidget {
   final EngineApi api;
   final JobEntry job;
   const JobPage({super.key, required this.api, required this.job});
-
-  @override
-  State<JobPage> createState() => _JobPageState();
-}
-
-class _JobUse {
-  final int itemId;
-  final String itemName;
-  final String unit;
-  final Map<String, Object?> move;
-  const _JobUse(this.itemId, this.itemName, this.unit, this.move);
-}
-
-class _JobPageState extends State<JobPage> {
-  final List<_JobUse> _issued = <_JobUse>[];
-  final List<Map<String, Object?>> _held = <Map<String, Object?>>[];
-  final Map<int, String> _names = <int, String>{};
-  final Map<int, String> _units = <int, String>{};
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Map<String, Object?>? _result(EngineResponse r) {
-    final b = r.body;
-    if (r.status != 200 || b is! Map || b['status'] != 'ok') return null;
-    final res = b['result'];
-    return res is Map ? Map<String, Object?>.from(res) : null;
-  }
-
-  List<Map<String, Object?>> _rows(Object? v) {
-    final out = <Map<String, Object?>>[];
-    if (v is List) {
-      for (final x in v) {
-        if (x is Map) out.add(Map<String, Object?>.from(x));
-      }
-    }
-    return out;
-  }
-
-  Future<void> _load() async {
-    final ref = widget.job.reference.trim().toLowerCase();
-    final issued = <_JobUse>[];
-    final held = <Map<String, Object?>>[];
-    if (ref.isNotEmpty) {
-      try {
-        final items = _result(await widget.api.read('/engine/items'));
-        for (final it in items == null ? <Map<String, Object?>>[] : _rows(items['items'])) {
-          final id = it['id'];
-          if (id is! int) continue;
-          _names[id] = it['name'] is String ? it['name'] as String : 'Item';
-          _units[id] = it['unit'] is String ? it['unit'] as String : '';
-          final ledger = _result(await widget.api.read('/engine/stock/ledger?itemId=$id'));
-          for (final mv in ledger == null ? <Map<String, Object?>>[] : _rows(ledger['moves'])) {
-            final j = mv['jobRef'];
-            if (j is String && j.trim().toLowerCase() == ref) issued.add(_JobUse(id, _names[id]!, _units[id]!, mv));
-          }
-        }
-        final res = _result(await widget.api.read('/engine/stock/reservations?status=any'));
-        for (final r in res == null ? <Map<String, Object?>>[] : _rows(res['reservations'])) {
-          final f = r['forRef'];
-          if (f is String && f.trim().toLowerCase() == ref) held.add(r);
-        }
-      } catch (_) {
-        // what could not be read is simply not shown
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _issued
-        ..clear()
-        ..addAll(issued);
-      _held
-        ..clear()
-        ..addAll(held);
-      _loading = false;
-    });
-  }
 
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
@@ -109,11 +30,13 @@ class _JobPageState extends State<JobPage> {
 
   String _kindWord(String kind) => kind.isEmpty ? 'Document' : '${kind[0].toUpperCase()}${kind.substring(1).replaceAll('_', ' ')}';
 
-  String _q(Object? v) => v is int ? quantityFromMilli(v) : '';
+  String _q(int milli) => quantityFromMilli(milli);
+
+  void _openItem(BuildContext context, JobStockLine l) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemPage(api: api, itemId: l.itemId, name: l.name)));
 
   @override
   Widget build(BuildContext context) {
-    final j = widget.job;
+    final j = job;
     return Scaffold(
       appBar: AppBar(title: Text(j.description)),
       body: SafeArea(
@@ -121,7 +44,7 @@ class _JobPageState extends State<JobPage> {
           Text(j.description, key: const Key('job-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'party', id: j.partyId))),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'party', id: j.partyId))),
             child: _line('Customer', '${j.customer}  ›'),
           ),
           _line('Status', j.status),
@@ -150,32 +73,32 @@ class _JobPageState extends State<JobPage> {
                 contentPadding: EdgeInsets.zero,
                 title: Text('${_kindWord(d.kind)}${d.number == null ? '' : ' #${d.number}'}'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: d.id))),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'document', id: d.id))),
               ),
           ],
-          _heading('STOCK PROMISED TO THIS JOB'),
-          if (_loading) const Text('Reading…') else if (j.reference.isEmpty) const Text('This job has no reference, so no stock can be tied to it.') else if (_held.isEmpty) const Text('Nothing is being held for it.'),
-          for (final h in _held)
-            InkWell(
-              onTap: () {
-                final id = h['itemId'];
-                if (id is int) Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemPage(api: widget.api, itemId: id, name: _names[id] ?? 'Item')));
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text('${_names[h['itemId']] ?? 'Item'} · ${_q(h['quantityMilli'])} ${_units[h['itemId']] ?? ''} held · ${_q(h['remainingMilli'])} still held · ${h['status'] ?? ''}'),
+          _heading('STOCK'),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            OutlinedButton.icon(key: const Key('job-issue-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: true), icon: const Icon(Icons.output_outlined), label: const Text('Issue stock to this job')),
+            OutlinedButton.icon(key: const Key('job-hold-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: false), icon: const Icon(Icons.bookmark_border), label: const Text('Hold stock for this job')),
+          ]),
+          if (j.stockIssued.isEmpty && j.stockHeld.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No stock has been issued or held for this job.', key: Key('job-no-stock'))),
+          if (j.stockHeld.isNotEmpty) ...[
+            _heading('HELD FOR THIS JOB'),
+            for (final h in j.stockHeld)
+              InkWell(
+                onTap: () => _openItem(context, h),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${h.name} · ${_q(h.remainingMilli)} ${h.unit} still held (of ${_q(h.quantityMilli)})${h.tied == 'name' ? ' · by name' : ''}')),
               ),
-            ),
-          _heading('STOCK ISSUED TO THIS JOB'),
-          if (!_loading && _issued.isEmpty) const Text('Nothing has been issued yet.'),
-          for (final u in _issued)
-            InkWell(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemPage(api: widget.api, itemId: u.itemId, name: u.itemName))),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text('${u.itemName} · ${_q(u.move['quantityMilli'])} ${u.unit} · ${u.move['occurredOn'] ?? ''}${u.move['valueMinor'] is int ? ' · cost ${randFromMinor(u.move['valueMinor'] as int)}' : ''}'),
+          ],
+          if (j.stockIssued.isNotEmpty) ...[
+            _heading('ISSUED TO THIS JOB'),
+            for (final u in j.stockIssued)
+              InkWell(
+                onTap: () => _openItem(context, u),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('${u.name} · ${_q(u.quantityMilli)} ${u.unit} · ${u.occurredOn}${u.valueMinor == null ? '' : ' · cost ${randFromMinor(u.valueMinor!)}'}${u.tied == 'name' ? ' · by name' : ''}')),
               ),
-            ),
+            if (j.stockCostMinor != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Stock cost to this job: ${randFromMinor(j.stockCostMinor!)}', key: const Key('job-stock-cost'), style: const TextStyle(fontWeight: FontWeight.w600))),
+          ],
         ]),
       ),
     );

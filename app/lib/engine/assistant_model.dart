@@ -534,6 +534,20 @@ List<AssistantQuote>? parseQuoteList(int status, Object? body) {
   return rows;
 }
 
+/// One line of the stock a job took (an issue) or has held for it, as the engine reads it: [tied] is "job" when the stock was tied to the job's record and "name" when only the job's name was typed on it.
+class JobStockLine {
+  final int id;
+  final int itemId;
+  final String name;
+  final String unit;
+  final int quantityMilli;
+  final int remainingMilli;
+  final int? valueMinor;
+  final String occurredOn;
+  final String tied;
+  const JobStockLine({required this.id, required this.itemId, required this.name, required this.unit, required this.quantityMilli, this.remainingMilli = 0, this.valueMinor, this.occurredOn = '', this.tied = 'job'});
+}
+
 class JobDocument {
   final int id;
   final String kind;
@@ -569,7 +583,10 @@ class JobEntry {
   final List<JobSnag> openSnagList;
   final String status;
   final List<JobDocument> documents;
-  const JobEntry({required this.id, required this.partyId, required this.customer, required this.description, required this.site, required this.reference, required this.scheduledOn, required this.assignee, required this.overdue, this.linked = 0, this.quotedMinor = 0, this.invoicedMinor = 0, this.paidMinor = 0, this.spentMinor = 0, this.leftOverMinor = 0, this.openSnags = 0, this.snagNotes = const <String>[], this.openSnagList = const <JobSnag>[], this.status = 'open', this.documents = const <JobDocument>[]});
+  final List<JobStockLine> stockIssued;
+  final List<JobStockLine> stockHeld;
+  final int? stockCostMinor;
+  const JobEntry({required this.id, required this.partyId, required this.customer, required this.description, required this.site, required this.reference, required this.scheduledOn, required this.assignee, required this.overdue, this.linked = 0, this.quotedMinor = 0, this.invoicedMinor = 0, this.paidMinor = 0, this.spentMinor = 0, this.leftOverMinor = 0, this.openSnags = 0, this.snagNotes = const <String>[], this.openSnagList = const <JobSnag>[], this.status = 'open', this.documents = const <JobDocument>[], this.stockIssued = const <JobStockLine>[], this.stockHeld = const <JobStockLine>[], this.stockCostMinor});
 }
 
 /// The jobs the engine listed, or null when the answer cannot be read. A row without a number or a description is left out; nothing is guessed.
@@ -585,7 +602,7 @@ List<JobEntry>? parseJobList(int status, Object? body) {
     final what = m == null ? null : _text(m['description']);
     if (m == null || id == null || what == null) continue;
     final money = _map(m['money']);
-    rows.add(JobEntry(id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
+    rows.add(JobEntry(id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
   }
   return rows;
 }
@@ -646,6 +663,30 @@ class PartyEntry {
   const PartyEntry({required this.id, required this.name, required this.roles, required this.email, required this.phone, this.address = '', this.vatNumber = '', this.paymentTermsDays = ''});
 
   bool get isCustomer => roles.contains('customer');
+}
+
+List<JobStockLine> _jobStock(Map<String, Object?>? stock, String which) {
+  final out = <JobStockLine>[];
+  if (stock == null) return out;
+  for (final x in _list(stock[which])) {
+    final m = _map(x);
+    if (m == null) continue;
+    final item = _int(m['itemId']);
+    final qty = _int(m['quantityMilli']);
+    if (item == null || qty == null) continue;
+    out.add(JobStockLine(
+      id: _int(m[which == 'issued' ? 'moveId' : 'reservationId']) ?? 0,
+      itemId: item,
+      name: _text(m['name']) ?? 'Item',
+      unit: _text(m['unit']) ?? '',
+      quantityMilli: qty,
+      remainingMilli: _int(m['remainingMilli']) ?? 0,
+      valueMinor: _int(m['valueMinor']),
+      occurredOn: _text(m['occurredOn']) ?? '',
+      tied: _text(m['tied']) ?? 'job',
+    ));
+  }
+  return out;
 }
 
 /// The parties the engine listed, or null when the answer cannot be read. A row without an id or a name is left out; nothing is guessed.
