@@ -32,6 +32,8 @@ module.exports = kit.guard('engine worker rate', async ({ check }) => {
   check(!eng.jobs.checkTimeLogInput({ jobId: job, workedOn: '2026-11-27', minutes: 30 }).ok, 'neither a person nor a rate is refused');
   check(await codeOf(() => facts.reviseParty(w.env, { partyId: sipho, contact: { hourlyRateMinor: '-5' } }, CTX)) === 'invalid_input' && await codeOf(() => facts.recordParty(w.env, { kind: 'person', name: 'Zed', roles: ['worker'], contact: { hourlyRateMinor: '12.5' } }, CTX)) === 'invalid_input', 'a rate must be whole cents');
 
+  check(await codeOf(() => facts.logJobTime(w.env, { jobId: job, workedOn: '2026-11-27', minutes: 30, workerId: cust, rateMinor: 8000 }, CTX)) === 'invalid_state', 'time cannot be logged for someone who is not on staff');
+
   const find = (perms) => capabilities.READS.find((q) => q.id === 'parties.find').run(w.env, { perms: new Set(perms), available: new Set(kit.ALL_CAPABILITIES) }, { role: 'worker' });
   const seen = (await find(['party.read', 'stock.value'])).parties.find((p) => p.id === sipho);
   const hidden = (await find(['party.read'])).parties.find((p) => p.id === sipho);

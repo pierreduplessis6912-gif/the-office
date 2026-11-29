@@ -284,6 +284,7 @@ export async function planTimeLog(env: Env, input: TimeLogInput): Promise<TimeLo
   if (c.value.workerId !== undefined) {
     const who = await partyProfile(env, c.value.workerId);
     if (!who) throw new EngineError("not_found", "There is no such person.");
+    if (!who.roles.includes("worker")) throw new EngineError("invalid_state", `${who.name} is not on staff, so time cannot be logged for them. Add the staff role to their card first.`);
     if (rate === undefined) {
       const onFile = who.contact.hourlyRateMinor;
       if (onFile === undefined) throw new EngineError("invalid_state", `${who.name} has no hourly rate on file. Give the rate for this entry, or set it on their card.`);
