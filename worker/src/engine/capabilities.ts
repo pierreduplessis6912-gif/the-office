@@ -1144,7 +1144,7 @@ export const stockTransfer = stockContract<TransferInput>("stock.transfer", "Mov
 export const stockAdjust = stockContract<AdjustInput>("stock.adjust", "Adjusting stock", "stock.manage", checkAdjustInput, (e, v) => planAdjust(e, v), async (e, v, c) => { const r = await facts.adjustStock(e, v, ctxOf(c, "stock.adjust")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; });
 export const stockReverse = stockContract<StockReverseInput>("stock.reverse", "Reversing a stock movement", "stock.manage", checkStockReverse, (e, v) => planReverse(e, v), async (e, v, c) => { const r = await facts.reverseStockMove(e, v, ctxOf(c, "stock.reverse")); return { moveId: r.moveId, eventId: r.eventId }; });
 
-const showValue = (viewer: { perms: ReadonlySet<string> | Set<string> }) => viewer.perms.has("stock.value");
+const showValue = (viewer: { perms: ReadonlySet<string> | Set<string> }) => viewer.perms?.has("stock.value") === true;
 export const itemsFind: ReadCapability<{ name?: string; sku?: string; active?: boolean; belowReorder?: boolean }> = {
   id: "items.find", label: "Finding stock items", permissions: ["stock.read"],
   validate(params) {
