@@ -6,6 +6,7 @@ import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
 import 'record_page.dart';
+import 'stock_forms.dart';
 
 class ItemPage extends StatefulWidget {
   final EngineApi api;
@@ -21,6 +22,7 @@ class _ItemPageState extends State<ItemPage> {
   Map<String, Object?>? _item;
   List<Map<String, Object?>> _moves = <Map<String, Object?>>[];
   List<Map<String, Object?>> _held = <Map<String, Object?>>[];
+  List<Map<String, Object?>> _places = <Map<String, Object?>>[];
   bool _loading = true;
   bool _failed = false;
 
@@ -52,6 +54,7 @@ class _ItemPageState extends State<ItemPage> {
     Map<String, Object?>? item;
     var moves = <Map<String, Object?>>[];
     var held = <Map<String, Object?>>[];
+    var places = <Map<String, Object?>>[];
     var failed = false;
     try {
       final stock = _result(await widget.api.read('/engine/stock?itemId=${widget.itemId}'));
@@ -59,6 +62,7 @@ class _ItemPageState extends State<ItemPage> {
       final res = _result(await widget.api.read('/engine/stock/reservations?itemId=${widget.itemId}'));
       final rows = stock == null ? <Map<String, Object?>>[] : _rows(stock['stock']);
       item = rows.isEmpty ? null : rows.first;
+      places = stock == null ? places : _rows(stock['locations']);
       moves = ledger == null ? moves : _rows(ledger['moves']);
       held = res == null ? held : _rows(res['reservations']);
       failed = stock == null || item == null;
@@ -70,10 +74,16 @@ class _ItemPageState extends State<ItemPage> {
       _item = item;
       _moves = moves.reversed.toList();
       _held = held;
+      _places = places;
       _failed = failed;
       _loading = false;
     });
   }
+
+  List<StockSpot> _spots(Map<String, Object?> it) => [
+        for (final l in _rows(it['locations']))
+          if (l['locationId'] is int && l['quantityMilli'] is int) StockSpot(l['locationId'] as int, '${l['locationName'] ?? 'Location'}', l['quantityMilli'] as int),
+      ];
 
   String _q(Object? v) => v is int ? quantityFromMilli(v) : '';
   String _m(Object? v) => v is int ? randFromMinor(v) : '';
@@ -123,6 +133,11 @@ class _ItemPageState extends State<ItemPage> {
         if (it['averageCostMinor'] is int) _line('Average cost', '${_m(it['averageCostMinor'])} each'),
         if (it['reorderLevelMilli'] is int) _line('Reorder level', '${_q(it['reorderLevelMilli'])}$unit'),
         if (it['belowReorder'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Below reorder level', style: TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600))),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          OutlinedButton.icon(key: const Key('item-issue'), onPressed: () => showIssueDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it)), icon: const Icon(Icons.output_outlined), label: const Text('Issue')),
+          OutlinedButton.icon(key: const Key('item-move'), onPressed: () => showMoveDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it), places: [for (final p in _places) if (p['id'] is int) StockSpot(p['id'] as int, '${p['name'] ?? 'Location'}', 0)]), icon: const Icon(Icons.swap_horiz), label: const Text('Move')),
+        ]),
         _heading('WHERE IT IS'),
         for (final l in _rows(it['locations'])) _line('${l['locationName'] ?? 'Location'}', '${_q(l['quantityMilli'])}$unit'),
         if (_held.isNotEmpty) ...[

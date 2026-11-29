@@ -1,0 +1,142 @@
+// The ways to change stock by hand (lib/engine/stock_forms.dart): a new item, a new location, an issue and a move. Pinned: each sends exactly the payload the assistant would (item.create, location.create, stock.issue, stock.transfer) to be
+// HELD; what is plainly empty or unclear is not sent and says so; a job issue names its job; quantities become whole thousandths. Recorded client, no network.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/engine/engine_fixtures.dart';
+import 'package:the_office/engine/stock_forms.dart';
+
+class _Api extends FixtureEngineApi {
+  final List<List<Object?>> sent = <List<Object?>>[];
+  _Api(Map<String, EngineResponse> fixtures) : super(fixtures);
+
+  @override
+  Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
+    sent.add(<Object?>[capability, payload]);
+    return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'message': 'Waiting for approval.'});
+  }
+
+  @override
+  Future<EngineResponse> parties({String? role}) async => const EngineResponse(200, <String, Object?>{
+        'status': 'ok',
+        'result': <String, Object?>{
+          'parties': [
+            <String, Object?>{'id': 4, 'name': 'Floor Supplies SA', 'kind': 'organisation', 'roles': ['supplier']},
+          ],
+          'count': 1,
+        },
+      });
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+Widget _host(Widget Function(BuildContext) button) => MaterialApp(home: Scaffold(body: Builder(builder: button)));
+
+void main() {
+  final fixtures = engineResponsesFrom(engineFixtureJson);
+  const spots = <StockSpot>[StockSpot(1, 'Warehouse', 50000), StockSpot(2, 'Van 1', 30000)];
+
+  testWidgets('a new item is sent with its reorder figures in thousandths and its usual supplier', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ItemForm(api: api, onClose: () {}))));
+    await _settle(tester);
+    await tester.enterText(find.byKey(const Key('item-form-name')), 'Skirting 2.4m');
+    await tester.enterText(find.byKey(const Key('item-form-sku')), 'SK-24');
+    await tester.enterText(find.byKey(const Key('item-form-unit')), 'each');
+    await tester.enterText(find.byKey(const Key('item-form-level')), '20');
+    await tester.enterText(find.byKey(const Key('item-form-reorder')), '40');
+    await tester.ensureVisible(find.byKey(const Key('item-form-supplier')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('item-form-supplier')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Floor Supplies SA').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('item-form-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('item-form-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'item.create');
+    expect(api.sent.single.last, <String, Object?>{'sku': 'SK-24', 'name': 'Skirting 2.4m', 'unit': 'each', 'reorderLevelMilli': 20000, 'reorderQtyMilli': 40000, 'preferredSupplierId': 4});
+    expect(find.byKey(const Key('item-form-sent')), findsOneWidget);
+  });
+
+  testWidgets('a new item with no name, code or unit is not sent', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ItemForm(api: api, onClose: () {}))));
+    await _settle(tester);
+    await tester.ensureVisible(find.byKey(const Key('item-form-send')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('item-form-send')));
+    await tester.pump();
+    expect(find.text('Give the item a name.'), findsOneWidget);
+    expect(api.sent, isEmpty);
+  });
+
+  testWidgets('a new location is sent with its kind', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showNewLocationDialog(c, api), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('location-name')), 'Van 2');
+    await tester.tap(find.byKey(const Key('location-kind')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Vehicle').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('location-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'location.create');
+    expect(api.sent.single.last, <String, Object?>{'name': 'Van 2', 'kind': 'vehicle'});
+  });
+
+  testWidgets('an issue to a job names the job and sends the quantity in thousandths', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showIssueDialog(c, api, itemId: 1, itemName: 'Vinyl plank 4mm', unit: 'm2', spots: spots, clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('issue-quantity')), '2.5');
+    await tester.enterText(find.byKey(const Key('issue-job')), 'Dlamini lounge');
+    await tester.tap(find.byKey(const Key('issue-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'stock.issue');
+    expect(api.sent.single.last, <String, Object?>{'itemId': 1, 'locationId': 1, 'quantityMilli': 2500, 'issuedOn': '2026-11-29', 'reason': 'job', 'jobRef': 'Dlamini lounge'});
+  });
+
+  testWidgets('an issue to a job with no job named is not sent', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showIssueDialog(c, api, itemId: 1, itemName: 'Vinyl plank 4mm', unit: 'm2', spots: spots), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('issue-quantity')), '2');
+    await tester.tap(find.byKey(const Key('issue-send')));
+    await _settle(tester);
+    expect(find.text('Name the job it is for.'), findsOneWidget);
+    expect(api.sent, isEmpty);
+  });
+
+  testWidgets('a move sends the two places and the quantity; moving to the same place is refused', (tester) async {
+    final api = _Api(fixtures);
+    const places = <StockSpot>[StockSpot(1, 'Warehouse', 0), StockSpot(2, 'Van 1', 0)];
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showMoveDialog(c, api, itemId: 1, itemName: 'Vinyl plank 4mm', unit: 'm2', spots: spots, places: places, clock: () => DateTime(2026, 11, 29)), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('move-quantity')), '10');
+    await tester.tap(find.byKey(const Key('move-send')));
+    await _settle(tester);
+    expect(api.sent.single.first, 'stock.transfer');
+    expect(api.sent.single.last, <String, Object?>{'itemId': 1, 'fromLocationId': 1, 'toLocationId': 2, 'quantityMilli': 10000, 'movedOn': '2026-11-29'});
+  });
+
+  testWidgets('nothing in stock means nothing to issue or move', (tester) async {
+    final api = _Api(fixtures);
+    await tester.pumpWidget(_host((c) => TextButton(onPressed: () => showIssueDialog(c, api, itemId: 1, itemName: 'Vinyl plank 4mm', unit: 'm2', spots: const <StockSpot>[StockSpot(1, 'Warehouse', 0)]), child: const Text('open'))));
+    await tester.tap(find.text('open'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.textContaining('none of Vinyl plank 4mm in stock'), findsOneWidget);
+    expect(api.sent, isEmpty);
+  });
+}

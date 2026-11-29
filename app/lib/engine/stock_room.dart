@@ -6,6 +6,7 @@ import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'item_page.dart';
+import 'stock_forms.dart';
 
 class StockRoom extends StatefulWidget {
   final EngineApi api;
@@ -19,6 +20,7 @@ class _StockRoomState extends State<StockRoom> {
   List<AssistantStockRow> _rows = <AssistantStockRow>[];
   bool _loading = true;
   bool _failed = false;
+  bool _adding = false;
 
   @override
   void initState() {
@@ -71,6 +73,7 @@ class _StockRoomState extends State<StockRoom> {
 
   @override
   Widget build(BuildContext context) {
+    if (_adding) return ItemForm(key: const ValueKey<String>('item-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); });
     Widget body;
     if (_loading) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
@@ -85,6 +88,19 @@ class _StockRoomState extends State<StockRoom> {
       child: ListView(padding: const EdgeInsets.all(12), children: [
         Row(children: [
           const Expanded(child: Text('Stock', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
+          PopupMenuButton<String>(
+            key: const Key('stock-add'),
+            tooltip: 'Add to stock',
+            icon: const Icon(Icons.add),
+            onSelected: (v) {
+              if (v == 'item') setState(() => _adding = true);
+              if (v == 'location') showNewLocationDialog(context, widget.api);
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem<String>(key: Key('stock-add-item'), value: 'item', child: Text('New stock item')),
+              PopupMenuItem<String>(key: Key('stock-add-location'), value: 'location', child: Text('New location')),
+            ],
+          ),
           IconButton(key: const Key('stock-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),
         body,

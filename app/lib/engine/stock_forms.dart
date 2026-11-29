@@ -1,0 +1,302 @@
+// The ways to change stock by hand, each only a PROPOSAL that waits under To approve: a new stock item (ItemForm), a new location (showNewLocationDialog), stock issued out (showIssueDialog) and stock moved between locations
+// (showMoveDialog). They turn what was typed into the engine's own shapes and refuse what is plainly empty or unclear; the engine checks the rest (there is enough on hand, the job is named) and its reason is shown.
+import 'package:flutter/material.dart';
+
+import '../slice_model.dart' show parseProposal;
+import 'assistant_model.dart';
+import 'engine_api.dart';
+import 'money_input.dart';
+
+String _today(DateTime Function()? clock) {
+  final d = (clock ?? DateTime.now)();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
+}
+
+Future<String> _propose(EngineApi api, String capability, Map<String, Object?> payload, String said) async {
+  try {
+    final r = await api.propose(capability, payload, said);
+    final p = parseProposal(r.status, r.body);
+    return p.held ? 'Sent for approval. Find it under To approve.' : (p.message ?? 'The Office could not take that.');
+  } catch (_) {
+    return 'The Office could not take that. Try again.';
+  }
+}
+
+void _say(BuildContext context, String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// A new stock item: its code, name and unit, and (optionally) when to reorder, how much, and from whom.
+class ItemForm extends StatefulWidget {
+  final EngineApi api;
+  final VoidCallback onClose;
+  const ItemForm({super.key, required this.api, required this.onClose});
+
+  @override
+  State<ItemForm> createState() => _ItemFormState();
+}
+
+class _ItemFormState extends State<ItemForm> {
+  final _sku = TextEditingController();
+  final _name = TextEditingController();
+  final _unit = TextEditingController();
+  final _level = TextEditingController();
+  final _reorder = TextEditingController();
+  List<PartyEntry> _suppliers = <PartyEntry>[];
+  int? _supplier;
+  bool _sending = false;
+  bool _sent = false;
+  String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSuppliers();
+  }
+
+  @override
+  void dispose() {
+    _sku.dispose();
+    _name.dispose();
+    _unit.dispose();
+    _level.dispose();
+    _reorder.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadSuppliers() async {
+    try {
+      final p = await widget.api.parties(role: 'supplier');
+      final list = parsePartyList(p.status, p.body);
+      if (!mounted) return;
+      setState(() => _suppliers = (list ?? <PartyEntry>[]).where((x) => x.roles.contains('supplier')).toList());
+    } catch (_) {
+      // no suppliers to choose from: the item simply has no preferred supplier
+    }
+  }
+
+  Future<void> _send() async {
+    final sku = _sku.text.trim();
+    final name = _name.text.trim();
+    final unit = _unit.text.trim();
+    if (name.isEmpty) return setState(() => _problem = 'Give the item a name.');
+    if (sku.isEmpty) return setState(() => _problem = 'Give the item a code (a short name you will recognise, for example VP-4).');
+    if (unit.isEmpty) return setState(() => _problem = 'Say what it is counted in (m², each, box).');
+    int? level;
+    if (_level.text.trim().isNotEmpty) {
+      level = quantityToMilli(_level.text);
+      if (level == null) return setState(() => _problem = 'Type the reorder level as a number, for example 50.');
+    }
+    int? reorder;
+    if (_reorder.text.trim().isNotEmpty) {
+      reorder = quantityToMilli(_reorder.text);
+      if (reorder == null || reorder < 1) return setState(() => _problem = 'Type how much to reorder as a number above zero, for example 100.');
+    }
+    setState(() {
+      _sending = true;
+      _problem = null;
+    });
+    final said = await _propose(widget.api, 'item.create', <String, Object?>{
+      'sku': sku,
+      'name': name,
+      'unit': unit,
+      if (level != null) 'reorderLevelMilli': level,
+      if (reorder != null) 'reorderQtyMilli': reorder,
+      if (_supplier != null) 'preferredSupplierId': _supplier,
+    }, 'Added from the New stock item form');
+    if (!mounted) return;
+    final held = said.startsWith('Sent');
+    setState(() {
+      _sending = false;
+      _sent = held;
+      _problem = held ? null : said;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_sent) {
+      return SafeArea(
+        child: ListView(padding: const EdgeInsets.all(12), children: [
+          const Text('Sent for approval', key: Key('item-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under To approve. The item appears in Stock once you approve it.')),
+          FilledButton(key: const Key('item-form-done'), onPressed: widget.onClose, child: const Text('Done')),
+        ]),
+      );
+    }
+    return SafeArea(
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        const Text('New stock item', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+        TextField(key: const Key('item-form-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+        TextField(key: const Key('item-form-sku'), controller: _sku, decoration: const InputDecoration(labelText: 'Code (for example VP-4)')),
+        TextField(key: const Key('item-form-unit'), controller: _unit, decoration: const InputDecoration(labelText: 'Counted in (m², each, box)')),
+        TextField(key: const Key('item-form-level'), controller: _level, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Reorder when it falls to (optional)')),
+        TextField(key: const Key('item-form-reorder'), controller: _reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Reorder this much (optional)')),
+        if (_suppliers.isNotEmpty)
+          DropdownButtonFormField<int?>(
+            key: const Key('item-form-supplier'),
+            decoration: const InputDecoration(labelText: 'Usual supplier (optional)'),
+            initialValue: _supplier,
+            items: [
+              const DropdownMenuItem<int?>(value: null, child: Text('None')),
+              for (final s in _suppliers) DropdownMenuItem<int?>(value: s.id, child: Text(s.name)),
+            ],
+            onChanged: (id) => setState(() => _supplier = id),
+          ),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        const SizedBox(height: 12),
+        Row(children: [
+          FilledButton(key: const Key('item-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send for approval')),
+          const SizedBox(width: 8),
+          TextButton(key: const Key('item-form-cancel'), onPressed: widget.onClose, child: const Text('Cancel')),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// A new place stock can be kept: a warehouse, a vehicle, a site or stock in transit.
+Future<void> showNewLocationDialog(BuildContext context, EngineApi api) async {
+  final name = TextEditingController();
+  var kind = 'warehouse';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) => AlertDialog(
+        title: const Text('New stock location'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(key: const Key('location-name'), controller: name, decoration: const InputDecoration(labelText: 'Name (for example Van 2)')),
+          DropdownButtonFormField<String>(
+            key: const Key('location-kind'),
+            decoration: const InputDecoration(labelText: 'What kind of place'),
+            initialValue: kind,
+            items: const [
+              DropdownMenuItem<String>(value: 'warehouse', child: Text('Warehouse')),
+              DropdownMenuItem<String>(value: 'vehicle', child: Text('Vehicle')),
+              DropdownMenuItem<String>(value: 'site', child: Text('Site')),
+              DropdownMenuItem<String>(value: 'in_transit', child: Text('In transit')),
+            ],
+            onChanged: (v) => setInner(() => kind = v ?? 'warehouse'),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('location-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+        ],
+      ),
+    ),
+  );
+  final typed = name.text.trim();
+  name.dispose();
+  if (ok != true || !context.mounted) return;
+  if (typed.isEmpty) return _say(context, 'Give the location a name.');
+  _say(context, await _propose(api, 'location.create', <String, Object?>{'name': typed, 'kind': kind}, 'Added from the New stock location dialog'));
+}
+
+class StockSpot {
+  final int id;
+  final String name;
+  final int quantityMilli;
+  const StockSpot(this.id, this.name, this.quantityMilli);
+}
+
+/// Stock issued out of one location: to a job (named), a sale, or used. The engine refuses more than is on hand.
+Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int itemId, required String itemName, required String unit, required List<StockSpot> spots, DateTime Function()? clock}) async {
+  final here = spots.where((s) => s.quantityMilli > 0).toList();
+  if (here.isEmpty) return _say(context, 'There is none of $itemName in stock to issue.');
+  final qty = TextEditingController();
+  final job = TextEditingController();
+  var from = here.first.id;
+  var reason = 'job';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) => AlertDialog(
+        title: Text('Issue $itemName'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<int>(
+              key: const Key('issue-from'),
+              decoration: const InputDecoration(labelText: 'Take it from'),
+              initialValue: from,
+              items: [for (final s in here) DropdownMenuItem<int>(value: s.id, child: Text('${s.name} (${quantityFromMilli(s.quantityMilli)} $unit)'))],
+              onChanged: (v) => setInner(() => from = v ?? from),
+            ),
+            TextField(key: const Key('issue-quantity'), controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How much ($unit)')),
+            DropdownButtonFormField<String>(
+              key: const Key('issue-reason'),
+              decoration: const InputDecoration(labelText: 'What for'),
+              initialValue: reason,
+              items: const [
+                DropdownMenuItem<String>(value: 'job', child: Text('A job')),
+                DropdownMenuItem<String>(value: 'sale', child: Text('A sale')),
+                DropdownMenuItem<String>(value: 'use', child: Text('Used in the business')),
+                DropdownMenuItem<String>(value: 'other', child: Text('Something else')),
+              ],
+              onChanged: (v) => setInner(() => reason = v ?? 'job'),
+            ),
+            if (reason == 'job') TextField(key: const Key('issue-job'), controller: job, decoration: const InputDecoration(labelText: 'Which job (its reference)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('issue-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+        ],
+      ),
+    ),
+  );
+  final milli = quantityToMilli(qty.text);
+  final jobRef = job.text.trim();
+  qty.dispose();
+  job.dispose();
+  if (ok != true || !context.mounted) return;
+  if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
+  if (reason == 'job' && jobRef.isEmpty) return _say(context, 'Name the job it is for.');
+  _say(context, await _propose(api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': reason, if (reason == 'job') 'jobRef': jobRef}, 'Issue $itemName'));
+}
+
+/// Stock moved from one location to another (no change in value).
+Future<void> showMoveDialog(BuildContext context, EngineApi api, {required int itemId, required String itemName, required String unit, required List<StockSpot> spots, required List<StockSpot> places, DateTime Function()? clock}) async {
+  final here = spots.where((s) => s.quantityMilli > 0).toList();
+  if (here.isEmpty) return _say(context, 'There is none of $itemName in stock to move.');
+  if (places.length < 2) return _say(context, 'There is only one stock location. Add another first.');
+  final qty = TextEditingController();
+  var from = here.first.id;
+  var to = places.firstWhere((p) => p.id != from, orElse: () => places.first).id;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) => AlertDialog(
+        title: Text('Move $itemName'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<int>(
+              key: const Key('move-from'),
+              decoration: const InputDecoration(labelText: 'From'),
+              initialValue: from,
+              items: [for (final s in here) DropdownMenuItem<int>(value: s.id, child: Text('${s.name} (${quantityFromMilli(s.quantityMilli)} $unit)'))],
+              onChanged: (v) => setInner(() => from = v ?? from),
+            ),
+            DropdownButtonFormField<int>(
+              key: const Key('move-to'),
+              decoration: const InputDecoration(labelText: 'To'),
+              initialValue: to,
+              items: [for (final p in places) DropdownMenuItem<int>(value: p.id, child: Text(p.name))],
+              onChanged: (v) => setInner(() => to = v ?? to),
+            ),
+            TextField(key: const Key('move-quantity'), controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How much ($unit)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const Key('move-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+        ],
+      ),
+    ),
+  );
+  final milli = quantityToMilli(qty.text);
+  qty.dispose();
+  if (ok != true || !context.mounted) return;
+  if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
+  if (from == to) return _say(context, 'Choose a different place to move it to.');
+  _say(context, await _propose(api, 'stock.transfer', <String, Object?>{'itemId': itemId, 'fromLocationId': from, 'toLocationId': to, 'quantityMilli': milli, 'movedOn': _today(clock)}, 'Move $itemName'));
+}
