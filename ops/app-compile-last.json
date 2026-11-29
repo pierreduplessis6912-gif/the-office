@@ -1,18 +1,20 @@
 {
- "commit": "08506df",
- "when": "2026-11-29T14:52:05.345707+00:00",
+ "commit": "f0cc2b1",
+ "when": "2026-11-29T15:11:16.002649+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/pack_units_test.dart: goods received in boxes are sent in the item's unit (failed)"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 488 tests passed."
+  "::error::490 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
