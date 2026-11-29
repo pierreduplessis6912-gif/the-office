@@ -17,10 +17,10 @@ class _Api extends FixtureEngineApi {
   Future<EngineResponse> read(String path) async => reads[path] ?? const EngineResponse(500, null);
   @override
   Future<EngineResponse> record(String kind, int id) async => records['$kind/$id'] ?? const EngineResponse(404, null);
-  final List<List<Object?>> proposed = <List<Object?>>[];
+  final List<List<Object?>> sentForApproval = <List<Object?>>[];
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
-    proposed.add(<Object?>[capability, payload]);
+    sentForApproval.add(<Object?>[capability, payload]);
     return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 9});
   }
 }
@@ -183,9 +183,9 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(api.proposed.length, 1);
-    expect(api.proposed.first.first, 'goods.receive');
-    final payload = api.proposed.first.last as Map<String, Object?>;
+    expect(api.sentForApproval.length, 1);
+    expect(api.sentForApproval.first.first, 'goods.receive');
+    final payload = api.sentForApproval.first.last as Map<String, Object?>;
     expect(payload['orderId'], 3);
     expect((payload['lines'] as List).first, <String, Object?>{'lineNo': 1, 'quantityMilli': 80000});
   });
