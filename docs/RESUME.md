@@ -1,5 +1,7 @@
 > **Status:** real. **Verified:** 2026-11-12. **Owns:** none.
 
+> **Current state in one page: [docs/WHERE_WE_ARE.md](WHERE_WE_ARE.md) (2026-11-30). Where this file disagrees about what exists, that page and git win.**
+
 # RESUME: start here after a break (the takeover card; plain language)
 
 **What The Office is:** a business run by talking to it. The engine (branch `engine-phase1`) is the new, correct core: it holds the truth, the permissions and the money, and AI only helps read what you said. The old live system on `main` still does the real work and is untouched.

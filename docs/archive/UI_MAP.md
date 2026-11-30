@@ -1,4 +1,6 @@
-> **Status:** partly built. **Verified:** 2026-10-24. **Owns:** none.
+> **Status:** archived. **Verified:** not yet. **Owns:** none.
+
+> Archived 2026-11-30: superseded by [WHERE_WE_ARE.md](../WHERE_WE_ARE.md) and [CAPABILITY_MAP.md](../CAPABILITY_MAP.md). Kept as history; do not rely on it.
 
 
 > **Dated, checked 2026-10-24 only for age:** its "Built (manifesto)" rows describe the old web manifesto (`ether-manifesto.html`), not the Flutter app, and none was re-verified. For what the Flutter app has, read `HANDOVER.md` (State) and `INDEX.md`.

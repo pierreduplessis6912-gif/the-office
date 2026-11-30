@@ -1,4 +1,6 @@
-> **Status:** unaudited. **Verified:** not yet. **Owns:** none.
+> **Status:** archived. **Verified:** not yet. **Owns:** none.
+
+> Archived 2026-11-30: superseded by [WHERE_WE_ARE.md](../WHERE_WE_ARE.md) and [CAPABILITY_MAP.md](../CAPABILITY_MAP.md). Kept as history; do not rely on it.
 
 > **Status:** plan (2026-11-10), written on Pierre's instruction: "complete what we start and build progressively to a full stack". **Verified:** from `docs/CAPABILITY_MAP.md` and the committed CI and staging records. **Owns:** the ORDER in which the boxes of "done" are closed for what is already built; the board itself stays `docs/CAPABILITY_MAP.md`.
 

@@ -1,4 +1,6 @@
-> **Status:** partly built. **Verified:** 2026-10-24. **Owns:** none.
+> **Status:** archived. **Verified:** not yet. **Owns:** none.
+
+> Archived 2026-11-30: superseded by [WHERE_WE_ARE.md](../WHERE_WE_ARE.md) and [CAPABILITY_MAP.md](../CAPABILITY_MAP.md). Kept as history; do not rely on it.
 
 
 > **Snapshot, undated, checked 2026-10-24 only for age:** it predates billing, history, analysis, spoken follow-ups and MCP, which have no rows, and no row was re-verified. Treat it as a July view of the backend.

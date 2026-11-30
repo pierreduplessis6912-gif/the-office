@@ -59,14 +59,14 @@ Legend for the columns: **E** engine, **C** CI-tested, **R** real platform, **V*
 | Business stationery (brand, logo) | Documents | ✓ | ✓ | ✓ | - | ✓ | ✓ | - | Built 2026-11-30: template, font, spacing, accent colour, wording and logo kept as recorded facts (`business.brand.set`, held for approval; `business.brand` read); logo upload at `/engine/brand/logo` tidies the picture (trim, size, sharpness verdict), keeps the original untouched. Printed on every PDF since 2026-11-30: three templates (classic, modern, minimal), logo fitted by shape (never coarser than 200 dpi; a white logo goes on a coloured panel), font, spacing, accent. Setup screen in the app (More > Stationery and logo): style, eight colours, font, spacing, logo with its sharpness verdict, contact details; Preview opens the REAL PDF with the unsaved choices laid over the brand (`preview=` on the print link, owner only, records nothing); Save proposes and approves in one step. Wording: bank details (invoices only), terms for invoices, quotations and purchase orders, and a footer message are printed; an "I print on my own letterhead" switch leaves the top and bottom of each page blank |
 | Governed reports and measures beyond receivables | Intelligence | - | - | - | - | - | - | - | Legacy reports exist on the live system only |
 | Bank reconciliation and cash flow (G5: statement import, matching, reconciliation and cash-flow reads) | Finance | ✓ | ✓ | - | - | ✓ | p | - | Built 2026-11-16 on migrations 0007 and 0008 (three additive tables). Statements come in by CSV or lines; matching is proposed by the engine and approved by the owner; reads and two sentences; read-only app room on recorded answers. One bank account plus cash. See docs/decisions/bank-reconciliation.md. |
-| Periods: closing the books year by year, the indirect cash flow | Finance | - | - | - | - | - | - | - | Built: year-end setting, close and reopen, indirect cash flow, sentences, read-only years view (docs/decisions/year-end-close.md) |
+| Periods: closing the books year by year, the indirect cash flow | Finance | ✓ | ✓ | - | ✓ | ✓ | ✓ | - | Built: year-end setting, close and reopen, indirect cash flow, sentences, read-only years view (docs/decisions/year-end-close.md) |
 | Field service capacity and scheduling | Field service | - | - | - | - | - | - | - | Not even walked |
 
 ## Reach (the future-capabilities register groups, `FUTURE_CAPABILITIES.md`)
 | Group | What it is | State |
 |---|---|---|
 | W: WhatsApp and conversational channels | The same engine through WhatsApp, voice notes, notifications | Not started |
-| A: AI ecosystem and MCP | Any assistant can use the engine through its tools | A read-only MCP exists on the LIVE system; the engine has no MCP tools |
+| A: AI ecosystem and MCP | Any assistant can use the engine through its tools | A read-only MCP exists on the LIVE system; the engine has its own MCP tools for customers, expenses, bank and the invoice list (docs/decisions/engine-mcp.md); the rest is not exposed |
 | P: Proactive intelligence | Overdue receivables, follow-ups, cash-flow signals, prepared communications | Not started |
 | I: External systems | Accounting, banking, calendar and other integrations | Not started on the engine |
 | S: Scale and fleet | Storage growth, partitioning, fleet management | Only the snapshot-size limit is measured |

@@ -63,7 +63,7 @@ A user asks a question, gets an answer, and can investigate it step by step: cus
 | Recovery and restore | the recovery sections of [engine-foundation.md](decisions/engine-foundation.md); [RUNBOOK.md](../RUNBOOK.md); [SHIP_CHECKLIST.md](../SHIP_CHECKLIST.md) |
 | Business storage strategy | [FUTURE_CAPABILITIES.md](../FUTURE_CAPABILITIES.md); [CORE_SUBSTRATE_ARCHITECTURE.md](../CORE_SUBSTRATE_ARCHITECTURE.md) |
 | Conversational layer | [CONVERSATIONAL_LAYER.md](../CONVERSATIONAL_LAYER.md); [CONVERSATIONAL_BI_ARCHITECTURE.md](../CONVERSATIONAL_BI_ARCHITECTURE.md); [LOOKUP_ROUTING_ARCHITECTURE.md](../LOOKUP_ROUTING_ARCHITECTURE.md) |
-| What is built, feature by feature | [FEATURE_STATUS_MATRIX.md](../FEATURE_STATUS_MATRIX.md); [INDEX.md](../INDEX.md) |
+| What is built, feature by feature | [FEATURE_STATUS_MATRIX.md](archive/FEATURE_STATUS_MATRIX.md); [INDEX.md](../INDEX.md) |
 
 ## What this vision deliberately does not decide
 

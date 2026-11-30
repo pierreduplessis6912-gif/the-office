@@ -1,6 +1,8 @@
-> **Status:** real. **Verified:** not yet. **Owns:** none.
+> **Status:** archived. **Verified:** not yet. **Owns:** none.
 
-> Reference copy of the long handoff as it stood on 2026-11-07. The entry point is [HANDOFF.md](../HANDOFF.md); where they differ, that file and the live repository win.
+> Archived 2026-11-30: superseded by [WHERE_WE_ARE.md](../WHERE_WE_ARE.md) and [CAPABILITY_MAP.md](../CAPABILITY_MAP.md). Kept as history; do not rely on it.
+
+> Reference copy of the long handoff as it stood on 2026-11-07. The entry point is [HANDOFF.md](../../HANDOFF.md); where they differ, that file and the live repository win.
 
 # HANDOFF: continuing The Office work with any model
 
@@ -11,7 +13,7 @@ Written 2026-11-03 so work can continue when one assistant's usage runs out. It 
 
 The next work is a **visible product slice, the Mokoena receivables scenario**: a persistent orb, a natural question, a permission-aware answer, drill-down to source records, back to conversation, then propose and approve a payment. It is checked against a **16-domain blueprint** so nothing ends up sales-specific.
 
-**Nothing in it is authorised to build yet.** Pierre must choose: authorise the slice, or settle the build boundary first. Direction accepted 2026-11-02: rebuild the engine core on the retained platform substrate ([docs/decisions/engine-foundation.md](decisions/engine-foundation.md)). The 71-rule audit is kept as **evidence only, not a checklist**, and the register sequence is stopped.
+**Nothing in it is authorised to build yet.** Pierre must choose: authorise the slice, or settle the build boundary first. Direction accepted 2026-11-02: rebuild the engine core on the retained platform substrate ([docs/decisions/engine-foundation.md](../decisions/engine-foundation.md)). The 71-rule audit is kept as **evidence only, not a checklist**, and the register sequence is stopped.
 
 **Not in this repository. Ask Pierre for them, never invent them:** the 71-rule audit, the 16-domain blueprint, and the first-slice definition. Once supplied, record them in `docs/` before relying on them.
 
@@ -20,7 +22,7 @@ The next work is a **visible product slice, the Mokoena receivables scenario**: 
 - Evidence labels used everywhere: **[C]** code read, **[T]** automated test, **[X]** committed record of a real staging run, **[D]** public Cloudflare docs, **[I]** inference, **[U]** unknown. Never present [I] or [U] as fact. CI is authoritative; a local pass is not.
 
 ## Orient yourself: read in this order
-1. **This file.** 2. [docs/PRODUCT_VISION.md](PRODUCT_VISION.md) and [docs/ROADMAP.md](ROADMAP.md). 3. [VISION.md](../VISION.md) (the projection layer: orb, envelope) and [HANDOVER.md](../HANDOVER.md) (the Mokoena scenario; older context). 4. The architecture that governs your task: [docs/decisions/engine-foundation.md](decisions/engine-foundation.md), [docs/decisions/investigation-foundation.md](decisions/investigation-foundation.md) (proposed), [DECISIONS.md](../DECISIONS.md), [FUTURE_CAPABILITIES.md](../FUTURE_CAPABILITIES.md), [SHIP_CHECKLIST.md](../SHIP_CHECKLIST.md), [OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md). 5. **Establish the live repository state** (Working rules); never trust a commit id written in a document. 6. Restate the approval boundaries to Pierre before acting.
+1. **This file.** 2. [docs/PRODUCT_VISION.md](../PRODUCT_VISION.md) and [docs/ROADMAP.md](../ROADMAP.md). 3. [VISION.md](../../VISION.md) (the projection layer: orb, envelope) and [HANDOVER.md](../../HANDOVER.md) (the Mokoena scenario; older context). 4. The architecture that governs your task: [docs/decisions/engine-foundation.md](../decisions/engine-foundation.md), [docs/decisions/investigation-foundation.md](../decisions/investigation-foundation.md) (proposed), [DECISIONS.md](../../DECISIONS.md), [FUTURE_CAPABILITIES.md](../../FUTURE_CAPABILITIES.md), [SHIP_CHECKLIST.md](../../SHIP_CHECKLIST.md), [OPEN_QUESTIONS.md](../../OPEN_QUESTIONS.md). 5. **Establish the live repository state** (Working rules); never trust a commit id written in a document. 6. Restate the approval boundaries to Pierre before acting.
 
 ## Environments: what each kind of assistant can and cannot do
 | Environment | Can | Cannot | Use it for |
@@ -87,9 +89,9 @@ Give Pierre, in at most 10 lines: (a) what the first slice would contain, split 
 5. do not assert the first-claim binding on a runtime with no name as an acceptable security contract (it is a known limitation, not a guarantee).
 **Report:** code evidence, test evidence, mutation evidence, gaps, unknowns, and an acceptance recommendation. Do not change code to make a test pass; Pierre decides.
 
-**Review bundle (no browsing needed):** [docs/review/da55997-review-bundle.md](review/da55997-review-bundle.md) contains the commit's actual diff, the production code under test, pinned raw URLs and the mutation commands. A reviewer without a shell can read everything but the mutation evidence, and must say the review is partial.
+**Review bundle (no browsing needed):** [docs/review/da55997-review-bundle.md](../review/da55997-review-bundle.md) contains the commit's actual diff, the production code under test, pinned raw URLs and the mutation commands. A reviewer without a shell can read everything but the mutation evidence, and must say the review is partial.
 
-**Not accepted policy:** the behaviours the commit lists as *Recorded, NOT endorsed* (the numbered list in the "Object ownership" section of [docs/decisions/engine-foundation.md](decisions/engine-foundation.md)) are open security-contract questions for Pierre. A passing suite does not accept them. The commit's own counts (40 checks, 15 identity-state checks, 6 mutations all caught) are claims to verify, not facts.
+**Not accepted policy:** the behaviours the commit lists as *Recorded, NOT endorsed* (the numbered list in the "Object ownership" section of [docs/decisions/engine-foundation.md](../decisions/engine-foundation.md)) are open security-contract questions for Pierre. A passing suite does not accept them. The commit's own counts (40 checks, 15 identity-state checks, 6 mutations all caught) are claims to verify, not facts.
 
 If Pierre un-parks this, report in this format and wait; the product slice does not wait on it.
 
