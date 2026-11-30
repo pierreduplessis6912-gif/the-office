@@ -279,6 +279,12 @@ class _RecordPageState extends State<RecordPage> {
     await _send('stock.receive_delivery', <String, Object?>{'receiptId': r.ref.id, 'locationId': chosen, 'receivedOn': _today()}, 'Put ${r.title} into stock');
   }
 
+  /// A document meant for the person it is for (an invoice, a quotation, a credit or debit note, a purchase order). The engine decides again when the link is asked for.
+  bool _sendable(SliceRecord r) {
+    final kind = r.fields.where((f) => f.key == 'kind').map((f) => f.display.toLowerCase().replaceAll(' ', '_')).firstOrNull;
+    return const {'invoice', 'quotation', 'credit_note', 'debit_note', 'purchase_order'}.contains(kind);
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = _record;
@@ -327,6 +333,6 @@ class _RecordPageState extends State<RecordPage> {
         ],
       ]);
     }
-    return Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body));
+    return Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}'), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body));
   }
 }

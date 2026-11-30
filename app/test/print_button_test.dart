@@ -60,4 +60,57 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('The page could not be opened on this device.'), findsOneWidget);
   });
+
+  group('sending a document to the customer', () {
+    const link = <String, Object?>{'status': 'ok', 'result': <String, Object?>{'url': 'https://x.example/engine/share/abc/pdf?sig=s', 'expiresInSeconds': 5184000, 'title': 'Invoice #7', 'businessName': 'Zululand Flooring'}};
+
+    test('the engine\'s answer is read, with its own words when it will not share', () {
+      final ok = parseShare(200, link);
+      expect(ok.link!.days, 60);
+      expect(ok.link!.message, 'Hi, here is your Invoice #7 from Zululand Flooring: https://x.example/engine/share/abc/pdf?sig=s');
+      final no = parseShare(403, <String, Object?>{'error': 'not_permitted', 'message': 'That kind of document is the business\'s own paperwork and is not sent to customers.'});
+      expect(no.link, isNull);
+      expect(no.problem, startsWith('That kind of document'));
+      expect(parseShare(200, null).problem, isNotNull);
+    });
+
+    testWidgets('the sheet says what the link allows, and WhatsApp opens with the message ready', (tester) async {
+      final api = _Api(fixtures, const EngineResponse(200, link));
+      Uri? opened;
+      await tester.pumpWidget(_host(ShareButton(key: const Key('s'), api: api, record: 'document/7', opener: (u) async {
+        opened = u;
+        return true;
+      })));
+      await tester.tap(find.byKey(const Key('s')));
+      await tester.pumpAndSettle();
+      expect(api.asked.single, '/engine/export/share?record=document%2F7');
+      expect(find.text('Send Invoice #7'), findsOneWidget);
+      expect(find.textContaining('60 days'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('share-whatsapp')));
+      await tester.pumpAndSettle();
+      expect(opened!.host, 'wa.me');
+      expect(opened!.queryParameters['text'], 'Hi, here is your Invoice #7 from Zululand Flooring: https://x.example/engine/share/abc/pdf?sig=s');
+    });
+
+    testWidgets('copying puts the message on the clipboard', (tester) async {
+      final api = _Api(fixtures, const EngineResponse(200, link));
+      String? copied;
+      await tester.pumpWidget(_host(ShareButton(key: const Key('s'), api: api, record: 'document/7', copier: (t) async => copied = t)));
+      await tester.tap(find.byKey(const Key('s')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('share-copy')));
+      await tester.pumpAndSettle();
+      expect(copied, contains('/engine/share/abc/pdf?sig=s'));
+      expect(find.text('Link copied. Paste it into a message.'), findsOneWidget);
+    });
+
+    testWidgets('when the engine will not share, its reason is shown and no sheet opens', (tester) async {
+      final api = _Api(fixtures, const EngineResponse(403, <String, Object?>{'error': 'not_permitted', 'message': 'That kind of document is the business\'s own paperwork and is not sent to customers.'}));
+      await tester.pumpWidget(_host(ShareButton(key: const Key('s'), api: api, record: 'document/9')));
+      await tester.tap(find.byKey(const Key('s')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('share-whatsapp')), findsNothing);
+      expect(find.textContaining('not sent to customers'), findsOneWidget);
+    });
+  });
 }

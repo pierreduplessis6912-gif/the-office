@@ -101,6 +101,33 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   check((await door.printAsked(w.env, { email: 'x@example.com', caps: ['can_make_quotes', 'can_know_jobs'] }, good)).status === 'refused', 'a member who cannot set the stationery cannot preview it');
   const pvOpened = await door.openPrintLink(w.env, door.printLinkPath(good, owner));
   check(pvOpened.status === 'ok' && pvOpened.model.brand.template === 'minimal', 'a signed link carries the preview (it is part of what is signed)');
+
+  // ---- the customer's link: one document, no member, only kinds meant for outsiders
+  const sup = (await facts.recordParty(w.env, { kind: 'organisation', name: 'Timber Supplies', roles: ['supplier'] }, CTX)).id;
+  const bill = await facts.recordDocument(w.env, { kind: 'supplier_invoice', direction: 'buy', partyId: sup, currency: 'ZAR', issuedOn: '2026-11-21', supplierInvoiceNumber: 'TS-9', lines: [{ description: 'Pine', quantityMilli: 1000, unit: 'ea', unitPriceMinor: 10000, taxBp: 1500 }] }, CTX);
+  const quote = await facts.recordDocument(w.env, { kind: 'quotation', direction: 'sell', partyId: cust, currency: 'ZAR', issuedOn: '2026-11-22', validUntil: '2026-12-22', lines }, CTX);
+  const shared = await door.shareAsked(w.env, owner, 'document/' + inv.id);
+  check(shared.status === 'ok' && shared.id === inv.id && /Invoice/.test(shared.title) && shared.businessName === 'Zululand Flooring (Pty) Ltd' && shared.fileName.endsWith('.pdf'), 'the owner can make a link for an invoice');
+  const sharePath = door.shareLinkPath(inv.id);
+  check(/^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(sharePath) && Buffer.from(sharePath.split('/')[3], 'base64url').toString() === JSON.stringify({ d: inv.id }), 'the link names the one document and nothing else: no member, no permission, no choices');
+  const theirs = await door.openShareLink(w.env, sharePath);
+  check(theirs.status === 'ok' && theirs.model.kind === 'invoice' && theirs.model.totals.some((t) => t.label === 'Total' && t.value === print.rand(f('grossMinor'))), 'the customer sees the invoice with no sign-in');
+  check(theirs.model.brand.template === 'modern' && theirs.model.brand.bankDetails === 'FNB 62012345678', 'it is dressed in the business\'s stationery, with its bank details');
+  check((await door.openShareLink(w.env, door.shareLinkPath(quote.id))).status === 'ok', 'a quotation can be shared too');
+  check((await door.shareAsked(w.env, owner, 'document/' + bill.id)).status === 'refused' && (await door.openShareLink(w.env, door.shareLinkPath(bill.id))).status === 'refused', 'a supplier\'s bill is the business\'s own paperwork: it cannot be shared, and a link made for it opens nothing');
+  check((await door.openShareLink(w.env, door.shareLinkPath(99999))).status === 'refused' && (await door.shareAsked(w.env, owner, 'document/99999')).status === 'refused', 'a document that does not exist cannot be shared or opened');
+  check((await door.shareAsked(w.env, blind, 'document/' + inv.id)).status === 'refused', 'a member who may not see the invoice cannot make a link for it');
+  check((await door.shareAsked(w.env, owner, 'party/' + cust)).status === 'refused' && (await door.shareAsked(w.env, owner, null)).status === 'refused', 'only a document can be shared');
+  const opens = async (p) => (await door.openShareLink(w.env, p)).status;
+  check(await opens('/engine/share/not-json/pdf') === 'refused' && await opens('/engine/share/' + Buffer.from('{"d":"7"}').toString('base64url') + '/pdf') === 'refused' && await opens('/engine/share/' + Buffer.from('{"d":-1}').toString('base64url') + '/pdf') === 'refused' && await opens('/engine/print/x/pdf') === 'refused', 'a damaged link opens nothing');
+  const page = await outer.handleSharedPage(w.env, new URL('https://x.example' + sharePath));
+  check(page.status === 200 && page.headers.get('Content-Type') === 'application/pdf' && page.headers.get('X-Robots-Tag').includes('noindex') && page.headers.get('Cache-Control').includes('no-store'), 'the customer\'s page is a PDF that search engines are told to leave alone');
+  const gone = await outer.handleSharedPage(w.env, new URL('https://x.example' + door.shareLinkPath(99999)));
+  check(gone.status === 404, 'a link to nothing is a plain not found');
+  w.env.SESSION_SECRET = 'test-secret-for-links';
+  const mint = await outer.handlePrintDoor(w.env, new URL('https://x.example/engine/export/share?record=document/' + inv.id), owner);
+  const minted = await mint.json();
+  check(mint.status === 200 && minted.result.url.startsWith('https://x.example' + sharePath + '?sig=') && minted.result.expiresInSeconds === 60 * 24 * 3600 && /Invoice/.test(minted.result.title), 'the door answers with a link good for sixty days');
   void job;
 });
 

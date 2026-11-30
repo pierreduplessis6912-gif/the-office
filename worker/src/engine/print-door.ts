@@ -46,3 +46,36 @@ export async function openPrintLink(env: Env, path: string): Promise<PrintOutcom
   if (!made || !made.ask || !Array.isArray(made.caps)) return { status: "refused", code: "invalid_payload", message: "That link is not valid." };
   return printAsked(env, { email: made.email ?? null, caps: made.caps }, made.ask);
 }
+
+// ---- THE CUSTOMER'S LINK. A document the business sends to the person it is for (an invoice to the customer, a quotation, a purchase order to the supplier). Unlike the member's ten-minute link it opens for a long time (CUSTOMER_LINK_TTL_MS, one value for every customer link), so it is made much narrower:
+//  - it names ONE document and nothing else; it carries no member, no permission and no choices, and cannot print a report or a preview;
+//  - it is read as a fixed, minimal viewer (SHARE_VIEWER), never as the member who made it, so the link says nothing about staff;
+//  - only kinds meant for outsiders can be shared (an invoice from a supplier, an expense or a goods receipt is the business's own paperwork and never opens this way);
+//  - the member who makes it must be able to see that document themselves.
+// It is signed by the Worker for this exact path and expires on its own; the emergency lever that kills every customer link at once is the session secret (auth.ts).
+export const SHAREABLE_KINDS: readonly string[] = ["invoice", "quotation", "credit_note", "debit_note", "purchase_order"];
+const SHARE_VIEWER: Member = { email: null, caps: ["can_know_debtors", "can_make_quotes", "can_know_materials"] };
+
+export const shareLinkPath = (documentId: number): string => `/engine/share/${b64(JSON.stringify({ d: documentId }))}/pdf`;
+
+/** What a member may share: the page must be one they can see, and of a kind meant for outsiders. */
+export async function shareAsked(env: Env, member: Member, record: string | null): Promise<{ status: "ok"; id: number; title: string; businessName: string; fileName: string } | Exclude<PrintOutcome, { status: "ok" }>> {
+  const m = record === null ? null : record.match(/^document\/(\d+)$/);
+  if (!m) return { status: "refused", code: "invalid_payload", message: "Only an invoice, quotation or similar document can be shared: record=document/<number>." };
+  const made = await printRecord(env, member, "document", Number(m[1]));
+  if (made.status !== "ok") return made;
+  if (!made.model.kind || !SHAREABLE_KINDS.includes(made.model.kind)) return { status: "refused", code: "not_permitted", message: "That kind of document is the business's own paperwork and is not sent to customers." };
+  return { status: "ok", id: Number(m[1]), title: made.model.subtitle ? `${made.model.title} ${made.model.subtitle}` : made.model.title, businessName: made.model.business.name, fileName: `${made.model.fileName}.pdf` };
+}
+
+export async function openShareLink(env: Env, path: string): Promise<PrintOutcome> {
+  const m = path.match(/^\/engine\/share\/([A-Za-z0-9_-]+)\/pdf$/);
+  if (!m) return { status: "refused", code: "not_found", message: "There is no such page." };
+  let id: unknown;
+  try { id = (JSON.parse(unb64(m[1])) as { d?: unknown }).d; } catch { return { status: "refused", code: "invalid_payload", message: "That link is not valid." }; }
+  if (typeof id !== "number" || !Number.isInteger(id) || id < 1) return { status: "refused", code: "invalid_payload", message: "That link is not valid." };
+  const made = await printRecord(env, SHARE_VIEWER, "document", id);
+  if (made.status !== "ok") return { status: "refused", code: "not_found", message: "There is no such page." };   // however it failed, a stranger learns nothing more
+  if (!made.model.kind || !SHAREABLE_KINDS.includes(made.model.kind)) return { status: "refused", code: "not_found", message: "There is no such page." };
+  return made;
+}

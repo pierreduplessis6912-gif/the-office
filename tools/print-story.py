@@ -43,4 +43,24 @@ tampered = link.replace("/pdf?", "x/pdf?", 1)
 st2, _, _ = get(tampered, {"User-Agent": H["User-Agent"]})
 print(("ok   " if st2 in (400, 401, 403, 404) else "FAIL ") + f"an altered link opens nothing ({st2})")
 good &= st2 in (400, 401, 403, 404)
+# the customer's link: one invoice, no sign-in, sixty days, nothing about who made it; a changed link and a supplier's paperwork open nothing
+if docs and isinstance(docs[0].get("id"), int):
+    did = docs[0]["id"]
+    st, ct, body = get(f"{BASE}/engine/export/share?record=" + urllib.parse.quote(f"document/{did}", safe=""), H)
+    share = json.loads(body).get("result", {}) if st == 200 else {}
+    ok = st == 200 and share.get("expiresInSeconds") == 60 * 24 * 3600 and "/engine/share/" in share.get("url", "")
+    print(("ok   " if ok else "FAIL ") + f"a customer link is made ({st}) {share.get('title')}")
+    good &= ok
+    if ok:
+        st, ct, pdf = get(share["url"], {"User-Agent": H["User-Agent"]})
+        ok = st == 200 and "application/pdf" in ct and pdf[:5] == b"%PDF-"
+        print(("ok   " if ok else "FAIL ") + f"the customer opens it with no sign-in: {st} {len(pdf)} bytes")
+        good &= ok
+        if ok: open(os.path.join(OUT, "customer-" + share["fileName"]), "wb").write(pdf)
+        st, _, _ = get(share["url"].replace("/pdf?", "x/pdf?", 1), {"User-Agent": H["User-Agent"]})
+        print(("ok   " if st in (400, 401, 403, 404) else "FAIL ") + f"a changed customer link opens nothing ({st})")
+        good &= st in (400, 401, 403, 404)
+        st, _, body = get(f"{BASE}/engine/export/share?record=party%2F1", H)
+        print(("ok   " if st in (403, 404, 422) else "FAIL ") + f"only a document can be shared ({st})")
+        good &= st in (403, 404, 422)
 sys.exit(0 if good else 1)

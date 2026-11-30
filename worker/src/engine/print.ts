@@ -25,6 +25,7 @@ export interface PrintBrand {
 export interface PrintModel {
   title: string;
   subtitle: string | null;
+  kind?: string;                    // for a document: what it is (invoice, quotation, ...), so a door can decide whether it may be shown outside the business
   business: { name: string; lines: string[] };
   brand: PrintBrand;
   to: { heading: string; lines: string[] } | null;
@@ -94,7 +95,7 @@ async function documentModel(env: Env, view: RecordLike, id: number, preview?: B
   if (kind === "invoice" || kind === "supplier_invoice") { push("allocatedMinor", "Paid"); push("outstandingMinor", "Balance due", true); }
   const notes = [text(f.get("note"))].filter(Boolean);
   const number = text(f.get("number"));
-  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
+  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
 }
 
 interface RecordLike { title: string; fields: Array<{ key: string; label: string; value: string | number | boolean | null }>; collections: Record<string, unknown[]> }
