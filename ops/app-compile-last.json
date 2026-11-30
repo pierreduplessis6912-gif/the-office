@@ -1,18 +1,23 @@
 {
- "commit": "c19b20a",
- "when": "2026-11-30T08:45:44.396650+00:00",
+ "commit": "f859ffb",
+ "when": "2026-11-30T09:37:35.845725+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/shared_links_page_test.dart: no links yet, and a refusal in the engine's words (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"There is no such record.\": []>",
+  "Which: means none were found but one was expected"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 520 tests passed."
+  "::error::525 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
