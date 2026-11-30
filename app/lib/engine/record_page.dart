@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
+import 'memory_room.dart';
 import 'print_button.dart';
 import 'line_editor.dart' show StockPick, loadStockPicks;
 import 'pack_units.dart';
@@ -333,6 +334,6 @@ class _RecordPageState extends State<RecordPage> {
         ],
       ]);
     }
-    return Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body));
+    return Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body));
   }
 }

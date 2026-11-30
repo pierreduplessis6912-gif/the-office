@@ -124,6 +124,10 @@ abstract class EngineApi {
 
   /// Stops one customer link ([shareId]) or every working link of the document: POST /engine/shares/revoke. Stopping protects the business, so it is immediate, never held for approval.
   Future<EngineResponse> revokeShares({required int documentId, String? shareId});
+  /// Remember something (POST /engine/memory): direct and attributed, never held. About a customer, supplier or document when [aboutKind] ('party' or 'document') and [aboutId] are given.
+  Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId});
+  /// Withdraw a memory (POST /engine/memory/void): it stops being found; the history keeps it.
+  Future<EngineResponse> withdrawMemory({required int memoryId, String? reason});
 
   /// Approves a held action: POST /actions/<id>/confirm.
   Future<EngineResponse> confirm(int actionId);
@@ -329,6 +333,12 @@ class FixtureEngineApi implements EngineApi {
 
   @override
   Future<EngineResponse> revokeShares({required int documentId, String? shareId}) async => _missing;
+
+  @override
+  Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId}) async => _missing;
+
+  @override
+  Future<EngineResponse> withdrawMemory({required int memoryId, String? reason}) async => _missing;
 
   @override
   Future<List<int>?> brandLogo() async => null;

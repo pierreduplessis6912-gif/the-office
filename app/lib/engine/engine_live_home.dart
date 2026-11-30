@@ -11,6 +11,7 @@ import 'expenses_room.dart';
 import 'stock_room.dart';
 import 'bills_room.dart';
 import 'books_room.dart';
+import 'memory_room.dart';
 import 'stationery_room.dart';
 import 'insights_room.dart';
 import 'bank_room.dart';
@@ -131,6 +132,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'attention' => AttentionRoom(key: const ValueKey<String>('attention-live'), api: _api),
         'jobs' => JobsRoom(key: const ValueKey<String>('jobs-live'), api: _api),
         'quotes' => QuotesRoom(key: const ValueKey<String>('quotes-live'), api: _api),
+        'memory' => MemoryRoom(key: const ValueKey<String>('memory-live'), api: _api),
         'stationery' => StationeryRoom(key: const ValueKey<String>('stationery-live'), api: _api),
         'parties' => PartiesRoom(key: const ValueKey<String>('parties-live'), api: _api),
         _ => BillsRoom(key: const ValueKey<String>('bills-live'), api: _api),
@@ -145,6 +147,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
     Widget tile(String key, IconData icon, String title) => ListTile(key: Key('more-$key'), leading: Icon(icon), title: Text(title), onTap: () => setState(() => _room = key));
     return SafeArea(
       child: ListView(padding: const EdgeInsets.all(12), children: [
+        tile('memory', Icons.psychology_alt_outlined, 'Memory'),
         tile('attention', Icons.notifications_none, _attention > 0 ? 'Needs attention ($_attention)' : 'Needs attention'),
         tile('expenses', Icons.receipt_long_outlined, 'Expenses'),
         tile('stock', Icons.inventory_2_outlined, 'Stock'),
