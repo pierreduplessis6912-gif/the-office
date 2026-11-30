@@ -1068,8 +1068,9 @@ jobs:
           BASE="https://${SLUG}.websitehub.co.za"
           B=staging-preview
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
-          curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d '{"google_email":"staging-preview-owner@example.com","role":"owner"}' "$BASE/debug/create-membership" -o /dev/null -w 'membership %{http_code}\n'
-          MODE0=$(curl -s --max-time 120 "${A[@]}" "$BASE/admin/engine/status" | python3 -c "import json,sys; print(json.load(sys.stdin).get('mode'))")
+          curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d '{"google_email":"staging-preview-owner@example.com","role":"owner"}' "$BASE/debug/create-membership" -o /tmp/membership.out -w 'membership %{http_code}\n'; head -c 600 /tmp/membership.out; echo
+          curl -s --max-time 120 "${A[@]}" "$BASE/admin/engine/status" -o /tmp/status.out; head -c 600 /tmp/status.out; echo
+          MODE0=$(python3 -c "import json; print(json.load(open('/tmp/status.out')).get('mode'))" 2>/dev/null)
           echo "mode before: $MODE0"
           if [ "$MODE0" != "engine" ]; then
             curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d "{\"confirm\":\"$B\"}" "$BASE/admin/engine/provision-sample" -o /dev/null -w 'provision %{http_code}\n'
