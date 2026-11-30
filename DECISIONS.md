@@ -662,3 +662,10 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [P1 as built (2026-11-16): the year-end setting and the years read](docs/decisions/year-end-close.md) (new)
 - [P2 as built (2026-11-16): close and reopen](docs/decisions/year-end-close.md) (new)
 - [P3 as built (2026-11-16): indirect cash flow, sentences, years view](docs/decisions/year-end-close.md) (new)
+
+### [memory](docs/decisions/memory.md): DECISIONS: memory, what the business remembers (4 sections, listed 2026-11-30)
+
+- [Memory: what the business remembers](docs/decisions/memory.md) (new)
+- [What was decided (architect's call, 2026-11-30)](docs/decisions/memory.md) (new)
+- [Increments](docs/decisions/memory.md) (new)
+- [Known limits of M1](docs/decisions/memory.md) (new)

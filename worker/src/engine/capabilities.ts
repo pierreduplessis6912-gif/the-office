@@ -2,6 +2,7 @@
 // validates its input strictly (a field nobody declared is refused, text is never coerced), and says what "valid now" means for it. A write is held for approval and carries the version of the facts it was proposed
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
+import { memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
 import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
 import type { Env } from "../types";
 import type { CapabilityContract } from "../capability-contract";
@@ -1602,13 +1603,51 @@ export const documentShares: ReadCapability<{ documentId: number }> = {
   },
 };
 
+// WHAT THE BUSINESS REMEMBERS (memory.ts). Asking by words finds what was said; asking about a customer, supplier or document lists what is remembered about it. Each memory is shown only to someone who may see the record it is about.
+const subjectOf = (params: Record<string, unknown>): { kind: SubjectKind; id: number } | null | "bad" => {
+  if (params.aboutKind === undefined && params.aboutId === undefined) return null;
+  if (!SUBJECT_KINDS.includes(params.aboutKind as SubjectKind) || !whole(params.aboutId)) return "bad";
+  return { kind: params.aboutKind as SubjectKind, id: params.aboutId as number };
+};
+export const memoryRecall: ReadCapability<{ question: string; subject: { kind: SubjectKind; id: number } | null }> = {
+  id: "memory.recall", label: "What the business remembers", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["question", "aboutKind", "aboutId"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (typeof params.question !== "string" || !params.question.trim() || params.question.length > 300) return { ok: false, reason: "question must be a few words (up to 300 characters)" };
+    const subject = subjectOf(params);
+    if (subject === "bad") return { ok: false, reason: "aboutKind must be party or document and aboutId a record number" };
+    return { ok: true, value: { question: params.question, subject } };
+  },
+  async run(env, viewer, value) {
+    const r = await recall(env, viewer, viewer.email ?? null, value.question, value.subject);
+    return { question: value.question, words: r.words, memories: r.matches, truncated: r.truncated, derivedBy: "memory.recall" };
+  },
+};
+export const memoryAbout: ReadCapability<{ subject: { kind: SubjectKind; id: number } }> = {
+  id: "memory.about", label: "What is remembered about a record", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["aboutKind", "aboutId"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const subject = subjectOf(params);
+    if (subject === null || subject === "bad") return { ok: false, reason: "aboutKind must be party or document and aboutId a record number" };
+    return { ok: true, value: { subject } };
+  },
+  async run(env, viewer, value) {
+    if (!(await recordView(env, viewer, { kind: value.subject.kind, id: value.subject.id }))) throw new EngineError("not_found", "There is no such record.");
+    return { about: value.subject, memories: await memoriesAbout(env, viewer, viewer.email ?? null, value.subject), derivedBy: "memory.memoriesAbout" };
+  },
+};
+
 export const measuresList: ReadCapability<Record<string, never>> = {
   id: "measures.list", label: "How the business figures are worked out", permissions: [],
   validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
   async run() { return { measures: MEASURES.map((m) => ({ ...m })) }; },
 };
 
-export const READS: readonly ReadCapability<any>[] = [documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

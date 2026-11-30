@@ -27,7 +27,7 @@ export async function invokeRead(env: Env, member: Member, capability: unknown, 
   if (!checked.ok) return refused("invalid_payload", `${checked.reason}.`);
   const available = new Set(CAPABILITY_IDS.filter((id) => isAvailable(scoped, id)));
   try {
-    return { status: "ok", result: await cap.run(env, { perms, available }, checked.value) };
+    return { status: "ok", result: await cap.run(env, { perms, available, email: member.email }, checked.value) };
   } catch (e) {
     if (e instanceof Ambiguous) return { status: "ambiguous", candidates: e.candidates };
     if (e instanceof EngineError) return refused(e.code, e.message);

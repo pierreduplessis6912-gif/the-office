@@ -5,6 +5,7 @@ import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import { interpretSentence } from "./interpret";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
+import { addMemory, voidMemory } from "./facts";
 import { EngineError } from "./errors";
 import { permissionsFor } from "./permissions";
 
@@ -55,6 +56,26 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   if (request.method === "GET" && path === "/engine/invoices") {
     const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
     return answer(await invokeRead(env, member, "invoices.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
+  }
+  // What the business remembers (memory.ts). Reading is a read capability; remembering and withdrawing are the member's own acts, direct and attributed, never held.
+  if (request.method === "GET" && path === "/engine/memory") {
+    const about = url.searchParams.get("about"); const q = url.searchParams.get("q");
+    const [ak, ai] = (about ?? "").split(":");
+    if (q) return answer(await invokeRead(env, member, "memory.recall", { question: q, ...(about ? { aboutKind: ak, aboutId: Number(ai) } : {}) }));
+    return answer(await invokeRead(env, member, "memory.about", { aboutKind: ak, aboutId: Number(ai) }));
+  }
+  if (request.method === "POST" && (path === "/engine/memory" || path === "/engine/memory/void")) {
+    const ctx = { actorEmail: member.email, contract: "memory.http", contractVersion: 1 };
+    let body: Record<string, unknown> = {};
+    try { const b = await request.json(); if (b && typeof b === "object" && !Array.isArray(b)) body = b as Record<string, unknown>; } catch { /* an empty body is refused below */ }
+    try {
+      if (path === "/engine/memory/void") return Response.json({ status: "ok", result: await voidMemory(env, { memoryId: Number(body.memoryId), reason: typeof body.reason === "string" ? body.reason : null }, ctx) });
+      const subject = body.aboutKind !== undefined ? { kind: body.aboutKind as "party" | "document", id: Number(body.aboutId) } : null;
+      return Response.json({ status: "ok", result: await addMemory(env, { text: String(body.text ?? ""), kind: body.kind as undefined, subject, channel: typeof body.channel === "string" ? body.channel : null, replaces: body.replaces === undefined ? null : Number(body.replaces) }, ctx) });
+    } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
   }
   if (request.method === "GET" && path === "/engine/shares") { const d = Number(url.searchParams.get("document")); return answer(await invokeRead(env, member, "document.shares", { documentId: d })); }
   if (request.method === "GET" && path === "/engine/brand") return answer(await invokeRead(env, member, "business.brand", {}));

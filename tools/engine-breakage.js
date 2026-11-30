@@ -12,6 +12,14 @@ const ISTOCK = 'engine-interpret-stock.test.js', VAL = 'capability-stock-valuati
 const MUTATIONS = [
   // app connection: the app learns the business's mode from /auth/me
   { name: 'auth/me: always report legacy mode', suite: 'engine-mode-read.test.js', file: 'worker/src/index.ts', find: 'mode: (await isEngineMode(env)) ? "engine" : "legacy" });', replace: 'mode: "legacy" });' },
+  // memory (memory.ts)
+  { name: 'memory: ignore who may see the record a note is about', suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: '  return (await recordView(env, viewer, { kind: m.subject.kind, id: m.subject.id })) !== null;', replace: '  return true;' },
+  { name: 'memory: show pay and bank details to everyone', suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: '  if (m.sensitive && !manages) return false;', replace: '  void manages;' },
+  { name: "memory: a note about nothing is anyone's", suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: '  if (!m.subject) return manages || (!!viewerEmail && m.author === viewerEmail);', replace: '  if (!m.subject) return true;' },
+  { name: 'memory: a question needs only ONE of its words', suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: 'ids = ids === null ? found : new Set([...ids].filter((i) => found.has(i)));', replace: 'ids = ids === null ? found : new Set([...ids, ...found]);' },
+  { name: 'memory: a withdrawn memory is still found', suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: '      if (m.status !== "active") continue;\n', replace: '      void 0;\n' },
+  { name: 'memory: synonyms are not used', suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: 'export function widen(term: string): string[] { return GROUP_OF.get(term) ?? [term]; }', replace: 'export function widen(term: string): string[] { return [term]; }' },
+  { name: 'memory: other forms of a word are not matched', suite: 'engine-memory.test.js', file: 'worker/src/engine/memory.ts', find: '  if (w.length > 3 && w.endsWith("s") && !w.endsWith("ss") && !w.endsWith("us")) w = w.slice(0, -1);', replace: '  void 0;' },
   // voice capture (engine-capture.ts)
   { name: 'capture: never store the file', suite: 'engine-capture-voice.test.js', file: 'worker/src/engine-capture.ts', find: '  await env.OFFICE_VAULT.put(key, bytes);', replace: '  void bytes;' },
   { name: 'capture: treat a note that could not be heard as understood', suite: 'engine-capture-voice.test.js', file: 'worker/src/engine-capture.ts', find: '  if (!text) {', replace: '  if (false) {' },

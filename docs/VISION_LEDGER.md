@@ -14,7 +14,7 @@ Not every line was re-read in code. Where a status rests on a document and not a
 | 1 | Deterministic before AI | ENGINE | Money, permissions, and execution are code; the model only reads the sentence |
 | 2 | AI is a translator, not business logic | ENGINE | Interpreter proposes; the engine decides |
 | 3 | Nothing is lost | ENGINE | Events are permanent; voids and corrections, never deletes |
-| 4 | Search before browse | **LEGACY** | The engine has `.find` reads per type, but no search across everything |
+| 4 | Search before browse | PARTIAL | Memory recall (2026-11-30) searches what was said; the other `.find` reads are per type |
 | 5 | Multi-membership (found by every real relation) | PARTIAL | Records link to parties and documents; no general "everything about X" view |
 | 6 | Threading needs a hard key | ENGINE | Documents carry real ids (order, receipt, bill, invoice) |
 | 7 | Suppression is not completion | PARTIAL | Held, declined, voided are distinct; no "snooze/never again" |
@@ -23,9 +23,9 @@ Not every line was re-read in code. Where a status rests on a document and not a
 | 10 | Loose vs owned relationships named | ENGINE | doc |
 | 11 | Business objects convert along a funnel | PARTIAL | Quote to invoice yes; **lead to customer: no leads in the engine** |
 | 12 | Standard shapes first | ENGINE | doc |
-| 13 | Matching and "did you mean" are separate layers | **LEGACY** | Engine has no similar-name check (open question 56 is the same gap) |
-| 14 | Stemming is indexing | **LEGACY** | Not in the engine |
-| 15 | Synonyms are data | **LEGACY** | Not in the engine |
+| 13 | Matching and "did you mean" are separate layers | PARTIAL | Memory recall is exact-match only by design; no similar-name check yet (open question 56) |
+| 14 | Stemming is indexing | ENGINE | In memory recall (2026-11-30) |
+| 15 | Synonyms are data | ENGINE | In memory recall (2026-11-30): a stored list, not a judgment |
 | 16 | Immutable history, mutable pointers | ENGINE | The core design |
 | 17 | One chain, one source of truth | ENGINE | Derived figures, one derivation each |
 | 18 | An index is a precomputed answer | PARTIAL | Measures, attention list; no general precomputing |
@@ -43,7 +43,7 @@ Not every line was re-read in code. Where a status rests on a document and not a
 ## B. Designed ideas that never made the map
 | Idea | Source | Status |
 |---|---|---|
-| **Memory:** notes, decisions, ideas, what a customer said, kept and recalled | project vision; `memory.ts` | **LEGACY.** Engine has none |
+| **Memory:** notes, decisions, ideas, what a customer said, kept and recalled | project vision; `memory.ts` | **PARTIAL (2026-11-30).** Engine M1 built: remember, withdraw, recall by words, about a record ([decisions/memory.md](decisions/memory.md)). App, sentences, voice, photos and timeline not yet |
 | **Search and recall:** "what did Mokoena say about the grout?", find a photo | Principles 4, 13 to 15 | **LEGACY** |
 | **Pulse / Heartbeat:** observe reality, compare to expectation, explain the deviation | strategy-and-philosophy | **DESIGNED, PARKED** until volume exists. No code anywhere |
 | **Chain automation:** a trigger layer that notices a state change and proposes the next action | strategy-and-philosophy (2026-07-25) | **DESIGNED.** Engine has no triggers; hourly cron exists only in legacy |

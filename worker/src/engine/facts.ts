@@ -5,6 +5,7 @@
 // the capability that issues it. What IS here is structural: whole-number money, real relationships, conservation (a payment is never over-allocated, a document is never over-paid).
 import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./brand";
 import { SHAREABLE_KINDS, shareFor, shouldRecordOpen } from "./shares";
+import { MEMORY_KINDS, MAX_MEMORY_CHARS, SUBJECT_KINDS, looksSensitive, memoryById, terms, type MemoryKind, type SubjectKind } from "./memory";
 import type { Env } from "../types";
 import { atomically } from "../atomic";
 import { EngineError } from "./errors";
@@ -941,4 +942,50 @@ export async function recordInterpretation(env: Env, input: { captureId: number;
     .bind(input.captureId, input.interpreter, input.capability, JSON.stringify({ actionId: input.actionId }))
     .first<{ id: number }>();
   return { id: row!.id };
+}
+
+// ---- the business's memory (memory.ts has the rules and the reads; THIS writes). Remembering is the business's own act, direct and attributable like a draft; a mistake is withdrawn by a later event, never edited.
+export interface MemoryInput { text: string; kind?: MemoryKind; subject?: { kind: SubjectKind; id: number } | null; channel?: string | null; replaces?: number | null }
+export async function addMemory(env: Env, input: MemoryInput, ctx: Ctx): Promise<{ memoryId: number; eventId: number; sensitive: boolean; words: number }> {
+  const text = typeof input.text === "string" ? input.text.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean).join("\n") : "";
+  if (!text) throw new EngineError("invalid_input", "There is nothing to remember: the note is empty.");
+  if (text.length > MAX_MEMORY_CHARS) throw new EngineError("invalid_input", `A memory is at most ${MAX_MEMORY_CHARS} characters; this one is ${text.length}. Split it into two.`);
+  const kind = input.kind ?? "note";
+  if (!MEMORY_KINDS.includes(kind)) throw new EngineError("invalid_input", `kind must be one of ${MEMORY_KINDS.join(", ")}`);
+  const subject = input.subject ?? null;
+  if (subject) {
+    if (!SUBJECT_KINDS.includes(subject.kind) || !Number.isInteger(subject.id) || subject.id <= 0) throw new EngineError("invalid_input", "A memory can be about a customer, supplier or document, named by its number.");
+    const table = subject.kind === "party" ? "eng_party" : "eng_document";
+    if (!(await one(env, `SELECT 1 AS ok FROM ${table} WHERE id = ?`, subject.id))) throw new EngineError("not_found", "There is no such record to attach it to.");
+  }
+  const channel = typeof input.channel === "string" && input.channel.trim() ? input.channel.trim().slice(0, 30) : null;
+  const words = terms(text);
+  if (!words.length) throw new EngineError("invalid_input", "That has no words to remember.");
+  const sensitive = looksSensitive(text);
+  return inTransaction(env, async (tx) => {
+    let replaces: number | null = null;
+    if (input.replaces != null) {
+      const old = await memoryById(tx, Number(input.replaces));
+      if (!old) throw new EngineError("not_found", "There is no such memory to replace.");
+      if (old.status === "voided") throw new EngineError("invalid_state", "That memory is already withdrawn.");
+      replaces = old.id;
+    }
+    const eventId = await appendEvent(tx, "memory.noted", ctx, { text, kind, subject, channel, replaces });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_memory (kind, subject_kind, subject_id, sensitive, event_id) VALUES (?, ?, ?, ?, ?) RETURNING id", kind, subject?.kind ?? null, subject?.id ?? null, sensitive ? 1 : 0, eventId);
+    const memoryId = Number(row!.id);
+    for (const w of words) await run(tx, "INSERT INTO eng_memory_term (memory_id, term) VALUES (?, ?)", memoryId, w);
+    if (replaces !== null) await appendEvent(tx, "memory.voided", ctx, { memoryId: replaces, replacedBy: memoryId }, "replaced by a newer memory");
+    return { memoryId, eventId, sensitive, words: words.length };
+  });
+}
+export async function voidMemory(env: Env, input: { memoryId: number; reason?: string | null }, ctx: Ctx): Promise<{ eventId: number }> {
+  const mid = Number(input.memoryId);
+  if (!Number.isInteger(mid) || mid <= 0) throw new EngineError("invalid_input", "memoryId must be a memory number");
+  return inTransaction(env, async (tx) => {
+    const m = await memoryById(tx, mid);
+    if (!m) throw new EngineError("not_found", "There is no such memory.");
+    if (m.status === "voided") throw new EngineError("invalid_state", "That memory is already withdrawn.");
+    const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim().slice(0, 200) : null;
+    return { eventId: await appendEvent(tx, "memory.voided", ctx, { memoryId: mid }, reason) };
+  });
 }

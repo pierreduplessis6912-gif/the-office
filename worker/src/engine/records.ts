@@ -12,6 +12,7 @@ import { quotationEventIds, quotationSummary } from "./quotations";
 import { appliedToInvoiceIds, creditAvailable, creditedGross, creditOf, creditsOf, creditStoryIds, debitOf, debitsOf } from "./credits";
 import { documentParticulars } from "./business";
 import { shareEventIds } from "./shares";
+import { memoryEventIds } from "./memory";
 import { expenseEventIds, expenseInfo, inputTaxOf } from "./expenses";
 import { issuedAgainst } from "./stock";
 import { orderLineItems as namedLineItems } from "./purchasing";
@@ -102,7 +103,7 @@ export async function history(env: Env, eventIds: number[]): Promise<RecordView[
 
 const EXPORTS = [{ kind: "pdf", available: true }, { kind: "share", available: false }];
 
-export interface ViewerContext { perms: ReadonlySet<EnginePermission>; available: ReadonlySet<string> }
+export interface ViewerContext { perms: ReadonlySet<EnginePermission>; available: ReadonlySet<string>; email?: string | null }
 const may = (v: ViewerContext, capability: string, permission: EnginePermission) => v.available.has(capability) && v.perms.has(permission);
 
 export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef): Promise<RecordView | null> {
@@ -167,7 +168,7 @@ export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef
       },
       relations: [...(bi && bi.orderId !== null ? [{ role: "bills_order", ref: { kind: "document" as const, id: bi.orderId }, label: "Bills order" }] : []), ...(po ? po.receipts.map((rid) => ({ role: "receipt", ref: { kind: "document" as const, id: rid }, label: "Goods receipt" })) : []), ...(gr ? [{ role: "receives", ref: { kind: "document" as const, id: gr.orderId }, label: "Goods against order" }] : []), ...(dl ? [{ role: "debits", ref: { kind: "document" as const, id: dl.invoiceId }, label: "Debits invoice" }] : []), ...debits.map((x) => ({ role: "debit_note", ref: { kind: "document" as const, id: x.documentId }, label: "Debit note" })), ...(cl ? [{ role: "credits", ref: { kind: "document" as const, id: cl.invoiceId }, label: "Credits invoice" }] : []), ...credits.map((c) => ({ role: "credit_note", ref: { kind: "document" as const, id: c.documentId }, label: "Credit note" })), ...(qs ? [...(qs.supersededBy ? [{ role: "superseded_by", ref: { kind: "document" as const, id: qs.supersededBy }, label: "Replaced by" }] : []), ...(qs.supersedes ? [{ role: "revises", ref: { kind: "document" as const, id: qs.supersedes }, label: "Revises" }] : [])] : []), { role: d.direction === "sell" ? "customer" : "supplier", ref: { kind: "party", id: d.party_id }, label: party ? party.name : "Party" }, ...effAllocs.filter((a) => a.effective).map((a) => ({ role: "payment", ref: { kind: "movement" as const, id: a.movement_id }, label: `Payment ${a.movement_id}` }))],
       actions: cl || xi || po || gr ? [] : qs ? (qs.status === "open" ? [...(may(viewer, "quotation.revise", "quotation.manage") ? [{ capability: "quotation.revise", label: "Revise this quotation", valid: true, reason: null }] : []), ...(may(viewer, "quotation.accept", "quotation.manage") ? [{ capability: "quotation.accept", label: "Record that it was accepted", valid: true, reason: null }] : [])] : []) : settled && effective && may(viewer, "payment.record", "payment.record") ? [{ capability: "payment.record", label: "Record a payment", valid: outstanding > 0, reason: outstanding > 0 ? null : "nothing is outstanding" }] : [],
-      history: await history(env, [d.event_id, ...(await shareEventIds(env, d.id)), ...allocs.map((a) => a.event_id), ...reversals.map((r) => r.event_id), ...(qs ? await quotationEventIds(env, d.id) : []), ...(xi ? await expenseEventIds(env, d.id) : []), ...(po ? await orderEventIds(env, d.id) : []), ...(bi ? await billEventIds(env, d.id) : []), ...(gr ? [gr.eventId] : []), ...(cl ? [cl.eventId, ...(await creditStoryIds(env, d.id))] : []), ...credits.map((c) => c.eventId), ...(dl ? [dl.eventId] : []), ...(!qs && !cl && !dl ? await appliedToInvoiceIds(env, d.id) : [])]), exports: EXPORTS,
+      history: await history(env, [d.event_id, ...(await shareEventIds(env, d.id)), ...(await memoryEventIds(env, { kind: "document", id: d.id })), ...allocs.map((a) => a.event_id), ...reversals.map((r) => r.event_id), ...(qs ? await quotationEventIds(env, d.id) : []), ...(xi ? await expenseEventIds(env, d.id) : []), ...(po ? await orderEventIds(env, d.id) : []), ...(bi ? await billEventIds(env, d.id) : []), ...(gr ? [gr.eventId] : []), ...(cl ? [cl.eventId, ...(await creditStoryIds(env, d.id))] : []), ...credits.map((c) => c.eventId), ...(dl ? [dl.eventId] : []), ...(!qs && !cl && !dl ? await appliedToInvoiceIds(env, d.id) : [])]), exports: EXPORTS,
     };
   }
 

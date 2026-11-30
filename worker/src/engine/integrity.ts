@@ -55,6 +55,8 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "business.brand_set": { creates: null, note: "how the business's documents look changes (template, colour, wording, logo); the current brand is derived from the events (brand.ts)" },
   "document.shared": { creates: null, note: "a link to one document was made for its customer or supplier (shares.ts): who made it and when it stops working; the state of a link is derived from these events" },
   "document.share_opened": { creates: null, note: "the person a link was sent to opened it (no actor; link-preview robots, and repeats within half an hour, are not recorded)" },
+  "memory.noted": { creates: null, note: "something was remembered (memory.ts): a note, decision, idea, measurement or promise, who said it, which customer or document it is about; the row and its search words are written with it" },
+  "memory.voided": { creates: null, note: "the business withdrew a memory (or replaced it by a newer one): it stops being found, the history keeps it" },
   "document.share_revoked": { creates: null, note: "the business stopped a link: it opens nothing from now on" },
   "business.profile_set": { creates: null, note: "the business's own particulars change; the current profile is derived from the events (business.ts)" },
   "books_lock.set": { creates: null, note: "the books lock date moves (forward, or back with a reason: unlocking); the current lock is derived (journal.ts)" },
