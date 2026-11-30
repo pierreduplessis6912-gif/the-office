@@ -333,6 +333,6 @@ class _RecordPageState extends State<RecordPage> {
         ],
       ]);
     }
-    return Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}'), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body));
+    return Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body));
   }
 }

@@ -4,6 +4,7 @@
 // capture and approval, plus a snapshot of the fact, which the integrity verifier compares for payments, allocations and documents (partial detection after the fact; integrity.ts says what it does and does not cover). Rules about what a document KIND means are not here: they belong to
 // the capability that issues it. What IS here is structural: whole-number money, real relationships, conservation (a payment is never over-allocated, a document is never over-paid).
 import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./brand";
+import { SHAREABLE_KINDS, shareFor, shouldRecordOpen } from "./shares";
 import type { Env } from "../types";
 import { atomically } from "../atomic";
 import { EngineError } from "./errors";
@@ -413,6 +414,38 @@ export async function setBrand(env: Env, change: BrandChange, ctx: Ctx): Promise
     const a = applyBrand(await currentBrand(tx), c.value);
     if (!a.ok) throw new EngineError("invalid_state", a.reason);
     return { eventId: await appendEvent(tx, "business.brand_set", ctx, c.value) };
+  });
+}
+// ---- links sent to customers (shares.ts has the rules and the reads; THIS writes). Making and stopping a link are the business's own acts; an open is the customer's, recorded with no actor.
+export async function createShare(env: Env, input: { documentId: number; shareId: string; expiresAt: string }, ctx: Ctx): Promise<{ eventId: number }> {
+  const documentId = id(input.documentId, "documentId");
+  if (typeof input.shareId !== "string" || !/^[0-9a-f]{16}$/.test(input.shareId)) throw new EngineError("invalid_input", "shareId must be 16 hexadecimal characters");
+  if (typeof input.expiresAt !== "string" || Number.isNaN(Date.parse(input.expiresAt))) throw new EngineError("invalid_input", "expiresAt must be a date and time");
+  const doc = await one<{ kind: string }>(env, "SELECT kind FROM eng_document WHERE id = ?", documentId);
+  if (!doc) throw new EngineError("not_found", "There is no such document.");
+  if (!SHAREABLE_KINDS.includes(doc.kind)) throw new EngineError("invalid_state", "That kind of document is the business's own paperwork and is not sent to customers.");
+  return inTransaction(env, async (tx) => {
+    if (await shareFor(tx, input.shareId, documentId)) throw new EngineError("invalid_state", "That link already exists.");
+    return { eventId: await appendEvent(tx, "document.shared", ctx, { documentId, shareId: input.shareId, expiresAt: input.expiresAt }) };
+  });
+}
+export async function revokeShare(env: Env, input: { documentId: number; shareId: string; reason?: string | null }, ctx: Ctx): Promise<{ eventId: number }> {
+  const documentId = id(input.documentId, "documentId");
+  return inTransaction(env, async (tx) => {
+    const s = await shareFor(tx, String(input.shareId), documentId);
+    if (!s) throw new EngineError("not_found", "There is no such link.");
+    if (s.status === "revoked") throw new EngineError("invalid_state", "That link is already stopped.");
+    const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim().slice(0, 200) : null;
+    return { eventId: await appendEvent(tx, "document.share_revoked", ctx, { documentId, shareId: s.shareId }, reason) };
+  });
+}
+/** Records that the person opened a link, unless that should not count (a robot, too soon after the last recorded open, or past the cap). Returns whether it was recorded. */
+export async function noteShareOpened(env: Env, input: { documentId: number; shareId: string; userAgent: string | null }, ctx: Ctx): Promise<boolean> {
+  return inTransaction(env, async (tx) => {
+    const s = await shareFor(tx, input.shareId, input.documentId);
+    if (!s || !shouldRecordOpen(s, input.userAgent)) return false;
+    await appendEvent(tx, "document.share_opened", ctx, { documentId: input.documentId, shareId: s.shareId });
+    return true;
   });
 }
 export async function setBusinessProfile(env: Env, change: ProfileChange, ctx: Ctx): Promise<{ eventId: number }> {

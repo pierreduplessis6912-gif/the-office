@@ -102,32 +102,86 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const pvOpened = await door.openPrintLink(w.env, door.printLinkPath(good, owner));
   check(pvOpened.status === 'ok' && pvOpened.model.brand.template === 'minimal', 'a signed link carries the preview (it is part of what is signed)');
 
-  // ---- the customer's link: one document, no member, only kinds meant for outsiders
+  // ---- the customer's link: one document and one recorded share; only kinds meant for outsiders; opens are noted; it can be stopped
   const sup = (await facts.recordParty(w.env, { kind: 'organisation', name: 'Timber Supplies', roles: ['supplier'] }, CTX)).id;
   const bill = await facts.recordDocument(w.env, { kind: 'supplier_invoice', direction: 'buy', partyId: sup, currency: 'ZAR', issuedOn: '2026-11-21', supplierInvoiceNumber: 'TS-9', lines: [{ description: 'Pine', quantityMilli: 1000, unit: 'ea', unitPriceMinor: 10000, taxBp: 1500 }] }, CTX);
   const quote = await facts.recordDocument(w.env, { kind: 'quotation', direction: 'sell', partyId: cust, currency: 'ZAR', issuedOn: '2026-11-22', validUntil: '2026-12-22', lines }, CTX);
-  const shared = await door.shareAsked(w.env, owner, 'document/' + inv.id);
-  check(shared.status === 'ok' && shared.id === inv.id && /Invoice/.test(shared.title) && shared.businessName === 'Zululand Flooring (Pty) Ltd' && shared.fileName.endsWith('.pdf'), 'the owner can make a link for an invoice');
-  const sharePath = door.shareLinkPath(inv.id);
-  check(/^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(sharePath) && Buffer.from(sharePath.split('/')[3], 'base64url').toString() === JSON.stringify({ d: inv.id }), 'the link names the one document and nothing else: no member, no permission, no choices');
-  const theirs = await door.openShareLink(w.env, sharePath);
+  const TTL = 60 * 24 * 3600 * 1000;
+  const BROWSER = 'Mozilla/5.0 (Linux; Android 14; SM-S926B) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36';
+  const shares = eng.shares;
+  const made = await door.makeShare(w.env, owner, 'document/' + inv.id, TTL);
+  check(made.status === 'ok' && /^[0-9a-f]{16}$/.test(made.shareId) && /Invoice/.test(made.title) && made.businessName === 'Zululand Flooring (Pty) Ltd' && made.fileName.endsWith('.pdf'), 'the owner can make a link for an invoice');
+  const decoded = JSON.parse(Buffer.from(made.path.split('/')[3], 'base64url').toString());
+  check(/^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(made.path) && JSON.stringify(Object.keys(decoded).sort()) === '["d","s"]' && decoded.d === inv.id && decoded.s === made.shareId, 'the link names the one document and its share, and nothing else: no member, no permission, no choices');
+  let list = await shares.sharesOf(w.env, inv.id);
+  check(list.length === 1 && list[0].status === 'active' && list[0].opens === 0 && list[0].createdBy === 'owner@example.com' && Date.parse(list[0].expiresAt) > Date.now() + TTL - 60000, 'making the link is recorded: who made it, and when it stops');
+  const theirs = await door.openShareLink(w.env, made.path, { userAgent: BROWSER });
   check(theirs.status === 'ok' && theirs.model.kind === 'invoice' && theirs.model.totals.some((t) => t.label === 'Total' && t.value === print.rand(f('grossMinor'))), 'the customer sees the invoice with no sign-in');
   check(theirs.model.brand.template === 'modern' && theirs.model.brand.bankDetails === 'FNB 62012345678', 'it is dressed in the business\'s stationery, with its bank details');
-  check((await door.openShareLink(w.env, door.shareLinkPath(quote.id))).status === 'ok', 'a quotation can be shared too');
-  check((await door.shareAsked(w.env, owner, 'document/' + bill.id)).status === 'refused' && (await door.openShareLink(w.env, door.shareLinkPath(bill.id))).status === 'refused', 'a supplier\'s bill is the business\'s own paperwork: it cannot be shared, and a link made for it opens nothing');
-  check((await door.openShareLink(w.env, door.shareLinkPath(99999))).status === 'refused' && (await door.shareAsked(w.env, owner, 'document/99999')).status === 'refused', 'a document that does not exist cannot be shared or opened');
-  check((await door.shareAsked(w.env, blind, 'document/' + inv.id)).status === 'refused', 'a member who may not see the invoice cannot make a link for it');
-  check((await door.shareAsked(w.env, owner, 'party/' + cust)).status === 'refused' && (await door.shareAsked(w.env, owner, null)).status === 'refused', 'only a document can be shared');
-  const opens = async (p) => (await door.openShareLink(w.env, p)).status;
-  check(await opens('/engine/share/not-json/pdf') === 'refused' && await opens('/engine/share/' + Buffer.from('{"d":"7"}').toString('base64url') + '/pdf') === 'refused' && await opens('/engine/share/' + Buffer.from('{"d":-1}').toString('base64url') + '/pdf') === 'refused' && await opens('/engine/print/x/pdf') === 'refused', 'a damaged link opens nothing');
-  const page = await outer.handleSharedPage(w.env, new URL('https://x.example' + sharePath));
+  list = await shares.sharesOf(w.env, inv.id);
+  check(list[0].opens === 1 && list[0].firstOpenedAt && list[0].lastOpenedAt, 'the first open is recorded');
+  await door.openShareLink(w.env, made.path, { userAgent: BROWSER });
+  check((await shares.sharesOf(w.env, inv.id))[0].opens === 1, 'opening it again straight away is not recorded again');
+  for (const bot of ['WhatsApp/2.24.3.77 A', 'facebookexternalhit/1.1', 'Mozilla/5.0 (compatible; Googlebot/2.1)', 'curl/8.4.0', '', null]) await door.openShareLink(w.env, made.path, { userAgent: bot });
+  check((await shares.sharesOf(w.env, inv.id))[0].opens === 1, 'a link-preview robot, a crawler or an unknown visitor is not counted as the customer opening it');
+  check(shares.looksLikeRobot('WhatsApp/2.24') && shares.looksLikeRobot(null) && !shares.looksLikeRobot(BROWSER) && !shares.looksLikeRobot('Mozilla/5.0 (iPhone; CPU iPhone OS 17_5) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'), 'robots are told from browsers');
+  const hist = (await eng.operations.invokeRead(w.env, owner, 'records.get', { kind: 'document', id: inv.id })).result.history.map((h) => h.type);
+  check(hist.includes('document.shared') && hist.includes('document.share_opened'), 'the document\'s own history shows the link being made and opened');
+  const quoteShare = await door.makeShare(w.env, owner, 'document/' + quote.id, TTL);
+  check(quoteShare.status === 'ok' && (await door.openShareLink(w.env, quoteShare.path, { userAgent: BROWSER })).status === 'ok', 'a quotation can be shared too');
+  const billTry = await door.makeShare(w.env, owner, 'document/' + bill.id, TTL);
+  check(billTry.status === 'refused' && (await shares.sharesOf(w.env, bill.id)).length === 0, 'a supplier\'s bill is the business\'s own paperwork: it cannot be shared, and nothing is recorded');
+  const forged = '/engine/share/' + Buffer.from(JSON.stringify({ d: bill.id, s: made.shareId })).toString('base64url') + '/pdf';
+  check((await door.openShareLink(w.env, forged, { userAgent: BROWSER })).status === 'refused', 'a link that pairs a real share with another document opens nothing');
+  check((await door.makeShare(w.env, owner, 'document/99999', TTL)).status === 'refused' && (await door.makeShare(w.env, blind, 'document/' + inv.id, TTL)).status === 'refused', 'a document that does not exist, or one the member cannot see, cannot be shared');
+  check((await door.makeShare(w.env, owner, 'party/' + cust, TTL)).status === 'refused' && (await door.makeShare(w.env, owner, null, TTL)).status === 'refused', 'only a document can be shared');
+  const opens = async (p) => (await door.openShareLink(w.env, p, { userAgent: BROWSER })).status;
+  const enc = (o) => '/engine/share/' + Buffer.from(JSON.stringify(o)).toString('base64url') + '/pdf';
+  check(await opens('/engine/share/not-json/pdf') === 'refused' && await opens(enc({ d: inv.id })) === 'refused' && await opens(enc({ d: inv.id, s: 'ffffffffffffffff' })) === 'refused' && await opens(enc({ d: '7', s: made.shareId })) === 'refused' && await opens('/engine/print/x/pdf') === 'refused', 'a damaged link, an old link with no share, or a share that never existed opens nothing');
+  check((await door.openShareLink(w.env, made.path, { userAgent: BROWSER, now: Date.now() + TTL + 1000 })).status === 'refused', 'a link past its end date opens nothing');
+  check((await shares.sharesOf(w.env, inv.id, Date.now() + TTL + 1000))[0].status === 'expired', 'and is shown as expired');
+
+  // stopping a link
+  const second = await door.makeShare(w.env, owner, 'document/' + inv.id, TTL);
+  check((await door.revokeShares(w.env, blind, { documentId: inv.id, shareId: made.shareId })).status === 'refused' && (await shares.sharesOf(w.env, inv.id)).every((s) => s.status === 'active'), 'a member who cannot see the document cannot stop its links');
+  const stop = await door.revokeShares(w.env, owner, { documentId: inv.id, shareId: made.shareId, reason: 'sent to the wrong person' });
+  check(stop.status === 'ok' && stop.revoked === 1, 'the owner stops one link');
+  check(await opens(made.path) === 'refused' && await opens(second.path) === 'ok', 'the stopped link opens nothing; the other still opens');
+  const after = await shares.sharesOf(w.env, inv.id);
+  const stopped = after.find((s) => s.shareId === made.shareId);
+  check(stopped.status === 'revoked' && stopped.revokedBy === 'owner@example.com' && stopped.reason === 'sent to the wrong person' && stopped.opens === 1, 'what was recorded stays: who stopped it, why, and the open that happened before');
+  check((await door.revokeShares(w.env, owner, { documentId: inv.id, shareId: made.shareId })).status === 'refused', 'stopping a stopped link says so');
+  check((await door.revokeShares(w.env, owner, { documentId: inv.id, shareId: 'ffffffffffffffff' })).status === 'refused' && (await door.revokeShares(w.env, owner, { shareId: made.shareId })).status === 'refused', 'an unknown link or a missing document is refused');
+  const all = await door.revokeShares(w.env, owner, { documentId: inv.id });
+  check(all.status === 'ok' && all.revoked === 1 && await opens(second.path) === 'refused', 'with no link named, every active link of the document is stopped');
+  check((await door.revokeShares(w.env, owner, { documentId: inv.id })).revoked === 0, 'and with none active nothing is changed');
+
+  // the read the app uses
+  const rd = await eng.operations.invokeRead(w.env, owner, 'document.shares', { documentId: inv.id });
+  check(rd.status === 'ok' && rd.result.shares.length === 2 && rd.result.shares.every((x) => x.status === 'revoked'), 'whoever can see the document can list its links');
+  check((await eng.operations.invokeRead(w.env, blind, 'document.shares', { documentId: inv.id })).status === 'refused' && (await eng.operations.invokeRead(w.env, owner, 'document.shares', { documentId: 'x' })).status === 'refused', 'and nobody else can, and the request is checked');
+
+  // the cap on recorded opens
+  const capped = await door.makeShare(w.env, owner, 'document/' + quote.id, TTL);
+  for (let i = 0; i < 45; i++) await facts.noteShareOpened(w.env, { documentId: quote.id, shareId: capped.shareId, userAgent: BROWSER }, { actorEmail: null }).catch(() => false);
+  const nowOpens = (await shares.sharesOf(w.env, quote.id)).find((x) => x.shareId === capped.shareId).opens;
+  check(nowOpens <= 1, 'repeats within half an hour never pile up in the books');
+  const base = { shareId: 'a', documentId: 1, createdAt: '', createdBy: null, expiresAt: '', status: 'active', revokedAt: null, revokedBy: null, reason: null, opens: 0, firstOpenedAt: null, lastOpenedAt: null };
+  const later = '2026-11-30 10:00:00', t = Date.parse('2026-11-30T10:00:00Z');
+  check(shares.shouldRecordOpen(base, BROWSER, t) && !shares.shouldRecordOpen({ ...base, opens: 40 }, BROWSER, t) && !shares.shouldRecordOpen({ ...base, opens: 1, lastOpenedAt: later }, BROWSER, t + 29 * 60000) && shares.shouldRecordOpen({ ...base, opens: 1, lastOpenedAt: later }, BROWSER, t + 31 * 60000) && !shares.shouldRecordOpen({ ...base, status: 'revoked' }, BROWSER, t), 'an open is recorded unless it is a robot, within half an hour of the last, past the cap of forty, or on a stopped link');
+  check((await eng.verifyIntegrity(w.env)).ok === true, 'the books still verify with share events in them');
+
+  const page = await outer.handleSharedPage(w.env, new URL('https://x.example' + quoteShare.path), BROWSER);
   check(page.status === 200 && page.headers.get('Content-Type') === 'application/pdf' && page.headers.get('X-Robots-Tag').includes('noindex') && page.headers.get('Cache-Control').includes('no-store'), 'the customer\'s page is a PDF that search engines are told to leave alone');
-  const gone = await outer.handleSharedPage(w.env, new URL('https://x.example' + door.shareLinkPath(99999)));
-  check(gone.status === 404, 'a link to nothing is a plain not found');
+  const gone = await outer.handleSharedPage(w.env, new URL('https://x.example' + made.path), BROWSER);
+  check(gone.status === 404, 'a stopped link is a plain not found');
   w.env.SESSION_SECRET = 'test-secret-for-links';
   const mint = await outer.handlePrintDoor(w.env, new URL('https://x.example/engine/export/share?record=document/' + inv.id), owner);
   const minted = await mint.json();
-  check(mint.status === 200 && minted.result.url.startsWith('https://x.example' + sharePath + '?sig=') && minted.result.expiresInSeconds === 60 * 24 * 3600 && /Invoice/.test(minted.result.title), 'the door answers with a link good for sixty days');
+  check(mint.status === 200 && minted.result.url.includes('/engine/share/') && /^[0-9a-f]{16}$/.test(minted.result.shareId) && minted.result.expiresInSeconds === 60 * 24 * 3600 && /Invoice/.test(minted.result.title), 'the door answers with a link good for sixty days');
+  const rv = await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: JSON.stringify({ documentId: inv.id, shareId: minted.result.shareId }) }), w.env, owner);
+  check(rv.status === 200 && (await rv.json()).result.revoked === 1, 'the stop door stops it');
+  check((await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: 'nope' }), w.env, owner)).status === 422 && (await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'GET' }), w.env, owner)).status === 405, 'a bad request to it is refused in words');
   void job;
 });
 

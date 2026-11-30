@@ -43,23 +43,42 @@ tampered = link.replace("/pdf?", "x/pdf?", 1)
 st2, _, _ = get(tampered, {"User-Agent": H["User-Agent"]})
 print(("ok   " if st2 in (400, 401, 403, 404) else "FAIL ") + f"an altered link opens nothing ({st2})")
 good &= st2 in (400, 401, 403, 404)
-# the customer's link: one invoice, no sign-in, sixty days, nothing about who made it; a changed link and a supplier's paperwork open nothing
+# the customer's link: one invoice, no sign-in, sixty days, nothing about who made it. It is a recorded share: opening it by a person is noted (a robot is not), the business can see that, and can stop it
+BROWSER = {"User-Agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36"}
 if docs and isinstance(docs[0].get("id"), int):
     did = docs[0]["id"]
     st, ct, body = get(f"{BASE}/engine/export/share?record=" + urllib.parse.quote(f"document/{did}", safe=""), H)
     share = json.loads(body).get("result", {}) if st == 200 else {}
-    ok = st == 200 and share.get("expiresInSeconds") == 60 * 24 * 3600 and "/engine/share/" in share.get("url", "")
+    ok = st == 200 and share.get("expiresInSeconds") == 60 * 24 * 3600 and "/engine/share/" in share.get("url", "") and share.get("shareId")
     print(("ok   " if ok else "FAIL ") + f"a customer link is made ({st}) {share.get('title')}")
-    good &= ok
+    good &= bool(ok)
     if ok:
-        st, ct, pdf = get(share["url"], {"User-Agent": H["User-Agent"]})
+        st, ct, pdf = get(share["url"], {"User-Agent": "WhatsApp/2.24.3 A"})      # a preview robot: opens, but is not counted
+        print(("ok   " if st == 200 else "FAIL ") + f"a link-preview robot is served the page: {st}")
+        good &= st == 200
+        st, ct, pdf = get(share["url"], BROWSER)
         ok = st == 200 and "application/pdf" in ct and pdf[:5] == b"%PDF-"
         print(("ok   " if ok else "FAIL ") + f"the customer opens it with no sign-in: {st} {len(pdf)} bytes")
         good &= ok
         if ok: open(os.path.join(OUT, "customer-" + share["fileName"]), "wb").write(pdf)
-        st, _, _ = get(share["url"].replace("/pdf?", "x/pdf?", 1), {"User-Agent": H["User-Agent"]})
+        st, ct, body = get(f"{BASE}/engine/shares?document={did}", H)
+        mine = [x for x in (json.loads(body).get("result", {}).get("shares", []) if st == 200 else []) if x.get("shareId") == share["shareId"]]
+        ok = len(mine) == 1 and mine[0]["status"] == "active" and mine[0]["opens"] == 1
+        print(("ok   " if ok else "FAIL ") + f"the business sees it was opened once, by the person and not the robot: {mine[0] if mine else st}")
+        good &= ok
+        st, _, _ = get(share["url"].replace("/pdf?", "x/pdf?", 1), BROWSER)
         print(("ok   " if st in (400, 401, 403, 404) else "FAIL ") + f"a changed customer link opens nothing ({st})")
         good &= st in (400, 401, 403, 404)
+        req = urllib.request.Request(f"{BASE}/engine/shares/revoke", method="POST", data=json.dumps({"documentId": did, "shareId": share["shareId"], "reason": "story"}).encode(), headers={**H, "Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r: rst, rbody = r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e: rst, rbody = e.code, {}
+        ok = rst == 200 and rbody.get("result", {}).get("revoked") == 1
+        print(("ok   " if ok else "FAIL ") + f"the business stops the link ({rst} {rbody})")
+        good &= ok
+        st, _, _ = get(share["url"], BROWSER)
+        print(("ok   " if st == 404 else "FAIL ") + f"a stopped link opens nothing ({st})")
+        good &= st == 404
         st, _, body = get(f"{BASE}/engine/export/share?record=party%2F1", H)
         print(("ok   " if st in (403, 404, 422) else "FAIL ") + f"only a document can be shared ({st})")
         good &= st in (403, 404, 422)

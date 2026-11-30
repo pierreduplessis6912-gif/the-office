@@ -4,7 +4,7 @@
 //   GET /engine/print/<what and who>/pdf     that link itself: the Worker's gate has checked its signature against this exact path, and the path carries who it was made for, so it cannot be changed to print more.
 // (A path ending in /pdf is the signed-link door in the Worker's router, so the first two do not end that way; the link's own path does.)
 import { CUSTOMER_LINK_TTL_MS, signDocumentPath } from "./auth";
-import { openPrintLink, openShareLink, parsePrintAsk, printAsked, printLinkPath, PRINT_LINK_TTL_MS, shareAsked, shareLinkPath } from "./engine/print-door";
+import { makeShare, openPrintLink, openShareLink, parsePrintAsk, printAsked, printLinkPath, PRINT_LINK_TTL_MS, revokeShares } from "./engine/print-door";
 import type { PrintModel } from "./engine/print";
 import { renderPdf } from "./print-render";
 import { logoBytes } from "./engine-print-logo";
@@ -23,11 +23,10 @@ export const isPrintDoor = (path: string): boolean => path === "/engine/export" 
 
 export async function handlePrintDoor(env: Env, url: URL, member: Member): Promise<Response> {
   if (url.pathname === "/engine/export/share") {
-    const made = await shareAsked(env, member, url.searchParams.get("record"));
+    const made = await makeShare(env, member, url.searchParams.get("record"), CUSTOMER_LINK_TTL_MS);
     if (made.status !== "ok") return refusal(made);
-    const path = shareLinkPath(made.id);
-    const sig = await signDocumentPath(env, path, CUSTOMER_LINK_TTL_MS);
-    return Response.json({ status: "ok", result: { url: `${url.origin}${path}?sig=${sig}`, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
+    const sig = await signDocumentPath(env, made.path, CUSTOMER_LINK_TTL_MS);
+    return Response.json({ status: "ok", result: { url: `${url.origin}${made.path}?sig=${sig}`, shareId: made.shareId, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
   }
   const asked = parsePrintAsk(url);
   if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });
@@ -47,11 +46,22 @@ export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
-export async function handleSharedPage(env: Env, url: URL): Promise<Response> {
-  const o = await openShareLink(env, url.pathname);
+export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null): Promise<Response> {
+  const o = await openShareLink(env, url.pathname, { userAgent });
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   const r = await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;
+}
+
+export const isShareRevokeDoor = (path: string): boolean => path === "/engine/shares/revoke";
+
+/** POST /engine/shares/revoke {documentId, shareId?, reason?}: stops one link, or every active link of the document. */
+export async function handleShareRevoke(request: Request, env: Env, member: Member): Promise<Response> {
+  if (request.method !== "POST") return Response.json({ error: "method_not_allowed", message: "Use POST." }, { status: 405 });
+  let body: Record<string, unknown>;
+  try { const j = await request.json(); body = typeof j === "object" && j !== null ? j as Record<string, unknown> : {}; } catch { return Response.json({ error: "invalid_payload", message: "Send the request as JSON." }, { status: 422 }); }
+  const o = await revokeShares(env, member, body);
+  return o.status === "ok" ? Response.json({ status: "ok", result: { revoked: o.revoked } }) : refusal(o);
 }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'engine_api.dart';
+import 'shared_links_page.dart';
 
 typedef LinkOpener = Future<bool> Function(Uri url);
 Future<bool> _openOutside(Uri url) => launchUrl(url, mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank');
@@ -79,7 +80,7 @@ Future<void> _copyToClipboard(String text) => Clipboard.setData(ClipboardData(te
 /// The WhatsApp address that opens the chooser with the message ready.
 Uri whatsAppUri(String message) => Uri.parse('https://wa.me/?text=${Uri.encodeQueryComponent(message)}');
 
-Future<void> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier}) async {
+Future<void> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId}) async {
   final messenger = ScaffoldMessenger.of(context);
   ({ShareLink? link, String? problem}) made;
   try {
@@ -127,6 +128,16 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
               messenger.showSnackBar(const SnackBar(content: Text('Link copied. Paste it into a message.')));
             },
           ),
+          if (documentId != null)
+            ListTile(
+              key: const Key('share-links'),
+              leading: const Icon(Icons.visibility_outlined),
+              title: const Text('See who opened it, or stop a link'),
+              onTap: () {
+                Navigator.of(ctx).pop();
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharedLinksPage(api: api, documentId: documentId)));
+              },
+            ),
         ]),
       ),
     ),
@@ -138,8 +149,10 @@ class ShareButton extends StatelessWidget {
   final String record;
   final LinkOpener? opener;
   final Copier? copier;
-  const ShareButton({super.key, required this.api, required this.record, this.opener, this.copier});
+  /// The document's own number, so the sheet can open the list of links sent for it.
+  final int? documentId;
+  const ShareButton({super.key, required this.api, required this.record, this.opener, this.copier, this.documentId});
 
   @override
-  Widget build(BuildContext context) => IconButton(tooltip: 'Send to the customer', icon: const Icon(Icons.send_outlined), onPressed: () => openShareSheet(context, api, record, opener: opener, copier: copier));
+  Widget build(BuildContext context) => IconButton(tooltip: 'Send to the customer', icon: const Icon(Icons.send_outlined), onPressed: () => openShareSheet(context, api, record, opener: opener, copier: copier, documentId: documentId));
 }

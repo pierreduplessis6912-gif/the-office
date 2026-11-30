@@ -1,8 +1,10 @@
 // What the doors to a printed page share, and all of it pure (the engine imports no package): reading what was asked for, making the page's model, and making and reading the path of a ten-minute link. The doors themselves (signing, drawing the PDF) are outside the engine: ../engine-print.ts. The link's path carries WHAT to print and WHO it was made for
 // (the member's name and permissions), and the whole path is signed, so it cannot be altered to print anything else or with more permission; after ten minutes it opens nothing.
 import type { Env } from "../types";
-import type { Member } from "./operations";
+import { invokeRead, type Member } from "./operations";
 import { checkBrandChange } from "./brand";
+import { createShare, noteShareOpened, revokeShare } from "./facts";
+import { newShareId, SHAREABLE_KINDS, shareFor, sharesOf } from "./shares";
 import { PRINTABLE_REPORTS, printRecord, printReport, type BrandPreview, type PrintOutcome } from "./print";
 
 export const PRINT_LINK_TTL_MS = 10 * 60 * 1000;
@@ -48,15 +50,16 @@ export async function openPrintLink(env: Env, path: string): Promise<PrintOutcom
 }
 
 // ---- THE CUSTOMER'S LINK. A document the business sends to the person it is for (an invoice to the customer, a quotation, a purchase order to the supplier). Unlike the member's ten-minute link it opens for a long time (CUSTOMER_LINK_TTL_MS, one value for every customer link), so it is made much narrower:
-//  - it names ONE document and nothing else; it carries no member, no permission and no choices, and cannot print a report or a preview;
+//  - it names ONE document and ONE SHARE (a recorded fact, shares.ts) and nothing else; it carries no member, no permission and no choices, and cannot print a report or a preview;
 //  - it is read as a fixed, minimal viewer (SHARE_VIEWER), never as the member who made it, so the link says nothing about staff;
 //  - only kinds meant for outsiders can be shared (an invoice from a supplier, an expense or a goods receipt is the business's own paperwork and never opens this way);
-//  - the member who makes it must be able to see that document themselves.
-// It is signed by the Worker for this exact path and expires on its own; the emergency lever that kills every customer link at once is the session secret (auth.ts).
-export const SHAREABLE_KINDS: readonly string[] = ["invoice", "quotation", "credit_note", "debit_note", "purchase_order"];
+//  - the member who makes it must be able to see that document themselves;
+//  - it opens only while its share is active: the business can stop it at any time (revokeShares), and every open by a person is recorded on the document's history (robots that preview a link are not counted).
+// The link is signed by the Worker for this exact path and expires on its own; the emergency lever that kills every customer link at once is the session secret (auth.ts).
+export { SHAREABLE_KINDS };
 const SHARE_VIEWER: Member = { email: null, caps: ["can_know_debtors", "can_make_quotes", "can_know_materials"] };
 
-export const shareLinkPath = (documentId: number): string => `/engine/share/${b64(JSON.stringify({ d: documentId }))}/pdf`;
+export const shareLinkPath = (documentId: number, shareId: string): string => `/engine/share/${b64(JSON.stringify({ d: documentId, s: shareId }))}/pdf`;
 
 /** What a member may share: the page must be one they can see, and of a kind meant for outsiders. */
 export async function shareAsked(env: Env, member: Member, record: string | null): Promise<{ status: "ok"; id: number; title: string; businessName: string; fileName: string } | Exclude<PrintOutcome, { status: "ok" }>> {
@@ -68,14 +71,40 @@ export async function shareAsked(env: Env, member: Member, record: string | null
   return { status: "ok", id: Number(m[1]), title: made.model.subtitle ? `${made.model.title} ${made.model.subtitle}` : made.model.title, businessName: made.model.business.name, fileName: `${made.model.fileName}.pdf` };
 }
 
-export async function openShareLink(env: Env, path: string): Promise<PrintOutcome> {
+/** Makes the link: the checks above, then the share is RECORDED (who made it, when it stops), and its path is returned for the Worker to sign. */
+export async function makeShare(env: Env, member: Member, record: string | null, ttlMs: number): Promise<{ status: "ok"; path: string; title: string; businessName: string; fileName: string; shareId: string } | Exclude<PrintOutcome, { status: "ok" }>> {
+  const asked = await shareAsked(env, member, record);
+  if (asked.status !== "ok") return asked;
+  const shareId = newShareId();
+  try { await createShare(env, { documentId: asked.id, shareId, expiresAt: new Date(Date.now() + ttlMs).toISOString() }, { actorEmail: member.email, contract: "document.share", contractVersion: 1 }); }
+  catch (e) { return { status: "refused", code: (e as { code?: string }).code ?? "invalid_state", message: e instanceof Error ? e.message : "That could not be shared." }; }
+  return { status: "ok", path: shareLinkPath(asked.id, shareId), title: asked.title, businessName: asked.businessName, fileName: asked.fileName, shareId };
+}
+
+const NOT_THERE: PrintOutcome = { status: "refused", code: "not_found", message: "There is no such page." };   // however it fails, a stranger learns nothing more
+
+export async function openShareLink(env: Env, path: string, visit: { userAgent?: string | null; now?: number } = {}): Promise<PrintOutcome> {
   const m = path.match(/^\/engine\/share\/([A-Za-z0-9_-]+)\/pdf$/);
-  if (!m) return { status: "refused", code: "not_found", message: "There is no such page." };
-  let id: unknown;
-  try { id = (JSON.parse(unb64(m[1])) as { d?: unknown }).d; } catch { return { status: "refused", code: "invalid_payload", message: "That link is not valid." }; }
-  if (typeof id !== "number" || !Number.isInteger(id) || id < 1) return { status: "refused", code: "invalid_payload", message: "That link is not valid." };
-  const made = await printRecord(env, SHARE_VIEWER, "document", id);
-  if (made.status !== "ok") return { status: "refused", code: "not_found", message: "There is no such page." };   // however it failed, a stranger learns nothing more
-  if (!made.model.kind || !SHAREABLE_KINDS.includes(made.model.kind)) return { status: "refused", code: "not_found", message: "There is no such page." };
+  if (!m) return NOT_THERE;
+  let d: unknown, sid: unknown;
+  try { const j = JSON.parse(unb64(m[1])) as { d?: unknown; s?: unknown }; d = j.d; sid = j.s; } catch { return NOT_THERE; }
+  if (typeof d !== "number" || !Number.isInteger(d) || d < 1 || typeof sid !== "string" || !/^[0-9a-f]{16}$/.test(sid)) return NOT_THERE;
+  const share = await shareFor(env, sid, d, visit.now);
+  if (!share || share.status !== "active") return NOT_THERE;
+  const made = await printRecord(env, SHARE_VIEWER, "document", d);
+  if (made.status !== "ok" || !made.model.kind || !SHAREABLE_KINDS.includes(made.model.kind)) return NOT_THERE;
+  try { await noteShareOpened(env, { documentId: d, shareId: sid, userAgent: visit.userAgent ?? null }, { actorEmail: null, contract: "document.share", contractVersion: 1 }); } catch { /* a page is never refused because the note of it could not be kept */ }
   return made;
+}
+
+/** Stops one link (shareId) or every active link of a document (documentId only). The member must be able to see the document. */
+export async function revokeShares(env: Env, member: Member, ask: { documentId?: unknown; shareId?: unknown; reason?: unknown }): Promise<{ status: "ok"; revoked: number } | Exclude<PrintOutcome, { status: "ok" }>> {
+  if (typeof ask.documentId !== "number" || !Number.isInteger(ask.documentId) || ask.documentId < 1) return { status: "refused", code: "invalid_payload", message: "Say which document: documentId." };
+  const seen = await invokeRead(env, member, "records.get", { kind: "document", id: ask.documentId });
+  if (seen.status !== "ok") return seen as Exclude<PrintOutcome, { status: "ok" }>;
+  const mine = (await sharesOf(env, ask.documentId)).filter((s) => s.status !== "revoked" && (ask.shareId === undefined || s.shareId === ask.shareId));
+  if (ask.shareId !== undefined && mine.length === 0) return { status: "refused", code: "not_found", message: "There is no such link, or it is already stopped." };
+  let revoked = 0;
+  for (const s of mine) { await revokeShare(env, { documentId: s.documentId, shareId: s.shareId, reason: typeof ask.reason === "string" ? ask.reason : null }, { actorEmail: member.email, contract: "document.share", contractVersion: 1 }); revoked += 1; }
+  return { status: "ok", revoked };
 }

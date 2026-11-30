@@ -163,6 +163,9 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> parties({String? role}) => _get(role == null ? '/engine/parties' : '/engine/parties?role=${Uri.encodeQueryComponent(role)}');
 
   @override
+  Future<EngineResponse> revokeShares({required int documentId, String? shareId}) => _post('/engine/shares/revoke', <String, Object?>{'documentId': documentId, if (shareId != null) 'shareId': shareId});
+
+  @override
   Future<List<int>?> brandLogo() async {
     try {
       final response = await client.get(Uri.parse('$baseUrl/engine/brand/logo'), headers: _headers()).timeout(timeout);

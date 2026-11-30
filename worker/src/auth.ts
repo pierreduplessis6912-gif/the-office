@@ -819,6 +819,8 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   // The engine's record view and its proposals (worker/src/engine): any member may ASK. What a record shows is decided per kind (a record the member may not see answers as one that does not exist) and a proposal is
   // checked against the engine permission of its capability at the door; the mode gate refuses both in a business that does not use the engine.
   { method: "GET", path: /^\/engine\/records\/[a-z]+\/\d+$/ },
+  { method: "POST", path: /^\/engine\/shares\/revoke$/ },   // any member who can see the document (checked when it runs): stopping a link is protective, so it is never held for approval
+  { method: "GET", path: /^\/engine\/shares$/ },
   { method: "GET", path: /^\/engine\/export(\/link|\/share)?$/ },   // any member: what is printed is read through the same capability the screen uses, so it holds the same permission (print.ts)
   { method: "POST", path: /^\/engine\/proposals$/ },
   // A model as one more interpreter (engine/interpret.ts): any member may ASK; the model is shown only what this member may already do, and what it chooses goes through the same door, so every permission is checked there.

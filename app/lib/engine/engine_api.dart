@@ -122,6 +122,9 @@ abstract class EngineApi {
   /// A logo the owner chose: POST /engine/brand/logo (multipart, field "logo"). The engine checks it, tidies it (trims blank margins, brings it to a print size, says how sharp it will print) and HOLDS it as a proposal; nothing changes until it is approved.
   Future<EngineResponse> uploadLogo(List<int> bytes, {String filename = 'logo.png', String contentType = 'image/png'});
 
+  /// Stops one customer link ([shareId]) or every working link of the document: POST /engine/shares/revoke. Stopping protects the business, so it is immediate, never held for approval.
+  Future<EngineResponse> revokeShares({required int documentId, String? shareId});
+
   /// Approves a held action: POST /actions/<id>/confirm.
   Future<EngineResponse> confirm(int actionId);
 
@@ -323,6 +326,9 @@ class FixtureEngineApi implements EngineApi {
 
   @override
   Future<EngineResponse> pending() async => (_heldKind != null && !_heldResolved) ? (fixtures['assistant-pending-$_heldKind'] ?? _missing) : fixtures[_rejected ? 'pending-empty' : (overpay ? 'pending-held-over' : 'pending-held')] ?? _missing;
+
+  @override
+  Future<EngineResponse> revokeShares({required int documentId, String? shareId}) async => _missing;
 
   @override
   Future<List<int>?> brandLogo() async => null;

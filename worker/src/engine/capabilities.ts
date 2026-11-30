@@ -14,6 +14,7 @@ import { booksLockDate, checkJournalInput, planJournal, planJournalReversal, typ
 import { checkYearEnd, closedYears, yearEndMonth, yearsView } from "./periods";
 import { checkCloseInput, checkReopenInput, planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkMatchInput, checkStatementInput, checkUnmatchInput, planMatches, planStatement, planUnmatch, suggestMatches, type MatchInput, type StatementInput, type UnmatchInput } from "./bank";
+import { sharesOf } from "./shares";
 import { RECORD_KINDS, recordView, versionOf, type RecordKind, type ViewerContext } from "./records";
 import type { EnginePermission } from "./permissions";
 import { unappliedCreditForParty } from "./ledger";
@@ -1585,13 +1586,29 @@ export const businessBrandRead: ReadCapability<Record<string, never>> = {
   async run(env) { const brand = await currentBrand(env); return { brand, templates: [...TEMPLATES], fonts: [...FONTS], spacings: [...SPACINGS], defaultAccent: DEFAULT_ACCENT, gaps: brandGaps(brand), derivedBy: "brand.currentBrand" }; },
 };
 
+// The links sent to customers for one document, with whether each was opened and whether it still works (shares.ts). Whoever can see the document can see its links.
+export const documentShares: ReadCapability<{ documentId: number }> = {
+  id: "document.shares", label: "Links sent for a document", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["documentId"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (!whole(params.documentId)) return { ok: false, reason: "documentId must be a record number" };
+    return { ok: true, value: { documentId: params.documentId } };
+  },
+  async run(env, viewer, value) {
+    if (!(await recordView(env, viewer, { kind: "document", id: value.documentId }))) throw new EngineError("not_found", "There is no such record.");
+    return { documentId: value.documentId, shares: await sharesOf(env, value.documentId), derivedBy: "shares.sharesOf" };
+  },
+};
+
 export const measuresList: ReadCapability<Record<string, never>> = {
   id: "measures.list", label: "How the business figures are worked out", permissions: [],
   validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
   async run() { return { measures: MEASURES.map((m) => ({ ...m })) }; },
 };
 
-export const READS: readonly ReadCapability<any>[] = [businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
