@@ -1096,6 +1096,8 @@ jobs:
           # The printed pages: a link is asked for as the owner and opened with no sign-in, and each must come back as a real PDF; the files are attached to the run so a person can look at them (tools/print-story.py).
           # The logo door: real uploads through the real Images binding (tools/brand-story.py).
           python3 tools/brand-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::a logo upload did not behave as expected; see the lines above"
+          # memory: remember and recall through the real routes (tools/memory-story.py)
+          python3 tools/memory-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the memory story did not finish; see the lines above"
           # then the printed pages, which now carry that logo
           python3 tools/print-story.py "$BASE" "$TOKEN" "$B" /tmp/printed || echo "::warning::a printed page did not come back as a PDF; see the lines above"
 
