@@ -2,7 +2,7 @@
 """Uploads real logos to a staging business through the REAL door (as the owner) and checks what the Images binding and the preparation do with them: a big PNG with a see-through margin is brought down and trimmed, an SVG is converted to
 a PNG, a tiny logo is called soft, and nonsense is refused. Each accepted logo is approved and read back. Rehearsal only; it leaves the last good logo on the business.
 Usage: brand-story.py BASE TOKEN BUSINESS"""
-import json, struct, sys, urllib.request, urllib.error, zlib, uuid
+import json, struct, sys, urllib.parse, urllib.request, urllib.error, zlib, uuid
 
 BASE, TOKEN, BIZ = sys.argv[1], sys.argv[2], sys.argv[3]
 H = {"User-Agent": "the-office-brand-story/1", "Authorization": f"Bearer {TOKEN}", "X-Target-Business": BIZ}
@@ -62,4 +62,16 @@ st, r = upload("tiny.png", png(400, 300, (10, 10, 160, 100)), "image/png")
 expect("a tiny logo is called soft", st == 200 and r.get("logo", {}).get("quality") == "soft", f"{st} {json.dumps(r)[:240]}")
 st, r = upload("junk.png", b"this is not a picture at all", "image/png")
 expect("nonsense is refused in words", st == 422 and "picture" in json.dumps(r), f"{st} {json.dumps(r)[:160]}")
+# 4. the preview: unsaved choices on the latest invoice come back as a real PDF, and nothing is recorded
+st, inv = call("GET", "/engine/invoices")
+rows = (inv.get("result", {}) or {}).get("invoices", []) if isinstance(inv, dict) else []
+if rows:
+    q = "/engine/export?format=pdf&record=" + urllib.parse.quote(f"document/{rows[0]['id']}", safe="")
+    for label, choice in (("modern", {"template": "modern", "accentColour": "#B3261E"}), ("minimal serif", {"template": "minimal", "font": "serif", "spacing": "roomy"})):
+        pst, pdf = call("GET", q + "&preview=" + urllib.parse.quote(json.dumps(choice)), raw=True)
+        expect(f"preview {label} is a PDF", pst == 200 and isinstance(pdf, bytes) and pdf[:5] == b"%PDF-", f"{pst} {len(pdf) if isinstance(pdf, bytes) else pdf}")
+    pst, bad = call("GET", q + "&preview=" + urllib.parse.quote(json.dumps({"template": "fancy"})))
+    expect("a bad preview is refused in words", pst == 422, f"{pst} {json.dumps(bad)[:160]}")
+else:
+    print("info no invoice to preview on")
 sys.exit(0 if good else 1)
