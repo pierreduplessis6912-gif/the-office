@@ -116,6 +116,12 @@ abstract class EngineApi {
   /// ([intent] 'expense' for a receipt, 'supplier_bill' for a supplier's bill) does the engine try to HOLD a proposal from it; with no intent it is only kept and read. [caption] is anything the person typed with it. [idempotencyKey] makes a retry safe.
   Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'});
 
+  /// The logo picture on file (GET /engine/brand/logo), or null when there is none or it cannot be read.
+  Future<List<int>?> brandLogo();
+
+  /// A logo the owner chose: POST /engine/brand/logo (multipart, field "logo"). The engine checks it, tidies it (trims blank margins, brings it to a print size, says how sharp it will print) and HOLDS it as a proposal; nothing changes until it is approved.
+  Future<EngineResponse> uploadLogo(List<int> bytes, {String filename = 'logo.png', String contentType = 'image/png'});
+
   /// Approves a held action: POST /actions/<id>/confirm.
   Future<EngineResponse> confirm(int actionId);
 
@@ -317,6 +323,12 @@ class FixtureEngineApi implements EngineApi {
 
   @override
   Future<EngineResponse> pending() async => (_heldKind != null && !_heldResolved) ? (fixtures['assistant-pending-$_heldKind'] ?? _missing) : fixtures[_rejected ? 'pending-empty' : (overpay ? 'pending-held-over' : 'pending-held')] ?? _missing;
+
+  @override
+  Future<List<int>?> brandLogo() async => null;
+
+  @override
+  Future<EngineResponse> uploadLogo(List<int> bytes, {String filename = 'logo.png', String contentType = 'image/png'}) async => fixtures['logo-held'] ?? _missing;
 
   @override
   Future<EngineResponse> confirm(int actionId) async {

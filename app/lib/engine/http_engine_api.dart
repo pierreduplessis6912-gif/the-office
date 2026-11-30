@@ -163,6 +163,25 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> parties({String? role}) => _get(role == null ? '/engine/parties' : '/engine/parties?role=${Uri.encodeQueryComponent(role)}');
 
   @override
+  Future<List<int>?> brandLogo() async {
+    try {
+      final response = await client.get(Uri.parse('$baseUrl/engine/brand/logo'), headers: _headers()).timeout(timeout);
+      return response.statusCode == 200 && response.bodyBytes.isNotEmpty ? response.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<EngineResponse> uploadLogo(List<int> bytes, {String filename = 'logo.png', String contentType = 'image/png'}) async {
+    if (bytes.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'There is no picture to send.'});
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/brand/logo'))
+      ..headers['Authorization'] = 'Bearer $sessionToken'
+      ..files.add(http.MultipartFile.fromBytes('logo', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 60))));
+  }
+
+  @override
   Future<EngineResponse> confirm(int actionId) => _post('/actions/$actionId/confirm', <String, Object?>{});
 
   @override

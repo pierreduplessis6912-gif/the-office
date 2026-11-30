@@ -2,24 +2,33 @@
 // (the member's name and permissions), and the whole path is signed, so it cannot be altered to print anything else or with more permission; after ten minutes it opens nothing.
 import type { Env } from "../types";
 import type { Member } from "./operations";
-import { PRINTABLE_REPORTS, printRecord, printReport, type PrintOutcome } from "./print";
+import { checkBrandChange } from "./brand";
+import { PRINTABLE_REPORTS, printRecord, printReport, type BrandPreview, type PrintOutcome } from "./print";
 
 export const PRINT_LINK_TTL_MS = 10 * 60 * 1000;
-export type PrintAsk = { record: string; params?: undefined } | { report: string; params: Record<string, string> };
+export type PrintAsk = ({ record: string; params?: undefined } | { report: string; params: Record<string, string> }) & { preview?: BrandPreview };
+const MAY_PREVIEW = "can_manage_settings";   // seeing unsaved stationery is part of setting it up
 
 export function parsePrintAsk(url: URL): PrintAsk | { error: string } {
   if (url.searchParams.get("format") !== "pdf") return { error: "format must be pdf (the only format so far)." };
   const record = url.searchParams.get("record"), report = url.searchParams.get("report");
   if ((record === null) === (report === null)) return { error: `Say what to print: record=<kind>/<id> or report=<${PRINTABLE_REPORTS.join(" | ")}>.` };
-  if (record !== null) return /^[a-z]+\/\d+$/.test(record) ? { record } : { error: "record must look like document/12." };
+  let preview: BrandPreview | undefined;
+  const rawPreview = url.searchParams.get("preview");
+  if (rawPreview !== null) {
+    try { const c = checkBrandChange(JSON.parse(rawPreview)); if (!c.ok) return { error: `preview: ${c.reason}` }; preview = c.value as BrandPreview; } catch { return { error: "preview must be the choices as JSON." }; }
+  }
+  const more = preview ? { preview } : {};
+  if (record !== null) return /^[a-z]+\/\d+$/.test(record) ? { record, ...more } : { error: "record must look like document/12." };
   const params: Record<string, string> = {};
-  for (const [k, v] of url.searchParams.entries()) if (!["format", "record", "report"].includes(k)) params[k] = v;
-  return { report: report as string, params };
+  for (const [k, v] of url.searchParams.entries()) if (!["format", "record", "report", "preview"].includes(k)) params[k] = v;
+  return { report: report as string, params, ...more };
 }
 
 export async function printAsked(env: Env, member: Member, ask: PrintAsk): Promise<PrintOutcome> {
-  if ("record" in ask) { const [kind, id] = ask.record.split("/"); return printRecord(env, member, kind, Number(id)); }
-  return printReport(env, member, ask.report, ask.params);
+  if (ask.preview && !member.caps.includes(MAY_PREVIEW)) return { status: "refused", code: "not_permitted", message: "Previewing the stationery needs permission this member does not have." };
+  if ("record" in ask) { const [kind, id] = ask.record.split("/"); return printRecord(env, member, kind, Number(id), ask.preview); }
+  return printReport(env, member, ask.report, ask.params, ask.preview);
 }
 
 const b64 = (s: string): string => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");

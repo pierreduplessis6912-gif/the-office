@@ -81,6 +81,26 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   check((await door.openPrintLink(w.env, '/engine/print/not-json/pdf')).status !== 'ok' && (await door.openPrintLink(w.env, '/engine/print/' + Buffer.from('{}').toString('base64url') + '/pdf')).status !== 'ok', 'a garbled link opens nothing');
   const res = await outer.pdfResponse(o.model);
   check(res.headers.get('Content-Type') === 'application/pdf' && res.headers.get('Cache-Control').includes('no-store') && res.headers.get('Content-Disposition').includes('invoice-'), 'the page is answered as a PDF that is never stored');
+
+  // ---- the stationery on the page, and a preview of unsaved choices
+  check(o.model.brand.template === 'classic' && o.model.brand.accent === '#1F3A5F' && o.model.brand.logo === null && o.model.brand.terms === null, 'a business with no stationery set prints in the default look');
+  await facts.setBrand(w.env, { template: 'modern', bankDetails: 'FNB 62012345678', invoiceTerms: 'Pay within 30 days.', quotationTerms: 'Valid for 14 days.' }, CTX);
+  const dressed = await print.printRecord(w.env, owner, 'document', inv.id);
+  check(dressed.model.brand.template === 'modern' && dressed.model.brand.bankDetails === 'FNB 62012345678' && dressed.model.brand.terms === 'Pay within 30 days.', 'an invoice carries the recorded template, its bank details and its own terms');
+  const rpt = await print.printReport(w.env, owner, 'aged_receivables', {});
+  check(rpt.model.brand.template === 'modern' && rpt.model.brand.bankDetails === null && rpt.model.brand.terms === null, 'a report carries the look but never bank details or terms');
+  const before = await eng.brand.currentBrand(w.env);
+  const pv = await print.printRecord(w.env, owner, 'document', inv.id, { template: 'minimal', accentColour: '#C0392B', font: 'serif' });
+  check(pv.model.brand.template === 'minimal' && pv.model.brand.accent === '#C0392B' && pv.model.brand.font === 'serif' && pv.model.brand.bankDetails === 'FNB 62012345678', 'a preview lays unsaved choices over the recorded brand');
+  check(JSON.stringify(await eng.brand.currentBrand(w.env)) === JSON.stringify(before), 'a preview records nothing');
+  const askOf = (q) => door.parsePrintAsk(new URL('https://x.example/engine/export/link?format=pdf&record=document/' + inv.id + q));
+  const good = askOf('&preview=' + encodeURIComponent(JSON.stringify({ template: 'minimal' })));
+  check(good.record && good.preview && good.preview.template === 'minimal', 'a preview is read from the request');
+  check(askOf('&preview=' + encodeURIComponent(JSON.stringify({ template: 'fancy' }))).error && askOf('&preview=not-json').error, 'a bad preview is refused in words');
+  check((await door.printAsked(w.env, owner, good)).status === 'ok', 'the owner may preview');
+  check((await door.printAsked(w.env, { email: 'x@example.com', caps: ['can_make_quotes', 'can_know_jobs'] }, good)).status === 'refused', 'a member who cannot set the stationery cannot preview it');
+  const pvOpened = await door.openPrintLink(w.env, door.printLinkPath(good, owner));
+  check(pvOpened.status === 'ok' && pvOpened.model.brand.template === 'minimal', 'a signed link carries the preview (it is part of what is signed)');
   void job;
 });
 

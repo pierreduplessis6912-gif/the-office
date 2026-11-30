@@ -7,7 +7,7 @@
 //  - A kind it has no mapping for still prints (its facts as a list), so the one route answers for every record.
 import type { Env } from "../types";
 import { businessProfile } from "./business";
-import { currentBrand, DEFAULT_ACCENT, type LogoFact } from "./brand";
+import { applyBrand, checkBrandChange, currentBrand, DEFAULT_ACCENT, type LogoFact } from "./brand";
 import { lineNetMinor } from "./money";
 import { invokeRead, type Member, type ReadOutcome } from "./operations";
 import { partyProfile } from "./parties";
@@ -56,8 +56,11 @@ async function businessHeader(env: Env): Promise<PrintModel["business"]> {
 }
 
 const TERMS_OF: Record<string, "invoiceTerms" | "quotationTerms" | "purchaseOrderTerms"> = { invoice: "invoiceTerms", quotation: "quotationTerms", purchase_order: "purchaseOrderTerms" };
-async function brandFor(env: Env, kind: string | null): Promise<PrintBrand> {
-  const b = await currentBrand(env);
+/** The brand a page is drawn in. A PREVIEW is unsaved choices laid over the current brand for this page only (how the setup screen shows a change on the owner's own invoice before saving); nothing is recorded. */
+export type BrandPreview = Record<string, unknown>;
+async function brandFor(env: Env, kind: string | null, preview?: BrandPreview): Promise<PrintBrand> {
+  let b = await currentBrand(env);
+  if (preview) { const c = checkBrandChange(preview); if (c.ok) { const a = applyBrand(b, c.value); if (a.ok) b = a.next; } }
   const termsKey = kind ? TERMS_OF[kind] : undefined;
   return {
     template: b.template ?? "classic", accent: b.accentColour ?? DEFAULT_ACCENT, font: b.font ?? "sans", spacing: b.spacing ?? "standard",
@@ -71,7 +74,7 @@ async function brandFor(env: Env, kind: string | null): Promise<PrintBrand> {
 const HEADING: Record<string, string> = { invoice: "Bill to", quotation: "Prepared for", credit_note: "Credit to", debit_note: "Debit to", purchase_order: "Supplier", goods_receipt: "Supplier", supplier_invoice: "From", expense: "Paid to" };
 const KEYED_DATES: Array<[string, string]> = [["issuedOn", "Issued"], ["dueOn", "Due"], ["validUntil", "Valid until"], ["expectedOn", "Expected"], ["receivedOn", "Received"], ["paidOn", "Paid on"]];
 
-async function documentModel(env: Env, view: RecordLike, id: number): Promise<PrintModel> {
+async function documentModel(env: Env, view: RecordLike, id: number, preview?: BrandPreview): Promise<PrintModel> {
   const f = new Map(view.fields.map((x) => [x.key, x.value]));
   const kind = text(f.get("kind")) || "document";
   const currency = f.get("currency");
@@ -91,21 +94,21 @@ async function documentModel(env: Env, view: RecordLike, id: number): Promise<Pr
   if (kind === "invoice" || kind === "supplier_invoice") { push("allocatedMinor", "Paid"); push("outstandingMinor", "Balance due", true); }
   const notes = [text(f.get("note"))].filter(Boolean);
   const number = text(f.get("number"));
-  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, business: await businessHeader(env), brand: await brandFor(env, kind), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
+  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
 }
 
 interface RecordLike { title: string; fields: Array<{ key: string; label: string; value: string | number | boolean | null }>; collections: Record<string, unknown[]> }
 
 /** Any record, by the same read the screen uses. */
-export async function printRecord(env: Env, member: Member, kind: string, id: number): Promise<PrintOutcome> {
+export async function printRecord(env: Env, member: Member, kind: string, id: number, preview?: BrandPreview): Promise<PrintOutcome> {
   const o = await invokeRead(env, member, "records.get", { kind, id });
   if (o.status !== "ok") return o;
   const view = o.result as RecordLike & { ref?: { kind: string } };
   if (!view || !Array.isArray(view.fields)) return fail("not_found", "There is nothing to print.");
-  if (kind === "document") return { status: "ok", model: await documentModel(env, view, id) };
+  if (kind === "document") return { status: "ok", model: await documentModel(env, view, id, preview) };
   // every other kind: its facts as a list, until it has a mapping of its own
   const facts = view.fields.filter((x) => x.value !== null && x.value !== "").map((x) => [x.label, typeof x.value === "boolean" ? (x.value ? "Yes" : "No") : text(x.value)]);
-  return { status: "ok", model: { title: view.title, subtitle: null, business: await businessHeader(env), brand: await brandFor(env, null), to: null, meta: [], tables: [table(null, [{ label: "", align: L, weight: 2 }, { label: "", align: L, weight: 4 }], facts)], totals: [], notes: [], fileName: slug(`${kind}-${id}`) } };
+  return { status: "ok", model: { title: view.title, subtitle: null, business: await businessHeader(env), brand: await brandFor(env, null, preview), to: null, meta: [], tables: [table(null, [{ label: "", align: L, weight: 2 }, { label: "", align: L, weight: 4 }], facts)], totals: [], notes: [], fileName: slug(`${kind}-${id}`) } };
 }
 
 // ---------------------------------------------------------------- reports
@@ -149,12 +152,12 @@ const REPORTS: Record<string, { read: string; params: string[]; map: (r: Obj) =>
 export const PRINTABLE_REPORTS = Object.keys(REPORTS);
 
 /** A report, by the same read the screen uses. `params` are passed through as given (the read checks them). */
-export async function printReport(env: Env, member: Member, report: string, params: Record<string, string>): Promise<PrintOutcome> {
+export async function printReport(env: Env, member: Member, report: string, params: Record<string, string>, preview?: BrandPreview): Promise<PrintOutcome> {
   const spec = REPORTS[report];
   if (!spec) return fail("not_found", `There is no printable report called ${report}. Printable reports: ${PRINTABLE_REPORTS.join(", ")}.`);
   const given: Record<string, unknown> = {};
   for (const k of spec.params) if (params[k] !== undefined) given[k] = /^\d+$/.test(params[k]) && k === "months" ? Number(params[k]) : params[k];
   const o = await invokeRead(env, member, spec.read, given);
   if (o.status !== "ok") return o;
-  return { status: "ok", model: { ...spec.map(obj(o.result)), business: await businessHeader(env), brand: await brandFor(env, null), fileName: slug(report) } };
+  return { status: "ok", model: { ...spec.map(obj(o.result)), business: await businessHeader(env), brand: await brandFor(env, null, preview), fileName: slug(report) } };
 }

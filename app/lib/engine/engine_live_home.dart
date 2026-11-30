@@ -11,6 +11,7 @@ import 'expenses_room.dart';
 import 'stock_room.dart';
 import 'bills_room.dart';
 import 'books_room.dart';
+import 'stationery_room.dart';
 import 'insights_room.dart';
 import 'bank_room.dart';
 import 'orders_room.dart';
@@ -130,6 +131,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'attention' => AttentionRoom(key: const ValueKey<String>('attention-live'), api: _api),
         'jobs' => JobsRoom(key: const ValueKey<String>('jobs-live'), api: _api),
         'quotes' => QuotesRoom(key: const ValueKey<String>('quotes-live'), api: _api),
+        'stationery' => StationeryRoom(key: const ValueKey<String>('stationery-live'), api: _api),
         'parties' => PartiesRoom(key: const ValueKey<String>('parties-live'), api: _api),
         _ => BillsRoom(key: const ValueKey<String>('bills-live'), api: _api),
       };
@@ -155,6 +157,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         tile('jobs', Icons.event_outlined, 'Jobs'),
         tile('quotes', Icons.description_outlined, 'Quotations'),
         tile('parties', Icons.people_outline, 'Customers and suppliers'),
+        tile('stationery', Icons.palette_outlined, 'Stationery and logo'),
         if (_summary.supported) SwitchListTile(key: const Key('more-daily-summary'), secondary: const Icon(Icons.notifications_active_outlined), title: const Text('Daily summary at 06:00'), subtitle: const Text('A notification saying what needs your attention.'), value: _summaryOn, onChanged: _toggleSummary),
         if (_summary.supported) ListTile(key: const Key('more-daily-summary-test'), leading: const Icon(Icons.send_outlined), title: const Text('Send a test notification now'), subtitle: const Text('Shows what the 06:00 summary would say, so you can check it works.'), onTap: _testSummary),
       ]),
