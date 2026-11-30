@@ -31,6 +31,7 @@ export interface BrandSettings {
   bankDetails?: string; footerMessage?: string;
   invoiceTerms?: string; quotationTerms?: string; purchaseOrderTerms?: string;
   logo?: LogoFact;
+  letterhead?: true;              // the business prints on its own pre-printed paper: the header and footer areas are left blank (no logo, name, details or footer line)
 }
 export type BrandChange = { [K in keyof BrandSettings]?: BrandSettings[K] | null };
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -38,7 +39,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 const parse = (s: string): Record<string, unknown> => { try { const v = JSON.parse(s); return isObj(v) ? v : {}; } catch { return {}; } };
 
-export const BRAND_FIELDS = ["template", "accentColour", "font", "spacing", "phone", "email", "website", "bankDetails", "footerMessage", "invoiceTerms", "quotationTerms", "purchaseOrderTerms", "logo"] as const;
+export const BRAND_FIELDS = ["template", "accentColour", "font", "spacing", "phone", "email", "website", "bankDetails", "footerMessage", "invoiceTerms", "quotationTerms", "purchaseOrderTerms", "logo", "letterhead"] as const;
 const ONE_OF: Record<string, readonly string[]> = { template: TEMPLATES, font: FONTS, spacing: SPACINGS };
 const TEXT_MAX: Record<string, number> = { phone: 40, email: 120, website: 120, bankDetails: 400, footerMessage: 200, invoiceTerms: 800, quotationTerms: 800, purchaseOrderTerms: 800 };
 const MULTILINE = new Set(["bankDetails", "invoiceTerms", "quotationTerms", "purchaseOrderTerms", "footerMessage"]);
@@ -78,6 +79,7 @@ export function checkBrandChange(v: unknown): Checked<BrandChange> {
     const x = v[k];
     if (x === undefined) continue;
     if (x === null) { out[k] = null; continue; }
+    if (k === "letterhead") { if (typeof x !== "boolean") return { ok: false, reason: "letterhead must be true or false" }; out[k] = x ? true : null; continue; }
     if (k === "logo") { const l = checkLogo(x); if (!l.ok) return l; out.logo = l.value; continue; }
     if (typeof x !== "string" || !x.trim()) return { ok: false, reason: `${k} must be text` };
     const t = MULTILINE.has(k) ? x.split(/\r?\n/).map((l) => l.trim().replace(/[ \t]+/g, " ")).filter(Boolean).join("\n") : x.trim().replace(/\s+/g, " ");

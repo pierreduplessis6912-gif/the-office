@@ -25,11 +25,13 @@ const BOXES: Record<PrintBrand["template"], FitBoxes> = {
   minimal: { banner: { w: 180, h: 38 }, wide: { w: 130, h: 44 }, mark: { w: 48, h: 48 }, tall: { w: 36, h: 56 } },
 };
 
-const clean = (s: string): string => s.replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7e\xa0-\xff]/g, "?");
+const cleanKeepingBreaks = (s: string): string => s.replace(/[–—]/g, "-").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[^\x20-\x7e\xa0-\xff\r\n]/g, "?");
+/** One line of text for drawing: a line break can never reach the font (it cannot draw one), so it becomes a space. */
+const clean = (s: string): string => cleanKeepingBreaks(s).replace(/\s*[\r\n]+\s*/g, " ");
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const out: string[] = [];
-  for (const para of clean(text).split(/\r?\n/)) {
+  for (const para of cleanKeepingBreaks(text).split(/\r?\n/)) {
     let line = "";
     for (let word of para.split(/\s+/).filter(Boolean)) {
       while (font.widthOfTextAtSize(word, size) > width) {   // a word wider than the column is split rather than run off the page
@@ -51,20 +53,22 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
 export async function renderPdf(model: PrintModel, logoBytes?: Uint8Array | null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const brand = model.brand;
+  const LH = brand.letterhead;              // pre-printed paper: the top and bottom are left blank for the business's own printing
   const SP = SPACE[brand.spacing];
   const font = await doc.embedFont(brand.font === "serif" ? StandardFonts.TimesRoman : StandardFonts.Helvetica);
   const bold = await doc.embedFont(brand.font === "serif" ? StandardFonts.TimesRomanBold : StandardFonts.HelveticaBold);
   const rawAccent = hex(brand.accent), accent = legible(rawAccent), ACCENT = col(accent);
   const T = brand.template;
   let image: Awaited<ReturnType<PDFDocument["embedPng"]>> | null = null;
-  if (brand.logo && logoBytes && logoBytes.length) { try { image = brand.logo.format === "jpeg" ? await doc.embedJpg(logoBytes) : await doc.embedPng(logoBytes); } catch { image = null; } }
+  if (!LH && brand.logo && logoBytes && logoBytes.length) { try { image = brand.logo.format === "jpeg" ? await doc.embedJpg(logoBytes) : await doc.embedPng(logoBytes); } catch { image = null; } }
   const wide = model.tables.some((t) => t.columns.length > 6);
   const W = wide ? 841.89 : 595.28, H = wide ? 595.28 : 841.89;
   const inner = W - 2 * MARGIN;
   let page: PDFPage = doc.addPage([W, H]);
-  const TOP = T === "modern" ? 10 : 0;     // the modern page has a colour band across the top
+  const TOP = LH ? 100 : T === "modern" ? 10 : 0;     // the modern page has a colour band across the top
   let y = H - MARGIN - TOP;
-  const bottom = MARGIN + 24;
+  const msgLines = !LH && brand.footerMessage ? wrap(brand.footerMessage, font, 8, inner).slice(0, 2) : [];
+  const bottom = LH ? 74 : MARGIN + 24 + 10 * msgLines.length;
   const fresh = () => { page = doc.addPage([W, H]); y = H - MARGIN - TOP; };
   const room = (h: number) => { if (y - h < bottom) fresh(); };
   const draw = (t: string, x: number, yy: number, size: number, f = font, color = INK) => page.drawText(clean(t), { x, y: yy, size, font: f, color });
@@ -87,7 +91,9 @@ export async function renderPdf(model: PrintModel, logoBytes?: Uint8Array | null
     page.drawImage(image, { x: bx - c.x * s, y: by - (image.height - c.y - c.height) * s, width: image.width * s, height: image.height * s });
     page.pushOperators(popGraphicsState());
   };
-  if (fitted && (fitted.shape === "mark" || fitted.shape === "tall")) {
+  if (LH) {
+    leftBottom = top;
+  } else if (fitted && (fitted.shape === "mark" || fitted.shape === "tall")) {
     // a mark: the name sits beside it
     drawLogo(MARGIN, top);
     const tx = MARGIN + fitted.w + 2 * PAD + 12;
@@ -172,13 +178,28 @@ export async function renderPdf(model: PrintModel, logoBytes?: Uint8Array | null
   // notes
   for (const n of model.notes) { for (const part of wrap(n, font, 8.5, inner)) { room(12); draw(part, MARGIN, y - 9, 8.5, font, GREY); y -= 11; } y -= 3; }
 
+  // how to pay and the terms (only the kinds of page that carry them: the engine leaves them off the rest)
+  const block = (heading: string, body: string) => {
+    const lines = wrap(body, font, 8.5, inner);
+    room(15 + lines.length * 11);
+    y -= 4 * SP;
+    draw(heading.toUpperCase(), MARGIN, y - 9, 8, bold, T === "classic" ? GREY : ACCENT);
+    y -= 14;
+    for (const l of lines) { draw(l, MARGIN, y - 9, 8.5); y -= 11; }
+    y -= 6 * SP;
+  };
+  if (brand.bankDetails) block("How to pay", brand.bankDetails);
+  if (brand.terms) block("Terms", brand.terms);
+
   // footer on every page
   const pages = doc.getPages();
   pages.forEach((p, i) => {
-    if (T === "modern") p.drawRectangle({ x: 0, y: p.getHeight() - 10, width: p.getWidth(), height: 10, color: col(rawAccent) });
+    if (T === "modern" && !LH) p.drawRectangle({ x: 0, y: p.getHeight() - 10, width: p.getWidth(), height: 10, color: col(rawAccent) });
     const label = `Page ${i + 1} of ${pages.length}`;
-    p.drawText(clean(model.business.name), { x: MARGIN, y: MARGIN - 6, size: 8, font, color: GREY });
-    p.drawText(label, { x: W - MARGIN - font.widthOfTextAtSize(label, 8), y: MARGIN - 6, size: 8, font, color: GREY });
+    const fy = LH ? 62 : MARGIN - 6;
+    if (!LH) p.drawText(clean(model.business.name), { x: MARGIN, y: fy, size: 8, font, color: GREY });
+    p.drawText(label, { x: W - MARGIN - font.widthOfTextAtSize(label, 8), y: fy, size: 8, font, color: GREY });
+    msgLines.forEach((l, k) => p.drawText(clean(l), { x: (W - font.widthOfTextAtSize(clean(l), 8)) / 2, y: MARGIN + 6 + (msgLines.length - 1 - k) * 10, size: 8, font, color: GREY }));
   });
   doc.setTitle(clean(model.subtitle ? `${model.title} ${model.subtitle}` : model.title));
   return await doc.save();

@@ -61,6 +61,25 @@ module.exports = kit.guard('logo on the page', async ({ check }) => {
     }
     if (dir) fs.writeFileSync(`${dir}/${t}.pdf`, await merged.save());
   }
+  // ---- step 4: how to pay, terms, a footer line, and the pre-printed-paper mode
+  const full = { bankDetails: 'FNB Cheque\nAccount 62012345678\nBranch 250655', terms: 'Payment is due within 30 days.\nOwnership of goods passes on payment.', footerMessage: 'Thank you for your business', contact: '' };
+  const text = (bytes) => { try { const f = '/tmp/lf-' + process.pid + '.pdf'; fs.writeFileSync(f, bytes); const out = require('child_process').execSync('pdftotext -layout ' + f + ' -', { encoding: 'utf8' }); fs.unlinkSync(f); return out; } catch (e) { return null; } };
+  for (const t of T) {
+    const bytes = await render.renderPdf(model(t, 'ordinary mark', full), samples['ordinary mark'].png);
+    const pdf = await PDFDocument.load(bytes);
+    const tx = text(bytes);
+    check(pdf.getPageCount() === 1 && (tx === null || (/How to pay/i.test(tx) && tx.includes('62012345678') && !tx.includes('?') && /Terms/i.test(tx) && tx.includes('Ownership of goods') && tx.includes('Thank you for your business'))), `${t}: bank details, terms and the footer line are on the page`);
+    const lh = await render.renderPdf(model(t, 'ordinary mark', { ...full, letterhead: true }), samples['ordinary mark'].png);
+    const ltx = text(lh);
+    check((await PDFDocument.load(lh)).getPageCount() === 1 && (ltx === null || (!ltx.includes('Zululand Flooring') && !ltx.includes('Thank you for your business') && ltx.includes('Invoice') && ltx.includes('Page 1 of 1'))), `${t}: on pre-printed paper the business's own header and footer are left out`);
+    if (dir && t === 'modern') { fs.writeFileSync(dir + '/full.pdf', bytes); fs.writeFileSync(dir + '/letterhead.pdf', lh); }
+  }
+  const broken = model('classic', null); broken.title = 'Inv\noice'; broken.notes = ['line one\nline two'];
+  check((await PDFDocument.load(await render.renderPdf(broken))).getPageCount() === 1, 'a line break in a title or a note never fails the page');
+  const none = await render.renderPdf(model('classic', null));
+  const ntx = text(none);
+  check(ntx === null || (!/How to pay/i.test(ntx) && !/Terms/i.test(ntx)), 'with none set, nothing about paying or terms is printed');
+
   const junk = await render.renderPdf(model('modern', 'ordinary mark'), new Uint8Array([1, 2, 3, 4]));
   check((await PDFDocument.load(junk)).getPageCount() === 1, 'a logo that cannot be read is left out; the page still renders');
   const fonts = await render.renderPdf(model('classic', null, { font: 'serif', spacing: 'roomy', accent: '#FFEE00' }));

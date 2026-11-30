@@ -8,7 +8,7 @@ import 'package:the_office/engine/stationery_room.dart';
 const _brand = <String, Object?>{
   'status': 'ok',
   'result': <String, Object?>{
-    'brand': <String, Object?>{'template': 'classic', 'accentColour': '#1F3A5F', 'phone': '+27 35 555 0101', 'logo': <String, Object?>{'quality': 'ok', 'key': 'logos/x/1.png'}},
+    'brand': <String, Object?>{'template': 'classic', 'accentColour': '#1F3A5F', 'phone': '+27 35 555 0101', 'bankDetails': 'FNB Cheque\n62012345678', 'logo': <String, Object?>{'quality': 'ok', 'key': 'logos/x/1.png'}},
     'templates': <String>['classic', 'modern', 'minimal'],
     'fonts': <String>['sans', 'serif'],
     'spacings': <String>['compact', 'standard', 'roomy'],
@@ -114,6 +114,32 @@ void main() {
     expect(api.calls, ['propose business.brand.set', 'confirm 30']);
     expect(api.sent.single, {'template': 'modern', 'accentColour': '#B3261E', 'phone': null});
     expect(find.byKey(const Key('stationery-done')), findsOneWidget);
+  });
+
+  testWidgets('wording and the letterhead switch are sent as changes; an untouched field is not', (tester) async {
+    final api = _Api(fixtures);
+    await _show(tester, api);
+    expect(tester.widget<TextField>(find.byKey(const Key('brand-bankDetails'))).controller!.text, 'FNB Cheque\n62012345678');
+    await tester.enterText(find.byKey(const Key('brand-bankDetails')), '  FNB Cheque  \n\n62012345678 ');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(find.byKey(const Key('stationery-save'))).onPressed, isNull);
+    await tester.enterText(find.byKey(const Key('brand-invoiceTerms')), 'Payment is due within 30 days.');
+    await tester.enterText(find.byKey(const Key('brand-footerMessage')), 'Thank you for your business');
+    await tester.tap(find.byKey(const Key('brand-letterhead')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('stationery-save')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, {'invoiceTerms': 'Payment is due within 30 days.', 'footerMessage': 'Thank you for your business', 'letterhead': true});
+  });
+
+  testWidgets('emptying a wording field clears it', (tester) async {
+    final api = _Api(fixtures);
+    await _show(tester, api);
+    await tester.enterText(find.byKey(const Key('brand-bankDetails')), '');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('stationery-save')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, {'bankDetails': null});
   });
 
   testWidgets('Preview opens the real page with the unsaved choices, on the latest invoice, and saves nothing', (tester) async {

@@ -67,7 +67,7 @@ st, inv = call("GET", "/engine/invoices")
 rows = (inv.get("result", {}) or {}).get("invoices", []) if isinstance(inv, dict) else []
 if rows:
     q = "/engine/export?format=pdf&record=" + urllib.parse.quote(f"document/{rows[0]['id']}", safe="")
-    for label, choice in (("modern", {"template": "modern", "accentColour": "#B3261E"}), ("minimal serif", {"template": "minimal", "font": "serif", "spacing": "roomy"})):
+    for label, choice in (("modern", {"template": "modern", "accentColour": "#B3261E"}), ("minimal serif", {"template": "minimal", "font": "serif", "spacing": "roomy"}), ("letterhead with wording", {"letterhead": True, "bankDetails": "FNB Cheque\n62012345678", "invoiceTerms": "Payment is due within 30 days.", "footerMessage": "Thank you for your business"})):
         pst, pdf = call("GET", q + "&preview=" + urllib.parse.quote(json.dumps(choice)), raw=True)
         expect(f"preview {label} is a PDF", pst == 200 and isinstance(pdf, bytes) and pdf[:5] == b"%PDF-", f"{pst} {len(pdf) if isinstance(pdf, bytes) else pdf}")
     pst, bad = call("GET", q + "&preview=" + urllib.parse.quote(json.dumps({"template": "fancy"})))

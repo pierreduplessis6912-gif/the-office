@@ -29,6 +29,12 @@ module.exports = kit.guard('engine brand', async ({ check }) => {
   b = await now();
   check(b.email === 'accounts@zululand.example' && b.website === 'www.zululandflooring.co.za' && b.invoiceTerms.split('\n').length === 2, 'contact details and wording are kept');
 
+  await facts.setBrand(w.env, { letterhead: true }, CTX);
+  check((await now()).letterhead === true, 'pre-printed paper can be switched on');
+  check(await bad({ letterhead: 'yes' }) === 'invalid_input' && await codeOf(() => facts.setBrand(w.env, { letterhead: true }, CTX)) === 'invalid_state', 'it is true or false, and switching on twice changes nothing');
+  await facts.setBrand(w.env, { letterhead: false }, CTX);
+  check((await now()).letterhead === undefined, 'false switches it off');
+
   // ---- the logo, as facts
   const logo = { key: 'logos/eng-a/1700000000000.png', originalKey: 'logos/eng-a/1700000000000-original.webp', format: 'png', width: 1200, height: 600, bytes: 48211, crop: { x: 100, y: 50, width: 1000, height: 500 }, quality: 'sharp' };
   await facts.setBrand(w.env, { logo }, CTX);

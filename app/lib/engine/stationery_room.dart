@@ -43,11 +43,12 @@ Future<LogoPick?> chooseLogoFromDevice() async {
 /// What the room knows about the brand on file, read from GET /engine/brand. Null when it cannot be read.
 class StationeryState {
   final String template, accent, font, spacing, phone, email, website;
-  final bool hasLogo;
+  final bool hasLogo, letterhead;
+  final Map<String, String> wording;   // bank details, footer message and the terms, by the engine's own field names
   final String? logoQuality;
   final List<String> gaps;
   final List<String> templates, fonts, spacings;
-  const StationeryState({required this.template, required this.accent, required this.font, required this.spacing, required this.phone, required this.email, required this.website, required this.hasLogo, required this.logoQuality, required this.gaps, required this.templates, required this.fonts, required this.spacings});
+  const StationeryState({required this.template, required this.accent, required this.font, required this.spacing, required this.phone, required this.email, required this.website, required this.hasLogo, required this.letterhead, required this.wording, required this.logoQuality, required this.gaps, required this.templates, required this.fonts, required this.spacings});
 }
 
 /// Reads the engine's answer. [message] carries the engine's own words when it refused.
@@ -64,12 +65,24 @@ class StationeryState {
     state: StationeryState(
       template: text(b['template'], 'classic'), accent: text(b['accentColour'], def).toUpperCase(), font: text(b['font'], 'sans'), spacing: text(b['spacing'], 'standard'),
       phone: text(b['phone'], ''), email: text(b['email'], ''), website: text(b['website'], ''),
-      hasLogo: logo != null, logoQuality: logo != null && logo['quality'] is String ? logo['quality'] as String : null,
+      hasLogo: logo != null, letterhead: b['letterhead'] == true, wording: {for (final k in wordingFields.keys) k: text(b[k], '')}, logoQuality: logo != null && logo['quality'] is String ? logo['quality'] as String : null,
       gaps: list(r['gaps']), templates: list(r['templates']).isEmpty ? const ['classic', 'modern', 'minimal'] : list(r['templates']), fonts: list(r['fonts']).isEmpty ? const ['sans', 'serif'] : list(r['fonts']), spacings: list(r['spacings']).isEmpty ? const ['compact', 'standard', 'roomy'] : list(r['spacings']),
     ),
     message: null,
   );
 }
+
+/// The wording fields the owner can set, with their labels. Bank details print on invoices only; each kind of document prints its own terms.
+const Map<String, String> wordingFields = {
+  'bankDetails': 'Bank details (printed on invoices)',
+  'invoiceTerms': 'Terms on invoices',
+  'quotationTerms': 'Terms on quotations',
+  'purchaseOrderTerms': 'Terms on purchase orders',
+  'footerMessage': 'Footer message (every page)',
+};
+
+/// Text the way the engine keeps it: each line trimmed, blank lines dropped, so an untouched field is never counted as a change.
+String tidyLines(String s) => s.split(RegExp(r'\r?\n')).map((l) => l.trim().replaceAll(RegExp(r'[ \t]+'), ' ')).where((l) => l.isNotEmpty).join('\n');
 
 /// The words for a sharpness verdict.
 String qualityWords(String? q) => switch (q) { 'sharp' => 'Sharp', 'ok' => 'Acceptable', 'soft' => 'Soft', _ => 'Not checked' };
@@ -100,6 +113,8 @@ class _StationeryRoomState extends State<StationeryRoom> {
   bool _loading = true, _busy = false;
   String _template = 'classic', _accent = '#1F3A5F', _font = 'sans', _spacing = 'standard';
   final _phone = TextEditingController(), _email = TextEditingController(), _website = TextEditingController();
+  final Map<String, TextEditingController> _wording = {for (final k in wordingFields.keys) k: TextEditingController()};
+  bool _letterhead = false;
   Uint8List? _logoPicture;
   // a logo just sent: the engine's verdict, waiting for the owner's yes
   int? _heldLogoAction;
@@ -117,6 +132,9 @@ class _StationeryRoomState extends State<StationeryRoom> {
     _phone.dispose();
     _email.dispose();
     _website.dispose();
+    for (final c in _wording.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -154,6 +172,8 @@ class _StationeryRoomState extends State<StationeryRoom> {
         _phone.text = state.phone;
         _email.text = state.email;
         _website.text = state.website;
+        _letterhead = state.letterhead;
+        state.wording.forEach((k, v) => _wording[k]!.text = v);
       }
     });
   }
@@ -174,6 +194,11 @@ class _StationeryRoomState extends State<StationeryRoom> {
     contact('phone', _phone.text, s.phone);
     contact('email', _email.text, s.email);
     contact('website', _website.text, s.website);
+    for (final k in wordingFields.keys) {
+      final now = tidyLines(_wording[k]!.text), was = tidyLines(s.wording[k] ?? '');
+      if (now != was) out[k] = now.isEmpty ? null : now;
+    }
+    if (_letterhead != s.letterhead) out['letterhead'] = _letterhead;
     return out;
   }
 
@@ -371,6 +396,11 @@ class _StationeryRoomState extends State<StationeryRoom> {
       TextField(key: const Key('brand-phone'), controller: _phone, keyboardType: TextInputType.phone, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Phone')),
       TextField(key: const Key('brand-email'), controller: _email, keyboardType: TextInputType.emailAddress, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Email')),
       TextField(key: const Key('brand-website'), controller: _website, keyboardType: TextInputType.url, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Website')),
+      const SizedBox(height: 12),
+      const Text('Wording', style: TextStyle(fontWeight: FontWeight.w600)),
+      for (final e in wordingFields.entries)
+        TextField(key: Key('brand-${e.key}'), controller: _wording[e.key], minLines: 1, maxLines: 5, keyboardType: TextInputType.multiline, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: e.value)),
+      SwitchListTile(key: const Key('brand-letterhead'), contentPadding: EdgeInsets.zero, title: const Text('I print on my own letterhead'), subtitle: const Text('Leaves the top and bottom of every page blank for your pre-printed paper.'), value: _letterhead, onChanged: _busy ? null : (v) => setState(() => _letterhead = v)),
       if (s.gaps.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Still missing: ${s.gaps.join('; ')}.', key: const Key('stationery-gaps'), style: const TextStyle(color: Color(0xFF8A8A90)))),
       if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('stationery-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
       if (_done != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_done!, key: const Key('stationery-done'))),

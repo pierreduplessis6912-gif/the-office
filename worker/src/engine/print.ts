@@ -18,7 +18,7 @@ export interface PrintTotal { label: string; value: string; strong?: boolean }
 /** How this page is dressed: the business's own stationery as it stands now (engine/brand.ts), already reduced to what a page needs. Terms and bank details are only carried where that kind of page prints them. */
 export interface PrintBrand {
   template: "classic" | "modern" | "minimal"; accent: string; font: "sans" | "serif"; spacing: "compact" | "standard" | "roomy";
-  contact: string;
+  contact: string; letterhead: boolean;
   bankDetails: string | null; footerMessage: string | null; terms: string | null;
   logo: Pick<LogoFact, "key" | "format" | "width" | "height" | "crop" | "quality"> & { pale: boolean } | null;
 }
@@ -64,7 +64,7 @@ async function brandFor(env: Env, kind: string | null, preview?: BrandPreview): 
   const termsKey = kind ? TERMS_OF[kind] : undefined;
   return {
     template: b.template ?? "classic", accent: b.accentColour ?? DEFAULT_ACCENT, font: b.font ?? "sans", spacing: b.spacing ?? "standard",
-    contact: [b.phone, b.email, b.website].filter((x): x is string => !!x).join("  |  "),
+    letterhead: b.letterhead === true, contact: [b.phone, b.email, b.website].filter((x): x is string => !!x).join("  |  "),
     bankDetails: kind === "invoice" ? b.bankDetails ?? null : null, footerMessage: b.footerMessage ?? null, terms: termsKey ? b[termsKey] ?? null : null,
     logo: b.logo ? { key: b.logo.key, format: b.logo.format, width: b.logo.width, height: b.logo.height, crop: b.logo.crop, quality: b.logo.quality, pale: b.logo.pale === true } : null,
   };
