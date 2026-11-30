@@ -32,7 +32,7 @@ class _Api extends FixtureEngineApi {
 }
 
 Future<void> _show(WidgetTester tester, _Api api) async {
-  await tester.pumpWidget(MaterialApp(home: SharedLinksPage(api: api, documentId: 7)));
+  await tester.pumpWidget(MaterialApp(home: SharedLinksPage(key: UniqueKey(), api: api, documentId: 7)));
   await tester.pumpAndSettle();
 }
 
