@@ -46,6 +46,9 @@ Customers and suppliers, quotations, invoices, payments and corrections, credit 
 
 Everything else in `OPEN_QUESTIONS.md` section A is legacy-system detail and can wait until the engine is live.
 
+## The wider vision
+The capability map tracks engine rows only. The full list of what was designed and agreed, against what the engine has, is [VISION_LEDGER.md](VISION_LEDGER.md). Its finding: the engine is the strong truth layer; memory, search, relationships, follow-up triggers and the WhatsApp channel are not in it.
+
 ## Which documents to trust
 - **Read first:** this page, then [CAPABILITY_MAP.md](CAPABILITY_MAP.md), then [RESUME.md](RESUME.md) for working rules.
 - **Governing principles (do not archive):** `OFFICE_CONSTITUTION.md`, `DESIGN_CONSTITUTION_V2.md`, `EXPERIENCE_BRIEF.md`, [PRODUCT_VISION.md](PRODUCT_VISION.md), `VISION.md`.
