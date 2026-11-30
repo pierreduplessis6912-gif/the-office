@@ -38,7 +38,7 @@ export async function handleBrandLogo(request: Request, env: Env, member: Member
   await env.OFFICE_VAULT.put(originalKey, original, { httpMetadata: { contentType: file.type || "application/octet-stream" } });
   await env.OFFICE_VAULT.put(key, prepared.bytes, { httpMetadata: { contentType: prepared.format === "jpeg" ? "image/jpeg" : "image/png" } });
 
-  const logo = { key, originalKey, format: prepared.format, width: prepared.width, height: prepared.height, bytes: prepared.bytes.length, crop: prepared.crop, quality: prepared.quality };
+  const logo = { key, originalKey, format: prepared.format, width: prepared.width, height: prepared.height, bytes: prepared.bytes.length, crop: prepared.crop, quality: prepared.quality, ...(prepared.pale ? { pale: true } : {}) };
   const r = await proposeCapabilityAs(env, member, { capability: "business.brand.set", payload: { logo }, transcript: "A new logo was uploaded from the setup screen", source: "app" });
   if (r.status !== "held") return json({ error: r.code, message: r.message }, r.code === "not_permitted" ? 403 : 409);
   return json({ status: "held", actionId: r.actionId, message: r.message, logo: { quality: prepared.quality, width: prepared.width, height: prepared.height, croppedTo: prepared.crop, notes: prepared.notes } });

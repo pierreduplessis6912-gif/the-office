@@ -22,6 +22,7 @@ export interface LogoFact {
   bytes: number;
   crop: { x: number; y: number; width: number; height: number } | null;   // the part with something in it (blank margins are left out when the page is drawn); null = use all of it
   quality: (typeof QUALITIES)[number];
+  pale?: boolean;                 // transparent background with near-white artwork: it would vanish on white paper, so the page puts it on a coloured plate
 }
 export interface BrandSettings {
   template?: (typeof TEMPLATES)[number];
@@ -45,7 +46,7 @@ const KEY = /^logos\/[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
 
 export function checkLogo(v: unknown): Checked<LogoFact> {
   if (!isObj(v)) return { ok: false, reason: "logo must be an object, or null to take the logo off" };
-  const allowed = ["key", "originalKey", "format", "width", "height", "bytes", "crop", "quality"];
+  const allowed = ["key", "originalKey", "format", "width", "height", "bytes", "crop", "quality", "pale"];
   const stray = Object.keys(v).find((k) => !allowed.includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of the logo` };
   const okKey = (k: unknown) => typeof k === "string" && k.length <= 160 && KEY.test(k) && !k.includes("..");
@@ -56,6 +57,7 @@ export function checkLogo(v: unknown): Checked<LogoFact> {
   if (!dim(v.width) || !dim(v.height)) return { ok: false, reason: "logo width and height must be whole pixels from 1 to 10000" };
   if (typeof v.bytes !== "number" || !Number.isInteger(v.bytes) || v.bytes < 1 || v.bytes > 20_000_000) return { ok: false, reason: "logo bytes must be a whole number up to 20 million" };
   if (typeof v.quality !== "string" || !(QUALITIES as readonly string[]).includes(v.quality)) return { ok: false, reason: `logo quality must be ${QUALITIES.join(", ")}` };
+  if (v.pale !== undefined && typeof v.pale !== "boolean") return { ok: false, reason: "logo pale must be true or false" };
   let crop: LogoFact["crop"] = null;
   if (v.crop !== null && v.crop !== undefined) {
     const c = v.crop;
@@ -64,7 +66,7 @@ export function checkLogo(v: unknown): Checked<LogoFact> {
     if (cc.width < 1 || cc.height < 1 || cc.x + cc.width > (v.width as number) || cc.y + cc.height > (v.height as number)) return { ok: false, reason: "logo crop must lie inside the picture" };
     crop = { x: cc.x, y: cc.y, width: cc.width, height: cc.height };
   }
-  return { ok: true, value: { key: v.key as string, originalKey: (v.originalKey as string | null | undefined) ?? null, format: v.format, width: v.width as number, height: v.height as number, bytes: v.bytes, crop, quality: v.quality as LogoFact["quality"] } };
+  return { ok: true, value: { key: v.key as string, originalKey: (v.originalKey as string | null | undefined) ?? null, format: v.format, width: v.width as number, height: v.height as number, bytes: v.bytes, crop, quality: v.quality as LogoFact["quality"], ...(v.pale === true ? { pale: true } : {}) } };
 }
 
 export function checkBrandChange(v: unknown): Checked<BrandChange> {

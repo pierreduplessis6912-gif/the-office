@@ -84,4 +84,5 @@ module.exports = kit.guard('logo preparation', async ({ check }) => {
   check(!downWebp.ok && /WebP/.test(downWebp.reason), 'when the binding fails, a WebP is refused with what to send instead');
 });
 
+module.exports.makePng = makePng;
 if (require.main === module) kit.standalone(module.exports);

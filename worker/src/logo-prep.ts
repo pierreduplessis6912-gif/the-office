@@ -14,7 +14,7 @@ interface ImagesChain { transform(options: Record<string, unknown>): ImagesChain
 
 export interface PreparedLogo {
   ok: true; bytes: Uint8Array; format: "png" | "jpeg"; width: number; height: number;
-  crop: { x: number; y: number; width: number; height: number } | null; quality: "sharp" | "ok" | "soft"; notes: string[]; tidied: boolean;
+  crop: { x: number; y: number; width: number; height: number } | null; quality: "sharp" | "ok" | "soft"; pale: boolean; notes: string[]; tidied: boolean;
 }
 export type PrepareResult = PreparedLogo | { ok: false; reason: string };
 
@@ -128,6 +128,17 @@ export function contentBox(d: Decoded): { x: number; y: number; width: number; h
   return box.width >= w * 0.98 && box.height >= h * 0.98 ? null : box;
 }
 
+/** Near-white artwork on a see-through background: invisible on white paper. Only a picture with a transparent background can be this (a picture with its own background carries it). */
+export function isPale(d: Decoded, box: { x: number; y: number; width: number; height: number } | null): boolean {
+  const { width: w, height: h, px } = d;
+  if (![px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)].some((c) => c[3] < 250)) return false;
+  const b = box ?? { x: 0, y: 0, width: w, height: h };
+  const step = Math.max(1, Math.floor(Math.sqrt((b.width * b.height) / 40000)));
+  let sum = 0, n = 0;
+  for (let y = b.y; y < b.y + b.height; y += step) for (let x = b.x; x < b.x + b.width; x += step) { const p = px(x, y); if (p[3] > 128) { sum += (0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2]) / 255; n++; } }
+  return n > 0 && sum / n >= 0.85;
+}
+
 const verdict = (longest: number): PreparedLogo["quality"] => (longest >= SHARP_AT ? "sharp" : longest >= OK_AT ? "ok" : "soft");
 
 const REFUSE: Record<Sniffed, string> = {
@@ -169,13 +180,15 @@ export async function prepareLogo(input: Uint8Array, images?: ImagesLike): Promi
   if (!size) return { ok: false, reason: "That picture could not be read. Send it again as a PNG or JPEG." };
   if (size.width < MIN_SIDE && size.height < MIN_SIDE) return { ok: false, reason: `That picture is only ${size.width} by ${size.height} pixels, too small to print as a logo. Send a bigger one.` };
 
-  let crop: PreparedLogo["crop"] = null;
+  let crop: PreparedLogo["crop"] = null, pale = false;
   if (format === "png") {
     const d = await decodePng(bytes);
     if (d) {
       const box = contentBox(d);
       if (box === "empty") return { ok: false, reason: "That picture looks empty. Send the logo itself." };
       if (box) { crop = box; notes.push("Blank margins are left out when the page is drawn."); }
+      pale = isPale(d, crop);
+      if (pale) notes.push("This logo is white or very light, so it will be printed on a coloured panel to stay visible.");
     } else notes.push("The margins of this picture could not be checked, so all of it is used.");
   } else notes.push("A JPEG cannot show blank margins, so all of it is used.");
 
@@ -184,5 +197,5 @@ export async function prepareLogo(input: Uint8Array, images?: ImagesLike): Promi
   if (quality === "soft") notes.push(`The logo itself is only ${longest} pixels across, so it will print soft. A picture at least ${OK_AT} pixels across prints acceptably, and ${SHARP_AT} or more prints sharp.`);
   const ratio = (crop ? crop.width : size.width) / (crop ? crop.height : size.height);
   if (ratio > 8 || ratio < 1 / 8) notes.push("This logo is very wide or very tall, so it will print small. A shape closer to a rectangle fits better.");
-  return { ok: true, bytes, format, width: size.width, height: size.height, crop, quality, notes, tidied };
+  return { ok: true, bytes, format, width: size.width, height: size.height, crop, quality, pale, notes, tidied };
 }

@@ -7,6 +7,7 @@
 //  - A kind it has no mapping for still prints (its facts as a list), so the one route answers for every record.
 import type { Env } from "../types";
 import { businessProfile } from "./business";
+import { currentBrand, DEFAULT_ACCENT, type LogoFact } from "./brand";
 import { lineNetMinor } from "./money";
 import { invokeRead, type Member, type ReadOutcome } from "./operations";
 import { partyProfile } from "./parties";
@@ -14,10 +15,18 @@ import { partyProfile } from "./parties";
 export interface PrintColumn { label: string; align: "left" | "right"; weight: number }
 export interface PrintTable { heading: string | null; columns: PrintColumn[]; rows: string[][]; foot: string[][] }
 export interface PrintTotal { label: string; value: string; strong?: boolean }
+/** How this page is dressed: the business's own stationery as it stands now (engine/brand.ts), already reduced to what a page needs. Terms and bank details are only carried where that kind of page prints them. */
+export interface PrintBrand {
+  template: "classic" | "modern" | "minimal"; accent: string; font: "sans" | "serif"; spacing: "compact" | "standard" | "roomy";
+  contact: string;
+  bankDetails: string | null; footerMessage: string | null; terms: string | null;
+  logo: Pick<LogoFact, "key" | "format" | "width" | "height" | "crop" | "quality"> & { pale: boolean } | null;
+}
 export interface PrintModel {
   title: string;
   subtitle: string | null;
   business: { name: string; lines: string[] };
+  brand: PrintBrand;
   to: { heading: string; lines: string[] } | null;
   meta: Array<[string, string]>;
   tables: PrintTable[];
@@ -46,6 +55,18 @@ async function businessHeader(env: Env): Promise<PrintModel["business"]> {
   return { name: p.tradingName || p.legalName || "", lines };
 }
 
+const TERMS_OF: Record<string, "invoiceTerms" | "quotationTerms" | "purchaseOrderTerms"> = { invoice: "invoiceTerms", quotation: "quotationTerms", purchase_order: "purchaseOrderTerms" };
+async function brandFor(env: Env, kind: string | null): Promise<PrintBrand> {
+  const b = await currentBrand(env);
+  const termsKey = kind ? TERMS_OF[kind] : undefined;
+  return {
+    template: b.template ?? "classic", accent: b.accentColour ?? DEFAULT_ACCENT, font: b.font ?? "sans", spacing: b.spacing ?? "standard",
+    contact: [b.phone, b.email, b.website].filter((x): x is string => !!x).join("  |  "),
+    bankDetails: kind === "invoice" ? b.bankDetails ?? null : null, footerMessage: b.footerMessage ?? null, terms: termsKey ? b[termsKey] ?? null : null,
+    logo: b.logo ? { key: b.logo.key, format: b.logo.format, width: b.logo.width, height: b.logo.height, crop: b.logo.crop, quality: b.logo.quality, pale: b.logo.pale === true } : null,
+  };
+}
+
 // ---------------------------------------------------------------- records
 const HEADING: Record<string, string> = { invoice: "Bill to", quotation: "Prepared for", credit_note: "Credit to", debit_note: "Debit to", purchase_order: "Supplier", goods_receipt: "Supplier", supplier_invoice: "From", expense: "Paid to" };
 const KEYED_DATES: Array<[string, string]> = [["issuedOn", "Issued"], ["dueOn", "Due"], ["validUntil", "Valid until"], ["expectedOn", "Expected"], ["receivedOn", "Received"], ["paidOn", "Paid on"]];
@@ -70,7 +91,7 @@ async function documentModel(env: Env, view: RecordLike, id: number): Promise<Pr
   if (kind === "invoice" || kind === "supplier_invoice") { push("allocatedMinor", "Paid"); push("outstandingMinor", "Balance due", true); }
   const notes = [text(f.get("note"))].filter(Boolean);
   const number = text(f.get("number"));
-  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, business: await businessHeader(env), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
+  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, business: await businessHeader(env), brand: await brandFor(env, kind), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
 }
 
 interface RecordLike { title: string; fields: Array<{ key: string; label: string; value: string | number | boolean | null }>; collections: Record<string, unknown[]> }
@@ -84,7 +105,7 @@ export async function printRecord(env: Env, member: Member, kind: string, id: nu
   if (kind === "document") return { status: "ok", model: await documentModel(env, view, id) };
   // every other kind: its facts as a list, until it has a mapping of its own
   const facts = view.fields.filter((x) => x.value !== null && x.value !== "").map((x) => [x.label, typeof x.value === "boolean" ? (x.value ? "Yes" : "No") : text(x.value)]);
-  return { status: "ok", model: { title: view.title, subtitle: null, business: await businessHeader(env), to: null, meta: [], tables: [table(null, [{ label: "", align: L, weight: 2 }, { label: "", align: L, weight: 4 }], facts)], totals: [], notes: [], fileName: slug(`${kind}-${id}`) } };
+  return { status: "ok", model: { title: view.title, subtitle: null, business: await businessHeader(env), brand: await brandFor(env, null), to: null, meta: [], tables: [table(null, [{ label: "", align: L, weight: 2 }, { label: "", align: L, weight: 4 }], facts)], totals: [], notes: [], fileName: slug(`${kind}-${id}`) } };
 }
 
 // ---------------------------------------------------------------- reports
@@ -93,13 +114,13 @@ type Obj = Record<string, unknown>;
 const arr = (v: unknown): Obj[] => (Array.isArray(v) ? (v as Obj[]) : []);
 const obj = (v: unknown): Obj => (typeof v === "object" && v !== null ? (v as Obj) : {});
 
-function aged(title: string, who: string, r: Obj): Omit<PrintModel, "business" | "fileName"> {
+function aged(title: string, who: string, r: Obj): Omit<PrintModel, "business" | "brand" | "fileName"> {
   const cols = [{ label: who, align: L, weight: 3 } as PrintColumn, ...BUCKETS.map(([, label]) => ({ label, align: R, weight: 1.6 } as PrintColumn)), { label: "Total", align: R, weight: 1.8 }];
   const rows = arr(r.rows).map((x) => [text(x.partyName), ...BUCKETS.map(([k]) => money(obj(x.buckets)[k])), money(x.totalMinor)]);
   return { title, subtitle: `as at ${text(r.asOf)}`, to: null, meta: [], tables: [table(null, cols, rows, [["Total", ...BUCKETS.map(([k]) => money(obj(r.buckets)[k])), money(r.totalMinor)]])], totals: [], notes: ["Each unpaid document is placed by the days past its due date on the date shown. A document with no recorded due date counts 30 days from issue."] };
 }
 
-const REPORTS: Record<string, { read: string; params: string[]; map: (r: Obj) => Omit<PrintModel, "business" | "fileName"> }> = {
+const REPORTS: Record<string, { read: string; params: string[]; map: (r: Obj) => Omit<PrintModel, "business" | "brand" | "fileName"> }> = {
   aged_receivables: { read: "reports.aged_receivables", params: ["asOf"], map: (r) => aged("Money owed to us", "Customer", r) },
   aged_payables: { read: "reports.aged_payables", params: ["asOf"], map: (r) => aged("Money we owe", "Supplier", r) },
   job_profit: {
@@ -135,5 +156,5 @@ export async function printReport(env: Env, member: Member, report: string, para
   for (const k of spec.params) if (params[k] !== undefined) given[k] = /^\d+$/.test(params[k]) && k === "months" ? Number(params[k]) : params[k];
   const o = await invokeRead(env, member, spec.read, given);
   if (o.status !== "ok") return o;
-  return { status: "ok", model: { ...spec.map(obj(o.result)), business: await businessHeader(env), fileName: slug(report) } };
+  return { status: "ok", model: { ...spec.map(obj(o.result)), business: await businessHeader(env), brand: await brandFor(env, null), fileName: slug(report) } };
 }

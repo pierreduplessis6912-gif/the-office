@@ -7,11 +7,13 @@ import { signDocumentPath } from "./auth";
 import { openPrintLink, parsePrintAsk, printAsked, printLinkPath, PRINT_LINK_TTL_MS } from "./engine/print-door";
 import type { PrintModel } from "./engine/print";
 import { renderPdf } from "./print-render";
+import { logoBytes } from "./engine-print-logo";
 import type { Env } from "./types";
 import type { Member } from "./engine/operations";
 
-export async function pdfResponse(model: PrintModel): Promise<Response> {
-  return new Response(await renderPdf(model), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${model.fileName}.pdf"`, "Cache-Control": "private, no-store" } });
+export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
+  const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
+  return new Response(await renderPdf(model, logo), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${model.fileName}.pdf"`, "Cache-Control": "private, no-store" } });
 }
 const statusFor = (code: string): number => (code === "not_permitted" ? 403 : code === "not_found" || code === "unknown_capability" ? 404 : code === "invalid_payload" || code === "invalid_input" ? 422 : 409);
 const refusal = (o: { status: string; code?: string; message?: string; candidates?: unknown }): Response =>
@@ -29,10 +31,10 @@ export async function handlePrintDoor(env: Env, url: URL, member: Member): Promi
     const sig = await signDocumentPath(env, signedPath, PRINT_LINK_TTL_MS);
     return Response.json({ status: "ok", result: { url: `${url.origin}${signedPath}?sig=${sig}`, expiresInSeconds: PRINT_LINK_TTL_MS / 1000, fileName: `${made.model.fileName}.pdf` } });
   }
-  return pdfResponse(made.model);
+  return pdfResponse(made.model, env);
 }
 
 export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
   const o = await openPrintLink(env, url.pathname);
-  return o.status === "ok" ? pdfResponse(o.model) : refusal(o);
+  return o.status === "ok" ? pdfResponse(o.model, env) : refusal(o);
 }
