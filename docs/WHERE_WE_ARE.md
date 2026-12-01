@@ -49,6 +49,9 @@ Memory milestone (2026-12-01): memory M1 is built, tested and shown on the stagi
 
 Everything else in `OPEN_QUESTIONS.md` section A is legacy-system detail and can wait until the engine is live.
 
+## The plan from here
+Work now goes in blocks, each proven whole before the next: [BLOCKS.md](BLOCKS.md).
+
 ## The wider vision
 The capability map tracks engine rows only. The full list of what was designed and agreed, against what the engine has, is [VISION_LEDGER.md](VISION_LEDGER.md). Its finding: the engine is the strong truth layer; memory, search, relationships, follow-up triggers and the WhatsApp channel are not in it.
 
