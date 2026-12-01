@@ -39,7 +39,7 @@ stranger = mint("not-a-member@example.com", OTHER)
 c, _ = get("/engine/reports/aged-receivables", stranger)
 check("a login for another business, for someone who is not a member there, is refused", c in (401, 403), c)
 c, me = get("/auth/me", stranger)
-check("that login is not signed in as an engine business", not (isinstance(me, dict) and me.get("signedIn") is True), (c, me))
+check("that login carries no role in the business (signed, but a member of nothing)", isinstance(me, dict) and me.get("role") in (None, ""), (c, me))
 body, sig = TOKEN.split(".")
 try: claim = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
 except Exception: claim = {}

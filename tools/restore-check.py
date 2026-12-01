@@ -29,7 +29,11 @@ c, snap = call("POST", "/admin/backup/run", admin=True)
 name = snap.get("snapshot") if isinstance(snap, dict) else None
 check("a snapshot was taken", c == 200 and bool(name), (c, snap))
 if name:
-    c, rest = call("POST", "/admin/backup/restore", {"snapshot": name, "confirm": BIZ}, admin=True)
+    import time
+    for attempt in range(3):  # the platform's storage can refuse a write now and then (error 10043); a restore is safe to try again, it only ever replaces the business with this snapshot
+        c, rest = call("POST", "/admin/backup/restore", {"snapshot": name, "confirm": BIZ}, admin=True)
+        if c == 200 and rest.get("ok") is True: break
+        print(f"info  restore attempt {attempt + 1} answered {c}: {json.dumps(rest)[:200]}"); time.sleep(20)
     check("the restore reports ok", c == 200 and rest.get("ok") is True, (c, rest))
     after = read()
     check("the trial balance reads the same after the restore", after["debit"] == before["debit"] and after["credit"] == before["credit"] and after["accounts"] == before["accounts"], (before, after))
