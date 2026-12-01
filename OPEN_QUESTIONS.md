@@ -18,7 +18,7 @@ decision, and say where it was applied. Last updated 2026-10-04 (decisions sessi
 
 
 
-53. **Costing is per customer, not per job within a customer.** An order is linked to the customer it is for, so a customer with
+53. **(Decided 2026-12-01: per job; see WHERE_WE_ARE.md.) Costing is per customer, not per job within a customer.** An order is linked to the customer it is for, so a customer with
     several jobs has all their orders on one costing, because this system defines a job, for costing, as the customer. *Option:*
     link an order to one of the customer's jobs and cost each separately (a bigger change). (`DECISIONS.md`, "Decision 52".)
 55. **An MCP server, so any LLM can drive The Office (DECIDED and BUILT, read in 2026-10-20 to 21, then read and create; updated 2026-10-27).** Built and live: keys, OAuth with a read-only or read-and-create choice, `POST /mcp` with 21 tools (14 read, 7 write), and the app's Assistants screen (`MCP_ARCHITECTURE.md`, "Status"; `HANDOVER.md`, "MCP: what is live"). Pierre's decision on writes: what a connection creates is held by the pipeline's own rule until confirmed, and an assistant may confirm or reject only what its OWN key proposed and only kinds the owner can put back (six today); his direction of 2026-10-27 is to extend that to every kind, including ones that need an answer, one kind at a time, each with its own undo. Closed: hosts that only offer OAuth, and a real client against production (claude.ai on real data). *Still open:* the kinds not yet reversible (`HANDOVER.md`, open items).

@@ -34,15 +34,18 @@ Customers and suppliers, quotations, invoices, payments and corrections, credit 
 4. **A payment approved on a real object**, and the app connected to a real engine business (staging preview, then pilot, then merge). Approved in principle 2026-11-14; each step needs his word.
 5. **Hard rules still stand:** never merge to `main` (that deploys production), never touch production, staging runs only on his word.
 
-## Decisions waiting for Pierre (only the ones that block something)
-| # | Decision | Recommendation |
-|---|---|---|
-| 1 | Accept the recovery gate, or define what "accepted" means | Define it as: a restore of a real-size business passes on staging, then accept |
-| 2 | Connect the app to a real engine business (pilot) | Yes, on one test business, after #1, because the vision's thinnest layers (app, conversation) only improve with real use |
-| 3 | Order of the next work: close boxes on rows already built, or start new rows | Close boxes first (your own rule). Start with conversation for quotes and issue-invoice, then the app screens for them |
-| 4 | Costing per customer or per job (open question 53) | Per job, now that jobs exist in the engine |
-| 5 | SVG logos: keep refusing, or fix conversion | Keep refusing; low value |
-| 6 | The 71 audit rules (D1 to D11): signed off in chat 2026-11-01, **never committed**. Repo says "none is accepted" | Tell me which still stand and I will commit them. Otherwise they stay evidence only |
+## Decisions taken (2026-12-01)
+Pierre asked Claude to pick the decisions that fit the engine's model. These are Claude's choices on that delegation: **each is reversible by Pierre at any time**, and none of them overrides a hard rule (never merge to `main`, never touch production, staging only on his word).
+| # | Decision | Taken | Why it fits the engine |
+|---|---|---|---|
+| 1 | What "recovery gate accepted" means | **Accepted when** a restore of a real-size business passes on staging **and** the integrity verifier reports clean afterwards. Until then it stays unaccepted. The acceptance itself is still Pierre's word. | The engine is facts plus a verifier; a restore that the verifier cannot fault is the only proof that matters. |
+| 2 | Connect the app to a real engine business | **Yes: one pilot business, after #1.** The staging web preview is already signed in to a sample business and now shows the Memory room. | The thinnest layers (app, conversation) only improve with real use. |
+| 3 | Order of next work | **Close boxes on rows already built before starting new rows**: conversation for quotes and issue-invoice, then their app screens, then memory M2 to M4. | His own rule; an engine row with no sentence and no screen is not yet a product. |
+| 4 | Costing per customer or per job (open question 53) | **Per job.** | Jobs exist in the engine and stock is already issued to a job. |
+| 5 | SVG logos | **Keep refusing.** | Low value; the logo door already tells the owner why. |
+| 6 | The 71 audit rules (D1 to D11) | **Evidence only, not committed as policy.** On 2026-11-01 he stopped the register and said the audit is evidence, not a checklist. Where a rule describes behaviour the engine already has (ask rather than guess, no write for an unrecognised operation, acknowledging is not confirming), it is recorded in that row's decision file, not copied from the register. | Rules adopted row by row stay tied to tests; a register of 71 untested rules would be stale again within a month. |
+
+Memory milestone (2026-12-01): memory M1 is built, tested and shown on the staging web preview (the story script passes against the real routes). M2 to M5 are in [decisions/memory.md](decisions/memory.md). Staging needs the Cloudflare **Workers Paid** plan: on the free plan the deploys used up the daily Durable Object read allowance and every business answered error 1101 (found and fixed 2026-12-01).
 
 Everything else in `OPEN_QUESTIONS.md` section A is legacy-system detail and can wait until the engine is live.
 
