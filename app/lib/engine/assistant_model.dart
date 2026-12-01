@@ -380,7 +380,7 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
     final draftPayload = draft == null ? null : _map(draft['payload']);
     final d = isIssue ? draftPayload : p;
     if (isIssue && d == null) {
-      out.add(HeldLine('Draft invoice', '#${_text(p['draftId']) ?? ''}'));
+      out.add(HeldLine('Draft invoice', '#${_int(p['draftId']) ?? ''}'));
       out.add(const HeldLine('Details', 'Could not be loaded. Open the draft invoice to check it before approving.'));
       return out;
     }
