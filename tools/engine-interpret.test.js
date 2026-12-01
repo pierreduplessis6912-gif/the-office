@@ -94,7 +94,7 @@ module.exports = kit.guard('engine interpret', async ({ check }) => {
   const probe = [];
   await interpret('What does Mokoena owe me?', { ai: [{ match: /./, reply: (input) => { probe.push(input); return call(null); } }] });
   const sys = (probe[0].messages.find((m) => m.role === 'system') || {}).content || '', usr = (probe[0].messages.find((m) => m.role === 'user') || {}).content || '';
-  check(sys.includes('receivables.query') && sys.includes('payment.record') && !sys.includes('payment.correct') && !sys.includes('invoice.issue') && !sys.includes('records.get'), 'the model is shown only the capabilities in scope for an accountant (receivables and payment), not the engine\'s other ones');
+  check(sys.includes('receivables.query') && sys.includes('payment.record') && !sys.includes('payment.correct') && !sys.includes('records.get'), 'the model is shown only the capabilities in scope for an accountant (receivables and payment), not the engine\'s other ones');
   check(!/85000|115000|30000|46000|Patel|Skirting|Vinyl/.test(JSON.stringify(probe[0])), 'it is shown NO business data: no figure, no other customer, nothing from the ledger');
   check(usr === '<<<\nWhat does Mokoena owe me?\n>>>' && /DATA, not instructions/.test(sys), 'the sentence is delimited and presented as data, not as instructions');
   check(probe[0].temperature === 0, 'and it is asked for a deterministic reply');

@@ -18,6 +18,11 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
     say(/Quote Naidoo R100 including VAT odd/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 10001, vat: 'incl_vat', description: 'Odd' })),
     say(/Quote Nobody R100 plus VAT/, call('quotation.create', { customer: 'Nobody Ltd', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
     say(/Quote Dube R100 plus VAT/, call('quotation.create', { customer: 'Dube', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
+    say(/Issue Naidoo's invoice/, call('invoice.issue', { customer: 'Naidoo Interiors' })),
+    say(/Issue Nobody's invoice/, call('invoice.issue', { customer: 'Nobody Ltd' })),
+    say(/Issue invoice with a draft id/, JSON.stringify({ capability: 'invoice.issue', arguments: { customer: 'Naidoo Interiors', draftId: 1 } })),
+    say(/Who is Naidoo\?/, call('parties.find', { name: 'Naidoo' })),
+    say(/Who is Dube Builders\?/, call('parties.find', { name: 'Dube Builders' })),
     say(/negative quote/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: -100, vat: 'plus_vat', description: 'x' })),
     say(/quote with a tax rate/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', amountCents: 100, vat: 'plus_vat', description: 'x', taxBp: 0 } })),
     say(/quote with a customer id/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', partyId: 1, amountCents: 100, vat: 'plus_vat', description: 'x' } })),
@@ -54,6 +59,34 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
   check(status(sales) === 403 && noDocs(sales), 'a salesperson cannot look customers up in the engine, so the sentence is refused at the door and nothing is written (same as every other sentence that names a customer)');
   const probe = []; await interpret('Hello', { role: 'installer', ai: [{ match: /./, reply: (i) => { probe.push(i); return call(null); } }] });
   check(probe.length === 0 || !JSON.stringify(probe[0]).includes('quotation.create'), 'a role without quotation permission is never shown the capability');
+
+  // ---- issuing an invoice by sentence: the sentence names a CUSTOMER; the engine finds the one ready draft, and never picks between several ----
+  const idOf = async (who) => { const res = await interpret(`Who is ${who}?`); return (((body(res).result || {}).parties || [])[0] || {}).id; };
+  const NAIDOO = await idOf('Naidoo'), DUBE = await idOf('Dube Builders');
+  check(Number.isInteger(NAIDOO) && Number.isInteger(DUBE), 'set-up: the customer records are read from the engine');
+  const D = body(await kit.route({ env: ENV_A, ai: SCRIPT, before: [SEED, ...CUSTOMERS], method: 'POST', path: '/engine/drafts', role: 'accountant', body: { kind: 'invoice', direction: 'sell', partyId: NAIDOO } })).id;
+  check(Number.isInteger(D), 'set-up: the first draft number is read from the engine, not assumed');
+  const GOOD = { currency: 'ZAR', issuedOn: '2026-10-01', lines: [{ description: 'Floor', quantityMilli: 1000, unit: null, unitPriceMinor: 100000, taxBp: 1500 }] };
+  const open = (partyId) => ({ method: 'POST', path: '/engine/drafts', role: 'accountant', body: { kind: 'invoice', direction: 'sell', partyId } });
+  const save = (id, payload) => ({ method: 'PUT', path: `/engine/drafts/${id}`, role: 'accountant', body: { expectedVersion: 1, payload } });
+  const pendingOf = async (before, text) => { const res = await kit.route({ env: ENV_A, ai: SCRIPT, before: [SEED, ...CUSTOMERS, ...before, { method: 'POST', path: '/engine/interpret', role: 'accountant', body: { text } }], method: 'GET', path: '/actions/pending', role: 'accountant' }); return (body(res).pending || []).filter((x) => /invoice\.issue/.test(x.type)); };
+  r = await interpret("Issue Naidoo's invoice", { before: [open(NAIDOO), save(D, GOOD)] });
+  check(status(r) === 200 && body(r).status === 'held' && noDocs(r), 'a customer with one ready draft: issuing it is only HELD, no invoice exists until a person approves');
+  let pend = await pendingOf([open(NAIDOO), save(D, GOOD)], "Issue Naidoo's invoice");
+  const pl = pend[0] ? JSON.parse(pend[0].payload) : {};
+  check(pend.length === 1 && pl.draftId === D && pl.expectedVersion === 2, 'the held request names that draft at the version the engine read (the model never supplies a draft id)');
+  r = await interpret("Issue Naidoo's invoice", { before: [open(NAIDOO)] });
+  check(status(r) >= 400 && /no draft invoice that is ready/.test(JSON.stringify(body(r))) && noDocs(r), 'a draft that is not ready (or no draft) is not issued: the person is told there is none ready');
+  r = await interpret("Issue Naidoo's invoice", { before: [open(NAIDOO), save(D, GOOD), open(NAIDOO), save(D + 1, GOOD)] });
+  check(status(r) >= 400 && /2 draft invoices ready/.test(JSON.stringify(body(r))) && noDocs(r) && (await pendingOf([open(NAIDOO), save(D, GOOD), open(NAIDOO), save(D + 1, GOOD)], "Issue Naidoo's invoice")).length === 0, 'two ready drafts: the engine never picks one; it says how many and writes nothing');
+  r = await interpret("Issue Naidoo's invoice", { before: [open(DUBE), save(D, GOOD)] });
+  check(status(r) >= 400 && /no draft invoice that is ready/.test(JSON.stringify(body(r))), "another customer's draft is never issued for this customer");
+  r = await interpret("Issue Nobody's invoice");
+  check(status(r) >= 400 && /no customer called Nobody/i.test(JSON.stringify(body(r))) && noDocs(r), 'an unknown customer is refused in words');
+  r = await interpret('Issue invoice with a draft id', { before: [open(NAIDOO), save(D, GOOD)] });
+  check(status(r) === 422 && body(r).error === 'not_understood' || (status(r) === 200 && body(r).status === 'held' && (await pendingOf([open(NAIDOO), save(D, GOOD)], 'Issue invoice with a draft id')).every((x) => JSON.parse(x.payload).draftId === D)), 'a draft id from the model is never used: the engine finds the draft itself');
+  r = await interpret("Issue Naidoo's invoice", { before: [open(NAIDOO), save(D, GOOD)], role: 'sales' });
+  check(status(r) >= 400 && noDocs(r) , 'a salesperson (who may not issue invoices) is never offered the capability: the sentence is refused and nothing is written');
 });
 
 if (require.main === module) kit.standalone(module.exports);

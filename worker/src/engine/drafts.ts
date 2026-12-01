@@ -69,6 +69,14 @@ export async function createDraft(env: Env, input: { kind: string; direction: st
   return { id: Number(row!.id), version: 1 };
 }
 
+// The unissued sales invoice drafts for one customer that are ready to issue (they pass the same validation as issuing). Used by the interpreter to find "the" draft a sentence means; a list, never a guess.
+export async function readyDraftsFor(env: Env, partyId: number): Promise<Array<{ id: number; version: number; totals: Totals | null }>> {
+  const { results } = await env.OFFICE_DB.prepare("SELECT id, payload_json, version FROM eng_draft WHERE party_id = ? AND kind = 'invoice' AND direction = 'sell' AND issued_document_id IS NULL ORDER BY id").bind(partyId).all<{ id: number; payload_json: string; version: number }>();
+  const ready: Array<{ id: number; version: number; totals: Totals | null }> = [];
+  for (const d of results ?? []) { const v = validateDraft(partyId, parse(d.payload_json)); if (v.ok) ready.push({ id: Number(d.id), version: Number(d.version), totals: v.totals }); }
+  return ready;
+}
+
 export async function readDraft(env: Env, id: number): Promise<{ id: number; kind: string; direction: string; partyId: number | null; payload: DraftPayload; version: number; issuedDocumentId: number | null; validation: DraftValidation }> {
   const d = await load(env, id);
   if (!d) throw new EngineError("not_found", "there is no such draft");

@@ -538,10 +538,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Run 2 (2026-11-10, run 42988829565, a fresh staging business, the real model, after the prompt fixes): PASSED](docs/decisions/interpreter-stack.md) (new)
 - [Expense method check (2026-11-15, Pierre said yes)](docs/decisions/interpreter-stack.md) (new)
 
-### [interpreter-sell](docs/decisions/interpreter-sell.md): The model as an interpreter: selling by sentence (2026-12-01) (5 sections, listed 2026-12-01)
+### [interpreter-sell](docs/decisions/interpreter-sell.md): The model as an interpreter: selling by sentence (2026-12-01) (6 sections, listed 2026-12-01)
 - [What is offered in this slice](docs/decisions/interpreter-sell.md) (new)
 - [Rules this slice pins](docs/decisions/interpreter-sell.md) (new)
 - [Pass rule for the real-model run (written before any run)](docs/decisions/interpreter-sell.md) (new)
+- [Issuing an invoice by sentence (built the same day)](docs/decisions/interpreter-sell.md) (new)
 - [Not in this slice](docs/decisions/interpreter-sell.md) (new)
 
 ### [interpreter-stock](docs/decisions/interpreter-stock.md): The model as an interpreter: the stock capabilities (2026-11-11) (9 sections, listed 2026-11-28)

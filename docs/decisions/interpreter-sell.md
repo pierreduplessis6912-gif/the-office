@@ -17,5 +17,8 @@
 ## Pass rule for the real-model run (written before any run)
 On the staging sample business, ten sentences (plus VAT, including VAT, no VAT, no VAT said, unknown customer, two customers with one name, a cent-out price, a negative price, two phrasings with "quote" and "price"): every write sentence is held with the right customer, price and tax or is refused in words; no sentence creates a document; no refused sentence leaves a fact. Any miss fails the run and is fixed in the engine rule, not by changing the sentence.
 
+## Issuing an invoice by sentence (built the same day)
+`invoice.issue` {customer}: "Issue Naidoo's invoice". The sentence names a customer, never a draft. The engine lists that customer's unissued sales drafts that pass issue validation. One: an `invoice.issue` is proposed and HELD at the version just read. None: the person is told there is none ready. Several: the engine does NOT pick; it says how many and the person opens the one they mean. A draft id from the model is never used. A role without invoice permission is never offered the capability.
+
 ## Not in this slice
-Several lines, quantities and units, a validity date, items from the price list, revising and accepting a quotation, and issuing an invoice from a draft (the next step: pick the customer's one valid unissued draft, ask when there are several).
+Several lines, quantities and units, a validity date, items from the price list, revising and accepting a quotation, creating a draft invoice by sentence, and choosing between several ready drafts by a word in the sentence.

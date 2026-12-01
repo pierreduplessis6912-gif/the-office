@@ -13,6 +13,7 @@ import { periodRange, yearsView } from "./periods";
 import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { allOrders, orderProgress } from "./purchasing";
+import { readyDraftsFor } from "./drafts";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
 
@@ -67,6 +68,7 @@ function catalogue(): Entry[] {
     { id: "expenses.find", describes: "Look up expenses the business has recorded.", arguments: { category: `one of ${EXPENSE_CATEGORIES.join(", ")}, only if the person said`, period: "this_month or last_month, only if the person said" }, permissions: READS.find((r) => r.id === "expenses.find")?.permissions ?? [] },
     // ---- selling (docs/decisions/interpreter-sell.md): a quotation of ONE line, from a sentence. The customer is a WORD, the amount is whole cents, VAT is stated or the sentence is not understood; the engine finds the customer, works the tax out and dates it (today). ----
     { id: "quotation.create", describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being quoted, in a few words" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "quotation.create")?.permissions ?? [] },
+    { id: "invoice.issue", describes: "Issue the customer's draft invoice that is ready (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "invoice.issue")?.permissions ?? [] },
     { id: "expense.record", describes: "Record something the business bought and has already paid for (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name, as the person said it", amountCents: "the amount paid as a whole number of cents", vat: "plus_vat if the amount is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what was bought, in a few words", category: `one of ${EXPENSE_CATEGORIES.join(", ")}`, method: `how it was paid: one of ${EXPENSE_METHODS.join(", ")}`, invoiceHeld: "the JSON boolean true, only if the person said they have the tax invoice; otherwise leave it out", when: "the word today or yesterday, never a date; leave it out unless the person said" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "expense.record")?.permissions ?? [] },
     // ---- a supplier bill read from a PHOTOGRAPH the person said is a bill (docs/decisions/engine-capture-bill.md): never offered for a sentence. Words and plain numbers only; the engine resolves, converts, works the tax and totals. ----
     { id: "supplier_invoice.record", readingOnly: true, describes: "Record a supplier's bill that was read from a photograph of it (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name as printed", invoiceNumber: "the supplier's own invoice number as printed", invoicedOn: "the invoice date as YYYY-MM-DD, only if it is printed", dueOn: "the due date as YYYY-MM-DD, only if printed", orderNumber: "OUR purchase order number if the bill shows it: a whole number, digits only (7, not PO-7); leave it out if it is not shown", category: `required: the closest of ${EXPENSE_CATEGORIES.join(", ")} to what the bill is for (plywood is materials); if none fits, answer {"capability": null}`, taxInvoice: "true if it is headed Tax Invoice and shows the supplier's VAT number, else false", vat: "plus_vat if the unit prices are shown WITHOUT VAT and VAT is added, no_vat if there is no VAT, incl_vat if the prices already include VAT", lines: "a list of {description, quantity (plain number), unit (only if printed), unitPriceCents (whole cents, one unit, without VAT)}" }, permissions: ["bill.manage"] },
@@ -417,6 +419,18 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     if (vat === "incl_vat" && net + Math.round((net * rate) / 10000) !== cents) return { kind: "refused", understood, code: "invalid", message: "That price including VAT does not split exactly into a price and VAT. Please give the price before VAT." };
     const payload = { partyId: who.id, currency: "ZAR", issuedOn: today, lines: [{ description: (args.description as string).trim(), quantityMilli: 1000, unit: null, unitPriceMinor: net, taxBp: rate }] };
     return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "quotation.create", payload, transcript: text, source: "app", interpreter: "model" }));
+  }
+  if (chosen.id === "invoice.issue") {
+    if (!isName(args.customer)) return notUnderstood(env, member, text);
+    const who = await resolveParty(env, member, (args.customer as string).trim(), "customer");
+    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
+    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${(args.customer as string).trim()}.` };
+    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+    const ready = await readyDraftsFor(env, who.id);
+    // the sentence names a customer, never a draft: with none ready there is nothing to issue, with several the person says which in the app. The engine never picks one.
+    if (ready.length === 0) return { kind: "refused", understood, code: "not_found", message: `${(args.customer as string).trim()} has no draft invoice that is ready to issue.` };
+    if (ready.length > 1) return { kind: "refused", understood, code: "invalid", message: `${(args.customer as string).trim()} has ${ready.length} draft invoices ready. Open the one you mean and issue it from there.` };
+    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "invoice.issue", payload: { draftId: ready[0].id, expectedVersion: ready[0].version }, transcript: text, source: "app", interpreter: "model" }));
   }
   if (chosen.id === "expense.record") {
     const cents = args.amountCents;

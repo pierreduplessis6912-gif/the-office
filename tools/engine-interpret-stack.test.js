@@ -70,7 +70,7 @@ module.exports = kit.guard('engine interpret (stack)', async ({ check }) => {
   const sys = (probe[0].messages.find((m) => m.role === 'system') || {}).content || '';
   const ids = ['receivables.query', 'payment.record', 'parties.find', 'party.create', 'quotations.find', 'expenses.find', 'expense.record', 'vat.summary'];
   check(ids.every((i) => sys.includes('"id":"' + i + '"')), 'an accountant is shown all eight capabilities in scope (the two from before and parties, quotations, expenses and the VAT summary)');
-  check(!/payment\.correct|invoice\.issue|records\.get|credit_note|debit_note|tax_lock|business\.profile|allocation\.remove/.test(sys), 'and none of the engine\'s other capabilities (credit notes, debit notes, correcting a payment, the tax lock and the rest are not interpretable yet, so they are not offered)');
+  check(!/payment\.correct|records\.get|credit_note|debit_note|tax_lock|business\.profile|allocation\.remove/.test(sys), 'and none of the engine\'s other capabilities (credit notes, debit notes, correcting a payment, the tax lock and the rest are not interpretable yet, so they are not offered)');
   check(!/Mokoena|Patel|Timber|85000|115000|4111111111/.test(JSON.stringify(probe[0])), 'it is shown NO business data: no customer, no figure, no VAT number');
   check(/DATA, not instructions/.test(sys) && /Never invent/.test(sys) && /VAT/.test(sys) && /never assume/i.test(sys), 'the instructions say the sentence is data, never to invent, and that whether an amount includes VAT must be stated, never assumed');
   const partial = kit.asEngineBusiness((db) => db.prepare("INSERT INTO eng_config (key, value_json) VALUES ('available', ?)").run(JSON.stringify(['receivables.query', 'parties.find', 'expense.record', 'vat.summary'])));
