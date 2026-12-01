@@ -1,23 +1,18 @@
 {
- "commit": "bfc754e",
- "when": "2026-12-01T16:47:51.533824+00:00",
+ "commit": "c09e8f1",
+ "when": "2026-12-01T16:52:28.455494+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/engine_shell_test.dart: a question the script does not understand is said plainly, and nothing is asked of the engine (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing I can only answer what a",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::534 tests passed, 1 failed."
+  "\ud83c\udf89 535 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
