@@ -109,6 +109,16 @@ void main() {
       expect(lines.any((l) => l.label == 'Total'), isFalse);
     });
 
+    test('a draft invoice made from a sentence is shown in the engine\'s own words', () {
+      final t = parseInterpret(200, <String, Object?>{
+        'status': 'ok',
+        'understood': <String, Object?>{'capability': 'invoice.draft', 'interpreter': 'model'},
+        'result': <String, Object?>{'draftId': 5, 'message': 'Draft invoice #5 for Mokoena: R11,500.00 in total. Nothing is issued yet.'},
+      });
+      expect(t.kind, AssistantKind.captured);
+      expect(t.message, contains('R11,500.00'));
+    });
+
     test('without a name the supplier is shown by number, never invented', () {
       final lines = heldLines(_held('assistant-pending-expense', 2));
       expect(_value(lines, 'Supplier'), 'Supplier #3');

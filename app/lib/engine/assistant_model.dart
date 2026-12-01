@@ -96,6 +96,12 @@ AssistantTurn parseInterpret(int status, Object? body) {
   if (b['status'] != 'ok') return const AssistantTurn.unusable();
   final r = _map(b['result']);
   if (r == null) return const AssistantTurn.unusable();
+  // a draft invoice made from a sentence: the engine's own words about it (the draft number and total), shown plainly. It is a working copy, not a sale.
+  if (capability == 'invoice.draft') {
+    final said = _text(r['message']);
+    if (said == null) return const AssistantTurn.unusable();
+    return AssistantTurn(kind: AssistantKind.captured, capability: capability, message: said);
+  }
   if (capability == 'vat.summary') {
     final period = _map(r['period']);
     final f1 = _int(r['field1Minor']), f4 = _int(r['field4Minor']), input = _int(r['inputTaxMinor']), net = _int(r['netVatMinor']);

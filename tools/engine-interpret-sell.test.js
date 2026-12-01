@@ -23,6 +23,12 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
     say(/Issue invoice with a draft id/, JSON.stringify({ capability: 'invoice.issue', arguments: { customer: 'Naidoo Interiors', draftId: 1 } })),
     say(/Who is Naidoo\?/, call('parties.find', { name: 'Naidoo' })),
     say(/Who is Dube Builders\?/, call('parties.find', { name: 'Dube Builders' })),
+    say(/Invoice Naidoo R10000 plus VAT for the lounge floor/, call('invoice.draft', { customer: 'Naidoo Interiors', amountCents: 1000000, vat: 'plus_vat', description: 'lounge floor' })),
+    say(/Invoice Naidoo R11500 including VAT for the kitchen/, call('invoice.draft', { customer: 'Naidoo Interiors', amountCents: 1150000, vat: 'incl_vat', description: 'kitchen floor' })),
+    say(/Invoice Naidoo R10000, tax not said/, call('invoice.draft', { customer: 'Naidoo Interiors', amountCents: 1000000, description: 'Floor' })),
+    say(/Invoice Nobody R100 plus VAT/, call('invoice.draft', { customer: 'Nobody Ltd', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
+    say(/Invoice Dube R100 plus VAT/, call('invoice.draft', { customer: 'Dube', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
+    say(/Quote with a lower case description/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 10000, vat: 'plus_vat', description: 'lounge floor' })),
     say(/negative quote/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: -100, vat: 'plus_vat', description: 'x' })),
     say(/quote with a tax rate/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', amountCents: 100, vat: 'plus_vat', description: 'x', taxBp: 0 } })),
     say(/quote with a customer id/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', partyId: 1, amountCents: 100, vat: 'plus_vat', description: 'x' } })),
@@ -87,6 +93,22 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
   check(status(r) === 422 && body(r).error === 'not_understood' || (status(r) === 200 && body(r).status === 'held' && (await pendingOf([open(NAIDOO), save(D, GOOD)], 'Issue invoice with a draft id')).every((x) => JSON.parse(x.payload).draftId === D)), 'a draft id from the model is never used: the engine finds the draft itself');
   r = await interpret("Issue Naidoo's invoice", { before: [open(NAIDOO), save(D, GOOD)], role: 'sales' });
   check(status(r) >= 400 && noDocs(r) , 'a salesperson (who may not issue invoices) is never offered the capability: the sentence is refused and nothing is written');
+  // ---- a draft invoice by sentence: the engine's working copy, never a sale; issuing it is a separate held request ----
+  const drafts = (res) => ((res.writes && res.writes.eng_draft && res.writes.eng_draft.added) || []).length;
+  r = await interpret('Invoice Naidoo R10000 plus VAT for the lounge floor');
+  check(status(r) === 200 && body(r).status === 'ok' && Number.isInteger((body(r).result || {}).draftId) && /R11,500\.00 in total/.test((body(r).result || {}).message || '') && /Nothing is issued yet/.test((body(r).result || {}).message || '') && drafts(r) === 1 && noDocs(r) && added(r, 'eng_event') === 0, 'a draft invoice by sentence makes ONE working copy (the engine\'s total in its words) and records no document and no business fact');
+  r = await interpret('Invoice Naidoo R11500 including VAT for the kitchen');
+  check(status(r) === 200 && /R11,500\.00 in total/.test((body(r).result || {}).message || '') && drafts(r) === 1, 'a price including VAT is split by the engine as for a quotation');
+  for (const t of ['Invoice Naidoo R10000, tax not said', 'Invoice Nobody R100 plus VAT', 'Invoice Dube R100 plus VAT']) {
+    r = await interpret(t);
+    check(drafts(r) === 0 && noDocs(r) && (status(r) === 422 || status(r) >= 400 || body(r).status !== 'ok' || !(body(r).result || {}).draftId), `"${t}": no draft is made (VAT unsaid, an unknown customer or two matching customers)`);
+  }
+  const sale = await kit.route({ env: ENV_A, ai: SCRIPT, before: [SEED, ...CUSTOMERS, { method: 'POST', path: '/engine/interpret', role: 'accountant', body: { text: 'Invoice Naidoo R10000 plus VAT for the lounge floor' } }], method: 'POST', path: '/engine/interpret', role: 'accountant', body: { text: "Issue Naidoo's invoice" } });
+  check(status(sale) === 200 && body(sale).status === 'held' && added(sale, 'eng_document') === 0, 'the whole sentence path: a draft by sentence, then "Issue Naidoo\'s invoice" is only HELD, no invoice until a person approves');
+  const lower = await heldPayload('Quote with a lower case description');
+  check(lower && lineOf(lower).description === 'Lounge floor', 'the first letter of a quoted line is capitalised for the person\'s eyes ("lounge floor" is held as "Lounge floor")');
+  const salesDraft = await interpret('Invoice Naidoo R10000 plus VAT for the lounge floor', { role: 'sales' });
+  check(drafts(salesDraft) === 0 && noDocs(salesDraft), 'a role that may not work on drafts makes none');
 });
 
 if (require.main === module) kit.standalone(module.exports);

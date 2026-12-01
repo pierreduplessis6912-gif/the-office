@@ -13,7 +13,7 @@ import { periodRange, yearsView } from "./periods";
 import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { allOrders, orderProgress } from "./purchasing";
-import { readyDraftsFor } from "./drafts";
+import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
 
@@ -29,7 +29,7 @@ const SUPPLIER_PAY_METHODS = ["eft", "cash", "card", "cheque", "other"] as const
 /** The words a sentence must contain for each way of paying a supplier. The engine reads the sentence too: a method the model supplies that the sentence never says is NOT understood (procurement model run 43704907826: "Paid X R500" came back with method eft, invented). "other" needs the word itself. */
 const SUPPLIER_PAY_WORDS: Record<string, RegExp> = { eft: /\b(?:eft|e\.f\.t|bank|transfer|online|swift)\b/i, cash: /\bcash\b/i, card: /\b(?:card|visa|mastercard|swipe|tapped?)\b/i, cheque: /\b(?:cheque|check)\b/i, other: /\bother\b/i };
 const saysMethod = (text: string, method: string): boolean => SUPPLIER_PAY_WORDS[method]?.test(text) === true;
-interface Entry { id: string; describes: string; arguments: Record<string, string>; permissions: readonly EnginePermission[]; anyOf?: readonly EnginePermission[]; readingOnly?: true }   // readingOnly: offered ONLY for words read from a picture the person said is that kind of document, never for a typed or spoken sentence
+interface Entry { id: string; describes: string; arguments: Record<string, string>; permissions: readonly EnginePermission[]; anyOf?: readonly EnginePermission[]; readingOnly?: true; gate?: string }   // readingOnly: offered ONLY for words read from a picture the person said is that kind of document, never for a typed or spoken sentence
 
 const JOB_DAY_WORDS = ["today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 // The attention list takes NO narrowing. A sentence that narrows it (a kind of item, a customer, "only") is not understood even when the model dropped the narrowing and chose the plain list: answering with the whole list would pass for the answer to a question that was not asked. "What's" and "forgotten about" are not narrowing.
@@ -68,6 +68,7 @@ function catalogue(): Entry[] {
     { id: "expenses.find", describes: "Look up expenses the business has recorded.", arguments: { category: `one of ${EXPENSE_CATEGORIES.join(", ")}, only if the person said`, period: "this_month or last_month, only if the person said" }, permissions: READS.find((r) => r.id === "expenses.find")?.permissions ?? [] },
     // ---- selling (docs/decisions/interpreter-sell.md): a quotation of ONE line, from a sentence. The customer is a WORD, the amount is whole cents, VAT is stated or the sentence is not understood; the engine finds the customer, works the tax out and dates it (today). ----
     { id: "quotation.create", describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being quoted, in a few words" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "quotation.create")?.permissions ?? [] },
+    { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being invoiced, in a few words" }, permissions: ["drafts.edit"], gate: "invoice.issue" },
     { id: "invoice.issue", describes: "Issue the customer's draft invoice that is ready (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "invoice.issue")?.permissions ?? [] },
     { id: "expense.record", describes: "Record something the business bought and has already paid for (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name, as the person said it", amountCents: "the amount paid as a whole number of cents", vat: "plus_vat if the amount is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what was bought, in a few words", category: `one of ${EXPENSE_CATEGORIES.join(", ")}`, method: `how it was paid: one of ${EXPENSE_METHODS.join(", ")}`, invoiceHeld: "the JSON boolean true, only if the person said they have the tax invoice; otherwise leave it out", when: "the word today or yesterday, never a date; leave it out unless the person said" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "expense.record")?.permissions ?? [] },
     // ---- a supplier bill read from a PHOTOGRAPH the person said is a bill (docs/decisions/engine-capture-bill.md): never offered for a sentence. Words and plain numbers only; the engine resolves, converts, works the tax and totals. ----
@@ -200,7 +201,7 @@ const NOT_UNDERSTOOD = "I did not understand that as something I can do, so noth
 async function usable(env: Env, member: Member, opts?: InterpretOptions): Promise<Entry[]> {
   const scoped = await withEngineAvailability(env);
   const perms = permissionsFor(member.caps);
-  return catalogue().filter((e) => (!e.readingOnly || opts?.only?.includes(e.id) === true) && isAvailable(scoped, e.id) && e.permissions.every((p) => perms.has(p)) && (!e.anyOf || e.anyOf.some((p) => perms.has(p))));
+  return catalogue().filter((e) => (!e.readingOnly || opts?.only?.includes(e.id) === true) && isAvailable(scoped, e.gate ?? e.id) && e.permissions.every((p) => perms.has(p)) && (!e.anyOf || e.anyOf.some((p) => perms.has(p))));
 }
 
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
@@ -403,7 +404,7 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
     return { kind: "read", understood, outcome: await invokeRead(env, member, "quotations.find", { partyId: who.id }) };
   }
-  if (chosen.id === "quotation.create") {
+  if (chosen.id === "quotation.create" || chosen.id === "invoice.draft") {
     const cents = args.amountCents;
     const vat = args.vat;
     if (!isName(args.customer) || typeof cents !== "number" || !Number.isInteger(cents) || cents < 1 || cents > MAX_MODEL_AMOUNT_CENTS) return notUnderstood(env, member, text);
@@ -417,8 +418,24 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     const net = vat === "incl_vat" ? Math.round((cents * 10000) / (10000 + rate)) : cents;
     // a price that includes VAT is turned into the price before VAT; if that does not come back to the same amount to the cent, the person is asked for the price before VAT rather than shown a quotation a cent out
     if (vat === "incl_vat" && net + Math.round((net * rate) / 10000) !== cents) return { kind: "refused", understood, code: "invalid", message: "That price including VAT does not split exactly into a price and VAT. Please give the price before VAT." };
-    const payload = { partyId: who.id, currency: "ZAR", issuedOn: today, lines: [{ description: (args.description as string).trim(), quantityMilli: 1000, unit: null, unitPriceMinor: net, taxBp: rate }] };
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "quotation.create", payload, transcript: text, source: "app", interpreter: "model" }));
+    // the first letter is capitalised for the person's eyes ("lounge floor" is shown as "Lounge floor"); the words are the model's, nothing else is changed
+    const said = (args.description as string).trim();
+    const description = said.charAt(0).toUpperCase() + said.slice(1);
+    const line = { description, quantityMilli: 1000, unit: null, unitPriceMinor: net, taxBp: rate };
+    if (chosen.id === "quotation.create") {
+      return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "quotation.create", payload: { partyId: who.id, currency: "ZAR", issuedOn: today, lines: [line] }, transcript: text, source: "app", interpreter: "model" }));
+    }
+    // a draft invoice is the engine's one mutable working copy (drafts.ts): it needs no approval and records no business fact; ISSUING it is still a held request (invoice.issue). It is checked BEFORE it is made, so a bad one leaves nothing behind.
+    const content = { currency: "ZAR", issuedOn: today, lines: [line] };
+    const checked = validateDraft(who.id, content);
+    if (!checked.ok) return { kind: "refused", understood, code: "invalid", message: `That draft invoice is not ready: ${checked.errors[0]?.message ?? "something is missing"}.` };
+    const ctx = { actorEmail: member.email, contract: "interpret.draft", contractVersion: 1 };
+    const opened = await createDraft(env, { kind: "invoice", direction: "sell", partyId: who.id }, ctx);
+    const saved = await saveDraft(env, opened.id, { expectedVersion: opened.version, partyId: who.id, payload: content }, ctx);
+    const gross = saved.validation.totals?.grossMinor ?? checked.totals?.grossMinor ?? 0;
+    const grouped = String(Math.floor(gross / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    const amount = `R${grouped}.${String(gross % 100).padStart(2, "0")}`;
+    return { kind: "read", understood, outcome: { status: "ok", result: { draftId: opened.id, message: `Draft invoice #${opened.id} for ${who.name}: ${amount} in total. Nothing is issued yet. Say "Issue ${who.name}'s invoice" to put it up for approval.` } } };
   }
   if (chosen.id === "invoice.issue") {
     if (!isName(args.customer)) return notUnderstood(env, member, text);
