@@ -57,7 +57,15 @@ export async function forwardToBusiness(request: Request, env: Env, businessId: 
   const headers = new Headers(request.headers);
   headers.delete("X-Target-Business");
   headers.set("X-Business-Id", businessId);
-  return namespace.get(namespace.idFromName(objectNameFor(businessId)), { locationHint: "weur" }).fetch(new Request(request, { headers }));
+  try {
+    return await namespace.get(namespace.idFromName(objectNameFor(businessId)), { locationHint: "weur" }).fetch(new Request(request, { headers }));
+  } catch (error) {
+    // An object that throws would otherwise reach the person as Cloudflare's bare "error code: 1101". The reason is logged for everyone and shown only to a caller holding the admin key.
+    const reason = String((error as { message?: string } | null)?.message ?? error).slice(0, 400);
+    console.error(JSON.stringify({ level: "error", message: "a business's object threw", business: businessId, error: reason }));
+    const admin = request.headers.get("X-Admin-Key");
+    return Response.json(admin && admin === env.ADMIN_KEY ? { error: "the business object threw", reason } : { error: "temporarily unavailable" }, { status: 500 });
+  }
 }
 
 // An internal call from the Worker to a business's object, with the admin keys it holds itself (used to create a business's owner and to check a membership at sign-in).
