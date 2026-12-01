@@ -377,7 +377,8 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
   // a quotation, or a draft invoice about to be issued: the customer, the date and each line as the engine holds them, and the totals the ENGINE stamped. Nothing is worked out here.
   if (a.type == 'engine.quotation.create' || a.type == 'engine.invoice.issue') {
     final isIssue = a.type == 'engine.invoice.issue';
-    final d = isIssue ? _map(draft?['payload']) : p;
+    final draftPayload = draft == null ? null : _map(draft['payload']);
+    final d = isIssue ? draftPayload : p;
     if (isIssue && d == null) {
       out.add(HeldLine('Draft invoice', '#${_text(p['draftId']) ?? ''}'));
       out.add(const HeldLine('Details', 'Could not be loaded. Open the draft invoice to check it before approving.'));
@@ -386,7 +387,8 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
     final doc = d ?? p;
     final cur = _text(doc['currency']) ?? currency;
     String m(Object? v) { final n = _int(v); return n == null ? '' : randFromMinor(n, currency: cur); }
-    final who = _int(isIssue ? draft?['partyId'] : p['partyId']);
+    final draftParty = draft == null ? null : draft['partyId'];
+    final who = _int(isIssue ? draftParty : p['partyId']);
     if (who != null) out.add(HeldLine('Customer', names[who] ?? 'Customer #$who'));
     final date = _text(doc['issuedOn']);
     if (date != null) out.add(HeldLine('Date', date));
@@ -405,7 +407,9 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
       ];
       out.add(HeldLine(what, parts.join(', ')));
     }
-    final totals = _map(isIssue ? _map(draft?['validation'])?['totals'] : p['totals']);
+    final validation = draft == null ? null : _map(draft['validation']);
+    final draftTotals = validation == null ? null : validation['totals'];
+    final totals = _map(isIssue ? draftTotals : p['totals']);
     if (totals != null) {
       final net = m(totals['netMinor']);
       final tax = m(totals['taxMinor']);
