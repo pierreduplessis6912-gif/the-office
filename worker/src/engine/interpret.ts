@@ -14,8 +14,11 @@ import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
+import { addMemory } from "./facts";
+import { MEMORY_KINDS } from "./memory";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
+import { EngineError } from "./errors";
 
 const MAX_TEXT = 500;
 const MAX_READING_TEXT = 3500;   // text read from a picture is longer than a spoken sentence
@@ -68,6 +71,9 @@ function catalogue(): Entry[] {
     { id: "expenses.find", describes: "Look up expenses the business has recorded.", arguments: { category: `one of ${EXPENSE_CATEGORIES.join(", ")}, only if the person said`, period: "this_month or last_month, only if the person said" }, permissions: READS.find((r) => r.id === "expenses.find")?.permissions ?? [] },
     // ---- selling (docs/decisions/interpreter-sell.md): a quotation of ONE line, from a sentence. The customer is a WORD, the amount is whole cents, VAT is stated or the sentence is not understood; the engine finds the customer, works the tax out and dates it (today). ----
     { id: "quotation.create", describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being quoted, in a few words" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "quotation.create")?.permissions ?? [] },
+    // ---- memory (docs/decisions/memory.md): what the business remembers, by sentence. A note is the PERSON'S OWN WORDS (never the model's paraphrase); the model only says which kind it is and, if one was named, whose. ----
+    { id: "memory.recall", describes: "Look up what the business remembers (notes, decisions, ideas, measurements, promises).", arguments: { question: "the few key words to look for, as the person said them (not a whole sentence)", about: "a customer's or supplier's name, only if the person named one" }, permissions: ["party.read"] },
+    { id: "memory.note", describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" }, permissions: ["party.read"], gate: "memory.recall" },
     { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being invoiced, in a few words" }, permissions: ["drafts.edit"], gate: "invoice.issue" },
     { id: "invoice.issue", describes: "Issue the customer's draft invoice that is ready (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "invoice.issue")?.permissions ?? [] },
     { id: "expense.record", describes: "Record something the business bought and has already paid for (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name, as the person said it", amountCents: "the amount paid as a whole number of cents", vat: "plus_vat if the amount is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what was bought, in a few words", category: `one of ${EXPENSE_CATEGORIES.join(", ")}`, method: `how it was paid: one of ${EXPENSE_METHODS.join(", ")}`, invoiceHeld: "the JSON boolean true, only if the person said they have the tax invoice; otherwise leave it out", when: "the word today or yesterday, never a date; leave it out unless the person said" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "expense.record")?.permissions ?? [] },
@@ -403,6 +409,33 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${(args.customer as string).trim()}.` };
     if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
     return { kind: "read", understood, outcome: await invokeRead(env, member, "quotations.find", { partyId: who.id }) };
+  }
+  if (chosen.id === "memory.recall" || chosen.id === "memory.note") {
+    if (args.about !== undefined && !isName(args.about)) return notUnderstood(env, member, text);
+    let subject: { kind: "party"; id: number } | null = null;
+    if (args.about !== undefined) {
+      const named = (args.about as string).trim();
+      let who = await resolveParty(env, member, named, "customer");
+      if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
+      if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
+      if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer or supplier called ${named}. Leave the name out to remember it without one.` };
+      if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+      subject = { kind: "party", id: who.id };
+    }
+    if (chosen.id === "memory.recall") {
+      if (typeof args.question !== "string" || !args.question.trim() || args.question.length > 300) return notUnderstood(env, member, text);
+      return { kind: "read", understood, outcome: await invokeRead(env, member, "memory.recall", { question: args.question, ...(subject ? { aboutKind: "party", aboutId: subject.id } : {}) }) };
+    }
+    // the engine reads the sentence too: only a sentence that asks to remember something is remembered, whatever a model chose
+    if (!/\b(?:remember|make a note|note that|noted|keep in mind|don'?t forget|do not forget)\b/i.test(text)) return notUnderstood(env, member, text);
+    if (typeof args.kind !== "string" || !(MEMORY_KINDS as readonly string[]).includes(args.kind)) return notUnderstood(env, member, text);
+    try {
+      const made = await addMemory(env, { text: text.trim(), kind: args.kind as (typeof MEMORY_KINDS)[number], subject, channel: "assistant" }, { actorEmail: member.email, contract: "interpret.memory", contractVersion: 1 });
+      return { kind: "read", understood, outcome: { status: "ok", result: { memoryId: made.memoryId, message: `Remembered${subject ? " against that customer or supplier" : ""}. You can ask me about it any time.` } } };
+    } catch (e) {
+      if (e instanceof EngineError) return { kind: "refused", understood, code: e.code, message: e.message };
+      throw e;
+    }
   }
   if (chosen.id === "quotation.create" || chosen.id === "invoice.draft") {
     const cents = args.amountCents;

@@ -17,7 +17,7 @@
 |---|---|---|
 | M1 | Remember, withdraw, replace; recall by words; about a record; routes `/engine/memory`; MCP-ready reads (`memory.recall`, `memory.about`) | **Built 2026-11-30, CI-tested** |
 | M2 | App: a "Remember" box and a search on the web preview; a Notes block on a customer and a document | Not started |
-| M3 | Sentences: "remember that Mokoena wants grey grout", "what did Mokoena say about the grout"; voice and photo captures kept as memories (the photo is the memory, its caption the words) | Not started |
+| M3 | Sentences: "remember that Mokoena wants grey grout", "what did Mokoena say about the grout"; voice and photo captures kept as memories (the photo is the memory, its caption the words) | Sentences built 2026-12-01 (scripted model, CI): `memory.note` keeps THE PERSON'S OWN WORDS (never a model's paraphrase) and only for a sentence that says to remember; `memory.recall` finds by key words, scoped to what the asker may see. Voice and photo captures as memories: not started. Real-model run: not yet |
 | M4 | A timeline for a customer or job: notes, photos, quotes, invoices and payments together | Not started |
 | M5 | Learning: patterns noticed from memories, proposed to the owner (never silently applied) | Not started |
 

@@ -119,6 +119,24 @@ void main() {
       expect(t.message, contains('R11,500.00'));
     });
 
+    test('what the business remembers is listed in the engine\'s own words, newest first, with dates', () {
+      final t = parseInterpret(200, <String, Object?>{
+        'status': 'ok',
+        'understood': <String, Object?>{'capability': 'memory.recall', 'interpreter': 'model'},
+        'result': <String, Object?>{'memories': <Object?>[
+          <String, Object?>{'text': 'Naidoo wants the gate in matt black', 'at': '2026-12-01T17:48:00.282Z'},
+          <String, Object?>{'text': 'Quote the lounge floor in oak', 'at': '2026-11-30T09:00:00.000Z'},
+        ]},
+      });
+      expect(t.kind, AssistantKind.captured);
+      expect(t.message, '\u2022 Naidoo wants the gate in matt black (2026-12-01)\n\u2022 Quote the lounge floor in oak (2026-11-30)');
+    });
+
+    test('nothing remembered is said plainly', () {
+      final t = parseInterpret(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'memory.recall', 'interpreter': 'model'}, 'result': <String, Object?>{'memories': <Object?>[]}});
+      expect(t.message, 'Nothing is remembered about that.');
+    });
+
     test('without a name the supplier is shown by number, never invented', () {
       final lines = heldLines(_held('assistant-pending-expense', 2));
       expect(_value(lines, 'Supplier'), 'Supplier #3');

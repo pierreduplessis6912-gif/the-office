@@ -96,6 +96,27 @@ AssistantTurn parseInterpret(int status, Object? body) {
   if (b['status'] != 'ok') return const AssistantTurn.unusable();
   final r = _map(b['result']);
   if (r == null) return const AssistantTurn.unusable();
+  // what was remembered, said in the engine's words: a note's own text and its date, newest first. Nothing is added, ranked or summarised here.
+  if (capability == 'memory.note') {
+    final said = _text(r['message']);
+    if (said == null) return const AssistantTurn.unusable();
+    return AssistantTurn(kind: AssistantKind.captured, capability: capability, message: said);
+  }
+  if (capability == 'memory.recall') {
+    final found = _list(r['memories']);
+    if (found.isEmpty) return AssistantTurn(kind: AssistantKind.captured, capability: capability, message: 'Nothing is remembered about that.');
+    final lines = <String>[];
+    for (final m in found) {
+      final item = _map(m);
+      if (item == null) continue;
+      final text = _text(item['text']);
+      if (text == null) continue;
+      final at = _text(item['at']);
+      lines.add('\u2022 $text${at == null || at.length < 10 ? '' : ' (${at.substring(0, 10)})'}');
+    }
+    if (lines.isEmpty) return const AssistantTurn.unusable();
+    return AssistantTurn(kind: AssistantKind.captured, capability: capability, message: lines.join('\n'));
+  }
   // a draft invoice made from a sentence: the engine's own words about it (the draft number and total), shown plainly. It is a working copy, not a sale.
   if (capability == 'invoice.draft') {
     final said = _text(r['message']);
