@@ -1,23 +1,18 @@
 {
- "commit": "46856c2",
- "when": "2026-12-01T11:55:57.833203+00:00",
+ "commit": "b42491f",
+ "when": "2026-12-01T12:00:38.149026+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/assistant_model_test.dart: writes are held if the draft cannot be read, the approver is told so and nothing is invented (failed)",
-  "Expected: '#3'",
-  "Actual: '#'",
-  "Which: is different. Both strings start the same, but the actual value is missing the following trailing characters: 3"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::533 tests passed, 1 failed."
+  "\ud83c\udf89 534 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
