@@ -1,18 +1,18 @@
 {
- "commit": "daaf009",
- "when": "2026-11-30T17:56:26.325831+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 531 tests passed."
+ "commit": "9fd10af",
+ "when": "2026-12-01T11:53:01.271533+00:00",
+ "analyze": "failure",
+ "analyze_errors": 6,
+ "analyze_error_lines": [
+  "error \u2022 Conditions must have a static type of 'bool'. Try changing the condition \u2022 lib/engine/assistant_model.dart:389:32 \u2022 non_bool_condition",
+  "error \u2022 Expected an identifier \u2022 lib/engine/assistant_model.dart:389:64 \u2022 missing_identifier",
+  "error \u2022 Expected to find ':' \u2022 lib/engine/assistant_model.dart:389:64 \u2022 expected_token",
+  "error \u2022 Conditions must have a static type of 'bool'. Try changing the condition \u2022 lib/engine/assistant_model.dart:408:35 \u2022 non_bool_condition",
+  "error \u2022 Expected an identifier \u2022 lib/engine/assistant_model.dart:408:86 \u2022 missing_identifier",
+  "error \u2022 Expected to find ':' \u2022 lib/engine/assistant_model.dart:408:86 \u2022 expected_token"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
