@@ -1140,6 +1140,9 @@ jobs:
           python3 tools/brand-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::a logo upload did not behave as expected; see the lines above"
           # memory: remember and recall through the real routes (tools/memory-story.py)
           python3 tools/memory-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the memory story did not finish; see the lines above"
+          # Block 1 (docs/BLOCKS.md): another business must not be readable through this one's login (tools/isolation-check.py); then a snapshot restored over this used business must leave the books exactly as they were (tools/restore-check.py)
+          python3 tools/isolation-check.py "$BASE" "$TOKEN" "$B" staging-two || echo "::warning::tenant isolation did not hold; see the lines above"
+          python3 tools/restore-check.py "$BASE" "$TOKEN" "$B" || echo "::warning::the restore did not leave the books as they were; see the lines above"
           # then the printed pages, which now carry that logo
           python3 tools/print-story.py "$BASE" "$TOKEN" "$B" /tmp/printed || echo "::warning::a printed page did not come back as a PDF; see the lines above"
 
