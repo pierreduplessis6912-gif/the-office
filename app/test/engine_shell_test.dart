@@ -104,7 +104,7 @@ void main() {
   testWidgets('a question the script does not understand is said plainly, and nothing is asked of the engine', (tester) async {
     await _open(tester, FixtureEngineApi(_fx));
     await _ask(tester, 'hello there');
-    expect(find.textContaining('I can only answer what a customer owes'), findsOneWidget);
+    expect(find.textContaining('This box answers what a customer owes'), findsOneWidget);
     expect(find.byKey(const Key('answer-total')), findsNothing);
   });
 
