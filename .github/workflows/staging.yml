@@ -1132,6 +1132,7 @@ jobs:
           python3 tools/stock-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the stock story did not finish; see its last line above"
           python3 tools/sell-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the selling half of the story did not finish; see its last line above"
           python3 tools/insights-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the trading-history half of the story did not finish; see its last line above"
+          python3 tools/week-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the hard-cases half of the story did not finish; see its last line above"
           # Block 1 (docs/BLOCKS.md): after all that activity the books must still agree with themselves (tools/books-check.py)
           python3 tools/books-check.py "$BASE" "$TOKEN" "$B" || echo "::warning::the books do not agree after the story; see the lines above"
           # The printed pages: a link is asked for as the owner and opened with no sign-in, and each must come back as a real PDF; the files are attached to the run so a person can look at them (tools/print-story.py).
