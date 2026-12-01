@@ -55,7 +55,7 @@ class _EngineShellState extends State<EngineShell> {
         _flow = const SliceFlow.resting();
         _approval = null;
         _recorded = null;
-        _note = 'In this first version I can only answer what a customer owes, or take a payment you say was made. Try: "What does Mokoena owe me?"';
+        _note = 'This box answers what a customer owes, or takes a payment you say was made. For quotes, invoices, expenses and everything else, use the Assistant tab. Try: "What does Mokoena owe me?"';
       });
       return;
     }
