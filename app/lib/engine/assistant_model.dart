@@ -248,7 +248,7 @@ String _titleCase(String key) {
 String _yesNo(Object? v) => v == true ? 'Yes' : 'No';
 
 /// What the approver would be approving, in lines. [names] maps a record number to the name the engine's own record read gave (the held payload holds only numbers). Money is formatted, never worked out: the totals are the ones the engine stamped.
-List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, String>{}}) {
+List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, String>{}, Map<String, Object?>? draft}) {
   final p = a.payload;
   final currency = _text(p['currency']);
   String money(Object? v) {
@@ -372,6 +372,48 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
     if (doc != null) out.add(HeldLine('Document', 'Document #$doc'));
     final why = _text(p['reason']);
     if (why != null) out.add(HeldLine('Reason', why));
+    return out;
+  }
+  // a quotation, or a draft invoice about to be issued: the customer, the date and each line as the engine holds them, and the totals the ENGINE stamped. Nothing is worked out here.
+  if (a.type == 'engine.quotation.create' || a.type == 'engine.invoice.issue') {
+    final isIssue = a.type == 'engine.invoice.issue';
+    final d = isIssue ? _map(draft?['payload']) : p;
+    if (isIssue && d == null) {
+      out.add(HeldLine('Draft invoice', '#${_text(p['draftId']) ?? ''}'));
+      out.add(const HeldLine('Details', 'Could not be loaded. Open the draft invoice to check it before approving.'));
+      return out;
+    }
+    final doc = d ?? p;
+    final cur = _text(doc['currency']) ?? currency;
+    String m(Object? v) { final n = _int(v); return n == null ? '' : randFromMinor(n, currency: cur); }
+    final who = _int(isIssue ? draft?['partyId'] : p['partyId']);
+    if (who != null) out.add(HeldLine('Customer', names[who] ?? 'Customer #$who'));
+    final date = _text(doc['issuedOn']);
+    if (date != null) out.add(HeldLine('Date', date));
+    final until = _text(p['validUntil']);
+    if (until != null) out.add(HeldLine('Valid until', until));
+    for (final l in _list(doc['lines'])) {
+      final line = _map(l);
+      if (line == null) continue;
+      final what = _text(line['description']) ?? 'Line';
+      final qty = _int(line['quantityMilli']);
+      final price = m(line['unitPriceMinor']);
+      final bp = _int(line['taxBp']);
+      final parts = <String>[
+        if (qty != null) '${qty % 1000 == 0 ? (qty ~/ 1000).toString() : (qty / 1000).toString()}${_text(line['unit']) == null ? '' : ' ${_text(line['unit'])}'} \u00d7 $price' else price,
+        if (bp != null) (bp == 0 ? 'no VAT' : 'VAT ${bp % 100 == 0 ? (bp ~/ 100).toString() : (bp / 100).toString()}%'),
+      ];
+      out.add(HeldLine(what, parts.join(', ')));
+    }
+    final totals = _map(isIssue ? _map(draft?['validation'])?['totals'] : p['totals']);
+    if (totals != null) {
+      final net = m(totals['netMinor']);
+      final tax = m(totals['taxMinor']);
+      final gross = m(totals['grossMinor']);
+      if (net.isNotEmpty) out.add(HeldLine('Before tax', net));
+      if (tax.isNotEmpty) out.add(HeldLine('Tax', tax));
+      if (gross.isNotEmpty) out.add(HeldLine('Total', gross));
+    }
     return out;
   }
   // any other held write: its plain fields, money formatted; nothing is invented

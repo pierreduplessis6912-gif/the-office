@@ -69,6 +69,9 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> createDraft(int partyId) => _post('/engine/drafts', <String, Object?>{'kind': 'invoice', 'direction': 'sell', 'partyId': partyId});
 
   @override
+  Future<EngineResponse> draft(int draftId) => draftId < 1 ? Future<EngineResponse>.value(_notFound) : _get('/engine/drafts/$draftId');
+
+  @override
   Future<EngineResponse> saveDraft(int draftId, int expectedVersion, int partyId, Map<String, Object?> payload) {
     if (draftId < 1) return Future<EngineResponse>.value(_notFound);
     return _put('/engine/drafts/$draftId', <String, Object?>{'expectedVersion': expectedVersion, 'partyId': partyId, 'payload': payload});

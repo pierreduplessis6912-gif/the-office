@@ -2,9 +2,10 @@
 // nothing: it formats what the engine returned (assistant_model.dart). It talks only to the EngineApi, so it runs on recorded answers in the demo and on the real client when one is connected (a separate step that needs Pierre's approval).
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseRecord, randFromMinor;
+import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'held_context.dart';
 import 'voice_recorder.dart';
 
 class _Turn {
@@ -12,6 +13,7 @@ class _Turn {
   AssistantTurn? turn;
   HeldAction? held;
   Map<int, String> names = <int, String>{};
+  Map<String, Object?>? draft;
   String? decision;
   bool decided = false;
   bool working = false;
@@ -100,16 +102,16 @@ class _AssistantPanelState extends State<AssistantPanel> {
       turn = const AssistantTurn.unusable();
     }
     HeldAction? held;
-    final names = <int, String>{};
+    var names = <int, String>{};
+    Map<String, Object?>? draft;
     if (turn.kind == AssistantKind.held && turn.actionId != null) {
       try {
         final response = await widget.api.pending();
         held = parseHeld(response.status, response.body, turn.actionId!);
-        final supplier = held == null ? null : held.payload['supplierId'];
-        if (supplier is int) {
-          final record = await widget.api.record('party', supplier);
-          final parsed = parseRecord(record.status, record.body);
-          if (parsed != null) names[supplier] = parsed.title;
+        if (held != null) {
+          final context = await loadHeldContext(widget.api, held);
+          names = context.names;
+          draft = context.draft;
         }
       } catch (_) {
         held = null;
@@ -120,6 +122,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       t.turn = turn;
       t.held = held;
       t.names = names;
+      t.draft = draft;
       _asking = false;
     });
   }
@@ -141,16 +144,16 @@ class _AssistantPanelState extends State<AssistantPanel> {
       turn = const AssistantTurn.unusable();
     }
     HeldAction? held;
-    final names = <int, String>{};
+    var names = <int, String>{};
+    Map<String, Object?>? draft;
     if (turn.kind == AssistantKind.held && turn.actionId != null) {
       try {
         final response = await widget.api.pending();
         held = parseHeld(response.status, response.body, turn.actionId!);
-        final supplier = held == null ? null : held.payload['supplierId'];
-        if (supplier is int) {
-          final record = await widget.api.record('party', supplier);
-          final parsed = parseRecord(record.status, record.body);
-          if (parsed != null) names[supplier] = parsed.title;
+        if (held != null) {
+          final context = await loadHeldContext(widget.api, held);
+          names = context.names;
+          draft = context.draft;
         }
       } catch (_) {
         held = null;
@@ -161,6 +164,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       t.turn = turn;
       t.held = held;
       t.names = names;
+      t.draft = draft;
       _asking = false;
     });
   }
@@ -184,16 +188,16 @@ class _AssistantPanelState extends State<AssistantPanel> {
       turn = const AssistantTurn.unusable();
     }
     HeldAction? held;
-    final names = <int, String>{};
+    var names = <int, String>{};
+    Map<String, Object?>? draft;
     if (turn.kind == AssistantKind.held && turn.actionId != null) {
       try {
         final response = await widget.api.pending();
         held = parseHeld(response.status, response.body, turn.actionId!);
-        final supplier = held == null ? null : held.payload['supplierId'];
-        if (supplier is int) {
-          final record = await widget.api.record('party', supplier);
-          final parsed = parseRecord(record.status, record.body);
-          if (parsed != null) names[supplier] = parsed.title;
+        if (held != null) {
+          final context = await loadHeldContext(widget.api, held);
+          names = context.names;
+          draft = context.draft;
         }
       } catch (_) {
         held = null;
@@ -204,6 +208,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       t.turn = turn;
       t.held = held;
       t.names = names;
+      t.draft = draft;
       _asking = false;
     });
   }
@@ -262,7 +267,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           Text(held == null ? 'Waiting for your approval' : heldTitle(held.type), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           const Text('Nothing is recorded until you approve it.', style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
-          if (held != null) for (final l in heldLines(held, names: t.names)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l.label), Flexible(child: Text(l.value, textAlign: TextAlign.right))])),
+          if (held != null) for (final l in heldLines(held, names: t.names, draft: t.draft)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l.label), Flexible(child: Text(l.value, textAlign: TextAlign.right))])),
           if (t.decision != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t.decision!, key: const Key('decision-line'))),
           if (held != null && !t.decided) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
             FilledButton(key: Key('approve-${held.id}'), onPressed: t.working ? null : () => _decide(t, confirm: true), child: const Text('Approve')),

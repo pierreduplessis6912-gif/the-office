@@ -52,6 +52,9 @@ abstract class EngineApi {
   /// Opens a draft invoice for a customer: POST /engine/drafts. A draft is a working copy, not a business fact: it needs no approval, and issuing it is still a held proposal.
   Future<EngineResponse> createDraft(int partyId);
 
+  /// Reads a draft invoice with what is still wrong with it: GET /engine/drafts/:id. Used to show what issuing it would issue.
+  Future<EngineResponse> draft(int draftId);
+
   /// Saves a draft's contents: PUT /engine/drafts/:id. The engine checks it field by field and answers with the new version and what is still wrong.
   Future<EngineResponse> saveDraft(int draftId, int expectedVersion, int partyId, Map<String, Object?> payload);
 
@@ -212,6 +215,9 @@ class FixtureEngineApi implements EngineApi {
 
   /// What the forms did with drafts, in order: 'create' with the customer, 'save' with the exact contents.
   final List<Map<String, Object?>> drafted = <Map<String, Object?>>[];
+
+  @override
+  Future<EngineResponse> draft(int draftId) async => fixtures['assistant-draft'] ?? _notFound;
 
   @override
   Future<EngineResponse> createDraft(int partyId) async {

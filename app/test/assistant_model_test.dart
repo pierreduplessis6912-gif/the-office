@@ -71,6 +71,44 @@ void main() {
       expect(_value(lines, 'Tax invoice held'), 'Yes');
     });
 
+    test('a quotation made from a sentence shows the approver the customer, the line and the totals the engine stamped', () {
+      const h = HeldAction(id: 7, type: 'engine.quotation.create', transcript: 'Quote Naidoo R10,000 plus VAT for the lounge floor', payload: <String, Object?>{
+        'partyId': 4, 'issuedOn': '2026-12-01', 'currency': 'ZAR',
+        'lines': <Object?>[<String, Object?>{'description': 'Lounge floor', 'quantityMilli': 1000, 'unit': null, 'unitPriceMinor': 1000000, 'taxBp': 1500}],
+        'totals': <String, Object?>{'netMinor': 1000000, 'taxMinor': 150000, 'grossMinor': 1150000},
+      });
+      expect(heldTitle(h.type), 'Make a quotation');
+      final lines = heldLines(h, names: const <int, String>{4: 'Naidoo Interiors'});
+      expect(_value(lines, 'Customer'), 'Naidoo Interiors');
+      expect(_value(lines, 'Date'), '2026-12-01');
+      expect(_value(lines, 'Lounge floor'), '1 \u00d7 R10,000.00, VAT 15%');
+      expect(_value(lines, 'Before tax'), 'R10,000.00');
+      expect(_value(lines, 'Tax'), 'R1,500.00');
+      expect(_value(lines, 'Total'), 'R11,500.00');
+    });
+
+    test('issuing an invoice shows what the draft holds (read from the engine), not just its number', () {
+      const h = HeldAction(id: 8, type: 'engine.invoice.issue', transcript: "Issue Naidoo's invoice", payload: <String, Object?>{'draftId': 3, 'expectedVersion': 2});
+      final draft = <String, Object?>{
+        'id': 3, 'partyId': 4, 'version': 2,
+        'payload': <String, Object?>{'currency': 'ZAR', 'issuedOn': '2026-10-01', 'lines': <Object?>[<String, Object?>{'description': 'Floor', 'quantityMilli': 2500, 'unit': 'm2', 'unitPriceMinor': 100000, 'taxBp': 0}]},
+        'validation': <String, Object?>{'ok': true, 'totals': <String, Object?>{'netMinor': 250000, 'taxMinor': 0, 'grossMinor': 250000}},
+      };
+      final lines = heldLines(h, names: const <int, String>{4: 'Naidoo Interiors'}, draft: draft);
+      expect(heldTitle(h.type), 'Issue an invoice');
+      expect(_value(lines, 'Customer'), 'Naidoo Interiors');
+      expect(_value(lines, 'Floor'), '2.5 m2 \u00d7 R1,000.00, no VAT');
+      expect(_value(lines, 'Total'), 'R2,500.00');
+    });
+
+    test('if the draft cannot be read, the approver is told so and nothing is invented', () {
+      const h = HeldAction(id: 8, type: 'engine.invoice.issue', transcript: 'x', payload: <String, Object?>{'draftId': 3, 'expectedVersion': 2});
+      final lines = heldLines(h);
+      expect(_value(lines, 'Draft invoice'), '#3');
+      expect(_value(lines, 'Details'), contains('Could not be loaded'));
+      expect(lines.any((l) => l.label == 'Total'), isFalse);
+    });
+
     test('without a name the supplier is shown by number, never invented', () {
       final lines = heldLines(_held('assistant-pending-expense', 2));
       expect(_value(lines, 'Supplier'), 'Supplier #3');

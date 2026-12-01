@@ -2,16 +2,17 @@
 // reject) seen as a list instead of one card at a time. It computes nothing: the figures, titles and refusals are the engine's own (assistant_model.dart formats them). Nothing is recorded until Approve.
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseRecord;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'held_context.dart';
 
 class _Row {
   final HeldAction held;
   final Map<int, String> names;
+  final Map<String, Object?>? draft;
   String? note;
   bool working = false;
-  _Row(this.held, this.names);
+  _Row(this.held, this.names, this.draft);
 }
 
 class PendingRoom extends StatefulWidget {
@@ -47,22 +48,8 @@ class _PendingRoomState extends State<PendingRoom> {
         failed = true;
       } else {
         for (final held in parseHeldList(response.status, response.body)) {
-          final names = <int, String>{};
-          final ids = <int>{};
-          final first = held.payload['supplierId'] ?? held.payload['partyId'];
-          if (first is int) ids.add(first);
-          final who = held.payload['assigneeId'];
-          if (who is int) ids.add(who);
-          for (final id in ids) {
-            try {
-              final record = await widget.api.record('party', id);
-              final parsed = parseRecord(record.status, record.body);
-              if (parsed != null) names[id] = parsed.title;
-            } catch (_) {
-              // the number is shown instead of a name
-            }
-          }
-          rows.add(_Row(held, names));
+          final context = await loadHeldContext(widget.api, held);
+          rows.add(_Row(held, context.names, context.draft));
         }
       }
     } catch (_) {
@@ -109,7 +96,7 @@ class _PendingRoomState extends State<PendingRoom> {
           Text(heldTitle(held.type), style: const TextStyle(fontWeight: FontWeight.w600)),
           if (held.transcript.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(held.transcript.startsWith('Added from the ') ? 'Entered on the screen' : 'You said: “${held.transcript}”', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
           const SizedBox(height: 6),
-          for (final l in heldLines(held, names: row.names))
+          for (final l in heldLines(held, names: row.names, draft: row.draft))
             Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l.label), Flexible(child: Text(l.value, textAlign: TextAlign.end))])),
           if (row.note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(row.note!, key: Key('pending-note-${held.id}'))),
           Padding(
