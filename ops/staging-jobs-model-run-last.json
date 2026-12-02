@@ -1,9 +1,9 @@
 {
- "when": "2026-11-17T16:27:46.778615+00:00",
- "run": "44125502017",
- "commit": "f47f5d2",
+ "when": "2026-12-02T22:14:25.710529+00:00",
+ "run": "46982589628",
+ "commit": "d8fdc5a",
  "mode": "jobs-model-run",
- "business": "staging-jobsmodel-44125502017",
+ "business": "staging-jobsmodel-46982589628",
  "model": "env.AI via /engine/interpret (INTERPRET_MODEL in worker/src/engine/interpret.ts)",
  "understanding": {
   "passed": 10,
@@ -144,7 +144,7 @@
    "held_payload": {
     "partyId": 2,
     "description": "shopfront signage",
-    "scheduledOn": "2026-11-18"
+    "scheduledOn": "2026-12-03"
    },
    "result_names": null,
    "passed": true
@@ -164,7 +164,7 @@
     "partyId": 1,
     "description": "patio",
     "siteAddress": "12 Palm Road",
-    "scheduledOn": "2026-11-20"
+    "scheduledOn": "2026-12-04"
    },
    "result_names": null,
    "passed": true
@@ -183,7 +183,7 @@
    "held_payload": {
     "partyId": 1,
     "description": "new kitchen floor",
-    "scheduledOn": "2026-11-23"
+    "scheduledOn": "2026-12-07"
    },
    "result_names": null,
    "passed": true
@@ -407,19 +407,19 @@
  "samples": {
   "jobs-read": "{\"error\":\"not available for your role\"}",
   "snap-jobs": "{\"error\":\"not available for your role\"}",
-  "interp-S1": "{\"error\":\"not_found\",\"message\":\"There is no customer called Nobody Ltd.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"job.create\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Nobody Ltd\\\", \\\"description\\\": \\\"floor\\",
+  "interp-S1": "{\"error\":\"not_found\",\"message\":\"There is no customer called Nobody Ltd.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\":\\\"job.create\\\",\\\"arguments\\\":{\\\"customer\\\":\\\"Nobody Ltd\\\",\\\"description\\\":\\\"floor\\\"}}\",\"",
   "interp-S2": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"job.create\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Moko",
-  "interp-S3": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"job.create\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Moko",
-  "interp-S4": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S7": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S8": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S9": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S10": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S11": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S12": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\"}}",
-  "interp-S13": "{\"error\":\"duplicate\",\"message\":\"There is already an open job like that for Mokoena (job 1). Nothing was added. Nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"job.create\\\", \\\"arguments\\\":"
+  "interp-S3": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S4": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S7": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S8": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S9": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S10": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S11": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S12": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S13": "{\"error\":\"duplicate\",\"message\":\"There is already an open job like that for Mokoena (job 1). Nothing was added. Nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\":\\\"job.create\\\",\\\"arguments\\\":{\\"
  },
  "crash": null
 }
