@@ -13,6 +13,7 @@ import { appliedToInvoiceIds, creditAvailable, creditedGross, creditOf, creditsO
 import { documentParticulars } from "./business";
 import { shareEventIds } from "./shares";
 import { memoryEventIds } from "./memory";
+import { messageEventIds } from "./inbox";
 import { expenseEventIds, expenseInfo, inputTaxOf } from "./expenses";
 import { issuedAgainst } from "./stock";
 import { orderLineItems as namedLineItems } from "./purchasing";
@@ -186,7 +187,7 @@ export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef
       collections: { documents: acct.documents.map((d) => ({ ...d })), payments },
       relations: [...acct.documents.map((d) => ({ role: "invoice", ref: { kind: "document" as const, id: d.id }, label: `${d.kind} ${d.number ?? ""}`.trim() })), ...moves.map((m) => ({ role: "payment", ref: { kind: "movement" as const, id: m.id }, label: `Payment ${m.id}` }))],
       actions: [...(may(viewer, "party.edit", "party.manage") ? [{ capability: "party.edit", label: "Change this " + (roles.includes("supplier") && !roles.includes("customer") ? "supplier" : "customer"), valid: true, reason: null }] : []), ...(may(viewer, "payment.record", "payment.record") ? [{ capability: "payment.record", label: "Record a payment", valid: true, reason: null }] : [])],
-      history: await history(env, [(await one<{ event_id: number }>(env, "SELECT event_id FROM eng_party WHERE id = ?", p.id))!.event_id, ...p.revisionEventIds, ...moves.map((m) => m.event_id)]), exports: EXPORTS,
+      history: await history(env, [(await one<{ event_id: number }>(env, "SELECT event_id FROM eng_party WHERE id = ?", p.id))!.event_id, ...p.revisionEventIds, ...(await messageEventIds(env, p.id)), ...moves.map((m) => m.event_id)]), exports: EXPORTS,
     };
   }
 

@@ -772,6 +772,11 @@ const MUTATIONS = [
   // the conversation, built generally (docs/BLOCKS.md block 2)
   { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
   { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
+  // the inbox (docs/decisions/inbox.md, block 3)
+  { name: 'inbox: match a number two customers share to the first of them', suite: 'engine-inbox.test.js', file: 'worker/src/engine/inbox.ts', find: 'if (holders.length === 1) {', replace: 'if (holders.length >= 1) {' },
+  { name: 'inbox: show an unmatched message to everyone', suite: 'engine-inbox.test.js', file: 'worker/src/engine/inbox.ts', find: 'if (!m.match || m.match.partyId === null) return false;', replace: 'if (!m.match || m.match.partyId === null) return true;' },
+  { name: 'inbox: attach a job that is someone else\'s', suite: 'engine-inbox.test.js', file: 'worker/src/engine/inbox.ts', find: '"SELECT id FROM eng_job WHERE id = ? AND party_id = ?", Number(m[1]), partyId', replace: '"SELECT id FROM eng_job WHERE id = ? AND ? > 0", Number(m[1]), partyId' },
+  { name: 'inbox: record a name-only sender as a match', suite: 'engine-inbox.test.js', file: 'worker/src/engine/inbox.ts', find: 'suggestions.push({ partyId: p.id, partyName: p.name, why: "name" });', replace: 'suggestions.push({ partyId: p.id, partyName: p.name, why: "name" }), partyId = p.id, basis = "contact";' },
 ];
 
 let opts;

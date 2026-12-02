@@ -5,6 +5,7 @@
 // the capability that issues it. What IS here is structural: whole-number money, real relationships, conservation (a payment is never over-allocated, a document is never over-paid).
 import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./brand";
 import { SHAREABLE_KINDS, shareFor, shouldRecordOpen } from "./shares";
+import { CHANNELS, DIRECTIONS, MAX_BODY_CHARS, decide, messageById, type Channel, type Suggestion } from "./inbox";
 import { MEMORY_KINDS, MAX_MEMORY_CHARS, SUBJECT_KINDS, looksSensitive, memoryById, terms, type MemoryKind, type SubjectKind } from "./memory";
 import type { Env } from "../types";
 import { atomically } from "../atomic";
@@ -987,5 +988,62 @@ export async function voidMemory(env: Env, input: { memoryId: number; reason?: s
     if (m.status === "voided") throw new EngineError("invalid_state", "That memory is already withdrawn.");
     const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim().slice(0, 200) : null;
     return { eventId: await appendEvent(tx, "memory.voided", ctx, { memoryId: mid }, reason) };
+  });
+}
+
+
+// ---- the inbox (inbox.ts): what arrived, and where it belongs ------------------------------------------------------------------------------------------------------------------------------------------------
+export interface MessageInput { channel: unknown; direction?: unknown; fromName?: unknown; fromAddress?: unknown; subject?: unknown; body: unknown; receivedAt?: unknown }
+const trimmedOrNull = (v: unknown, max: number, label: string): string | null => {
+  if (v === undefined || v === null || v === "") return null;
+  if (typeof v !== "string") throw new EngineError("invalid_input", `${label} must be text`);
+  const t = v.trim();
+  if (t.length > max) throw new EngineError("invalid_input", `${label} is at most ${max} characters`);
+  return t || null;
+};
+/** Keep what arrived, exactly as it arrived. The engine then matches ONLY what is certain (the sender's own phone or email is exactly one customer's or supplier's; a job the message names that is theirs); otherwise the message waits for a person. */
+export async function addMessage(env: Env, input: MessageInput, ctx: Ctx): Promise<{ messageId: number; eventId: number; matched: { partyId: number; jobId: number | null } | null; suggestions: Suggestion[] }> {
+  if (typeof input.channel !== "string" || !(CHANNELS as readonly string[]).includes(input.channel)) throw new EngineError("invalid_input", `channel must be one of ${CHANNELS.join(", ")}`);
+  const direction = input.direction === undefined ? "in" : input.direction;
+  if (typeof direction !== "string" || !(DIRECTIONS as readonly string[]).includes(direction)) throw new EngineError("invalid_input", "direction must be in or out");
+  if (typeof input.body !== "string") throw new EngineError("invalid_input", "There is nothing in this message: the body is empty.");
+  const body = input.body.replace(/\r/g, "").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+  if (!body) throw new EngineError("invalid_input", "There is nothing in this message: the body is empty.");
+  if (body.length > MAX_BODY_CHARS) throw new EngineError("invalid_input", `A message is at most ${MAX_BODY_CHARS} characters; this one is ${body.length}.`);
+  const fromName = trimmedOrNull(input.fromName, 120, "fromName"), fromAddress = trimmedOrNull(input.fromAddress, 120, "fromAddress"), subject = trimmedOrNull(input.subject, 200, "subject");
+  let receivedAt = new Date().toISOString();
+  if (input.receivedAt !== undefined && input.receivedAt !== null) {
+    const t = typeof input.receivedAt === "string" ? Date.parse(input.receivedAt) : NaN;
+    if (!Number.isFinite(t) || t > Date.now() + 86_400_000 || t < Date.now() - 3 * 365 * 86_400_000) throw new EngineError("invalid_input", "receivedAt must be a real date and time, not in the future");
+    receivedAt = new Date(t).toISOString();
+  }
+  const decision = await decide(env, fromAddress, fromName, body);
+  return inTransaction(env, async (tx) => {
+    const eventId = await appendEvent(tx, "message.received", ctx, { channel: input.channel as Channel, direction, fromName, fromAddress, subject, receivedAt });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_message (channel, direction, from_name, from_address, subject, body, received_at, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", input.channel, direction, fromName, fromAddress, subject, body, receivedAt, eventId);
+    const messageId = Number(row!.id);
+    let matched: { partyId: number; jobId: number | null } | null = null;
+    if (decision.partyId !== null && decision.basis !== null) {
+      const mEvent = await appendEvent(tx, "message.matched", ctx, { messageId, partyId: decision.partyId, jobId: decision.jobId, basis: decision.basis }, "the sender's own contact detail is on file");
+      await run(tx, "INSERT INTO eng_message_match (message_id, party_id, job_id, basis, event_id) VALUES (?, ?, ?, ?, ?)", messageId, decision.partyId, decision.jobId, decision.basis, mEvent);
+      matched = { partyId: decision.partyId, jobId: decision.jobId };
+    }
+    return { messageId, eventId, matched, suggestions: decision.suggestions };
+  });
+}
+/** A person says where a message belongs (a customer or supplier, and optionally one of that party's jobs). The newest decision is the current one; the earlier ones stay in the history. */
+export async function matchMessage(env: Env, input: { messageId: number; partyId: number; jobId?: number | null }, ctx: Ctx): Promise<{ eventId: number }> {
+  const mid = Number(input.messageId), pid = Number(input.partyId);
+  if (!Number.isInteger(mid) || mid <= 0) throw new EngineError("invalid_input", "messageId must be a message number");
+  if (!Number.isInteger(pid) || pid <= 0) throw new EngineError("invalid_input", "partyId must be a customer or supplier number");
+  const jobId = input.jobId == null ? null : Number(input.jobId);
+  if (jobId !== null && (!Number.isInteger(jobId) || jobId <= 0)) throw new EngineError("invalid_input", "jobId must be a job number");
+  return inTransaction(env, async (tx) => {
+    if (!(await messageById(tx, mid))) throw new EngineError("not_found", "There is no such message.");
+    if (!(await one(tx, "SELECT 1 AS ok FROM eng_party WHERE id = ?", pid))) throw new EngineError("not_found", "There is no such customer or supplier.");
+    if (jobId !== null && !(await one(tx, "SELECT 1 AS ok FROM eng_job WHERE id = ? AND party_id = ?", jobId, pid))) throw new EngineError("invalid_input", "That job is not this customer's.");
+    const eventId = await appendEvent(tx, "message.matched", ctx, { messageId: mid, partyId: pid, jobId, basis: "person" }, "a person said where it belongs");
+    await run(tx, "INSERT INTO eng_message_match (message_id, party_id, job_id, basis, event_id) VALUES (?, ?, ?, 'person', ?)", mid, pid, jobId, eventId);
+    return { eventId };
   });
 }

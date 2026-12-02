@@ -57,6 +57,8 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "document.share_opened": { creates: null, note: "the person a link was sent to opened it (no actor; link-preview robots, and repeats within half an hour, are not recorded)" },
   "memory.noted": { creates: null, note: "something was remembered (memory.ts): a note, decision, idea, measurement or promise, who said it, which customer or document it is about; the row and its search words are written with it" },
   "memory.voided": { creates: null, note: "the business withdrew a memory (or replaced it by a newer one): it stops being found, the history keeps it" },
+  "message.received": { creates: null, note: "something arrived (or was sent) on a channel (inbox.ts): a WhatsApp, an email, a text, a call note, a voice note, a photo, kept in the words it arrived in" },
+  "message.matched": { creates: null, note: "where a message belongs (inbox.ts): the sender's own contact detail was on file, or a person said; the newest decision is the current one" },
   "document.share_revoked": { creates: null, note: "the business stopped a link: it opens nothing from now on" },
   "business.profile_set": { creates: null, note: "the business's own particulars change; the current profile is derived from the events (business.ts)" },
   "books_lock.set": { creates: null, note: "the books lock date moves (forward, or back with a reason: unlocking); the current lock is derived (journal.ts)" },

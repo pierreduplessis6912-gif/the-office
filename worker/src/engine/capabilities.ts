@@ -3,6 +3,7 @@
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
 import { memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
+import { CHANNELS, findMessages, type Channel, type Find } from "./inbox";
 import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
 import type { Env } from "../types";
 import type { CapabilityContract } from "../capability-contract";
@@ -1647,7 +1648,30 @@ export const measuresList: ReadCapability<Record<string, never>> = {
   async run() { return { measures: MEASURES.map((m) => ({ ...m })) }; },
 };
 
-export const READS: readonly ReadCapability<any>[] = [memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+// THE INBOX (inbox.ts): what arrived on any channel, and where it belongs. A message matched to a customer or supplier is shown only to someone who may see that record; an unmatched one only to whoever manages the business.
+export const inboxFind: ReadCapability<Find> = {
+  id: "inbox.find", label: "Messages that arrived", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["partyId", "jobId", "status", "channel", "q", "limit"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const out: Find = {};
+    if (params.partyId !== undefined) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
+    if (params.jobId !== undefined) { if (!whole(params.jobId)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = params.jobId; }
+    if (params.status !== undefined) { if (params.status !== "matched" && params.status !== "unmatched" && params.status !== "all") return { ok: false, reason: "status must be matched, unmatched or all" }; out.status = params.status; }
+    if (params.channel !== undefined) { if (typeof params.channel !== "string" || !(CHANNELS as readonly string[]).includes(params.channel)) return { ok: false, reason: `channel must be one of ${CHANNELS.join(", ")}` }; out.channel = params.channel as Channel; }
+    if (params.q !== undefined) { if (typeof params.q !== "string" || params.q.length > 200) return { ok: false, reason: "q must be a few words (up to 200 characters)" }; out.q = params.q; }
+    if (params.limit !== undefined) { if (!whole(params.limit) || params.limit > 50) return { ok: false, reason: "limit must be a number from 1 to 50" }; out.limit = params.limit; }
+    return { ok: true, value: out };
+  },
+  async run(env, viewer, value) {
+    if (value.partyId !== undefined && !(await recordView(env, viewer, { kind: "party", id: value.partyId }))) throw new EngineError("not_found", "There is no such customer or supplier.");
+    const r = await findMessages(env, viewer, value);
+    return { count: r.messages.length, messages: r.messages, truncated: r.truncated, unmatchedCount: r.unmatchedCount, derivedBy: "inbox.findMessages" };
+  },
+};
+
+export const READS: readonly ReadCapability<any>[] = [inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

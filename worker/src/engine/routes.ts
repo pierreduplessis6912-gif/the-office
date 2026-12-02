@@ -5,7 +5,7 @@ import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import { interpretSentence } from "./interpret";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
-import { addMemory, voidMemory } from "./facts";
+import { addMemory, voidMemory, addMessage, matchMessage } from "./facts";
 import { EngineError } from "./errors";
 import { permissionsFor } from "./permissions";
 
@@ -58,6 +58,27 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return answer(await invokeRead(env, member, "invoices.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
   }
   // What the business remembers (memory.ts). Reading is a read capability; remembering and withdrawing are the member's own acts, direct and attributed, never held.
+  // The inbox (inbox.ts): what arrived on any channel. Reading is a read capability; recording a message and saying where it belongs are the member's own acts, direct and attributed, never held.
+  if (request.method === "GET" && path === "/engine/inbox") {
+    const sp = url.searchParams, p: Record<string, unknown> = {};
+    if (sp.get("party")) p.partyId = Number(sp.get("party"));
+    if (sp.get("job")) p.jobId = Number(sp.get("job"));
+    for (const k of ["status", "channel", "q"]) if (sp.get(k)) p[k] = sp.get(k);
+    if (sp.get("limit")) p.limit = Number(sp.get("limit"));
+    return answer(await invokeRead(env, member, "inbox.find", p));
+  }
+  if (request.method === "POST" && (path === "/engine/inbox" || path === "/engine/inbox/match")) {
+    const ctx = { actorEmail: member.email, contract: "inbox.http", contractVersion: 1 };
+    let body: Record<string, unknown> = {};
+    try { const b = await request.json(); if (b && typeof b === "object" && !Array.isArray(b)) body = b as Record<string, unknown>; } catch { /* an empty body is refused below */ }
+    try {
+      if (path === "/engine/inbox/match") return Response.json({ status: "ok", result: await matchMessage(env, { messageId: Number(body.messageId), partyId: Number(body.partyId), jobId: body.jobId === undefined || body.jobId === null ? null : Number(body.jobId) }, ctx) });
+      return Response.json({ status: "ok", result: await addMessage(env, { channel: body.channel, direction: body.direction, fromName: body.fromName, fromAddress: body.fromAddress, subject: body.subject, body: body.body, receivedAt: body.receivedAt }, ctx) });
+    } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
+  }
   if (request.method === "GET" && path === "/engine/memory") {
     const about = url.searchParams.get("about"); const q = url.searchParams.get("q");
     const [ak, ai] = (about ?? "").split(":");

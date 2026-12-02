@@ -12,6 +12,7 @@ import { invokeRead, type ReadOutcome } from "./operations";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
 import { MEMORY_KINDS } from "./memory";
+import { CHANNELS } from "./inbox";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
@@ -242,6 +243,9 @@ export const SPEECH: readonly Speech[] = [
   { id: "ledger.bank_reconciliation", describes: "Whether a bank account agrees with its latest bank statement, and what explains any difference. Optional account: the name of one of the business's bank accounts (savings, card); leave it out for the main account.", arguments: { account: "optional text: the account's name" }, slots: { account: { kind: "account", optional: true } } },
   { id: "attention.find", describes: "What needs the owner's attention now: overdue bills and jobs, open snags, invoices still owing, quotations that ran out, stock running low.", arguments: {}, slots: {}, asOf: true,
     permissions: [], anyOf: ["receivables.read", "bill.read", "job.read", "quotation.read", "stock.read"], notWhen: [ATTENTION_NARROWING, ATTENTION_NAMED, ATTENTION_DOING] },
+  { id: "inbox.find", describes: "Look up messages that arrived (WhatsApps, emails, texts, call notes, voice notes, photos): from a customer, or the ones not yet matched to anyone.",
+    arguments: { customer: "the customer's name, only if the person gave one", channel: `one of ${CHANNELS.join(", ")}, only if the person said`, status: "unmatched only if the person asked for the messages that are not matched to anyone yet; otherwise leave it out" },
+    slots: { customer: { kind: "customer", param: "partyId", optional: true }, channel: { kind: "enum", param: "channel", values: CHANNELS, optional: true }, status: { kind: "enum", param: "status", values: ["unmatched"], optional: true } } },
   { id: "party.create", describes: "Add a new customer or supplier (it is only proposed; a person approves it).",
     arguments: { name: "the name as the person said it", role: "customer or supplier", kind: "person if the name is a person's name (a first and last name), organisation if it is a business; leave it out if unsure", email: "only if the person gave one", phone: "only if the person gave one" },
     slots: { name: { kind: "text", param: "name" }, role: { kind: "enum", param: "role", values: ["customer", "supplier"] }, kind: { kind: "enum", param: "kind", values: ["person", "organisation"], optional: true }, email: { kind: "text", param: "email", optional: true }, phone: { kind: "text", param: "phone", optional: true } },
