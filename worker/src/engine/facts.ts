@@ -29,6 +29,7 @@ import { checkDate } from "./quotations";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
+import { planAsset, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLose, planWin, type LeadInput } from "./leads";
 import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
@@ -1083,4 +1084,20 @@ export async function assignCase(env: Env, input: { caseId: number; assigneeId: 
 }
 export async function resolveCase(env: Env, input: { caseId: number; resolution: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planResolve(tx, input); return { eventId: await appendEvent(tx, "case.resolved", ctx, { caseId: p.caseId }, p.resolution) }; });
+}
+
+// ---- assets and maintenance (assets.ts, docs/decisions/assets.md) ---------------------------------------------------------------------------------------------------------------------------------
+export async function registerAsset(env: Env, input: AssetInput, ctx: Ctx): Promise<{ assetId: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const v = await planAsset(tx, input);
+    const eventId = await appendEvent(tx, "asset.registered", ctx, { ...v });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_asset (event_id) VALUES (?) RETURNING id", eventId);
+    return { assetId: Number(row!.id), eventId };
+  });
+}
+export async function serviceAsset(env: Env, input: { assetId: number; on: string; note?: string }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planService(tx, input); return { eventId: await appendEvent(tx, "asset.serviced", ctx, { ...p }) }; });
+}
+export async function retireAsset(env: Env, input: { assetId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planRetire(tx, input); return { eventId: await appendEvent(tx, "asset.retired", ctx, { assetId: p.assetId }, p.reason) }; });
 }

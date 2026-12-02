@@ -772,6 +772,12 @@ const MUTATIONS = [
   // the conversation, built generally (docs/BLOCKS.md block 2)
   { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
   { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
+  // assets (docs/decisions/assets.md, block 4)
+  { name: 'assets: service an asset before it was got', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'if (c.value.on < f.since) throw', replace: 'if (false) throw' },
+  { name: 'assets: record a service that is not later than the last', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'if (f.last !== null && c.value.on <= f.last) throw', replace: 'if (false) throw' },
+  { name: 'assets: change a retired asset', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'if (f.retired !== null) throw new EngineError("invalid_state", `${f.name} has been retired', replace: 'if (false) throw new EngineError("invalid_state", `${f.name} has been retired' },
+  { name: 'assets: count from the last service instead of the day it was got', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'addDays(f.last ?? f.since, f.every)', replace: 'addDays(f.since, f.every)' },
+  { name: 'assets: call a service overdue only a week late', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'days! < 0 ? "overdue"', replace: 'days! < -7 ? "overdue"' },
   // service cases (docs/decisions/service-cases.md, block 4)
   { name: 'cases: tie a case to another customer\'s job', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (j.party_id !== v.partyId) throw', replace: 'if (false) throw' },
   { name: 'cases: put a non-installer on a case', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (!p.roles.includes("installer")) throw', replace: 'if (false) throw' },
