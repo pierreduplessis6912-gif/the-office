@@ -772,6 +772,13 @@ const MUTATIONS = [
   // the conversation, built generally (docs/BLOCKS.md block 2)
   { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
   { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
+  // the questions layer (docs/decisions/questions-layer.md, block 5)
+  { name: 'overview: count settled invoices as owing', suite: 'engine-overview.test.js', file: 'worker/src/engine/overview.ts', find: 'acct.documents.filter((d) => d.outstandingMinor > 0)', replace: 'acct.documents' },
+  { name: 'overview: show money to someone who may not read it', suite: 'engine-overview.test.js', file: 'worker/src/engine/overview.ts', find: 'if (may("receivables.query", "receivables.read")) {', replace: 'if (true) {' },
+  { name: 'overview: show jobs to someone who may not read them', suite: 'engine-overview.test.js', file: 'worker/src/engine/overview.ts', find: 'if (may("jobs.find", "job.read")) {', replace: 'if (true) {' },
+  { name: 'overview: count quotations that are not open', suite: 'engine-overview.test.js', file: 'worker/src/engine/overview.ts', find: '.filter((q) => q.status === "open");', replace: '.filter((q) => q.status !== "superseded");' },
+  { name: 'overview: mix in other customers\' jobs', suite: 'engine-overview.test.js', file: 'worker/src/engine/overview.ts', find: 'allJobs(env, { partyId: party.id, status: "any" }, today)', replace: 'allJobs(env, { status: "any" }, today)' },
+  { name: 'overview: name no records behind the owing figure', suite: 'engine-overview.test.js', file: 'worker/src/engine/overview.ts', find: 'from: owingDocs.map((d) => ({ kind: "document", id: d.id })) }', replace: 'from: [] }' },
   // field capacity (docs/decisions/field-capacity.md, block 4)
   { name: 'capacity: let time off overlap', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'o.from <= v.to && v.from <= o.to);', replace: 'o.from < v.from && v.to < o.to);' },
   { name: 'capacity: time off for someone who is not an installer', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'if (!p.roles.includes("installer")) throw', replace: 'if (false) throw' },

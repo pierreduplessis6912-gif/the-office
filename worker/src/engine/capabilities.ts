@@ -41,6 +41,7 @@ import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } f
 import { attentionItems, recordedDueOn } from "./attention";
 import { capacityFor, checkTimeOffCancelInput, checkTimeOffInput, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS, planTimeOff, planTimeOffCancel, addDays as addDaysIso, type TimeOffInput } from "./capacity";
 import { allAssets, checkAssetInput, checkRetireInput, checkServiceInput, planAsset, planRetire, planService, type AssetInput } from "./assets";
+import { partyOverview } from "./overview";
 import { allCases, checkCaseAssignInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
 import { allLeads, checkAdvanceInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLose, planWin, STAGES, type LeadInput } from "./leads";
 import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
@@ -1754,7 +1755,33 @@ export const capacityFind: ReadCapability<{ from?: string; to?: string; assignee
     return { ...r, note: "Each day is off (time off), free, booked (one job) or double-booked (more than one). A clash is shown, never fixed for you. Days are calendar days; weekends are not treated differently.", derivedBy: "capacity.capacityFor" };
   },
 };
-export const READS: readonly ReadCapability<any>[] = [capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const partyOverviewRead: ReadCapability<{ partyId?: number; partyName?: string; asOf?: string }> = {
+  id: "party.overview", label: "How a customer or supplier is doing", permissions: ["party.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["partyId", "partyName", "asOf"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const hasId = params.partyId !== undefined, hasName = params.partyName !== undefined;
+    if (hasId === hasName) return { ok: false, reason: "give either partyId or partyName" };
+    const out: { partyId?: number; partyName?: string; asOf?: string } = {};
+    if (hasId) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
+    else { if (typeof params.partyName !== "string" || !params.partyName.trim()) return { ok: false, reason: "partyName must be text" }; out.partyName = params.partyName.trim(); }
+    if (params.asOf !== undefined) { const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
+    return { ok: true, value: out };
+  },
+  async run(env, viewer, value) {
+    let party: Awaited<ReturnType<typeof partyProfile>>;
+    if (value.partyId !== undefined) party = await partyProfile(env, value.partyId);
+    else {
+      const rows = (await allProfiles(env)).filter((p) => sameName(p.name, value.partyName!));
+      if (rows.length > 1) throw new Ambiguous(rows.map((p) => ({ id: p.id, name: p.name })));
+      party = rows[0] ?? null;
+    }
+    if (!party) throw new EngineError("not_found", "There is no such customer or supplier.");
+    return { ...(await partyOverview(env, viewer, party, value.asOf ?? businessToday())), note: "Every figure names the records it was added up from. A section is only here if you may read that part of the business. Nothing is stored or estimated.", derivedBy: "overview.partyOverview" };
+  },
+};
+export const READS: readonly ReadCapability<any>[] = [partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
