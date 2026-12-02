@@ -1079,7 +1079,7 @@ jobs:
           s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
           print("office_session=" + p + "." + s)
           PY
-          export ACCT_C=$(EMAIL="staging-packmodel-accountant-${RUN}@example.com" python3 "$RESULTS/mkcookie.py")
+          export ACCT_C=$(EMAIL="staging-packmodel-owner-${RUN}@example.com" python3 "$RESULTS/mkcookie.py")
           echo "::add-mask::$ACCT_C"
           PYTHONDONTWRITEBYTECODE=1 python3 tools/pack-model-run.py > "$RESULTS/pack-model-run.json"
           cat "$RESULTS/pack-model-run.json" | head -c 6000

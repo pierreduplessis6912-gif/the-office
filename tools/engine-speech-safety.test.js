@@ -28,6 +28,9 @@ module.exports = kit.guard('engine speech safety (every entry)', async ({ check 
   const declared = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'engine', 'speech.ts'), 'utf8');
   const handWritten = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'engine', 'interpret.ts'), 'utf8').split('\n').filter((l) => /^    \{ id: "/.test(l) || /^  if \(chosen\.id === /.test(l));
   check(ids.every((id) => declared.includes(`{ id: "${id}"`)), 'every entry the assistant offers is declared in speech.ts (none is hand-written)');
+  const declaredIds = [...declared.matchAll(/^  \{ id: "([^"]+)"(.*)$/gm)].filter((m) => !/readingOnly: true/.test(m[2])).map((m) => m[1]);   // an entry for reading a photographed document is offered only to that reader
+  const left = declaredIds.filter((id) => !ids.includes(id));
+  check(declaredIds.length >= 45 && left.length === 0, `every entry declared in speech.ts is in the list the model is shown (${declaredIds.length} declared; left out: ${left.join(', ') || 'none'})`);
   check(handWritten.length === 0, `interpret.ts holds no per-capability handler and no hand-written catalogue entry (${handWritten.length} found)`);
   // a plausible value for a word, read ONLY from the words the model is shown for it (so a new entry needs nothing written here)
   const plausible = (name, said) => {

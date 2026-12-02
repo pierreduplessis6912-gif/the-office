@@ -28,7 +28,7 @@ def setup(name, cap, payload):
         return (d2.get("outcome") or {})
     return {}
 def main():
-    call("membership", "POST", "/debug/create-membership", {"google_email": f"staging-packmodel-accountant-{RUN}@example.com", "role": "accountant"}, False, True)
+    call("membership", "POST", "/debug/create-membership", {"google_email": f"staging-packmodel-owner-{RUN}@example.com", "role": "owner"}, False, True)
     st0 = call("status-start", "GET", "/admin/engine/status", None, False, True)[1]
     if st0.get("mode") != "engine": call("provision", "POST", "/admin/engine/provision-sample", {"confirm": BIZ}, False, True)
     ctx["st0"] = st0

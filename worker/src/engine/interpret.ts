@@ -98,6 +98,17 @@ function catalogue(): Entry[] {
     speechEntry("job.create"),
     speechEntry("attention.find"),
     speechEntry("ledger.balance_sheet"),
+    // ---- the pack (docs/decisions/speech-table.md): leads, cases, vehicles and tools, who is off, a customer as a whole, best customers. Only these are spoken; every other change in these areas is done on screen.
+    speechEntry("inbox.find"),
+    speechEntry("leads.find"),
+    speechEntry("lead.create"),
+    speechEntry("cases.find"),
+    speechEntry("case.open"),
+    speechEntry("assets.find"),
+    speechEntry("asset.register"),
+    speechEntry("capacity.find"),
+    speechEntry("party.overview"),
+    speechEntry("reports.customer_sales"),
   ];
 }
 
