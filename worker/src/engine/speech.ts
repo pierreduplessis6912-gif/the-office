@@ -94,11 +94,11 @@ export interface Speech {
 /** A name the person said, found among the business's own records: the exact name (any case) wins; otherwise the one record that holds every word of it (words of three letters or more). More than one, or none, is never guessed. */
 function byName<T>(items: T[], said: string, nameOf: (t: T) => string): { one: T } | { none: true } | { many: T[] } {
   const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-  const q = norm(said);
+  const q = norm(said).replace(/^(?:the|my|our|a|an) /, "");
   const exact = items.filter((t) => norm(nameOf(t)) === q);
   if (exact.length === 1) return { one: exact[0] };
   if (exact.length > 1) return { many: exact };
-  const words = q.split(" ").filter((w) => w.length >= 3);
+  const words = q.split(" ").filter((w) => w.length >= 3 && !["the", "our", "his", "her", "their"].includes(w));   // "the Hilux" is the Hilux
   const part = words.length === 0 ? [] : items.filter((t) => { const have = norm(nameOf(t)).split(" "); return words.every((w) => have.includes(w)); });
   return part.length === 1 ? { one: part[0] } : part.length === 0 ? { none: true } : { many: part };
 }

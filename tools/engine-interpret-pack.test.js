@@ -42,6 +42,7 @@ module.exports = kit.guard('engine interpret (pack writes)', async ({ check }) =
     say(/The Hilux bakkie was serviced, oil and filters/, call('asset.service', { asset: 'Hilux bakkie', note: 'oil and filters' })),
     say(/The Hilux was serviced/, call('asset.service', { asset: 'Hilux', })),
     say(/The table saw was serviced/, call('asset.service', { asset: 'table saw' })),
+    say(/The Hilux bakkie was serviced today/, call('asset.service', { asset: 'the Hilux bakkie' })),
     say(/The crane was serviced/, call('asset.service', { asset: 'crane' })),
     say(/The table saw was serviced, wasn't it\?/, call('asset.service', { asset: 'table saw' })),
     say(/When was the table saw serviced\?/, call('asset.service', { asset: 'table saw' })),
@@ -96,6 +97,7 @@ module.exports = kit.guard('engine interpret (pack writes)', async ({ check }) =
   check(same(await heldPayload('The Hilux bakkie was serviced, oil and filters'), { assetId: 1, on: TODAY, note: 'oil and filters' }), 'a service is dated today by the engine, and the exact name finds the right Hilux');
   check(await asks('The Hilux was serviced', 'invalid_input', /Which vehicle or tool/), 'two Hiluxes: asked which, never guessed');
   check(same(await heldPayload('The table saw was serviced'), { assetId: 3, on: TODAY }), 'a name in any case finds it');
+  check(same(await heldPayload('The Hilux bakkie was serviced today'), { assetId: 1, on: TODAY }), 'a leading "the" is not part of the name');
   check(await asks('The crane was serviced', 'not_found', /no vehicle or tool called crane/), 'a tool that is not registered is said so');
   check(!(await heldAs("The table saw was serviced, wasn't it?", 'asset.service')), 'a question mark alone makes it a question');
   check(!(await heldAs('When was the table saw serviced?', 'asset.service')) , 'a question about a service never records one');
