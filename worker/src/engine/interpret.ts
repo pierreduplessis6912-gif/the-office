@@ -53,6 +53,15 @@ function jobPeriod(word: string, today: string): { from?: string; to: string } |
   return null;
 }
 
+const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12, half: 0.5, zero: 0, none: 0, nothing: 0 };
+/** Does the sentence itself say this number, as digits (a comma may be the decimal point) or as a plain number word? A number the model produced from words like "some" or "a few" is not the person's. */
+function saysNumber(text: string, n: number): boolean {
+  const lower = text.toLowerCase();
+  for (const m of lower.matchAll(/\d+(?:[.,]\d+)?/g)) if (Math.abs(Number(m[0].replace(",", ".")) - n) < 1e-9) return true;
+  if (/\b(?:some|a few|a couple|a bit|a little|a lot|several|many|loads|plenty)\b/.test(lower)) return false;   // a vague amount is not a number, even beside the word "a"
+  return (lower.match(/[a-z]+/g) ?? []).some((w) => NUMBER_WORDS[w] === n);
+}
+
 function catalogue(): Entry[] {
   return [
     speechEntry("receivables.query"),
@@ -288,7 +297,7 @@ async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typ
       case "flag": { if (v !== true) return no(); values[name] = true; break; }
       case "quantity": {
         const milli = toMilli(v, slot.allowZero === true);
-        if (milli === null || saysNegative(text)) return no();   // the engine reads the sentence too
+        if (milli === null || saysNegative(text) || !saysNumber(text, v as number)) return no();   // the engine reads the sentence too: a quantity the person did not say is never filled in by the model ("some screws" is not 1; stock model run 2026-12-02)
         values[name] = milli; break;
       }
       case "day": {

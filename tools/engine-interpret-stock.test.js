@@ -26,6 +26,9 @@ module.exports = kit.guard('engine interpret (stock)', async ({ check }) => {
   seed('stock.receive', { itemId: 1, locationId: 2, quantityMilli: 4000, receivedOn: '2026-11-06', unitCostMinor: 20000 });
   const SCRIPT = [
     say(/Used 3 sheets of Plywood 18mm on the Mokoena lounge from the main store/, call('stock.issue', { item: 'Plywood 18mm', quantity: 3, job: 'Mokoena lounge', location: 'Main store' })),
+    say(/Used some screws on the lounge/, call('stock.issue', { item: 'Screws 50mm', quantity: 1, job: 'Mokoena lounge' })),
+    say(/Used a few boxes of screws/, call('stock.issue', { item: 'Screws 50mm', quantity: 1 })),
+    say(/Used a box of screws/, call('stock.issue', { item: 'Screws 50mm', quantity: 1 })),
     say(/Used 2 boxes of screws/, call('stock.issue', { item: 'Screws 50mm', quantity: 2 })),
     say(/Used 2 sheets of plywood 18mm without saying where from/, call('stock.issue', { item: 'Plywood 18mm', quantity: 2 })),
     say(/Used 2.5 boxes of screws/, call('stock.issue', { item: 'Screws 50mm', quantity: 2.5 })),
@@ -40,7 +43,7 @@ module.exports = kit.guard('engine interpret (stock)', async ({ check }) => {
     say(/Used 2 of plywood/, call('stock.issue', { item: 'plywood', quantity: 2, location: 'Main store' })),
     say(/Used 2 of unobtainium/, call('stock.issue', { item: 'Unobtainium', quantity: 2 })),
     say(/Used 2 of PLY-18 by its code/, call('stock.issue', { item: 'ply-18', quantity: 2, location: 'Main store' })),
-    say(/Used too many/, call('stock.issue', { item: 'Plywood 18mm', quantity: 99, location: 'Main store' })),
+    say(/Used 99 too many/, call('stock.issue', { item: 'Plywood 18mm', quantity: 99, location: 'Main store' })),
     say(/Used 1 with an item number/, JSON.stringify({ capability: 'stock.issue', arguments: { item: 'Screws 50mm', quantity: 1, itemId: 3 } })),
     say(/Used 1 with a date/, JSON.stringify({ capability: 'stock.issue', arguments: { item: 'Screws 50mm', quantity: 1, issuedOn: '2020-01-01' } })),
     say(/Used 1 with a reason/, JSON.stringify({ capability: 'stock.issue', arguments: { item: 'Screws 50mm', quantity: 1, reason: 'sale' } })),
@@ -54,7 +57,7 @@ module.exports = kit.guard('engine interpret (stock)', async ({ check }) => {
     say(/Counted the screws without a number/, call('stock.count', { item: 'Screws 50mm' })),
     say(/Set aside 3 sheets of Plywood 18mm for the Dlamini kitchen/, call('stock.reserve', { item: 'Plywood 18mm', quantity: 3, job: 'Dlamini kitchen' })),
     say(/Set aside 3 sheets with no job/, call('stock.reserve', { item: 'Plywood 18mm', quantity: 3 })),
-    say(/Set aside far too many/, call('stock.reserve', { item: 'Plywood 18mm', quantity: 500, job: 'Big job' })),
+    say(/Set aside 500 far too many/, call('stock.reserve', { item: 'Plywood 18mm', quantity: 500, job: 'Big job' })),
     say(/How many sheets of Plywood 18mm do we have\?/, call('stock.on_hand', { item: 'Plywood 18mm' })),
     say(/What stock do we have\?/, call('stock.on_hand', {})),
     say(/How much plywood do we have\?/, call('stock.on_hand', { item: 'plywood' })),
@@ -98,6 +101,9 @@ module.exports = kit.guard('engine interpret (stock)', async ({ check }) => {
   const isHeld = (res, cap) => status(res) === 200 && body(res).status === 'held' && body(res).understood && body(res).understood.capability === cap && noFacts(res) && JSON.stringify(tables(res)) === HELD;
   const isRead = (res, cap) => status(res) === 200 && body(res).understood && body(res).understood.capability === cap && noFacts(res) && !tables(res).includes('pending_actions');
   const TODAY = /^\d{4}-\d{2}-\d{2}$/;
+  check(NOT(await interpret('Used some screws on the lounge')) && NOT(await interpret('Used a few boxes of screws')), 'a quantity the person never said ("some", "a few") is not filled in by the model, even when it says 1');
+  check(isHeld(await interpret('Used a box of screws'), 'stock.issue'), 'but "a box" is one, and is understood');
+
 
   // ---- 1. THE WORLD ITSELF IS SOUND (so a failure below is the interpreter's) ---------------------------------------------------------------------------------------------------------------------------------------------------
   let r = await kit.route({ env: ENV_A, before: [SEED, ...WORLD], method: 'GET', path: '/engine/stock', role: 'accountant' });
@@ -120,7 +126,7 @@ module.exports = kit.guard('engine interpret (stock)', async ({ check }) => {
   r = await interpret('Used 2 of plywood');
   check(status(r) === 200 && body(r).understood.capability === 'stock.issue' && !tables(r).includes('pending_actions') && JSON.stringify(body(r)).includes('Plywood 18mm') && JSON.stringify(body(r)).includes('Plywood 12mm') && noFacts(r), 'two items match "plywood": the engine returns BOTH to choose from and holds nothing (never a guess)');
   r = await interpret('Used 2 of unobtainium'); check(status(r) === 404 && body(r).error === 'not_found' && /unobtainium/i.test(body(r).message) && noFacts(r) && !tables(r).includes('pending_actions'), 'an item that does not exist is not_found, naming it');
-  r = await interpret('Used too many'); check(status(r) === 409 && body(r).error === 'invalid_state' && noFacts(r) && !tables(r).includes('pending_actions'), 'issuing more than is there is refused by the engine\'s own rules (nothing is held)');
+  r = await interpret('Used 99 too many'); check(status(r) === 409 && body(r).error === 'invalid_state' && noFacts(r) && !tables(r).includes('pending_actions'), 'issuing more than is there is refused by the engine\'s own rules (nothing is held)');
   for (const text of ['Used 1 with an item number', 'Used 1 with a date', 'Used 1 with a reason']) { r = await interpret(text); check(NOT(r), `"${text}": an argument the model was not given (an id, a date, a reason) makes the whole reading NOT UNDERSTOOD, never silently trimmed`); }
 
   // the harness runs the worker on its own fixed clock, so "today" is what the ENGINE says it is (a date the model could not have named): every handler must agree with it
@@ -184,7 +190,7 @@ module.exports = kit.guard('engine interpret (stock)', async ({ check }) => {
   r = await interpret('Set aside 3 sheets of Plywood 18mm for the Dlamini kitchen'); check(isHeld(r, 'stock.reserve'), 'a reservation is HELD');
   h = await heldPayload('Set aside 3 sheets of Plywood 18mm for the Dlamini kitchen'); check(h.itemId === 1 && h.quantityMilli === 3000 && h.forRef === 'Dlamini kitchen' && TODAY.test(h.reservedOn) && h.locationId === undefined && Object.keys(h).sort().join() === 'forRef,itemId,quantityMilli,reservedOn', 'the held reservation: the item, 3000 thousandths, the job as its reference, today, and no place (it is the item\'s stock that is set aside)');
   r = await interpret('Set aside 3 sheets with no job'); check(NOT(r), 'setting stock aside without saying what for is NOT UNDERSTOOD');
-  r = await interpret('Set aside far too many'); check(status(r) === 409 && body(r).error === 'invalid_state' && noFacts(r) && !tables(r).includes('pending_actions'), 'setting aside more than is available is refused by the engine and nothing is held');
+  r = await interpret('Set aside 500 far too many'); check(status(r) === 409 && body(r).error === 'invalid_state' && noFacts(r) && !tables(r).includes('pending_actions'), 'setting aside more than is available is refused by the engine and nothing is held');
 
   // ---- 6. THE READS ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   r = await interpret('How many sheets of Plywood 18mm do we have?'); check(isRead(r, 'stock.on_hand') && JSON.stringify(body(r)).includes('14000'), 'how much of an item is in stock is a READ: the engine\'s answer (14 sheets), no write');
