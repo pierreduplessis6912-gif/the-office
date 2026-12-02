@@ -769,6 +769,9 @@ const MUTATIONS = [
   { name: 'periods: last month is this month', suite: 'engine-cash-indirect.test.js', file: 'worker/src/engine/periods.ts', find: 't.getUTCMonth() + (period === "last_month" ? -1 : 0), 1));\n    return', replace: 't.getUTCMonth(), 1));\n    return' },
   { name: 'periods: the close sentence need not say close', suite: 'engine-interpret-books.test.js', file: 'worker/src/engine/interpret.ts', find: '|| !/\\bclos(e|ing)\\b/i.test(text)) return notUnderstood', replace: '|| false) return notUnderstood' },
   { name: 'periods: the close sentence proposes the current year', suite: 'engine-interpret-books.test.js', file: 'worker/src/engine/interpret.ts', find: 'payload: { yearEnd: years.previous.end }', replace: 'payload: { yearEnd: years.current.end }' },
+  // the conversation, built generally (docs/BLOCKS.md block 2)
+  { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
+  { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
 ];
 
 let opts;

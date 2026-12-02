@@ -547,6 +547,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [A draft invoice by sentence (built 2026-12-01)](docs/decisions/interpreter-sell.md) (new)
 - [Not in this slice](docs/decisions/interpreter-sell.md) (new)
 
+### [speech-table](docs/decisions/speech-table.md): The conversation, declared as data (2026-12-02, block 2 of docs/BLOCKS.md) (4 sections, listed 2026-12-02)
+- [The problem it fixes](docs/decisions/speech-table.md) (new)
+- [What changed](docs/decisions/speech-table.md) (new)
+- [The generic safety suite (`tools/engine-speech-safety.test.js`)](docs/decisions/speech-table.md) (new)
+- [What this does not claim](docs/decisions/speech-table.md) (new)
+
 ### [interpreter-stock](docs/decisions/interpreter-stock.md): The model as an interpreter: the stock capabilities (2026-11-11) (9 sections, listed 2026-11-28)
 
 - [What stays exactly as it is](docs/decisions/interpreter-stock.md) (new)
