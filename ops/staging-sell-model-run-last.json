@@ -1,9 +1,9 @@
 {
- "when": "2026-12-01T09:02:19.343688+00:00",
- "run": "46612059619",
- "commit": "899e397",
+ "when": "2026-12-02T21:35:40.178445+00:00",
+ "run": "46975647494",
+ "commit": "e2a2d22",
  "mode": "sell-model-run",
- "business": "staging-sellmodel-46612059619",
+ "business": "staging-sellmodel-46975647494",
  "model": "env.AI via /engine/interpret (INTERPRET_MODEL in worker/src/engine/interpret.ts)",
  "understanding": {
   "passed": 6,
@@ -253,7 +253,7 @@
   "interp-S1": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"quotation.create\\\", \\\"arguments\\\": {\\\"customer\\\": ",
   "interp-S2": "{\"error\":\"not_found\",\"message\":\"There is no customer called Nobody Ltd. Add them first.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"quotation.create\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Nobody Ltd\\\", \\\"a",
   "interp-S4": "{\"error\":\"invalid\",\"message\":\"That price including VAT does not split exactly into a price and VAT. Please give the price before VAT.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"quotation.create\\\", \\\"a",
-  "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"quotation.create\\\", \\\"arguments\\\": {\\\"customer\\\": ",
   "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"quotation.create\\\", \\\"arguments\\\": {\\\"customer\\\": ",
   "interp-S7": "{\"error\":\"invalid\",\"message\":\"Mokoena Plumbing has 2 draft invoices ready. Open the one you mean and issue it from there.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"invoice.issue\\\", \\\"arguments\\\": {\\\"",
   "interp-S8": "{\"error\":\"not_found\",\"message\":\"Dube Builders has no draft invoice that is ready to issue.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"invoice.issue\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Dube Builders\\\"}}",
