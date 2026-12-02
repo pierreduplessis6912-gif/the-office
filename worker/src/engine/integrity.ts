@@ -30,14 +30,15 @@ import { verifyYears } from "./periods";
 import { verifyAccounts } from "./bank-accounts";
 import { verifyJobs } from "./jobs";
 import { verifyLeads } from "./leads";
+import { verifyCases } from "./cases";
 
 export interface IntegrityProblem {
-  code: "job_inconsistent" | "lead_inconsistent" | "bank_account_inconsistent" | "year_close_inconsistent" | "bank_statement_inconsistent" | "bank_match_inconsistent" | "journal_unbalanced" | "journal_missing" | "journal_contra_mismatch" | "orphan" | "fact_changed" | "over_allocated" | "allocation_on_reversed" | "number_gap" | "event_without_fact" | "event_multiple_facts" | "fact_wrong_event" | "reversal_mismatch" | "stock_invariant" | "event_payload_malformed";
+  code: "job_inconsistent" | "lead_inconsistent" | "case_inconsistent" | "bank_account_inconsistent" | "year_close_inconsistent" | "bank_statement_inconsistent" | "bank_match_inconsistent" | "journal_unbalanced" | "journal_missing" | "journal_contra_mismatch" | "orphan" | "fact_changed" | "over_allocated" | "allocation_on_reversed" | "number_gap" | "event_without_fact" | "event_multiple_facts" | "fact_wrong_event" | "reversal_mismatch" | "stock_invariant" | "event_payload_malformed";
   detail: string;
 }
 export interface IntegrityWarning { code: "event_type_not_modelled" | "unposted_foreign_currency"; detail: string }
 
-type FactKind = "party" | "document" | "movement" | "allocation" | "reversal" | "item" | "location" | "stock_move" | "job" | "job_link" | "lead";
+type FactKind = "party" | "document" | "movement" | "allocation" | "reversal" | "item" | "location" | "stock_move" | "job" | "job_link" | "lead" | "case";
 // Every event type the engine writes. `creates` is the kind of fact the event requires (exactly one); null means the event creates none.
 export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: string }> = {
   "party.created": { creates: "party", note: "one eng_party, plus one eng_party_role per role in the payload" },
@@ -65,6 +66,9 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "books_lock.set": { creates: null, note: "the books lock date moves (forward, or back with a reason: unlocking); the current lock is derived (journal.ts)" },
   "year.closed": { creates: null, note: "a financial year closed: the closing journal (if any) is written beside it and the books lock moves to the last day of the year" },
   "year.reopened": { creates: null, note: "the latest closed year reopened with a reason: the closing journal is reversed by a contra entry and the lock moves back" },
+  "case.opened": { creates: "case", note: "one eng_case: something a customer reported that needs attention (what, where and the job it is about live in this event); it is in no figure of the books" },
+  "case.assigned": { creates: null, note: "an installer is put on a case or taken off it; the current person is DERIVED (cases.ts)" },
+  "case.resolved": { creates: null, note: "a case is closed with what was done; its status is DERIVED (cases.ts)" },
   "lead.created": { creates: "lead", note: "one eng_lead: someone who asked about work and is not yet a customer (name, contact, source, what they want and a rough value live in this event); a lead is in no figure of the books" },
   "lead.advanced": { creates: null, note: "a lead moves forward (new, contacted, quoted); the current stage is DERIVED by folding the events (leads.ts)" },
   "lead.won": { creates: null, note: "a lead became a customer: the event names that customer; it closes the lead (leads.ts)" },
@@ -117,7 +121,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "stock.written_down": { creates: "stock_move", note: "one eng_stock_move of kind adjust_out or adjust_in: the two halves of a write-down (the stock out at its carrying value and back in at the lower one). The second says by how much, why and on what evidence" },
   "operation.executed": { creates: null, note: "the record that an approved proposal executed; it creates no fact" },
 };
-const FACT_TABLE: Record<FactKind, string> = { party: "eng_party", document: "eng_document", movement: "eng_money_movement", allocation: "eng_allocation", reversal: "eng_reversal", item: "eng_item", location: "eng_location", stock_move: "eng_stock_move", job: "eng_job", job_link: "eng_job_link", lead: "eng_lead" };
+const FACT_TABLE: Record<FactKind, string> = { party: "eng_party", document: "eng_document", movement: "eng_money_movement", allocation: "eng_allocation", reversal: "eng_reversal", item: "eng_item", location: "eng_location", stock_move: "eng_stock_move", job: "eng_job", job_link: "eng_job_link", lead: "eng_lead", case: "eng_case" };
 
 import { orderLineItems, receiptLineSource } from "./purchasing";
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
@@ -418,6 +422,10 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
     const ev = wrongEvent("location", l.id, l.event_id, ["location.created"]);
     if (ev && (!ev.payload || !same([ev.payload.name, ev.payload.kind], [l.name, l.kind]))) problems.push({ code: "fact_changed", detail: `location ${l.id} no longer matches what was recorded` });
   }
+  for (const k of await many<{ id: number; party_id: number; event_id: number }>(env, "SELECT id, party_id, event_id FROM eng_case")) {
+    const ev = wrongEvent("case", k.id, k.event_id, ["case.opened"]);
+    if (ev && (!ev.payload || ev.payload.partyId !== k.party_id)) problems.push({ code: "fact_changed", detail: `case ${k.id} no longer matches what was recorded` });
+  }
   for (const j of await many<{ id: number; party_id: number; event_id: number }>(env, "SELECT id, party_id, event_id FROM eng_job")) {
     const ev = wrongEvent("job", j.id, j.event_id, ["job.created"]);
     if (ev && (!ev.payload || ev.payload.partyId !== j.party_id)) problems.push({ code: "fact_changed", detail: `job ${j.id} no longer matches what was recorded` });
@@ -518,6 +526,7 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
   // ---- the general ledger (journal.ts): every entry balances, every contra matches a reversal, every fact recorded after the ledger started has its entry; a fact in another currency is a warning --------------------------------------
   await verifyJournal(env, (code, detail) => problems.push({ code: code as IntegrityProblem["code"], detail }), (code, detail) => warnings.push({ code: code as IntegrityWarning["code"], detail }));
   await verifyAccounts(env, (code, detail) => problems.push({ code: code as IntegrityProblem["code"], detail }));
+  await verifyCases(env, (code, detail) => problems.push({ code: code as IntegrityProblem["code"], detail }));
   await verifyLeads(env, (code, detail) => problems.push({ code: code as IntegrityProblem["code"], detail }));
   await verifyJobs(env, (code, detail) => problems.push({ code: code as IntegrityProblem["code"], detail }));
   await verifyBank(env, (code, detail) => problems.push({ code: code as IntegrityProblem["code"], detail }));

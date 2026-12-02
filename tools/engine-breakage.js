@@ -772,6 +772,12 @@ const MUTATIONS = [
   // the conversation, built generally (docs/BLOCKS.md block 2)
   { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
   { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
+  // service cases (docs/decisions/service-cases.md, block 4)
+  { name: 'cases: tie a case to another customer\'s job', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (j.party_id !== v.partyId) throw', replace: 'if (false) throw' },
+  { name: 'cases: put a non-installer on a case', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (!p.roles.includes("installer")) throw', replace: 'if (false) throw' },
+  { name: 'cases: let a resolved case change', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (f.resolution !== null) throw new EngineError("invalid_state", "That case is already resolved', replace: 'if (false) throw new EngineError("invalid_state", "That case is already resolved' },
+  { name: 'cases: make the same open report twice', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (same) throw new EngineError("duplicate"', replace: 'if (false) throw new EngineError("duplicate"' },
+  { name: 'cases: keep a resolved case in Needs attention', suite: 'engine-cases.test.js', file: 'worker/src/engine/attention.ts', find: 'allCases(env, { status: "open", limit: 100 }, today)', replace: 'allCases(env, { status: "any", limit: 100 }, today)' },
   // leads (docs/decisions/leads.md, block 4)
   { name: 'leads: let a lead move backwards', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (STAGES.indexOf(c.value.stage) <= STAGES.indexOf(f.stage))', replace: 'if (STAGES.indexOf(c.value.stage) < STAGES.indexOf(f.stage))' },
   { name: 'leads: win a lead with someone who is not a customer', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (!p.roles.includes("customer")) throw', replace: 'if (false) throw' },

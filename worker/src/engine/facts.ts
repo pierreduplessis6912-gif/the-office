@@ -29,6 +29,7 @@ import { checkDate } from "./quotations";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
+import { planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLose, planWin, type LeadInput } from "./leads";
 import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
@@ -1066,4 +1067,20 @@ export async function winLead(env: Env, input: { leadId: number; partyId: number
 }
 export async function loseLead(env: Env, input: { leadId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planLose(tx, input); return { eventId: await appendEvent(tx, "lead.lost", ctx, { leadId: p.leadId }, p.reason) }; });
+}
+
+// ---- service cases (cases.ts, docs/decisions/service-cases.md) ------------------------------------------------------------------------------------------------------------------------------------------
+export async function openCase(env: Env, input: CaseInput, ctx: Ctx): Promise<{ caseId: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const v = await planCase(tx, input);
+    const eventId = await appendEvent(tx, "case.opened", ctx, { ...v });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_case (party_id, event_id) VALUES (?, ?) RETURNING id", v.partyId, eventId);
+    return { caseId: Number(row!.id), eventId };
+  });
+}
+export async function assignCase(env: Env, input: { caseId: number; assigneeId: number | null }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planCaseAssign(tx, input); return { eventId: await appendEvent(tx, "case.assigned", ctx, { caseId: p.caseId, assigneeId: p.assigneeId, previousId: p.previousId }) }; });
+}
+export async function resolveCase(env: Env, input: { caseId: number; resolution: string }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planResolve(tx, input); return { eventId: await appendEvent(tx, "case.resolved", ctx, { caseId: p.caseId }, p.resolution) }; });
 }

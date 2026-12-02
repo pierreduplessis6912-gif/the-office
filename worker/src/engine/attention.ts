@@ -10,17 +10,18 @@ import { allProfiles } from "./parties";
 import { reorderSuggestions } from "./stock";
 import type { ViewerContext } from "./records";
 import { findMessages } from "./inbox";
+import { allCases } from "./cases";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched" | "case_open";
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null }
 
 const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const rand = (minor: number): string => `R${(minor / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, " ")}`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "job_snag", "bill_due_soon", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "job_snag", "case_open", "bill_due_soon", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -62,6 +63,12 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
       if (j.status === "cancelled") continue;
       if (j.overdue) out.push({ kind: "job_overdue", title: `${j.partyName}: ${j.description} is overdue`, detail: `It was set for ${j.scheduledOn}, ${daysBetween(j.scheduledOn as string, today)} days ago, and is not done.`, ref: { kind: "job", id: j.id }, dueOn: j.scheduledOn, amountMinor: null });
       for (const s of j.snags) if (s.open) out.push({ kind: "job_snag", title: `${j.partyName}: ${j.description} has a snag`, detail: s.note, ref: { kind: "job", id: j.id }, dueOn: null, amountMinor: null });
+    }
+  }
+
+  if (may("cases.find", "job.read")) {
+    for (const k of (await allCases(env, { status: "open", limit: 100 }, today)).cases) {
+      out.push({ kind: "case_open", title: `${k.partyName}: ${k.description}`, detail: `Reported ${k.daysOpen ?? 0} days ago; ${k.assigneeName === null ? "nobody is on it yet" : `${k.assigneeName} is on it`}.`, ref: { kind: "case", id: k.id }, dueOn: null, amountMinor: null });
     }
   }
 

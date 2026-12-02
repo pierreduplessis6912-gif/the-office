@@ -60,8 +60,8 @@ module.exports = kit.guard('engine fit domains', async ({ check }) => {
   check(soldLine === 8000, 'and a later price change never reaches back: the invoice already issued still carries the price it was issued at');
 
   // ---- 10. CUSTOMER SERVICE: a complaint about an invoice, assigned, remedied by a credit note, replied to, resolved ---------------------------------------------------------------------------------------
-  const theCase = Number(db.prepare("INSERT INTO tf2_case (party_id, kind, subject, event_id) VALUES (?, 'complaint', 'Damaged boards on the invoice', ?) RETURNING id").get(customer, ev('case.opened')).id);
-  const caseEv = (type, actor = null, capture = null) => db.prepare('INSERT INTO tf2_case_event (case_id, type, actor_party_id, capture_id, event_id) VALUES (?, ?, ?, ?, ?)').run(theCase, type, actor, capture, ev('case.' + type));
+  const theCase = Number(db.prepare("INSERT INTO tf2_case (party_id, kind, subject, event_id) VALUES (?, 'complaint', 'Damaged boards on the invoice', ?) RETURNING id").get(customer, ev('ticket.opened')).id);
+  const caseEv = (type, actor = null, capture = null) => db.prepare('INSERT INTO tf2_case_event (case_id, type, actor_party_id, capture_id, event_id) VALUES (?, ?, ?, ?, ?)').run(theCase, type, actor, capture, ev('ticket.' + type));
   caseEv('opened', null, cap('Sipho, the boards on the last job were damaged, you charged me full price'));
   db.prepare("INSERT INTO tf2_case_document (case_id, document_id, role) VALUES (?, ?, 'subject')").run(theCase, sold.id);
   caseEv('assigned', fitter);
