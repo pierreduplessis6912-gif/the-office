@@ -3,7 +3,7 @@
 // event that created them. This file only READS; facts.ts is the one write path. The same rules (what a valid name, role or contact detail is, and what an edit may do) serve the capability contracts and the fact layer, so they cannot disagree.
 import type { Env } from "../types";
 
-export const PARTY_ROLES = ["customer", "supplier", "worker"] as const;
+export const PARTY_ROLES = ["customer", "supplier", "worker", "installer"] as const;
 export type PartyRole = (typeof PARTY_ROLES)[number];
 export interface Contact { email?: string; phone?: string; address?: string; vatNumber?: string; paymentTermsDays?: string; hourlyRateMinor?: string }
 export const CONTACT_FIELDS = ["email", "phone", "address", "vatNumber", "paymentTermsDays", "hourlyRateMinor"] as const;
@@ -61,7 +61,7 @@ export function applyRevision(p: PartyProfile, r: Revision): { ok: true; next: P
   const roles = new Set(p.roles);
   for (const x of r.addRoles ?? []) { if (roles.has(x)) return { ok: false, code: "invalid_state", reason: `This party is already a ${x}.` }; roles.add(x); }
   for (const x of r.removeRoles ?? []) { if (!roles.has(x)) return { ok: false, code: "invalid_state", reason: `This party is not a ${x}, so that role cannot be removed.` }; roles.delete(x); }
-  if (roles.size === 0) return { ok: false, code: "invalid_state", reason: "A party must keep at least one role (customer, supplier or worker)." };
+  if (roles.size === 0) return { ok: false, code: "invalid_state", reason: "A party must keep at least one role (customer, supplier, worker or installer)." };
   const contact: Contact = { ...p.contact };
   for (const [k, v] of Object.entries(r.contact ?? {})) { if (v === null) delete (contact as Record<string, string>)[k]; else (contact as Record<string, string>)[k] = v; }
   const next: PartyProfile = { ...p, name: r.name ?? p.name, roles: [...roles].sort(), contact };
