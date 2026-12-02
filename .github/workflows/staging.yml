@@ -1135,6 +1135,8 @@ jobs:
           python3 tools/week-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the hard-cases half of the story did not finish; see its last line above"
           # Block 3 (docs/BLOCKS.md): the inbox through the real routes (tools/inbox-story.py)
           python3 tools/inbox-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the inbox story did not pass; see the lines above"
+          # Blocks 4 and 5 (docs/BLOCKS.md): leads, time off and capacity, cases, assets, the overview and best customers (tools/pack-story.py)
+          python3 tools/pack-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the pack story did not pass; see the lines above"
           # Block 1 (docs/BLOCKS.md): after all that activity the books must still agree with themselves (tools/books-check.py)
           python3 tools/books-check.py "$BASE" "$TOKEN" "$B" || echo "::warning::the books do not agree after the story; see the lines above"
           # The printed pages: a link is asked for as the owner and opened with no sign-in, and each must come back as a real PDF; the files are attached to the run so a person can look at them (tools/print-story.py).
