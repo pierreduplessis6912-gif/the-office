@@ -18,6 +18,7 @@ const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]>
 
 export const MEASURES = [
   { id: "aged_receivables", label: "Owed to you, by age", definition: "Each customer invoice still unpaid, grouped by how many days past its due date it is on the chosen date. With no recorded due date, an invoice is due 30 days after it was issued. Credit notes and payments already applied are taken off.", source: "invoices and what has been allocated to them" },
+  { id: "customer_sales", label: "Best customers", definition: "What each customer was invoiced in the period, VAT included, counting only invoices still in force and issued in the period, biggest first. Beside it, how much of that has been paid so far and what is still owing. Credit notes are not taken off.", source: "customer invoices and the payments allocated to them" },
   { id: "aged_payables", label: "You owe, by age", definition: "Each supplier bill still unpaid, grouped by how many days past its due date it is on the chosen date. A bill with no due date counts as not yet due.", source: "supplier invoices and what has been paid against them" },
   { id: "job_income", label: "Job income", definition: "What was invoiced for the job, before VAT, counting only invoices still in force.", source: "invoices tied to the job" },
   { id: "job_cost", label: "Job cost", definition: "Expenses tied to the job before VAT, plus the stock issued to the job at what it cost when it was bought, plus the time logged on the job at the hourly cost entered with it. If materials were bought for the job AND the same stock was issued to it, the row warns that one may be counted twice.", source: "expenses tied to the job, stock issued to it and time logged on it" },
@@ -149,3 +150,20 @@ export async function monthlyTrend(env: Env, asOf: string, months: number) {
   return { months: out, measure: "monthly_trend" };
 }
 export const monthRange = (asOf: string): { from: string; to: string } => ({ from: monthStart(asOf), to: asOf });
+
+// ---- who the business sells to: invoices in force issued in a period, by customer, biggest first. Every row names its invoices. -------------------------------------------------------------------------------------
+export interface CustomerSalesRow { partyId: number; partyName: string; invoicedMinor: number; paidMinor: number; owingMinor: number; invoiceCount: number; sharePercent: number; invoices: Array<{ ref: { kind: "document"; id: number }; number: number | null; issuedOn: string; grossMinor: number; outstandingMinor: number }>; invoicesShown: number }
+export async function customerSales(env: Env, from: string, to: string, limit: number): Promise<{ from: string; to: string; totalMinor: number; customerCount: number; rows: CustomerSalesRow[]; truncated: boolean; measure: string }> {
+  const rows: CustomerSalesRow[] = [];
+  for (const p of await allProfiles(env)) {
+    const inv = (await outstandingForParty(env, p.id)).documents.filter((d) => d.kind === "invoice" && d.issuedOn >= from && d.issuedOn <= to);
+    if (inv.length === 0) continue;
+    const invoicedMinor = inv.reduce((t, d) => t + d.grossMinor, 0), paidMinor = inv.reduce((t, d) => t + d.allocatedMinor, 0);
+    rows.push({ partyId: p.id, partyName: p.name, invoicedMinor, paidMinor, owingMinor: invoicedMinor - paidMinor, invoiceCount: inv.length, sharePercent: 0,
+      invoices: inv.slice(0, 20).map((d) => ({ ref: { kind: "document", id: d.id }, number: d.number, issuedOn: d.issuedOn, grossMinor: d.grossMinor, outstandingMinor: d.outstandingMinor })), invoicesShown: Math.min(inv.length, 20) });
+  }
+  const totalMinor = rows.reduce((t, r) => t + r.invoicedMinor, 0);
+  for (const r of rows) r.sharePercent = totalMinor > 0 ? Math.round((r.invoicedMinor * 100) / totalMinor) : 0;
+  rows.sort((a, b) => b.invoicedMinor - a.invoicedMinor || a.partyName.localeCompare(b.partyName) || a.partyId - b.partyId);
+  return { from, to, totalMinor, customerCount: rows.length, rows: rows.slice(0, limit), truncated: rows.length > limit, measure: "customer_sales" };
+}

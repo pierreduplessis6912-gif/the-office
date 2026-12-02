@@ -203,6 +203,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const id = path === "/engine/reports/aged-receivables" ? "reports.aged_receivables" : path === "/engine/reports/aged-payables" ? "reports.aged_payables" : "reports.job_profit";
     return answer(await invokeRead(env, member, id, url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
   }
+  if (request.method === "GET" && path === "/engine/reports/customer-sales") {
+    const sp = url.searchParams, p: Record<string, unknown> = {};
+    for (const k of ["from", "to", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);
+    if (sp.get("limit")) p.limit = Number(sp.get("limit"));
+    return answer(await invokeRead(env, member, "reports.customer_sales", p));
+  }
   if (request.method === "GET" && path === "/engine/reports/change") { const f = url.searchParams.get("from"), t = url.searchParams.get("to"); return answer(await invokeRead(env, member, "reports.change", f !== null || t !== null ? { ...(f !== null ? { from: f } : {}), ...(t !== null ? { to: t } : {}) } : {})); }
   if (request.method === "GET" && path === "/engine/reports/monthly") { const n = url.searchParams.get("months"); return answer(await invokeRead(env, member, "reports.monthly", n !== null && /^\d+$/.test(n) ? { months: Number(n) } : {})); }
   if (request.method === "GET" && path === "/engine/measures") return answer(await invokeRead(env, member, "measures.list", {}));

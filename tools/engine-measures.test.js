@@ -99,7 +99,7 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
 
   const m = await read('measures.list', []);
-  check(m.measures.length === 8 && ['aged_receivables', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 9 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
 });
 

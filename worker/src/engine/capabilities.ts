@@ -26,7 +26,7 @@ import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
-import { agedPayables, agedReceivables, jobProfit, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
+import { agedPayables, agedReceivables, customerSales, jobProfit, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { goodsUnbilled } from "./bills";
@@ -1563,6 +1563,20 @@ export const reportsJobProfit: ReadCapability<{ asOf?: string }> = {
   id: "reports.job_profit", label: "What each job earned and cost", permissions: ["job.read"], validate: agedValidate,
   async run(env, viewer, v) { return { ...(await jobProfit(env, v.asOf ?? businessToday(), showValue(viewer))), derivedBy: "measures.jobProfit" }; },
 };
+export const reportsCustomerSales: ReadCapability<{ from?: string; to?: string; limit?: number; asOf?: string }> = {
+  id: "reports.customer_sales", label: "Best customers", permissions: ["receivables.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["from", "to", "limit", "asOf"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if ((params.from === undefined) !== (params.to === undefined)) return { ok: false, reason: "give both from and to, or neither (this year so far)" };
+    const out: { from?: string; to?: string; limit?: number; asOf?: string } = {};
+    if (params.from !== undefined) { const f = checkDate(params.from, "from"); if (!f.ok) return f; const t = checkDate(params.to, "to"); if (!t.ok) return t; if (t.value < f.value) return { ok: false, reason: "to cannot be before from" }; out.from = f.value; out.to = t.value; }
+    if (params.limit !== undefined) { if (!whole(params.limit) || params.limit > 50) return { ok: false, reason: "limit must be a number from 1 to 50" }; out.limit = params.limit; }
+    if (params.asOf !== undefined) { if (params.from !== undefined) return { ok: false, reason: "give either from and to, or asOf, not both" }; const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
+    return { ok: true, value: out };
+  },
+  async run(env, _v, v) { const today = v.asOf ?? businessToday(); return { ...(await customerSales(env, v.from ?? `${today.slice(0, 4)}-01-01`, v.to ?? today, v.limit ?? 10)), derivedBy: "measures.customerSales" }; },
+};
 export const reportsChange: ReadCapability<{ from?: string; to?: string }> = {
   id: "reports.change", label: "This period against the one before", permissions: ["ledger.read"],
   validate(params) {
@@ -1781,7 +1795,7 @@ export const partyOverviewRead: ReadCapability<{ partyId?: number; partyName?: s
     return { ...(await partyOverview(env, viewer, party, value.asOf ?? businessToday())), note: "Every figure names the records it was added up from. A section is only here if you may read that part of the business. Nothing is stored or estimated.", derivedBy: "overview.partyOverview" };
   },
 };
-export const READS: readonly ReadCapability<any>[] = [partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

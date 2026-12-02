@@ -2,7 +2,7 @@
 
 # The questions layer: "how is this customer doing?" (2026-12-02, block 5 of docs/BLOCKS.md, first piece)
 
-**Status:** BUILT and tested in CI (`tools/engine-overview.test.js`, 18 checks, six deliberate breakages caught). Not yet run on staging, not yet put to the real model, no app screen.
+**Status:** BUILT and tested in CI (`tools/engine-overview.test.js`, 18 checks, six deliberate breakages caught; best customers, 14 checks, five). Not yet run on staging, not yet put to the real model, no app screen.
 
 ## Why
 Every area already answered its own question and named its records (`derivedBy`, record references). What the ledger (item 27) said was missing is the question that crosses areas: "how's Dube doing?" meant six reads and the owner doing the joining in their head.
@@ -14,6 +14,8 @@ Every area already answered its own question and named its records (`derivedBy`,
 4. **No judgement.** It does not score, rank or say a customer is "good" or "at risk": it states what is recorded. "Overdue" is only a recorded due date before today. Turning this into words is the interpreter's job and uses these figures.
 5. **It can be asked in a sentence** ("how is Dube doing?", "tell me about Mokoena").
 
+## Second piece: best customers (same day)
+`reports.customer_sales` (`GET /engine/reports/customer-sales`, measure `customer_sales` in `measures.ts`, listed by `measures.list`, `tools/engine-customer-sales.test.js`, 14 checks, five breakages caught). What each customer was invoiced in a period (default this year so far), VAT included, invoices still in force and issued in the period only, biggest first; beside it paid and owing, share of the total, and the invoices behind each row (each opens with `records.get`). Credit notes are not taken off; a quotation is not a sale. Needs the money permission. Top debtors already exist as `reports.aged_receivables`, and the month by month view as `reports.monthly`, so no new report was made for them.
+
 ## Not in this piece
-- Governed reports over many customers in one question (top debtors, busiest month): the single-purpose reports (`reports.*`, `measures.list`) already exist and name their records; a cross-area ask over many parties is later.
 - Cited prose answers to free questions (the AI loop's job), supplier-specific sections (what we owe them), an app screen.

@@ -260,6 +260,7 @@ export const SPEECH: readonly Speech[] = [
     arguments: { customer: "the customer's name as the person said it", description: "what they reported, in the person's words", site: "where, only if the person said" },
     slots: { customer: { kind: "customer", param: "partyId" }, description: { kind: "text", param: "description", max: 300 }, site: { kind: "text", param: "siteAddress", max: 200, optional: true } },
     write: { build: (w) => ({ partyId: w.customer, description: w.description, ...(w.site ? { siteAddress: w.site } : {}) }) } },
+  { id: "reports.customer_sales", describes: "Who the best customers are: what each customer was invoiced this year so far, biggest first, with what is paid and owing.", arguments: {}, slots: {}, asOf: true },
   { id: "party.overview", describes: "How a customer is doing, in one answer: what they owe, open quotations, jobs, open cases, where they came from and their latest messages (\"how is Dube doing?\", \"tell me about Mokoena\").",
     arguments: { customer: "the customer's name as the person said it" }, slots: { customer: { kind: "customer", param: "partyId" } }, asOf: true },
   { id: "capacity.find", describes: "Who is free, booked or off over the next two weeks: each installer's days, jobs with a date and nobody on them, and any clash (booked on a day off, or two jobs in one day).", arguments: {}, slots: {}, asOf: true },

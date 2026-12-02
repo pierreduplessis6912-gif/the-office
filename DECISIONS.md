@@ -547,9 +547,10 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [A draft invoice by sentence (built 2026-12-01)](docs/decisions/interpreter-sell.md) (new)
 - [Not in this slice](docs/decisions/interpreter-sell.md) (new)
 
-### [questions-layer](docs/decisions/questions-layer.md): The questions layer, "how is this customer doing?" (2026-12-02, block 5 of docs/BLOCKS.md, first piece) (3 sections, listed 2026-12-02)
+### [questions-layer](docs/decisions/questions-layer.md): The questions layer, "how is this customer doing?" (2026-12-02, block 5 of docs/BLOCKS.md, first piece) (4 sections, listed 2026-12-02)
 - [Why](docs/decisions/questions-layer.md) (new)
 - [What was decided (architect's call)](docs/decisions/questions-layer.md) (new)
+- [Second piece: best customers (same day)](docs/decisions/questions-layer.md) (new)
 - [Not in this piece](docs/decisions/questions-layer.md) (new)
 
 ### [field-capacity](docs/decisions/field-capacity.md): Field capacity and time off (2026-12-02, block 4 of docs/BLOCKS.md, fourth piece) (3 sections, listed 2026-12-02)
