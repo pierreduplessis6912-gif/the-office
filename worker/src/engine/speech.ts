@@ -13,6 +13,10 @@ import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts"
 import { addMemory } from "./facts";
 import { MEMORY_KINDS } from "./memory";
 import { CHANNELS } from "./inbox";
+import { allLeads } from "./leads";
+import { allCases } from "./cases";
+import { allAssets } from "./assets";
+import { allProfiles } from "./parties";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
@@ -87,6 +91,32 @@ export interface Speech {
   anyOf?: readonly string[];
 }
 
+/** A name the person said, found among the business's own records: the exact name (any case) wins; otherwise the one record that holds every word of it (words of three letters or more). More than one, or none, is never guessed. */
+function byName<T>(items: T[], said: string, nameOf: (t: T) => string): { one: T } | { none: true } | { many: T[] } {
+  const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const q = norm(said);
+  const exact = items.filter((t) => norm(nameOf(t)) === q);
+  if (exact.length === 1) return { one: exact[0] };
+  if (exact.length > 1) return { many: exact };
+  const words = q.split(" ").filter((w) => w.length >= 3);
+  const part = words.length === 0 ? [] : items.filter((t) => { const have = norm(nameOf(t)).split(" "); return words.every((w) => have.includes(w)); });
+  return part.length === 1 ? { one: part[0] } : part.length === 0 ? { none: true } : { many: part };
+}
+const pickOne = <T,>(r: ReturnType<typeof byName<T>>, what: string, said: string, nameOf: (t: T) => string): { one: T } | ReturnType<typeof askInstead> =>
+  "one" in r ? r : "many" in r ? askInstead("invalid_input", `Which ${what}? ${r.many.slice(0, 5).map(nameOf).join(", ")}.`) : askInstead("not_found", `There is no ${what} called ${said}.`);
+const openLead = async (env: Env, said: string) => pickOne(byName((await allLeads(env, { status: "open", limit: 100 })).leads, said, (l) => l.name), "open lead", said, (l) => l.name);
+const activeAsset = async (env: Env, said: string) => pickOne(byName((await allAssets(env, { status: "active", limit: 100 }, "9999-12-31")).assets, said, (a) => a.name), "vehicle or tool", said, (a) => a.name);
+const installerNamed = async (env: Env, said: string) => pickOne(byName((await allProfiles(env)).filter((p) => p.roles.includes("installer")), said, (p) => p.name), "installer", said, (p) => p.name);
+/** The one open case of this customer: none or several are never guessed. */
+async function theCaseOf(env: Env, partyId: number, today: string, name: string) {
+  const open = (await allCases(env, { status: "open", partyId, limit: 50 }, today)).cases;
+  if (open.length === 0) return askInstead("not_found", `${name} has no open case.`);
+  if (open.length > 1) return askInstead("invalid_input", `Which case? ${open.slice(0, 5).map((c) => c.description.slice(0, 40)).join("; ")}.`);
+  return { one: open[0] };
+}
+
+/** A question is never a statement that something happened: a write that must be SAID is not made from a sentence that asks. */
+const ASKING = [/\?/, /^\s*(?:when|what|did|does|do|is|are|was|were|how|who|which|has|have|can|could|should|will|would)\b/i] as const;
 const PRICE_VAT = "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out";
 const FIN_PERIODS = "this_month, last_month, this_financial_year or last_financial_year: required";
 const CATEGORY_SAYS = `one of ${EXPENSE_CATEGORIES.join(", ")}, only if the person said`;
@@ -260,6 +290,48 @@ export const SPEECH: readonly Speech[] = [
     arguments: { customer: "the customer's name as the person said it", description: "what they reported, in the person's words", site: "where, only if the person said" },
     slots: { customer: { kind: "customer", param: "partyId" }, description: { kind: "text", param: "description", max: 300 }, site: { kind: "text", param: "siteAddress", max: 200, optional: true } },
     write: { build: (w) => ({ partyId: w.customer, description: w.description, ...(w.site ? { siteAddress: w.site } : {}) }) } },
+  // ---- the rest of the pack, spoken (docs/decisions/speech-table.md): every one is only PROPOSED; the engine finds the record by the name the person said and asks when it is not exactly one
+  { id: "lead.advance", notWhen: ASKING, describes: "Move a lead along: it has been contacted, or it has been quoted (it is only proposed; a person approves it).",
+    arguments: { lead: "the lead's name as the person said it", stage: "one of contacted, quoted" },
+    slots: { lead: { kind: "text", param: "lead", max: 120 }, stage: { kind: "enum", param: "stage", values: ["contacted", "quoted"] } },
+    write: { build: async (v, { env }) => { const l = await openLead(env, String(v.lead)); return "one" in l ? { leadId: l.one.id, stage: v.stage } : l; } } },
+  { id: "lead.win", notWhen: ASKING, describes: "A lead became a customer: it is won (it is only proposed; a person approves it). The customer must already be on the books.",
+    arguments: { lead: "the lead's name as the person said it", customer: "the customer's name as the person said it" },
+    slots: { lead: { kind: "text", param: "lead", max: 120 }, customer: { kind: "customer", param: "partyId" } }, mustSay: /\b(won|win|became|becomes|signed|accepted|booked|is now a customer|are now a customer)\b/i,
+    write: { build: async (v, { env }) => { const l = await openLead(env, String(v.lead)); return "one" in l ? { leadId: l.one.id, partyId: v.customer } : l; } } },
+  { id: "lead.lose", notWhen: ASKING, describes: "A lead will not go ahead: it is lost, with the reason (it is only proposed; a person approves it).",
+    arguments: { lead: "the lead's name as the person said it", reason: "why, in the person's words" },
+    slots: { lead: { kind: "text", param: "lead", max: 120 }, reason: { kind: "text", param: "reason", max: 200 } }, mustSay: /\b(lost|lose|not going ahead|went elsewhere|went with someone|no longer interested|dropped|declined|said no)\b/i,
+    write: { build: async (v, { env }) => { const l = await openLead(env, String(v.lead)); return "one" in l ? { leadId: l.one.id, reason: v.reason } : l; } } },
+  { id: "case.assign", notWhen: ASKING, describes: "Put an installer on a customer's open service case (it is only proposed; a person approves it).",
+    arguments: { customer: "the customer's name as the person said it", installer: "the installer's name as the person said it" },
+    slots: { customer: { kind: "customer", param: "partyId" }, installer: { kind: "text", param: "installer", max: 120 } }, mustSay: /\b(assign|give|put|send|hand|let|get|on the case|to fix|to sort|to look)\b/i,
+    write: { build: async (v, { env, today, names }) => {
+      const c = await theCaseOf(env, v.customer as number, today, names.customer ?? "That customer"); if (!("one" in c)) return c;
+      const who = await installerNamed(env, String(v.installer)); if (!("one" in who)) return who;
+      return { caseId: c.one.id, assigneeId: who.one.id };
+    } } },
+  { id: "case.resolve", notWhen: ASKING, describes: "A customer's open service case is sorted, with what was done (it is only proposed; a person approves it).",
+    arguments: { customer: "the customer's name as the person said it", resolution: "what was done, in the person's words" },
+    slots: { customer: { kind: "customer", param: "partyId" }, resolution: { kind: "text", param: "resolution", max: 300 } }, mustSay: /\b(fixed|sorted|resolved|done|closed|re-?glued|replaced|repaired|finished|dealt with)\b/i,
+    write: { build: async (v, { env, today, names }) => { const c = await theCaseOf(env, v.customer as number, today, names.customer ?? "That customer"); return "one" in c ? { caseId: c.one.id, resolution: v.resolution } : c; } } },
+  { id: "asset.service", notWhen: ASKING, describes: "A van, machine or tool was serviced today (it is only proposed; a person approves it).",
+    arguments: { asset: "what it is called, as the person said it (the Hilux)", note: "what was done, only if the person said" },
+    slots: { asset: { kind: "text", param: "asset", max: 120 }, note: { kind: "text", param: "note", max: 200, optional: true } }, mustSay: /\b(serviced|service[sd]?|was serviced|got serviced|had a service|oil change)\b/i,
+    write: { build: async (v, { env, today }) => { const a = await activeAsset(env, String(v.asset)); return "one" in a ? { assetId: a.one.id, on: today, ...(v.note !== undefined ? { note: v.note } : {}) } : a; } } },
+  { id: "asset.retire", notWhen: ASKING, describes: "A van, machine or tool is gone from the business: sold, scrapped or lost (it is only proposed; a person approves it).",
+    arguments: { asset: "what it is called, as the person said it", reason: "why, in the person's words" },
+    slots: { asset: { kind: "text", param: "asset", max: 120 }, reason: { kind: "text", param: "reason", max: 200 } }, mustSay: /\b(sold|scrapped|written off|retire[sd]?|gone|stolen|wrecked|totalled|no longer have|got rid)\b/i,
+    write: { build: async (v, { env }) => { const a = await activeAsset(env, String(v.asset)); return "one" in a ? { assetId: a.one.id, reason: v.reason } : a; } } },
+  { id: "timeoff.record", notWhen: ASKING, describes: "An installer is off: a day or a stretch of days (it is only proposed; a person approves it).",
+    arguments: { installer: "the installer's name as the person said it", from: `the first day: one of ${JOB_DAY_WORDS.join(", ")}`, to: `the last day if more than one: one of ${JOB_DAY_WORDS.join(", ")}`, note: "why, only if the person said" },
+    slots: { installer: { kind: "text", param: "installer", max: 120 }, from: { kind: "day" }, to: { kind: "day", optional: true }, note: { kind: "text", param: "note", max: 200, optional: true } }, mustSay: /\b(off|leave|holiday|away|vacation|sick|unavailable|not working|not in)\b/i,
+    write: { build: async (v, { env }) => {
+      const who = await installerNamed(env, String(v.installer)); if (!("one" in who)) return who;
+      const from = String(v.from), to = v.to === undefined ? from : String(v.to);
+      if (to < from) return askInstead("invalid_input", "The last day is before the first day. Please say both days again.");
+      return { partyId: who.one.id, from, to, ...(v.note !== undefined ? { note: v.note } : {}) };
+    } } },
   { id: "reports.customer_sales", describes: "Who the best customers are: what each customer was invoiced this year so far, biggest first, with what is paid and owing.", arguments: {}, slots: {}, asOf: true },
   { id: "party.overview", describes: "How a customer is doing, in one answer: what they owe, open quotations, jobs, open cases, where they came from and their latest messages (\"how is Dube doing?\", \"tell me about Smith\").",
     arguments: { customer: "the customer's name as the person said it" }, slots: { customer: { kind: "customer", param: "partyId" } }, asOf: true },

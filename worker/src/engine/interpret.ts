@@ -117,6 +117,14 @@ function catalogue(): Entry[] {
     speechEntry("asset.register"),
     speechEntry("capacity.find"),
     speechEntry("party.overview"),
+    speechEntry("lead.advance"),
+    speechEntry("lead.win"),
+    speechEntry("lead.lose"),
+    speechEntry("case.assign"),
+    speechEntry("case.resolve"),
+    speechEntry("asset.service"),
+    speechEntry("asset.retire"),
+    speechEntry("timeoff.record"),
     speechEntry("reports.customer_sales"),
   ];
 }
