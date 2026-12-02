@@ -84,7 +84,7 @@ st, accts = call("GET", "/engine/ledger/bank-accounts")
 acct = find(accts, ["id", "bankAccountId"])
 if acct is None: sys.exit(f"STOP no bank account: {st} {json.dumps(accts)[:200]}")
 step("Bank statement: the two transfers", "bank_statement.import", {"bankAccountId": acct, "periodFrom": "2026-11-28", "periodTo": "2026-11-29", "openingMinor": 0, "closingMinor": 575000, "sourceName": "week-story",
-    "lines": [{"date": "2026-11-28", "description": "ZULU INTERIORS EFT", "amountMinor": 1150000}, {"date": "2026-11-29", "description": "CAPE ADHESIVES EFT", "amountMinor": -575000}]})
+    "lines": [{"date": "2026-11-28", "description": f"ZULU INTERIORS EFT {RUN}", "amountMinor": 1150000}, {"date": "2026-11-29", "description": f"CAPE ADHESIVES EFT {RUN}", "amountMinor": -575000}]})
 st, sug = call("GET", f"/engine/ledger/bank-suggestions?bankAccountId={acct}")
 found = pairs(sug)
 print(f"info  the books suggested {len(found)} bank match(es)")
