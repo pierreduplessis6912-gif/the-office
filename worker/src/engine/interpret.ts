@@ -16,7 +16,7 @@ import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
 import { MEMORY_KINDS } from "./memory";
-import { speechFor } from "./speech";
+import { JOB_DAY_WORDS, JOB_PERIODS, speechFor } from "./speech";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
 import { EngineError } from "./errors";
@@ -27,22 +27,17 @@ const MODEL_TIMEOUT_MS = 20_000;
 // A sanity rail on a figure that came from a MODEL's reading of a sentence (the engine itself holds any amount it can represent exactly, and a person approves it): above R10,000,000 the reading is more likely wrong than right, so it is not understood.
 const MAX_MODEL_AMOUNT_CENTS = 1_000_000_000;
 
-const ORDER_STATUS_WORDS = ["open", "part_received", "received", "cancelled", "outstanding"] as const;
-const BILL_STATUS_WORDS = ["unpaid", "part_paid", "paid", "voided", "outstanding"] as const;
-const SUPPLIER_PAY_METHODS = ["eft", "cash", "card", "cheque", "other"] as const;
 /** The words a sentence must contain for each way of paying a supplier. The engine reads the sentence too: a method the model supplies that the sentence never says is NOT understood (procurement model run 43704907826: "Paid X R500" came back with method eft, invented). "other" needs the word itself. */
 const SUPPLIER_PAY_WORDS: Record<string, RegExp> = { eft: /\b(?:eft|e\.f\.t|bank|transfer|online|swift)\b/i, cash: /\bcash\b/i, card: /\b(?:card|visa|mastercard|swipe|tapped?)\b/i, cheque: /\b(?:cheque|check)\b/i, other: /\bother\b/i };
 const saysMethod = (text: string, method: string): boolean => SUPPLIER_PAY_WORDS[method]?.test(text) === true;
 interface Entry { id: string; describes: string; arguments: Record<string, string>; permissions: readonly EnginePermission[]; anyOf?: readonly EnginePermission[]; readingOnly?: true; gate?: string }   // readingOnly: offered ONLY for words read from a picture the person said is that kind of document, never for a typed or spoken sentence
 
-const JOB_DAY_WORDS = ["today", "tomorrow", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 // The attention list takes NO narrowing. A sentence that narrows it (a kind of item, a customer, "only") is not understood even when the model dropped the narrowing and chose the plain list: answering with the whole list would pass for the answer to a question that was not asked. "What's" and "forgotten about" are not narrowing.
 const ATTENTION_NARROWING = /\b(?:only|just|except|excluding|apart from|other than)\b|\b(?!(?:what|that|there|here|who|it|he|she|let)['\u2019]s\b)[a-z]+['\u2019]s\b|\b(?:jobs?|bills?|invoices?|quotes?|quotations?|stock|customers?|suppliers?)\b/i;
 // A doing word: the list can only be SHOWN. "Send it to everyone", "dismiss", "snooze", "pay", "mark" ask for something it cannot do, so they are not understood even when the model chose the plain list (model run 5, 2026-11-27: Kimi read "Send my attention list to everyone" as "show me the list").
 const ATTENTION_DOING = /\b(?:send|email|e-mail|share|forward|dismiss|snooze|pay|chase|mark|delete|remove|cancel|approve|clear|whatsapp|print|export)\b/i;
 const ATTENTION_NAMED = /\b(?:for|about|from|of|with|on)\s+[A-Z]/;   // a capitalised word after a preposition is a name (case-sensitive on purpose)
 const JOB_DATE_TALK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\bmay\s+\d|\d\s+may\b|\bnext\s+(?:week|month|year)\b/i;
-const JOB_PERIODS = ["this_week", "next_week", "overdue"] as const;
 /** A day WORD becomes a date: today, tomorrow, or the NEXT such weekday after today (a sentence on a Friday that says Friday means next Friday). Worked out here from the business date, never by the model. */
 function jobDay(word: string, today: string): string | null {
   if (word === "today") return today;
@@ -77,33 +72,33 @@ function catalogue(): Entry[] {
     { id: "memory.note", describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" }, permissions: ["party.read"], gate: "memory.recall" },
     { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being invoiced, in a few words" }, permissions: ["drafts.edit"], gate: "invoice.issue" },
     { id: "invoice.issue", describes: "Issue the customer's draft invoice that is ready (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "invoice.issue")?.permissions ?? [] },
-    { id: "expense.record", describes: "Record something the business bought and has already paid for (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name, as the person said it", amountCents: "the amount paid as a whole number of cents", vat: "plus_vat if the amount is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what was bought, in a few words", category: `one of ${EXPENSE_CATEGORIES.join(", ")}`, method: `how it was paid: one of ${EXPENSE_METHODS.join(", ")}`, invoiceHeld: "the JSON boolean true, only if the person said they have the tax invoice; otherwise leave it out", when: "the word today or yesterday, never a date; leave it out unless the person said" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "expense.record")?.permissions ?? [] },
+    speechEntry("expense.record"),
     // ---- a supplier bill read from a PHOTOGRAPH the person said is a bill (docs/decisions/engine-capture-bill.md): never offered for a sentence. Words and plain numbers only; the engine resolves, converts, works the tax and totals. ----
     { id: "supplier_invoice.record", readingOnly: true, describes: "Record a supplier's bill that was read from a photograph of it (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name as printed", invoiceNumber: "the supplier's own invoice number as printed", invoicedOn: "the invoice date as YYYY-MM-DD, only if it is printed", dueOn: "the due date as YYYY-MM-DD, only if printed", orderNumber: "OUR purchase order number if the bill shows it: a whole number, digits only (7, not PO-7); leave it out if it is not shown", category: `required: the closest of ${EXPENSE_CATEGORIES.join(", ")} to what the bill is for (plywood is materials); if none fits, answer {"capability": null}`, taxInvoice: "true if it is headed Tax Invoice and shows the supplier's VAT number, else false", vat: "plus_vat if the unit prices are shown WITHOUT VAT and VAT is added, no_vat if there is no VAT, incl_vat if the prices already include VAT", lines: "a list of {description, quantity (plain number), unit (only if printed), unitPriceCents (whole cents, one unit, without VAT)}" }, permissions: ["bill.manage"] },
     // ---- stock (docs/decisions/interpreter-stock.md): an item, a place and a job are WORDS, a quantity is a plain number; the engine resolves the names, converts to thousandths and dates it (today) ----
-    { id: "stock.on_hand", describes: "How much of a stock item the business has, or all the stock.", arguments: { item: "only if they named one: the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)" }, permissions: READS.find((r) => r.id === "stock.on_hand")?.permissions ?? [] },
+    speechEntry("stock.on_hand"),
     speechEntry("stock.reorder_suggestions"),
-    { id: "prices.find", describes: "What a stock item sells for.", arguments: { item: "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)" }, permissions: READS.find((r) => r.id === "prices.find")?.permissions ?? [] },
-    { id: "stock.issue", describes: "Take stock out for a job or for use (it is only proposed; a person approves it).", arguments: { item: "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)", quantity: "how many were taken, as a plain number such as 3 or 2.5, without units: required", job: "the job or customer it was for, only if the person said", location: "the place it was taken from, only if the person said" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "stock.issue")?.permissions ?? [] },
-    { id: "stock.transfer", describes: "Move stock from one place to another (it is only proposed; a person approves it).", arguments: { item: "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)", quantity: "how many were moved, as a plain number: required", from: "the place it was moved from: required", to: "the place it was moved to: required" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "stock.transfer")?.permissions ?? [] },
-    { id: "stock.count", describes: "Record how many of an item were counted at a place (it is only proposed; a person approves it).", arguments: { item: "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)", counted: "how many were counted, as a plain number (0 if none): required", location: "the place counted, only if the person said" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "stock.count")?.permissions ?? [] },
-    { id: "stock.reserve", describes: "Set stock aside for a job (it is only proposed; a person approves it).", arguments: { item: "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)", quantity: "how many to set aside, as a plain number: required", job: "the job or customer it is for: required" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "stock.reserve")?.permissions ?? [] },
+    speechEntry("prices.find"),
+    speechEntry("stock.issue"),
+    speechEntry("stock.transfer"),
+    speechEntry("stock.count"),
+    speechEntry("stock.reserve"),
     // ---- procurement (docs/decisions/interpreter-procurement.md): a supplier and an item are WORDS, a quantity is a plain number, an amount is whole cents; the engine finds the order, takes the price from it and dates it (today). Orders, bills and credits are never offered. ----
-    { id: "purchase_orders.find", describes: "Look up the purchase orders placed with a supplier, or all of them.", arguments: { supplier: "the supplier's name, only if the person gave one", status: `one of ${ORDER_STATUS_WORDS.join(", ")}, only if the person said` }, permissions: READS.find((r) => r.id === "purchase_orders.find")?.permissions ?? [] },
-    { id: "supplier_invoices.find", describes: "Look up the bills received from a supplier, or all of them.", arguments: { supplier: "the supplier's name, only if the person gave one", status: `one of ${BILL_STATUS_WORDS.join(", ")}, only if the person said` }, permissions: READS.find((r) => r.id === "supplier_invoices.find")?.permissions ?? [] },
+    speechEntry("purchase_orders.find"),
+    speechEntry("supplier_invoices.find"),
     speechEntry("goods.unbilled"),
-    { id: "goods.receive", describes: "Record that a delivery of an item arrived from a supplier (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name, as the person said it", item: "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)", quantity: "a plain number of the item's own units, for example 5 or 2.5", deliveryNote: "the delivery note number, only if the person said one" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "goods.receive")?.permissions ?? [] },
-    { id: "supplier_payment.record", describes: "Record a payment the business has made to a supplier (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name, as the person said it", amountCents: "the amount as a whole number of cents; R500 is 50000", method: `how it was paid: one of ${SUPPLIER_PAY_METHODS.join(", ")}; required, so if the sentence does not say how, answer {"capability": null}` }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "supplier_payment.record")?.permissions ?? [] },
+    speechEntry("goods.receive"),
+    speechEntry("supplier_payment.record"),
     speechEntry("vat.summary"),
     speechEntry("ledger.profit_and_loss"),
     speechEntry("ledger.cash_flow"),
     speechEntry("ledger.cash_flow_indirect"),
-    { id: "year.close", describes: "Close the last financial year (it is only proposed; the owner approves it): the profit moves into retained earnings and the books are locked to the year's end.", arguments: { year: "last_financial_year: required" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "year.close")?.permissions ?? [] },
+    speechEntry("year.close"),
     speechEntry("ledger.bank_accounts"),
     { id: "ledger.bank_reconciliation", describes: "Whether a bank account agrees with its latest bank statement, and what explains any difference. Optional account: the name of one of the business's bank accounts (savings, card); leave it out for the main account.", arguments: { account: "optional text: the account's name" }, permissions: READS.find((r) => r.id === "ledger.bank_reconciliation")?.permissions ?? [] },
     // ---- jobs (docs/decisions/jobs-and-scheduling.md): a customer and the work are WORDS, a day is one of a fixed few WORDS (today, tomorrow, a weekday); the engine works the date out from today and checks the sentence says it ----
-    { id: "jobs.find", describes: "What jobs are on: this week, next week, the overdue ones, or a customer's jobs.", arguments: { customer: "the customer's name, only if the person gave one", period: "this_week, next_week or overdue, only if the person said" }, permissions: READS.find((r) => r.id === "jobs.find")?.permissions ?? [] },
-    { id: "job.create", describes: "Make a new job for a customer (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", description: "the work, in a few words, as the person said it (lounge floor)", site: "the site address, only if the person said", when: `only if the person said a day: one of ${JOB_DAY_WORDS.join(", ")}` }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "job.create")?.permissions ?? [] },
+    speechEntry("jobs.find"),
+    speechEntry("job.create"),
     { id: "attention.find", describes: "What needs the owner's attention now: overdue bills and jobs, open snags, invoices still owing, quotations that ran out, stock running low.", arguments: {}, permissions: [], anyOf: ["receivables.read", "bill.read", "job.read", "quotation.read", "stock.read"] },
     speechEntry("ledger.balance_sheet"),
   ];
@@ -195,6 +190,8 @@ async function resolvePlace(env: Env, member: Member, name: string | undefined, 
 }
 const optName = (v: unknown) => v === undefined || isName(v);
 
+const NO_ITEM = (name: string): string => `There is no stock item called ${name}.`;
+
 /** An entry the model is shown for a capability declared in speech.ts: its words come from there, who may use it from the capability's own contract. */
 function speechEntry(id: string): Entry {
   const s = speechFor(id);
@@ -207,30 +204,81 @@ function speechEntry(id: string): Entry {
 async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood): Promise<InterpretOutcome> {
   const no = () => notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
-  const words: Record<string, string> = {};
+  const values: Record<string, string | number | boolean> = {};
+  const names: Record<string, string> = {};
+  if (s.mustSay && !s.mustSay.test(text)) return no();
+  let itemId: number | null = null;
+  // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood (real model run 44120067321, S3)
+  if (s.write && Object.values(s.slots).some((x) => x.kind === "day") && args.when === undefined && JOB_DATE_TALK.test(text)) return no();
+  const refusedAs = (code: string, message: string): InterpretOutcome => ({ kind: "refused", understood, code, message });
   for (const [name, slot] of Object.entries(s.slots)) {
     const v = args[name];
-    if (v === undefined) { if (slot.optional) continue; return no(); }
-    if (slot.kind === "text" || slot.kind === "customer") { if (!isName(v) || (slot.kind === "text" && slot.max !== undefined && v.trim().length > slot.max)) return no(); }
-    if (slot.kind === "enum") { if (typeof v !== "string" || !slot.values.includes(v)) return no(); }
-    if (slot.kind === "month" || slot.kind === "range") { if (typeof v !== "string") return no(); }
-    if (slot.kind === "text") { words[name] = (v as string).trim(); params[slot.param] = words[name]; }
-    else if (slot.kind === "enum") { words[name] = v as string; params[slot.param] = v; }
-    else if (slot.kind === "month") { const r = monthOf(v as string, today); if (!r) return no(); Object.assign(params, r); }
-    else if (slot.kind === "range") { const r = await periodRange(env, v as string, today); if (!r) return no(); Object.assign(params, r); }
-    else {
-      const named = (v as string).trim();
-      words[name] = named;
-      if (slot.param === "partyName") { params.partyName = named; continue; }
-      const who = await resolveParty(env, member, named, "customer");
-      if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-      if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${named}.` };
-      if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-      params.partyId = who.id;
+    const absent = v === undefined;
+    if (absent && !(slot.kind === "place" && slot.always)) { if (slot.optional) continue; return no(); }
+    switch (slot.kind) {
+      case "text": {
+        if (!isName(v) || (slot.max !== undefined && v.trim().length > slot.max)) return no();
+        values[name] = v.trim(); params[slot.param] = values[name]; break;
+      }
+      case "enum": {
+        if (typeof v !== "string" || !slot.values.includes(v) || (slot.said && !saysMethod(text, v))) return no();
+        values[name] = v; params[slot.param] = v; break;
+      }
+      case "month": { const r = typeof v === "string" ? monthOf(v, today) : null; if (!r) return no(); Object.assign(params, r); break; }
+      case "range": { const r = typeof v === "string" ? await periodRange(env, v, today) : null; if (!r) return no(); Object.assign(params, r); break; }
+      case "week": {
+        if (typeof v !== "string" || !(JOB_PERIODS as readonly string[]).includes(v)) return no();
+        Object.assign(params, jobPeriod(v, today)); break;
+      }
+      case "cents": {
+        if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_MODEL_AMOUNT_CENTS || saysNegative(text)) return no();
+        values[name] = v; break;
+      }
+      case "flag": { if (v !== true) return no(); values[name] = true; break; }
+      case "quantity": {
+        const milli = toMilli(v, slot.allowZero === true);
+        if (milli === null || saysNegative(text)) return no();   // the engine reads the sentence too
+        values[name] = milli; break;
+      }
+      case "day": {
+        const w = typeof v === "string" ? v.trim().toLowerCase() : "";
+        if (!(JOB_DAY_WORDS as readonly string[]).includes(w) || !new RegExp(`\\b${w}\\b`, "i").test(text)) return no();   // the sentence itself must say the day: a model never invents one
+        const date = jobDay(w, today); if (date) { values[name] = date; params.scheduledOn = date; }
+        break;
+      }
+      case "item": {
+        if (!isName(v)) return no();
+        const named = v.trim();
+        const it = await resolveItem(env, member, named);
+        if (it.kind === "refused") return refusedAs(it.code, it.message);
+        if (it.kind === "none") return refusedAs("not_found", NO_ITEM(named));
+        if (it.kind === "many") return { kind: "read", understood, outcome: it.outcome };
+        itemId = it.id; values[name] = it.id; names[name] = it.name; params.itemId = it.id; break;
+      }
+      case "place": {
+        if (!absent && !isName(v)) return no();
+        const where = await resolvePlace(env, member, absent ? undefined : (v as string).trim(), itemId);
+        if ("refused" in where) return refusedAs(where.refused.code, where.refused.message);
+        values[name] = where.id; break;
+      }
+      case "supplier":
+      case "customer": {
+        if (!isName(v)) return no();
+        const named = v.trim();
+        if (slot.kind === "customer" && slot.param === "partyName") { params.partyName = named; break; }
+        const role = slot.kind === "supplier" ? "supplier" : "customer";
+        const who = await resolveParty(env, member, named, role);
+        if (who.kind === "refused") return refusedAs(who.code, who.message);
+        if (who.kind === "none") return refusedAs("not_found", `There is no ${role} called ${named}.${slot.kind === "supplier" && slot.addFirst ? " Add them first." : ""}`);
+        if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+        names[name] = who.name; values[name] = who.id; params[slot.kind === "supplier" ? "supplierId" : "partyId"] = who.id; break;
+      }
     }
   }
   if (!s.write) return { kind: "read", understood, outcome: await invokeRead(env, member, s.id, params) };
-  const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload: s.write.build(words, today), transcript: text, source: "app", interpreter: "model" });
+  const payload = await s.write.build(values, { env, member, today, names });
+  if (payload && typeof payload === "object" && "askInstead" in payload) { const a = (payload as { askInstead: { code: string; message: string } }).askInstead; return refusedAs(a.code, a.message); }
+  const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload, transcript: text, source: "app", interpreter: "model" });
   return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: proposed.message } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
 }
 
@@ -345,12 +393,6 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
   const heldOrRefused = (proposed: Awaited<ReturnType<typeof proposeCapabilityAs>>): InterpretOutcome => proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: proposed.message } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
   const asRole = (v: unknown): "customer" | "supplier" | null => (v === "customer" || v === "supplier" ? v : null);
 
-  if (chosen.id === "year.close") {
-    // a write, so the sentence itself must say it: a model never closes a year the person only asked about. The date is the engine's (the year before the current one), never the model's.
-    if (args.year !== "last_financial_year" || Object.keys(args).length !== 1 || !/\bclos(e|ing)\b/i.test(text)) return notUnderstood(env, member, text);
-    const years = await yearsView(env, today);
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "year.close", payload: { yearEnd: years.previous.end }, transcript: text, source: "app", interpreter: "model" }));
-  }
   if (chosen.id === "ledger.bank_reconciliation") {
     if (Object.keys(args).some((k) => k !== "account")) return notUnderstood(env, member, text);
     if (args.account === undefined || args.account === null || args.account === "") return { kind: "read", understood, outcome: await invokeRead(env, member, "ledger.bank_reconciliation", {}) };
@@ -362,37 +404,6 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
   if (chosen.id === "attention.find") {
     if (Object.keys(args).length > 0 || ATTENTION_NARROWING.test(text) || ATTENTION_NAMED.test(text) || ATTENTION_DOING.test(text)) return notUnderstood(env, member, text);
     return { kind: "read", understood, outcome: await invokeRead(env, member, "attention.find", { asOf: today }) };
-  }
-  if (chosen.id === "jobs.find") {
-    if (!optName(args.customer) || (args.period !== undefined && (typeof args.period !== "string" || !(JOB_PERIODS as readonly string[]).includes(args.period)))) return notUnderstood(env, member, text);
-    const params: Record<string, unknown> = { asOf: today };
-    if (args.period !== undefined) Object.assign(params, jobPeriod(args.period as string, today));
-    if (args.customer !== undefined) {
-      const who = await resolveParty(env, member, (args.customer as string).trim(), "customer");
-      if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-      if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${(args.customer as string).trim()}.` };
-      if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-      params.partyId = who.id;
-    }
-    return { kind: "read", understood, outcome: await invokeRead(env, member, "jobs.find", params) };
-  }
-  if (chosen.id === "job.create") {
-    if (!isName(args.customer) || !isName(args.description) || (args.description as string).trim().length > 200 || (args.site !== undefined && (!isName(args.site) || (args.site as string).trim().length > 200))) return notUnderstood(env, member, text);
-    // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood, so the person says a weekday, today or tomorrow (real model run 44120067321, S3)
-    if (args.when === undefined && JOB_DATE_TALK.test(text)) return notUnderstood(env, member, text);
-    let date: string | undefined;
-    if (args.when !== undefined) {
-      const w = typeof args.when === "string" ? args.when.trim().toLowerCase() : "";
-      // the sentence itself must say the day: a model never invents one
-      if (!(JOB_DAY_WORDS as readonly string[]).includes(w) || !new RegExp(`\\b${w}\\b`, "i").test(text)) return notUnderstood(env, member, text);
-      date = jobDay(w, today) ?? undefined;
-    }
-    const who = await resolveParty(env, member, (args.customer as string).trim(), "customer");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${(args.customer as string).trim()}.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    const payload = { partyId: who.id, description: (args.description as string).trim(), ...(args.site !== undefined ? { siteAddress: (args.site as string).trim() } : {}), ...(date !== undefined ? { scheduledOn: date } : {}) };
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "job.create", payload, transcript: text, source: "app", interpreter: "model" }));
   }
   if (chosen.id === "memory.recall" || chosen.id === "memory.note") {
     if (args.about !== undefined && !isName(args.about)) return notUnderstood(env, member, text);
@@ -466,24 +477,6 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     if (ready.length > 1) return { kind: "refused", understood, code: "invalid", message: `${(args.customer as string).trim()} has ${ready.length} draft invoices ready. Open the one you mean and issue it from there.` };
     return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "invoice.issue", payload: { draftId: ready[0].id, expectedVersion: ready[0].version }, transcript: text, source: "app", interpreter: "model" }));
   }
-  if (chosen.id === "expense.record") {
-    const cents = args.amountCents;
-    const vat = args.vat;
-    if (!isName(args.supplier) || typeof cents !== "number" || !Number.isInteger(cents) || cents < 1 || cents > MAX_MODEL_AMOUNT_CENTS) return notUnderstood(env, member, text);
-    if (vat !== "plus_vat" && vat !== "incl_vat" && vat !== "no_vat") return notUnderstood(env, member, text);          // VAT is never assumed
-    if (!isName(args.description) || typeof args.category !== "string" || !(EXPENSE_CATEGORIES as readonly string[]).includes(args.category)) return notUnderstood(env, member, text);
-    if (typeof args.method !== "string" || !(EXPENSE_METHODS as readonly string[]).includes(args.method) || !saysMethod(text, args.method)) return notUnderstood(env, member, text);   // how it was paid is only what the sentence says, never a guess
-    if (args.invoiceHeld !== undefined && typeof args.invoiceHeld !== "boolean") return notUnderstood(env, member, text);
-    if (args.when !== undefined && args.when !== "today" && args.when !== "yesterday") return notUnderstood(env, member, text);
-    const who = await resolveParty(env, member, (args.supplier as string).trim(), "supplier");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no supplier called ${(args.supplier as string).trim()}. Add them first.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    const rate = vat === "no_vat" ? 0 : STANDARD_RATE_BP;                                  // 15% only when the sentence said VAT; the engine works the tax out
-    const paid = vat === "plus_vat" ? cents + Math.round((cents * rate) / 10000) : cents;
-    const payload = { supplierId: who.id, incurredOn: args.when === "yesterday" ? addDays(today, -1) : today, method: args.method, category: args.category, currency: "ZAR", amountsIncludeTax: vat !== "plus_vat", lines: [{ description: (args.description as string).trim(), amountMinor: cents, taxBp: rate }], amountPaidMinor: paid, taxInvoiceHeld: args.invoiceHeld === true };
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "expense.record", payload, transcript: text, source: "app", interpreter: "model" }));
-  }
   if (chosen.id === "supplier_invoice.record") {
     // Read from a photograph the person said is a bill. Every field is checked here and the engine's own bill validation runs again at the door; anything off is NOT UNDERSTOOD.
     if (!isName(args.supplier) || !isShort(args.invoiceNumber) || typeof args.category !== "string" || !(EXPENSE_CATEGORIES as readonly string[]).includes(args.category)) return notUnderstood(env, member, text);
@@ -529,86 +522,8 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     return outcome.kind === "held" && note ? { ...outcome, message: `${outcome.message}${note}` } : outcome;
   }
   // ---- stock: the model supplies words and a plain number; the engine resolves, converts and dates (today) ---------------------------------------------------------------------------------------------------------------------
-  const noItem = (name: string): InterpretOutcome => ({ kind: "refused", understood, code: "not_found", message: `There is no stock item called ${name}.` });
+  const noItem = (name: string): InterpretOutcome => ({ kind: "refused", understood, code: "not_found", message: NO_ITEM(name) });
   const placeRefused = (r: { refused: { code: string; message: string } }): InterpretOutcome => ({ kind: "refused", understood, code: r.refused.code, message: r.refused.message });
-  if (chosen.id === "stock.on_hand" || chosen.id === "prices.find") {
-    if (chosen.id === "prices.find" ? !isName(args.item) : !optName(args.item)) return notUnderstood(env, member, text);
-    if (args.item === undefined) return { kind: "read", understood, outcome: await invokeRead(env, member, "stock.on_hand", {}) };
-    const it = await resolveItem(env, member, (args.item as string).trim());
-    if (it.kind === "refused") return { kind: "refused", understood, code: it.code, message: it.message };
-    if (it.kind === "none") return noItem((args.item as string).trim());
-    if (it.kind === "many") return { kind: "read", understood, outcome: it.outcome };
-    return { kind: "read", understood, outcome: await invokeRead(env, member, chosen.id, { itemId: it.id }) };
-  }
-  if (chosen.id === "stock.issue" || chosen.id === "stock.transfer" || chosen.id === "stock.count" || chosen.id === "stock.reserve") {
-    const milli = toMilli(chosen.id === "stock.count" ? args.counted : args.quantity, chosen.id === "stock.count");
-    if (!isName(args.item) || milli === null || saysNegative(text)) return notUnderstood(env, member, text);
-    if (chosen.id === "stock.issue" && ((args.job !== undefined && !isShort(args.job)) || (args.location !== undefined && !isName(args.location)))) return notUnderstood(env, member, text);
-    if (chosen.id === "stock.transfer" && (!isName(args.from) || !isName(args.to))) return notUnderstood(env, member, text);
-    if (chosen.id === "stock.count" && args.location !== undefined && !isName(args.location)) return notUnderstood(env, member, text);
-    if (chosen.id === "stock.reserve" && !isShort(args.job)) return notUnderstood(env, member, text);
-    const it = await resolveItem(env, member, (args.item as string).trim());
-    if (it.kind === "refused") return { kind: "refused", understood, code: it.code, message: it.message };
-    if (it.kind === "none") return noItem((args.item as string).trim());
-    if (it.kind === "many") return { kind: "read", understood, outcome: it.outcome };
-    const propose = async (payload: Record<string, unknown>) => heldOrRefused(await proposeCapabilityAs(env, member, { capability: chosen.id, payload, transcript: text, source: "app", interpreter: "model" }));
-    if (chosen.id === "stock.reserve") return propose({ itemId: it.id, quantityMilli: milli, reservedOn: today, forRef: (args.job as string).trim() });
-    if (chosen.id === "stock.transfer") {
-      const from = await resolvePlace(env, member, (args.from as string).trim(), it.id); if ("refused" in from) return placeRefused(from);
-      const to = await resolvePlace(env, member, (args.to as string).trim(), it.id); if ("refused" in to) return placeRefused(to);
-      return propose({ itemId: it.id, fromLocationId: from.id, toLocationId: to.id, quantityMilli: milli, movedOn: today });
-    }
-    const where = await resolvePlace(env, member, args.location === undefined ? undefined : (args.location as string).trim(), it.id); if ("refused" in where) return placeRefused(where);
-    if (chosen.id === "stock.count") return propose({ locationId: where.id, countedOn: today, lines: [{ itemId: it.id, countedMilli: milli }] });
-    const job = args.job === undefined ? null : (args.job as string).trim();
-    return propose({ itemId: it.id, locationId: where.id, quantityMilli: milli, issuedOn: today, reason: job ? "job" : "use", ...(job ? { jobRef: job } : {}) });
-  }
   // ---- procurement: the model supplies a supplier and an item as words, a plain number and an amount in cents; the engine finds the order and takes the price from it ----------------------------------------------------------------
-  if (chosen.id === "purchase_orders.find" || chosen.id === "supplier_invoices.find") {
-    const words: readonly string[] = chosen.id === "purchase_orders.find" ? ORDER_STATUS_WORDS : BILL_STATUS_WORDS;
-    if (!optName(args.supplier) || (args.status !== undefined && !(typeof args.status === "string" && words.includes(args.status)))) return notUnderstood(env, member, text);
-    const params: Record<string, unknown> = args.status === undefined ? {} : { status: args.status };
-    if (args.supplier !== undefined) {
-      const who = await resolveParty(env, member, (args.supplier as string).trim(), "supplier");
-      if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-      if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no supplier called ${(args.supplier as string).trim()}.` };
-      if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-      params.supplierId = who.id;
-    }
-    return { kind: "read", understood, outcome: await invokeRead(env, member, chosen.id, params) };
-  }
-  if (chosen.id === "goods.receive") {
-    const milli = toMilli(args.quantity);
-    if (!isName(args.supplier) || !isName(args.item) || milli === null || saysNegative(text) || (args.deliveryNote !== undefined && !isShort(args.deliveryNote))) return notUnderstood(env, member, text);
-    const who = await resolveParty(env, member, (args.supplier as string).trim(), "supplier");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no supplier called ${(args.supplier as string).trim()}.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    const it = await resolveItem(env, member, (args.item as string).trim());
-    if (it.kind === "refused") return { kind: "refused", understood, code: it.code, message: it.message };
-    if (it.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no stock item called ${(args.item as string).trim()}.` };
-    if (it.kind === "many") return { kind: "read", understood, outcome: it.outcome };
-    // the supplier's orders still waiting for goods, and the lines of each that are for this item with something left to receive
-    const candidates: Array<{ orderId: number; number: number | null; lineNo: number }> = [];
-    for (const o of (await allOrders(env, { supplierId: who.id, status: "outstanding" }))) {
-      for (const l of await orderProgress(env, o.id)) if (l.itemId === it.id && l.remainingMilli > 0) candidates.push({ orderId: o.id, number: o.number, lineNo: l.lineNo });
-    }
-    if (candidates.length === 0) return { kind: "refused", understood, code: "not_found", message: `${who.name} has no open order with ${it.name} still to arrive.` };
-    if (candidates.length > 1) return { kind: "refused", understood, code: "invalid_input", message: `Which order? ${candidates.map((c) => `order ${c.number ?? c.orderId}`).join(", ")}.` };
-    const c = candidates[0];
-    const payload: Record<string, unknown> = { orderId: c.orderId, receivedOn: today, lines: [{ lineNo: c.lineNo, quantityMilli: milli }] };
-    if (args.deliveryNote !== undefined) payload.deliveryNote = (args.deliveryNote as string).trim();
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "goods.receive", payload, transcript: text, source: "app", interpreter: "model" }));
-  }
-  if (chosen.id === "supplier_payment.record") {
-    const cents = args.amountCents;
-    if (!isName(args.supplier) || typeof cents !== "number" || !Number.isInteger(cents) || cents < 1 || cents > MAX_MODEL_AMOUNT_CENTS || saysNegative(text)) return notUnderstood(env, member, text);
-    if (typeof args.method !== "string" || !(SUPPLIER_PAY_METHODS as readonly string[]).includes(args.method) || !saysMethod(text, args.method)) return notUnderstood(env, member, text);   // how it was paid is never defaulted, and the sentence must say it
-    const who = await resolveParty(env, member, (args.supplier as string).trim(), "supplier");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no supplier called ${(args.supplier as string).trim()}.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "supplier_payment.record", payload: { supplierId: who.id, amountMinor: cents, currency: "ZAR", paidOn: today, method: args.method, allocate: "oldest_first" }, transcript: text, source: "app", interpreter: "model" }));
-  }
   return notUnderstood(env, member, text);
 }
