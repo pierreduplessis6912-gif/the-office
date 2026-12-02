@@ -39,6 +39,7 @@ import { allExpenses, checkExpenseInput, EXPENSE_CATEGORIES, planExpense, planEx
 import { creditAvailable, debitsOf, planCreditApplication, planDebitNote, planRefund, planVoid } from "./credits";
 import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } from "./credits";
 import { attentionItems, recordedDueOn } from "./attention";
+import { allLeads, checkAdvanceInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLose, planWin, STAGES, type LeadInput } from "./leads";
 import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
 
@@ -1671,7 +1672,25 @@ export const inboxFind: ReadCapability<Find> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const leadsFind: ReadCapability<{ status?: "open" | "won" | "lost" | "any"; stage?: (typeof STAGES)[number]; q?: string; limit?: number }> = {
+  id: "leads.find", label: "Leads and the pipeline", permissions: ["job.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["status", "stage", "q", "limit"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const out: { status?: "open" | "won" | "lost" | "any"; stage?: (typeof STAGES)[number]; q?: string; limit?: number } = {};
+    if (params.status !== undefined) { if (params.status !== "open" && params.status !== "won" && params.status !== "lost" && params.status !== "any") return { ok: false, reason: "status must be open, won, lost or any" }; out.status = params.status; }
+    if (params.stage !== undefined) { if (typeof params.stage !== "string" || !(STAGES as readonly string[]).includes(params.stage)) return { ok: false, reason: `stage must be one of ${STAGES.join(", ")}` }; out.stage = params.stage as (typeof STAGES)[number]; }
+    if (params.q !== undefined) { if (typeof params.q !== "string" || params.q.length > 200) return { ok: false, reason: "q must be a few words (up to 200 characters)" }; out.q = params.q; }
+    if (params.limit !== undefined) { if (!whole(params.limit) || params.limit > 100) return { ok: false, reason: "limit must be a number from 1 to 100" }; out.limit = params.limit; }
+    return { ok: true, value: out };
+  },
+  async run(env, _viewer, value) {
+    const r = await allLeads(env, value);
+    return { count: r.leads.length, leads: r.leads, truncated: r.truncated, pipeline: r.pipeline, note: "A lead's value is a rough note, not a quotation: it is in no figure of the books.", derivedBy: "leads.allLeads" };
+  },
+};
+export const READS: readonly ReadCapability<any>[] = [leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
@@ -1679,5 +1698,29 @@ const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => (
   recordUnderstood: async (env, info) => { await facts.recordInterpretation(env, { captureId: info.captureId, interpreter: info.interpreter, capability: c.id, actionId: info.actionId }); },
   captureOf: async (env, actionId) => (await env.OFFICE_DB.prepare("SELECT capture_id FROM eng_interpretation WHERE json_extract(payload_json, '$.actionId') = ? AND capability = ? ORDER BY id DESC LIMIT 1").bind(actionId, c.id).first<{ capture_id: number }>())?.capture_id ?? null,
 });
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const leadCreate: CapabilityContract<LeadInput> = {
+  id: "lead.create", heldType: "engine.lead.create", label: "Noting a lead", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkLeadInput(payload); },
+  async check(env, value) { await planLead(env, value); },
+  async execute(env, v, c) { const r = await facts.createLead(env, v, ctxOf(c, "lead.create")); return { leadId: r.leadId, eventId: r.eventId }; },
+};
+export const leadAdvance: CapabilityContract<{ leadId: number; stage: (typeof STAGES)[number] }> = {
+  id: "lead.advance", heldType: "engine.lead.advance", label: "Moving a lead along", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkAdvanceInput(payload); },
+  async check(env, value) { await planAdvance(env, value); },
+  async execute(env, v, c) { const r = await facts.advanceLead(env, v, ctxOf(c, "lead.advance")); return { eventId: r.eventId }; },
+};
+export const leadWin: CapabilityContract<{ leadId: number; partyId: number }> = {
+  id: "lead.win", heldType: "engine.lead.win", label: "A lead became a customer", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkWinInput(payload); },
+  async check(env, value) { await planWin(env, value); },
+  async execute(env, v, c) { const r = await facts.winLead(env, v, ctxOf(c, "lead.win")); return { eventId: r.eventId }; },
+};
+export const leadLose: CapabilityContract<{ leadId: number; reason: string }> = {
+  id: "lead.lose", heldType: "engine.lead.lose", label: "A lead did not go ahead", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkLoseInput(payload); },
+  async check(env, value) { await planLose(env, value); },
+  async execute(env, v, c) { const r = await facts.loseLead(env, v, ctxOf(c, "lead.lose")); return { eventId: r.eventId }; },
+};
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

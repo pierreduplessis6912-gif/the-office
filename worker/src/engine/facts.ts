@@ -29,6 +29,7 @@ import { checkDate } from "./quotations";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
+import { planAdvance, planLead, planLose, planWin, type LeadInput } from "./leads";
 import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
@@ -1046,4 +1047,23 @@ export async function matchMessage(env: Env, input: { messageId: number; partyId
     await run(tx, "INSERT INTO eng_message_match (message_id, party_id, job_id, basis, event_id) VALUES (?, ?, ?, 'person', ?)", mid, pid, jobId, eventId);
     return { eventId };
   });
+}
+
+// ---- leads (leads.ts, docs/decisions/leads.md) ----------------------------------------------------------------------------------------------------------------------------------------------------------
+export async function createLead(env: Env, input: LeadInput, ctx: Ctx): Promise<{ leadId: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const v = await planLead(tx, input);
+    const eventId = await appendEvent(tx, "lead.created", ctx, { ...v });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_lead (event_id) VALUES (?) RETURNING id", eventId);
+    return { leadId: Number(row!.id), eventId };
+  });
+}
+export async function advanceLead(env: Env, input: { leadId: number; stage: "new" | "contacted" | "quoted" }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planAdvance(tx, input); return { eventId: await appendEvent(tx, "lead.advanced", ctx, { leadId: p.leadId, stage: p.stage, previous: p.previous }) }; });
+}
+export async function winLead(env: Env, input: { leadId: number; partyId: number }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planWin(tx, input); return { eventId: await appendEvent(tx, "lead.won", ctx, { leadId: p.leadId, partyId: p.partyId }) }; });
+}
+export async function loseLead(env: Env, input: { leadId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planLose(tx, input); return { eventId: await appendEvent(tx, "lead.lost", ctx, { leadId: p.leadId }, p.reason) }; });
 }

@@ -547,6 +547,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [A draft invoice by sentence (built 2026-12-01)](docs/decisions/interpreter-sell.md) (new)
 - [Not in this slice](docs/decisions/interpreter-sell.md) (new)
 
+### [leads](docs/decisions/leads.md): Leads and the pipeline (2026-12-02, block 4 of docs/BLOCKS.md, first piece) (3 sections, listed 2026-12-02)
+- [Why](docs/decisions/leads.md) (new)
+- [What was decided (architect's call)](docs/decisions/leads.md) (new)
+- [Not in this slice](docs/decisions/leads.md) (new)
+
 ### [inbox](docs/decisions/inbox.md): The inbox: what arrives, and where it belongs (2026-12-02, block 3 of docs/BLOCKS.md) (4 sections, listed 2026-12-02)
 - [Why](docs/decisions/inbox.md) (new)
 - [What was decided (architect's call)](docs/decisions/inbox.md) (new)

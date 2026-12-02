@@ -772,6 +772,12 @@ const MUTATIONS = [
   // the conversation, built generally (docs/BLOCKS.md block 2)
   { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
   { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
+  // leads (docs/decisions/leads.md, block 4)
+  { name: 'leads: let a lead move backwards', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (STAGES.indexOf(c.value.stage) <= STAGES.indexOf(f.stage))', replace: 'if (STAGES.indexOf(c.value.stage) < STAGES.indexOf(f.stage))' },
+  { name: 'leads: win a lead with someone who is not a customer', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (!p.roles.includes("customer")) throw', replace: 'if (false) throw' },
+  { name: 'leads: let a closed lead change', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (f.won !== null) throw new EngineError("invalid_state", `${f.name} was already won', replace: 'if (false) throw new EngineError("invalid_state", `${f.name} was already won' },
+  { name: 'leads: make the same open name twice', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (same) throw new EngineError("duplicate"', replace: 'if (false) throw new EngineError("duplicate"' },
+  { name: 'leads: count a closed lead in the pipeline', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (status === "open") { pipeline', replace: 'if (true) { pipeline' },
   // the inbox (docs/decisions/inbox.md, block 3)
   { name: 'inbox: match a number two customers share to the first of them', suite: 'engine-inbox.test.js', file: 'worker/src/engine/inbox.ts', find: 'if (holders.length === 1) {', replace: 'if (holders.length >= 1) {' },
   { name: 'inbox: list the messages we sent as needing attention', suite: 'engine-inbox.test.js', file: 'worker/src/engine/attention.ts', find: 'x.direction === "in"', replace: 'true' },
