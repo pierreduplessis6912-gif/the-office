@@ -48,6 +48,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return answer(await invokeRead(env, member, "quotations.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
   }
   if (request.method === "GET" && path === "/engine/attention") return answer(await invokeRead(env, member, "attention.find", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
+  if (request.method === "GET" && path === "/engine/capacity") {
+    const sp = url.searchParams, p: Record<string, unknown> = {};
+    for (const k of ["from", "to", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);
+    if (sp.get("assignee")) p.assigneeId = Number(sp.get("assignee"));
+    return answer(await invokeRead(env, member, "capacity.find", p));
+  }
   if (request.method === "GET" && path === "/engine/assets") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
     for (const k of ["status", "dueBy", "q", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);

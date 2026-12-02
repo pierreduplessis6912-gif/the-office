@@ -63,7 +63,7 @@ Legend for the columns: **E** engine, **C** CI-tested, **R** real platform, **V*
 | Governed reports and measures beyond receivables | Intelligence | - | - | - | - | - | - | - | Legacy reports exist on the live system only |
 | Bank reconciliation and cash flow (G5: statement import, matching, reconciliation and cash-flow reads) | Finance | ✓ | ✓ | - | - | ✓ | p | - | Built 2026-11-16 on migrations 0007 and 0008 (three additive tables). Statements come in by CSV or lines; matching is proposed by the engine and approved by the owner; reads and two sentences; read-only app room on recorded answers. One bank account plus cash. See docs/decisions/bank-reconciliation.md. |
 | Periods: closing the books year by year, the indirect cash flow | Finance | ✓ | ✓ | - | ✓ | ✓ | ✓ | - | Built: year-end setting, close and reopen, indirect cash flow, sentences, read-only years view (docs/decisions/year-end-close.md) |
-| Field service capacity and scheduling | Field service | - | - | - | - | - | - | - | Not even walked |
+| Field service capacity and scheduling (installer time off; who is free, booked, double-booked or off per day; clashes in Needs attention) | Field service | ✓ | ✓ | - | - | ✓ | - | - | Built 2026-12-02: `timeoff.record/cancel` (held), `capacity.find`, `GET /engine/capacity`, `tools/engine-capacity.test.js`; no app screen yet |
 
 ## Reach (the future-capabilities register groups, `FUTURE_CAPABILITIES.md`)
 | Group | What it is | State |

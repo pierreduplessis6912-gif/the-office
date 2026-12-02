@@ -29,6 +29,7 @@ import { checkDate } from "./quotations";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
+import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
 import { planAsset, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLose, planWin, type LeadInput } from "./leads";
@@ -1100,4 +1101,17 @@ export async function serviceAsset(env: Env, input: { assetId: number; on: strin
 }
 export async function retireAsset(env: Env, input: { assetId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planRetire(tx, input); return { eventId: await appendEvent(tx, "asset.retired", ctx, { assetId: p.assetId }, p.reason) }; });
+}
+
+// ---- time off and field capacity (capacity.ts, docs/decisions/field-capacity.md) ----------------------------------------------------------------------------------------------------------------
+export async function recordTimeOff(env: Env, input: TimeOffInput, ctx: Ctx): Promise<{ timeOffId: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const v = await planTimeOff(tx, input);
+    const eventId = await appendEvent(tx, "timeoff.recorded", ctx, { ...v });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_timeoff (party_id, event_id) VALUES (?, ?) RETURNING id", v.partyId, eventId);
+    return { timeOffId: Number(row!.id), eventId };
+  });
+}
+export async function cancelTimeOff(env: Env, input: { timeOffId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planTimeOffCancel(tx, input); return { eventId: await appendEvent(tx, "timeoff.cancelled", ctx, { timeOffId: p.timeOffId }, p.reason) }; });
 }

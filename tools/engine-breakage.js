@@ -772,6 +772,12 @@ const MUTATIONS = [
   // the conversation, built generally (docs/BLOCKS.md block 2)
   { name: 'speech: offer every capability to every role (no permission filter)', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'e.permissions.every((p) => perms.has(p)) && (!e.anyOf', replace: 'true && (!e.anyOf' },
   { name: 'speech: let a model add a field an entry does not list', suite: 'engine-speech-safety.test.js', file: 'worker/src/engine/interpret.ts', find: 'if (Object.keys(args).some((k) => !Object.keys(chosen.arguments).includes(k))) return notUnderstood(env, member, text);', replace: '' },
+  // field capacity (docs/decisions/field-capacity.md, block 4)
+  { name: 'capacity: let time off overlap', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'o.from <= v.to && v.from <= o.to);', replace: 'o.from < v.from && v.to < o.to);' },
+  { name: 'capacity: time off for someone who is not an installer', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'if (!p.roles.includes("installer")) throw', replace: 'if (false) throw' },
+  { name: 'capacity: count a cancelled period as time off', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'const off = (await periods(env)).filter((p) => p.cancelled === null && p.to >= from', replace: 'const off = (await periods(env)).filter((p) => p.to >= from' },
+  { name: 'capacity: call two jobs in a day just booked', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'js.length === 1 ? "booked" : "double_booked"', replace: 'js.length >= 1 ? "booked" : "double_booked"' },
+  { name: 'capacity: count done jobs on the day', suite: 'engine-capacity.test.js', file: 'worker/src/engine/capacity.ts', find: 'allJobs(env, { status: "open", from, to }, today)', replace: 'allJobs(env, { status: "any", from, to }, today)' },
   // assets (docs/decisions/assets.md, block 4)
   { name: 'assets: service an asset before it was got', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'if (c.value.on < f.since) throw', replace: 'if (false) throw' },
   { name: 'assets: record a service that is not later than the last', suite: 'engine-assets.test.js', file: 'worker/src/engine/assets.ts', find: 'if (f.last !== null && c.value.on <= f.last) throw', replace: 'if (false) throw' },

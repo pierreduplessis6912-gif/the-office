@@ -39,6 +39,7 @@ import { allExpenses, checkExpenseInput, EXPENSE_CATEGORIES, planExpense, planEx
 import { creditAvailable, debitsOf, planCreditApplication, planDebitNote, planRefund, planVoid } from "./credits";
 import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } from "./credits";
 import { attentionItems, recordedDueOn } from "./attention";
+import { capacityFor, checkTimeOffCancelInput, checkTimeOffInput, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS, planTimeOff, planTimeOffCancel, addDays as addDaysIso, type TimeOffInput } from "./capacity";
 import { allAssets, checkAssetInput, checkRetireInput, checkServiceInput, planAsset, planRetire, planService, type AssetInput } from "./assets";
 import { allCases, checkCaseAssignInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
 import { allLeads, checkAdvanceInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLose, planWin, STAGES, type LeadInput } from "./leads";
@@ -1731,7 +1732,29 @@ export const assetsFind: ReadCapability<{ status?: "active" | "retired" | "any";
     return { count: r.assets.length, assets: r.assets, truncated: r.truncated, serviceDueCount: r.dueCount, note: "What an asset cost is not here: buying it is an ordinary expense or bill. When a service is due is worked out from the last service (or the day it was got) and how often it is serviced.", derivedBy: "assets.allAssets" };
   },
 };
-export const READS: readonly ReadCapability<any>[] = [assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const capacityFind: ReadCapability<{ from?: string; to?: string; assigneeId?: number; asOf?: string }> = {
+  id: "capacity.find", label: "Who is free, booked or off", permissions: ["job.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["from", "to", "assigneeId", "asOf"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const out: { from?: string; to?: string; assigneeId?: number; asOf?: string } = {};
+    for (const k of ["from", "to", "asOf"] as const) { if (params[k] !== undefined) { const d = dateParam(params, k, false); if (!d.ok) return d; out[k] = d.value as string; } }
+    if (params.assigneeId !== undefined) { if (!whole(params.assigneeId)) return { ok: false, reason: "assigneeId must be a record number" }; out.assigneeId = params.assigneeId; }
+    if (out.from !== undefined && out.to !== undefined && out.to < out.from) return { ok: false, reason: "to cannot be before from" };
+    if (out.from !== undefined && out.to !== undefined && Math.round((Date.parse(out.to) - Date.parse(out.from)) / 86_400_000) + 1 > MAX_RANGE_DAYS) return { ok: false, reason: `the range can be at most ${MAX_RANGE_DAYS} days` };
+    return { ok: true, value: out };
+  },
+  async run(env, _viewer, value) {
+    const today = value.asOf ?? businessToday();
+    const from = value.from ?? today;
+    const to = value.to ?? addDaysIso(from, DEFAULT_RANGE_DAYS - 1);
+    if (to < from || Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1 > MAX_RANGE_DAYS) throw new EngineError("invalid_input", `The range must run forwards and be at most ${MAX_RANGE_DAYS} days.`);
+    const r = await capacityFor(env, { from, to, assigneeId: value.assigneeId }, today);
+    return { ...r, note: "Each day is off (time off), free, booked (one job) or double-booked (more than one). A clash is shown, never fixed for you. Days are calendar days; weekends are not treated differently.", derivedBy: "capacity.capacityFor" };
+  },
+};
+export const READS: readonly ReadCapability<any>[] = [capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
@@ -1799,5 +1822,17 @@ export const assetRetire: CapabilityContract<{ assetId: number; reason: string }
   async check(env, value) { await planRetire(env, value); },
   async execute(env, v, c) { const r = await facts.retireAsset(env, v, ctxOf(c, "asset.retire")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const timeOffRecord: CapabilityContract<TimeOffInput> = {
+  id: "timeoff.record", heldType: "engine.timeoff.record", label: "Recording time off", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkTimeOffInput(payload); },
+  async check(env, value) { await planTimeOff(env, value); },
+  async execute(env, v, c) { const r = await facts.recordTimeOff(env, v, ctxOf(c, "timeoff.record")); return { timeOffId: r.timeOffId, eventId: r.eventId }; },
+};
+export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: string }> = {
+  id: "timeoff.cancel", heldType: "engine.timeoff.cancel", label: "Cancelling time off", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkTimeOffCancelInput(payload); },
+  async check(env, value) { await planTimeOffCancel(env, value); },
+  async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
+};
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

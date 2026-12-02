@@ -7,6 +7,7 @@ export const FACT_TABLES = [
   "eng_item", "eng_location", "eng_stock_move",   // 0005_engine_stock.sql (stock: items, locations and the movement ledger)
   "eng_memory", "eng_memory_term",   // 0012_engine_memory.sql (what the business remembered, and its search words)
   "eng_message", "eng_message_match",   // 0013_engine_inbox.sql (what arrived on any channel, and where it belongs)
+  "eng_timeoff",   // 0017_engine_timeoff.sql (days an installer is not available; cancelling is a later event)
   "eng_asset",   // 0016_engine_assets.sql (something the business owns and keeps going; services and retirement are later events)
   "eng_case",   // 0015_engine_cases.sql (a customer's report that needs attention; assigned and resolved are later events)
   "eng_lead",   // 0014_engine_leads.sql (someone who asked about work and is not yet a customer; stage, won and lost are later events)

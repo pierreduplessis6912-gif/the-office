@@ -547,6 +547,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [A draft invoice by sentence (built 2026-12-01)](docs/decisions/interpreter-sell.md) (new)
 - [Not in this slice](docs/decisions/interpreter-sell.md) (new)
 
+### [field-capacity](docs/decisions/field-capacity.md): Field capacity and time off (2026-12-02, block 4 of docs/BLOCKS.md, fourth piece) (3 sections, listed 2026-12-02)
+- [Why](docs/decisions/field-capacity.md) (new)
+- [What was decided (architect's call)](docs/decisions/field-capacity.md) (new)
+- [Not in this slice](docs/decisions/field-capacity.md) (new)
+
 ### [assets](docs/decisions/assets.md): Assets and maintenance (2026-12-02, block 4 of docs/BLOCKS.md, third piece) (3 sections, listed 2026-12-02)
 - [Why](docs/decisions/assets.md) (new)
 - [What was decided (architect's call)](docs/decisions/assets.md) (new)
