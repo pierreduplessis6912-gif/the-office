@@ -8,14 +8,24 @@ import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./expenses";
 import { STANDARD_RATE_BP } from "./business";
 import { yearsView } from "./periods";
 import { allOrders, orderProgress } from "./purchasing";
+import { invokeRead, type ReadOutcome } from "./operations";
+import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
+import { addMemory } from "./facts";
+import { MEMORY_KINDS } from "./memory";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
   | { kind: "text"; param: string; max?: number; optional?: true }                    // plain words, passed on as a parameter
   | { kind: "enum"; param: string; values: readonly string[]; optional?: true; said?: true }   // one of a fixed list; with said, the SENTENCE must also say it (how something was paid is never a guess)
-  | { kind: "customer"; param: "partyId" | "partyName"; optional?: true }             // a customer, by name: resolved by the engine (ambiguous: asks; none: says so)
+  | { kind: "customer"; param: "partyId" | "partyName"; optional?: true; addFirst?: true }             // a customer, by name: resolved by the engine (ambiguous: asks; none: says so)
   | { kind: "supplier"; optional?: true; addFirst?: true }                                             // a supplier, by name: resolved to supplierId by the engine (ambiguous: asks; none: says so)
   | { kind: "item"; optional?: true }                                                 // a stock item, by name or code: resolved to itemId by the engine (ambiguous: asks; none: says so)
+  | { kind: "party"; optional?: true }                                                // a customer OR a supplier, by name (a customer first); resolved to its id
+  | { kind: "bool" }                                                                  // the JSON boolean true or false, nothing else
+  | { kind: "date"; optional?: true; notBefore?: string; withinDays?: number }       // a printed date as YYYY-MM-DD: a real day, not in the future, at most withinDays back, and not before another word's date
+  | { kind: "whole"; min: number; max: number; optional?: true }                      // a whole number in a range
+  | { kind: "lines" }                                                                 // a bill's lines read from a photograph: {description, quantity, unit?, unitPriceCents}, at most 30
+  | { kind: "account"; optional?: true }                                              // one of the business's bank accounts, by name; nothing or empty means the main account; one it does not have is not guessed
   | { kind: "cents"; optional?: true }                                                // a whole number of cents, at least 1 and at most R10,000,000; a sentence that says minus or negative gives none
   | { kind: "flag"; optional?: true }                                                 // the JSON boolean true
   | { kind: "quantity"; allowZero?: true; optional?: true }                           // a plain number, to at most three decimals, stored as thousandths; a sentence that says minus or negative gives none
@@ -25,10 +35,29 @@ export type Slot =
   | { kind: "month"; optional?: true }                                                // this_month or last_month, worked out from today into {from, to}
   | { kind: "range"; optional?: true };                                               // a month or a financial year, worked out from the books' own year end
 
-export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string> }
+export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[] }
+export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
+/** A build may answer with what to show instead of a payload (an ambiguous name). */
+export const answerWith = (outcome: ReadOutcome) => ({ answerWith: outcome });
+/** A payload plus words added to the held answer. */
+export const withNote = (payload: unknown, note: string) => ({ payload, note });
+export const REMEMBER_WORDS = /\b(?:remember|make a note|note that|noted|keep in mind|don'?t forget|do not forget)\b/i;
+export const ATTENTION_NARROWING = /\b(?:only|just|except|excluding|apart from|other than)\b|\b(?!(?:what|that|there|here|who|it|he|she|let)['\u2019]s\b)[a-z]+['\u2019]s\b|\b(?:jobs?|bills?|invoices?|quotes?|quotations?|stock|customers?|suppliers?)\b/i;
+export const ATTENTION_DOING = /\b(?:send|email|e-mail|share|forward|dismiss|snooze|pay|chase|mark|delete|remove|cancel|approve|clear|whatsapp|print|export)\b/i;
+export const ATTENTION_NAMED = /\b(?:for|about|from|of|with|on)\s+[A-Z]/;   // a capitalised word after a preposition is a name (case-sensitive on purpose)
+const grouped = (minor: number): string => `R${String(Math.floor(minor / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${String(minor % 100).padStart(2, "0")}`;
+/** A price (with the VAT word) as one line: the first letter capitalised for the person's eyes; the tax worked out by the engine, never the model. */
+function oneLine(v: Record<string, string | number | boolean>): { line: { description: string; quantityMilli: number; unit: null; unitPriceMinor: number; taxBp: number } } | { askInstead: { code: string; message: string } } {
+  const cents = v.amountCents as number, rate = v.vat === "no_vat" ? 0 : STANDARD_RATE_BP;
+  const net = v.vat === "incl_vat" ? Math.round((cents * 10000) / (10000 + rate)) : cents;
+  // a price that includes VAT is turned into the price before VAT; if that does not come back to the same amount to the cent, the person is asked for the price before VAT rather than shown one a cent out
+  if (v.vat === "incl_vat" && net + Math.round((net * rate) / 10000) !== cents) return askInstead("invalid", "That price including VAT does not split exactly into a price and VAT. Please give the price before VAT.");
+  const said = v.description as string;
+  return { line: { description: said.charAt(0).toUpperCase() + said.slice(1), quantityMilli: 1000, unit: null, unitPriceMinor: net, taxBp: rate } };
+}
 /** A build may answer "ask this instead" rather than a payload: said in words to the person, nothing held. */
 export const askInstead = (code: string, message: string) => ({ askInstead: { code, message } });
-const addDays = (iso: string, n: number): string => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const addDays = (iso: string, n: number): string => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const SUPPLIER_PAY_METHODS = ["eft", "cash", "card", "cheque", "other"] as const;
 
 export interface Speech {
@@ -40,6 +69,16 @@ export interface Speech {
   /** a read gets the date as asOf when true */
   asOf?: true;
   /** a WRITE: builds the engine's payload from the validated words; the contract checks it again. Absent for a read. */
+  /** what a member needs, when not simply the capability's own: used by entries that are not a read or a held write (memory, drafts) */
+  permissions?: readonly string[];
+  /** offered only when this other capability is on */
+  gate?: string;
+  /** offered only for words read from a picture */
+  readingOnly?: true;
+  /** a sentence containing any of these is not understood (a question that narrows or acts is not the plain question this entry answers) */
+  notWhen?: readonly RegExp[];
+  /** NOT held for approval: a direct action that is the engine's own working copy or memory, answered in words */
+  direct?: (values: Record<string, string | number | boolean>, ctx: BuildContext) => Promise<ReadOutcome | ReturnType<typeof askInstead>>;
   write?: { build: (values: Record<string, string | number | boolean>, ctx: BuildContext) => unknown | Promise<unknown> };
   /** a write the sentence itself must say (a model never acts on a sentence that only asked) */
   mustSay?: RegExp;
@@ -47,6 +86,7 @@ export interface Speech {
   anyOf?: readonly string[];
 }
 
+const PRICE_VAT = "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out";
 const FIN_PERIODS = "this_month, last_month, this_financial_year or last_financial_year: required";
 const CATEGORY_SAYS = `one of ${EXPENSE_CATEGORIES.join(", ")}, only if the person said`;
 
@@ -130,6 +170,78 @@ export const SPEECH: readonly Speech[] = [
     arguments: { year: "last_financial_year: required" }, slots: { year: { kind: "enum", param: "year", values: ["last_financial_year"] } }, mustSay: /\bclos(e|ing)\b/i,
     // the date is the engine's (the year before the current one), never the model's
     write: { build: async (_v, { env, today }) => ({ yearEnd: (await yearsView(env, today)).previous.end }) } },
+  { id: "payment.record", describes: "Record a payment a customer has made (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the amount as a whole number of cents; R500 is 50000" },
+    slots: { amountCents: { kind: "cents" }, customer: { kind: "customer", param: "partyName" } },
+    write: { build: async (v, { env, member, today, said }) => {
+      // the customer's currency comes from the engine's own answer about what they owe; an ambiguous name is put to the person
+      const who = await invokeRead(env, member, "receivables.query", { partyName: said.customer });
+      if (who.status === "ambiguous") return answerWith(who);
+      if (who.status === "refused") return askInstead(who.code, who.message);
+      const found = who.result as { party: { id: number }; currency: string };
+      return { partyId: found.party.id, amountMinor: v.amountCents, currency: found.currency, occurredOn: today, allocate: "oldest_first" };
+    } } },
+  { id: "quotation.create", describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being quoted, in a few words" },
+    slots: { amountCents: { kind: "cents" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"] }, description: { kind: "text", param: "description" }, customer: { kind: "customer", param: "partyId", addFirst: true } },
+    write: { build: (v, { today }) => { const l = oneLine(v); return "line" in l ? { partyId: v.customer, currency: "ZAR", issuedOn: today, lines: [l.line] } : l; } } },
+  { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being invoiced, in a few words" },
+    permissions: ["drafts.edit"], gate: "invoice.issue",
+    slots: { amountCents: { kind: "cents" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"] }, description: { kind: "text", param: "description" }, customer: { kind: "customer", param: "partyId", addFirst: true } },
+    // a draft invoice is the engine's one mutable working copy (drafts.ts): it needs no approval and records no business fact; ISSUING it is still a held request (invoice.issue). It is checked BEFORE it is made, so a bad one leaves nothing behind.
+    direct: async (v, { env, member, today, names }) => {
+      const l = oneLine(v); if (!("line" in l)) return l;
+      const content = { currency: "ZAR", issuedOn: today, lines: [l.line] };
+      const checked = validateDraft(v.customer as number, content);
+      if (!checked.ok) return askInstead("invalid", `That draft invoice is not ready: ${checked.errors[0]?.message ?? "something is missing"}.`);
+      const ctx = { actorEmail: member.email, contract: "interpret.draft", contractVersion: 1 };
+      const opened = await createDraft(env, { kind: "invoice", direction: "sell", partyId: v.customer as number }, ctx);
+      const saved = await saveDraft(env, opened.id, { expectedVersion: opened.version, partyId: v.customer as number, payload: content }, ctx);
+      const gross = saved.validation.totals?.grossMinor ?? checked.totals?.grossMinor ?? 0;
+      return { status: "ok", result: { draftId: opened.id, message: `Draft invoice #${opened.id} for ${names.customer}: ${grouped(gross)} in total. Nothing is issued yet. Say "Issue ${names.customer}'s invoice" to put it up for approval.` } };
+    } },
+  { id: "invoice.issue", describes: "Issue the customer's draft invoice that is ready (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyId" } },
+    write: { build: async (v, { env, said }) => {
+      const ready = await readyDraftsFor(env, v.customer as number);
+      // the sentence names a customer, never a draft: with none ready there is nothing to issue, with several the person says which in the app. The engine never picks one.
+      if (ready.length === 0) return askInstead("not_found", `${said.customer} has no draft invoice that is ready to issue.`);
+      if (ready.length > 1) return askInstead("invalid", `${said.customer} has ${ready.length} draft invoices ready. Open the one you mean and issue it from there.`);
+      return { draftId: ready[0].id, expectedVersion: ready[0].version };
+    } } },
+  { id: "memory.recall", describes: "Look up what the business remembers (notes, decisions, ideas, measurements, promises).", arguments: { question: "the few key words to look for, as the person said them (not a whole sentence)", about: "a customer's or supplier's name, only if the person named one" },
+    permissions: ["party.read"], slots: { question: { kind: "text", param: "question", max: 300 }, about: { kind: "party", optional: true } } },
+  { id: "memory.note", describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },
+    permissions: ["party.read"], gate: "memory.recall", mustSay: REMEMBER_WORDS,   // the engine reads the sentence too: only a sentence that asks to remember something is remembered, whatever a model chose
+    slots: { kind: { kind: "enum", param: "kind", values: MEMORY_KINDS }, about: { kind: "party", optional: true } },
+    // a note is the PERSON'S OWN WORDS, never a model's paraphrase
+    direct: async (v, { env, member, text }) => {
+      const subject = v.about !== undefined ? { kind: "party" as const, id: v.about as number } : null;
+      const made = await addMemory(env, { text: text.trim(), kind: v.kind as (typeof MEMORY_KINDS)[number], subject, channel: "assistant" }, { actorEmail: member.email, contract: "interpret.memory", contractVersion: 1 });
+      return { status: "ok", result: { memoryId: made.memoryId, message: `Remembered${subject ? " against that customer or supplier" : ""}. You can ask me about it any time.` } };
+    } },
+  { id: "supplier_invoice.record", readingOnly: true, describes: "Record a supplier's bill that was read from a photograph of it (it is only proposed; a person approves it).",
+    arguments: { supplier: "the supplier's name as printed", invoiceNumber: "the supplier's own invoice number as printed", invoicedOn: "the invoice date as YYYY-MM-DD, only if it is printed", dueOn: "the due date as YYYY-MM-DD, only if printed", orderNumber: "OUR purchase order number if the bill shows it: a whole number, digits only (7, not PO-7); leave it out if it is not shown", category: `required: the closest of ${EXPENSE_CATEGORIES.join(", ")} to what the bill is for (plywood is materials); if none fits, answer {"capability": null}`, taxInvoice: "true if it is headed Tax Invoice and shows the supplier's VAT number, else false", vat: "plus_vat if the unit prices are shown WITHOUT VAT and VAT is added, no_vat if there is no VAT, incl_vat if the prices already include VAT", lines: "a list of {description, quantity (plain number), unit (only if printed), unitPriceCents (whole cents, one unit, without VAT)}" },
+    permissions: ["bill.manage"],
+    // prices that include VAT are not understood in this slice: VAT is never assumed
+    slots: { invoiceNumber: { kind: "text", param: "invoiceNumber", max: 60 }, category: { kind: "enum", param: "category", values: EXPENSE_CATEGORIES }, taxInvoice: { kind: "bool" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "no_vat"] },
+      invoicedOn: { kind: "date", withinDays: 400 }, dueOn: { kind: "date", notBefore: "invoicedOn", optional: true }, orderNumber: { kind: "whole", min: 1, max: 1_000_000_000, optional: true }, lines: { kind: "lines" }, supplier: { kind: "supplier", addFirst: true } },
+    write: { build: async (v, { env, names, lines }) => {
+      const rate = v.vat === "no_vat" ? 0 : STANDARD_RATE_BP;
+      const priced = (lines ?? []).map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: rate })) as Array<{ description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; taxBp: number; orderLineNo?: number }>;
+      // THE ORDER LINK (docs/decisions/engine-capture-bill-order.md): the model said only a number; the ENGINE finds that supplier's order (not cancelled) and matches a bill line to an order line only when its words are the same as exactly one order line's. Nothing is guessed: a number that is not found is held WITHOUT an order, and the answer says so.
+      let orderId: number | undefined, note = "";
+      if (typeof v.orderNumber === "number") {
+        const found = (await allOrders(env, { supplierId: v.supplier as number, status: "any" })).filter((o) => o.number === v.orderNumber && !o.cancelled);
+        if (found.length === 1) {
+          orderId = found[0].id;
+          const norm = (x: string): string => x.trim().replace(/\s+/g, " ").toLowerCase();
+          const onOrder = await orderProgress(env, orderId);
+          for (const l of priced) { const same = onOrder.filter((o) => norm(o.description) === norm(l.description)); if (same.length === 1) l.orderLineNo = same[0].lineNo; }
+        } else note = ` Order ${v.orderNumber} was not found with ${names.supplier}, so this bill is held without an order.`;
+      }
+      return withNote({ supplierId: v.supplier, invoicedOn: v.invoicedOn, ...(v.dueOn !== undefined ? { dueOn: v.dueOn } : {}), currency: "ZAR", supplierInvoiceNumber: v.invoiceNumber, ...(orderId !== undefined ? { orderId } : {}), category: v.category, taxInvoiceHeld: v.taxInvoice, lines: priced }, note);
+    } } },
+  { id: "ledger.bank_reconciliation", describes: "Whether a bank account agrees with its latest bank statement, and what explains any difference. Optional account: the name of one of the business's bank accounts (savings, card); leave it out for the main account.", arguments: { account: "optional text: the account's name" }, slots: { account: { kind: "account", optional: true } } },
+  { id: "attention.find", describes: "What needs the owner's attention now: overdue bills and jobs, open snags, invoices still owing, quotations that ran out, stock running low.", arguments: {}, slots: {}, asOf: true,
+    permissions: [], anyOf: ["receivables.read", "bill.read", "job.read", "quotation.read", "stock.read"], notWhen: [ATTENTION_NARROWING, ATTENTION_NAMED, ATTENTION_DOING] },
   { id: "party.create", describes: "Add a new customer or supplier (it is only proposed; a person approves it).",
     arguments: { name: "the name as the person said it", role: "customer or supplier", kind: "person if the name is a person's name (a first and last name), organisation if it is a business; leave it out if unsure", email: "only if the person gave one", phone: "only if the person gave one" },
     slots: { name: { kind: "text", param: "name" }, role: { kind: "enum", param: "role", values: ["customer", "supplier"] }, kind: { kind: "enum", param: "kind", values: ["person", "organisation"], optional: true }, email: { kind: "text", param: "email", optional: true }, phone: { kind: "text", param: "phone", optional: true } },

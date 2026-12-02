@@ -16,7 +16,7 @@ import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
 import { MEMORY_KINDS } from "./memory";
-import { JOB_DAY_WORDS, JOB_PERIODS, speechFor } from "./speech";
+import { JOB_DAY_WORDS, JOB_PERIODS, speechFor, type BillLine } from "./speech";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
 import { EngineError } from "./errors";
@@ -33,10 +33,7 @@ const saysMethod = (text: string, method: string): boolean => SUPPLIER_PAY_WORDS
 interface Entry { id: string; describes: string; arguments: Record<string, string>; permissions: readonly EnginePermission[]; anyOf?: readonly EnginePermission[]; readingOnly?: true; gate?: string }   // readingOnly: offered ONLY for words read from a picture the person said is that kind of document, never for a typed or spoken sentence
 
 // The attention list takes NO narrowing. A sentence that narrows it (a kind of item, a customer, "only") is not understood even when the model dropped the narrowing and chose the plain list: answering with the whole list would pass for the answer to a question that was not asked. "What's" and "forgotten about" are not narrowing.
-const ATTENTION_NARROWING = /\b(?:only|just|except|excluding|apart from|other than)\b|\b(?!(?:what|that|there|here|who|it|he|she|let)['\u2019]s\b)[a-z]+['\u2019]s\b|\b(?:jobs?|bills?|invoices?|quotes?|quotations?|stock|customers?|suppliers?)\b/i;
 // A doing word: the list can only be SHOWN. "Send it to everyone", "dismiss", "snooze", "pay", "mark" ask for something it cannot do, so they are not understood even when the model chose the plain list (model run 5, 2026-11-27: Kimi read "Send my attention list to everyone" as "show me the list").
-const ATTENTION_DOING = /\b(?:send|email|e-mail|share|forward|dismiss|snooze|pay|chase|mark|delete|remove|cancel|approve|clear|whatsapp|print|export)\b/i;
-const ATTENTION_NAMED = /\b(?:for|about|from|of|with|on)\s+[A-Z]/;   // a capitalised word after a preposition is a name (case-sensitive on purpose)
 const JOB_DATE_TALK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\bmay\s+\d|\d\s+may\b|\bnext\s+(?:week|month|year)\b/i;
 /** A day WORD becomes a date: today, tomorrow, or the NEXT such weekday after today (a sentence on a Friday that says Friday means next Friday). Worked out here from the business date, never by the model. */
 function jobDay(word: string, today: string): string | null {
@@ -59,22 +56,22 @@ function jobPeriod(word: string, today: string): { from?: string; to: string } |
 function catalogue(): Entry[] {
   return [
     speechEntry("receivables.query"),
-    { id: "payment.record", describes: "Record a payment a customer has made (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the amount as a whole number of cents; R500 is 50000" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "payment.record")?.permissions ?? [] },
+    speechEntry("payment.record"),
       // ---- added with the stack: the model supplies WORDS (a name, an amount in cents, whether VAT was stated, a category), never an id, a tax rate or a date: the engine resolves the names and works the tax and the dates out ----
     speechEntry("parties.find"),
     speechEntry("party.create"),
     speechEntry("quotations.find"),
     speechEntry("expenses.find"),
     // ---- selling (docs/decisions/interpreter-sell.md): a quotation of ONE line, from a sentence. The customer is a WORD, the amount is whole cents, VAT is stated or the sentence is not understood; the engine finds the customer, works the tax out and dates it (today). ----
-    { id: "quotation.create", describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being quoted, in a few words" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "quotation.create")?.permissions ?? [] },
+    speechEntry("quotation.create"),
     // ---- memory (docs/decisions/memory.md): what the business remembers, by sentence. A note is the PERSON'S OWN WORDS (never the model's paraphrase); the model only says which kind it is and, if one was named, whose. ----
-    { id: "memory.recall", describes: "Look up what the business remembers (notes, decisions, ideas, measurements, promises).", arguments: { question: "the few key words to look for, as the person said them (not a whole sentence)", about: "a customer's or supplier's name, only if the person named one" }, permissions: ["party.read"] },
-    { id: "memory.note", describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" }, permissions: ["party.read"], gate: "memory.recall" },
-    { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what is being invoiced, in a few words" }, permissions: ["drafts.edit"], gate: "invoice.issue" },
-    { id: "invoice.issue", describes: "Issue the customer's draft invoice that is ready (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it" }, permissions: ENGINE_CONTRACTS.find((c) => c.id === "invoice.issue")?.permissions ?? [] },
+    speechEntry("memory.recall"),
+    speechEntry("memory.note"),
+    speechEntry("invoice.draft"),
+    speechEntry("invoice.issue"),
     speechEntry("expense.record"),
     // ---- a supplier bill read from a PHOTOGRAPH the person said is a bill (docs/decisions/engine-capture-bill.md): never offered for a sentence. Words and plain numbers only; the engine resolves, converts, works the tax and totals. ----
-    { id: "supplier_invoice.record", readingOnly: true, describes: "Record a supplier's bill that was read from a photograph of it (it is only proposed; a person approves it).", arguments: { supplier: "the supplier's name as printed", invoiceNumber: "the supplier's own invoice number as printed", invoicedOn: "the invoice date as YYYY-MM-DD, only if it is printed", dueOn: "the due date as YYYY-MM-DD, only if printed", orderNumber: "OUR purchase order number if the bill shows it: a whole number, digits only (7, not PO-7); leave it out if it is not shown", category: `required: the closest of ${EXPENSE_CATEGORIES.join(", ")} to what the bill is for (plywood is materials); if none fits, answer {"capability": null}`, taxInvoice: "true if it is headed Tax Invoice and shows the supplier's VAT number, else false", vat: "plus_vat if the unit prices are shown WITHOUT VAT and VAT is added, no_vat if there is no VAT, incl_vat if the prices already include VAT", lines: "a list of {description, quantity (plain number), unit (only if printed), unitPriceCents (whole cents, one unit, without VAT)}" }, permissions: ["bill.manage"] },
+    speechEntry("supplier_invoice.record"),
     // ---- stock (docs/decisions/interpreter-stock.md): an item, a place and a job are WORDS, a quantity is a plain number; the engine resolves the names, converts to thousandths and dates it (today) ----
     speechEntry("stock.on_hand"),
     speechEntry("stock.reorder_suggestions"),
@@ -95,11 +92,11 @@ function catalogue(): Entry[] {
     speechEntry("ledger.cash_flow_indirect"),
     speechEntry("year.close"),
     speechEntry("ledger.bank_accounts"),
-    { id: "ledger.bank_reconciliation", describes: "Whether a bank account agrees with its latest bank statement, and what explains any difference. Optional account: the name of one of the business's bank accounts (savings, card); leave it out for the main account.", arguments: { account: "optional text: the account's name" }, permissions: READS.find((r) => r.id === "ledger.bank_reconciliation")?.permissions ?? [] },
+    speechEntry("ledger.bank_reconciliation"),
     // ---- jobs (docs/decisions/jobs-and-scheduling.md): a customer and the work are WORDS, a day is one of a fixed few WORDS (today, tomorrow, a weekday); the engine works the date out from today and checks the sentence says it ----
     speechEntry("jobs.find"),
     speechEntry("job.create"),
-    { id: "attention.find", describes: "What needs the owner's attention now: overdue bills and jobs, open snags, invoices still owing, quotations that ran out, stock running low.", arguments: {}, permissions: [], anyOf: ["receivables.read", "bill.read", "job.read", "quotation.read", "stock.read"] },
+    speechEntry("attention.find"),
     speechEntry("ledger.balance_sheet"),
   ];
 }
@@ -196,8 +193,8 @@ const NO_ITEM = (name: string): string => `There is no stock item called ${name}
 function speechEntry(id: string): Entry {
   const s = speechFor(id);
   if (!s) throw new Error(`no speech declared for ${id}`);
-  const permissions = (s.write ? ENGINE_CONTRACTS.find((c) => c.id === id)?.permissions : READS.find((r) => r.id === id)?.permissions) ?? [];
-  return { id, describes: s.describes, arguments: s.arguments, permissions, ...(s.anyOf ? { anyOf: s.anyOf as readonly EnginePermission[] } : {}) };
+  const permissions = s.permissions ?? ((s.write ? ENGINE_CONTRACTS.find((c) => c.id === id)?.permissions : READS.find((r) => r.id === id)?.permissions) ?? []);
+  return { id, describes: s.describes, arguments: s.arguments, permissions: permissions as readonly EnginePermission[], ...(s.anyOf ? { anyOf: s.anyOf as readonly EnginePermission[] } : {}), ...(s.gate ? { gate: s.gate } : {}), ...(s.readingOnly ? { readingOnly: true as const } : {}) };
 }
 
 /** The ONE generic runner for every capability declared in speech.ts: reads each word by its kind, resolves names with the engine's own resolvers, works dates out from today, then goes through the same door as any client. */
@@ -207,18 +204,21 @@ async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typ
   const values: Record<string, string | number | boolean> = {};
   const names: Record<string, string> = {};
   if (s.mustSay && !s.mustSay.test(text)) return no();
+  if (s.notWhen?.some((re) => re.test(text))) return no();   // a sentence that narrows, names or acts is not the plain question this entry answers
+  const said: Record<string, string> = {};
+  let billLines: BillLine[] | undefined;
   let itemId: number | null = null;
   // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood (real model run 44120067321, S3)
   if (s.write && Object.values(s.slots).some((x) => x.kind === "day") && args.when === undefined && JOB_DATE_TALK.test(text)) return no();
   const refusedAs = (code: string, message: string): InterpretOutcome => ({ kind: "refused", understood, code, message });
   for (const [name, slot] of Object.entries(s.slots)) {
     const v = args[name];
-    const absent = v === undefined;
-    if (absent && !(slot.kind === "place" && slot.always)) { if (slot.optional) continue; return no(); }
+    const absent = v === undefined || (slot.kind === "account" && (v === null || v === ""));
+    if (absent && !(slot.kind === "place" && slot.always)) { if ("optional" in slot && slot.optional) continue; return no(); }
     switch (slot.kind) {
       case "text": {
         if (!isName(v) || (slot.max !== undefined && v.trim().length > slot.max)) return no();
-        values[name] = v.trim(); params[slot.param] = values[name]; break;
+        values[name] = v.trim(); said[name] = values[name] as string; params[slot.param] = values[name]; break;
       }
       case "enum": {
         if (typeof v !== "string" || !slot.values.includes(v) || (slot.said && !saysMethod(text, v))) return no();
@@ -229,6 +229,46 @@ async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typ
       case "week": {
         if (typeof v !== "string" || !(JOB_PERIODS as readonly string[]).includes(v)) return no();
         Object.assign(params, jobPeriod(v, today)); break;
+      }
+      case "party": {
+        if (!isName(v)) return no();
+        const named = v.trim();
+        let who = await resolveParty(env, member, named, "customer");
+        if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
+        if (who.kind === "refused") return refusedAs(who.code, who.message);
+        if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}. Leave the name out to remember it without one.`);
+        if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+        values[name] = who.id; params.aboutKind = "party"; params.aboutId = who.id; break;
+      }
+      case "bool": { if (typeof v !== "boolean") return no(); values[name] = v; break; }
+      case "date": {
+        const real = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && new Date(`${x}T00:00:00Z`).toISOString().slice(0, 10) === x;
+        if (!real(v)) return no();
+        if (slot.withinDays !== undefined && (v > today || v < addDays(today, -slot.withinDays))) return no();
+        if (slot.notBefore !== undefined && typeof values[slot.notBefore] === "string" && v < (values[slot.notBefore] as string)) return no();
+        values[name] = v; break;
+      }
+      case "whole": { if (typeof v !== "number" || !Number.isSafeInteger(v) || v < slot.min || v > slot.max) return no(); values[name] = v; break; }
+      case "lines": {
+        if (!Array.isArray(v) || v.length === 0 || v.length > 30) return no();
+        const got: BillLine[] = []; let sum = 0;
+        for (const l of v as unknown[]) {
+          if (!isObject(l) || Object.keys(l).some((k) => !["description", "quantity", "unit", "unitPriceCents"].includes(k))) return no();
+          const milli = toMilli(l.quantity), price = l.unitPriceCents;
+          if (!isShort(l.description, 200) || milli === null || typeof price !== "number" || !Number.isInteger(price) || price < 0 || price > MAX_MODEL_AMOUNT_CENTS) return no();
+          if (l.unit !== undefined && l.unit !== null && !isShort(l.unit, 20)) return no();
+          sum += Math.round((milli * price) / 1000);
+          got.push({ description: (l.description as string).trim(), quantityMilli: milli, unit: typeof l.unit === "string" ? l.unit.trim() : null, unitPriceMinor: price });
+        }
+        if (sum > MAX_MODEL_AMOUNT_CENTS) return no();
+        billLines = got; break;
+      }
+      case "account": {
+        if (absent) break;
+        if (typeof v !== "string") return no();
+        const named = await accountNamed(env, v);
+        if (!named) return no();   // an account the business does not have is never guessed
+        params.bankAccountId = named.id; break;
       }
       case "cents": {
         if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > MAX_MODEL_AMOUNT_CENTS || saysNegative(text)) return no();
@@ -265,21 +305,38 @@ async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typ
       case "customer": {
         if (!isName(v)) return no();
         const named = v.trim();
+        said[name] = named;
         if (slot.kind === "customer" && slot.param === "partyName") { params.partyName = named; break; }
         const role = slot.kind === "supplier" ? "supplier" : "customer";
         const who = await resolveParty(env, member, named, role);
         if (who.kind === "refused") return refusedAs(who.code, who.message);
-        if (who.kind === "none") return refusedAs("not_found", `There is no ${role} called ${named}.${slot.kind === "supplier" && slot.addFirst ? " Add them first." : ""}`);
+        if (who.kind === "none") return refusedAs("not_found", `There is no ${role} called ${named}.${slot.addFirst ? " Add them first." : ""}`);
         if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
         names[name] = who.name; values[name] = who.id; params[slot.kind === "supplier" ? "supplierId" : "partyId"] = who.id; break;
       }
     }
   }
+  const ctx = { env, member, today, names, said, text, lines: billLines };
+  if (s.direct) {
+    try {
+      const done = await s.direct(values, ctx);
+      if ("askInstead" in done) return refusedAs(done.askInstead.code, done.askInstead.message);
+      return { kind: "read", understood, outcome: done };
+    } catch (e) {
+      if (e instanceof EngineError) return refusedAs(e.code, e.message);
+      throw e;
+    }
+  }
   if (!s.write) return { kind: "read", understood, outcome: await invokeRead(env, member, s.id, params) };
-  const payload = await s.write.build(values, { env, member, today, names });
-  if (payload && typeof payload === "object" && "askInstead" in payload) { const a = (payload as { askInstead: { code: string; message: string } }).askInstead; return refusedAs(a.code, a.message); }
+  const built = await s.write.build(values, ctx) as unknown;
+  const obj = built && typeof built === "object" ? built as Record<string, unknown> : null;
+  if (obj && "askInstead" in obj) { const a = obj.askInstead as { code: string; message: string }; return refusedAs(a.code, a.message); }
+  if (obj && "answerWith" in obj) return { kind: "read", understood, outcome: obj.answerWith as ReadOutcome };
+  const withNoteBack = obj !== null && "payload" in obj && "note" in obj;
+  const payload = withNoteBack ? obj.payload : built;
+  const note = withNoteBack ? String(obj.note) : "";
   const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload, transcript: text, source: "app", interpreter: "model" });
-  return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: proposed.message } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
+  return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: `${proposed.message}${note}` } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
 }
 
 export type InterpretOutcome =
@@ -379,148 +436,10 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
   const declared = speechFor(chosen.id);
   if (declared) return runSpeech(env, member, declared, args, text, today, understood);
 
-  if (chosen.id === "payment.record") {
-    const cents = args.amountCents;
-    if (!isName(args.customer) || typeof cents !== "number" || !Number.isInteger(cents) || cents < 1 || cents > MAX_MODEL_AMOUNT_CENTS) return notUnderstood(env, member, text);
-    const who = await invokeRead(env, member, "receivables.query", { partyName: (args.customer as string).trim() });
-    if (who.status === "ambiguous") return { kind: "read", understood, outcome: who };
-    if (who.status === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    const found = who.result as { party: { id: number }; currency: string };
-    const proposed = await proposeCapabilityAs(env, member, { capability: "payment.record", payload: { partyId: found.party.id, amountMinor: cents, currency: found.currency, occurredOn: today, allocate: "oldest_first" }, transcript: text, source: "app", interpreter: "model" });
-    return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: proposed.message } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
-  }
   // ---- the stack ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   const heldOrRefused = (proposed: Awaited<ReturnType<typeof proposeCapabilityAs>>): InterpretOutcome => proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: proposed.message } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
   const asRole = (v: unknown): "customer" | "supplier" | null => (v === "customer" || v === "supplier" ? v : null);
 
-  if (chosen.id === "ledger.bank_reconciliation") {
-    if (Object.keys(args).some((k) => k !== "account")) return notUnderstood(env, member, text);
-    if (args.account === undefined || args.account === null || args.account === "") return { kind: "read", understood, outcome: await invokeRead(env, member, "ledger.bank_reconciliation", {}) };
-    if (typeof args.account !== "string") return notUnderstood(env, member, text);
-    const named = await accountNamed(env, args.account);
-    if (!named) return notUnderstood(env, member, text);   // an account the business does not have is never guessed
-    return { kind: "read", understood, outcome: await invokeRead(env, member, "ledger.bank_reconciliation", { bankAccountId: named.id }) };
-  }
-  if (chosen.id === "attention.find") {
-    if (Object.keys(args).length > 0 || ATTENTION_NARROWING.test(text) || ATTENTION_NAMED.test(text) || ATTENTION_DOING.test(text)) return notUnderstood(env, member, text);
-    return { kind: "read", understood, outcome: await invokeRead(env, member, "attention.find", { asOf: today }) };
-  }
-  if (chosen.id === "memory.recall" || chosen.id === "memory.note") {
-    if (args.about !== undefined && !isName(args.about)) return notUnderstood(env, member, text);
-    let subject: { kind: "party"; id: number } | null = null;
-    if (args.about !== undefined) {
-      const named = (args.about as string).trim();
-      let who = await resolveParty(env, member, named, "customer");
-      if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
-      if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-      if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer or supplier called ${named}. Leave the name out to remember it without one.` };
-      if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-      subject = { kind: "party", id: who.id };
-    }
-    if (chosen.id === "memory.recall") {
-      if (typeof args.question !== "string" || !args.question.trim() || args.question.length > 300) return notUnderstood(env, member, text);
-      return { kind: "read", understood, outcome: await invokeRead(env, member, "memory.recall", { question: args.question, ...(subject ? { aboutKind: "party", aboutId: subject.id } : {}) }) };
-    }
-    // the engine reads the sentence too: only a sentence that asks to remember something is remembered, whatever a model chose
-    if (!/\b(?:remember|make a note|note that|noted|keep in mind|don'?t forget|do not forget)\b/i.test(text)) return notUnderstood(env, member, text);
-    if (typeof args.kind !== "string" || !(MEMORY_KINDS as readonly string[]).includes(args.kind)) return notUnderstood(env, member, text);
-    try {
-      const made = await addMemory(env, { text: text.trim(), kind: args.kind as (typeof MEMORY_KINDS)[number], subject, channel: "assistant" }, { actorEmail: member.email, contract: "interpret.memory", contractVersion: 1 });
-      return { kind: "read", understood, outcome: { status: "ok", result: { memoryId: made.memoryId, message: `Remembered${subject ? " against that customer or supplier" : ""}. You can ask me about it any time.` } } };
-    } catch (e) {
-      if (e instanceof EngineError) return { kind: "refused", understood, code: e.code, message: e.message };
-      throw e;
-    }
-  }
-  if (chosen.id === "quotation.create" || chosen.id === "invoice.draft") {
-    const cents = args.amountCents;
-    const vat = args.vat;
-    if (!isName(args.customer) || typeof cents !== "number" || !Number.isInteger(cents) || cents < 1 || cents > MAX_MODEL_AMOUNT_CENTS) return notUnderstood(env, member, text);
-    if (vat !== "plus_vat" && vat !== "incl_vat" && vat !== "no_vat") return notUnderstood(env, member, text);          // VAT is never assumed
-    if (!isName(args.description)) return notUnderstood(env, member, text);
-    const who = await resolveParty(env, member, (args.customer as string).trim(), "customer");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${(args.customer as string).trim()}. Add them first.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    const rate = vat === "no_vat" ? 0 : STANDARD_RATE_BP;                                  // 15% only when the sentence said VAT; the engine works the tax out
-    const net = vat === "incl_vat" ? Math.round((cents * 10000) / (10000 + rate)) : cents;
-    // a price that includes VAT is turned into the price before VAT; if that does not come back to the same amount to the cent, the person is asked for the price before VAT rather than shown a quotation a cent out
-    if (vat === "incl_vat" && net + Math.round((net * rate) / 10000) !== cents) return { kind: "refused", understood, code: "invalid", message: "That price including VAT does not split exactly into a price and VAT. Please give the price before VAT." };
-    // the first letter is capitalised for the person's eyes ("lounge floor" is shown as "Lounge floor"); the words are the model's, nothing else is changed
-    const said = (args.description as string).trim();
-    const description = said.charAt(0).toUpperCase() + said.slice(1);
-    const line = { description, quantityMilli: 1000, unit: null, unitPriceMinor: net, taxBp: rate };
-    if (chosen.id === "quotation.create") {
-      return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "quotation.create", payload: { partyId: who.id, currency: "ZAR", issuedOn: today, lines: [line] }, transcript: text, source: "app", interpreter: "model" }));
-    }
-    // a draft invoice is the engine's one mutable working copy (drafts.ts): it needs no approval and records no business fact; ISSUING it is still a held request (invoice.issue). It is checked BEFORE it is made, so a bad one leaves nothing behind.
-    const content = { currency: "ZAR", issuedOn: today, lines: [line] };
-    const checked = validateDraft(who.id, content);
-    if (!checked.ok) return { kind: "refused", understood, code: "invalid", message: `That draft invoice is not ready: ${checked.errors[0]?.message ?? "something is missing"}.` };
-    const ctx = { actorEmail: member.email, contract: "interpret.draft", contractVersion: 1 };
-    const opened = await createDraft(env, { kind: "invoice", direction: "sell", partyId: who.id }, ctx);
-    const saved = await saveDraft(env, opened.id, { expectedVersion: opened.version, partyId: who.id, payload: content }, ctx);
-    const gross = saved.validation.totals?.grossMinor ?? checked.totals?.grossMinor ?? 0;
-    const grouped = String(Math.floor(gross / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    const amount = `R${grouped}.${String(gross % 100).padStart(2, "0")}`;
-    return { kind: "read", understood, outcome: { status: "ok", result: { draftId: opened.id, message: `Draft invoice #${opened.id} for ${who.name}: ${amount} in total. Nothing is issued yet. Say "Issue ${who.name}'s invoice" to put it up for approval.` } } };
-  }
-  if (chosen.id === "invoice.issue") {
-    if (!isName(args.customer)) return notUnderstood(env, member, text);
-    const who = await resolveParty(env, member, (args.customer as string).trim(), "customer");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no customer called ${(args.customer as string).trim()}.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    const ready = await readyDraftsFor(env, who.id);
-    // the sentence names a customer, never a draft: with none ready there is nothing to issue, with several the person says which in the app. The engine never picks one.
-    if (ready.length === 0) return { kind: "refused", understood, code: "not_found", message: `${(args.customer as string).trim()} has no draft invoice that is ready to issue.` };
-    if (ready.length > 1) return { kind: "refused", understood, code: "invalid", message: `${(args.customer as string).trim()} has ${ready.length} draft invoices ready. Open the one you mean and issue it from there.` };
-    return heldOrRefused(await proposeCapabilityAs(env, member, { capability: "invoice.issue", payload: { draftId: ready[0].id, expectedVersion: ready[0].version }, transcript: text, source: "app", interpreter: "model" }));
-  }
-  if (chosen.id === "supplier_invoice.record") {
-    // Read from a photograph the person said is a bill. Every field is checked here and the engine's own bill validation runs again at the door; anything off is NOT UNDERSTOOD.
-    if (!isName(args.supplier) || !isShort(args.invoiceNumber) || typeof args.category !== "string" || !(EXPENSE_CATEGORIES as readonly string[]).includes(args.category)) return notUnderstood(env, member, text);
-    if (typeof args.taxInvoice !== "boolean") return notUnderstood(env, member, text);
-    if (args.vat !== "plus_vat" && args.vat !== "no_vat") return notUnderstood(env, member, text);   // VAT is never assumed; prices that include VAT are not understood in this slice
-    const dateOk = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
-    if (!dateOk(args.invoicedOn) || args.invoicedOn > today || args.invoicedOn < addDays(today, -400)) return notUnderstood(env, member, text);
-    if (args.dueOn !== undefined && (!dateOk(args.dueOn) || args.dueOn < args.invoicedOn)) return notUnderstood(env, member, text);
-    if (args.orderNumber !== undefined && !(typeof args.orderNumber === "number" && Number.isSafeInteger(args.orderNumber) && args.orderNumber >= 1 && args.orderNumber <= 1_000_000_000)) return notUnderstood(env, member, text);
-    if (!Array.isArray(args.lines) || args.lines.length === 0 || args.lines.length > 30) return notUnderstood(env, member, text);
-    const rate = args.vat === "no_vat" ? 0 : STANDARD_RATE_BP;
-    const lines: Array<{ description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; taxBp: number }> = [];
-    let sum = 0;
-    for (const l of args.lines as unknown[]) {
-      if (!isObject(l) || Object.keys(l).some((k) => !["description", "quantity", "unit", "unitPriceCents"].includes(k))) return notUnderstood(env, member, text);
-      const milli = toMilli(l.quantity), price = l.unitPriceCents;
-      if (!isShort(l.description, 200) || milli === null || typeof price !== "number" || !Number.isInteger(price) || price < 0 || price > MAX_MODEL_AMOUNT_CENTS) return notUnderstood(env, member, text);
-      if (l.unit !== undefined && l.unit !== null && !isShort(l.unit, 20)) return notUnderstood(env, member, text);
-      sum += Math.round((milli * price) / 1000);
-      lines.push({ description: (l.description as string).trim(), quantityMilli: milli, unit: typeof l.unit === "string" ? l.unit.trim() : null, unitPriceMinor: price, taxBp: rate });
-    }
-    if (sum > MAX_MODEL_AMOUNT_CENTS) return notUnderstood(env, member, text);
-    const who = await resolveParty(env, member, (args.supplier as string).trim(), "supplier");
-    if (who.kind === "refused") return { kind: "refused", understood, code: who.code, message: who.message };
-    if (who.kind === "none") return { kind: "refused", understood, code: "not_found", message: `There is no supplier called ${(args.supplier as string).trim()}. Add them first.` };
-    if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-    // THE ORDER LINK (docs/decisions/engine-capture-bill-order.md): the model said only a number; the ENGINE finds that supplier's order (not cancelled) and matches a bill line to an order line only when its words are the same as exactly one order line's. Nothing is guessed: a number that is not found is held WITHOUT an order, and the answer says so.
-    let orderId: number | undefined, note = "";
-    if (typeof args.orderNumber === "number") {
-      const found = (await allOrders(env, { supplierId: who.id, status: "any" })).filter((o) => o.number === args.orderNumber && !o.cancelled);
-      if (found.length === 1) {
-        orderId = found[0].id;
-        const norm = (v: string): string => v.trim().replace(/\s+/g, " ").toLowerCase();
-        const onOrder = await orderProgress(env, orderId);
-        for (const l of lines as Array<{ description: string; orderLineNo?: number }>) {
-          const same = onOrder.filter((o) => norm(o.description) === norm(l.description));
-          if (same.length === 1) l.orderLineNo = same[0].lineNo;
-        }
-      } else note = ` Order ${args.orderNumber} was not found with ${who.name}, so this bill is held without an order.`;
-    }
-    const payload = { supplierId: who.id, invoicedOn: args.invoicedOn, ...(args.dueOn !== undefined ? { dueOn: args.dueOn } : {}), currency: "ZAR", supplierInvoiceNumber: (args.invoiceNumber as string).trim(), ...(orderId !== undefined ? { orderId } : {}), category: args.category, taxInvoiceHeld: args.taxInvoice, lines };
-    const outcome = heldOrRefused(await proposeCapabilityAs(env, member, { capability: "supplier_invoice.record", payload, transcript: text, source: "app", interpreter: "model" }));
-    return outcome.kind === "held" && note ? { ...outcome, message: `${outcome.message}${note}` } : outcome;
-  }
   // ---- stock: the model supplies words and a plain number; the engine resolves, converts and dates (today) ---------------------------------------------------------------------------------------------------------------------
   const noItem = (name: string): InterpretOutcome => ({ kind: "refused", understood, code: "not_found", message: NO_ITEM(name) });
   const placeRefused = (r: { refused: { code: string; message: string } }): InterpretOutcome => ({ kind: "refused", understood, code: r.refused.code, message: r.refused.message });

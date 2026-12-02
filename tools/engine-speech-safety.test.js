@@ -3,6 +3,7 @@
 //   a field the entry does not list; an invented id or tax rate; each word given a wrong kind of value (a number, a negative, an object, nothing); a write with none of its words; an amount that is negative, nothing, absurd or fractional;
 //   a VAT or tax word that is not one of the allowed values; and, for each role, any capability that role is NOT offered. Adding a capability to the conversation adds it to this suite for free.
 const kit = require('./engine-kit.js');
+const fs = require('fs'), path = require('path');
 
 module.exports = kit.guard('engine speech safety (every entry)', async ({ check }) => {
   const ENV = { BUSINESS_ID: 'eng-a', ENGINE_REHEARSAL: '1' };
@@ -24,6 +25,10 @@ module.exports = kit.guard('engine speech safety (every entry)', async ({ check 
   const owner = await catalogueFor('owner');
   check(owner.length >= 30, `the owner is offered the whole conversation (${owner.length} entries), so the suite below has something to attack`);
   const ids = owner.map((e) => e.id);
+  const declared = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'engine', 'speech.ts'), 'utf8');
+  const handWritten = fs.readFileSync(path.join(__dirname, '..', 'worker', 'src', 'engine', 'interpret.ts'), 'utf8').split('\n').filter((l) => /^    \{ id: "/.test(l) || /^  if \(chosen\.id === /.test(l));
+  check(ids.every((id) => declared.includes(`{ id: "${id}"`)), 'every entry the assistant offers is declared in speech.ts (none is hand-written)');
+  check(handWritten.length === 0, `interpret.ts holds no per-capability handler and no hand-written catalogue entry (${handWritten.length} found)`);
   // a plausible value for a word, read ONLY from the words the model is shown for it (so a new entry needs nothing written here)
   const plausible = (name, said) => {
     const list = /one of ([a-z_, ]+?)(?:,? only|:|$)/i.exec(said);
