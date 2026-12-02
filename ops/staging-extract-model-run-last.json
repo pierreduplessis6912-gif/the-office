@@ -1,9 +1,9 @@
 {
- "when": "2026-11-27T21:26:24.857344+00:00",
- "run": "46070134108",
- "commit": "07f998b",
+ "when": "2026-12-02T22:18:32.217110+00:00",
+ "run": "46983389504",
+ "commit": "ae6049d",
  "mode": "extract-model-run",
- "business": "staging-extractmodel-46070134108",
+ "business": "staging-extractmodel-46983389504",
  "model": "the router's routes (worker/src/model-routes.ts); each case records which model answered (via)",
  "understanding": {
   "passed": 14,
@@ -37,7 +37,7 @@
    "why": null,
    "threw": null,
    "result": "{\"matched_item_name\": \"Plywood 18mm\", \"quantity_used\": 3, \"unit\": \"sheets\", \"job_customer_name\": \"Mokoena lounge\"}",
-   "ms": 749,
+   "ms": 2993,
    "passed": true
   },
   {
@@ -51,7 +51,7 @@
    "why": null,
    "threw": null,
    "result": "{\"matched_item_name\": \"Plywood 18mm\", \"quantity_counted\": 8, \"unit\": \"sheets\"}",
-   "ms": 677,
+   "ms": 736,
    "passed": true
   },
   {
@@ -65,7 +65,7 @@
    "why": null,
    "threw": null,
    "result": "{\"description\": \"skirting in the Dlamini bedroom is chipped\"}",
-   "ms": 874,
+   "ms": 1070,
    "passed": true
   },
   {
@@ -79,7 +79,7 @@
    "why": null,
    "threw": null,
    "result": "{\"name\": \"Thandi Zulu\", \"interest\": \"blinds quote\", \"source\": \"Facebook\"}",
-   "ms": 928,
+   "ms": 908,
    "passed": true
   },
   {
@@ -93,7 +93,7 @@
    "why": null,
    "threw": null,
    "result": "{\"matched_name\": \"Thandi Zulu\"}",
-   "ms": 633,
+   "ms": 804,
    "passed": true
   },
   {
@@ -107,7 +107,7 @@
    "why": null,
    "threw": null,
    "result": "\"fuel\"",
-   "ms": 698,
+   "ms": 645,
    "passed": true
   },
   {
@@ -121,7 +121,7 @@
    "why": null,
    "threw": null,
    "result": "\"aged_debtors\"",
-   "ms": 746,
+   "ms": 699,
    "passed": true
   },
   {
@@ -135,7 +135,7 @@
    "why": null,
    "threw": null,
    "result": "true",
-   "ms": 770,
+   "ms": 664,
    "passed": true
   },
   {
@@ -149,7 +149,7 @@
    "why": null,
    "threw": null,
    "result": "false",
-   "ms": 680,
+   "ms": 604,
    "passed": true
   },
   {
@@ -163,7 +163,7 @@
    "why": null,
    "threw": null,
    "result": "\"Mokoena chose oak vinyl plank for the lounge.\"",
-   "ms": 614,
+   "ms": 709,
    "passed": true
   },
   {
@@ -177,7 +177,7 @@
    "why": null,
    "threw": null,
    "result": "\"Dlamini\"",
-   "ms": 2184,
+   "ms": 840,
    "passed": true
   },
   {
@@ -191,7 +191,7 @@
    "why": null,
    "threw": null,
    "result": "[{\"description\": \"Supply and fit oak vinyl\", \"note\": null, \"quantity\": 20, \"unit\": \"sqm\", \"unit_price\": 450, \"discount_percent\": null, \"product\": \"vinyl\", \"room\": null}]",
-   "ms": 1596,
+   "ms": 1939,
    "passed": true
   },
   {
@@ -205,7 +205,7 @@
    "why": null,
    "threw": null,
    "result": "{\"supplier_name\": \"Timber Supplies\", \"line_items\": [{\"matched_description\": \"Plywood 18mm\", \"quantity_received\": 10, \"item_description\": \"plywood\", \"unit\": \"sheet\"}]}",
-   "ms": 1214,
+   "ms": 800,
    "passed": true
   },
   {
@@ -219,7 +219,7 @@
    "why": null,
    "threw": null,
    "result": "[\"Mokoena paid me five hundred rand\", \"Also order ten sheets of plywood for the Naidoo job\"]",
-   "ms": 1086,
+   "ms": 1205,
    "passed": true
   }
  ],
