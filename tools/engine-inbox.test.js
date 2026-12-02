@@ -78,10 +78,22 @@ module.exports = kit.guard('engine inbox', async ({ check }) => {
   const rec = await eng.records.recordView(w.env, { perms: new Set(auth.ROLE_CAPABILITIES.owner && eng.permissions.permissionsFor(auth.ROLE_CAPABILITIES.owner)), available: new Set(capabilities.CAPABILITY_IDS), email: 'owner@example.com' }, { kind: 'party', id: mok });
   check(rec && rec.history.some((h) => /message\.received/.test(h.type || h.what || JSON.stringify(h))) , 'a customer\'s history shows the messages that arrived from them');
 
+  // ---- the owner is told what is still unmatched (Needs attention)
+  await facts.addMessage(w.env, { channel: 'email', direction: 'out', fromName: 'Us', body: 'Our reply to nobody in particular' }, CTX);
+  const waiting = (await find(owner, { status: 'unmatched' })).result.messages.filter((m) => m.direction === 'in');
+  const att = await operations.invokeRead(w.env, owner, 'attention.find', {});
+  const msgItems = (att.result.items || []).filter((i) => i.kind === 'message_unmatched');
+  check(att.status === 'ok' && waiting.length >= 1 && msgItems.length === waiting.length && msgItems.every((i) => i.ref && i.ref.kind === 'message'), 'Needs attention lists each message that arrived and nobody has been matched to, one item each (not the ones we sent)');
+  const salesAtt = await operations.invokeRead(w.env, sales, 'attention.find', {});
+  check(salesAtt.status === 'ok' && !(salesAtt.result.items || []).some((i) => i.kind === 'message_unmatched'), 'and only the owner is told: someone who may not see unmatched messages is not (and the list still answers them)');
+  const before = msgItems.length;
+  await facts.matchMessage(w.env, { messageId: msgItems[0].ref.id, partyId: mok }, CTX);
+  check((await operations.invokeRead(w.env, owner, 'attention.find', {})).result.items.filter((i) => i.kind === 'message_unmatched').length === before - 1, 'a message leaves the list when a person matches it');
+
   // ---- nothing else moved
   const ev = await w.env.OFFICE_DB.prepare("SELECT type, COUNT(*) AS n FROM eng_event WHERE type LIKE 'message.%' GROUP BY type").all();
   const byType = Object.fromEntries((ev.results || []).map((r) => [r.type, r.n]));
-  check(byType['message.received'] === 6 && byType['message.matched'] === 5, 'six messages arrived; five matches were recorded (three by contact, two by a person)');
+  check(byType['message.received'] === 7 && byType['message.matched'] === 6, 'seven messages arrived (one of them ours, going out); six matches were recorded (three by contact, three by a person)');
   const books = await w.env.OFFICE_DB.prepare("SELECT COUNT(*) AS n FROM eng_journal_entry").first();
   check(books.n === 0, 'no entry in the books was made by any of it');
   const v = await verifyIntegrity(w.env);

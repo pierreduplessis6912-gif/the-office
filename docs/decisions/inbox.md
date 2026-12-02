@@ -23,4 +23,7 @@ The owner's day arrives as messages: a WhatsApp from a customer, an email from a
 - Channel adapters that receive from WhatsApp, email or SMS on their own, and a webhook door with a secret for them.
 - Attachments (a photo or voice note kept by the capture path, linked to its message) and voice and photo captures creating a message automatically.
 - Search by meaning (this is words, any case, every word present).
-- Showing unmatched messages in "what needs my attention" and an app screen for the inbox.
+- An app screen for the inbox.
+
+**Needs attention.**
+Each received message still matched to nobody is listed in "what needs my attention" (kind `message_unmatched`, one item per message, newest first, at most 20), only for a viewer who may see unmatched messages (the owner). It leaves the list when a person matches it. Derived on every read; nothing is stored.

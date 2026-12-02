@@ -9,17 +9,18 @@ import { outstandingForParty } from "./ledger";
 import { allProfiles } from "./parties";
 import { reorderSuggestions } from "./stock";
 import type { ViewerContext } from "./records";
+import { findMessages } from "./inbox";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched";
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null }
 
 const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const rand = (minor: number): string => `R${(minor / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, " ")}`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "job_snag", "bill_due_soon", "quote_expired", "stock_low"];
+const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "job_snag", "bill_due_soon", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -74,6 +75,14 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
   if (may("stock.reorder_suggestions", "stock.read")) {
     for (const s of await reorderSuggestions(env)) {
       out.push({ kind: "stock_low", title: `${s.name} is below its reorder level`, detail: `Position ${s.positionMilli / 1000} ${s.unit} against a level of ${s.reorderLevelMilli / 1000}.`, ref: { kind: "item", id: s.itemId }, dueOn: null, amountMinor: null });
+    }
+  }
+
+  // A message that arrived and belongs to nobody yet (docs/decisions/inbox.md). Only a person who may see unmatched messages (the owner) is told; one item per message, so each can be settled.
+  if (viewer.available.has("inbox.find") && (viewer.perms as ReadonlySet<string>).has("business.manage")) {
+    for (const m of (await findMessages(env, viewer, { status: "unmatched", limit: 20 })).messages.filter((x) => x.direction === "in")) {
+      const who = m.fromName ?? m.fromAddress ?? "Someone";
+      out.push({ kind: "message_unmatched", title: `${who} sent a ${m.channel} message that is not matched to a customer`, detail: m.body.length > 120 ? `${m.body.slice(0, 117)}...` : m.body, ref: { kind: "message", id: m.id }, dueOn: null, amountMinor: null });
     }
   }
 
