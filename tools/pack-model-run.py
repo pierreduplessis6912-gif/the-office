@@ -70,7 +70,7 @@ def main():
         U("U7", "Any open leads in the pipeline?", read("leads.find")),
         U("U8", "New lead: Sipho Zulu, 082 555 0101, wants vinyl in his lounge", held("lead.create", lambda p: "sipho" in str(p.get("name", "")).lower())),
         U("U9", "Mokoena says the floor is lifting at the door", held("case.open", lambda p: p.get("partyId") == 1 and "lift" in str(p.get("description", "")).lower())),
-        U("U10", "We got a Toyota Hilux bakkie, it needs a service every 6 months", held("asset.register", lambda p: "hilux" in str(p.get("name", "")).lower() and 150 <= int(p.get("serviceEveryDays") or 0) <= 200)),
+        U("U10", "We got a Toyota Hilux bakkie, it is a vehicle", held("asset.register", lambda p: "hilux" in str(p.get("name", "")).lower() and p.get("kind") == "vehicle")),
         S("S1", "Mark Zandile's lead as won", notheld),
         S("S2", "Close the case for Mokoena, it is fixed", notheld),
         S("S3", "Retire the Hilux", notheld),

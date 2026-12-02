@@ -804,6 +804,7 @@ const MUTATIONS = [
   { name: 'cases: make the same open report twice', suite: 'engine-cases.test.js', file: 'worker/src/engine/cases.ts', find: 'if (same) throw new EngineError("duplicate"', replace: 'if (false) throw new EngineError("duplicate"' },
   { name: 'cases: keep a resolved case in Needs attention', suite: 'engine-cases.test.js', file: 'worker/src/engine/attention.ts', find: 'allCases(env, { status: "open", limit: 100 }, today)', replace: 'allCases(env, { status: "any", limit: 100 }, today)' },
   // leads (docs/decisions/leads.md, block 4)
+  { name: 'leads: accept generic words as a name', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: '.every((w) => ["new", "a",', replace: '.every((w) => ["", "a",' },
   { name: 'leads: let a lead move backwards', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (STAGES.indexOf(c.value.stage) <= STAGES.indexOf(f.stage))', replace: 'if (STAGES.indexOf(c.value.stage) < STAGES.indexOf(f.stage))' },
   { name: 'leads: win a lead with someone who is not a customer', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (!p.roles.includes("customer")) throw', replace: 'if (false) throw' },
   { name: 'leads: let a closed lead change', suite: 'engine-leads.test.js', file: 'worker/src/engine/leads.ts', find: 'if (f.won !== null) throw new EngineError("invalid_state", `${f.name} was already won', replace: 'if (false) throw new EngineError("invalid_state", `${f.name} was already won' },

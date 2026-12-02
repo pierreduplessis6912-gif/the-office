@@ -28,6 +28,8 @@ export function checkLeadInput(v: unknown): Checked<LeadInput> {
   const stray = Object.keys(v).find((k) => !["name", "phone", "email", "source", "description", "estimateMinor"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a lead` };
   const n = text(v.name, "name", 120); if (!n.ok) return n;
+  // a name that is only the words for the thing ("new lead", "a customer") is the person NOT giving a name: refused, never recorded as the name (pack model run, 2026-12-02: the model read "New lead" as a name)
+  if (n.value.toLowerCase().split(/[^a-z]+/).filter(Boolean).every((w) => ["new", "a", "an", "the", "lead", "leads", "enquiry", "inquiry", "customer", "client", "someone", "somebody", "person", "unknown", "name"].includes(w))) return { ok: false, reason: "a lead needs the person's own name" };
   const out: LeadInput = { name: n.value };
   for (const [k, max] of [["phone", 40], ["email", 120], ["source", 60], ["description", 300]] as const) {
     if (v[k] !== undefined) { const t = text(v[k], k, max); if (!t.ok) return t; out[k] = t.value; }
