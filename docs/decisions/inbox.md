@@ -20,7 +20,7 @@ The owner's day arrives as messages: a WhatsApp from a customer, an email from a
 `POST /engine/inbox {channel, direction?, fromName?, fromAddress?, subject?, body, receivedAt?}` (any member; direct and attributed). `GET /engine/inbox?party=&job=&status=matched|unmatched|all&channel=&q=&limit=`. `POST /engine/inbox/match {messageId, partyId, jobId?}`.
 
 ## Not in this slice
-- Channel adapters that receive from WhatsApp, email or SMS on their own, and a webhook door with a secret for them.
+- Channel adapters for email and SMS. (WhatsApp is built: see `whatsapp-adapter.md`.)
 - Attachments (a photo or voice note kept by the capture path, linked to its message) and voice and photo captures creating a message automatically.
 - Search by meaning (this is words, any case, every word present).
 - An app screen for the inbox.

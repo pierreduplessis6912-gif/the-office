@@ -997,7 +997,7 @@ export async function voidMemory(env: Env, input: { memoryId: number; reason?: s
 
 
 // ---- the inbox (inbox.ts): what arrived, and where it belongs ------------------------------------------------------------------------------------------------------------------------------------------------
-export interface MessageInput { channel: unknown; direction?: unknown; fromName?: unknown; fromAddress?: unknown; subject?: unknown; body: unknown; receivedAt?: unknown }
+export interface MessageInput { channel: unknown; direction?: unknown; fromName?: unknown; fromAddress?: unknown; subject?: unknown; body: unknown; receivedAt?: unknown; externalId?: unknown }
 const trimmedOrNull = (v: unknown, max: number, label: string): string | null => {
   if (v === undefined || v === null || v === "") return null;
   if (typeof v !== "string") throw new EngineError("invalid_input", `${label} must be text`);
@@ -1006,7 +1006,7 @@ const trimmedOrNull = (v: unknown, max: number, label: string): string | null =>
   return t || null;
 };
 /** Keep what arrived, exactly as it arrived. The engine then matches ONLY what is certain (the sender's own phone or email is exactly one customer's or supplier's; a job the message names that is theirs); otherwise the message waits for a person. */
-export async function addMessage(env: Env, input: MessageInput, ctx: Ctx): Promise<{ messageId: number; eventId: number; matched: { partyId: number; jobId: number | null } | null; suggestions: Suggestion[] }> {
+export async function addMessage(env: Env, input: MessageInput, ctx: Ctx): Promise<{ messageId: number; eventId: number; matched: { partyId: number; jobId: number | null } | null; suggestions: Suggestion[]; duplicate?: true }> {
   if (typeof input.channel !== "string" || !(CHANNELS as readonly string[]).includes(input.channel)) throw new EngineError("invalid_input", `channel must be one of ${CHANNELS.join(", ")}`);
   const direction = input.direction === undefined ? "in" : input.direction;
   if (typeof direction !== "string" || !(DIRECTIONS as readonly string[]).includes(direction)) throw new EngineError("invalid_input", "direction must be in or out");
@@ -1021,10 +1021,15 @@ export async function addMessage(env: Env, input: MessageInput, ctx: Ctx): Promi
     if (!Number.isFinite(t) || t > Date.now() + 86_400_000 || t < Date.now() - 3 * 365 * 86_400_000) throw new EngineError("invalid_input", "receivedAt must be a real date and time, not in the future");
     receivedAt = new Date(t).toISOString();
   }
+  const externalId = trimmedOrNull(input.externalId, 200, "externalId");
+  if (externalId !== null) {   // a channel that delivers on its own sends the same message again when it is not answered fast: the same number is kept once
+    const seen = await one<{ id: number; event_id: number }>(env, "SELECT id, event_id FROM eng_message WHERE channel = ? AND external_id = ?", input.channel, externalId);
+    if (seen) { const m = await messageById(env, Number(seen.id)); return { messageId: Number(seen.id), eventId: Number(seen.event_id), matched: m?.match?.partyId ? { partyId: m.match.partyId, jobId: m.match.jobId ?? null } : null, suggestions: [], duplicate: true }; }
+  }
   const decision = await decide(env, fromAddress, fromName, body);
   return inTransaction(env, async (tx) => {
-    const eventId = await appendEvent(tx, "message.received", ctx, { channel: input.channel as Channel, direction, fromName, fromAddress, subject, receivedAt });
-    const row = await one<{ id: number }>(tx, "INSERT INTO eng_message (channel, direction, from_name, from_address, subject, body, received_at, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", input.channel, direction, fromName, fromAddress, subject, body, receivedAt, eventId);
+    const eventId = await appendEvent(tx, "message.received", ctx, { channel: input.channel as Channel, direction, fromName, fromAddress, subject, receivedAt, ...(externalId !== null ? { externalId } : {}) });
+    const row = await one<{ id: number }>(tx, "INSERT INTO eng_message (channel, direction, from_name, from_address, subject, body, received_at, event_id, external_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", input.channel, direction, fromName, fromAddress, subject, body, receivedAt, eventId, externalId);
     const messageId = Number(row!.id);
     let matched: { partyId: number; jobId: number | null } | null = null;
     if (decision.partyId !== null && decision.basis !== null) {

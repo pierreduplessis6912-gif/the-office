@@ -1147,6 +1147,8 @@ export async function authGate(request: Request, env: Env, url: URL): Promise<Re
   // customer link and the owner's own in-app tap (via launchUrl, which
   // carries no session at all) both rely on this, not on being signed in.
   // The read-only MCP endpoint (mcp.ts) is opened by its OWN key and by nothing else: a session is neither needed nor accepted there. A request without a well-formed key is refused here (independent of ENFORCE_APP_AUTH, like the signed-link routes above); the key itself is verified against the business's keys, and the member checked, on every call in the handler.
+  // WhatsApp (engine/whatsapp.ts) calls its own address with no session: the door checks Meta's signature over the exact bytes itself and refuses everything else, so nothing here is open without proof.
+  if (path === "/channels/whatsapp") return null;
   if (path === "/mcp") return parseKey(bearerKey(request)) === null ? Response.json({ error: "unauthorized" }, { status: 401, headers: { "WWW-Authenticate": challengeHeader(url.origin) } }) : null;
 
   // The upload page and the upload itself (mcp-upload.ts) are opened by a link the business made for ONE ticket: a signature over this exact path, and nothing else (the ticket is checked again, in the object, on every use). Only GET (the page) and POST (the file).

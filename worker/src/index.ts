@@ -26,6 +26,7 @@ import { onboardingRoute } from "./onboarding";
 import { atomically } from "./atomic";
 import { contractForHeldType, executeThroughContract } from "./capability-contract";
 import { actionModeRefusal, engineModeGate, isEngineMode } from "./engine/boundary";
+import { handleWhatsapp } from "./engine/whatsapp";
 import { handleEngineRoute } from "./engine/routes";
 import { handlePrintDoor, handleShareRevoke, handleSharedPage, handleSignedPrint, isPrintDoor, isShareRevokeDoor } from "./engine-print";
 import { handleBrandLogo, isBrandLogoDoor } from "./engine-brand";
@@ -491,6 +492,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     // A customer's page, opened by a 60-day signed link: one document, no sign-in, nothing about who made it (engine/print-door.ts).
     if (request.method === "GET" && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"));
+    if (url.pathname === "/channels/whatsapp") return handleWhatsapp(request, env);   // Meta's own calls: signed, checked by the door itself (engine/whatsapp.ts)
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
