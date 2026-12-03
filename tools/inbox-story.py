@@ -79,5 +79,13 @@ got = ((after or {}).get("result") or {}).get("messages", [])
 check("it is then that customer's, decided by a person", st == 200 and len(got) == 1 and got[0]["match"]["basis"] == "person", (st, got))
 st, bad = call("POST", "/engine/inbox/match", {"messageId": cid, "partyId": other, "jobId": job})
 check("a job that is not the customer's is refused", st in (400, 409, 422), (st, bad))
+# the WhatsApp door (docs/decisions/whatsapp-adapter.md): no session, no signature. Until the owner connects a number it answers "not set up" (503); once connected it refuses what Meta did not sign (403). Never 200, never a session error.
+def bare(method, path, body=b""):
+    req = urllib.request.Request(BASE + path, method=method, headers={"User-Agent": "the-office-inbox-story/1", "X-Target-Business": BIZ, "Content-Type": "application/json"}, data=body if method == "POST" else None)
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r: return r.status
+    except urllib.error.HTTPError as e: return e.code
+check("the WhatsApp door refuses an unsigned delivery, whoever asks", bare("POST", "/channels/whatsapp", b'{"entry":[]}') in (403, 503), bare("POST", "/channels/whatsapp", b'{"entry":[]}'))
+check("and refuses Meta's one-off check without the shared word", bare("GET", "/channels/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=1") in (403, 503))
 print("INBOX STORY: all ok" if not fails else "INBOX STORY: FAILED: " + "; ".join(fails))
 sys.exit(1 if fails else 0)

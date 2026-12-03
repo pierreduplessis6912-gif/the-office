@@ -44,6 +44,7 @@ const RULES: Rule[] = [
   ["POST", /^\/$/, "public"],
   ["POST", /^\/auth\/(join|logout|signup)$/, "public"],
   ["POST", /^\/billing\/(start|payfast\/notify)$/, "public"],
+  ["POST", /^\/channels\/whatsapp$/, "public"],                 // Meta's own calls: signed, and the door itself refuses a business that does not use the engine (engine/whatsapp.ts)
 ];
 
 export function classify(method: string, pathname: string): RouteClass {
