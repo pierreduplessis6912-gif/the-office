@@ -1031,6 +1031,7 @@ async function expect(role, method, path, want) {
   await require('./engine-interpret-jobs.test.js')({ check, bundleTo, srcDir });
   await require('./engine-interpret-pack.test.js')({ check, bundleTo, srcDir });
   await require('./engine-whatsapp.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-email.test.js')({ check, bundleTo, srcDir });
   await require('./engine-attention.test.js')({ check, bundleTo, srcDir });
   await require('./engine-invoice-due.test.js')({ check, bundleTo, srcDir });
   await require('./engine-payment-terms.test.js')({ check, bundleTo, srcDir });

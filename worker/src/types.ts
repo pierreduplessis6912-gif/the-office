@@ -86,6 +86,9 @@ export interface Env {
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
   WHATSAPP_PHONE_NUMBER_ID?: string;
+  // Email into the inbox (engine/email.ts): the address the business receives on, and who may send to it (exact addresses or @domain, comma separated). Both, or the door refuses everything.
+  EMAIL_INBOX_ADDRESS?: string;
+  EMAIL_ALLOWED_SENDERS?: string;
   // How long (seconds) the per-request "has this business stopped paying" answer is remembered. Default 60; 0 turns the memory off (the staging rehearsal does, so a change is seen at once).
   ACCESS_CACHE_SECONDS?: string;
   // "0" switches off the per-business model usage metering (usage.ts). On by default.
