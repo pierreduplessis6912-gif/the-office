@@ -1,6 +1,6 @@
 {
- "commit": "6c39d51",
- "when": "2026-12-05T13:57:36.373414+00:00",
+ "commit": "f7de780",
+ "when": "2026-12-05T15:22:30.523594+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
@@ -12,7 +12,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 545 tests passed."
+  "\ud83c\udf89 547 tests passed."
  ],
  "build": "success"
 }
