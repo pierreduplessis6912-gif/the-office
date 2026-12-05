@@ -2,7 +2,7 @@
 
 # Correcting a lead, a service case, a vehicle or tool (2026-12-06)
 
-**Status:** BUILT and tested in CI (`tools/engine-edits.test.js`, 18 checks, five deliberate breakages caught). Not yet in the app and not spoken.
+**Status:** BUILT and tested in CI (`tools/engine-edits.test.js`, 18 checks, five deliberate breakages caught). In the app as a "Correct details" action on each row (2026-12-06); not spoken.
 
 ## Why
 A typo in a lead's name or a wrong service interval could only be fixed by closing the record and starting again. The records are made by one event and were never changed afterwards; corrections need to be recorded the same way, as facts, with the old details still in the history.
@@ -16,4 +16,4 @@ A typo in a lead's name or a wrong service interval could only be fixed by closi
 6. **Closed records are closed.** A won or lost lead, a resolved case and a retired asset are not changed. A name cannot be changed to another open lead's or active asset's name.
 
 ## Not in this slice
-Saying a correction by voice (no sentence entry), the app form, clearing a field, moving a case to another customer.
+Saying a correction by voice (no sentence entry), clearing a field, moving a case to another customer.

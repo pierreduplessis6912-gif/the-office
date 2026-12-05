@@ -307,6 +307,7 @@ class LeadsRoom extends StatelessWidget {
   const LeadsRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.', addLabel: 'Note a lead', addForm: (a) => LeadForm(api: a), actions: (r) => [
+        PackAction('Correct details', (a, row) => LeadEditAction(api: a, leadId: row.recordId!)),
         PackAction('Move along', (a, row) => LeadStageAction(api: a, leadId: row.recordId!)),
         PackAction('Won: became a customer', (a, row) => PickPartyAction(api: a, keyPrefix: 'lead-win', title: 'A lead became a customer', capability: 'lead.win', idKey: 'leadId', recordId: row.recordId!, role: 'customer', partyKey: 'partyId', label: 'Which customer')),
         PackAction('Did not go ahead', (a, row) => TextAction(api: a, keyPrefix: 'lead-lose', title: 'A lead did not go ahead', capability: 'lead.lose', idKey: 'leadId', recordId: row.recordId!, textKey: 'reason', textLabel: 'Why not')),
@@ -318,6 +319,7 @@ class CasesRoom extends StatelessWidget {
   const CasesRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.', addLabel: 'Open a service case', addForm: (a) => CaseForm(api: a), actions: (r) => [
+        PackAction('Correct details', (a, row) => CaseEditAction(api: a, caseId: row.recordId!)),
         PackAction('Put someone on it', (a, row) => PickPartyAction(api: a, keyPrefix: 'case-assign', title: 'Put someone on a case', capability: 'case.assign', idKey: 'caseId', recordId: row.recordId!, role: 'installer', partyKey: 'assigneeId', label: 'Who', allowNone: true)),
         PackAction('Resolve', (a, row) => TextAction(api: a, keyPrefix: 'case-resolve', title: 'Resolve a service case', capability: 'case.resolve', idKey: 'caseId', recordId: row.recordId!, textKey: 'resolution', textLabel: 'What was done')),
       ]);
@@ -328,6 +330,7 @@ class AssetsRoom extends StatelessWidget {
   const AssetsRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.', addLabel: 'Register a vehicle or tool', addForm: (a) => AssetForm(api: a), actions: (r) => [
+        PackAction('Correct details', (a, row) => AssetEditAction(api: a, assetId: row.recordId!)),
         PackAction('Record a service', (a, row) => AssetServiceAction(api: a, assetId: row.recordId!)),
         PackAction('Retire', (a, row) => TextAction(api: a, keyPrefix: 'asset-retire', title: 'Retire a vehicle or tool', capability: 'asset.retire', idKey: 'assetId', recordId: row.recordId!, textKey: 'reason', textLabel: 'Why')),
       ]);

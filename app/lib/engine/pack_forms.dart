@@ -431,3 +431,120 @@ class _AssetServiceActionState extends State<AssetServiceAction> {
         },
       );
 }
+
+
+// ---- CORRECTING A RECORD: only the boxes filled in are sent (a blank box keeps what is there); the engine checks each as when the record was made and refuses a closed record. ----
+
+class LeadEditAction extends StatefulWidget {
+  final EngineApi api;
+  final int leadId;
+  const LeadEditAction({super.key, required this.api, required this.leadId});
+  @override
+  State<LeadEditAction> createState() => _LeadEditActionState();
+}
+
+class _LeadEditActionState extends State<LeadEditAction> {
+  final _name = TextEditingController(), _phone = TextEditingController(), _email = TextEditingController(), _source = TextEditingController(), _description = TextEditingController(), _estimate = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => _FormShell(
+        api: widget.api,
+        keyPrefix: 'lead-edit',
+        title: 'Correct a lead',
+        capability: 'lead.edit',
+        fields: (_) => [
+          const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Fill in only what is wrong. Anything left empty stays as it is.')),
+          _field('lead-edit-name', _name, 'Name'),
+          _field('lead-edit-phone', _phone, 'Phone', type: TextInputType.phone),
+          _field('lead-edit-email', _email, 'Email', type: TextInputType.emailAddress),
+          _field('lead-edit-source', _source, 'Where they came from'),
+          _field('lead-edit-description', _description, 'What they want', lines: 2),
+          _field('lead-edit-estimate', _estimate, 'Rough value in rand', type: TextInputType.number),
+        ],
+        build: () {
+          int? estimate;
+          if (_estimate.text.trim().isNotEmpty) {
+            estimate = randToMinor(_estimate.text);
+            if (estimate == null) return (payload: null, missing: 'Type the value in rand, for example 4500.');
+          }
+          final p = <String, Object?>{'leadId': widget.leadId, if (_opt(_name) != null) 'name': _opt(_name), if (_opt(_phone) != null) 'phone': _opt(_phone), if (_opt(_email) != null) 'email': _opt(_email), if (_opt(_source) != null) 'source': _opt(_source), if (_opt(_description) != null) 'description': _opt(_description), if (estimate != null) 'estimateMinor': estimate};
+          return p.length == 1 ? (payload: null, missing: 'Fill in what is to change first.') : (payload: p, missing: null);
+        },
+      );
+}
+
+class CaseEditAction extends StatefulWidget {
+  final EngineApi api;
+  final int caseId;
+  const CaseEditAction({super.key, required this.api, required this.caseId});
+  @override
+  State<CaseEditAction> createState() => _CaseEditActionState();
+}
+
+class _CaseEditActionState extends State<CaseEditAction> {
+  final _description = TextEditingController(), _site = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => _FormShell(
+        api: widget.api,
+        keyPrefix: 'case-edit',
+        title: 'Correct a service case',
+        capability: 'case.edit',
+        fields: (_) => [
+          const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Fill in only what is wrong. Anything left empty stays as it is.')),
+          _field('case-edit-description', _description, 'What is wrong', lines: 3),
+          _field('case-edit-site', _site, 'Site address'),
+        ],
+        build: () {
+          final p = <String, Object?>{'caseId': widget.caseId, if (_opt(_description) != null) 'description': _opt(_description), if (_opt(_site) != null) 'siteAddress': _opt(_site)};
+          return p.length == 1 ? (payload: null, missing: 'Fill in what is to change first.') : (payload: p, missing: null);
+        },
+      );
+}
+
+class AssetEditAction extends StatefulWidget {
+  final EngineApi api;
+  final int assetId;
+  const AssetEditAction({super.key, required this.api, required this.assetId});
+  @override
+  State<AssetEditAction> createState() => _AssetEditActionState();
+}
+
+class _AssetEditActionState extends State<AssetEditAction> {
+  final _name = TextEditingController(), _identifier = TextEditingController(), _every = TextEditingController();
+  String? _kind;
+
+  @override
+  Widget build(BuildContext context) => _FormShell(
+        api: widget.api,
+        keyPrefix: 'asset-edit',
+        title: 'Correct a vehicle or tool',
+        capability: 'asset.edit',
+        fields: (changed) => [
+          const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Fill in only what is wrong. Anything left empty stays as it is.')),
+          _field('asset-edit-name', _name, 'Name'),
+          DropdownButtonFormField<String>(
+            key: const Key('asset-edit-kind'),
+            initialValue: _kind,
+            decoration: const InputDecoration(labelText: 'Kind (leave to keep)', border: OutlineInputBorder()),
+            items: [for (final k in const <String>['vehicle', 'machine', 'tool', 'other']) DropdownMenuItem<String>(value: k, child: Text(k))],
+            onChanged: (k) {
+              _kind = k;
+              changed();
+            },
+          ),
+          const SizedBox(height: 10),
+          _field('asset-edit-identifier', _identifier, 'Registration or serial number'),
+          _field('asset-edit-every', _every, 'Service every how many days', type: TextInputType.number),
+        ],
+        build: () {
+          int? every;
+          if (_every.text.trim().isNotEmpty) {
+            every = int.tryParse(_every.text.trim());
+            if (every == null || every < 1 || every > 3650) return (payload: null, missing: 'Type a whole number of days, from 1 to 3650.');
+          }
+          final p = <String, Object?>{'assetId': widget.assetId, if (_opt(_name) != null) 'name': _opt(_name), if (_kind != null) 'kind': _kind, if (_opt(_identifier) != null) 'identifier': _opt(_identifier), if (every != null) 'serviceEveryDays': every};
+          return p.length == 1 ? (payload: null, missing: 'Fill in what is to change first.') : (payload: p, missing: null);
+        },
+      );
+}
