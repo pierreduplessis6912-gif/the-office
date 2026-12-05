@@ -61,6 +61,9 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
 
   /// How many things the engine says need attention (0 when it cannot be read: no badge is better than a wrong one).
   int _attention = 0;
+
+  /// How many inbound messages are waiting for someone to say whose they are (0 when it cannot be read: no badge is better than a wrong one).
+  int _waiting = 0;
   late final DailySummary _summary = widget.dailySummary ?? createDailySummary();
   bool _summaryOn = false;
 
@@ -68,6 +71,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
   void initState() {
     super.initState();
     _loadAttention();
+    _loadWaiting();
     _loadSummary();
   }
 
@@ -116,6 +120,18 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
     setState(() => _attention = n);
   }
 
+  Future<void> _loadWaiting() async {
+    int n = 0;
+    try {
+      final response = await _api.read('/engine/inbox?status=unmatched&limit=100');
+      n = parseInbox(response.status, response.body)?.rows.where((r) => r.matchMessageId != null).length ?? 0;
+    } catch (_) {
+      n = 0;
+    }
+    if (!mounted || n == _waiting) return;
+    setState(() => _waiting = n);
+  }
+
   /// Which of the "More" rooms is open (null shows the list of them).
   String? _room;
 
@@ -145,7 +161,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
       };
       return SafeArea(
         child: Column(children: [
-          Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('more-back'), onPressed: () { setState(() => _room = null); _loadAttention(); }, icon: const Icon(Icons.arrow_back), label: const Text('More'))),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('more-back'), onPressed: () { setState(() => _room = null); _loadAttention(); _loadWaiting(); }, icon: const Icon(Icons.arrow_back), label: const Text('More'))),
           Expanded(child: child),
         ]),
       );
@@ -166,7 +182,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         tile('jobs', Icons.event_outlined, 'Jobs'),
         tile('quotes', Icons.description_outlined, 'Quotations'),
         tile('parties', Icons.people_outline, 'Customers and suppliers'),
-        tile('inbox', Icons.inbox_outlined, 'Inbox'),
+        tile('inbox', Icons.inbox_outlined, _waiting > 0 ? 'Inbox ($_waiting waiting)' : 'Inbox'),
         tile('leads', Icons.person_search_outlined, 'Leads'),
         tile('cases', Icons.build_circle_outlined, 'Service cases'),
         tile('assets', Icons.local_shipping_outlined, 'Vehicles and tools'),

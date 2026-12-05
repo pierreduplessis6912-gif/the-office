@@ -15,6 +15,17 @@ class _AttApi extends FixtureEngineApi {
   Future<EngineResponse> attention() async => answer;
 }
 
+class _InboxApi extends FixtureEngineApi {
+  final EngineResponse answer;
+  final List<String> asked = <String>[];
+  _InboxApi(Map<String, EngineResponse> fixtures, this.answer) : super(fixtures);
+  @override
+  Future<EngineResponse> read(String path) async {
+    asked.add(path);
+    return path.startsWith('/engine/inbox') ? answer : super.read(path);
+  }
+}
+
 void main() {
   final fixtures = engineResponsesFrom(engineFixtureJson);
 
@@ -167,6 +178,28 @@ void main() {
     await tester.pumpWidget(withAttention(const EngineResponse(500, null)));
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.widget<Badge>(find.byKey(const Key('more-badge'))).isLabelVisible, isFalse, reason: 'an unreadable answer shows no badge rather than a wrong one');
+  });
+
+  testWidgets('the Inbox tile says how many inbound messages are waiting, and nothing when none or unreadable', (tester) async {
+    Future<void> more(EngineResponse r) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(app(factory: (String b, String t) => _InboxApi(fixtures, r)));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.descendant(of: find.byKey(const Key('live-tabs')), matching: find.text('More')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('more-inbox')));
+    }
+
+    await more(const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'messages': [
+      <String, Object?>{'id': 3, 'channel': 'whatsapp', 'direction': 'in', 'fromName': 'A', 'body': 'x', 'match': null},
+      <String, Object?>{'id': 2, 'channel': 'email', 'direction': 'in', 'fromName': 'B', 'body': 'y', 'match': null},
+      <String, Object?>{'id': 1, 'channel': 'app', 'direction': 'out', 'fromName': 'C', 'body': 'z', 'match': null},
+    ]}}));
+    expect(find.text('Inbox (2 waiting)'), findsOneWidget, reason: 'only inbound, unmatched messages are counted');
+    await more(const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'messages': <Object?>[]}}));
+    expect(find.text('Inbox'), findsOneWidget);
+    await more(const EngineResponse(500, null));
+    expect(find.text('Inbox'), findsOneWidget);
   });
 
   testWidgets('the More list opens what needs attention', (tester) async {
