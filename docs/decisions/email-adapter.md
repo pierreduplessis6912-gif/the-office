@@ -4,6 +4,8 @@
 
 **Status:** BUILT and tested in CI (`tools/engine-email.test.js`). Not connected to a real address: it does nothing until the two settings are set and Cloudflare Email Routing sends an address to the worker.
 
+**Parked 2026-12-06 (Pierre):** with WhatsApp, email waits. The door stays in place and does nothing until it is switched on. A Resend alternative (a free `.resend.app` address calling a signed webhook on the worker, the body fetched with an API key) was considered; it removes the domain and Cloudflare steps but still needs a deployed test worker. Neither route has been tried live.
+
 ## Why
 Email is the one channel that needs no verification by a third party: the owner forwards a customer's email (or a customer writes to the business address) and it lands in the inbox like any other message.
 
