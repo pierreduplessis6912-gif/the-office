@@ -30,9 +30,9 @@ import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
 import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
-import { planAsset, planRetire, planService, type AssetInput } from "./assets";
-import { planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
-import { planAdvance, planLead, planLose, planWin, type LeadInput } from "./leads";
+import { planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
+import { planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
+import { planAdvance, planLead, planLeadEdit, planLose, planWin, type LeadInput } from "./leads";
 import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
@@ -1072,6 +1072,9 @@ export async function advanceLead(env: Env, input: { leadId: number; stage: "new
 export async function winLead(env: Env, input: { leadId: number; partyId: number }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planWin(tx, input); return { eventId: await appendEvent(tx, "lead.won", ctx, { leadId: p.leadId, partyId: p.partyId }) }; });
 }
+export async function editLead(env: Env, input: Record<string, unknown>, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planLeadEdit(tx, input as { leadId: number }); return { eventId: await appendEvent(tx, "lead.edited", ctx, { leadId: p.leadId, changes: p.changes }) }; });
+}
 export async function loseLead(env: Env, input: { leadId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planLose(tx, input); return { eventId: await appendEvent(tx, "lead.lost", ctx, { leadId: p.leadId }, p.reason) }; });
 }
@@ -1088,6 +1091,9 @@ export async function openCase(env: Env, input: CaseInput, ctx: Ctx): Promise<{ 
 export async function assignCase(env: Env, input: { caseId: number; assigneeId: number | null }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planCaseAssign(tx, input); return { eventId: await appendEvent(tx, "case.assigned", ctx, { caseId: p.caseId, assigneeId: p.assigneeId, previousId: p.previousId }) }; });
 }
+export async function editCase(env: Env, input: Record<string, unknown>, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planCaseEdit(tx, input); return { eventId: await appendEvent(tx, "case.edited", ctx, { caseId: p.caseId, changes: p.changes }) }; });
+}
 export async function resolveCase(env: Env, input: { caseId: number; resolution: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planResolve(tx, input); return { eventId: await appendEvent(tx, "case.resolved", ctx, { caseId: p.caseId }, p.resolution) }; });
 }
@@ -1103,6 +1109,9 @@ export async function registerAsset(env: Env, input: AssetInput, ctx: Ctx): Prom
 }
 export async function serviceAsset(env: Env, input: { assetId: number; on: string; note?: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planService(tx, input); return { eventId: await appendEvent(tx, "asset.serviced", ctx, { ...p }) }; });
+}
+export async function editAsset(env: Env, input: Record<string, unknown>, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planAssetEdit(tx, input); return { eventId: await appendEvent(tx, "asset.edited", ctx, { assetId: p.assetId, changes: p.changes }) }; });
 }
 export async function retireAsset(env: Env, input: { assetId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planRetire(tx, input); return { eventId: await appendEvent(tx, "asset.retired", ctx, { assetId: p.assetId }, p.reason) }; });

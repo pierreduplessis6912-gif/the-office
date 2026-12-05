@@ -40,10 +40,10 @@ import { creditAvailable, debitsOf, planCreditApplication, planDebitNote, planRe
 import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } from "./credits";
 import { attentionItems, recordedDueOn } from "./attention";
 import { capacityFor, checkTimeOffCancelInput, checkTimeOffInput, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS, planTimeOff, planTimeOffCancel, addDays as addDaysIso, type TimeOffInput } from "./capacity";
-import { allAssets, checkAssetInput, checkRetireInput, checkServiceInput, planAsset, planRetire, planService, type AssetInput } from "./assets";
+import { allAssets, checkAssetEditInput, checkAssetInput, checkRetireInput, checkServiceInput, planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { partyOverview } from "./overview";
-import { allCases, checkCaseAssignInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planResolve, type CaseInput } from "./cases";
-import { allLeads, checkAdvanceInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLose, planWin, STAGES, type LeadInput } from "./leads";
+import { allCases, checkCaseAssignInput, checkCaseEditInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
+import { allLeads, checkAdvanceInput, checkLeadEditInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLeadEdit, planLose, planWin, STAGES, type LeadInput } from "./leads";
 import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
 
@@ -1827,6 +1827,24 @@ export const leadLose: CapabilityContract<{ leadId: number; reason: string }> = 
   async check(env, value) { await planLose(env, value); },
   async execute(env, v, c) { const r = await facts.loseLead(env, v, ctxOf(c, "lead.lose")); return { eventId: r.eventId }; },
 };
+export const leadEdit: CapabilityContract<Record<string, unknown>> = {
+  id: "lead.edit", heldType: "engine.lead.edit", label: "Correcting a lead's details", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { const c = checkLeadEditInput(payload); return c.ok ? { ok: true, value: payload as Record<string, unknown> } : c; },
+  async check(env, value) { await planLeadEdit(env, value as { leadId: number }); },
+  async execute(env, v, c) { const r = await facts.editLead(env, v, ctxOf(c, "lead.edit")); return { eventId: r.eventId }; },
+};
+export const caseEdit: CapabilityContract<Record<string, unknown>> = {
+  id: "case.edit", heldType: "engine.case.edit", label: "Correcting a service case", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { const c = checkCaseEditInput(payload); return c.ok ? { ok: true, value: payload as Record<string, unknown> } : c; },
+  async check(env, value) { await planCaseEdit(env, value); },
+  async execute(env, v, c) { const r = await facts.editCase(env, v, ctxOf(c, "case.edit")); return { eventId: r.eventId }; },
+};
+export const assetEdit: CapabilityContract<Record<string, unknown>> = {
+  id: "asset.edit", heldType: "engine.asset.edit", label: "Correcting a vehicle or tool", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { const c = checkAssetEditInput(payload); return c.ok ? { ok: true, value: payload as Record<string, unknown> } : c; },
+  async check(env, value) { await planAssetEdit(env, value); },
+  async execute(env, v, c) { const r = await facts.editAsset(env, v, ctxOf(c, "asset.edit")); return { eventId: r.eventId }; },
+};
 export const caseOpen: CapabilityContract<CaseInput> = {
   id: "case.open", heldType: "engine.case.open", label: "Opening a service case", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkCaseInput(payload); },
@@ -1875,5 +1893,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

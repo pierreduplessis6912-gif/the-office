@@ -11,11 +11,24 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export const LEAD_EVENTS = ["lead.created", "lead.advanced", "lead.won", "lead.lost"] as const;
+export const LEAD_EVENTS = ["lead.created", "lead.edited", "lead.advanced", "lead.won", "lead.lost"] as const;
 export const STAGES = ["new", "contacted", "quoted"] as const;
 export type Stage = typeof STAGES[number];
 export interface LeadInput { name: string; phone?: string; email?: string; source?: string; description?: string; estimateMinor?: number }
 export const MAX_LEADS = 100;
+const LEAD_FIELDS = ["name", "phone", "email", "source", "description", "estimateMinor"] as const;
+/** A correction to an open lead: its number and ONLY the fields that change, each checked exactly as when the lead is made. Nothing is cleared: a field is replaced, never emptied. */
+export function checkLeadEditInput(v: unknown): Checked<{ leadId: number; changes: Partial<LeadInput> }> {
+  if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
+  const { leadId, ...rest } = v;
+  if (!whole(leadId)) return { ok: false, reason: "leadId must be a record number" };
+  const keys = Object.keys(rest);
+  if (keys.length === 0) return { ok: false, reason: "say what is to change" };
+  const c = checkLeadInput({ name: "Placeholder Name", ...rest }); if (!c.ok) return c;
+  const changes: Record<string, unknown> = {};
+  for (const k of keys) if ((LEAD_FIELDS as readonly string[]).includes(k)) changes[k] = (c.value as unknown as Record<string, unknown>)[k];
+  return { ok: true, value: { leadId, changes: changes as Partial<LeadInput> } };
+}
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
   if (typeof v !== "string" || !v.trim()) return { ok: false, reason: `${label} must be text` };
@@ -87,7 +100,12 @@ async function foldAll(env: Env): Promise<Folded[]> {
     }
     const f = typeof p.leadId === "number" ? byId.get(p.leadId) : undefined;
     if (!f) continue;
-    if (e.type === "lead.advanced" && typeof p.stage === "string" && (STAGES as readonly string[]).includes(p.stage)) f.stage = p.stage as Stage;
+    if (e.type === "lead.edited" && isObj(p.changes)) {
+      const c = p.changes;
+      if (typeof c.name === "string") f.name = c.name;
+      for (const k of ["phone", "email", "source", "description"] as const) if (typeof c[k] === "string") f[k] = c[k] as string;
+      if (typeof c.estimateMinor === "number") f.estimateMinor = c.estimateMinor;
+    } else if (e.type === "lead.advanced" && typeof p.stage === "string" && (STAGES as readonly string[]).includes(p.stage)) f.stage = p.stage as Stage;
     else if (e.type === "lead.won" && typeof p.partyId === "number") f.won = p.partyId;
     else if (e.type === "lead.lost") f.lost = e.reason ?? "";
   }
@@ -147,6 +165,14 @@ export async function planWin(env: Env, input: { leadId: number; partyId: number
   if (!p.roles.includes("customer")) throw new EngineError("invalid_state", `${p.name} is not a customer yet. Make them a customer first, then say ${f.name} became them.`);
   return { leadId: f.id, partyId: p.id };
 }
+export async function planLeadEdit(env: Env, input: { leadId: number; changes?: unknown } & Record<string, unknown>): Promise<{ leadId: number; changes: Partial<LeadInput> }> {
+  const c = checkLeadEditInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  const f = await openLead(env, c.value.leadId);
+  const nm = c.value.changes.name;
+  const same = nm === undefined ? undefined : (await foldAll(env)).find((x) => x.id !== f.id && x.won === null && x.lost === null && x.name.toLowerCase() === nm.toLowerCase());
+  if (same) throw new EngineError("duplicate", `There is already an open lead for ${same.name} (lead ${same.id}). Nothing was changed.`);
+  return { leadId: f.id, changes: c.value.changes };
+}
 export async function planLose(env: Env, input: { leadId: number; reason: string }): Promise<{ leadId: number; reason: string }> {
   const c = checkLoseInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await openLead(env, c.value.leadId);
@@ -156,7 +182,7 @@ export async function planLose(env: Env, input: { leadId: number; reason: string
 export async function verifyLeads(env: Env, report: (code: string, detail: string) => void): Promise<void> {
   const ids = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_lead")).map((r) => Number(r.id)));
   const parties = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_party")).map((r) => Number(r.id)));
-  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('lead.advanced', 'lead.won', 'lead.lost')")) {
+  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('lead.edited', 'lead.advanced', 'lead.won', 'lead.lost')")) {
     let p: Record<string, unknown> = {}; try { const x = JSON.parse(e.payload_json); if (isObj(x)) p = x; } catch { /* reported as a malformed payload elsewhere */ }
     if (typeof p.leadId !== "number" || !ids.has(p.leadId)) report("lead_inconsistent", `event ${e.id} (${e.type}) names a lead that does not exist`);
     if (e.type === "lead.won" && (typeof p.partyId !== "number" || !parties.has(p.partyId))) report("lead_inconsistent", `event ${e.id} (lead.won) names a customer that does not exist`);

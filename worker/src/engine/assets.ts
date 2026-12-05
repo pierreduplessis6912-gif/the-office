@@ -10,11 +10,24 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export const ASSET_EVENTS = ["asset.registered", "asset.serviced", "asset.retired"] as const;
+export const ASSET_EVENTS = ["asset.registered", "asset.edited", "asset.serviced", "asset.retired"] as const;
 export const KINDS = ["vehicle", "machine", "tool", "other"] as const;
 export type Kind = typeof KINDS[number];
 export interface AssetInput { name: string; kind: Kind; identifier?: string; serviceEveryDays?: number; since?: string }
 export const MAX_ASSETS = 100;
+/** A correction to a vehicle or tool in use: its name, kind, number or how often it is serviced. The date it was first on the books is not changed. Nothing is cleared. */
+export function checkAssetEditInput(v: unknown): Checked<{ assetId: number; changes: Partial<AssetInput> }> {
+  if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
+  const { assetId, ...rest } = v;
+  if (!whole(assetId)) return { ok: false, reason: "assetId must be a record number" };
+  const keys = Object.keys(rest);
+  if (keys.length === 0) return { ok: false, reason: "say what is to change" };
+  const stray = keys.find((k) => !["name", "kind", "identifier", "serviceEveryDays"].includes(k)); if (stray) return { ok: false, reason: `${stray} cannot be changed on an asset` };
+  const c = checkAssetInput({ name: "Placeholder", kind: "other", ...rest }); if (!c.ok) return c;
+  const changes: Record<string, unknown> = {};
+  for (const k of keys) changes[k] = (c.value as unknown as Record<string, unknown>)[k];
+  return { ok: true, value: { assetId, changes: changes as Partial<AssetInput> } };
+}
 export const DUE_SOON_DAYS = 7;
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
@@ -78,7 +91,13 @@ async function foldAll(env: Env): Promise<Folded[]> {
     }
     const f = typeof p.assetId === "number" ? byId.get(p.assetId) : undefined;
     if (!f) continue;
-    if (e.type === "asset.serviced" && typeof p.on === "string") f.last = f.last === null || p.on > f.last ? p.on : f.last;
+    if (e.type === "asset.edited" && isObj(p.changes)) {
+      const c = p.changes;
+      if (typeof c.name === "string") f.name = c.name;
+      if (typeof c.kind === "string" && (KINDS as readonly string[]).includes(c.kind)) f.kind = c.kind as Kind;
+      if (typeof c.identifier === "string") f.identifier = c.identifier;
+      if (typeof c.serviceEveryDays === "number") f.every = c.serviceEveryDays;
+    } else if (e.type === "asset.serviced" && typeof p.on === "string") f.last = f.last === null || p.on > f.last ? p.on : f.last;
     else if (e.type === "asset.retired") f.retired = e.reason ?? "";
   }
   return [...byId.values()].sort((a, b) => a.id - b.id);
@@ -108,6 +127,14 @@ export async function allAssets(env: Env, filter: AssetFilter, today: string): P
   return { assets: out.slice(0, limit), truncated: out.length > limit, dueCount };
 }
 
+export async function planAssetEdit(env: Env, input: Record<string, unknown>): Promise<{ assetId: number; changes: Partial<AssetInput> }> {
+  const c = checkAssetEditInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  const f = await activeAsset(env, c.value.assetId);
+  const nm = c.value.changes.name;
+  const same = nm === undefined ? undefined : (await foldAll(env)).find((x) => x.id !== f.id && x.retired === null && x.name.toLowerCase() === nm.toLowerCase());
+  if (same) throw new EngineError("duplicate", `There is already an asset called ${same.name} (asset ${same.id}). Nothing was changed.`);
+  return { assetId: f.id, changes: c.value.changes };
+}
 async function activeAsset(env: Env, assetId: number): Promise<Folded> {
   const f = (await foldAll(env)).find((x) => x.id === assetId);
   if (!f) throw new EngineError("not_found", "There is no such asset.");
@@ -137,7 +164,7 @@ export async function planRetire(env: Env, input: { assetId: number; reason: str
 
 export async function verifyAssets(env: Env, report: (code: string, detail: string) => void): Promise<void> {
   const ids = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_asset")).map((r) => Number(r.id)));
-  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('asset.serviced', 'asset.retired')")) {
+  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('asset.edited', 'asset.serviced', 'asset.retired')")) {
     let p: Record<string, unknown> = {}; try { const x = JSON.parse(e.payload_json); if (isObj(x)) p = x; } catch { /* reported as a malformed payload elsewhere */ }
     if (typeof p.assetId !== "number" || !ids.has(p.assetId)) report("asset_inconsistent", `event ${e.id} (${e.type}) names an asset that does not exist`);
   }

@@ -11,9 +11,23 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export const CASE_EVENTS = ["case.opened", "case.assigned", "case.resolved"] as const;
+export const CASE_EVENTS = ["case.opened", "case.edited", "case.assigned", "case.resolved"] as const;
 export interface CaseInput { partyId: number; description: string; siteAddress?: string; jobId?: number }
 export const MAX_CASES = 100;
+/** A correction to an open case: what is wrong, or where. Each is checked as when the case is opened; nothing is cleared. */
+export function checkCaseEditInput(v: unknown): Checked<{ caseId: number; changes: { description?: string; siteAddress?: string } }> {
+  if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
+  const { caseId, ...rest } = v;
+  if (!whole(caseId)) return { ok: false, reason: "caseId must be a record number" };
+  const keys = Object.keys(rest);
+  if (keys.length === 0) return { ok: false, reason: "say what is to change" };
+  const stray = keys.find((k) => k !== "description" && k !== "siteAddress"); if (stray) return { ok: false, reason: `${stray} cannot be changed on a case` };
+  const c = checkCaseInput({ partyId: 1, description: "Placeholder", ...rest }); if (!c.ok) return c;
+  const changes: { description?: string; siteAddress?: string } = {};
+  if (keys.includes("description")) changes.description = c.value.description;
+  if (keys.includes("siteAddress")) changes.siteAddress = c.value.siteAddress;
+  return { ok: true, value: { caseId, changes } };
+}
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
   if (typeof v !== "string" || !v.trim()) return { ok: false, reason: `${label} must be text` };
@@ -70,7 +84,10 @@ async function foldAll(env: Env): Promise<Folded[]> {
     }
     const f = typeof p.caseId === "number" ? byId.get(p.caseId) : undefined;
     if (!f) continue;
-    if (e.type === "case.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
+    if (e.type === "case.edited" && isObj(p.changes)) {
+      if (typeof p.changes.description === "string") f.description = p.changes.description;
+      if (typeof p.changes.siteAddress === "string") f.siteAddress = p.changes.siteAddress;
+    } else if (e.type === "case.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
     else if (e.type === "case.resolved") f.resolution = e.reason ?? "";
   }
   return [...byId.values()].sort((a, b) => a.id - b.id);
@@ -134,6 +151,11 @@ export async function planCaseAssign(env: Env, input: { caseId: number; assignee
   if (f.assigneeId === c.value.assigneeId) throw new EngineError("invalid_state", c.value.assigneeId === null ? "Nobody is on that case already." : "That person is already on that case. Nothing was changed.");
   return { caseId: f.id, assigneeId: c.value.assigneeId, previousId: f.assigneeId };
 }
+export async function planCaseEdit(env: Env, input: Record<string, unknown>): Promise<{ caseId: number; changes: { description?: string; siteAddress?: string } }> {
+  const c = checkCaseEditInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  const f = await openCase(env, c.value.caseId);
+  return { caseId: f.id, changes: c.value.changes };
+}
 export async function planResolve(env: Env, input: { caseId: number; resolution: string }): Promise<{ caseId: number; resolution: string }> {
   const c = checkResolveInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await openCase(env, c.value.caseId);
@@ -142,7 +164,7 @@ export async function planResolve(env: Env, input: { caseId: number; resolution:
 
 export async function verifyCases(env: Env, report: (code: string, detail: string) => void): Promise<void> {
   const ids = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_case")).map((r) => Number(r.id)));
-  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('case.assigned', 'case.resolved')")) {
+  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('case.edited', 'case.assigned', 'case.resolved')")) {
     let p: Record<string, unknown> = {}; try { const x = JSON.parse(e.payload_json); if (isObj(x)) p = x; } catch { /* reported as a malformed payload elsewhere */ }
     if (typeof p.caseId !== "number" || !ids.has(p.caseId)) report("case_inconsistent", `event ${e.id} (${e.type}) names a case that does not exist`);
   }
