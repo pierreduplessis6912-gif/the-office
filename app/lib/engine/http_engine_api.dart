@@ -176,6 +176,9 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId}) => _post('/engine/memory', <String, Object?>{'text': text, 'kind': kind, 'channel': 'app', if (aboutKind != null && aboutId != null) ...<String, Object?>{'aboutKind': aboutKind, 'aboutId': aboutId}});
 
   @override
+  Future<EngineResponse> matchMessage({required int messageId, required int partyId}) => _post('/engine/inbox/match', <String, Object?>{'messageId': messageId, 'partyId': partyId});
+
+  @override
   Future<EngineResponse> withdrawMemory({required int memoryId, String? reason}) => _post('/engine/memory/void', <String, Object?>{'memoryId': memoryId, if (reason != null) 'reason': reason});
 
   @override

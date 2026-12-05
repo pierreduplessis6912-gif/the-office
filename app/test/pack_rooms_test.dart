@@ -11,6 +11,19 @@ class _PApi extends FixtureEngineApi {
   _PApi(this.answer) : super(<String, EngineResponse>{});
 
   EngineResponse? overview;
+  final List<List<int>> matched = <List<int>>[];
+  EngineResponse matchAnswer = const EngineResponse(200, <String, Object?>{'status': 'ok'});
+
+  List<Map<String, Object?>> customers = <Map<String, Object?>>[];
+
+  @override
+  Future<EngineResponse> parties({String? role}) async => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'parties': customers}});
+
+  @override
+  Future<EngineResponse> matchMessage({required int messageId, required int partyId}) async {
+    matched.add(<int>[messageId, partyId]);
+    return matchAnswer;
+  }
 
   @override
   Future<EngineResponse> read(String path) async {
@@ -141,7 +154,7 @@ void main() {
     expect(find.text('2 clashes · 1 dated job with nobody on them'), findsOneWidget);
   });
 
-  testWidgets('tapping a matched message opens how that customer is doing; an unmatched one is not tappable', (tester) async {
+  testWidgets('tapping a matched message opens how that customer is doing', (tester) async {
     final api = _PApi(_ok(<String, Object?>{
       'messages': [
         <String, Object?>{'id': 2, 'channel': 'whatsapp', 'direction': 'in', 'fromName': 'Zandile', 'body': 'Quote please', 'match': null},
@@ -159,12 +172,52 @@ void main() {
     await tester.tap(find.byKey(const Key('inbox-row-0')));
     await tester.pumpAndSettle();
     expect(api.asked.where((p) => p.startsWith('/engine/overview')), isEmpty);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('inbox-row-1')));
     await tester.pumpAndSettle();
     expect(api.asked, contains('/engine/overview?party=1'));
     expect(find.text('Owes R1,500.00'), findsOneWidget);
     expect(find.text('1 open quotation'), findsOneWidget);
     expect(find.textContaining('Lay vinyl in the lounge'), findsOneWidget);
+  });
+
+  testWidgets('a waiting message: the person picks the customer, the choice is sent, and the room reloads; backing out sends nothing', (tester) async {
+    final api = _PApi(_ok(<String, Object?>{
+      'messages': [<String, Object?>{'id': 7, 'channel': 'whatsapp', 'direction': 'in', 'fromName': 'Zandile', 'body': 'Quote please', 'match': null}],
+    }));
+    api.customers = <Map<String, Object?>>[<String, Object?>{'id': 4, 'name': 'Zandile Ngcobo', 'roles': ['customer']}, <String, Object?>{'id': 5, 'name': 'A Supplier', 'roles': ['supplier']}];
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InboxRoom(api: api))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-row-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('match-customer-4')), findsOneWidget);
+    expect(find.byKey(const Key('match-customer-5')), findsNothing);
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(api.matched, isEmpty);
+    final before = api.asked.length;
+    await tester.tap(find.byKey(const Key('inbox-row-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('match-customer-4')));
+    await tester.pumpAndSettle();
+    expect(api.matched, <List<int>>[<int>[7, 4]]);
+    expect(api.asked.length, greaterThan(before));
+  });
+
+  testWidgets('a refused match is said plainly', (tester) async {
+    final api = _PApi(_ok(<String, Object?>{
+      'messages': [<String, Object?>{'id': 7, 'channel': 'sms', 'direction': 'in', 'fromName': 'Z', 'body': 'Hi', 'match': null}],
+    }));
+    api.customers = <Map<String, Object?>>[<String, Object?>{'id': 4, 'name': 'Zandile', 'roles': ['customer']}];
+    api.matchAnswer = const EngineResponse(403, <String, Object?>{'error': 'forbidden', 'message': 'You may not do that.'});
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InboxRoom(api: api))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-row-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('match-customer-4')));
+    await tester.pumpAndSettle();
+    expect(find.text('You may not do that.'), findsOneWidget);
   });
 
   test('overview: a section the person may not read is simply absent; no name means not read', () {

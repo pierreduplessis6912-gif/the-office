@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../slice_model.dart' show randFromMinor;
+import 'assistant_model.dart' show PartyEntry, parsePartyList;
 import 'engine_api.dart';
 
 class PackRow {
@@ -12,7 +13,9 @@ class PackRow {
   final bool warn;
   /// The customer this row belongs to, when the engine says so: tapping the row opens how that customer is doing.
   final int? partyId;
-  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId});
+  /// An inbound message nobody has matched: tapping it asks which customer it belongs to.
+  final int? matchMessageId;
+  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId});
 }
 
 class PackView {
@@ -54,7 +57,7 @@ PackView? parseInbox(int status, Object? body) {
     final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
     final matched = m['match'] is Map;
     final incoming = _s(m['direction']) != 'out';
-    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null));
+    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, matchMessageId: !matched && incoming ? _i(m['id']) : null));
   }
   final waiting = _i(r['unmatchedCount']) ?? 0;
   return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
@@ -186,6 +189,33 @@ class _PackRoomState extends State<PackRoom> {
     });
   }
 
+  /// The person says whose message this is. Nothing is guessed: the choice is theirs, and the engine records it as made by a person.
+  Future<void> _match(int messageId) async {
+    var customers = <PartyEntry>[];
+    try {
+      final r = await widget.api.parties(role: 'customer');
+      customers = (parsePartyList(r.status, r.body) ?? <PartyEntry>[]).where((x) => x.isCustomer).toList();
+    } catch (_) {
+      customers = <PartyEntry>[];
+    }
+    if (!mounted) return;
+    final chosen = await showDialog<int>(context: context, builder: (c) => SimpleDialog(title: const Text('Whose message is this?'), children: [
+      if (customers.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Text('There are no customers to choose from yet.', key: Key('match-none'))),
+      for (final x in customers) SimpleDialogOption(key: Key('match-customer-${x.id}'), onPressed: () => Navigator.pop(c, x.id), child: Text(x.name)),
+    ]));
+    if (chosen == null || !mounted) return;
+    String? problem;
+    try {
+      final r = await widget.api.matchMessage(messageId: messageId, partyId: chosen);
+      if (r.status != 200) problem = (r.body is Map && (r.body as Map)['message'] is String) ? (r.body as Map)['message'] as String : 'That could not be matched.';
+    } catch (_) {
+      problem = 'That could not be matched.';
+    }
+    if (!mounted) return;
+    if (problem != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(key: const Key('match-problem'), content: Text(problem)));
+    await _load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.keyPrefix;
@@ -212,7 +242,7 @@ class _PackRoomState extends State<PackRoom> {
               title: Text(view.rows[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: view.rows[i].detail.isEmpty ? null : Text(view.rows[i].detail),
               trailing: view.rows[i].tag.isEmpty ? null : Text(view.rows[i].tag, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
-              onTap: view.rows[i].partyId == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartyOverviewPage(api: widget.api, partyId: view.rows[i].partyId!, name: view.rows[i].title))),
+              onTap: view.rows[i].matchMessageId != null ? () => _match(view.rows[i].matchMessageId!) : view.rows[i].partyId == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartyOverviewPage(api: widget.api, partyId: view.rows[i].partyId!, name: view.rows[i].title))),
             ),
           ),
         if (view.truncated) Padding(padding: const EdgeInsets.all(8), child: Text('Showing the first part of the list.', key: Key('$p-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),

@@ -129,6 +129,8 @@ abstract class EngineApi {
   Future<EngineResponse> revokeShares({required int documentId, String? shareId});
   /// Remember something (POST /engine/memory): direct and attributed, never held. About a customer, supplier or document when [aboutKind] ('party' or 'document') and [aboutId] are given.
   Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId});
+  /// A person says which customer an inbox message belongs to (POST /engine/inbox/match): direct and attributed, never held. The earlier decision is kept in the history, not edited.
+  Future<EngineResponse> matchMessage({required int messageId, required int partyId});
   /// Withdraw a memory (POST /engine/memory/void): it stops being found; the history keeps it.
   Future<EngineResponse> withdrawMemory({required int memoryId, String? reason});
 
@@ -342,6 +344,10 @@ class FixtureEngineApi implements EngineApi {
 
   @override
   Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId}) async => _missing;
+
+  @override
+  Future<EngineResponse> matchMessage({required int messageId, required int partyId}) async =>
+      const EngineResponse(501, <String, Object?>{'error': 'not_available', 'message': 'Matching is not part of the recorded demo.'});
 
   @override
   Future<EngineResponse> withdrawMemory({required int memoryId, String? reason}) async => _missing;
