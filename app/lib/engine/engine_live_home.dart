@@ -19,6 +19,7 @@ import 'orders_room.dart';
 import 'invoices_room.dart';
 import 'assistant_model.dart' show parseAttention;
 import 'attention_room.dart';
+import 'pack_rooms.dart';
 import 'daily_summary.dart';
 import 'daily_summary_platform.dart';
 import 'jobs_room.dart';
@@ -135,6 +136,11 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'memory' => MemoryRoom(key: const ValueKey<String>('memory-live'), api: _api),
         'stationery' => StationeryRoom(key: const ValueKey<String>('stationery-live'), api: _api),
         'parties' => PartiesRoom(key: const ValueKey<String>('parties-live'), api: _api),
+        'inbox' => InboxRoom(key: const ValueKey<String>('inbox-live'), api: _api),
+        'leads' => LeadsRoom(key: const ValueKey<String>('leads-live'), api: _api),
+        'cases' => CasesRoom(key: const ValueKey<String>('cases-live'), api: _api),
+        'assets' => AssetsRoom(key: const ValueKey<String>('assets-live'), api: _api),
+        'capacity' => CapacityRoom(key: const ValueKey<String>('capacity-live'), api: _api),
         _ => BillsRoom(key: const ValueKey<String>('bills-live'), api: _api),
       };
       return SafeArea(
@@ -160,6 +166,11 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         tile('jobs', Icons.event_outlined, 'Jobs'),
         tile('quotes', Icons.description_outlined, 'Quotations'),
         tile('parties', Icons.people_outline, 'Customers and suppliers'),
+        tile('inbox', Icons.inbox_outlined, 'Inbox'),
+        tile('leads', Icons.person_search_outlined, 'Leads'),
+        tile('cases', Icons.build_circle_outlined, 'Service cases'),
+        tile('assets', Icons.local_shipping_outlined, 'Vehicles and tools'),
+        tile('capacity', Icons.event_busy_outlined, 'Who is off'),
         tile('stationery', Icons.palette_outlined, 'Stationery and logo'),
         if (_summary.supported) SwitchListTile(key: const Key('more-daily-summary'), secondary: const Icon(Icons.notifications_active_outlined), title: const Text('Daily summary at 06:00'), subtitle: const Text('A notification saying what needs your attention.'), value: _summaryOn, onChanged: _toggleSummary),
         if (_summary.supported) ListTile(key: const Key('more-daily-summary-test'), leading: const Icon(Icons.send_outlined), title: const Text('Send a test notification now'), subtitle: const Text('Shows what the 06:00 summary would say, so you can check it works.'), onTap: _testSummary),

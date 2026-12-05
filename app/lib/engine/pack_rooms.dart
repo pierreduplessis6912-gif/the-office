@@ -1,0 +1,254 @@
+// THE PACK ROOMS: the inbox, leads, service cases, vehicles and tools, and who is off. Each only READS what the engine works out (GET /engine/inbox, /leads, /cases, /assets, /capacity) and shows it in the engine's own order with the engine's own words;
+// nothing here computes a stage, a due date or a clash, and nothing here changes anything (every change is a held action, made by voice or from a form and approved in Pending). A room says plainly when it is empty and when it could not be read.
+import 'package:flutter/material.dart';
+
+import '../slice_model.dart' show randFromMinor;
+import 'engine_api.dart';
+
+class PackRow {
+  final String title;
+  final String detail;
+  final String tag;
+  final bool warn;
+  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false});
+}
+
+class PackView {
+  final List<PackRow> rows;
+  final String summary;
+  final bool truncated;
+  const PackView(this.rows, {this.summary = '', this.truncated = false});
+}
+
+Map<String, Object?>? _result(int status, Object? body) {
+  if (status != 200 || body is! Map || body['status'] != 'ok') return null;
+  final result = body['result'];
+  if (result is! Map) return null;
+  return Map<String, Object?>.from(result);
+}
+
+List<Map<String, Object?>> _maps(Object? v) {
+  if (v is! List) return <Map<String, Object?>>[];
+  final out = <Map<String, Object?>>[];
+  for (final item in v) {
+    if (item is Map) out.add(Map<String, Object?>.from(item));
+  }
+  return out;
+}
+
+String _s(Object? v) => v is String ? v.trim() : '';
+int? _i(Object? v) => v is int ? v : (v is num && v == v.roundToDouble() ? v.toInt() : null);
+String _cut(String text, int max) => text.length <= max ? text : '${text.substring(0, max - 1)}…';
+String _join(List<String> parts) => parts.where((p) => p.isNotEmpty).join(' · ');
+
+/// The inbox: what came in, newest first as the engine sends it; a message nobody has matched says so.
+PackView? parseInbox(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final rows = <PackRow>[];
+  for (final m in _maps(r['messages'])) {
+    final text = _s(m['body']);
+    if (text.isEmpty) continue;
+    final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
+    final matched = m['match'] is Map;
+    final incoming = _s(m['direction']) != 'out';
+    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming));
+  }
+  final waiting = _i(r['unmatchedCount']) ?? 0;
+  return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
+}
+
+/// Open leads and where the pipeline stands.
+PackView? parseLeads(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final rows = <PackRow>[];
+  for (final l in _maps(r['leads'])) {
+    final name = _s(l['name']);
+    if (name.isEmpty) continue;
+    final estimate = _i(l['estimateMinor']);
+    rows.add(PackRow(name, _join([_s(l['description']), _s(l['source']), estimate == null ? '' : randFromMinor(estimate)]), tag: _s(l['stage'])));
+  }
+  final pipeline = r['pipeline'];
+  var summary = '';
+  if (pipeline is Map) {
+    final parts = <String>[];
+    for (final stage in const ['new', 'contacted', 'quoted']) {
+      final p = pipeline[stage];
+      if (p is Map) parts.add('$stage ${_i(p['count']) ?? 0}');
+    }
+    summary = parts.join(' · ');
+  }
+  return PackView(rows, summary: summary, truncated: r['truncated'] == true);
+}
+
+/// Open service cases, the oldest first as the engine sends them; one with nobody on it is marked.
+PackView? parseCases(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final rows = <PackRow>[];
+  for (final c in _maps(r['cases'])) {
+    final description = _s(c['description']);
+    if (description.isEmpty) continue;
+    final assignee = _s(c['assigneeName']);
+    final days = _i(c['daysOpen']);
+    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : '$days days open']), tag: 'open', warn: assignee.isEmpty));
+  }
+  return PackView(rows, truncated: r['truncated'] == true);
+}
+
+/// Vehicles, machines and tools with their next service as the engine worked it out.
+PackView? parseAssets(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final rows = <PackRow>[];
+  for (final a in _maps(r['assets'])) {
+    final name = _s(a['name']);
+    if (name.isEmpty) continue;
+    final state = _s(a['serviceState']);
+    final due = _s(a['nextServiceDue']);
+    final days = _i(a['daysToService']);
+    final String when = switch (state) {
+      'overdue' => due.isEmpty ? 'Service overdue' : 'Service was due $due',
+      'due_soon' => due.isEmpty ? 'Service due soon' : 'Service due $due${days == null ? '' : ' (in $days days)'}',
+      'ok' => due.isEmpty ? '' : 'Next service $due',
+      _ => 'No service schedule',
+    };
+    rows.add(PackRow(name, _join([_s(a['identifier']), when]), tag: _s(a['kind']), warn: state == 'overdue' || state == 'due_soon'));
+  }
+  return PackView(rows, truncated: r['truncated'] == true);
+}
+
+/// Who is off and what clashes in the days ahead: a clash is shown, never fixed.
+PackView? parseCapacity(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final rows = <PackRow>[];
+  final conflicts = _maps(r['conflicts']);
+  for (final c in conflicts) {
+    final kind = _s(c['kind']);
+    rows.add(PackRow('${_s(c['installer'])} on ${_s(c['date'])}', kind == 'off_but_booked' ? 'Booked on a day off' : 'Two jobs on one day', tag: 'clash', warn: true));
+  }
+  for (final p in _maps(r['installers'])) {
+    for (final t in _maps(p['timeOff'])) {
+      final from = _s(t['from']);
+      final to = _s(t['to']);
+      rows.add(PackRow(_s(p['name']), _join([from == to ? 'Off on $from' : 'Off $from to $to', _s(t['note'])]), tag: 'off'));
+    }
+  }
+  final unassigned = _maps(r['unassigned']).length;
+  return PackView(rows, summary: _join([conflicts.isEmpty ? '' : '${conflicts.length} clash${conflicts.length == 1 ? '' : 'es'}', unassigned == 0 ? '' : '$unassigned dated job${unassigned == 1 ? '' : 's'} with nobody on them']));
+}
+
+class PackRoom extends StatefulWidget {
+  final EngineApi api;
+  final String keyPrefix;
+  final String path;
+  final PackView? Function(int status, Object? body) parse;
+  final String emptyText;
+  final String failedText;
+  const PackRoom({super.key, required this.api, required this.keyPrefix, required this.path, required this.parse, required this.emptyText, required this.failedText});
+
+  @override
+  State<PackRoom> createState() => _PackRoomState();
+}
+
+class _PackRoomState extends State<PackRoom> {
+  PackView? _view;
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    PackView? parsed;
+    try {
+      final response = await widget.api.read(widget.path);
+      parsed = widget.parse(response.status, response.body);
+    } catch (_) {
+      parsed = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _view = parsed;
+      _failed = parsed == null;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.keyPrefix;
+    if (_loading) return Center(child: CircularProgressIndicator(key: Key('$p-loading')));
+    final view = _view;
+    if (_failed || view == null) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(widget.failedText, key: Key('$p-failed')),
+          TextButton(key: Key('$p-retry'), onPressed: _load, child: const Text('Try again')),
+        ]),
+      );
+    }
+    if (view.rows.isEmpty) return Center(child: Text(widget.emptyText, key: Key('$p-empty')));
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(padding: const EdgeInsets.all(12), children: [
+        if (view.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(view.summary, key: Key('$p-summary'), style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A90)))),
+        for (var i = 0; i < view.rows.length; i++)
+          Card(
+            key: Key('$p-row-$i'),
+            child: ListTile(
+              leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFFB3261E) : const Color(0xFF8A8A90)),
+              title: Text(view.rows[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: view.rows[i].detail.isEmpty ? null : Text(view.rows[i].detail),
+              trailing: view.rows[i].tag.isEmpty ? null : Text(view.rows[i].tag, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+            ),
+          ),
+        if (view.truncated) Padding(padding: const EdgeInsets.all(8), child: Text('Showing the first part of the list.', key: Key('$p-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+      ]),
+    );
+  }
+}
+
+class InboxRoom extends StatelessWidget {
+  final EngineApi api;
+  const InboxRoom({super.key, required this.api});
+  @override
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.');
+}
+
+class LeadsRoom extends StatelessWidget {
+  final EngineApi api;
+  const LeadsRoom({super.key, required this.api});
+  @override
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.');
+}
+
+class CasesRoom extends StatelessWidget {
+  final EngineApi api;
+  const CasesRoom({super.key, required this.api});
+  @override
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.');
+}
+
+class AssetsRoom extends StatelessWidget {
+  final EngineApi api;
+  const AssetsRoom({super.key, required this.api});
+  @override
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.');
+}
+
+class CapacityRoom extends StatelessWidget {
+  final EngineApi api;
+  const CapacityRoom({super.key, required this.api});
+  @override
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'capacity', path: '/engine/capacity', parse: parseCapacity, emptyText: 'Nobody is off and nothing clashes in the next two weeks.', failedText: 'I could not read who is off.');
+}
