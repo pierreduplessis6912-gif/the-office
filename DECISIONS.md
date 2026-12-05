@@ -579,6 +579,10 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Connecting the number (the owner's steps)](docs/decisions/whatsapp-adapter.md) (new)
 - [Not in this slice](docs/decisions/whatsapp-adapter.md) (new)
 
+### [history](docs/decisions/history.md): The history of one record (2026-12-06) (2 sections, listed 2026-12-06)
+- [What was decided (architect's call)](docs/decisions/history.md) (new)
+- [Not in this slice](docs/decisions/history.md) (new)
+
 ### [edits](docs/decisions/edits.md): Correcting a lead, a service case, a vehicle or tool (2026-12-06) (3 sections, listed 2026-12-06)
 - [Why](docs/decisions/edits.md) (new)
 - [What was decided (architect's call)](docs/decisions/edits.md) (new)

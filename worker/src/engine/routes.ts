@@ -73,6 +73,10 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     for (const [k, name] of [["party", "partyId"], ["assignee", "assigneeId"], ["limit", "limit"]] as const) if (sp.get(k)) p[name] = Number(sp.get(k));
     return answer(await invokeRead(env, member, "cases.find", p));
   }
+  if (request.method === "GET" && path === "/engine/history") {
+    const sp = url.searchParams;
+    return answer(await invokeRead(env, member, "record.history", { kind: sp.get("kind") ?? undefined, id: sp.get("id") === null ? undefined : Number(sp.get("id")) }));
+  }
   if (request.method === "GET" && path === "/engine/leads") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
     for (const k of ["status", "stage", "q"]) if (sp.get(k)) p[k] = sp.get(k);

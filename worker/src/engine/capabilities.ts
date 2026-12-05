@@ -43,6 +43,7 @@ import { capacityFor, checkTimeOffCancelInput, checkTimeOffInput, DEFAULT_RANGE_
 import { allAssets, checkAssetEditInput, checkAssetInput, checkRetireInput, checkServiceInput, planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { partyOverview } from "./overview";
 import { allCases, checkCaseAssignInput, checkCaseEditInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
+import { HISTORY_KINDS, historyOf, type HistoryKind } from "./history";
 import { allLeads, checkAdvanceInput, checkLeadEditInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLeadEdit, planLose, planWin, STAGES, type LeadInput } from "./leads";
 import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
@@ -1708,6 +1709,18 @@ export const leadsFind: ReadCapability<{ status?: "open" | "won" | "lost" | "any
     return { count: r.leads.length, leads: r.leads, truncated: r.truncated, pipeline: r.pipeline, note: "A lead's value is a rough note, not a quotation: it is in no figure of the books.", derivedBy: "leads.allLeads" };
   },
 };
+export const recordHistoryRead: ReadCapability<{ kind: HistoryKind; id: number }> = {
+  id: "record.history", label: "Everything recorded about one lead, case, or vehicle or tool", permissions: ["job.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["kind", "id"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (typeof params.kind !== "string" || !(HISTORY_KINDS as readonly string[]).includes(params.kind)) return { ok: false, reason: `kind must be one of ${HISTORY_KINDS.join(", ")}` };
+    if (!whole(params.id)) return { ok: false, reason: "id must be a record number" };
+    return { ok: true, value: { kind: params.kind as HistoryKind, id: params.id } };
+  },
+  async run(env, _viewer, value) { return { ...(await historyOf(env, value.kind, value.id)), derivedBy: "history.historyOf" }; },
+};
 export const casesFind: ReadCapability<{ status?: "open" | "resolved" | "any"; partyId?: number; assigneeId?: number; q?: string; limit?: number; asOf?: string }> = {
   id: "cases.find", label: "Service cases", permissions: ["job.read"],
   validate(params) {
@@ -1795,7 +1808,7 @@ export const partyOverviewRead: ReadCapability<{ partyId?: number; partyName?: s
     return { ...(await partyOverview(env, viewer, party, value.asOf ?? businessToday())), note: "Every figure names the records it was added up from. A section is only here if you may read that part of the business. Nothing is stored or estimated.", derivedBy: "overview.partyOverview" };
   },
 };
-export const READS: readonly ReadCapability<any>[] = [partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
