@@ -19,6 +19,7 @@ import 'orders_room.dart';
 import 'invoices_room.dart';
 import 'assistant_model.dart' show parseAttention;
 import 'attention_room.dart';
+import 'review_room.dart';
 import 'pack_rooms.dart';
 import 'daily_summary.dart';
 import 'daily_summary_platform.dart';
@@ -146,6 +147,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'books' => BooksRoom(key: const ValueKey<String>('books-live'), api: _api),
         'bank' => BankRoom(key: const ValueKey<String>('bank-live'), api: _api),
         'invoices' => InvoicesRoom(key: const ValueKey<String>('invoices-live'), api: _api),
+        'review' => ReviewRoom(key: const ValueKey<String>('review-live'), api: _api),
         'attention' => AttentionRoom(key: const ValueKey<String>('attention-live'), api: _api),
         'jobs' => JobsRoom(key: const ValueKey<String>('jobs-live'), api: _api),
         'quotes' => QuotesRoom(key: const ValueKey<String>('quotes-live'), api: _api),
@@ -171,6 +173,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
       child: ListView(padding: const EdgeInsets.all(12), children: [
         tile('memory', Icons.psychology_alt_outlined, 'Memory'),
         tile('attention', Icons.notifications_none, _attention > 0 ? 'Needs attention ($_attention)' : 'Needs attention'),
+        tile('review', Icons.auto_awesome_outlined, 'Review my business'),
         tile('expenses', Icons.receipt_long_outlined, 'Expenses'),
         tile('stock', Icons.inventory_2_outlined, 'Stock'),
         tile('bills', Icons.request_quote_outlined, 'Bills to pay'),

@@ -141,7 +141,9 @@ module.exports = kit.guard('model routes', async ({ check, srcDir }) => {
   check(!/env\.AI\.run\(\s*"@cf\/(moonshotai|deepseek-ai)/.test(aiText) && (aiText.match(/askChat\(env, "/g) || []).length === 26, 'ai.ts asks its 26 chat questions only through the router (askChat), none directly');
   const importers = files.filter((f) => /from\s+["'](\.\.?\/)+model-routes["']/.test(f.text)).map((f) => f.rel);
   const engineImporters = importers.filter((rel) => rel.startsWith('engine/'));
-  check(JSON.stringify(engineImporters) === JSON.stringify(['engine/interpret.ts']), `of the engine files only the interpreter imports the router [seen: ${engineImporters.join(', ')}]`);
+  check(JSON.stringify(engineImporters) === JSON.stringify(['engine/interpret.ts', 'engine/review.ts']), `of the engine files only the interpreter and the review import the router [seen: ${engineImporters.join(', ')}]`);
+  const rev = files.find((f) => f.rel === 'engine/review.ts').text;
+  check(!/\.AI\b|MOONSHOT_API_KEY|fetch\(/.test(rev) && /chat\(env, "review"/.test(rev), 'the review reaches a model only through the router (route "review")');
   const interp = files.find((f) => f.rel === 'engine/interpret.ts').text;
   check(!/\.AI\b|MOONSHOT_API_KEY|fetch\(/.test(interp) && /chat\(env, "interpret"/.test(interp), 'the interpreter reaches a model only through the router (route "interpret")');
   // ---- the switch workflow: it can only set what the router understands ------------------------------------------------------------------------------------------------------------------------------------------------------------

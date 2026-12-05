@@ -737,3 +737,8 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What was decided (architect's call, 2026-11-30)](docs/decisions/memory.md) (new)
 - [Increments](docs/decisions/memory.md) (new)
 - [Known limits of M1](docs/decisions/memory.md) (new)
+
+### [ai-review](docs/decisions/ai-review.md): The review: a model writes suggestions (2026-12-06) (3 sections, listed 2026-12-06)
+- [What was decided (Pierre's choice)](docs/decisions/ai-review.md) (new)
+- [The guards (architect's call)](docs/decisions/ai-review.md) (new)
+- [Not in this slice](docs/decisions/ai-review.md) (new)

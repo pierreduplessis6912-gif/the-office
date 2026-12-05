@@ -48,6 +48,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return answer(await invokeRead(env, member, "quotations.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
   }
   if (request.method === "GET" && path === "/engine/attention") return answer(await invokeRead(env, member, "attention.find", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
+  if (request.method === "GET" && path === "/engine/review") return answer(await invokeRead(env, member, "review.run", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
   if (request.method === "GET" && path === "/engine/overview") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
     if (sp.get("party")) p.partyId = Number(sp.get("party"));

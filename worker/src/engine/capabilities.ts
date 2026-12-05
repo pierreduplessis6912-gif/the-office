@@ -38,6 +38,7 @@ import { allOrders, checkReceiptLines, checkShortText, planCancel, planOrder, pl
 import { allExpenses, checkExpenseInput, EXPENSE_CATEGORIES, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { creditAvailable, debitsOf, planCreditApplication, planDebitNote, planRefund, planVoid } from "./credits";
 import { checkCreditLines, checkReason, planCreditNote, type CreditLineInput } from "./credits";
+import { runReview } from "./review";
 import { attentionItems, recordedDueOn } from "./attention";
 import { capacityFor, checkTimeOffCancelInput, checkTimeOffInput, DEFAULT_RANGE_DAYS, MAX_RANGE_DAYS, planTimeOff, planTimeOffCancel, addDays as addDaysIso, type TimeOffInput } from "./capacity";
 import { allAssets, checkAssetEditInput, checkAssetInput, checkRetireInput, checkServiceInput, planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
@@ -1808,7 +1809,21 @@ export const partyOverviewRead: ReadCapability<{ partyId?: number; partyName?: s
     return { ...(await partyOverview(env, viewer, party, value.asOf ?? businessToday())), note: "Every figure names the records it was added up from. A section is only here if you may read that part of the business. Nothing is stored or estimated.", derivedBy: "overview.partyOverview" };
   },
 };
-export const READS: readonly ReadCapability<any>[] = [recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+// ---- the review: a model writes suggestions over the engine's own attention list (review.ts, docs/decisions/ai-review.md). Read-only: it records nothing and approves nothing. ----------------------------------------
+export const reviewRun: ReadCapability<{ asOf?: string }> = {
+  id: "review.run", label: "Review my business", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["asOf"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (params.asOf === undefined) return { ok: true, value: {} };
+    const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d;
+    return { ok: true, value: { asOf: d.value } };
+  },
+  async run(env, viewer, value) { return await runReview(env, viewer, value.asOf ?? businessToday()); },
+};
+
+export const READS: readonly ReadCapability<any>[] = [reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

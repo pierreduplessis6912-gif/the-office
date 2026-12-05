@@ -1,0 +1,19 @@
+> **Status:** unaudited. **Verified:** not yet. **Owns:** none.
+
+# The review: a model writes suggestions (2026-12-06)
+
+**Status:** BUILT and tested in CI with a stand-in model (`tools/engine-review.test.js`). NOT yet run against the real model: that needs Pierre's word for a staging run.
+
+## What was decided (Pierre's choice)
+1. **A language model writes the review** (Pierre chose this over a rules-only version). It reads the engine's own list of what needs attention and, for the items it picks, writes one plain sentence of what to do and one of why.
+2. **On demand now, every morning next.** One read, `review.run` (GET `/engine/review`), runs it on a button. The 06:00 run with the daily summary is NOT built yet: the business's hourly job lives outside the engine and keeping the result needs its own place to be stored. It will call the same function.
+
+## The guards (architect's call)
+1. **It only suggests.** It writes nothing, approves nothing, and says nothing is done. A suggestion becomes real only when a person opens the record and uses an existing action, which is held for approval as always.
+2. **Only real facts.** The model sees numbered facts and answers with a number. The kind, title and record come from the ENGINE's fact, never from the model; a number that was not given is dropped, a fact is suggested once, and at most 10 are kept.
+3. **No new figures.** A rand amount in the model's words must be one the fact itself names, or the suggestion is dropped.
+4. **Honest when down.** No model, no answer: it says so, with no suggestions, and the plain list of what needs attention is still there.
+5. **Facts only from what the viewer may read** (the same list as "what needs attention").
+
+## Not in this slice
+The 06:00 morning run and keeping its result; turning a suggestion straight into a held proposal (today the person opens the record); the real-model run on staging.
