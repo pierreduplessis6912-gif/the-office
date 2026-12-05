@@ -4,6 +4,8 @@
 
 **Status:** BUILT and tested in CI (`tools/engine-whatsapp.test.js`, 23 checks, five deliberate breakages caught). Not connected to a real number and not run on staging: that needs the business's number registered with Meta, which only the owner can do (see "Connecting the number").
 
+**Parked 2026-12-05 (Pierre):** Meta's business verification is not worth the trouble now. The door stays in place and does nothing until the three settings are set; nothing else depends on it.
+
 ## Why
 The inbox could keep a message, but only if a person typed it in. The promise of the Office is that the owner keeps using the tool he already uses: a customer's WhatsApp to the business number has to land in the inbox on its own, matched when it is certain and asked about when it is not.
 
