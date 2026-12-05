@@ -1,13 +1,12 @@
 {
- "commit": "11e00a3",
- "when": "2026-12-05T22:11:26.132533+00:00",
+ "commit": "45e78fc",
+ "when": "2026-12-05T22:13:57.480356+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/engine_live_home_test.dart (failed)",
-  "Failed to load \"/home/runner/work/the-office/the-office/app/test/engine_live_home_test.dart\":"
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/engine_live_home_test.dart: the Inbox tile says how many inbound messages are waiting, and nothing when none or unreadable (failed)"
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
@@ -15,7 +14,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::546 tests passed, 1 failed."
+  "::error::559 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
