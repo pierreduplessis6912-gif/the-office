@@ -81,7 +81,7 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> interpret(String text) => _post('/engine/interpret', <String, Object?>{'text': text});
 
   @override
-  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
+  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, int? partyId, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
     // Checked here so nothing useless is sent: the engine checks the same again.
     if (bytes.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'There is no recording to send.'});
     if (idempotencyKey.isEmpty || idempotencyKey.length > 100) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'The recording needs a retry key of up to 100 characters.'});
@@ -91,6 +91,7 @@ class HttpEngineApi implements EngineApi {
       ..fields['idempotency_key'] = idempotencyKey
       ..files.add(http.MultipartFile.fromBytes('audio', bytes, filename: filename, contentType: MediaType.parse(contentType)));
     if (intent != null) request.fields['intent'] = intent;
+    if (partyId != null && intent == 'inbox') request.fields['partyId'] = '$partyId';
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
   }
 
@@ -98,7 +99,7 @@ class HttpEngineApi implements EngineApi {
   static const Set<String> _intents = <String>{'expense', 'supplier_bill', 'inbox'};
 
   @override
-  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
     // Checked here so nothing useless is sent: the engine checks the same again.
     if (!_imageKinds.contains(kind)) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'That kind of file cannot be sent.'});
     if (intent != null && !_intents.contains(intent)) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'That is not something a picture can be recorded as.'});
@@ -109,6 +110,7 @@ class HttpEngineApi implements EngineApi {
       ..fields['idempotency_key'] = idempotencyKey
       ..files.add(http.MultipartFile.fromBytes(kind, bytes, filename: filename, contentType: MediaType.parse(contentType)));
     if (intent != null) request.fields['intent'] = intent;
+    if (partyId != null && intent == 'inbox') request.fields['partyId'] = '$partyId';
     if (caption != null && caption.trim().isNotEmpty) request.fields['caption'] = caption.trim();
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
   }

@@ -22,8 +22,8 @@ class _Spy extends FixtureEngineApi {
   _Spy(this.answer) : super(<String, EngineResponse>{});
 
   @override
-  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
-    sent.add(<String, Object?>{'kind': kind, 'intent': intent, 'key': idempotencyKey, 'length': bytes.length});
+  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+    sent.add(<String, Object?>{'kind': kind, 'intent': intent, 'partyId': partyId, 'key': idempotencyKey, 'length': bytes.length});
     return answer;
   }
 }
@@ -138,9 +138,12 @@ void main() {
       final spy = _Spy(const EngineResponse(200, <String, Object?>{'status': 'filed', 'message': 'Your photo was filed in the inbox. Nothing in it was acted on.'}));
       await open(tester, spy, pick: pickOne);
       await tester.tap(find.byKey(const Key('capture-inbox-photo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('inbox-no-customer')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(spy.sent.map((m) => m['intent']).toList(), <Object?>['inbox']);
+      expect(spy.sent.single['partyId'], isNull);
       expect(parseInterpret(200, <String, Object?>{'status': 'filed', 'message': 'x'}).kind, AssistantKind.captured);
     });
 

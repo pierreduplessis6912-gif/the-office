@@ -48,13 +48,35 @@ class _AssistantPanelState extends State<AssistantPanel> {
   final List<_Turn> _turns = <_Turn>[];
   bool _asking = false;
   bool _recording = false;
+  int? _inboxParty; // the customer chosen for a voice note going to the inbox
   bool _toInbox = false; // the person chose "to the inbox" for the voice note being recorded
+
+  /// Asks which customer a filed capture is about. Returns 0 for "none yet", a customer's id, or null when the person backed out. The choice is the person's: nothing is guessed from the file.
+  Future<int?> _askCustomer() async {
+    var customers = <PartyEntry>[];
+    try {
+      final r = await widget.api.parties(role: 'customer');
+      customers = (parsePartyList(r.status, r.body) ?? <PartyEntry>[]).where((x) => x.isCustomer).toList();
+    } catch (_) {
+      customers = <PartyEntry>[];
+    }
+    if (!mounted) return null;
+    return showDialog<int>(context: context, builder: (c) => SimpleDialog(title: const Text('Who is it about?'), children: [
+      SimpleDialogOption(key: const Key('inbox-no-customer'), onPressed: () => Navigator.pop(c, 0), child: const Text('No customer yet')),
+      for (final x in customers) SimpleDialogOption(key: Key('inbox-customer-${x.id}'), onPressed: () => Navigator.pop(c, x.id), child: Text(x.name)),
+    ]));
+  }
 
   /// First tap starts recording; the second stops and sends it to the engine, which hears it and answers as it would a typed sentence. Whatever was heard is shown back.
   Future<void> _toggleVoice({bool inbox = false}) async {
     final recorder = widget.recorder;
     if (recorder == null || _asking) return;
     if (!_recording) {
+      int? chosen;
+      if (inbox) {
+        chosen = await _askCustomer();
+        if (chosen == null || !mounted) return;
+      }
       bool started;
       try {
         started = await recorder.start();
@@ -71,6 +93,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       setState(() {
         _recording = true;
         _toInbox = inbox;
+        _inboxParty = chosen != null && chosen > 0 ? chosen : null;
       });
       return;
     }
@@ -97,7 +120,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     setState(() => _turns.insert(0, t));
     AssistantTurn turn;
     try {
-      final response = await widget.api.captureAudio(note.bytes, idempotencyKey: 'voice-${DateTime.now().microsecondsSinceEpoch}', intent: _toInbox ? 'inbox' : null, filename: note.filename, contentType: note.contentType);
+      final response = await widget.api.captureAudio(note.bytes, idempotencyKey: 'voice-${DateTime.now().microsecondsSinceEpoch}', intent: _toInbox ? 'inbox' : null, partyId: _toInbox ? _inboxParty : null, filename: note.filename, contentType: note.contentType);
       turn = parseInterpret(response.status, response.body);
       final body = response.body;
       final heard = body is Map ? body['transcript'] : null;
@@ -177,6 +200,12 @@ class _AssistantPanelState extends State<AssistantPanel> {
   Future<void> _capture(String said, String? intent) async {
     final pick = widget.pickPhoto;
     if (pick == null || _asking) return;
+    int? party;
+    if (intent == 'inbox') {
+      final chosen = await _askCustomer();
+      if (chosen == null || !mounted) return;
+      party = chosen > 0 ? chosen : null;
+    }
     final file = await pick();
     if (file == null || !mounted) return;
     final t = _Turn(said);
@@ -186,7 +215,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     });
     AssistantTurn turn;
     try {
-      final response = await widget.api.captureImage(file.bytes, kind: 'photo', idempotencyKey: 'photo-${DateTime.now().microsecondsSinceEpoch}', intent: intent, filename: file.filename, contentType: file.contentType);
+      final response = await widget.api.captureImage(file.bytes, kind: 'photo', idempotencyKey: 'photo-${DateTime.now().microsecondsSinceEpoch}', intent: intent, partyId: party, filename: file.filename, contentType: file.contentType);
       turn = parseInterpret(response.status, response.body);
     } catch (_) {
       turn = const AssistantTurn.unusable();

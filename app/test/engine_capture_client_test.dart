@@ -51,6 +51,12 @@ void main() {
       }).captureAudio(utf8.encode('x'), idempotencyKey: 'n-1', intent: 'inbox');
       expect(seen.body, contains('name="intent"'));
       expect(seen.body, contains('inbox'));
+      expect(seen.body, isNot(contains('name="partyId"')));
+      await api((r) async {
+        seen = r;
+        return _json(200, <String, Object?>{'status': 'filed'});
+      }).captureAudio(utf8.encode('x'), idempotencyKey: 'n-3', intent: 'inbox', partyId: 7);
+      expect(seen.body, contains('name="partyId"'));
       var called = false;
       final refused = await api((r) async {
         called = true;
