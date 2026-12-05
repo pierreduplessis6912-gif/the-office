@@ -21,7 +21,7 @@ The owner's day arrives as messages: a WhatsApp from a customer, an email from a
 
 ## Not in this slice
 - Channel adapters for email and SMS. (WhatsApp is built: see `whatsapp-adapter.md`.)
-- Attachments (a photo or voice note kept by the capture path, linked to its message) and voice and photo captures creating a message automatically.
+- Attachments served back from a message (the file is kept and linked by `capture_id`; reading it back is not built). Capture-to-inbox itself is built: see `capture-to-inbox.md`.
 - Search by meaning (this is words, any case, every word present).
 - An app screen for the inbox.
 

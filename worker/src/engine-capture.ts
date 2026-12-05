@@ -8,6 +8,8 @@ import { checkIdempotencyKey, completeIdempotencyKey } from "./auth";
 import { logCapture } from "./memory";
 import { interpretSentence } from "./engine/interpret";
 import { interpretAnswer } from "./engine/routes";
+import { addMessage, matchMessage } from "./engine/facts";
+import { EngineError } from "./engine/errors";
 
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -29,6 +31,28 @@ async function replayAs(replay: Response): Promise<Response> {
   } catch { /* not JSON: replay as stored */ }
   return new Response(text, { status: replay.status, headers: replay.headers });
 }
+// FILED TO THE INBOX (docs/decisions/capture-to-inbox.md): when the PERSON says a voice note or a photo is something that came in (a customer's voice message, a picture of the site), it is filed as an inbox message linked to its capture. What it says or shows is data and is NEVER given to the
+// interpreter, so nothing in it can make a held action. If the person also says which customer (and job) it is about, that is a match BY A PERSON; otherwise it waits in the inbox for one.
+/** The customer and job the person named with the file: whole numbers or nothing. A job without a customer, or anything else, is refused before anything is stored. */
+function inboxTarget(form: FormData): { partyId: number | null; jobId: number | null } | null {
+  const num = (v: unknown): number | null | "bad" => (v === null || v === "" ? null : typeof v === "string" && /^\d{1,9}$/.test(v) && Number(v) > 0 ? Number(v) : "bad");
+  const p = num(form.get("partyId")), j = num(form.get("jobId"));
+  if (p === "bad" || j === "bad" || (j !== null && p === null)) return null;
+  return { partyId: p, jobId: j };
+}
+async function fileToInbox(env: Env, member: { email: string | null }, captureId: number, channel: "voice" | "photo", body: string, target: { partyId: number | null; jobId: number | null }): Promise<Record<string, unknown>> {
+  const ctx = { actorEmail: member.email, captureId, contract: "capture.inbox", contractVersion: 1 };
+  const filed = await addMessage(env, { channel, direction: "in", fromName: null, fromAddress: null, body: body.slice(0, 8000) }, ctx);
+  if (target.partyId === null) return { messageId: filed.messageId, matched: null };
+  try {
+    await matchMessage(env, { messageId: filed.messageId, partyId: target.partyId, jobId: target.jobId }, ctx);
+    return { messageId: filed.messageId, matched: { partyId: target.partyId, jobId: target.jobId } };
+  } catch (e) {
+    if (e instanceof EngineError) return { messageId: filed.messageId, matched: null, matchRefused: e.message };   // kept, unmatched, and said so
+    throw e;
+  }
+}
+
 export async function engineCaptureAudio(request: Request, env: Env, member: { email: string | null; caps: readonly string[] }): Promise<Response> {
   let form: FormData;
   try {
@@ -43,6 +67,11 @@ export async function engineCaptureAudio(request: Request, env: Env, member: { e
   if (!/^audio\//.test(audio.type)) return refuse(415, "unsupported_type", "That is not an audio file, so nothing was done.");
   const rawKey = form.get("idempotency_key");
   const idempotencyKey = typeof rawKey === "string" && rawKey.length > 0 && rawKey.length <= 100 ? rawKey : null;
+  const rawIntent = form.get("intent");
+  const intent = typeof rawIntent === "string" ? rawIntent.trim() : "";
+  if (intent && intent !== "inbox") return refuse(422, "invalid_payload", "That is not something a voice note can be filed as here, so nothing was done.");
+  const target = inboxTarget(form);
+  if (!target) return refuse(422, "invalid_payload", "The customer and job must be whole numbers, and a job needs its customer, so nothing was done.");
   const replay = await checkIdempotencyKey(env, idempotencyKey);   // a dropped network cannot capture the same note twice
   if (replay) return await replayAs(replay);
   const release = async (): Promise<void> => { if (idempotencyKey) await env.OFFICE_DB.prepare("DELETE FROM idempotency_keys WHERE key = ?").bind(idempotencyKey).run(); };
@@ -62,9 +91,11 @@ export async function engineCaptureAudio(request: Request, env: Env, member: { e
   const text = typeof transcript === "string" ? transcript.trim() : "";
   if (!text) {
     await env.OFFICE_DB.prepare("UPDATE captures SET raw_text = ? WHERE id = ?").bind(UNHEARD, captureId).run();
+    if (intent === "inbox") return await finish(200, { status: "filed", captureId, transcript: null, ...(await fileToInbox(env, member, captureId, "voice", UNHEARD, target)), message: "Your voice note was filed in the inbox, but it could not be heard." });
     return await finish(200, { status: "captured", captureId, transcript: null, message: "Your voice note was saved, but it could not be heard, so nothing was done." });
   }
   await env.OFFICE_DB.prepare("UPDATE captures SET raw_text = ? WHERE id = ?").bind(text, captureId).run();   // the capture row now holds what was said
+  if (intent === "inbox") return await finish(200, { status: "filed", captureId, transcript: text, ...(await fileToInbox(env, member, captureId, "voice", text, target)), message: "Your voice note was filed in the inbox. Nothing in it was acted on." });
   const r = await interpretSentence(env, { ...member, captureId }, text, new Date().toISOString().slice(0, 10));
   const answer = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
   return await finish(answer.status, { ...answer.body, transcript: text, captureId });
@@ -93,7 +124,9 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   const idempotencyKey = typeof rawKey === "string" && rawKey.length > 0 && rawKey.length <= 100 ? rawKey : null;
   const rawIntent = form.get("intent");
   const intent = typeof rawIntent === "string" ? rawIntent.trim() : "";
-  if (intent && intent !== "expense" && intent !== "supplier_bill") return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
+  if (intent && intent !== "expense" && intent !== "supplier_bill" && !(intent === "inbox" && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
+  const target = inboxTarget(form);
+  if (!target) return refuse(422, "invalid_payload", "The customer and job must be whole numbers, and a job needs its customer, so nothing was done.");
   const rawCaption = form.get("caption");
   const caption = typeof rawCaption === "string" ? rawCaption.trim().slice(0, 2000) : "";
   const replay = await checkIdempotencyKey(env, idempotencyKey);
@@ -119,6 +152,7 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   }
   const label = description ? `[${kind} shows: ${description}]` : `[${kind} — not yet read]`;
   await env.OFFICE_DB.prepare("UPDATE captures SET raw_text = ? WHERE id = ?").bind(caption ? `${caption}\n${label}` : label, captureId).run();
+  if (intent === "inbox") return await finish(200, { status: "filed", captureId, description, ...(await fileToInbox(env, member, captureId, "photo", caption ? `${caption}\n${label}` : label, target)), message: description ? "Your photo was filed in the inbox. Nothing in it was acted on." : "Your photo was filed in the inbox, but it was not read." });
   if (intent === "expense" || intent === "supplier_bill") {
     // The person SAID what this is (a button, not the picture). What it shows is data: only that ONE capability is offered to the interpreter, so words inside a photograph cannot make anything else.
     if (!description) return await finish(200, { status: "captured", captureId, description, message: `Your ${kind} was saved, but it was not read, so nothing was done.` });

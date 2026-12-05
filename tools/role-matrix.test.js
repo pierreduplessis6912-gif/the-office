@@ -1053,6 +1053,7 @@ async function expect(role, method, path, want) {
   await require('./engine-boundary.test.js')({ check, bundleTo, srcDir });
   await require('./engine-mode-read.test.js')({ check, bundleTo, srcDir });
   await require('./engine-capture-voice.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-capture-inbox.test.js')({ check, bundleTo, srcDir });
   await require('./engine-interpret-procurement.test.js')({ check, bundleTo, srcDir });
   await require('./capability-engine-gaps.test.js')({ check, bundleTo, srcDir });
   await require('./engine-capture-image.test.js')({ check, bundleTo, srcDir });
