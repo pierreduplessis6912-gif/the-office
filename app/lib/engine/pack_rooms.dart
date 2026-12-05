@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
 import 'engine_api.dart';
+import 'pack_forms.dart';
 
 class PackRow {
   final String title;
@@ -152,7 +153,10 @@ class PackRoom extends StatefulWidget {
   final PackView? Function(int status, Object? body) parse;
   final String emptyText;
   final String failedText;
-  const PackRoom({super.key, required this.api, required this.keyPrefix, required this.path, required this.parse, required this.emptyText, required this.failedText});
+  /// An add form this room offers (a lead, a case, a vehicle): the form only sends a proposal to be held.
+  final String? addLabel;
+  final Widget Function(EngineApi api)? addForm;
+  const PackRoom({super.key, required this.api, required this.keyPrefix, required this.path, required this.parse, required this.emptyText, required this.failedText, this.addLabel, this.addForm});
 
   @override
   State<PackRoom> createState() => _PackRoomState();
@@ -216,8 +220,18 @@ class _PackRoomState extends State<PackRoom> {
     await _load();
   }
 
+  Widget _addButton() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(key: Key('${widget.keyPrefix}-add'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => widget.addForm!(widget.api))), icon: const Icon(Icons.add), label: Text(widget.addLabel!))),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (widget.addForm == null || widget.addLabel == null) return _body(context);
+    return Column(children: [_addButton(), Expanded(child: _body(context))]);
+  }
+
+  Widget _body(BuildContext context) {
     final p = widget.keyPrefix;
     if (_loading) return Center(child: CircularProgressIndicator(key: Key('$p-loading')));
     final view = _view;
@@ -262,21 +276,21 @@ class LeadsRoom extends StatelessWidget {
   final EngineApi api;
   const LeadsRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.');
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.', addLabel: 'Note a lead', addForm: (a) => LeadForm(api: a));
 }
 
 class CasesRoom extends StatelessWidget {
   final EngineApi api;
   const CasesRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.');
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.', addLabel: 'Open a service case', addForm: (a) => CaseForm(api: a));
 }
 
 class AssetsRoom extends StatelessWidget {
   final EngineApi api;
   const AssetsRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.');
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.', addLabel: 'Register a vehicle or tool', addForm: (a) => AssetForm(api: a));
 }
 
 class CapacityRoom extends StatelessWidget {
