@@ -48,6 +48,7 @@ Future<void> _open(WidgetTester tester, Widget form) async {
 }
 
 Future<void> _menu(WidgetTester tester, Widget room, String prefix, int action) async {
+  await tester.pumpWidget(const SizedBox()); // a fresh app, so a form left open by an earlier step does not cover this room
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: room)));
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(Key('$prefix-menu-0')));
