@@ -48,9 +48,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
   final List<_Turn> _turns = <_Turn>[];
   bool _asking = false;
   bool _recording = false;
+  bool _toInbox = false; // the person chose "to the inbox" for the voice note being recorded
 
   /// First tap starts recording; the second stops and sends it to the engine, which hears it and answers as it would a typed sentence. Whatever was heard is shown back.
-  Future<void> _toggleVoice() async {
+  Future<void> _toggleVoice({bool inbox = false}) async {
     final recorder = widget.recorder;
     if (recorder == null || _asking) return;
     if (!_recording) {
@@ -67,7 +68,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
         setState(() => _turns.insert(0, denied));
         return;
       }
-      setState(() => _recording = true);
+      setState(() {
+        _recording = true;
+        _toInbox = inbox;
+      });
       return;
     }
     setState(() {
@@ -93,7 +97,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     setState(() => _turns.insert(0, t));
     AssistantTurn turn;
     try {
-      final response = await widget.api.captureAudio(note.bytes, idempotencyKey: 'voice-${DateTime.now().microsecondsSinceEpoch}', filename: note.filename, contentType: note.contentType);
+      final response = await widget.api.captureAudio(note.bytes, idempotencyKey: 'voice-${DateTime.now().microsecondsSinceEpoch}', intent: _toInbox ? 'inbox' : null, filename: note.filename, contentType: note.contentType);
       turn = parseInterpret(response.status, response.body);
       final body = response.body;
       final heard = body is Map ? body['transcript'] : null;
@@ -294,9 +298,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
         const SizedBox(width: 8),
         IconButton(key: const Key('assistant-send'), onPressed: _asking ? null : _ask, icon: const Icon(Icons.send)),
       ])),
-      if (widget.recorder != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Align(alignment: Alignment.centerLeft, child: FilledButton.icon(key: const Key('capture-voice'), onPressed: _asking ? null : _toggleVoice, icon: Icon(_recording ? Icons.stop : Icons.mic), label: Text(_recording ? 'Stop and send' : 'Record a voice note')))),
+      if (widget.recorder != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Wrap(spacing: 8, children: [FilledButton.icon(key: const Key('capture-voice'), onPressed: _asking ? null : _toggleVoice, icon: Icon(_recording ? Icons.stop : Icons.mic), label: Text(_recording ? (_toInbox ? 'Stop and file in inbox' : 'Stop and send') : 'Record a voice note')), if (!_recording) OutlinedButton(key: const Key('capture-voice-inbox'), onPressed: _asking ? null : () => _toggleVoice(inbox: true), child: const Text('Voice note to inbox'))])),
       if (widget.pickPhoto != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Wrap(spacing: 8, children: [
         OutlinedButton(key: const Key('capture-photo'), onPressed: _asking ? null : () => _capture('Photo kept', null), child: const Text('Keep a photo')),
+        OutlinedButton(key: const Key('capture-inbox-photo'), onPressed: _asking ? null : () => _capture('Photo for the inbox', 'inbox'), child: const Text('File a photo in the inbox')),
         OutlinedButton(key: const Key('capture-receipt'), onPressed: _asking ? null : () => _capture('Receipt photo', 'expense'), child: const Text('Record a receipt')),
         OutlinedButton(key: const Key('capture-bill'), onPressed: _asking ? null : () => _capture('Supplier bill photo', 'supplier_bill'), child: const Text('Record a bill')),
       ])),

@@ -81,19 +81,21 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> interpret(String text) => _post('/engine/interpret', <String, Object?>{'text': text});
 
   @override
-  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
+  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
     // Checked here so nothing useless is sent: the engine checks the same again.
     if (bytes.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'There is no recording to send.'});
     if (idempotencyKey.isEmpty || idempotencyKey.length > 100) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'The recording needs a retry key of up to 100 characters.'});
+    if (intent != null && intent != 'inbox') return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'That is not something a voice note can be filed as.'});
     final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/audio'))
       ..headers['Authorization'] = 'Bearer $sessionToken'
       ..fields['idempotency_key'] = idempotencyKey
       ..files.add(http.MultipartFile.fromBytes('audio', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    if (intent != null) request.fields['intent'] = intent;
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
   }
 
   static const Set<String> _imageKinds = <String>{'photo', 'document'};
-  static const Set<String> _intents = <String>{'expense', 'supplier_bill'};
+  static const Set<String> _intents = <String>{'expense', 'supplier_bill', 'inbox'};
 
   @override
   Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {

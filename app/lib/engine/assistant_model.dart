@@ -85,7 +85,7 @@ AssistantTurn parseInterpret(int status, Object? body) {
   if (status == 422 && b['error'] == 'not_understood') return AssistantTurn(kind: AssistantKind.notUnderstood, message: _text(b['message']));
   if (status != 200) return AssistantTurn(kind: AssistantKind.refused, message: _text(b['message']) ?? _text(b['error']) ?? 'That was not possible.');
   // A voice note, photo or document that was KEPT (and perhaps read or heard) but not turned into anything: said plainly, nothing was done with it.
-  if (b['status'] == 'captured') return AssistantTurn(kind: AssistantKind.captured, message: _text(b['message']) ?? 'Saved. Nothing was done with it.');
+  if (b['status'] == 'captured' || b['status'] == 'filed') return AssistantTurn(kind: AssistantKind.captured, message: _text(b['message']) ?? 'Saved. Nothing was done with it.');
   final understood = _map(b['understood']);
   final capability = understood == null ? null : _text(understood['capability']);
   if (b['status'] == 'held') {

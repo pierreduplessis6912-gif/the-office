@@ -34,7 +34,7 @@ class _AudioApi extends FixtureEngineApi {
   final EngineResponse answer;
   _AudioApi(Map<String, EngineResponse> fixtures, this.answer) : super(fixtures);
   @override
-  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
+  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
     sent.add(bytes);
     keys.add(idempotencyKey);
     filenames.add(filename);

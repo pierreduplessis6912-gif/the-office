@@ -134,6 +134,16 @@ void main() {
       expect(find.byKey(const Key('captured-line')), findsWidgets);
     });
 
+    testWidgets('the inbox button sends intent inbox, and a filed answer is shown as kept', (tester) async {
+      final spy = _Spy(const EngineResponse(200, <String, Object?>{'status': 'filed', 'message': 'Your photo was filed in the inbox. Nothing in it was acted on.'}));
+      await open(tester, spy, pick: pickOne);
+      await tester.tap(find.byKey(const Key('capture-inbox-photo')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(spy.sent.map((m) => m['intent']).toList(), <Object?>['inbox']);
+      expect(parseInterpret(200, <String, Object?>{'status': 'filed', 'message': 'x'}).kind, AssistantKind.captured);
+    });
+
     testWidgets('cancelling the picker sends nothing', (tester) async {
       final spy = _Spy(const EngineResponse(200, <String, Object?>{}));
       await open(tester, spy, pick: () async => null);

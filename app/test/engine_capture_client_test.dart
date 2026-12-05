@@ -43,6 +43,23 @@ void main() {
   group('voice note to the engine', () {
     HttpEngineApi api(MockClientHandler handler) => HttpEngineApi(baseUrl: 'https://office.example.test', sessionToken: _token, client: MockClient(handler));
 
+    test('a voice note filed to the inbox sends intent inbox; any other intent is refused before sending', () async {
+      late http.Request seen;
+      await api((r) async {
+        seen = r;
+        return _json(200, <String, Object?>{'status': 'filed'});
+      }).captureAudio(utf8.encode('x'), idempotencyKey: 'n-1', intent: 'inbox');
+      expect(seen.body, contains('name="intent"'));
+      expect(seen.body, contains('inbox'));
+      var called = false;
+      final refused = await api((r) async {
+        called = true;
+        return _json(200, <String, Object?>{});
+      }).captureAudio(utf8.encode('x'), idempotencyKey: 'n-2', intent: 'expense');
+      expect(refused.status, 422);
+      expect(called, isFalse);
+    });
+
     test('a multipart form to /engine/capture/audio: the file as audio, the retry key, the token in a header only', () async {
       late http.Request seen;
       final result = await api((r) async {

@@ -113,7 +113,7 @@ abstract class EngineApi {
   Future<EngineResponse> interpret(String text);
 
   /// A recorded voice note: POST /engine/capture/audio (multipart). The engine keeps the file first, hears it, then reads it like typed text (a read is answered, a write is HELD). [idempotencyKey] makes a resend after a dropped network safe.
-  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String filename = 'note.m4a', String contentType = 'audio/m4a'});
+  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, String filename = 'note.m4a', String contentType = 'audio/m4a'});
 
   /// A photo or a document: POST /engine/capture/photo or /engine/capture/document (multipart). [kind] is 'photo' or 'document'. The engine keeps the file first and reads what it shows (a reading, never a command). Only when the person SAYS what it is
   /// ([intent] 'expense' for a receipt, 'supplier_bill' for a supplier's bill) does the engine try to HOLD a proposal from it; with no intent it is only kept and read. [caption] is anything the person typed with it. [idempotencyKey] makes a retry safe.
@@ -327,7 +327,7 @@ class FixtureEngineApi implements EngineApi {
   Future<EngineResponse> parties({String? role}) async => fixtures['assistant-parties'] ?? _missing;
 
   @override
-  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async =>
+  Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async =>
       const EngineResponse(501, <String, Object?>{'error': 'not_available', 'message': 'Voice is not part of the recorded demo.'});
 
   @override
