@@ -10,9 +10,12 @@ class _PApi extends FixtureEngineApi {
   final List<String> asked = <String>[];
   _PApi(this.answer) : super(<String, EngineResponse>{});
 
+  EngineResponse? overview;
+
   @override
   Future<EngineResponse> read(String path) async {
     asked.add(path);
+    if (path.startsWith('/engine/overview') && overview != null) return overview!;
     return answer;
   }
 }
@@ -136,6 +139,39 @@ void main() {
     expect(find.text('Two jobs on one day'), findsOneWidget);
     expect(find.textContaining('Off on 2026-12-08'), findsOneWidget);
     expect(find.text('2 clashes · 1 dated job with nobody on them'), findsOneWidget);
+  });
+
+  testWidgets('tapping a matched message opens how that customer is doing; an unmatched one is not tappable', (tester) async {
+    final api = _PApi(_ok(<String, Object?>{
+      'messages': [
+        <String, Object?>{'id': 2, 'channel': 'whatsapp', 'direction': 'in', 'fromName': 'Zandile', 'body': 'Quote please', 'match': null},
+        <String, Object?>{'id': 1, 'channel': 'sms', 'direction': 'in', 'fromName': 'Mokoena', 'body': 'Is Monday on?', 'match': <String, Object?>{'partyId': 1, 'jobId': null, 'basis': 'contact'}},
+      ],
+    }));
+    api.overview = _ok(<String, Object?>{
+      'party': <String, Object?>{'id': 1, 'name': 'Mokoena', 'roles': ['customer']},
+      'money': <String, Object?>{'owing': <String, Object?>{'minor': 150000}},
+      'quotations': <String, Object?>{'openCount': 1},
+      'jobs': <String, Object?>{'openCount': 1, 'open': [<String, Object?>{'description': 'Lay vinyl in the lounge', 'scheduledOn': '2026-12-10'}]},
+    });
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InboxRoom(api: api))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-row-0')));
+    await tester.pumpAndSettle();
+    expect(api.asked.where((p) => p.startsWith('/engine/overview')), isEmpty);
+    await tester.tap(find.byKey(const Key('inbox-row-1')));
+    await tester.pumpAndSettle();
+    expect(api.asked, contains('/engine/overview?party=1'));
+    expect(find.text('Owes R1,500.00'), findsOneWidget);
+    expect(find.text('1 open quotation'), findsOneWidget);
+    expect(find.textContaining('Lay vinyl in the lounge'), findsOneWidget);
+  });
+
+  test('overview: a section the person may not read is simply absent; no name means not read', () {
+    final v = parseOverview(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'party': <String, Object?>{'name': 'Mokoena'}, 'cases': <String, Object?>{'openCount': 2, 'open': []}}});
+    expect(v!.lines, <String>['2 open service cases']);
+    expect(parseOverview(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{}}), isNull);
+    expect(parseOverview(403, <String, Object?>{}), isNull);
   });
 
   testWidgets('says plainly when a room is empty', (tester) async {

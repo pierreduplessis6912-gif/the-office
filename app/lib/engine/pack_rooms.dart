@@ -10,7 +10,9 @@ class PackRow {
   final String detail;
   final String tag;
   final bool warn;
-  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false});
+  /// The customer this row belongs to, when the engine says so: tapping the row opens how that customer is doing.
+  final int? partyId;
+  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId});
 }
 
 class PackView {
@@ -52,7 +54,7 @@ PackView? parseInbox(int status, Object? body) {
     final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
     final matched = m['match'] is Map;
     final incoming = _s(m['direction']) != 'out';
-    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming));
+    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null));
   }
   final waiting = _i(r['unmatchedCount']) ?? 0;
   return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
@@ -92,7 +94,7 @@ PackView? parseCases(int status, Object? body) {
     if (description.isEmpty) continue;
     final assignee = _s(c['assigneeName']);
     final days = _i(c['daysOpen']);
-    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : '$days days open']), tag: 'open', warn: assignee.isEmpty));
+    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : '$days days open']), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId'])));
   }
   return PackView(rows, truncated: r['truncated'] == true);
 }
@@ -210,6 +212,7 @@ class _PackRoomState extends State<PackRoom> {
               title: Text(view.rows[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: view.rows[i].detail.isEmpty ? null : Text(view.rows[i].detail),
               trailing: view.rows[i].tag.isEmpty ? null : Text(view.rows[i].tag, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+              onTap: view.rows[i].partyId == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartyOverviewPage(api: widget.api, partyId: view.rows[i].partyId!, name: view.rows[i].title))),
             ),
           ),
         if (view.truncated) Padding(padding: const EdgeInsets.all(8), child: Text('Showing the first part of the list.', key: Key('$p-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
@@ -251,4 +254,107 @@ class CapacityRoom extends StatelessWidget {
   const CapacityRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'capacity', path: '/engine/capacity', parse: parseCapacity, emptyText: 'Nobody is off and nothing clashes in the next two weeks.', failedText: 'I could not read who is off.');
+}
+
+
+/// How one customer is doing, as the engine worked it out in ONE answer (GET /engine/overview?party=ID): what they owe, open quotations, open jobs and cases, the latest messages. Only what the engine sent is shown, and a section the person may not read is simply absent.
+class PartyOverview {
+  final String name;
+  final List<String> lines;
+  const PartyOverview(this.name, this.lines);
+}
+
+PartyOverview? parseOverview(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final party = r['party'];
+  final name = party is Map ? _s(party['name']) : '';
+  if (name.isEmpty) return null;
+  final lines = <String>[];
+  final money = r['money'];
+  if (money is Map && money['owing'] is Map) {
+    final owing = _i((money['owing'] as Map)['minor']) ?? 0;
+    lines.add(owing > 0 ? 'Owes ${randFromMinor(owing)}' : 'Owes nothing');
+  }
+  final quotations = r['quotations'];
+  if (quotations is Map) lines.add('${_i(quotations['openCount']) ?? 0} open quotation${(_i(quotations['openCount']) ?? 0) == 1 ? '' : 's'}');
+  final jobs = r['jobs'];
+  if (jobs is Map) {
+    lines.add('${_i(jobs['openCount']) ?? 0} open job${(_i(jobs['openCount']) ?? 0) == 1 ? '' : 's'}');
+    for (final j in _maps(jobs['open'])) {
+      final d = _s(j['description']);
+      if (d.isNotEmpty) lines.add('  ${_cut(d, 100)}${_s(j['scheduledOn']).isEmpty ? '' : ' · ${_s(j['scheduledOn'])}'}');
+    }
+  }
+  final cases = r['cases'];
+  if (cases is Map) {
+    lines.add('${_i(cases['openCount']) ?? 0} open service case${(_i(cases['openCount']) ?? 0) == 1 ? '' : 's'}');
+    for (final c in _maps(cases['open'])) {
+      final d = _s(c['description']);
+      if (d.isNotEmpty) lines.add('  ${_cut(d, 100)}');
+    }
+  }
+  final messages = r['messages'];
+  if (messages is Map) {
+    for (final m in _maps(messages['latest'])) {
+      final p = _s(m['preview']);
+      if (p.isNotEmpty) lines.add('${_s(m['direction']) == 'out' ? 'You' : 'They'}: ${_cut(p, 120)}');
+    }
+  }
+  return PartyOverview(name, lines);
+}
+
+class PartyOverviewPage extends StatefulWidget {
+  final EngineApi api;
+  final int partyId;
+  final String name;
+  const PartyOverviewPage({super.key, required this.api, required this.partyId, required this.name});
+
+  @override
+  State<PartyOverviewPage> createState() => _PartyOverviewPageState();
+}
+
+class _PartyOverviewPageState extends State<PartyOverviewPage> {
+  PartyOverview? _view;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    PartyOverview? parsed;
+    try {
+      final response = await widget.api.read('/engine/overview?party=${widget.partyId}');
+      parsed = parseOverview(response.status, response.body);
+    } catch (_) {
+      parsed = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _view = parsed;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final view = _view;
+    return Scaffold(
+      appBar: AppBar(title: Text(view?.name ?? widget.name)),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(key: Key('overview-loading')))
+          : view == null
+              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('This could not be loaded.', key: Key('overview-failed')),
+                  TextButton(key: const Key('overview-retry'), onPressed: () {
+                    setState(() => _loading = true);
+                    _load();
+                  }, child: const Text('Try again')),
+                ]))
+              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.all(16), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
+    );
+  }
 }
