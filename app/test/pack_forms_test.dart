@@ -24,18 +24,35 @@ class _Api extends FixtureEngineApi {
           'parties': [
             <String, Object?>{'id': 3, 'name': 'Mokoena', 'roles': ['customer']},
             <String, Object?>{'id': 4, 'name': 'Timber Supplies', 'roles': ['supplier']},
+            <String, Object?>{'id': 5, 'name': 'Sepo', 'roles': ['installer']},
           ],
         },
       });
 
   @override
-  Future<EngineResponse> read(String path) async => const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'leads': [], 'cases': [], 'assets': []}});
+  Future<EngineResponse> read(String path) async => const EngineResponse(200, <String, Object?>{
+        'status': 'ok',
+        'result': <String, Object?>{
+          'leads': [<String, Object?>{'id': 11, 'name': 'Zandile', 'stage': 'new'}],
+          'cases': [<String, Object?>{'id': 21, 'partyId': 3, 'partyName': 'Mokoena', 'description': 'Squeaky boards'}],
+          'assets': [<String, Object?>{'id': 31, 'name': 'The Hilux', 'kind': 'vehicle', 'serviceState': 'ok'}],
+        },
+      });
 }
 
 const _held = EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 9, 'message': 'Held for approval.'});
 
 Future<void> _open(WidgetTester tester, Widget form) async {
   await tester.pumpWidget(MaterialApp(home: form));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _menu(WidgetTester tester, Widget room, String prefix, int action) async {
+  await tester.pumpWidget(MaterialApp(home: Scaffold(body: room)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('$prefix-menu-0')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(Key('$prefix-action-0-$action')));
   await tester.pumpAndSettle();
 }
 
@@ -122,5 +139,90 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: InboxRoom(api: _Api(_held)))));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('inbox-add')), findsNothing);
+  });
+
+
+  testWidgets('lead menu: move along, won (customers only) and did not go ahead each send one held proposal about THAT lead', (tester) async {
+    var api = _Api(_held);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 0);
+    await tester.tap(find.byKey(const Key('lead-stage-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent, isEmpty);
+    await tester.tap(find.byKey(const Key('lead-stage-pick')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('quoted').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lead-stage-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'lead.advance', 'payload': <String, Object?>{'leadId': 11, 'stage': 'quoted'}});
+
+    api = _Api(_held);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 1);
+    await tester.tap(find.byKey(const Key('lead-win-pick')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sepo'), findsNothing);
+    await tester.tap(find.text('Mokoena').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lead-win-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'lead.win', 'payload': <String, Object?>{'leadId': 11, 'partyId': 3}});
+
+    api = _Api(_held);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 2);
+    await tester.tap(find.byKey(const Key('lead-lose-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent, isEmpty);
+    await tester.enterText(find.byKey(const Key('lead-lose-text')), 'Went with someone cheaper');
+    await tester.tap(find.byKey(const Key('lead-lose-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'lead.lose', 'payload': <String, Object?>{'leadId': 11, 'reason': 'Went with someone cheaper'}});
+  });
+
+  testWidgets('case menu: only installers are offered, and "take them off" sends a null assignee; resolve needs words', (tester) async {
+    var api = _Api(_held);
+    await _menu(tester, CasesRoom(api: api), 'cases', 0);
+    await tester.tap(find.byKey(const Key('case-assign-none')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('case-assign-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'case.assign', 'payload': <String, Object?>{'caseId': 21, 'assigneeId': null}});
+
+    api = _Api(_held);
+    await _menu(tester, CasesRoom(api: api), 'cases', 0);
+    await tester.tap(find.byKey(const Key('case-assign-pick')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mokoena'), findsNothing);
+    await tester.tap(find.text('Sepo').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('case-assign-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single['payload'], <String, Object?>{'caseId': 21, 'assigneeId': 5});
+
+    api = _Api(_held);
+    await _menu(tester, CasesRoom(api: api), 'cases', 1);
+    await tester.enterText(find.byKey(const Key('case-resolve-text')), 'Re-fixed the boards');
+    await tester.tap(find.byKey(const Key('case-resolve-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'case.resolve', 'payload': <String, Object?>{'caseId': 21, 'resolution': 'Re-fixed the boards'}});
+  });
+
+  testWidgets('vehicle menu: a service needs a real date; retire needs a reason', (tester) async {
+    var api = _Api(_held);
+    await _menu(tester, AssetsRoom(api: api), 'assets', 0);
+    await tester.enterText(find.byKey(const Key('asset-service-on')), 'yesterday');
+    await tester.tap(find.byKey(const Key('asset-service-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent, isEmpty);
+    await tester.enterText(find.byKey(const Key('asset-service-on')), '2026-12-01');
+    await tester.tap(find.byKey(const Key('asset-service-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'asset.service', 'payload': <String, Object?>{'assetId': 31, 'on': '2026-12-01'}});
+
+    api = _Api(_held);
+    await _menu(tester, AssetsRoom(api: api), 'assets', 1);
+    await tester.enterText(find.byKey(const Key('asset-retire-text')), 'Sold');
+    await tester.tap(find.byKey(const Key('asset-retire-send')));
+    await tester.pumpAndSettle();
+    expect(api.sent.single, <String, Object?>{'capability': 'asset.retire', 'payload': <String, Object?>{'assetId': 31, 'reason': 'Sold'}});
   });
 }

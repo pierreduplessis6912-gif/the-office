@@ -16,7 +16,9 @@ class PackRow {
   final int? partyId;
   /// An inbound message nobody has matched: tapping it asks which customer it belongs to.
   final int? matchMessageId;
-  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId});
+  /// The record's own number, for the actions in its menu.
+  final int? recordId;
+  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId});
 }
 
 class PackView {
@@ -73,7 +75,7 @@ PackView? parseLeads(int status, Object? body) {
     final name = _s(l['name']);
     if (name.isEmpty) continue;
     final estimate = _i(l['estimateMinor']);
-    rows.add(PackRow(name, _join([_s(l['description']), _s(l['source']), estimate == null ? '' : randFromMinor(estimate)]), tag: _s(l['stage'])));
+    rows.add(PackRow(name, _join([_s(l['description']), _s(l['source']), estimate == null ? '' : randFromMinor(estimate)]), tag: _s(l['stage']), recordId: _i(l['id'])));
   }
   final pipeline = r['pipeline'];
   var summary = '';
@@ -98,7 +100,7 @@ PackView? parseCases(int status, Object? body) {
     if (description.isEmpty) continue;
     final assignee = _s(c['assigneeName']);
     final days = _i(c['daysOpen']);
-    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : '$days days open']), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId'])));
+    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : '$days days open']), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId']), recordId: _i(c['id'])));
   }
   return PackView(rows, truncated: r['truncated'] == true);
 }
@@ -120,7 +122,7 @@ PackView? parseAssets(int status, Object? body) {
       'ok' => due.isEmpty ? '' : 'Next service $due',
       _ => 'No service schedule',
     };
-    rows.add(PackRow(name, _join([_s(a['identifier']), when]), tag: _s(a['kind']), warn: state == 'overdue' || state == 'due_soon'));
+    rows.add(PackRow(name, _join([_s(a['identifier']), when]), tag: _s(a['kind']), warn: state == 'overdue' || state == 'due_soon', recordId: _i(a['id'])));
   }
   return PackView(rows, truncated: r['truncated'] == true);
 }
@@ -146,6 +148,13 @@ PackView? parseCapacity(int status, Object? body) {
   return PackView(rows, summary: _join([conflicts.isEmpty ? '' : '${conflicts.length} clash${conflicts.length == 1 ? '' : 'es'}', unassigned == 0 ? '' : '$unassigned dated job${unassigned == 1 ? '' : 's'} with nobody on them']));
 }
 
+/// One thing the person can do about a row: a label and the small form it opens (which only sends a proposal to be held).
+class PackAction {
+  final String label;
+  final Widget Function(EngineApi api, PackRow row) form;
+  const PackAction(this.label, this.form);
+}
+
 class PackRoom extends StatefulWidget {
   final EngineApi api;
   final String keyPrefix;
@@ -156,7 +165,9 @@ class PackRoom extends StatefulWidget {
   /// An add form this room offers (a lead, a case, a vehicle): the form only sends a proposal to be held.
   final String? addLabel;
   final Widget Function(EngineApi api)? addForm;
-  const PackRoom({super.key, required this.api, required this.keyPrefix, required this.path, required this.parse, required this.emptyText, required this.failedText, this.addLabel, this.addForm});
+  /// What can be done about one row (its menu); empty or null for none.
+  final List<PackAction> Function(PackRow row)? actions;
+  const PackRoom({super.key, required this.api, required this.keyPrefix, required this.path, required this.parse, required this.emptyText, required this.failedText, this.addLabel, this.addForm, this.actions});
 
   @override
   State<PackRoom> createState() => _PackRoomState();
@@ -220,6 +231,25 @@ class _PackRoomState extends State<PackRoom> {
     await _load();
   }
 
+  Future<void> _act(PackRow row, PackAction a) async {
+    final done = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(builder: (_) => a.form(widget.api, row)));
+    if (done == true && mounted) await _load();
+  }
+
+  Widget? _trailing(PackRow row, int i) {
+    final tag = row.tag.isEmpty ? null : Text(row.tag, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)));
+    final list = widget.actions == null || row.recordId == null ? const <PackAction>[] : widget.actions!(row);
+    if (list.isEmpty) return tag;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (tag != null) tag,
+      PopupMenuButton<int>(
+        key: Key('${widget.keyPrefix}-menu-$i'),
+        onSelected: (k) => _act(row, list[k]),
+        itemBuilder: (_) => [for (var k = 0; k < list.length; k++) PopupMenuItem<int>(key: Key('${widget.keyPrefix}-action-$i-$k'), value: k, child: Text(list[k].label))],
+      ),
+    ]);
+  }
+
   Widget _addButton() => Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
         child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(key: Key('${widget.keyPrefix}-add'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => widget.addForm!(widget.api))), icon: const Icon(Icons.add), label: Text(widget.addLabel!))),
@@ -255,7 +285,7 @@ class _PackRoomState extends State<PackRoom> {
               leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFFB3261E) : const Color(0xFF8A8A90)),
               title: Text(view.rows[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: view.rows[i].detail.isEmpty ? null : Text(view.rows[i].detail),
-              trailing: view.rows[i].tag.isEmpty ? null : Text(view.rows[i].tag, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+              trailing: _trailing(view.rows[i], i),
               onTap: view.rows[i].matchMessageId != null ? () => _match(view.rows[i].matchMessageId!) : view.rows[i].partyId == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartyOverviewPage(api: widget.api, partyId: view.rows[i].partyId!, name: view.rows[i].title))),
             ),
           ),
@@ -276,21 +306,31 @@ class LeadsRoom extends StatelessWidget {
   final EngineApi api;
   const LeadsRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.', addLabel: 'Note a lead', addForm: (a) => LeadForm(api: a));
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.', addLabel: 'Note a lead', addForm: (a) => LeadForm(api: a), actions: (r) => [
+        PackAction('Move along', (a, row) => LeadStageAction(api: a, leadId: row.recordId!)),
+        PackAction('Won: became a customer', (a, row) => PickPartyAction(api: a, keyPrefix: 'lead-win', title: 'A lead became a customer', capability: 'lead.win', idKey: 'leadId', recordId: row.recordId!, role: 'customer', partyKey: 'partyId', label: 'Which customer')),
+        PackAction('Did not go ahead', (a, row) => TextAction(api: a, keyPrefix: 'lead-lose', title: 'A lead did not go ahead', capability: 'lead.lose', idKey: 'leadId', recordId: row.recordId!, textKey: 'reason', textLabel: 'Why not')),
+      ]);
 }
 
 class CasesRoom extends StatelessWidget {
   final EngineApi api;
   const CasesRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.', addLabel: 'Open a service case', addForm: (a) => CaseForm(api: a));
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.', addLabel: 'Open a service case', addForm: (a) => CaseForm(api: a), actions: (r) => [
+        PackAction('Put someone on it', (a, row) => PickPartyAction(api: a, keyPrefix: 'case-assign', title: 'Put someone on a case', capability: 'case.assign', idKey: 'caseId', recordId: row.recordId!, role: 'installer', partyKey: 'assigneeId', label: 'Who', allowNone: true)),
+        PackAction('Resolve', (a, row) => TextAction(api: a, keyPrefix: 'case-resolve', title: 'Resolve a service case', capability: 'case.resolve', idKey: 'caseId', recordId: row.recordId!, textKey: 'resolution', textLabel: 'What was done')),
+      ]);
 }
 
 class AssetsRoom extends StatelessWidget {
   final EngineApi api;
   const AssetsRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.', addLabel: 'Register a vehicle or tool', addForm: (a) => AssetForm(api: a));
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.', addLabel: 'Register a vehicle or tool', addForm: (a) => AssetForm(api: a), actions: (r) => [
+        PackAction('Record a service', (a, row) => AssetServiceAction(api: a, assetId: row.recordId!)),
+        PackAction('Retire', (a, row) => TextAction(api: a, keyPrefix: 'asset-retire', title: 'Retire a vehicle or tool', capability: 'asset.retire', idKey: 'assetId', recordId: row.recordId!, textKey: 'reason', textLabel: 'Why')),
+      ]);
 }
 
 class CapacityRoom extends StatelessWidget {

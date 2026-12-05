@@ -237,3 +237,197 @@ class _AssetFormState extends State<AssetForm> {
         },
       );
 }
+
+
+// ---- ACTIONS ON ONE RECORD (a menu on a row): each is a small form that sends one held proposal about THAT record. The record's number comes from the row the engine sent; the person supplies only the words or the choice. ----
+
+/// A form of one or two typed fields about one record.
+class TextAction extends StatefulWidget {
+  final EngineApi api;
+  final String keyPrefix;
+  final String title;
+  final String capability;
+  final String idKey;
+  final int recordId;
+  final String textKey;
+  final String textLabel;
+  final bool required;
+  const TextAction({super.key, required this.api, required this.keyPrefix, required this.title, required this.capability, required this.idKey, required this.recordId, required this.textKey, required this.textLabel, this.required = true});
+
+  @override
+  State<TextAction> createState() => _TextActionState();
+}
+
+class _TextActionState extends State<TextAction> {
+  final _text = TextEditingController();
+
+  @override
+  Widget build(BuildContext context) => _FormShell(
+        api: widget.api,
+        keyPrefix: widget.keyPrefix,
+        title: widget.title,
+        capability: widget.capability,
+        fields: (_) => [_field('${widget.keyPrefix}-text', _text, widget.textLabel, lines: 2)],
+        build: () {
+          final t = _text.text.trim();
+          if (t.isEmpty && widget.required) return (payload: null, missing: 'Type a few words first.');
+          return (payload: <String, Object?>{widget.idKey: widget.recordId, if (t.isNotEmpty) widget.textKey: t}, missing: null);
+        },
+      );
+}
+
+/// Moves a lead to the next stage the person picks. The engine decides whether the move is allowed.
+class LeadStageAction extends StatefulWidget {
+  final EngineApi api;
+  final int leadId;
+  const LeadStageAction({super.key, required this.api, required this.leadId});
+
+  @override
+  State<LeadStageAction> createState() => _LeadStageActionState();
+}
+
+class _LeadStageActionState extends State<LeadStageAction> {
+  String? _stage;
+
+  @override
+  Widget build(BuildContext context) => _FormShell(
+        api: widget.api,
+        keyPrefix: 'lead-stage',
+        title: 'Move a lead along',
+        capability: 'lead.advance',
+        fields: (changed) => [
+          DropdownButtonFormField<String>(
+            key: const Key('lead-stage-pick'),
+            initialValue: _stage,
+            decoration: const InputDecoration(labelText: 'Where is it now', border: OutlineInputBorder()),
+            items: [for (final x in const <String>['new', 'contacted', 'quoted']) DropdownMenuItem<String>(value: x, child: Text(x))],
+            onChanged: (v) {
+              _stage = v;
+              changed();
+            },
+          ),
+        ],
+        build: () => _stage == null ? (payload: null, missing: 'Choose the stage first.') : (payload: <String, Object?>{'leadId': widget.leadId, 'stage': _stage}, missing: null),
+      );
+}
+
+/// Picks one party of a role (a customer for a won lead, an installer for a case) and sends it with the record's number. With [allowNone] the person may take whoever is on it off.
+class PickPartyAction extends StatefulWidget {
+  final EngineApi api;
+  final String keyPrefix;
+  final String title;
+  final String capability;
+  final String idKey;
+  final int recordId;
+  final String role;
+  final String partyKey;
+  final String label;
+  final bool allowNone;
+  const PickPartyAction({super.key, required this.api, required this.keyPrefix, required this.title, required this.capability, required this.idKey, required this.recordId, required this.role, required this.partyKey, required this.label, this.allowNone = false});
+
+  @override
+  State<PickPartyAction> createState() => _PickPartyActionState();
+}
+
+class _PickPartyActionState extends State<PickPartyAction> {
+  List<PartyEntry> _people = <PartyEntry>[];
+  int? _picked;
+  bool _none = false;
+  bool _loading = true;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    List<PartyEntry>? list;
+    try {
+      final r = await widget.api.parties(role: widget.role);
+      list = parsePartyList(r.status, r.body);
+    } catch (_) {
+      list = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _people = (list ?? <PartyEntry>[]).where((x) => x.roles.contains(widget.role)).toList();
+      _failed = list == null;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.keyPrefix;
+    if (_loading) return Scaffold(appBar: AppBar(title: Text(widget.title)), body: Center(child: CircularProgressIndicator(key: Key('$p-loading'))));
+    if (_failed) return Scaffold(appBar: AppBar(title: Text(widget.title)), body: Center(child: Text('That list could not be read. Try again.', key: Key('$p-error'))));
+    return _FormShell(
+      api: widget.api,
+      keyPrefix: p,
+      title: widget.title,
+      capability: widget.capability,
+      fields: (changed) => [
+        DropdownButtonFormField<int>(
+          key: Key('$p-pick'),
+          initialValue: _picked,
+          decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder()),
+          items: [for (final x in _people) DropdownMenuItem<int>(value: x.id, child: Text(x.name))],
+          onChanged: (v) {
+            _picked = v;
+            _none = false;
+            changed();
+          },
+        ),
+        if (widget.allowNone) TextButton(key: Key('$p-none'), onPressed: () {
+          _picked = null;
+          _none = true;
+          changed();
+        }, child: Text(_none ? 'Taking them off (tap Send)' : 'Take whoever is on it off')),
+      ],
+      build: () {
+        if (_picked == null && !_none) return (payload: null, missing: 'Make a choice first.');
+        return (payload: <String, Object?>{widget.idKey: widget.recordId, widget.partyKey: _none ? null : _picked}, missing: null);
+      },
+    );
+  }
+}
+
+/// Records that a vehicle or tool was serviced on a day, with an optional note.
+class AssetServiceAction extends StatefulWidget {
+  final EngineApi api;
+  final int assetId;
+  final DateTime Function()? clock;
+  const AssetServiceAction({super.key, required this.api, required this.assetId, this.clock});
+
+  @override
+  State<AssetServiceAction> createState() => _AssetServiceActionState();
+}
+
+class _AssetServiceActionState extends State<AssetServiceAction> {
+  late final TextEditingController _on;
+  final _note = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final d = (widget.clock ?? DateTime.now)();
+    String two(int n) => n.toString().padLeft(2, '0');
+    _on = TextEditingController(text: '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}');
+  }
+
+  @override
+  Widget build(BuildContext context) => _FormShell(
+        api: widget.api,
+        keyPrefix: 'asset-service',
+        title: 'Record a service',
+        capability: 'asset.service',
+        fields: (_) => [_field('asset-service-on', _on, 'Serviced on'), _field('asset-service-note', _note, 'Note (optional)')],
+        build: () {
+          final on = _on.text.trim();
+          if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(on)) return (payload: null, missing: 'Type the date as 2026-11-30.');
+          return (payload: <String, Object?>{'assetId': widget.assetId, 'on': on, if (_opt(_note) != null) 'note': _opt(_note)}, missing: null);
+        },
+      );
+}
