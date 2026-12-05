@@ -230,11 +230,13 @@ void main() {
   testWidgets('correct details: only the filled boxes are sent, with the record\'s number; an empty form is not sent', (tester) async {
     var api = _Api(_held);
     await _menu(tester, LeadsRoom(api: api), 'leads', 0);
+    await tester.ensureVisible(find.byKey(const Key('lead-edit-send')));
     await tester.tap(find.byKey(const Key('lead-edit-send')));
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
     await tester.enterText(find.byKey(const Key('lead-edit-phone')), '083 111 2222');
     await tester.enterText(find.byKey(const Key('lead-edit-estimate')), '5000');
+    await tester.ensureVisible(find.byKey(const Key('lead-edit-send')));
     await tester.tap(find.byKey(const Key('lead-edit-send')));
     await tester.pumpAndSettle();
     expect(api.sent.single, <String, Object?>{'capability': 'lead.edit', 'payload': <String, Object?>{'leadId': 11, 'phone': '083 111 2222', 'estimateMinor': 500000}});
@@ -242,6 +244,7 @@ void main() {
     api = _Api(_held);
     await _menu(tester, CasesRoom(api: api), 'cases', 0);
     await tester.enterText(find.byKey(const Key('case-edit-site')), '12 Marine Drive');
+    await tester.ensureVisible(find.byKey(const Key('case-edit-send')));
     await tester.tap(find.byKey(const Key('case-edit-send')));
     await tester.pumpAndSettle();
     expect(api.sent.single, <String, Object?>{'capability': 'case.edit', 'payload': <String, Object?>{'caseId': 21, 'siteAddress': '12 Marine Drive'}});
@@ -249,11 +252,13 @@ void main() {
     api = _Api(_held);
     await _menu(tester, AssetsRoom(api: api), 'assets', 0);
     await tester.enterText(find.byKey(const Key('asset-edit-every')), '0');
+    await tester.ensureVisible(find.byKey(const Key('asset-edit-send')));
     await tester.tap(find.byKey(const Key('asset-edit-send')));
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
     await tester.enterText(find.byKey(const Key('asset-edit-every')), '90');
     await tester.enterText(find.byKey(const Key('asset-edit-identifier')), 'ND 123-456');
+    await tester.ensureVisible(find.byKey(const Key('asset-edit-send')));
     await tester.tap(find.byKey(const Key('asset-edit-send')));
     await tester.pumpAndSettle();
     expect(api.sent.single, <String, Object?>{'capability': 'asset.edit', 'payload': <String, Object?>{'assetId': 31, 'identifier': 'ND 123-456', 'serviceEveryDays': 90}});
