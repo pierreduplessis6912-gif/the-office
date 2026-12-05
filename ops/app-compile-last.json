@@ -1,22 +1,18 @@
 {
- "commit": "b6aa94d",
- "when": "2026-12-05T19:33:37.494566+00:00",
+ "commit": "e7fece1",
+ "when": "2026-12-05T19:39:09.407374+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/pack_forms_test.dart: lead menu: move along, won (customers only) and did not go ahead each send one held proposal about THAT lead (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/pack_forms_test.dart: case menu: only installers are offered, and \"take them off\" sends a null assignee; resolve needs words (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/pack_forms_test.dart: vehicle menu: a service needs a real date; retire needs a reason (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::556 tests passed, 3 failed."
+  "\ud83c\udf89 559 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
