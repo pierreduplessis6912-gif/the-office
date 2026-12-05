@@ -29,8 +29,26 @@ class _Api extends FixtureEngineApi {
         },
       });
 
+  final List<String> asked = <String>[];
+
   @override
-  Future<EngineResponse> read(String path) async => const EngineResponse(200, <String, Object?>{
+  Future<EngineResponse> read(String path) async {
+    asked.add(path);
+    if (path.startsWith('/engine/history')) {
+      return const EngineResponse(200, <String, Object?>{
+        'status': 'ok',
+        'result': <String, Object?>{
+          'entries': [
+            <String, Object?>{'at': '2026-12-01T08:00:00Z', 'by': 'owner@example.com', 'type': 'lead.created', 'text': 'Noted as a lead: Zandile'},
+            <String, Object?>{'at': '2026-12-02T09:30:00Z', 'by': 'clerk@example.com', 'type': 'lead.edited', 'text': 'Details corrected: phone'},
+          ],
+        },
+      });
+    }
+    return _rows;
+  }
+
+  static const EngineResponse _rows = EngineResponse(200, <String, Object?>{
         'status': 'ok',
         'result': <String, Object?>{
           'leads': [<String, Object?>{'id': 11, 'name': 'Zandile', 'stage': 'new'}],
@@ -145,7 +163,7 @@ void main() {
 
   testWidgets('lead menu: move along, won (customers only) and did not go ahead each send one held proposal about THAT lead', (tester) async {
     var api = _Api(_held);
-    await _menu(tester, LeadsRoom(api: api), 'leads', 1);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 2);
     await tester.tap(find.byKey(const Key('lead-stage-send')));
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
@@ -158,7 +176,7 @@ void main() {
     expect(api.sent.single, <String, Object?>{'capability': 'lead.advance', 'payload': <String, Object?>{'leadId': 11, 'stage': 'quoted'}});
 
     api = _Api(_held);
-    await _menu(tester, LeadsRoom(api: api), 'leads', 2);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 3);
     await tester.tap(find.byKey(const Key('lead-win-pick')));
     await tester.pumpAndSettle();
     expect(find.text('Sepo'), findsNothing);
@@ -169,7 +187,7 @@ void main() {
     expect(api.sent.single, <String, Object?>{'capability': 'lead.win', 'payload': <String, Object?>{'leadId': 11, 'partyId': 3}});
 
     api = _Api(_held);
-    await _menu(tester, LeadsRoom(api: api), 'leads', 3);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 4);
     await tester.tap(find.byKey(const Key('lead-lose-send')));
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
@@ -181,7 +199,7 @@ void main() {
 
   testWidgets('case menu: only installers are offered, and "take them off" sends a null assignee; resolve needs words', (tester) async {
     var api = _Api(_held);
-    await _menu(tester, CasesRoom(api: api), 'cases', 1);
+    await _menu(tester, CasesRoom(api: api), 'cases', 2);
     await tester.tap(find.byKey(const Key('case-assign-none')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('case-assign-send')));
@@ -189,7 +207,7 @@ void main() {
     expect(api.sent.single, <String, Object?>{'capability': 'case.assign', 'payload': <String, Object?>{'caseId': 21, 'assigneeId': null}});
 
     api = _Api(_held);
-    await _menu(tester, CasesRoom(api: api), 'cases', 1);
+    await _menu(tester, CasesRoom(api: api), 'cases', 2);
     await tester.tap(find.byKey(const Key('case-assign-pick')));
     await tester.pumpAndSettle();
     expect(find.text('Mokoena'), findsNothing);
@@ -200,7 +218,7 @@ void main() {
     expect(api.sent.single['payload'], <String, Object?>{'caseId': 21, 'assigneeId': 5});
 
     api = _Api(_held);
-    await _menu(tester, CasesRoom(api: api), 'cases', 2);
+    await _menu(tester, CasesRoom(api: api), 'cases', 3);
     await tester.enterText(find.byKey(const Key('case-resolve-text')), 'Re-fixed the boards');
     await tester.tap(find.byKey(const Key('case-resolve-send')));
     await tester.pumpAndSettle();
@@ -209,7 +227,7 @@ void main() {
 
   testWidgets('vehicle menu: a service needs a real date; retire needs a reason', (tester) async {
     var api = _Api(_held);
-    await _menu(tester, AssetsRoom(api: api), 'assets', 1);
+    await _menu(tester, AssetsRoom(api: api), 'assets', 2);
     await tester.enterText(find.byKey(const Key('asset-service-on')), 'yesterday');
     await tester.tap(find.byKey(const Key('asset-service-send')));
     await tester.pumpAndSettle();
@@ -220,7 +238,7 @@ void main() {
     expect(api.sent.single, <String, Object?>{'capability': 'asset.service', 'payload': <String, Object?>{'assetId': 31, 'on': '2026-12-01'}});
 
     api = _Api(_held);
-    await _menu(tester, AssetsRoom(api: api), 'assets', 2);
+    await _menu(tester, AssetsRoom(api: api), 'assets', 3);
     await tester.enterText(find.byKey(const Key('asset-retire-text')), 'Sold');
     await tester.tap(find.byKey(const Key('asset-retire-send')));
     await tester.pumpAndSettle();
@@ -229,7 +247,7 @@ void main() {
 
   testWidgets('correct details: only the filled boxes are sent, with the record\'s number; an empty form is not sent', (tester) async {
     var api = _Api(_held);
-    await _menu(tester, LeadsRoom(api: api), 'leads', 0);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 1);
     await tester.ensureVisible(find.byKey(const Key('lead-edit-send')));
     await tester.tap(find.byKey(const Key('lead-edit-send')));
     await tester.pumpAndSettle();
@@ -242,7 +260,7 @@ void main() {
     expect(api.sent.single, <String, Object?>{'capability': 'lead.edit', 'payload': <String, Object?>{'leadId': 11, 'phone': '083 111 2222', 'estimateMinor': 500000}});
 
     api = _Api(_held);
-    await _menu(tester, CasesRoom(api: api), 'cases', 0);
+    await _menu(tester, CasesRoom(api: api), 'cases', 1);
     await tester.enterText(find.byKey(const Key('case-edit-site')), '12 Marine Drive');
     await tester.ensureVisible(find.byKey(const Key('case-edit-send')));
     await tester.tap(find.byKey(const Key('case-edit-send')));
@@ -250,7 +268,7 @@ void main() {
     expect(api.sent.single, <String, Object?>{'capability': 'case.edit', 'payload': <String, Object?>{'caseId': 21, 'siteAddress': '12 Marine Drive'}});
 
     api = _Api(_held);
-    await _menu(tester, AssetsRoom(api: api), 'assets', 0);
+    await _menu(tester, AssetsRoom(api: api), 'assets', 1);
     await tester.enterText(find.byKey(const Key('asset-edit-every')), '0');
     await tester.ensureVisible(find.byKey(const Key('asset-edit-send')));
     await tester.tap(find.byKey(const Key('asset-edit-send')));
@@ -262,5 +280,24 @@ void main() {
     await tester.tap(find.byKey(const Key('asset-edit-send')));
     await tester.pumpAndSettle();
     expect(api.sent.single, <String, Object?>{'capability': 'asset.edit', 'payload': <String, Object?>{'assetId': 31, 'identifier': 'ND 123-456', 'serviceEveryDays': 90}});
+  });
+
+  testWidgets('History shows everything recorded about that record, with who and when, from the engine\'s own words', (tester) async {
+    final api = _Api(_held);
+    await _menu(tester, LeadsRoom(api: api), 'leads', 0);
+    expect(api.asked, contains('/engine/history?kind=lead&id=11'));
+    expect(find.text('Noted as a lead: Zandile'), findsOneWidget);
+    expect(find.text('Details corrected: phone'), findsOneWidget);
+    expect(find.text('2026-12-02 · clerk@example.com'), findsOneWidget);
+    expect(api.sent, isEmpty);
+    await _menu(tester, AssetsRoom(api: api), 'assets', 0);
+    expect(api.asked, contains('/engine/history?kind=asset&id=31'));
+  });
+
+  test('history: entries without words are dropped; an unreadable answer is null', () {
+    final v = parseHistory(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'entries': [<String, Object?>{'at': '2026-12-02T09:30:00Z', 'text': ''}, <String, Object?>{'at': '2026-12-03', 'by': 'a@b.example', 'text': 'Retired: sold'}]}});
+    expect(v!.length, 1);
+    expect(v.single.by, 'a@b.example');
+    expect(parseHistory(404, <String, Object?>{}), isNull);
   });
 }

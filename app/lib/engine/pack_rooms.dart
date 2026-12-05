@@ -307,6 +307,7 @@ class LeadsRoom extends StatelessWidget {
   const LeadsRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'leads', path: '/engine/leads?status=open', parse: parseLeads, emptyText: 'No open leads.', failedText: 'I could not read the leads.', addLabel: 'Note a lead', addForm: (a) => LeadForm(api: a), actions: (r) => [
+        PackAction('History', (a, row) => HistoryPage(api: a, kind: 'lead', id: row.recordId!, name: row.title)),
         PackAction('Correct details', (a, row) => LeadEditAction(api: a, leadId: row.recordId!)),
         PackAction('Move along', (a, row) => LeadStageAction(api: a, leadId: row.recordId!)),
         PackAction('Won: became a customer', (a, row) => PickPartyAction(api: a, keyPrefix: 'lead-win', title: 'A lead became a customer', capability: 'lead.win', idKey: 'leadId', recordId: row.recordId!, role: 'customer', partyKey: 'partyId', label: 'Which customer')),
@@ -319,6 +320,7 @@ class CasesRoom extends StatelessWidget {
   const CasesRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'cases', path: '/engine/cases?status=open', parse: parseCases, emptyText: 'No open service cases.', failedText: 'I could not read the service cases.', addLabel: 'Open a service case', addForm: (a) => CaseForm(api: a), actions: (r) => [
+        PackAction('History', (a, row) => HistoryPage(api: a, kind: 'case', id: row.recordId!, name: row.title)),
         PackAction('Correct details', (a, row) => CaseEditAction(api: a, caseId: row.recordId!)),
         PackAction('Put someone on it', (a, row) => PickPartyAction(api: a, keyPrefix: 'case-assign', title: 'Put someone on a case', capability: 'case.assign', idKey: 'caseId', recordId: row.recordId!, role: 'installer', partyKey: 'assigneeId', label: 'Who', allowNone: true)),
         PackAction('Resolve', (a, row) => TextAction(api: a, keyPrefix: 'case-resolve', title: 'Resolve a service case', capability: 'case.resolve', idKey: 'caseId', recordId: row.recordId!, textKey: 'resolution', textLabel: 'What was done')),
@@ -330,6 +332,7 @@ class AssetsRoom extends StatelessWidget {
   const AssetsRoom({super.key, required this.api});
   @override
   Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'assets', path: '/engine/assets', parse: parseAssets, emptyText: 'No vehicles or tools registered.', failedText: 'I could not read the vehicles and tools.', addLabel: 'Register a vehicle or tool', addForm: (a) => AssetForm(api: a), actions: (r) => [
+        PackAction('History', (a, row) => HistoryPage(api: a, kind: 'asset', id: row.recordId!, name: row.title)),
         PackAction('Correct details', (a, row) => AssetEditAction(api: a, assetId: row.recordId!)),
         PackAction('Record a service', (a, row) => AssetServiceAction(api: a, assetId: row.recordId!)),
         PackAction('Retire', (a, row) => TextAction(api: a, keyPrefix: 'asset-retire', title: 'Retire a vehicle or tool', capability: 'asset.retire', idKey: 'assetId', recordId: row.recordId!, textKey: 'reason', textLabel: 'Why')),
@@ -442,6 +445,86 @@ class _PartyOverviewPageState extends State<PartyOverviewPage> {
                   }, child: const Text('Try again')),
                 ]))
               : ListView(key: const Key('overview-list'), padding: const EdgeInsets.all(16), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
+    );
+  }
+}
+
+
+/// Everything the engine recorded about one lead, case or vehicle, oldest first, in the engine's own words (GET /engine/history). The app only displays it.
+class HistoryEntry {
+  final String when;
+  final String by;
+  final String text;
+  const HistoryEntry(this.when, this.by, this.text);
+}
+
+List<HistoryEntry>? parseHistory(int status, Object? body) {
+  final r = _result(status, body);
+  if (r == null) return null;
+  final out = <HistoryEntry>[];
+  for (final e in _maps(r['entries'])) {
+    final text = _s(e['text']);
+    if (text.isEmpty) continue;
+    final at = _s(e['at']);
+    out.add(HistoryEntry(at.length >= 10 ? at.substring(0, 10) : at, _s(e['by']), text));
+  }
+  return out;
+}
+
+class HistoryPage extends StatefulWidget {
+  final EngineApi api;
+  final String kind;
+  final int id;
+  final String name;
+  const HistoryPage({super.key, required this.api, required this.kind, required this.id, required this.name});
+
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  List<HistoryEntry>? _entries;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    List<HistoryEntry>? parsed;
+    try {
+      final r = await widget.api.read('/engine/history?kind=${widget.kind}&id=${widget.id}');
+      parsed = parseHistory(r.status, r.body);
+    } catch (_) {
+      parsed = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _entries = parsed;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = _entries;
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.name)),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(key: Key('history-loading')))
+          : entries == null
+              ? Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  const Text('This could not be loaded.', key: Key('history-failed')),
+                  TextButton(key: const Key('history-retry'), onPressed: () {
+                    setState(() => _loading = true);
+                    _load();
+                  }, child: const Text('Try again')),
+                ]))
+              : ListView(key: const Key('history-list'), padding: const EdgeInsets.all(16), children: [
+                  for (final e in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(e.text), subtitle: Text(e.by.isEmpty ? e.when : '${e.when} · ${e.by}')),
+                ]),
     );
   }
 }
