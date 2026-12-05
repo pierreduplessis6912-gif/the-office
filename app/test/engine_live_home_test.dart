@@ -22,7 +22,8 @@ class _InboxApi extends FixtureEngineApi {
   @override
   Future<EngineResponse> read(String path) async {
     asked.add(path);
-    return path.startsWith('/engine/inbox') ? answer : super.read(path);
+    if (path.startsWith('/engine/inbox')) return answer;
+    return super.read(path);
   }
 }
 
