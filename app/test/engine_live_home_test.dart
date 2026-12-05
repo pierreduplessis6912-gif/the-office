@@ -188,7 +188,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(find.descendant(of: find.byKey(const Key('live-tabs')), matching: find.text('More')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('more-inbox')));
+      await tester.scrollUntilVisible(find.byKey(const Key('more-inbox')), 300);
     }
 
     await more(const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'messages': [
