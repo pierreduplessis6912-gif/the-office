@@ -39,6 +39,7 @@ on:
           - jobs-model-run
           - pack-model-run
           - attention-model-run
+          - review-model-run
           - extract-model-run
           - web-preview
           - capture-proof
@@ -1132,6 +1133,41 @@ jobs:
             sleep 3
           done
           python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/attention-model-run.json'))['passed'] else 1)"
+
+      - name: Review model run (mode review-model-run, a fresh staging business only)
+        if: env.MODE == 'review-model-run'
+        run: |
+          # The REAL model run for the review (docs/decisions/ai-review.md, pass rule section, written before the run), judged by tools/review-model-run.py. Read-only: nothing is approved or recorded. Never production.
+          set +e
+          export BASE="https://${SLUG}.websitehub.co.za"
+          export RUN="${{ github.run_id }}"
+          export BIZ="staging-revmodel-${RUN}"
+          mkdir -p "$RESULTS"
+          cat > "$RESULTS/mkcookie.py" <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 3600000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print("office_session=" + p + "." + s)
+          PY
+          export ACCT_C=$(EMAIL="staging-revmodel-accountant-${RUN}@example.com" python3 "$RESULTS/mkcookie.py")
+          echo "::add-mask::$ACCT_C"
+          PYTHONDONTWRITEBYTECODE=1 python3 tools/review-model-run.py > "$RESULTS/review-model-run.json"
+          cat "$RESULTS/review-model-run.json" | head -c 6000
+          mkdir -p ops
+          cp "$RESULTS/review-model-run.json" ops/staging-review-model-run-last.json
+          git config user.name "staging-workflow"
+          git config user.email "noreply@github.com"
+          git checkout -- worker/src/schema-steps.ts worker/src/baseline-sql.ts 2>/dev/null
+          git add ops/staging-review-model-run-last.json
+          git commit -m "Staging review model run record (the model's suggestions, checks and pass or fail only)" || echo "nothing to record"
+          PUSHRC=1
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin HEAD:"$GITHUB_REF_NAME" && { PUSHRC=0; break; }
+            sleep 3
+          done
+          python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/review-model-run.json'))['passed'] else 1)"
 
       - name: Staging web view, login and sample business (mode web-preview, staging only)
         if: env.MODE == 'web-preview'

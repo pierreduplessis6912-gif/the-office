@@ -15,5 +15,8 @@
 4. **Honest when down.** No model, no answer: it says so, with no suggestions, and the plain list of what needs attention is still there.
 5. **Facts only from what the viewer may read** (the same list as "what needs attention").
 
+## The pass rule for the real-model run (written before the run, 2026-12-06)
+Staging mode `review-model-run`, on a fresh staging business with the sample plus one overdue job; the review is run three times. It PASSES only if all hold: the attention list is not empty; all three reviews come from a real model with at least one suggestion; every suggestion names an item the engine listed; no suggestion carries a rand figure its item lacks; no suggestion has empty words; and nothing was held or recorded (the pending list is unchanged). The suggestions are kept in the record for Pierre to read; whether they are GOOD advice is his judgment, not a check.
+
 ## Not in this slice
 The 06:00 morning run and keeping its result; turning a suggestion straight into a held proposal (today the person opens the record); the real-model run on staging.
