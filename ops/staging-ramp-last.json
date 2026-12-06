@@ -1,5 +1,5 @@
 {
-  "commit": "1eab3724767594d78639030e4745722d5d843497",
+  "commit": "36aa7208b4e74dd7c00979bc31d62369303d47b1",
   "business": "staging-two",
   "table": "captures (marker rows, source = 'ramp', about 110 bytes each)",
   "limit_note": "A Durable Object's memory limit is 128 MB; a local proxy suggested restore peaks at roughly 6 to 7 times the largest table's JSON.",
@@ -10,12 +10,35 @@
       "marker_bytes": 4308894,
       "ramp_http": 200,
       "snapshot": {
+        "http": 200,
+        "seconds": 32.4,
+        "ok": true,
+        "tables": 78,
+        "rows": 40270
+      },
+      "restore": {
+        "http": 200,
+        "seconds": 55.9,
+        "ok": true,
+        "tables_restored": 78,
+        "rows_restored": 40270,
+        "differences": []
+      },
+      "health_http": 200,
+      "schema_clean_after": true
+    },
+    {
+      "rows_requested": 80000,
+      "marker_rows": 80000,
+      "marker_bytes": 8628894,
+      "ramp_http": 200,
+      "snapshot": {
         "http": 400,
-        "seconds": 1.1,
+        "seconds": 1.6,
         "ok": false,
         "tables": null,
         "rows": null,
-        "error_excerpt": "{\"error\":\"The backup was refused: the table captures is about 9.0 MB, over the 9 MB one table may be in a snapshot. Nothing was uploaded.\"}"
+        "error_excerpt": "{\"error\":\"The backup was refused: the table captures is about 19.1 MB, over the 19 MB one table may be in a snapshot. Nothing was uploaded.\"}"
       },
       "restore": {
         "http": null,
@@ -29,18 +52,18 @@
       "schema_clean_after": null
     }
   ],
-  "largest_size_snapshotted_and_restored_ok": 0,
-  "first_failure_at_rows": 40000,
+  "largest_size_snapshotted_and_restored_ok": 40000,
+  "first_failure_at_rows": 80000,
   "ramp_completed_all_sizes": false,
   "marker_rows_cleared": {
     "http": 200,
-    "removed": 40000
+    "removed": 80000
   },
   "schema_clean_at_the_end": true,
   "calls": {
     "start-status": {
       "http": 200,
-      "seconds": 1.9,
+      "seconds": 2.1,
       "curl_exit": 0
     },
     "start-engine": {
@@ -50,22 +73,42 @@
     },
     "ramp-40000": {
       "http": 200,
-      "seconds": 0.4,
+      "seconds": 0.5,
       "curl_exit": 0
     },
     "snapshot-40000": {
+      "http": 200,
+      "seconds": 32.4,
+      "curl_exit": 0
+    },
+    "restore-40000": {
+      "http": 200,
+      "seconds": 55.9,
+      "curl_exit": 0
+    },
+    "health-40000": {
+      "http": 200,
+      "seconds": 0.3,
+      "curl_exit": 0
+    },
+    "ramp-80000": {
+      "http": 200,
+      "seconds": 0.4,
+      "curl_exit": 0
+    },
+    "snapshot-80000": {
       "http": 400,
-      "seconds": 1.1,
+      "seconds": 1.6,
       "curl_exit": 0
     },
     "clear": {
       "http": 200,
-      "seconds": 0.4,
+      "seconds": 0.5,
       "curl_exit": 0
     },
     "final-health": {
       "http": 200,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "curl_exit": 0
     },
     "final-engine": {
@@ -75,7 +118,7 @@
     },
     "final-status": {
       "http": 200,
-      "seconds": 1.9,
+      "seconds": 2.1,
       "curl_exit": 0
     }
   }
