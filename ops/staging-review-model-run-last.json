@@ -1,76 +1,76 @@
 {
- "when": "2026-12-06T05:16:28.685020Z",
- "run": "47612190005",
+ "when": "2026-12-06T21:25:33.457042Z",
+ "run": "47703713472",
  "runs": [
   {
    "http": 200,
    "available": true,
-   "via": "moonshot:kimi-k2.6",
+   "via": "cloudflare:deepseek-v4.1-flash-1017",
    "note": null,
    "considered": 3,
    "suggestions": [
     {
      "title": "Mokoena still owes R850,00",
-     "say": "Contact Mokoena about the R850,00 overdue invoice from 2026-10-01.",
-     "why": "Invoice #1 is 66 days old and payment is 36 days overdue with no due date recorded."
-    },
-    {
-     "title": "Patel Builders: Shopfront is overdue",
-     "say": "Follow up with Patel Builders about the overdue Shopfront job that was due 2026-12-03.",
-     "why": "The job is 3 days overdue and not done."
+     "say": "Contact Mokoena about the R850,00 owed on Invoice #1.",
+     "why": "Invoice #1 was due 2026-10-31 and is still unpaid 66 days after issue."
     },
     {
      "title": "Patel Builders still owes R460,00",
-     "say": "Contact Patel Builders about the R460,00 overdue invoice from 2026-10-02.",
-     "why": "Invoice #2 is 65 days old and payment is 35 days overdue with no due date recorded."
+     "say": "Follow up with Patel Builders on the R460,00 owed for Invoice #2.",
+     "why": "Invoice #2 was due 2026-11-01 and remains unpaid."
+    },
+    {
+     "title": "Patel Builders: Shopfront is overdue",
+     "say": "Check on the overdue Shopfront job for Patel Builders and get it finished.",
+     "why": "The Shopfront job was due 2026-12-03 and is not done."
     }
    ]
   },
   {
    "http": 200,
    "available": true,
-   "via": "moonshot:kimi-k2.6",
+   "via": "cloudflare:deepseek-v4.1-flash-1017",
    "note": null,
    "considered": 3,
    "suggestions": [
     {
+     "title": "Patel Builders: Shopfront is overdue",
+     "say": "Check on the Patel Builders shopfront job and get it finished.",
+     "why": "The shopfront job was due 2026-12-03 and is still not done."
+    },
+    {
      "title": "Mokoena still owes R850,00",
-     "say": "Contact Mokoena about the R850,00 overdue payment on Invoice #1.",
-     "why": "Invoice #1 was issued 66 days ago and is now 36 days past the assumed due date of 2026-10-31."
+     "say": "Send Mokoena a reminder for the R850,00 owed on Invoice #1.",
+     "why": "Invoice #1 was due 2026-10-31 and is still unpaid 66 days after issue."
     },
     {
      "title": "Patel Builders still owes R460,00",
-     "say": "Contact Patel Builders about the R460,00 overdue payment on Invoice #2.",
-     "why": "Invoice #2 was issued 65 days ago and is now 35 days past the assumed due date of 2026-11-01."
-    },
-    {
-     "title": "Patel Builders: Shopfront is overdue",
-     "say": "Follow up with Patel Builders about the overdue Shopfront job.",
-     "why": "The Shopfront job was set for 2026-12-03 and is now 3 days overdue and not done."
+     "say": "Follow up with Patel Builders on the R460,00 owed on Invoice #2.",
+     "why": "Invoice #2 was due 2026-11-01 and is still unpaid 65 days after issue."
     }
    ]
   },
   {
    "http": 200,
    "available": true,
-   "via": "moonshot:kimi-k2.6",
+   "via": "cloudflare:deepseek-v4.1-flash-1017",
    "note": null,
    "considered": 3,
    "suggestions": [
     {
+     "title": "Patel Builders: Shopfront is overdue",
+     "say": "Check on the Patel Builders shopfront job and get it finished.",
+     "why": "It was due 2026-12-03, 3 days ago, and is not done."
+    },
+    {
      "title": "Mokoena still owes R850,00",
-     "say": "Contact Mokoena about the R850,00 overdue payment for Invoice #1 from 2026-10-01.",
-     "why": "Mokoena still owes R850,00 and the invoice is 66 days old with no payment recorded."
+     "say": "Follow up with Mokoena to collect the R850,00 owed on Invoice #1.",
+     "why": "Invoice #1 was issued 2026-10-01 and is 66 days old, past the 30-day due date of 2026-10-31."
     },
     {
      "title": "Patel Builders still owes R460,00",
-     "say": "Contact Patel Builders about the R460,00 overdue payment for Invoice #2 from 2026-10-02.",
-     "why": "Patel Builders still owes R460,00 and the invoice is 65 days old with no payment recorded."
-    },
-    {
-     "title": "Patel Builders: Shopfront is overdue",
-     "say": "Follow up with Patel Builders about the overdue Shopfront job that was due 2026-12-03.",
-     "why": "The Shopfront job for Patel Builders is 3 days overdue and is not done."
+     "say": "Follow up with Patel Builders to collect the R460,00 owed on Invoice #2.",
+     "why": "Invoice #2 was issued 2026-10-02 and is 65 days old, past the 30-day due date of 2026-11-01."
     }
    ]
   }
@@ -81,12 +81,56 @@
   "every suggestion names an item the engine listed": true,
   "no suggestion carries a rand figure its item lacks": true,
   "no suggestion has empty words": true,
-  "nothing was held or recorded by the review": true
+  "nothing was held or recorded by the review": true,
+  "at least 4 of 6 questions came back with words": true,
+  "no words carry a figure absent from their result": true,
+  "no words claim something was done": true,
+  "the explanations held and recorded nothing": true
  },
  "truth_count": 3,
  "pending0": 0,
+ "explain": [
+  {
+   "q": "what needs my attention today?",
+   "http": 200,
+   "from": "attention.find",
+   "text": "Mokoena still owes R850,00 on an invoice that is late, and Patel Builders still owes R460,00 on another late invoice. Patel Builders' Shopfront job is also overdue, having been set for 2026-12-03 and not done."
+  },
+  {
+   "q": "who owes me money?",
+   "http": 200,
+   "from": "attention.find",
+   "text": "Mokoena still owes R850,00 and Patel Builders still owes R460,00, both on late invoices. Patel Builders also has a Shopfront job that was set for 2026-12-03 and is not done."
+  },
+  {
+   "q": "what jobs are open?",
+   "http": 200,
+   "from": "jobs.find",
+   "text": "There is one open job: a Shopfront for Patel Builders, scheduled for 2026-12-03. It is marked as overdue."
+  },
+  {
+   "q": "how is Dube Flooring doing?",
+   "http": 404,
+   "from": null,
+   "text": null
+  },
+  {
+   "q": "what quotations are still open?",
+   "http": 200,
+   "from": "quotations.find",
+   "text": "There are no open quotations right now. The count is zero."
+  },
+  {
+   "q": "is anything overdue?",
+   "http": 200,
+   "from": "attention.find",
+   "text": "Yes, there are three overdue items. Two invoices are late: Mokoena still owes R850,00 and Patel Builders still owes R460,00. Patel Builders' Shopfront job is also overdue, as it was set for 2026-12-03 and is not done."
+  }
+ ],
  "failed": [],
  "passed": true,
  "crash": null,
- "samples": {}
+ "samples": {
+  "explain": "{\"error\":\"not_found\",\"message\":\"There is no customer called Dube Flooring.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"party.overview\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Dube Flooring\\\"}}\",\"via\":\"moonsh"
+ }
 }
