@@ -2,7 +2,7 @@
 
 # Cited prose answers: a model puts the engine's answer into words (2026-12-06)
 
-**Status:** BUILT and tested in CI with a stand-in model (`tools/engine-explain.test.js`). NOT yet run against the real model: that needs Pierre's word for a staging run. The app does not show the words yet.
+**Status:** BUILT, and run against the real model on staging 2026-12-06 (run 47703713472): PASSED the pass rule (5 of 6 questions had words; the 6th named a customer not in the sample). The app does not show the words yet.
 
 ## What was decided (architect's call, on Pierre's "Continue")
 1. **Opt-in, second step.** `POST /engine/interpret` with `"explain": true`. After the interpreter routes a free question to a read and the engine answers, a second model call writes two or three plain sentences about that result. Without the flag nothing changes.

@@ -2,7 +2,7 @@
 
 # The review: a model writes suggestions (2026-12-06)
 
-**Status:** BUILT and tested in CI with a stand-in model (`tools/engine-review.test.js`). NOT yet run against the real model: that needs Pierre's word for a staging run.
+**Status:** BUILT; real-model run passed on staging, again on the records route `review.suggest` (DeepSeek on Cloudflare) 2026-12-06.
 
 ## What was decided (Pierre's choice)
 1. **A language model writes the review** (Pierre chose this over a rules-only version). It reads the engine's own list of what needs attention and, for the items it picks, writes one plain sentence of what to do and one of why.
