@@ -21,7 +21,7 @@ The owner's day arrives as messages: a WhatsApp from a customer, an email from a
 
 ## Not in this slice
 - Channel adapters for email and SMS. (WhatsApp is built: see `whatsapp-adapter.md`.)
-- Attachments served back from a message (the file is kept and linked by `capture_id`; reading it back is not built). Capture-to-inbox itself is built: see `capture-to-inbox.md`.
+- Email attachments kept (an email's attachments are still only named). The voice note or photo kept with a message IS served back from 2026-12-06: `GET /engine/inbox/file?messageId=N` (engine-capture.ts, through the read `inbox.file`), for a member who may see that message; a hidden message answers like a missing one. The app shows a photo from the inbox menu ("See the photo"); a voice note has no player yet. Capture-to-inbox itself is built: see `capture-to-inbox.md`.
 - Search by meaning (this is words, any case, every word present).
 - An app screen for the inbox.
 

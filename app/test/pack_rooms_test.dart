@@ -15,6 +15,14 @@ class _PApi extends FixtureEngineApi {
   EngineResponse matchAnswer = const EngineResponse(200, <String, Object?>{'status': 'ok'});
 
   List<Map<String, Object?>> customers = <Map<String, Object?>>[];
+  List<int>? fileBytes;
+  final List<int> fileAsked = <int>[];
+
+  @override
+  Future<List<int>?> messageFile(int messageId) async {
+    fileAsked.add(messageId);
+    return fileBytes;
+  }
 
   @override
   Future<EngineResponse> parties({String? role}) async => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'parties': customers}});
@@ -43,6 +51,28 @@ Future<_PApi> _show(WidgetTester tester, EngineResponse answer, Widget Function(
 }
 
 void main() {
+  testWidgets('inbox: only a photo with a kept file offers to show it, and a file that is not there says so', (tester) async {
+    final api = await _show(
+      tester,
+      _ok(<String, Object?>{
+        'messages': [
+          <String, Object?>{'id': 5, 'channel': 'photo', 'direction': 'in', 'fromName': 'Thandi', 'body': 'A photo of the gate', 'captureId': 12, 'match': <String, Object?>{'partyId': 3}},
+          <String, Object?>{'id': 6, 'channel': 'email', 'direction': 'in', 'fromName': 'Sam', 'body': 'Hello', 'captureId': null, 'match': <String, Object?>{'partyId': 3}},
+        ],
+        'unmatchedCount': 0,
+      }),
+      (a) => InboxRoom(api: a),
+    );
+    expect(find.byKey(const Key('inbox-menu-0')), findsOneWidget);
+    expect(find.byKey(const Key('inbox-menu-1')), findsNothing);
+    await tester.tap(find.byKey(const Key('inbox-menu-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-action-0-0')));
+    await tester.pumpAndSettle();
+    expect(api.fileAsked, <int>[5]);
+    expect(find.byKey(const Key('message-file-missing')), findsOneWidget);
+  });
+
   testWidgets('inbox: shows each message, marks one nobody has matched, and says how many wait', (tester) async {
     final api = await _show(
       tester,

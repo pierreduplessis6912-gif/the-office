@@ -31,7 +31,7 @@ import { handleEmail } from "./engine/email";
 import { handleEngineRoute } from "./engine/routes";
 import { handlePrintDoor, handleShareRevoke, handleSharedPage, handleSignedPrint, isPrintDoor, isShareRevokeDoor } from "./engine-print";
 import { handleBrandLogo, isBrandLogoDoor } from "./engine-brand";
-import { engineCaptureAudio, engineCaptureImage } from "./engine-capture";
+import { engineCaptureAudio, engineCaptureImage, engineMessageFile } from "./engine-capture";
 import { capAfter, capBefore, isCountable } from "./limits";
 import { recordModelUsage } from "./usage";
 import { takeSnapshot } from "./backup";
@@ -500,6 +500,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
       if (isBrandLogoDoor(url.pathname)) return handleBrandLogo(request, env, { email: engineMember.email, caps: engineMember.caps });   // the logo picture (engine-brand.ts)
       if (request.method === "GET" && isPrintDoor(url.pathname)) return handlePrintDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // a printed page, or a link to one (engine-print.ts)
+      if (url.pathname === "/engine/inbox/file" && request.method === "GET") return engineMessageFile(env, { email: engineMember.email, caps: engineMember.caps }, url);   // the kept voice note or photo (engine-capture.ts)
       if (url.pathname === "/engine/capture/audio" && request.method === "POST") return engineCaptureAudio(request, env, { email: engineMember.email, caps: engineMember.caps });   // voice (engine-capture.ts)
       if ((url.pathname === "/engine/capture/photo" || url.pathname === "/engine/capture/document") && request.method === "POST") return engineCaptureImage(request, env, { email: engineMember.email, caps: engineMember.caps }, url.pathname.endsWith("photo") ? "photo" : "document");
       return handleEngineRoute(request, env, url, { email: engineMember.email, caps: engineMember.caps });

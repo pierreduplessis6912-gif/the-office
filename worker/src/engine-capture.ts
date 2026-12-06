@@ -9,6 +9,7 @@ import { logCapture } from "./memory";
 import { interpretSentence } from "./engine/interpret";
 import { interpretAnswer } from "./engine/routes";
 import { addMessage, matchMessage } from "./engine/facts";
+import { invokeRead, type Member } from "./engine/operations";
 import { EngineError } from "./engine/errors";
 
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
@@ -166,4 +167,19 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   const r = await interpretSentence(env, { ...member, captureId }, caption, today);
   const answer = interpretAnswer(r, rehearsal);
   return await finish(answer.status, { ...answer.body, description, captureId });
+}
+
+/** GET /engine/inbox/file?messageId=N: the voice note or photo kept with a message, for a member who may see that message (the engine decides: `inbox.file`). A hidden message and a missing one answer the same. Nothing is changed. */
+export async function engineMessageFile(env: Env, member: Member, url: URL): Promise<Response> {
+  const id = Number(url.searchParams.get("messageId"));
+  if (!Number.isInteger(id) || id < 1) return refuse(422, "invalid_payload", "messageId must be a record number.");
+  const o = await invokeRead(env, member, "inbox.file", { messageId: id });
+  if (o.status !== "ok") return refuse(o.status === "refused" && (o as { code?: string }).code === "not_permitted" ? 403 : 404, "not_found", "There is no file for that message.");
+  const captureId = (o.result as { captureId: number }).captureId;
+  const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(captureId).first<{ r2_key: string | null }>();
+  const stored = row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;
+  if (!row?.r2_key || !stored) return refuse(404, "not_found", "There is no file for that message.");
+  const ext = row.r2_key.split(".").pop() ?? "";
+  const type = ext === "m4a" ? "audio/mp4" : ext === "png" ? "image/png" : ext === "pdf" ? "application/pdf" : "image/jpeg";
+  return new Response(stored.body, { headers: { "Content-Type": type, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }

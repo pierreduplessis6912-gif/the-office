@@ -1,5 +1,7 @@
 // THE PACK ROOMS: the inbox, leads, service cases, vehicles and tools, and who is off. Each only READS what the engine works out (GET /engine/inbox, /leads, /cases, /assets, /capacity) and shows it in the engine's own order with the engine's own words;
 // nothing here computes a stage, a due date or a clash, and nothing here changes anything (every change is a held action, made by voice or from a form and approved in Pending). A room says plainly when it is empty and when it could not be read.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../slice_model.dart' show randFromMinor;
@@ -60,7 +62,7 @@ PackView? parseInbox(int status, Object? body) {
     final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
     final matched = m['match'] is Map;
     final incoming = _s(m['direction']) != 'out';
-    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, matchMessageId: !matched && incoming ? _i(m['id']) : null));
+    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: _s(m['channel']) == 'photo' && _i(m['captureId']) != null ? _i(m['id']) : null, matchMessageId: !matched && incoming ? _i(m['id']) : null));
   }
   final waiting = _i(r['unmatchedCount']) ?? 0;
   return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
@@ -299,7 +301,7 @@ class InboxRoom extends StatelessWidget {
   final EngineApi api;
   const InboxRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.');
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.', actions: (row) => [PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
 }
 
 class LeadsRoom extends StatelessWidget {
@@ -527,4 +529,26 @@ class _HistoryPageState extends State<HistoryPage> {
                 ]),
     );
   }
+}
+
+/// The photo kept with an inbox message, fetched from the engine (which decides who may see it). Showing it records nothing.
+class MessageFilePage extends StatelessWidget {
+  final EngineApi api;
+  final int messageId;
+  final String title;
+  const MessageFilePage({super.key, required this.api, required this.messageId, required this.title});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: FutureBuilder<List<int>?>(
+          future: api.messageFile(messageId),
+          builder: (c, snap) {
+            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(key: Key('message-file-loading')));
+            final bytes = snap.data;
+            if (bytes == null || bytes.isEmpty) return const Center(child: Text('The photo could not be shown.', key: Key('message-file-missing')));
+            return InteractiveViewer(child: Center(child: Image.memory(Uint8List.fromList(bytes), key: const Key('message-file-image'), errorBuilder: (_, __, ___) => const Text('The photo could not be shown.', key: Key('message-file-missing')))));
+          },
+        ),
+      );
 }

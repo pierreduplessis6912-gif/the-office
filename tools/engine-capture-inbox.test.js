@@ -52,5 +52,20 @@ module.exports = kit.guard('engine capture inbox', async ({ check }) => {
   // read-only member cannot file
   r = await send('/engine/capture/audio', note('hello'), { role: 'viewer' });
   check(status(r) >= 400 && added(r, 'eng_message').length === 0, `a member without permission files nothing (got ${status(r)})`);
+
+  // THE KEPT FILE SERVED BACK (GET /engine/inbox/file): the same file, only for a member who may see the message; a hidden message answers like a missing one
+  const KEPT = { route: true, method: 'POST', path: '/engine/capture/photo', form: pic(), role: 'accountant' };
+  const getFile = (qs, role) => kit.route({ env: ENV_A, ai: [SPEECH, seen('A photo.')], before: [SEED, KEPT], method: 'GET', path: `/engine/inbox/file${qs}`, role });
+  r = await getFile('?messageId=1', 'owner');
+  check(r.result && r.result.status === 200 && String(typeof r.result.body === 'string' ? r.result.body : JSON.stringify(r.result.body)).includes('JPEGBYTES'), `the kept photo is served back to whoever manages the business (got ${r.result && r.result.status})`);
+  check(Object.keys(r.writes || {}).filter((t) => added(r, t).length > 0).length === 0, 'serving a file writes nothing');
+  for (const who of ['accountant', 'installer']) {
+    r = await getFile('?messageId=1', who);
+    check(r.result && r.result.status === 404, `${who}: an unmatched message is not theirs to see, so its file answers like a missing one (got ${r.result && r.result.status})`);
+  }
+  r = await getFile('?messageId=999', 'owner');
+  check(r.result && r.result.status === 404, 'a message that does not exist: not found');
+  r = await getFile('?messageId=abc', 'owner');
+  check(r.result && r.result.status === 422, 'a bad message number is refused');
 });
 if (require.main === module) kit.standalone(module.exports);

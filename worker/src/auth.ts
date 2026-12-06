@@ -839,6 +839,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/engine\/memory$/ },   // any member: each memory is shown only to someone who may see the record it is about (checked when it runs)
   { method: "POST", path: /^\/engine\/memory(\/void)?$/ },   // remembering and withdrawing are the member's own acts: direct, attributed, never held
   { method: "GET", path: /^\/engine\/inbox$/ },   // any member: each message is shown only to someone who may see the customer it belongs to; an unmatched one only to whoever manages the business (checked when it runs)
+  { method: "GET", path: /^\/engine\/inbox\/file$/ },   // any member: the file is served only for a message this member may see (inbox.file decides when it runs); a hidden message answers like a missing one
   { method: "POST", path: /^\/engine\/inbox(\/match)?$/ },   // recording what arrived, and saying where it belongs, are the member's own acts: direct, attributed, never held
   { method: "GET", path: /^\/engine\/export(\/link|\/share)?$/ },   // any member: what is printed is read through the same capability the screen uses, so it holds the same permission (print.ts)
   { method: "POST", path: /^\/engine\/proposals$/ },

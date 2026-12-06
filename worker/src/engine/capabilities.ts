@@ -3,7 +3,7 @@
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
 import { memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
-import { CHANNELS, findMessages, type Channel, type Find } from "./inbox";
+import { CHANNELS, findMessages, mayView, messageById, type Channel, type Find } from "./inbox";
 import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
 import type { Env } from "../types";
 import type { CapabilityContract } from "../capability-contract";
@@ -1823,7 +1823,25 @@ export const reviewRun: ReadCapability<{ asOf?: string }> = {
   async run(env, viewer, value) { return await runReview(env, viewer, value.asOf ?? businessToday()); },
 };
 
-export const READS: readonly ReadCapability<any>[] = [reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+// Which kept file belongs to a message this viewer may see (the door that serves it is engine-capture.ts; docs/decisions/inbox.md). A message the viewer may not see answers exactly like a missing one.
+export const inboxFile: ReadCapability<{ messageId: number }> = {
+  id: "inbox.file", label: "The file kept with a message", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["messageId"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (!whole(params.messageId)) return { ok: false, reason: "messageId must be a record number" };
+    return { ok: true, value: { messageId: params.messageId } };
+  },
+  async run(env, viewer, value) {
+    const m = await messageById(env, value.messageId);
+    if (!m || !(await mayView(env, viewer, m))) throw new EngineError("not_found", "There is no such message.");
+    if (m.captureId === null) throw new EngineError("not_found", "No file was kept with this message.");
+    return { messageId: m.id, captureId: m.captureId, channel: m.channel, derivedBy: "inbox.messageById" };
+  },
+};
+
+export const READS: readonly ReadCapability<any>[] = [inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
