@@ -15,6 +15,7 @@ import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "
 import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
+import { explainRead, type Told } from "./explain";
 import { MEMORY_KINDS } from "./memory";
 import { JOB_DAY_WORDS, JOB_PERIODS, speechFor, type BillLine } from "./speech";
 import { permissionsFor, type EnginePermission } from "./permissions";
@@ -387,7 +388,7 @@ async function usable(env: Env, member: Member, opts?: InterpretOptions): Promis
 }
 
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
-export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean }
+export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
   return [
@@ -435,7 +436,9 @@ export type InterpretResult = InterpretOutcome & { debug: string | null; via: st
 export async function interpretSentence(env: Env, member: Member, rawText: unknown, today: string, opts?: InterpretOptions): Promise<InterpretResult> {
   const trace: { raw: string | null; via: string | null } = { raw: null, via: null };
   const out = await interpretCore(env, member, rawText, today, trace, opts);
-  return { ...out, debug: trace.raw === null ? null : trace.raw.slice(0, 400), via: trace.via } as InterpretResult;
+  // Only when asked: an answer from the engine is put into words by a second model call (explain.ts). A failure or an ungrounded figure is no words, never wrong ones.
+  const told = opts?.explain && out.kind === "read" && out.outcome.status === "ok" && typeof rawText === "string" ? await explainRead(env, rawText.trim().slice(0, 500), out.understood.capability, out.outcome.result) : null;
+  return { ...out, ...(told ? { told } : {}), debug: trace.raw === null ? null : trace.raw.slice(0, 400), via: trace.via } as InterpretResult;
 }
 
 async function interpretCore(env: Env, member: Member, rawText: unknown, today: string, trace: { raw: string | null; via: string | null }, opts?: InterpretOptions): Promise<InterpretOutcome> {

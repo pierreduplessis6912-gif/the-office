@@ -13,11 +13,12 @@ Why this exists: Cloudflare retired `@cf/moonshotai/kimi-k2.6` on 2026-11-20 (HT
 ## What may go to Moonshot (decided 2026-11-27)
 Pierre agreed that **the person's own sentences** may go to Moonshot. He has not agreed to anything else. So the routes below marked **records** send more than the person's own words (stored records, uploaded documents, the conversation's history, which holds what The Office answered, or a photo) and stay on Cloudflare by default: DeepSeek, with NO fallback to Moonshot. Neither `*` nor a prefix override can move them; only an override that names the route exactly can (`{"memory.answer":"kimi"}`). A change to this list needs Pierre's word.
 
-## The routes (27)
+## The routes (28)
 | Route | Where | What it does | Goes to |
 |---|---|---|---|
 | `interpret` | engine/interpret.ts | reads one sentence into one capability | own words: Kimi, then DeepSeek |
 | `review` | engine/review.ts | writes suggestions over what needs attention (suggests only; docs/decisions/ai-review.md) | own words |
+| `explain.read` | engine/explain.ts | puts the engine's own answer into two or three plain sentences; every figure must already be in the answer (docs/decisions/ai-explain.md) | **records**: stays on Cloudflare |
 | `split.topics` | ai.ts splitIntoTopics | splits a message into separate topics | own words |
 | `extract.intent` | ai.ts extractIntent | what the person means (the big one) | own words |
 | `extract.line_items` | ai.ts extractLineItems | quotation and invoice lines | own words |

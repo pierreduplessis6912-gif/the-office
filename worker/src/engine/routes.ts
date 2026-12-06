@@ -2,6 +2,7 @@
 // Authentication and the role gate have already run (auth.ts), the mode gate has already refused a legacy business (boundary.ts), and the member's permissions are the engine's, not the route's.
 import type { Env } from "../types";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
+import type { Told } from "./explain";
 import { interpretSentence } from "./interpret";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
@@ -288,9 +289,9 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   }
   if (request.method === "POST" && path === "/engine/interpret") {
     // A model as one more interpreter (engine/interpret.ts): the sentence goes to the model, and what it understood goes through the same door as every other client; nothing here approves anything.
-    const body = (await request.json().catch(() => null)) as { text?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { text?: unknown; explain?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
-    const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10));
+    const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10), body.explain === true ? { explain: true } : undefined);
     const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
     return Response.json(a.body, { status: a.status });
   }
@@ -300,7 +301,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
 /** What the interpreter's outcome is answered with, shared by the typed route and the voice route (engine-capture.ts): the status and the body, nothing else. The model's own reply is shown ONLY in a rehearsal. */
 export function interpretAnswer(r: Awaited<ReturnType<typeof interpretSentence>>, rehearsal: boolean): { status: number; body: Record<string, unknown> } {
   if (r.kind === "held") return { status: 200, body: { status: "held", actionId: r.actionId, message: r.message, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } };
-  if (r.kind === "read") return r.outcome.status === "ok" ? { status: 200, body: { status: "ok", result: r.outcome.result, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } } : r.outcome.status === "ambiguous" ? { status: 200, body: { status: "ambiguous", candidates: r.outcome.candidates, understood: r.understood } } : { status: statusFor(r.outcome.code), body: { error: r.outcome.code, message: r.outcome.message } };
+  if (r.kind === "read") return r.outcome.status === "ok" ? { status: 200, body: { status: "ok", result: r.outcome.result, understood: r.understood, ...((r as { told?: Told }).told ? { told: (r as { told?: Told }).told } : {}), ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } } : r.outcome.status === "ambiguous" ? { status: 200, body: { status: "ambiguous", candidates: r.outcome.candidates, understood: r.understood } } : { status: statusFor(r.outcome.code), body: { error: r.outcome.code, message: r.outcome.message } };
   if (r.kind === "refused") return { status: statusFor(r.code), body: { error: r.code, message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
   if (r.kind === "not_understood") return { status: 422, body: { error: "not_understood", message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
   return { status: 503, body: { error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) } };

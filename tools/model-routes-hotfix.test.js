@@ -29,7 +29,7 @@ async function body({ check, srcDir }) {
     r = await run((env) => mod.chat(env, rt, { messages: msgs }), { key: 'k' });
     check(/^cloudflare:/.test(r.out.via || '') && r.log.moon.length === 0, `the records route ${rt} is never sent to Moonshot, even with a key`);
   }
-  check(mod.RESTRICTED_ROUTES.length === 15, 'fifteen routes are marked as holding records');
+  check(mod.RESTRICTED_ROUTES.length === 16, 'sixteen routes are marked as holding records');
   // Moonshot failing falls back to Cloudflare; both failing reports why
   r = await run((env) => mod.chat(env, 'extract.snag', { messages: msgs }), { key: 'k', moon: () => new R('no', { status: 500 }) });
   check(r.out.content === 'fuel' && /^cloudflare:/.test(r.out.via) && r.log.moon.length === 1 && r.log.cf.length === 1, 'when Moonshot fails the call falls back to Cloudflare');

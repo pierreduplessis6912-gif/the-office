@@ -43,7 +43,7 @@ module.exports = kit.guard('model routes', async ({ check, srcDir }) => {
   check(R('{"extract":"deepseek","extract.intent":"kimi"}', 'extract.intent.deep').primary === 'kimi' && R('{"extract.intent":"kimi","extract":"deepseek"}', 'extract.intent.deep').primary === 'kimi' && R('{"extract.intent":"deepseek","extract":"kimi"}', 'extract.intent.deep').primary === 'deepseek', 'the LONGEST matching prefix wins whatever the order of the keys');
 
   // ---- routes that hold records stay on Cloudflare ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-  check(mod.RESTRICTED_ROUTES.length === 15 && ['memory.answer', 'vision.describe', 'classify.topic', 'resolve.follow_up', 'extract.supplier_statement', 'extract.document_identity', 'extract.supplier_invoice', 'extract.stocktake', 'converse.reply'].every((x) => mod.RESTRICTED_ROUTES.includes(x)) && !mod.RESTRICTED_ROUTES.includes('extract.intent'), 'the routes that hold records, files, history or photos are marked (15), and the person\'s own-words routes are not');
+  check(mod.RESTRICTED_ROUTES.length === 16 && ['memory.answer', 'vision.describe', 'classify.topic', 'resolve.follow_up', 'extract.supplier_statement', 'extract.document_identity', 'extract.supplier_invoice', 'extract.stocktake', 'converse.reply', 'explain.read'].every((x) => mod.RESTRICTED_ROUTES.includes(x)) && !mod.RESTRICTED_ROUTES.includes('extract.intent'), 'the routes that hold records, files, history or photos are marked (16), and the person\'s own-words routes are not');
   for (const rt of mod.RESTRICTED_ROUTES) {
     const d = R(undefined, rt), star = R('{"*":"kimi"}', rt), pre = R(`{"${rt.split('.')[0]}":"kimi"}`, rt), exact = R(`{"${rt}":"kimi"}`, rt);
     if (!(d.primary === 'deepseek' && d.fallback === null && star.primary === 'deepseek' && star.fallback === null && pre.primary === 'deepseek' && exact.primary === 'kimi')) check(false, `route ${rt}: Cloudflare only by default, not moved by "*" or a prefix, moved only by an exact override`);
@@ -141,7 +141,7 @@ module.exports = kit.guard('model routes', async ({ check, srcDir }) => {
   check(!/env\.AI\.run\(\s*"@cf\/(moonshotai|deepseek-ai)/.test(aiText) && (aiText.match(/askChat\(env, "/g) || []).length === 26, 'ai.ts asks its 26 chat questions only through the router (askChat), none directly');
   const importers = files.filter((f) => /from\s+["'](\.\.?\/)+model-routes["']/.test(f.text)).map((f) => f.rel);
   const engineImporters = importers.filter((rel) => rel.startsWith('engine/'));
-  check(JSON.stringify(engineImporters) === JSON.stringify(['engine/interpret.ts', 'engine/review.ts']), `of the engine files only the interpreter and the review import the router [seen: ${engineImporters.join(', ')}]`);
+  check(JSON.stringify(engineImporters) === JSON.stringify(['engine/explain.ts', 'engine/interpret.ts', 'engine/review.ts']), `of the engine files only the explanation, the interpreter and the review import the router [seen: ${engineImporters.join(', ')}]`);
   const rev = files.find((f) => f.rel === 'engine/review.ts').text;
   check(!/\.AI\b|MOONSHOT_API_KEY|fetch\(/.test(rev) && /chat\(env, "review"/.test(rev), 'the review reaches a model only through the router (route "review")');
   const interp = files.find((f) => f.rel === 'engine/interpret.ts').text;

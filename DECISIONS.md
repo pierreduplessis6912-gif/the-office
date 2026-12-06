@@ -744,3 +744,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The guards (architect's call)](docs/decisions/ai-review.md) (new)
 - [The pass rule for the real-model run (written before the run, 2026-12-06)](docs/decisions/ai-review.md) (new)
 - [Not in this slice](docs/decisions/ai-review.md) (new)
+
+### [ai-explain](docs/decisions/ai-explain.md): Cited prose answers: a model puts the engine's answer into words (2026-12-06) (4 sections, listed 2026-12-06)
+- [What was decided (architect's call, on Pierre's "Continue")](docs/decisions/ai-explain.md) (new)
+- [The guards](docs/decisions/ai-explain.md) (new)
+- [The pass rule for the real-model run (written before the run)](docs/decisions/ai-explain.md) (new)
+- [Not in this slice](docs/decisions/ai-explain.md) (new)
