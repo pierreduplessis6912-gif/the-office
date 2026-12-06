@@ -87,8 +87,8 @@ export function* jsonLinePages(text: string, pageSize: number): Generator<Record
   if (page.length > 0) yield page;
 }
 // ---- taking a snapshot -----------------------------------------------------------------------------------------------------------------------------------------------------------
-/** The largest single table a snapshot will take (docs/decisions/snapshot-size-scoping.md, option 1). A real object ran out of memory at about 18 MB of one table; the cap is half of that, so a different row shape still has room. */
-export const SNAPSHOT_TABLE_CAP_BYTES = 9_000_000;
+/** The largest single table a snapshot will take (docs/decisions/snapshot-size-scoping.md, option 1). A real object ran out of memory between 170,000 and 180,000 rows of one table: those rows are 38 to 40 MB as the snapshot writes them (JSON, about 224 bytes each); the ramp's \"18 MB\" counted the data without the column names. The cap is about half of that edge, so a different row shape still has room. */
+export const SNAPSHOT_TABLE_CAP_BYTES = 19_000_000;
 /** A snapshot REFUSED before it could run the object out of memory: named, with the table and its size, so the failure is recorded and read, not a restart nobody explains. */
 /** How far over the cap the ESTIMATE must be before it refuses on its own. */
 const ESTIMATE_MARGIN = 1.5;

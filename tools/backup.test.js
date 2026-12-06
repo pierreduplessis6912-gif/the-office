@@ -242,9 +242,9 @@ async function backupTests({ check, srcDir }) {
     const putsBefore = () => G.backups.puts.length;
     const big = 'x'.repeat(60_000);
     const ins = G.db.prepare('INSERT INTO invoices (customer_id, description, amount) VALUES (?, ?, ?)');
-    for (let i = 0; i < 300; i++) ins.run(1, big, i);                                   // about 18 MB in one table: clearly over the 9 MB cap
+    for (let i = 0; i < 500; i++) ins.run(1, big, i);                                   // about 30 MB in one table: clearly over the 19 MB cap
     const est = await mg.tableSizeEstimate(G.env, 'invoices');
-    check(est.rows === 304 && est.estimatedBytes > 16_000_000 && est.estimatedBytes < 20_000_000, 'the size estimate reads a count and a small sample, and is near the real size (about 18 MB)');
+    check(est.rows === 504 && est.estimatedBytes > 27_000_000 && est.estimatedBytes < 33_000_000, 'the size estimate reads a count and a small sample, and is near the real size (about 30 MB)');
     const sizes = await bk.tableSizes(G.env);
     check(sizes[0].table === 'invoices' && sizes[0].estimatedBytes === est.estimatedBytes && sizes.every((t, n) => n === 0 || sizes[n - 1].estimatedBytes >= t.estimatedBytes), 'the table sizes are listed largest first');
     let refused = null; const before = putsBefore();
@@ -255,9 +255,9 @@ async function backupTests({ check, srcDir }) {
     // an estimate that is too low (small rows first, huge rows after the sample) is still stopped by the real size while reading
     G.db.exec('DELETE FROM invoices');
     for (let i = 0; i < 260; i++) ins.run(1, 'tiny', i);
-    for (let i = 0; i < 160; i++) ins.run(1, big, i);
+    for (let i = 0; i < 340; i++) ins.run(1, big, i);
     const low = await mg.tableSizeEstimate(G.env, 'invoices');
-    check(low.estimatedBytes < 9_000_000 * 1.5, 'setup: the estimate is not clearly over the cap, though the real table is (9.6 MB)');
+    check(low.estimatedBytes < 19_000_000 * 1.5, 'setup: the estimate is not clearly over the cap, though the real table is (20.4 MB)');
     refused = null;
     try { await bk.takeSnapshot(G.env, new Date('2026-10-20T03:05:00Z')); } catch (e) { refused = e; }
     check(refused && refused.name === 'SnapshotTableTooLarge' && [...G.backups.m.keys()].every((k) => !k.endsWith('manifest.json')), 'a low estimate is caught by the real size while reading, and no snapshot is recorded');
@@ -267,7 +267,7 @@ async function backupTests({ check, srcDir }) {
     for (let i = 0; i < 20; i++) ins.run(1, 'y'.repeat(20_000), i);
     for (let i = 0; i < 20_000; i++) ins.run(1, 'z'.repeat(40), i);
     const mixed = await mg.tableSizeEstimate(G.env, 'invoices');
-    check(mixed.estimatedBytes < 9_000_000, `old large rows do not make a small table look huge (estimated ${(mixed.estimatedBytes / 1e6).toFixed(1)} MB, real about 5 MB)`);
+    check(mixed.estimatedBytes < 19_000_000, `old large rows do not make a small table look huge (estimated ${(mixed.estimatedBytes / 1e6).toFixed(1)} MB, real about 5 MB)`);
     let okMixed = null; try { okMixed = await bk.takeSnapshot(G.env, new Date('2026-10-20T03:07:00Z')); } catch (e) { okMixed = null; }
     check(okMixed && okMixed.complete === true, 'and its snapshot is taken');
 

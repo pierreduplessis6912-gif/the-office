@@ -691,7 +691,7 @@ const MUTATIONS = [
   { name: 'snapshot size: the preflight estimate never refuses', suite: 'backup.test.js', file: 'worker/src/backup.ts', find: 'if (largest && largest.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES * ESTIMATE_MARGIN)', replace: 'if (false as boolean && largest)' },
   { name: 'snapshot size: the real size while reading never refuses', suite: 'backup.test.js', file: 'worker/src/backup.ts', find: 'if (bytes > SNAPSHOT_TABLE_CAP_BYTES) throw', replace: 'if (false as boolean) throw' },
   { name: 'snapshot size: the estimate samples only the start of the table', suite: 'backup.test.js', file: 'worker/src/migration.ts', find: 'const at = Math.floor(lo + ((hi - lo) * (i + 0.5)) / points);', replace: 'const at = lo;' },
-  { name: 'snapshot size: the cap is far above the object\'s edge', suite: 'backup.test.js', file: 'worker/src/backup.ts', find: 'SNAPSHOT_TABLE_CAP_BYTES = 9_000_000', replace: 'SNAPSHOT_TABLE_CAP_BYTES = 900_000_000' },
+  { name: 'snapshot size: the cap is far above the object\'s edge', suite: 'backup.test.js', file: 'worker/src/backup.ts', find: 'SNAPSHOT_TABLE_CAP_BYTES = 19_000_000', replace: 'SNAPSHOT_TABLE_CAP_BYTES = 900_000_000' },
   { name: 'review: a suggestion for a fact that was never given is kept', suite: 'engine-review.test.js', file: 'worker/src/engine/review.ts', find: 'if (!fact || seen.has(key)', replace: 'if (seen.has(key)' },
   { name: 'review: a figure the fact does not name is allowed', suite: 'engine-review.test.js', file: 'worker/src/engine/review.ts', find: '!grounded(`${say} ${why}`, fact)', replace: 'false' },
   { name: 'review: the same fact can be suggested twice', suite: 'engine-review.test.js', file: 'worker/src/engine/review.ts', find: '|| seen.has(key) ||', replace: '||' },
