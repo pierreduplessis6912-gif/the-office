@@ -1,0 +1,50 @@
+{
+ "when": "2026-12-06T05:07:11.570120Z",
+ "run": "47611413744",
+ "runs": [
+  {
+   "http": 403,
+   "available": null,
+   "via": null,
+   "note": null,
+   "considered": null,
+   "suggestions": []
+  },
+  {
+   "http": 403,
+   "available": null,
+   "via": null,
+   "note": null,
+   "considered": null,
+   "suggestions": []
+  },
+  {
+   "http": 403,
+   "available": null,
+   "via": null,
+   "note": null,
+   "considered": null,
+   "suggestions": []
+  }
+ ],
+ "checks": {
+  "the list is not empty, so the model was asked": true,
+  "all three reviews came from a real model with at least one suggestion": false,
+  "every suggestion names an item the engine listed": true,
+  "no suggestion carries a rand figure its item lacks": true,
+  "no suggestion has empty words": true,
+  "nothing was held or recorded by the review": true
+ },
+ "truth_count": 3,
+ "pending0": 0,
+ "failed": [
+  "all three reviews came from a real model with at least one suggestion"
+ ],
+ "passed": false,
+ "crash": null,
+ "samples": {
+  "review0": "{\"error\":\"not available for your role\"}",
+  "review1": "{\"error\":\"not available for your role\"}",
+  "review2": "{\"error\":\"not available for your role\"}"
+ }
+}
