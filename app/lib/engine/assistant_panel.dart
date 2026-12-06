@@ -345,6 +345,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
         return Padding(padding: const EdgeInsets.all(12), child: Text(turn.message ?? 'That was not possible.'));
       case AssistantKind.captured:
         return Padding(padding: const EdgeInsets.all(12), child: Text(turn.message ?? 'Saved. Nothing was done with it.', key: const Key('captured-line')));
+      case AssistantKind.explained:
+        return Padding(padding: const EdgeInsets.all(12), child: Text(turn.told ?? '', key: const Key('told-line')));
       case AssistantKind.unusable:
         return const Padding(padding: EdgeInsets.all(12), child: Text('The Office did not answer that clearly.'));
     }
@@ -369,6 +371,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       Expanded(child: ListView(padding: const EdgeInsets.all(12), children: [
         for (final t in _turns) Card(key: ValueKey<_Turn>(t), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: Text(t.said, style: const TextStyle(color: Color(0xFF8A8A90), fontSize: 12))),
+          if (t.turn?.told != null && t.turn!.kind != AssistantKind.explained) Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Text(t.turn!.told!, key: const Key('told-line'))),
           _card(t),
         ])),
       ])),

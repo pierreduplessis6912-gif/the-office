@@ -2,7 +2,7 @@
 
 # Cited prose answers: a model puts the engine's answer into words (2026-12-06)
 
-**Status:** BUILT, and run against the real model on staging 2026-12-06 (run 47703713472): PASSED the pass rule (5 of 6 questions had words; the 6th named a customer not in the sample). The app does not show the words yet.
+**Status:** BUILT, and run against the real model on staging 2026-12-06 (run 47703713472): PASSED the pass rule (5 of 6 questions had words; the 6th named a customer not in the sample). The app shows the words (built 2026-12-07, CI only).
 
 ## What was decided (architect's call, on Pierre's "Continue")
 1. **Opt-in, second step.** `POST /engine/interpret` with `"explain": true`. After the interpreter routes a free question to a read and the engine answers, a second model call writes two or three plain sentences about that result. Without the flag nothing changes.
@@ -18,6 +18,6 @@
 On staging, with Pierre's word: ask 6 free questions that route to reads. Pass when every answer that has words has no figure absent from its result, none claims an action, and at least 4 of 6 have words.
 
 ## Not in this slice
-- The app does not display `told` yet (phone features reach the phone only after a merge to main).
+- (Built 2026-12-07) The app asks with `explain` and shows `told` beside the structured answer, or alone when the app has no card for that read (`lib/engine/assistant_model.dart`, `assistant_panel.dart`). It reaches the phone only after a merge to main.
 - Sentence-by-sentence record citations: `from` names the read, not each sentence's records.
-- The voice route (engine-capture.ts) does not pass `explain`.
+- (Built 2026-12-07) The voice route passes `explain`; the photo-caption route does not.

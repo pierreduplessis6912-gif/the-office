@@ -97,7 +97,7 @@ export async function engineCaptureAudio(request: Request, env: Env, member: { e
   }
   await env.OFFICE_DB.prepare("UPDATE captures SET raw_text = ? WHERE id = ?").bind(text, captureId).run();   // the capture row now holds what was said
   if (intent === "inbox") return await finish(200, { status: "filed", captureId, transcript: text, ...(await fileToInbox(env, member, captureId, "voice", text, target)), message: "Your voice note was filed in the inbox. Nothing in it was acted on." });
-  const r = await interpretSentence(env, { ...member, captureId }, text, new Date().toISOString().slice(0, 10));
+  const r = await interpretSentence(env, { ...member, captureId }, text, new Date().toISOString().slice(0, 10), { explain: true });
   const answer = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
   return await finish(answer.status, { ...answer.body, transcript: text, captureId });
 }

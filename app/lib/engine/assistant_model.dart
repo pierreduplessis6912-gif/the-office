@@ -21,7 +21,7 @@ int? _int(Object? v) {
 Map<String, Object?>? _map(Object? v) => v is Map ? <String, Object?>{for (final e in v.entries) e.key.toString(): e.value} : null;
 List<Object?> _list(Object? v) => v is List ? v.take(_maxList).toList() : const <Object?>[];
 
-enum AssistantKind { parties, vat, expenses, held, ambiguous, notUnderstood, refused, captured, unusable }
+enum AssistantKind { explained, parties, vat, expenses, held, ambiguous, notUnderstood, refused, captured, unusable }
 
 class AssistantParty {
   final int id;
@@ -61,7 +61,10 @@ class AssistantTurn {
   final List<AssistantParty> parties;
   final AssistantVat? vat;
   final List<AssistantExpense> expenses;
-  const AssistantTurn({required this.kind, this.capability, this.message, this.actionId, this.parties = const <AssistantParty>[], this.vat, this.expenses = const <AssistantExpense>[]});
+  /// Plain words a model wrote about the engine's own answer (POST /engine/interpret with explain). Only ever shown beside what the engine answered, never instead of a write's approval card.
+  final String? told;
+  const AssistantTurn({required this.kind, this.capability, this.message, this.actionId, this.parties = const <AssistantParty>[], this.vat, this.expenses = const <AssistantExpense>[], this.told});
+  AssistantTurn withTold(String words) => AssistantTurn(kind: kind == AssistantKind.unusable ? AssistantKind.explained : kind, capability: capability, message: message, actionId: actionId, parties: parties, vat: vat, expenses: expenses, told: words);
   const AssistantTurn.unusable() : this(kind: AssistantKind.unusable);
 }
 
@@ -80,6 +83,14 @@ List<AssistantParty> _parties(Object? v) {
 
 /// Reads the answer of POST /engine/interpret. A read is shown as the engine's own answer; a write is HELD (nothing is recorded until it is confirmed); anything else is an honest refusal.
 AssistantTurn parseInterpret(int status, Object? body) {
+  final turn = _parseInterpret(status, body);
+  final b = _map(body);
+  final t = status == 200 && b != null && b['status'] == 'ok' ? _map(b['told']) : null;
+  final words = t == null ? null : _text(t['text']);
+  return words == null ? turn : turn.withTold(words);
+}
+
+AssistantTurn _parseInterpret(int status, Object? body) {
   final b = _map(body);
   if (b == null) return const AssistantTurn.unusable();
   if (status == 422 && b['error'] == 'not_understood') return AssistantTurn(kind: AssistantKind.notUnderstood, message: _text(b['message']));

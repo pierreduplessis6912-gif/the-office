@@ -240,4 +240,24 @@ void main() {
       expect(heldTitle('engine.payment.refund'), 'Refund an overpayment');
     });
   });
+
+  group('words a model wrote about the answer', () {
+    Map<String, Object?> body(Object? told, {String status = 'ok'}) => <String, Object?>{'status': status, 'understood': <String, Object?>{'capability': 'attention.find'}, 'result': <String, Object?>{'count': 1}, if (told != null) 'told': told};
+    test('an answer with no structured card is shown as the words', () {
+      final t = parseInterpret(200, body(<String, Object?>{'text': 'Mokoena owes R850,00.', 'from': 'attention.find'}));
+      expect(t.kind, AssistantKind.explained);
+      expect(t.told, 'Mokoena owes R850,00.');
+    });
+    test('words beside a structured answer keep that answer', () {
+      final base = _fx('assistant-parties')['body'] as Map<String, Object?>;
+      final t = parseInterpret(200, <String, Object?>{...base, 'told': <String, Object?>{'text': 'One customer matches.', 'from': 'parties.find'}});
+      expect(t.kind, AssistantKind.parties);
+      expect(t.told, 'One customer matches.');
+    });
+    test('no words, empty words or words on a held write change nothing', () {
+      expect(parseInterpret(200, body(null)).kind, AssistantKind.unusable);
+      expect(parseInterpret(200, body(<String, Object?>{'text': ''})).told, isNull);
+      expect(parseInterpret(200, <String, Object?>{'status': 'held', 'actionId': 3, 'understood': <String, Object?>{'capability': 'x'}, 'told': <String, Object?>{'text': 'Done.'}}).told, isNull);
+    });
+  });
 }

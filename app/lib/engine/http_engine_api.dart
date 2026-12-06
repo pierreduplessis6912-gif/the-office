@@ -78,7 +78,7 @@ class HttpEngineApi implements EngineApi {
   }
 
   @override
-  Future<EngineResponse> interpret(String text) => _post('/engine/interpret', <String, Object?>{'text': text});
+  Future<EngineResponse> interpret(String text) => _post('/engine/interpret', <String, Object?>{'text': text, 'explain': true});
 
   @override
   Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, int? partyId, int? jobId, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {
