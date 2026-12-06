@@ -17,7 +17,7 @@ Pierre agreed that **the person's own sentences** may go to Moonshot. He has not
 | Route | Where | What it does | Goes to |
 |---|---|---|---|
 | `interpret` | engine/interpret.ts | reads one sentence into one capability | own words: Kimi, then DeepSeek |
-| `review` | engine/review.ts | writes suggestions over what needs attention (suggests only; docs/decisions/ai-review.md) | own words |
+| `review.suggest` | engine/review.ts | writes suggestions over what needs attention (suggests only; docs/decisions/ai-review.md) | **records**: stays on Cloudflare |
 | `explain.read` | engine/explain.ts | puts the engine's own answer into two or three plain sentences; every figure must already be in the answer (docs/decisions/ai-explain.md) | **records**: stays on Cloudflare |
 | `split.topics` | ai.ts splitIntoTopics | splits a message into separate topics | own words |
 | `extract.intent` | ai.ts extractIntent | what the person means (the big one) | own words |

@@ -63,7 +63,7 @@ export async function runReview(env: Env, viewer: ViewerContext, today: string):
   if (items.length === 0) return { ...base, suggestions: [], available: true, note: "Nothing needs attention, so there is nothing to suggest.", via: null };
   const facts = new Map<string, AttentionItem>(items.map((it, n) => [`F${n + 1}`, it]));
   const lines = [...facts].map(([k, it]) => factLine(k, it)).join("\n");
-  const r = await chat(env, "review", { messages: [{ role: "system", content: SYSTEM }, { role: "user", content: `Today is ${today}.\n<<<\n${lines}\n>>>` }], temperature: 0, maxTokens: 900, timeoutMs: MODEL_TIMEOUT_MS });
+  const r = await chat(env, "review.suggest", { messages: [{ role: "system", content: SYSTEM }, { role: "user", content: `Today is ${today}.\n<<<\n${lines}\n>>>` }], temperature: 0, maxTokens: 900, timeoutMs: MODEL_TIMEOUT_MS });
   if (r.content === null) return { ...base, suggestions: [], available: false, note: "I could not write the review just now. What needs attention is still listed.", via: null };
   return { ...base, suggestions: checkSuggestions(parse(r.content), facts), available: true, note: null, via: r.via };
 }
