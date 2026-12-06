@@ -84,3 +84,5 @@ Add forms (2026-12-05): the leads, service cases and vehicles-and-tools rooms ea
 Inbox count (2026-12-06): the Inbox tile in More says how many inbound messages are waiting (unmatched, read from GET /engine/inbox?status=unmatched&limit=100, counted from what the engine sent) and shows no number when none or when it cannot be read; it is refreshed when the app opens and when a room is closed.
 
 History (2026-12-06): each lead, case and vehicle row's menu has "History", a page listing everything the engine recorded about that one record (GET /engine/history, `docs/decisions/history.md`), oldest first with when and who, in the engine's own words.
+
+**Which job, when filing to the inbox (2026-12-06).** After the person picks a customer for a voice note or photo going to the inbox, the app lists that customer's jobs (and only theirs) and asks "Which job?", with "No particular job". The choice is sent as `jobId` with `partyId`; the engine already refuses a job without a customer or one that is not the customer's. A customer with no jobs is not asked. Nothing is guessed from the file.

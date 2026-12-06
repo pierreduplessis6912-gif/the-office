@@ -22,10 +22,24 @@ class _Spy extends FixtureEngineApi {
   _Spy(this.answer) : super(<String, EngineResponse>{});
 
   @override
-  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
-    sent.add(<String, Object?>{'kind': kind, 'intent': intent, 'partyId': partyId, 'key': idempotencyKey, 'length': bytes.length});
+  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, int? jobId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+    sent.add(<String, Object?>{'kind': kind, 'intent': intent, 'partyId': partyId, 'jobId': jobId, 'key': idempotencyKey, 'length': bytes.length});
     return answer;
   }
+}
+
+class _JobSpy extends _Spy {
+  _JobSpy(super.answer);
+  @override
+  Future<EngineResponse> parties({String? role}) async => const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'parties': [
+    <String, Object?>{'id': 7, 'name': 'Mokoena', 'roles': ['customer']},
+    <String, Object?>{'id': 8, 'name': 'Patel', 'roles': ['customer']},
+  ]}});
+  @override
+  Future<EngineResponse> jobs({String? status}) async => const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'jobs': [
+    <String, Object?>{'id': 21, 'partyId': 7, 'partyName': 'Mokoena', 'description': 'Kitchen floor'},
+    <String, Object?>{'id': 22, 'partyId': 8, 'partyName': 'Patel', 'description': 'Shopfront'},
+  ]}});
 }
 
 void main() {
@@ -145,6 +159,36 @@ void main() {
       expect(spy.sent.map((m) => m['intent']).toList(), <Object?>['inbox']);
       expect(spy.sent.single['partyId'], isNull);
       expect(parseInterpret(200, <String, Object?>{'status': 'filed', 'message': 'x'}).kind, AssistantKind.captured);
+    });
+
+    testWidgets('a customer with jobs is asked which job, offering only that customer\'s; a customer without any is not asked', (tester) async {
+      final spy = _JobSpy(const EngineResponse(200, <String, Object?>{'status': 'filed', 'message': 'ok'}));
+      await open(tester, spy, pick: pickOne);
+      await tester.tap(find.byKey(const Key('capture-inbox-photo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('inbox-customer-7')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('inbox-job-21')), findsOneWidget);
+      expect(find.byKey(const Key('inbox-job-22')), findsNothing, reason: 'another customer\'s job is never offered');
+      await tester.tap(find.byKey(const Key('inbox-job-21')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(spy.sent.single['partyId'], 7);
+      expect(spy.sent.single['jobId'], 21);
+    });
+
+    testWidgets('"no particular job" files it to the customer only', (tester) async {
+      final spy = _JobSpy(const EngineResponse(200, <String, Object?>{'status': 'filed', 'message': 'ok'}));
+      await open(tester, spy, pick: pickOne);
+      await tester.tap(find.byKey(const Key('capture-inbox-photo')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('inbox-customer-8')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('inbox-no-job')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(spy.sent.single['partyId'], 8);
+      expect(spy.sent.single['jobId'], isNull);
     });
 
     testWidgets('cancelling the picker sends nothing', (tester) async {

@@ -49,6 +49,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
   bool _asking = false;
   bool _recording = false;
   int? _inboxParty; // the customer chosen for a voice note going to the inbox
+  int? _inboxJob; // the job chosen for it, when the customer has one
   bool _toInbox = false; // the person chose "to the inbox" for the voice note being recorded
 
   /// Asks which customer a filed capture is about. Returns 0 for "none yet", a customer's id, or null when the person backed out. The choice is the person's: nothing is guessed from the file.
@@ -67,15 +68,38 @@ class _AssistantPanelState extends State<AssistantPanel> {
     ]));
   }
 
+  /// Asks which of this customer's jobs a filed capture belongs to. Returns 0 for "no particular job", a job's id, or null when the person backed out. When the customer has no jobs there is nothing to ask and it is 0.
+  Future<int?> _askJob(int partyId) async {
+    var jobs = <JobEntry>[];
+    try {
+      final r = await widget.api.jobs();
+      jobs = (parseJobList(r.status, r.body) ?? <JobEntry>[]).where((j) => j.partyId == partyId).toList();
+    } catch (_) {
+      jobs = <JobEntry>[];
+    }
+    if (jobs.isEmpty) return 0;
+    if (!mounted) return null;
+    return showDialog<int>(context: context, builder: (c) => SimpleDialog(title: const Text('Which job?'), children: [
+      SimpleDialogOption(key: const Key('inbox-no-job'), onPressed: () => Navigator.pop(c, 0), child: const Text('No particular job')),
+      for (final j in jobs) SimpleDialogOption(key: Key('inbox-job-${j.id}'), onPressed: () => Navigator.pop(c, j.id), child: Text(j.description)),
+    ]));
+  }
+
   /// First tap starts recording; the second stops and sends it to the engine, which hears it and answers as it would a typed sentence. Whatever was heard is shown back.
   Future<void> _toggleVoice({bool inbox = false}) async {
     final recorder = widget.recorder;
     if (recorder == null || _asking) return;
     if (!_recording) {
       int? chosen;
+      int? chosenJob;
       if (inbox) {
         chosen = await _askCustomer();
         if (chosen == null || !mounted) return;
+        if (chosen > 0) {
+          final j = await _askJob(chosen);
+          if (j == null || !mounted) return;
+          chosenJob = j > 0 ? j : null;
+        }
       }
       bool started;
       try {
@@ -94,6 +118,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         _recording = true;
         _toInbox = inbox;
         _inboxParty = chosen != null && chosen > 0 ? chosen : null;
+        _inboxJob = chosenJob;
       });
       return;
     }
@@ -120,7 +145,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     setState(() => _turns.insert(0, t));
     AssistantTurn turn;
     try {
-      final response = await widget.api.captureAudio(note.bytes, idempotencyKey: 'voice-${DateTime.now().microsecondsSinceEpoch}', intent: _toInbox ? 'inbox' : null, partyId: _toInbox ? _inboxParty : null, filename: note.filename, contentType: note.contentType);
+      final response = await widget.api.captureAudio(note.bytes, idempotencyKey: 'voice-${DateTime.now().microsecondsSinceEpoch}', intent: _toInbox ? 'inbox' : null, partyId: _toInbox ? _inboxParty : null, jobId: _toInbox ? _inboxJob : null, filename: note.filename, contentType: note.contentType);
       turn = parseInterpret(response.status, response.body);
       final body = response.body;
       final heard = body is Map ? body['transcript'] : null;
@@ -201,10 +226,16 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final pick = widget.pickPhoto;
     if (pick == null || _asking) return;
     int? party;
+    int? job;
     if (intent == 'inbox') {
       final chosen = await _askCustomer();
       if (chosen == null || !mounted) return;
       party = chosen > 0 ? chosen : null;
+      if (party != null) {
+        final j = await _askJob(party);
+        if (j == null || !mounted) return;
+        job = j > 0 ? j : null;
+      }
     }
     final file = await pick();
     if (file == null || !mounted) return;
@@ -215,7 +246,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     });
     AssistantTurn turn;
     try {
-      final response = await widget.api.captureImage(file.bytes, kind: 'photo', idempotencyKey: 'photo-${DateTime.now().microsecondsSinceEpoch}', intent: intent, partyId: party, filename: file.filename, contentType: file.contentType);
+      final response = await widget.api.captureImage(file.bytes, kind: 'photo', idempotencyKey: 'photo-${DateTime.now().microsecondsSinceEpoch}', intent: intent, partyId: party, jobId: job, filename: file.filename, contentType: file.contentType);
       turn = parseInterpret(response.status, response.body);
     } catch (_) {
       turn = const AssistantTurn.unusable();
