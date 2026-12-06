@@ -52,6 +52,16 @@ async function columnsOf(env: Env, table: string): Promise<ColumnInfo[]> {
   return (results ?? []).map((c) => ({ name: c.name, type: c.type ?? "", notnull: c.notnull, dflt: c.dflt_value, pk: c.pk }));
 }
 
+/** How large a table's snapshot will be, WITHOUT reading it all: its row count times the average length of a sample of its rows as the snapshot writes them (JSON). An estimate for a guard and a health line, not a measurement. */
+export async function tableSizeEstimate(env: Env, name: string): Promise<{ rows: number; estimatedBytes: number }> {
+  const table = await knownTable(env, name);
+  const rows = (await env.OFFICE_DB.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).first<{ n: number }>())?.n ?? 0;
+  if (rows === 0) return { rows: 0, estimatedBytes: 0 };
+  const sample = (await env.OFFICE_DB.prepare(`SELECT * FROM "${table}" LIMIT 50`).all<Record<string, unknown>>()).results ?? [];
+  const average = sample.length === 0 ? 0 : sample.reduce((n, r) => n + JSON.stringify(r).length + 1, 0) / sample.length;
+  return { rows, estimatedBytes: Math.round(rows * average) };
+}
+
 export async function tableInfo(env: Env, name: string): Promise<TableInfo> {
   const table = await knownTable(env, name);
   const sqlRow = await env.OFFICE_DB.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").bind(table).first<{ sql: string }>();

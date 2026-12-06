@@ -235,4 +235,44 @@ async function backupTests({ check, srcDir }) {
   const take = code.slice(code.indexOf('export async function takeSnapshot'), code.indexOf('export async function listSnapshotNames'));
   check(take.indexOf('"manifest.json"') > take.indexOf('files-inventory.json.gz') && take.indexOf('await applyRetention(env)') > take.indexOf('"manifest.json"'), 'in a snapshot the manifest comes after every part, and retention runs only after the new snapshot is complete');
   check(!/DELETE FROM "?\$?\{?(object_meta|admin_audit)/.test(code) && /SKIP_TABLES|listTables/.test(code), 'a restore wipes only the tables the migration helpers list (never the object\'s own bookkeeping or the audit log)');
+
+  // ---- THE SIZE GUARD (docs/decisions/snapshot-size-scoping.md, option 1): a table too large for the object's memory is REFUSED, named, before anything is uploaded ----------------------------------------
+  {
+    const G = makeBusiness('guard-co');
+    const putsBefore = () => G.backups.puts.length;
+    const big = 'x'.repeat(60_000);
+    const ins = G.db.prepare('INSERT INTO invoices (customer_id, description, amount) VALUES (?, ?, ?)');
+    for (let i = 0; i < 200; i++) ins.run(1, big, i);                                   // about 12 MB in one table: over the 9 MB cap
+    const est = await mg.tableSizeEstimate(G.env, 'invoices');
+    check(est.rows === 204 && est.estimatedBytes > 9_000_000 && est.estimatedBytes < 14_000_000, 'the size estimate reads a count and a small sample, and is near the real size (about 12 MB)');
+    const sizes = await bk.tableSizes(G.env);
+    check(sizes[0].table === 'invoices' && sizes[0].estimatedBytes === est.estimatedBytes && sizes.every((t, n) => n === 0 || sizes[n - 1].estimatedBytes >= t.estimatedBytes), 'the table sizes are listed largest first');
+    let refused = null; const before = putsBefore();
+    try { await bk.takeSnapshot(G.env, new Date('2026-10-20T03:00:00Z')); } catch (e) { refused = e; }
+    check(refused && refused.name === 'SnapshotTableTooLarge' && refused.table === 'invoices' && /invoices/.test(refused.message) && /Nothing was uploaded/.test(refused.message), 'a table over the cap is refused with a named error that says which table');
+    check(putsBefore() === before, 'the refusal is BEFORE anything is uploaded: no part, no manifest');
+
+    // an estimate that is too low (small rows first, huge rows after the sample) is still stopped by the real size while reading
+    G.db.exec('DELETE FROM invoices');
+    for (let i = 0; i < 50; i++) ins.run(1, 'tiny', i);
+    for (let i = 0; i < 160; i++) ins.run(1, big, i);
+    const low = await mg.tableSizeEstimate(G.env, 'invoices');
+    check(low.estimatedBytes < 9_000_000, 'setup: the sample of the first rows under-estimates this table');
+    refused = null;
+    try { await bk.takeSnapshot(G.env, new Date('2026-10-20T03:05:00Z')); } catch (e) { refused = e; }
+    check(refused && refused.name === 'SnapshotTableTooLarge' && [...G.backups.m.keys()].every((k) => !k.endsWith('manifest.json')), 'a low estimate is caught by the real size while reading, and no snapshot is recorded');
+
+    // under the cap: unchanged
+    G.db.exec('DELETE FROM invoices');
+    for (let i = 0; i < 20; i++) ins.run(1, big, i);
+    const ok = await bk.takeSnapshot(G.env, new Date('2026-10-20T03:10:00Z'));
+    check(ok.complete === true, 'a table under the cap snapshots as before');
+  }
+}
+
+if (require.main === module) {
+  let n = 0, f = 0;
+  module.exports({ check: (ok, msg) => { n++; if (!ok) { f++; console.log('FAIL', String(msg).slice(0, 200)); } }, srcDir: path.join(__dirname, '..', 'worker', 'src') })
+    .then(() => { console.log(`\n${n - f}/${n} correct, ${f} failing`); process.exit(f ? 1 : 0); })
+    .catch((e) => { console.log('crash', e && e.stack); process.exit(1); });
 }

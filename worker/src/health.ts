@@ -3,7 +3,7 @@
 import { ensureLocation } from "./location";
 import { SCHEMA_STEPS } from "./schema-steps";
 import { memberUsageToday } from "./limits";
-import { readBackupMeta } from "./backup";
+import { readBackupMeta, SNAPSHOT_TABLE_CAP_BYTES, tableSizes } from "./backup";
 import type { Env } from "./types";
 import { usageSummary } from "./usage";
 
@@ -57,6 +57,14 @@ async function readSkipped(env: Env): Promise<{ at: string; reason: string } | n
   }
 }
 
+/** The largest table against the most one table may be in a snapshot (an estimate, never a full scan), so growth is seen BEFORE a backup is refused. Null if it could not be worked out. */
+async function sizeLine(env: Env): Promise<{ largest: string; estimatedMB: number; capMB: number; overCap: boolean } | null> {
+  try {
+    const top = (await tableSizes(env))[0];
+    return top ? { largest: top.table, estimatedMB: Math.round(top.estimatedBytes / 100_000) / 10, capMB: SNAPSHOT_TABLE_CAP_BYTES / 1_000_000, overCap: top.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES } : null;
+  } catch { return null; }
+}
+
 export async function healthReport(env: Env, now: Date = new Date()): Promise<Record<string, unknown>> {
   const nowMs = now.getTime();
   const lastJobAt = await meta(env, "last_job_at");
@@ -82,7 +90,7 @@ export async function healthReport(env: Env, now: Date = new Date()): Promise<Re
     object: { name: env.OBJECT_NAME ?? null, identityVisible: typeof env.OBJECT_NAME === "string" },
     generatedAt: now.toISOString(),
     hourlyJob: { lastRunAt: lastJobAt, minutesSinceLastRun: minutesSince(lastJobAt, nowMs), lastOk: (await meta(env, "last_job_ok")) === null ? null : (await meta(env, "last_job_ok")) === "1", lastError: (await meta(env, "last_job_error")) || null, lastMs: Number((await meta(env, "last_job_ms")) ?? "") || null, nextAlarmAt: await meta(env, "next_alarm_at") },
-    backup: { ...backup, newestAgeHours: backup.lastSuccessAt ? Math.round(((nowMs - Date.parse(backup.lastSuccessAt)) / 3_600_000) * 10) / 10 : null, skipped: await readSkipped(env) },
+    backup: { ...backup, newestAgeHours: backup.lastSuccessAt ? Math.round(((nowMs - Date.parse(backup.lastSuccessAt)) / 3_600_000) * 10) / 10 : null, skipped: await readSkipped(env), tables: await sizeLine(env) },
     memoryQueue: { pending: backlog.count, oldestPendingMinutes: backlog.oldestMinutes },
     requests: { ...requests, errorRate: requests.recent ? Math.round((requests.serverErrors / requests.recent) * 1000) / 1000 : 0, note: "the last 200 requests that changed something (timings must be on)" },
     model: usage,

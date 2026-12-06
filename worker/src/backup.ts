@@ -6,7 +6,7 @@
 // RESTORE verifies the snapshot's checksums BEFORE it touches anything, first takes a safety snapshot of the current state (so the restore is itself reversible), locks the business to admins while it runs,
 // rebuilds from the snapshot, and then compares the result with the fingerprint recorded at snapshot time. The memory index (derived data held by Cloudflare) is not covered.
 import { atomically } from "./atomic";
-import { compareFingerprints, fingerprint, listFiles, listTables, readNotes, readRows, sequences, tableInfo, writeNotes, ensureSchema, rowStatements, tablesParentsFirst, type ColumnInfo, type Fingerprint } from "./migration";
+import { compareFingerprints, fingerprint, listFiles, listTables, readNotes, readRows, sequences, tableInfo, tableSizeEstimate, writeNotes, ensureSchema, rowStatements, tablesParentsFirst, type ColumnInfo, type Fingerprint } from "./migration";
 import type { Env } from "./types";
 
 export const KEEP_SNAPSHOTS = 14;
@@ -87,18 +87,40 @@ export function* jsonLinePages(text: string, pageSize: number): Generator<Record
   if (page.length > 0) yield page;
 }
 // ---- taking a snapshot -----------------------------------------------------------------------------------------------------------------------------------------------------------
+/** The largest single table a snapshot will take (docs/decisions/snapshot-size-scoping.md, option 1). A real object ran out of memory at about 18 MB of one table; the cap is half of that, so a different row shape still has room. */
+export const SNAPSHOT_TABLE_CAP_BYTES = 9_000_000;
+/** A snapshot REFUSED before it could run the object out of memory: named, with the table and its size, so the failure is recorded and read, not a restart nobody explains. */
+export class SnapshotTableTooLarge extends Error {
+  constructor(readonly table: string, readonly bytes: number) {
+    super(`The backup was refused: the table ${table} is about ${(bytes / 1_000_000).toFixed(1)} MB, over the ${(SNAPSHOT_TABLE_CAP_BYTES / 1_000_000).toFixed(0)} MB one table may be in a snapshot. Nothing was uploaded.`);
+    this.name = "SnapshotTableTooLarge";
+  }
+}
+
+/** The tables with their estimated snapshot sizes, largest first: what the guard checks and the health report shows. */
+export async function tableSizes(env: Env): Promise<{ table: string; rows: number; estimatedBytes: number }[]> {
+  const out: { table: string; rows: number; estimatedBytes: number }[] = [];
+  for (const table of await listTables(env)) out.push({ table, ...(await tableSizeEstimate(env, table)) });
+  return out.sort((a, b) => b.estimatedBytes - a.estimatedBytes);
+}
+
 export async function takeSnapshot(env: Env, now: Date = new Date(), suffix = ""): Promise<Manifest> {
   const bucket = bucketOf(env), business = businessOf(env);
   const name = snapshotName(now, suffix);
   const startedAt = new Date().toISOString();
   const tables: Manifest["tables"] = [];
+  // Refuse BEFORE anything is read into memory or uploaded: the estimate says a table is over the cap.
+  const largest = (await tableSizes(env))[0];
+  if (largest && largest.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES) throw new SnapshotTableTooLarge(largest.table, largest.estimatedBytes);
   for (const table of await listTables(env)) {
     const info = await tableInfo(env, table);
     const lines: string[] = [];
+    let bytes = 0;
     for (let after = 0; ;) {
       const page = await readRows(env, table, after, 500);
       if (page.last === null) break;
-      for (const row of page.rows) lines.push(JSON.stringify(row));
+      for (const row of page.rows) { const line = JSON.stringify(row); bytes += line.length + 1; lines.push(line); }
+      if (bytes > SNAPSHOT_TABLE_CAP_BYTES) throw new SnapshotTableTooLarge(table, bytes);   // the estimate was low: the real size stops it while reading, before the join and the upload
       after = page.last;
     }
     tables.push({ name: table, sql: info.sql, columns: info.columns, rows: lines.length, part: await putPart(bucket, keyOf(business, name, `tables/${table}.jsonl.gz`), lines.join("\n")) });
