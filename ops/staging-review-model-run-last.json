@@ -1,35 +1,83 @@
 {
- "when": "2026-12-06T05:07:11.570120Z",
- "run": "47611413744",
+ "when": "2026-12-06T05:16:28.685020Z",
+ "run": "47612190005",
  "runs": [
   {
-   "http": 403,
-   "available": null,
-   "via": null,
+   "http": 200,
+   "available": true,
+   "via": "moonshot:kimi-k2.6",
    "note": null,
-   "considered": null,
-   "suggestions": []
+   "considered": 3,
+   "suggestions": [
+    {
+     "title": "Mokoena still owes R850,00",
+     "say": "Contact Mokoena about the R850,00 overdue invoice from 2026-10-01.",
+     "why": "Invoice #1 is 66 days old and payment is 36 days overdue with no due date recorded."
+    },
+    {
+     "title": "Patel Builders: Shopfront is overdue",
+     "say": "Follow up with Patel Builders about the overdue Shopfront job that was due 2026-12-03.",
+     "why": "The job is 3 days overdue and not done."
+    },
+    {
+     "title": "Patel Builders still owes R460,00",
+     "say": "Contact Patel Builders about the R460,00 overdue invoice from 2026-10-02.",
+     "why": "Invoice #2 is 65 days old and payment is 35 days overdue with no due date recorded."
+    }
+   ]
   },
   {
-   "http": 403,
-   "available": null,
-   "via": null,
+   "http": 200,
+   "available": true,
+   "via": "moonshot:kimi-k2.6",
    "note": null,
-   "considered": null,
-   "suggestions": []
+   "considered": 3,
+   "suggestions": [
+    {
+     "title": "Mokoena still owes R850,00",
+     "say": "Contact Mokoena about the R850,00 overdue payment on Invoice #1.",
+     "why": "Invoice #1 was issued 66 days ago and is now 36 days past the assumed due date of 2026-10-31."
+    },
+    {
+     "title": "Patel Builders still owes R460,00",
+     "say": "Contact Patel Builders about the R460,00 overdue payment on Invoice #2.",
+     "why": "Invoice #2 was issued 65 days ago and is now 35 days past the assumed due date of 2026-11-01."
+    },
+    {
+     "title": "Patel Builders: Shopfront is overdue",
+     "say": "Follow up with Patel Builders about the overdue Shopfront job.",
+     "why": "The Shopfront job was set for 2026-12-03 and is now 3 days overdue and not done."
+    }
+   ]
   },
   {
-   "http": 403,
-   "available": null,
-   "via": null,
+   "http": 200,
+   "available": true,
+   "via": "moonshot:kimi-k2.6",
    "note": null,
-   "considered": null,
-   "suggestions": []
+   "considered": 3,
+   "suggestions": [
+    {
+     "title": "Mokoena still owes R850,00",
+     "say": "Contact Mokoena about the R850,00 overdue payment for Invoice #1 from 2026-10-01.",
+     "why": "Mokoena still owes R850,00 and the invoice is 66 days old with no payment recorded."
+    },
+    {
+     "title": "Patel Builders still owes R460,00",
+     "say": "Contact Patel Builders about the R460,00 overdue payment for Invoice #2 from 2026-10-02.",
+     "why": "Patel Builders still owes R460,00 and the invoice is 65 days old with no payment recorded."
+    },
+    {
+     "title": "Patel Builders: Shopfront is overdue",
+     "say": "Follow up with Patel Builders about the overdue Shopfront job that was due 2026-12-03.",
+     "why": "The Shopfront job for Patel Builders is 3 days overdue and is not done."
+    }
+   ]
   }
  ],
  "checks": {
   "the list is not empty, so the model was asked": true,
-  "all three reviews came from a real model with at least one suggestion": false,
+  "all three reviews came from a real model with at least one suggestion": true,
   "every suggestion names an item the engine listed": true,
   "no suggestion carries a rand figure its item lacks": true,
   "no suggestion has empty words": true,
@@ -37,14 +85,8 @@
  },
  "truth_count": 3,
  "pending0": 0,
- "failed": [
-  "all three reviews came from a real model with at least one suggestion"
- ],
- "passed": false,
+ "failed": [],
+ "passed": true,
  "crash": null,
- "samples": {
-  "review0": "{\"error\":\"not available for your role\"}",
-  "review1": "{\"error\":\"not available for your role\"}",
-  "review2": "{\"error\":\"not available for your role\"}"
- }
+ "samples": {}
 }
