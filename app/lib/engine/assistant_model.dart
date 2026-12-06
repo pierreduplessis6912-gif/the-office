@@ -87,7 +87,7 @@ AssistantTurn parseInterpret(int status, Object? body) {
   final b = _map(body);
   final t = status == 200 && b != null && b['status'] == 'ok' ? _map(b['told']) : null;
   final words = t == null ? null : _text(t['text']);
-  return words == null ? turn : turn.withTold(words);
+  return words == null || words.trim().isEmpty ? turn : turn.withTold(words);
 }
 
 AssistantTurn _parseInterpret(int status, Object? body) {
