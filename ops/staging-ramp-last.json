@@ -1,5 +1,5 @@
 {
-  "commit": "a7a835d67620dff344b07d0623f7765aadc2a942",
+  "commit": "1eab3724767594d78639030e4745722d5d843497",
   "business": "staging-two",
   "table": "captures (marker rows, source = 'ramp', about 110 bytes each)",
   "limit_note": "A Durable Object's memory limit is 128 MB; a local proxy suggested restore peaks at roughly 6 to 7 times the largest table's JSON.",
@@ -11,11 +11,11 @@
       "ramp_http": 200,
       "snapshot": {
         "http": 400,
-        "seconds": 0.2,
+        "seconds": 1.1,
         "ok": false,
         "tables": null,
         "rows": null,
-        "error_excerpt": "{\"error\":\"The backup was refused: the table captures is about 10.8 MB, over the 9 MB one table may be in a snapshot. Nothing was uploaded.\"}"
+        "error_excerpt": "{\"error\":\"The backup was refused: the table captures is about 9.0 MB, over the 9 MB one table may be in a snapshot. Nothing was uploaded.\"}"
       },
       "restore": {
         "http": null,
@@ -40,7 +40,7 @@
   "calls": {
     "start-status": {
       "http": 200,
-      "seconds": 4.9,
+      "seconds": 1.9,
       "curl_exit": 0
     },
     "start-engine": {
@@ -50,12 +50,12 @@
     },
     "ramp-40000": {
       "http": 200,
-      "seconds": 0.6,
+      "seconds": 0.4,
       "curl_exit": 0
     },
     "snapshot-40000": {
       "http": 400,
-      "seconds": 0.2,
+      "seconds": 1.1,
       "curl_exit": 0
     },
     "clear": {
@@ -70,12 +70,12 @@
     },
     "final-engine": {
       "http": 200,
-      "seconds": 0.6,
+      "seconds": 0.2,
       "curl_exit": 0
     },
     "final-status": {
       "http": 200,
-      "seconds": 2.2,
+      "seconds": 1.9,
       "curl_exit": 0
     }
   }
