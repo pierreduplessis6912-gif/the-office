@@ -19,4 +19,4 @@
 Staging mode `review-model-run`, on a fresh staging business with the sample plus one overdue job; the review is run three times. It PASSES only if all hold: the attention list is not empty; all three reviews come from a real model with at least one suggestion; every suggestion names an item the engine listed; no suggestion carries a rand figure its item lacks; no suggestion has empty words; and nothing was held or recorded (the pending list is unchanged). The suggestions are kept in the record for Pierre to read; whether they are GOOD advice is his judgment, not a check.
 
 ## Not in this slice
-Turning a suggestion straight into a held proposal (today the person opens the record); the real-model run on staging.
+Turning a suggestion into a held proposal: left out ON PURPOSE, because the model would be choosing the parameters (who, how much, which supplier). Instead a suggestion about a service case, asset or lead has an Open button to its history page (2026-12-06); the rest, with no page yet, are read as worded and the person acts through the normal rooms and forms; the real-model run on staging.

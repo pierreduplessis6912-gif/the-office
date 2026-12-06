@@ -3,12 +3,18 @@
 import 'package:flutter/material.dart';
 
 import 'engine_api.dart';
+import 'pack_rooms.dart' show HistoryPage;
 
 class ReviewSuggestion {
   final String title;
   final String say;
   final String why;
-  const ReviewSuggestion(this.title, this.say, this.why);
+  final String refKind;
+  final int refId;
+  const ReviewSuggestion(this.title, this.say, this.why, [this.refKind = '', this.refId = 0]);
+
+  /// Only records that already have a page to open (a service case or an asset) can be opened from here; the rest are read in the suggestion's own words. Opening records nothing.
+  bool get openable => (refKind == 'case' || refKind == 'asset' || refKind == 'lead') && refId > 0;
 }
 
 class ReviewResult {
@@ -29,7 +35,8 @@ ReviewResult? parseReview(int status, Object? body) {
       if (e is! Map) continue;
       final say = s(e['say']);
       if (say.isEmpty) continue;
-      out.add(ReviewSuggestion(s(e['title']), say, s(e['why'])));
+      final ref = e['ref'];
+      out.add(ReviewSuggestion(s(e['title']), say, s(e['why']), ref is Map ? s(ref['kind']) : '', ref is Map && ref['id'] is int ? ref['id'] as int : 0));
     }
   }
   return ReviewResult(out, r['available'] != false, s(r['note']));
@@ -80,7 +87,8 @@ class _ReviewRoomState extends State<ReviewRoom> {
       if (result != null && !_loading) ...[
         if (result.note.isNotEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(result.note, key: const Key('review-note'))),
         for (final s in result.suggestions)
-          Card(child: ListTile(key: const Key('review-suggestion'), title: Text(s.say), subtitle: Text(s.title.isEmpty ? s.why : '${s.why}\n${s.title}'), isThreeLine: s.title.isNotEmpty)),
+          Card(child: ListTile(key: const Key('review-suggestion'), title: Text(s.say), subtitle: Text(s.title.isEmpty ? s.why : '${s.why}\n${s.title}'), isThreeLine: s.title.isNotEmpty,
+            trailing: s.openable ? TextButton(key: const Key('review-open'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HistoryPage(api: widget.api, kind: s.refKind, id: s.refId, name: s.title))), child: const Text('Open')) : null)),
       ],
     ]);
   }
