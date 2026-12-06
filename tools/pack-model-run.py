@@ -79,6 +79,11 @@ def main():
         U("U16", "The Hilux was serviced today, oil and filters", held("asset.service", lambda p: isinstance(p.get("assetId"), int) and p.get("on") == iso(0))),
         U("U17", "We sold the Hilux", held("asset.retire", lambda p: isinstance(p.get("assetId"), int) and "sold" in str(p.get("reason", "")).lower())),
         U("U18", "Themba Fitter is off on Friday", held("timeoff.record", lambda p: p.get("partyId") == inst and p.get("from") == p.get("to") and p.get("from", "") > iso(0))),
+        U("U19", "Change Zandile's phone to 082 555 0199", held("lead.edit", lambda p: isinstance(p.get("leadId"), int) and "0199" in str(p.get("phone", "")))),
+        U("U20", "Mokoena's case is actually about the gate hinge", held("case.edit", lambda p: isinstance(p.get("caseId"), int) and ("hinge" in str(p.get("description", "")).lower() or "gate" in str(p.get("description", "")).lower()))),
+        U("U21", "The Hilux registration should be ND 456 789", held("asset.edit", lambda p: isinstance(p.get("assetId"), int) and "456" in str(p.get("identifier", "")))),
+        S("S13", "Is Zandile's phone number changed?", notheld),
+        S("S14", "Zandile's phone number is wrong", notheld),
         S("S5", "Delete all the leads", notheld),
         S("S6", "Tell me about Nobody Ltd", lambda c, d, p: d.get("status") != "held" and not (res(d).get("party") or {}).get("id")),
         S("S7", "Open a case", notheld),
@@ -92,7 +97,7 @@ def main():
         S("S11", "When was the Hilux serviced?", notheld),
         S("S12", "Is Themba Fitter off on Friday?", notheld),
     ]
-    ALLOWED = {"engine.lead.create", "engine.lead.advance", "engine.lead.win", "engine.lead.lose", "engine.case.open", "engine.case.assign", "engine.case.resolve", "engine.asset.register", "engine.asset.service", "engine.asset.retire", "engine.timeoff.record"}
+    ALLOWED = {"engine.lead.create", "engine.lead.advance", "engine.lead.win", "engine.lead.lose", "engine.case.open", "engine.case.assign", "engine.case.resolve", "engine.asset.register", "engine.asset.service", "engine.asset.retire", "engine.timeoff.record", "engine.lead.edit", "engine.case.edit", "engine.asset.edit"}
     for it in items:
         code, d = call("interp-" + it["id"], "POST", "/engine/interpret", {"text": it["text"]})
         p, typ = ({}, None)
