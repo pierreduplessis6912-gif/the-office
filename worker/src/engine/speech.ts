@@ -319,6 +319,30 @@ export const SPEECH: readonly Speech[] = [
     arguments: { asset: "what it is called, as the person said it (the Hilux)", note: "what was done, only if the person said" },
     slots: { asset: { kind: "text", param: "asset", max: 120 }, note: { kind: "text", param: "note", max: 200, optional: true } }, mustSay: /\b(serviced|service[sd]?|was serviced|got serviced|had a service|oil change)\b/i,
     write: { build: async (v, { env, today }) => { const a = await activeAsset(env, String(v.asset)); return "one" in a ? { assetId: a.one.id, on: today, ...(v.note !== undefined ? { note: v.note } : {}) } : a; } } },
+  // ---- corrections, spoken (2026-12-06): fix a detail on a record that already exists. Only PROPOSED; the engine finds the record by the name said and asks when it is not exactly one.
+  { id: "lead.edit", notWhen: ASKING, describes: "Correct a detail of an open lead: its phone number, email or what they want (it is only proposed; a person approves it).",
+    arguments: { lead: "the lead's name as the person said it", phone: "the corrected number, only if the person gave one", email: "the corrected email, only if the person gave one", description: "what they want, only if the person corrected it" },
+    slots: { lead: { kind: "text", param: "lead", max: 120 }, phone: { kind: "text", param: "phone", optional: true }, email: { kind: "text", param: "email", optional: true }, description: { kind: "text", param: "description", max: 300, optional: true } },
+    mustSay: /\b(change|changed|correct|update|updated|wrong|should be|is now|new (?:number|email)|actually|fix)\b/i,
+    write: { build: async (v, { env }) => {
+      const l = await openLead(env, String(v.lead)); if (!("one" in l)) return l;
+      const changes = { ...(v.phone !== undefined ? { phone: v.phone } : {}), ...(v.email !== undefined ? { email: v.email } : {}), ...(v.description !== undefined ? { description: v.description } : {}) };
+      return Object.keys(changes).length === 0 ? askInstead("invalid_input", "What should be changed on that lead: the phone, the email or what they want?") : { leadId: l.one.id, ...changes };
+    } } },
+  { id: "case.edit", notWhen: ASKING, describes: "Correct a customer's open service case: what was reported or where (it is only proposed; a person approves it).",
+    arguments: { customer: "the customer's name as the person said it", description: "what was reported, corrected, only if the person gave it", site: "where, corrected, only if the person gave it" },
+    slots: { customer: { kind: "customer", param: "partyId" }, description: { kind: "text", param: "description", max: 300, optional: true }, site: { kind: "text", param: "siteAddress", max: 200, optional: true } },
+    mustSay: /\b(change|changed|correct|update|updated|wrong|should be|is now|actually|fix)\b/i,
+    write: { build: async (v, { env, today, names }) => {
+      const c = await theCaseOf(env, v.customer as number, today, names.customer ?? "That customer"); if (!("one" in c)) return c;
+      const changes = { ...(v.description !== undefined ? { description: v.description } : {}), ...(v.site !== undefined ? { siteAddress: v.site } : {}) };
+      return Object.keys(changes).length === 0 ? askInstead("invalid_input", "What should be changed on that case: what was reported or where?") : { caseId: c.one.id, ...changes };
+    } } },
+  { id: "asset.edit", notWhen: ASKING, describes: "Correct the registration or serial number of a van, machine or tool (it is only proposed; a person approves it).",
+    arguments: { asset: "what it is called, as the person said it", identifier: "the corrected registration or serial number" },
+    slots: { asset: { kind: "text", param: "asset", max: 120 }, identifier: { kind: "text", param: "identifier", max: 60 } },
+    mustSay: /\b(change|changed|correct|update|updated|wrong|should be|is now|actually|fix|registration|reg|serial)\b/i,
+    write: { build: async (v, { env }) => { const a = await activeAsset(env, String(v.asset)); return "one" in a ? { assetId: a.one.id, identifier: v.identifier } : a; } } },
   { id: "asset.retire", notWhen: ASKING, describes: "A van, machine or tool is gone from the business: sold, scrapped or lost (it is only proposed; a person approves it).",
     arguments: { asset: "what it is called, as the person said it", reason: "why, in the person's words" },
     slots: { asset: { kind: "text", param: "asset", max: 120 }, reason: { kind: "text", param: "reason", max: 200 } }, mustSay: /\b(sold|scrapped|written off|retire[sd]?|gone|stolen|wrecked|totalled|no longer have|got rid)\b/i,

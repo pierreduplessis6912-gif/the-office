@@ -55,6 +55,13 @@ module.exports = kit.guard('engine interpret (pack writes)', async ({ check }) =
     say(/Themba Fitter is off on the 5th/, call('timeoff.record', { installer: 'Themba Fitter', from: '2026-12-05' })),
     say(/Zulu is off on Friday/, call('timeoff.record', { installer: 'Zulu', from: 'friday' })),
     say(/Is Themba Fitter in on Friday\?/, call('timeoff.record', { installer: 'Themba Fitter', from: 'friday' })),
+    say(/Change Sipho's phone to 0821234567/, call('lead.edit', { lead: 'Sipho', phone: '0821234567' })),
+    say(/Sipho's phone number is wrong/, call('lead.edit', { lead: 'Sipho' })),
+    say(/Is Sipho's phone number changed\?/, call('lead.edit', { lead: 'Sipho', phone: '0821234567' })),
+    say(/Sipho's phone is on my mind/, call('lead.edit', { lead: 'Sipho', phone: '0821234567' })),
+    say(/Mokoena's case is actually about the gate/, call('case.edit', { customer: 'Mokoena', description: 'the gate' })),
+    say(/Patel's case location is wrong, change it to Ballito/, call('case.edit', { customer: 'Patel Builders', site: 'Ballito' })),
+    say(/The Hilux bakkie registration should be ND 123 456/, call('asset.edit', { asset: 'Hilux bakkie', identifier: 'ND 123 456' })),
   ];
   const as = (text, role = 'owner') => ({ method: 'POST', path: '/engine/interpret', role, body: { text } });
   const interpret = (text, role = 'owner') => kit.route({ env: ENV_A, ai: SCRIPT, before: [SEED, ...WORLD], method: 'POST', path: '/engine/interpret', role, body: { text } });
@@ -82,6 +89,13 @@ module.exports = kit.guard('engine interpret (pack writes)', async ({ check }) =
   check(same(await heldPayload('Sipho became a customer, Patel Builders'), { leadId: 3, partyId: 2 }), 'winning a lead names the customer and finds both');
   check(!(await heldAs('Did Sipho become a customer, Patel Builders?', 'lead.win')), 'a question about winning a lead never wins it');
   check(!(await heldAs('Sipho is on my mind', 'lead.lose')), 'a sentence that does not say the lead is lost never loses it');
+  check(same(await heldPayload("Change Sipho's phone to 0821234567"), { leadId: 3, phone: '0821234567' }), 'a lead\'s phone is corrected by the name said: the engine finds lead 3');
+  check(await asks("Sipho's phone number is wrong", 'invalid_input', /What should be changed on that lead/), 'a correction that says nothing to change asks what, and holds nothing');
+  check(!(await heldAs("Is Sipho's phone number changed?", 'lead.edit')), 'a question about a correction never makes one');
+  check(!(await heldAs("Sipho's phone is on my mind", 'lead.edit')), 'a sentence that does not say something is being corrected never corrects');
+  check(same(await heldPayload("Mokoena's case is actually about the gate"), { caseId: 1, description: 'the gate' }), 'a case is corrected through its customer\'s one open case');
+  check(await asks("Patel's case location is wrong, change it to Ballito", 'invalid_input', /Which case/), 'two open cases for one customer: asked which, never guessed');
+  check(same(await heldPayload('The Hilux bakkie registration should be ND 123 456'), { assetId: 1, identifier: 'ND 123 456' }), 'a vehicle\'s registration is corrected by the name said');
   check(await asks('Sipho became a customer, Nobody Ltd', 'not_found', /Nobody Ltd/), 'a customer that is not on the books is said so, the lead stays open');
   check(same(await heldPayload('Sipho went elsewhere, too expensive'), { leadId: 3, reason: 'too expensive' }), 'losing a lead carries the reason said');
 
