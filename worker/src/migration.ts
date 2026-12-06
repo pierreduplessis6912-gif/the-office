@@ -52,12 +52,25 @@ async function columnsOf(env: Env, table: string): Promise<ColumnInfo[]> {
   return (results ?? []).map((c) => ({ name: c.name, type: c.type ?? "", notnull: c.notnull, dflt: c.dflt_value, pk: c.pk }));
 }
 
-/** How large a table's snapshot will be, WITHOUT reading it all: its row count times the average length of a sample of its rows as the snapshot writes them (JSON). An estimate for a guard and a health line, not a measurement. */
+/** How large a table's snapshot will be, WITHOUT reading it all: its row count times the average length (as the snapshot writes it, JSON) of about 60 rows picked at evenly spaced row numbers across the whole table. An estimate for a guard and a health line, not a measurement. A sample taken from the start alone was wrong on a real business (a few large old rows made a table of small recent ones look three times its size). */
 export async function tableSizeEstimate(env: Env, name: string): Promise<{ rows: number; estimatedBytes: number }> {
   const table = await knownTable(env, name);
   const rows = (await env.OFFICE_DB.prepare(`SELECT COUNT(*) AS n FROM "${table}"`).first<{ n: number }>())?.n ?? 0;
   if (rows === 0) return { rows: 0, estimatedBytes: 0 };
-  const sample = (await env.OFFICE_DB.prepare(`SELECT * FROM "${table}" LIMIT 50`).all<Record<string, unknown>>()).results ?? [];
+  const sample: Record<string, unknown>[] = [];
+  try {
+    const span = await env.OFFICE_DB.prepare(`SELECT MIN(rowid) AS lo, MAX(rowid) AS hi FROM "${table}"`).first<{ lo: number; hi: number }>();
+    const lo = Number(span?.lo ?? 0), hi = Number(span?.hi ?? 0);
+    const points = Math.min(60, rows);
+    for (let i = 0; i < points; i++) {
+      const at = Math.floor(lo + ((hi - lo) * (i + 0.5)) / points);   // the middle of each of the equal slices, never the very first or last row
+      const row = await env.OFFICE_DB.prepare(`SELECT * FROM "${table}" WHERE rowid >= ? ORDER BY rowid LIMIT 1`).bind(at).first<Record<string, unknown>>();
+      if (row) sample.push(row);
+    }
+  } catch {
+    // a table without row numbers: the first rows are the best that can be had
+    sample.push(...((await env.OFFICE_DB.prepare(`SELECT * FROM "${table}" LIMIT 50`).all<Record<string, unknown>>()).results ?? []));
+  }
   const average = sample.length === 0 ? 0 : sample.reduce((n, r) => n + JSON.stringify(r).length + 1, 0) / sample.length;
   return { rows, estimatedBytes: Math.round(rows * average) };
 }

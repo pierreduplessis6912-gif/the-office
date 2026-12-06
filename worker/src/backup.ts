@@ -90,6 +90,8 @@ export function* jsonLinePages(text: string, pageSize: number): Generator<Record
 /** The largest single table a snapshot will take (docs/decisions/snapshot-size-scoping.md, option 1). A real object ran out of memory at about 18 MB of one table; the cap is half of that, so a different row shape still has room. */
 export const SNAPSHOT_TABLE_CAP_BYTES = 9_000_000;
 /** A snapshot REFUSED before it could run the object out of memory: named, with the table and its size, so the failure is recorded and read, not a restart nobody explains. */
+/** How far over the cap the ESTIMATE must be before it refuses on its own. */
+const ESTIMATE_MARGIN = 1.5;
 export class SnapshotTableTooLarge extends Error {
   constructor(readonly table: string, readonly bytes: number) {
     super(`The backup was refused: the table ${table} is about ${(bytes / 1_000_000).toFixed(1)} MB, over the ${(SNAPSHOT_TABLE_CAP_BYTES / 1_000_000).toFixed(0)} MB one table may be in a snapshot. Nothing was uploaded.`);
@@ -109,9 +111,9 @@ export async function takeSnapshot(env: Env, now: Date = new Date(), suffix = ""
   const name = snapshotName(now, suffix);
   const startedAt = new Date().toISOString();
   const tables: Manifest["tables"] = [];
-  // Refuse BEFORE anything is read into memory or uploaded: the estimate says a table is over the cap.
+  // Refuse BEFORE anything is read into memory or uploaded when the estimate says a table is CLEARLY over the cap (an estimate is never allowed to block a backup on its own margin: the real size, read below, decides the rest).
   const largest = (await tableSizes(env))[0];
-  if (largest && largest.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES) throw new SnapshotTableTooLarge(largest.table, largest.estimatedBytes);
+  if (largest && largest.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES * ESTIMATE_MARGIN) throw new SnapshotTableTooLarge(largest.table, largest.estimatedBytes);
   for (const table of await listTables(env)) {
     const info = await tableInfo(env, table);
     const lines: string[] = [];

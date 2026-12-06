@@ -341,6 +341,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Options](docs/decisions/snapshot-size-scoping.md) (new)
 - [Recommendation](docs/decisions/snapshot-size-scoping.md) (new)
 - [What option 1 would need (not started)](docs/decisions/snapshot-size-scoping.md) (new)
+- [What was built (2026-12-06, Pierre said "start with 1")](docs/decisions/snapshot-size-scoping.md) (new)
 - [Where things stand today](docs/decisions/engine-legacy-coexistence-scoping.md) (new)
 - [What the engine would need before it can run a real business [I]](docs/decisions/engine-legacy-coexistence-scoping.md) (new)
 - [Options for getting a real business onto the engine](docs/decisions/engine-legacy-coexistence-scoping.md) (new)
