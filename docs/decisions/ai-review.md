@@ -6,7 +6,7 @@
 
 ## What was decided (Pierre's choice)
 1. **A language model writes the review** (Pierre chose this over a rules-only version). It reads the engine's own list of what needs attention and, for the items it picks, writes one plain sentence of what to do and one of why.
-2. **On demand now, every morning next.** One read, `review.run` (GET `/engine/review`), runs it on a button. The 06:00 run with the daily summary is NOT built yet: the business's hourly job lives outside the engine and keeping the result needs its own place to be stored. It will call the same function.
+2. **On demand and every morning.** One read, `review.run` (GET `/engine/review`), runs it on a button. The morning run is the phone's own 06:00 daily summary (it already asks the engine for the attention list): when something needs attention it also asks for the review, waits up to 40 seconds, and words the notification with the model's sentences (the engine's title and count unchanged). If the review is down, slow, empty or unreadable the plain list is posted as before. Nothing is stored on the server.
 
 ## The guards (architect's call)
 1. **It only suggests.** It writes nothing, approves nothing, and says nothing is done. A suggestion becomes real only when a person opens the record and uses an existing action, which is held for approval as always.
@@ -19,4 +19,4 @@
 Staging mode `review-model-run`, on a fresh staging business with the sample plus one overdue job; the review is run three times. It PASSES only if all hold: the attention list is not empty; all three reviews come from a real model with at least one suggestion; every suggestion names an item the engine listed; no suggestion carries a rand figure its item lacks; no suggestion has empty words; and nothing was held or recorded (the pending list is unchanged). The suggestions are kept in the record for Pierre to read; whether they are GOOD advice is his judgment, not a check.
 
 ## Not in this slice
-The 06:00 morning run and keeping its result; turning a suggestion straight into a held proposal (today the person opens the record); the real-model run on staging.
+Turning a suggestion straight into a held proposal (today the person opens the record); the real-model run on staging.

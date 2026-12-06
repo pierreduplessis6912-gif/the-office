@@ -20,6 +20,22 @@ class _AttApi extends FixtureEngineApi {
   }
 }
 
+class _RevApi extends _AttApi {
+  final EngineResponse? review;
+  final bool reviewThrows;
+  _RevApi(Map<String, EngineResponse> fixtures, EngineResponse answer, this.review, {this.reviewThrows = false}) : super(fixtures, answer);
+  @override
+  Future<EngineResponse> read(String path) async {
+    if (path == '/engine/review') {
+      if (reviewThrows) throw Exception('offline');
+      return review!;
+    }
+    return super.read(path);
+  }
+}
+
+EngineResponse _rev(List<String> says, {bool available = true}) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'available': available, 'note': null, 'suggestions': [for (final t in says) <String, Object?>{'say': t, 'why': 'because', 'title': 'x'}]}});
+
 EngineResponse _ok(List<Object?> items, int count) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'items': items, 'count': count, 'truncated': count > items.length}});
 Map<String, Object?> _item(String title) => <String, Object?>{'kind': 'job_snag', 'title': title, 'detail': 'x'};
 
@@ -195,5 +211,25 @@ void main() {
     await tester.pump();
     expect(out, 1);
     expect(summary.turnedOff, 1);
+  });
+
+  test('the morning notification is worded by the review when it answers, keeping the engine\'s title and count', () async {
+    final m = await dailySummaryMessage(_RevApi(fixtures, _ok([_item('A'), _item('B')], 5), _rev(['Phone Mokoena.', 'Check the Shopfront job.'])));
+    expect(m!.title, '5 things need your attention');
+    expect(m.body, 'Phone Mokoena.\nCheck the Shopfront job.\n+ 3 more');
+  });
+
+  test('when the review is down, empty, or unreadable the plain list is posted, and nothing needing attention still posts nothing', () async {
+    final plain = (await dailySummaryMessage(_AttApi(fixtures, _ok([_item('A')], 1))))!;
+    for (final api in [
+      _RevApi(fixtures, _ok([_item('A')], 1), _rev(<String>[], available: false)),
+      _RevApi(fixtures, _ok([_item('A')], 1), const EngineResponse(500, null)),
+      _RevApi(fixtures, _ok([_item('A')], 1), null, reviewThrows: true),
+    ]) {
+      final m = (await dailySummaryMessage(api))!;
+      expect(m.title, plain.title);
+      expect(m.body, plain.body);
+    }
+    expect(await dailySummaryMessage(_RevApi(fixtures, _ok(<Object?>[], 0), _rev(['Never shown.']))), isNull);
   });
 }

@@ -3,6 +3,7 @@
 // to say, asking the engine); the part that talks to Android is in daily_summary_android.dart and is a no-op on the web and in tests (daily_summary_platform.dart picks the right one).
 import 'assistant_model.dart';
 import 'engine_api.dart';
+import 'review_room.dart';
 
 /// 06:00 in South Africa (UTC+2, no daylight saving) is 04:00 UTC.
 const int dailySummaryHourUtc = 4;
@@ -37,11 +38,34 @@ SummaryMessage testSummaryMessage(({List<AttentionEntry> items, bool truncated, 
   return summaryMessage(parsed) ?? const SummaryMessage('Test: nothing needs your attention', 'Notifications work. This is what a quiet morning looks like (no notification is sent then).');
 }
 
-/// Asks the engine and words the answer. Any failure (no network, a refused session, a business that is not on the engine) is null: nothing is posted.
+/// The morning review's own words in place of the plain list: the model-written suggestions (GET /engine/review), when there are some. The title and the count stay the engine's; the review only words what to do first.
+/// Anything missing (the model was down, no suggestions) is the plain list unchanged.
+SummaryMessage withReview(SummaryMessage plain, int count, ReviewResult? review) {
+  if (review == null || review.suggestions.isEmpty) return plain;
+  final shown = review.suggestions.take(3).map((s) => s.say).toList();
+  final more = count - shown.length;
+  return SummaryMessage(plain.title, [...shown, if (more > 0) '+ $more more'].join('\n'));
+}
+
+/// How long the morning waits for the model before the plain list is posted instead.
+const Duration reviewWait = Duration(seconds: 40);
+
+/// Asks the engine and words the answer. Any failure (no network, a refused session, a business that is not on the engine) is null: nothing is posted. When something needs attention the model-written review is asked for
+/// too and, if it answers in time, it words the notification; otherwise the plain list is posted. The review only suggests; nothing is recorded or approved by it.
 Future<SummaryMessage?> dailySummaryMessage(EngineApi api) async {
   try {
     final response = await api.attention();
-    return summaryMessage(parseAttention(response.status, response.body));
+    final parsed = parseAttention(response.status, response.body);
+    final plain = summaryMessage(parsed);
+    if (plain == null || parsed == null) return plain;
+    ReviewResult? review;
+    try {
+      final r = await api.read('/engine/review').timeout(reviewWait);
+      review = parseReview(r.status, r.body);
+    } catch (_) {
+      review = null;
+    }
+    return withReview(plain, parsed.count, review);
   } catch (_) {
     return null;
   }
