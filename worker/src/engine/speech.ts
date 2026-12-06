@@ -320,7 +320,7 @@ export const SPEECH: readonly Speech[] = [
     slots: { asset: { kind: "text", param: "asset", max: 120 }, note: { kind: "text", param: "note", max: 200, optional: true } }, mustSay: /\b(serviced|service[sd]?|was serviced|got serviced|had a service|oil change)\b/i,
     write: { build: async (v, { env, today }) => { const a = await activeAsset(env, String(v.asset)); return "one" in a ? { assetId: a.one.id, on: today, ...(v.note !== undefined ? { note: v.note } : {}) } : a; } } },
   // ---- corrections, spoken (2026-12-06): fix a detail on a record that already exists. Only PROPOSED; the engine finds the record by the name said and asks when it is not exactly one.
-  { id: "lead.edit", notWhen: ASKING, describes: "Correct a detail of an open lead: its phone number, email or what they want (it is only proposed; a person approves it).",
+  { id: "lead.edit", notWhen: ASKING, describes: "Change or correct the phone number, email address or what they want of a lead already on file, for example \"change Sipho's phone to 082 555 0100\" or \"Sipho's email is actually ...\" (it is only proposed; a person approves it).",
     arguments: { lead: "the lead's name as the person said it", phone: "the corrected number, only if the person gave one", email: "the corrected email, only if the person gave one", description: "what they want, only if the person corrected it" },
     slots: { lead: { kind: "text", param: "lead", max: 120 }, phone: { kind: "text", param: "phone", optional: true }, email: { kind: "text", param: "email", optional: true }, description: { kind: "text", param: "description", max: 300, optional: true } },
     mustSay: /\b(change|changed|correct|update|updated|wrong|should be|is now|new (?:number|email)|actually|fix)\b/i,
