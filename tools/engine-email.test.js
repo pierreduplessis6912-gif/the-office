@@ -80,5 +80,13 @@ module.exports = kit.guard('engine email door', async ({ check }) => {
   await send(withFiles.replace('att1@x', 'att2@x'), { keep: null });
   const m2 = (await msgs()).find((m) => m.subject === 'Quote attached' && m.id !== kept.id);
   check(m2 && m2.files.length === 0 && /came, not kept yet: quote.pdf, notes.txt/.test(m2.body), 'with no vault the attachments are only named, never claimed as kept');
+
+  // ---- a replay with the same Message-ID and DIFFERENT file bytes must never overwrite the file that was kept
+  const OTHER = Buffer.from('%PDF-1.4 a DIFFERENT file');
+  const replay = withFiles.replace(PDF.toString('base64'), OTHER.toString('base64')).replace('Quote attached.', 'Quote attached (again).');
+  const keptKey = (await operations.invokeRead(w.env, owner, 'inbox.file', { messageId: kept.id, file: 0 })).result.key;
+  await send(replay);
+  const still = await w.env.OFFICE_VAULT.get(keptKey);
+  check(still && Buffer.from(await still.arrayBuffer()).equals(PDF), 'a replayed Message-ID with different bytes does not overwrite the kept file');
 });
 if (require.main === module) kit.standalone(module.exports);

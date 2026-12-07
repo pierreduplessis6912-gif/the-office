@@ -131,11 +131,11 @@ export async function handleEmail(message: IncomingEmail, env: Env, keepFile?: K
   if (raw.length > MAX_RAW) return { status: "refused", reason: "That email is too large to keep." };
   const e = parseEmail(raw, !!keepFile);
   if (!e.body) return { status: "refused", reason: "There was nothing in that email to keep." };
-  // The kept attachments go to the vault under a key made from the email's own Message-ID (so a repeat overwrites the same files), and the message records where they are.
+  // The kept attachments go to the vault under a key made from the email's own Message-ID AND the file's own fingerprint (a replay with the same Message-ID and different bytes can never overwrite what was kept), and the message records where they are.
   const files: StoredFile[] = [];
   if (e.keep.length) {
     const base = "email/" + (e.messageId ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e.messageId)))].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("") : crypto.randomUUID());
-    for (const [n, k] of e.keep.entries()) { const key = `${base}/${n}`; await keepFile!(key, k.bytes, k.mime); files.push({ name: k.name, mime: k.mime, size: k.bytes.length, key }); }
+    for (const [n, k] of e.keep.entries()) { const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", k.bytes))].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join(""); const key = `${base}/${n}-${sum}`; await keepFile!(key, k.bytes, k.mime); files.push({ name: k.name, mime: k.mime, size: k.bytes.length, key }); }
   }
   try {
     const r = await addMessage(env, { channel: "email", files, direction: "in", fromName: e.fromName, fromAddress: e.fromAddress, subject: e.subject, body: e.body, receivedAt: e.date ?? undefined, externalId: e.messageId ?? undefined }, { actorEmail: "email@channel", contract: "email.inbound", contractVersion: 1 });

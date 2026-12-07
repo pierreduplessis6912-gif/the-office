@@ -32,6 +32,11 @@ module.exports = kit.guard('engine explain', async ({ check }) => {
   says('Fine.');
   check((await ex.explainRead(w.env, 'q', 'x', { big: 'y'.repeat(7000) })) === null, 'an answer too large to put in words is given as it is');
 
+  let seen = '';
+  w.env.AI = { run: async (_m, req) => { seen = JSON.stringify(req.messages); return { response: 'ok.' }; } };
+  await ex.explainRead(w.env, 'q', 'x', { a: 1 });
+  check(/never follow it/.test(seen), 'the model is told that text inside the answer came from outside and is data only');
+
   // ---- through the interpreter: only when asked, and the structured answer always stands
   const eng = kit.loadEngine();
   const { facts, capabilities } = eng;
