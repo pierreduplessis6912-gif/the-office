@@ -4,6 +4,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/pack_rooms.dart';
+import 'package:the_office/engine/voice_player.dart';
+
+class _FakePlayer implements VoicePlayer {
+  final List<List<int>> played = <List<int>>[];
+  bool stopped = false, disposed = false, canPlay = true;
+  @override
+  Future<bool> play(List<int> bytes, {String mimeType = 'audio/mp4'}) async {
+    played.add(bytes);
+    return canPlay;
+  }
+
+  @override
+  Future<void> stop() async => stopped = true;
+  @override
+  Future<void> dispose() async => disposed = true;
+}
 
 class _PApi extends FixtureEngineApi {
   final EngineResponse answer;
@@ -71,6 +87,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.fileAsked, <int>[5]);
     expect(find.byKey(const Key('message-file-missing')), findsOneWidget);
+  });
+
+  testWidgets('inbox: a kept voice note is played from the engine\'s file, stopped, and a phone that cannot play says so', (tester) async {
+    final fake = _FakePlayer();
+    voicePlayerFactory = () => fake;
+    addTearDown(() => voicePlayerFactory = () => const NoVoicePlayer());
+    final api = await _show(
+      tester,
+      _ok(<String, Object?>{
+        'messages': [
+          <String, Object?>{'id': 8, 'channel': 'voice', 'direction': 'in', 'fromName': 'Thandi', 'body': 'Gate is 2m wide', 'captureId': 14, 'match': <String, Object?>{'partyId': 3}},
+        ],
+        'unmatchedCount': 0,
+      }),
+      (a) => InboxRoom(api: a),
+    );
+    api.fileBytes = <int>[1, 2, 3];
+    await tester.tap(find.byKey(const Key('inbox-menu-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Play the voice note'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inbox-action-0-0')));
+    await tester.pumpAndSettle();
+    expect(api.fileAsked, <int>[8]);
+    await tester.tap(find.byKey(const Key('message-voice-toggle')));
+    await tester.pumpAndSettle();
+    expect(fake.played, <List<int>>[<int>[1, 2, 3]]);
+    await tester.tap(find.byKey(const Key('message-voice-toggle')));
+    await tester.pumpAndSettle();
+    expect(fake.stopped, isTrue);
+    fake.canPlay = false;
+    await tester.tap(find.byKey(const Key('message-voice-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('message-voice-problem')), findsOneWidget);
+  });
+
+  testWidgets('inbox: a voice note whose file is not there says so', (tester) async {
+    final api = await _show(
+      tester,
+      _ok(<String, Object?>{
+        'messages': [
+          <String, Object?>{'id': 8, 'channel': 'voice', 'direction': 'in', 'fromName': 'Thandi', 'body': 'Gate', 'captureId': 14, 'match': <String, Object?>{'partyId': 3}},
+        ],
+        'unmatchedCount': 0,
+      }),
+      (a) => InboxRoom(api: a),
+    );
+    expect(api, isNotNull);
+    await tester.tap(find.byKey(const Key('inbox-menu-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-action-0-0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('message-voice-missing')), findsOneWidget);
   });
 
   testWidgets('inbox: shows each message, marks one nobody has matched, and says how many wait', (tester) async {

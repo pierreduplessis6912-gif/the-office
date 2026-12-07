@@ -600,6 +600,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What was decided (architect's call)](docs/decisions/inbox.md) (new)
 - [Door](docs/decisions/inbox.md) (new)
 - [Not in this slice](docs/decisions/inbox.md) (new)
+- [Voice notes can be played back (2026-12-07)](docs/decisions/inbox.md) (new)
 
 ### [speech-table](docs/decisions/speech-table.md): The conversation, declared as data (2026-12-02, block 2 of docs/BLOCKS.md) (4 sections, listed 2026-12-02)
 - [The problem it fixes](docs/decisions/speech-table.md) (new)

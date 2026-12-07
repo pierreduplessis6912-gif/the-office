@@ -27,6 +27,8 @@ import 'customer_contact_model.dart';
 import 'engine/engine_live_home.dart';
 import 'engine/engine_mode.dart';
 import 'engine/voice_recorder.dart';
+import 'engine/voice_player.dart';
+import 'engine/voice_player_device.dart';
 import 'engine/voice_recorder_device.dart';
 import 'plans_link.dart';
 import 'refusal_view.dart';
@@ -171,6 +173,7 @@ const _statusPending = Color(0xFFB8935A);
 final GlobalKey<NavigatorState> _rootNavigator = GlobalKey<NavigatorState>();
 
 void main() {
+  voicePlayerFactory = () => DeviceVoicePlayer();
   final shared = http.Client(); // the platform's own client, made once and kept for the life of the app
   accessSignal.onEnded = () {
     const FlutterSecureStorage().delete(key: 'session_token'); // the session the server has refused is not kept

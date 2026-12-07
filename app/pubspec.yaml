@@ -17,6 +17,7 @@ dependencies:
   url_launcher: ^6.3.0
   image_picker: ^1.1.2
   record: ^6.0.0   # 5.2.x resolves record_linux 0.7.2, which no longer compiles against record_platform_interface 1.6 (found by the Android build check)
+  audioplayers: ^6.1.0   # plays a kept voice note in the inbox (lib/engine/voice_player_device.dart)
   file_picker: ^8.1.2
   flutter_web_auth_2: ^5.0.3
   flutter_secure_storage: ^9.2.2

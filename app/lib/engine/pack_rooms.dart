@@ -8,6 +8,7 @@ import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
 import 'engine_api.dart';
 import 'pack_forms.dart';
+import 'voice_player.dart';
 
 class PackRow {
   final String title;
@@ -20,7 +21,9 @@ class PackRow {
   final int? matchMessageId;
   /// The record's own number, for the actions in its menu.
   final int? recordId;
-  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId});
+  /// What a kept file is, when the message has one: 'photo' or 'voice'.
+  final String? fileKind;
+  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId, this.fileKind});
 }
 
 class PackView {
@@ -62,7 +65,7 @@ PackView? parseInbox(int status, Object? body) {
     final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
     final matched = m['match'] is Map;
     final incoming = _s(m['direction']) != 'out';
-    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: _s(m['channel']) == 'photo' && _i(m['captureId']) != null ? _i(m['id']) : null, matchMessageId: !matched && incoming ? _i(m['id']) : null));
+    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: (_s(m['channel']) == 'photo' || _s(m['channel']) == 'voice') && _i(m['captureId']) != null ? _i(m['id']) : null, fileKind: _i(m['captureId']) == null ? null : (_s(m['channel']) == 'photo' ? 'photo' : (_s(m['channel']) == 'voice' ? 'voice' : null)), matchMessageId: !matched && incoming ? _i(m['id']) : null));
   }
   final waiting = _i(r['unmatchedCount']) ?? 0;
   return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
@@ -301,7 +304,7 @@ class InboxRoom extends StatelessWidget {
   final EngineApi api;
   const InboxRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.', actions: (row) => [PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.', actions: (row) => [row.fileKind == 'voice' ? PackAction('Play the voice note', (api, r) => MessageVoicePage(api: api, messageId: r.recordId!, title: r.title)) : PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
 }
 
 class LeadsRoom extends StatelessWidget {
@@ -548,6 +551,58 @@ class MessageFilePage extends StatelessWidget {
             final bytes = snap.data;
             if (bytes == null || bytes.isEmpty) return const Center(child: Text('The photo could not be shown.', key: Key('message-file-missing')));
             return InteractiveViewer(child: Center(child: Image.memory(Uint8List.fromList(bytes), key: const Key('message-file-image'), errorBuilder: (_, __, ___) => const Text('The photo could not be shown.', key: Key('message-file-missing')))));
+          },
+        ),
+      );
+}
+
+/// The voice note kept with an inbox message, fetched from the engine (which decides who may hear it) and played on this phone. Playing records nothing.
+class MessageVoicePage extends StatefulWidget {
+  final EngineApi api;
+  final int messageId;
+  final String title;
+  const MessageVoicePage({super.key, required this.api, required this.messageId, required this.title});
+  @override
+  State<MessageVoicePage> createState() => _MessageVoicePageState();
+}
+
+class _MessageVoicePageState extends State<MessageVoicePage> {
+  late final VoicePlayer _player = voicePlayerFactory();
+  late Future<List<int>?> _file = widget.api.messageFile(widget.messageId);
+  bool _playing = false;
+  String? _problem;
+
+  Future<void> _play(List<int> bytes) async {
+    setState(() { _playing = true; _problem = null; });
+    final ok = await _player.play(bytes);
+    if (!mounted) return;
+    setState(() { _playing = ok; _problem = ok ? null : 'This phone could not play it.'; });
+  }
+
+  Future<void> _stop() async {
+    await _player.stop();
+    if (mounted) setState(() => _playing = false);
+  }
+
+  @override
+  void dispose() {
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: FutureBuilder<List<int>?>(
+          future: _file,
+          builder: (c, snap) {
+            if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(key: Key('message-voice-loading')));
+            final bytes = snap.data;
+            if (bytes == null || bytes.isEmpty) return const Center(child: Text('The voice note could not be played.', key: Key('message-voice-missing')));
+            return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              FilledButton.icon(key: const Key('message-voice-toggle'), onPressed: () => _playing ? _stop() : _play(bytes), icon: Icon(_playing ? Icons.stop : Icons.play_arrow), label: Text(_playing ? 'Stop' : 'Play')),
+              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('message-voice-problem'))),
+            ]));
           },
         ),
       );

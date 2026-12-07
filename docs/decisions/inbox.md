@@ -27,3 +27,6 @@ The owner's day arrives as messages: a WhatsApp from a customer, an email from a
 
 **Needs attention.**
 Each received message still matched to nobody is listed in "what needs my attention" (kind `message_unmatched`, one item per message, newest first, at most 20), only for a viewer who may see unmatched messages (the owner). It leaves the list when a person matches it. Derived on every read; nothing is stored.
+
+## Voice notes can be played back (2026-12-07)
+The inbox row of a kept voice note offers "Play the voice note": the app fetches the file from `GET /engine/inbox/file` (the engine decides who may hear it) and plays it on the phone (`audioplayers`, behind `lib/engine/voice_player.dart` so tests use a recorded player). Playing records and sends nothing. CI-checked only (no local Flutter SDK); it reaches the phone only after a merge to main.
