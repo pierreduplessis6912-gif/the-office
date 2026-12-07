@@ -33,10 +33,12 @@ class _PApi extends FixtureEngineApi {
   List<Map<String, Object?>> customers = <Map<String, Object?>>[];
   List<int>? fileBytes;
   final List<int> fileAsked = <int>[];
+  final List<int?> attachmentAsked = <int?>[];
 
   @override
-  Future<List<int>?> messageFile(int messageId) async {
+  Future<List<int>?> messageFile(int messageId, {int? file}) async {
     fileAsked.add(messageId);
+    attachmentAsked.add(file);
     return fileBytes;
   }
 
@@ -120,6 +122,36 @@ void main() {
     await tester.tap(find.byKey(const Key('message-voice-toggle')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('message-voice-problem')), findsOneWidget);
+  });
+
+  testWidgets('inbox: an email\'s kept attachments are listed; an image opens, another kind says what it is', (tester) async {
+    final api = await _show(
+      tester,
+      _ok(<String, Object?>{
+        'messages': [
+          <String, Object?>{'id': 9, 'channel': 'email', 'direction': 'in', 'fromName': 'Supplier', 'body': 'Quote attached.', 'files': [<String, Object?>{'name': 'site.jpg', 'mime': 'image/jpeg', 'size': 2500}, <String, Object?>{'name': 'quote.pdf', 'mime': 'application/pdf', 'size': 120400}], 'match': <String, Object?>{'partyId': 3}},
+        ],
+        'unmatchedCount': 0,
+      }),
+      (a) => InboxRoom(api: a),
+    );
+    api.fileBytes = <int>[1, 2, 3];
+    await tester.tap(find.byKey(const Key('inbox-menu-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('See site.jpg'), findsOneWidget);
+    expect(find.text('quote.pdf (121 KB)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('inbox-action-0-0')));
+    await tester.pumpAndSettle();
+    expect(api.fileAsked, <int>[9]);
+    expect(api.attachmentAsked, <int?>[0]);
+    Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-menu-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox-action-0-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('message-attachment-note')), findsOneWidget);
+    expect(api.attachmentAsked, <int?>[0], reason: 'a file this phone cannot open is not downloaded');
   });
 
   testWidgets('inbox: a voice note whose file is not there says so', (tester) async {

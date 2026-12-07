@@ -10,6 +10,14 @@ import 'engine_api.dart';
 import 'pack_forms.dart';
 import 'voice_player.dart';
 
+class PackFile {
+  final String name, mime;
+  final int size;
+  const PackFile(this.name, this.mime, this.size);
+  bool get isImage => mime.startsWith('image/');
+  String get sizeText => size >= 1000000 ? '${(size / 1000000).toStringAsFixed(1)} MB' : '${(size / 1000).ceil()} KB';
+}
+
 class PackRow {
   final String title;
   final String detail;
@@ -23,7 +31,9 @@ class PackRow {
   final int? recordId;
   /// What a kept file is, when the message has one: 'photo' or 'voice'.
   final String? fileKind;
-  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId, this.fileKind});
+  /// What came attached to an email and was kept (name, type, size), in order: attachment number k is `files[k]`.
+  final List<PackFile> files;
+  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId, this.fileKind, this.files = const <PackFile>[]});
 }
 
 class PackView {
@@ -65,7 +75,7 @@ PackView? parseInbox(int status, Object? body) {
     final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
     final matched = m['match'] is Map;
     final incoming = _s(m['direction']) != 'out';
-    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: (_s(m['channel']) == 'photo' || _s(m['channel']) == 'voice') && _i(m['captureId']) != null ? _i(m['id']) : null, fileKind: _i(m['captureId']) == null ? null : (_s(m['channel']) == 'photo' ? 'photo' : (_s(m['channel']) == 'voice' ? 'voice' : null)), matchMessageId: !matched && incoming ? _i(m['id']) : null));
+    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: ((_s(m['channel']) == 'photo' || _s(m['channel']) == 'voice') && _i(m['captureId']) != null) || _files(m['files']).isNotEmpty ? _i(m['id']) : null, files: _files(m['files']), fileKind: _i(m['captureId']) == null ? null : (_s(m['channel']) == 'photo' ? 'photo' : (_s(m['channel']) == 'voice' ? 'voice' : null)), matchMessageId: !matched && incoming ? _i(m['id']) : null));
   }
   final waiting = _i(r['unmatchedCount']) ?? 0;
   return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
@@ -304,7 +314,7 @@ class InboxRoom extends StatelessWidget {
   final EngineApi api;
   const InboxRoom({super.key, required this.api});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.', actions: (row) => [row.fileKind == 'voice' ? PackAction('Play the voice note', (api, r) => MessageVoicePage(api: api, messageId: r.recordId!, title: r.title)) : PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.', actions: (row) => [for (final (k, f) in row.files.indexed) PackAction(f.isImage ? 'See ${f.name}' : '${f.name} (${f.sizeText})', (api, r) => f.isImage ? MessageFilePage(api: api, messageId: r.recordId!, title: f.name, file: k) : MessageAttachmentPage(file: f)), if (row.files.isEmpty) row.fileKind == 'voice' ? PackAction('Play the voice note', (api, r) => MessageVoicePage(api: api, messageId: r.recordId!, title: r.title)) : PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
 }
 
 class LeadsRoom extends StatelessWidget {
@@ -539,13 +549,14 @@ class MessageFilePage extends StatelessWidget {
   final EngineApi api;
   final int messageId;
   final String title;
-  const MessageFilePage({super.key, required this.api, required this.messageId, required this.title});
+  final int? file;
+  const MessageFilePage({super.key, required this.api, required this.messageId, required this.title, this.file});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(title)),
         body: FutureBuilder<List<int>?>(
-          future: api.messageFile(messageId),
+          future: api.messageFile(messageId, file: file),
           builder: (c, snap) {
             if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(key: Key('message-file-loading')));
             final bytes = snap.data;
@@ -607,3 +618,16 @@ class _MessageVoicePageState extends State<MessageVoicePage> {
         ),
       );
 }
+
+/// What the engine says about a non-image attachment that was kept with an email. This phone has no viewer for it yet: it says what it is and that it is kept, and does not pretend to open it.
+class MessageAttachmentPage extends StatelessWidget {
+  final PackFile file;
+  const MessageAttachmentPage({super.key, required this.file});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(file.name)),
+        body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('${file.name} (${file.mime}, ${file.sizeText}) is kept with the email. This phone cannot open this kind of file yet.', key: const Key('message-attachment-note'), textAlign: TextAlign.center))),
+      );
+}
+
+List<PackFile> _files(Object? v) => v is List ? [for (final x in v) if (x is Map && _s(x['name']).isNotEmpty) PackFile(_s(x['name']), _s(x['mime']), _i(x['size']) ?? 0)] : const <PackFile>[];

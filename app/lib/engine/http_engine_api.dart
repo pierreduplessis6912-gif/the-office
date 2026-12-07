@@ -178,8 +178,8 @@ class HttpEngineApi implements EngineApi {
   Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId}) => _post('/engine/memory', <String, Object?>{'text': text, 'kind': kind, 'channel': 'app', if (aboutKind != null && aboutId != null) ...<String, Object?>{'aboutKind': aboutKind, 'aboutId': aboutId}});
 
   @override
-  Future<List<int>?> messageFile(int messageId) async {
-    final r = await client.get(Uri.parse('$baseUrl/engine/inbox/file?messageId=$messageId'), headers: _headers()).timeout(timeout);
+  Future<List<int>?> messageFile(int messageId, {int? file}) async {
+    final r = await client.get(Uri.parse('$baseUrl/engine/inbox/file?messageId=$messageId${file == null ? '' : '&file=$file'}'), headers: _headers()).timeout(timeout);
     return r.statusCode == 200 ? r.bodyBytes : null;
   }
 

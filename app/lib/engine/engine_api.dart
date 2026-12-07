@@ -133,7 +133,8 @@ abstract class EngineApi {
   Future<EngineResponse> matchMessage({required int messageId, required int partyId});
 
   /// The voice note or photo kept with a message (GET /engine/inbox/file), or null when there is none or the member may not see the message.
-  Future<List<int>?> messageFile(int messageId);
+  /// The file kept with a message: its photo or voice note, or with [file] the attachment of that number (from 0) that came with an email.
+  Future<List<int>?> messageFile(int messageId, {int? file});
   /// Withdraw a memory (POST /engine/memory/void): it stops being found; the history keeps it.
   Future<EngineResponse> withdrawMemory({required int memoryId, String? reason});
 
@@ -349,7 +350,7 @@ class FixtureEngineApi implements EngineApi {
   Future<EngineResponse> rememberNote({required String text, String kind = 'note', String? aboutKind, int? aboutId}) async => _missing;
 
   @override
-  Future<List<int>?> messageFile(int messageId) async => null;
+  Future<List<int>?> messageFile(int messageId, {int? file}) async => null;
 
   @override
   Future<EngineResponse> matchMessage({required int messageId, required int partyId}) async =>
