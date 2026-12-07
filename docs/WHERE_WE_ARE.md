@@ -1,8 +1,8 @@
-> **Status:** real. **Verified:** 2026-11-30 (read against git, the capability map, the roadmap, the vision and the open-questions list on that day). **Owns:** none.
+> **Status:** real. **Verified:** 2026-12-07 (refreshed from 2026-11-30 against git, `docs/BLOCKS.md`, `docs/VISION_LEDGER.md`, the decision files and the latest proof-test record; the decisions table and the closing ideas were not re-read and are as of 2026-12-01). **Owns:** none.
 
 # Where we are (the one page)
 
-Written 2026-11-30 after Pierre said he was losing track. **If another document disagrees with this one about what exists, check git and the capability map, then fix whichever is wrong in the same commit.** This page is short on purpose: it points, it does not repeat.
+Written 2026-11-30 after Pierre said he was losing track; brought up to date 2026-12-07. **If another document disagrees with this one about what exists, check git and the capability map, then fix whichever is wrong in the same commit.** This page is short on purpose: it points, it does not repeat.
 
 ## What The Office is for
 A business run by talking to it. The Office remembers; the owner does not. Every figure traces to its records, every action is held until approved, and the owner's identity (not ours) is on everything a customer sees. Sources: [PRODUCT_VISION.md](PRODUCT_VISION.md), [ROADMAP.md](ROADMAP.md).
@@ -14,18 +14,20 @@ A business run by talking to it. The Office remembers; the owner does not. Every
 | State | Works; AI-heavy; guarded by many patches | Event-sourced, permissioned, tested, **not merged, not live** |
 | Docs | the root-level `*_ARCHITECTURE.md`, `DECISIONS.md`, `docs/decisions/` (older half), `docs/runbook/` | `docs/CAPABILITY_MAP.md`, the engine files in `docs/decisions/` (banner "unaudited"), `docs/audit/` |
 
-Facts checked in git on 2026-11-30: `engine-phase1` is 574 commits ahead of `main` and `main` contains no engine files. The only recent thing live in production is the **model-router hotfix** (2026-11-28). An earlier statement in this project that the engine "was merged on 28 Nov" was wrong.
+Facts checked in git on 2026-12-07: `engine-phase1` is 775 commits ahead of `main` and `main` contains no engine files (it was 574 on 2026-11-30). The only recent thing live in production is the **model-router hotfix** (2026-11-28). An earlier statement in this project that the engine "was merged on 28 Nov" was wrong.
 
-## What the engine can do today (CI: 12,362 of 12,362 checks)
-Customers and suppliers, quotations, invoices, payments and corrections, credit and debit notes, expenses, purchase orders and goods received, supplier invoices with three-way match, stock (five increments), several bank accounts and reconciliation, general ledger, year-close, jobs and scheduling, "what needs attention", PDF output with three templates, logo, customer links with tracked opens and revoke, voice and photo capture into held proposals. Detail per capability: [CAPABILITY_MAP.md](CAPABILITY_MAP.md).
+## What the engine can do today (CI: 12,798 of 12,798 checks, latest proof record)
+Customers and suppliers, quotations, invoices, payments and corrections, credit and debit notes, expenses, purchase orders and goods received, supplier invoices with three-way match, stock, several bank accounts and reconciliation, general ledger, year-close, jobs and scheduling, "what needs attention", PDF output with three templates, logo, customer links with tracked opens and revoke, voice and photo capture into held proposals. Added since 2026-11-30: **memory** (remember, withdraw, recall by words), **leads and the pipeline, service cases, assets and servicing, field capacity and time off**, the **customer overview** ("how is Dube doing?") and best-customers report, the **inbox** (messages matched on what is certain, with email, WhatsApp and SMS doors, kept photos, voice notes and email attachments), spoken corrections, the **AI review** (suggests what to do next, only suggests) and **explanations** (a few plain sentences beside an answer, no figure the answer does not hold), and a **backup size guard**. Detail per capability: [CAPABILITY_MAP.md](CAPABILITY_MAP.md); per block: [BLOCKS.md](BLOCKS.md).
 
 ## What is proven, and what is not
-- **Proven on real staging objects:** customers, quotations, credit notes, expenses, stock, bank, print and brand stories, capture (run 3).
-- **Not proven on a real object:** a payment **approved** (only held and declined), invoice issue, ledger, purchase orders, supplier invoices, jobs, tenant isolation, recovery at size (one table above about 18 MB cannot be snapshotted).
-- **Conversation (a real model reads the sentence):** reads, payments, customers, expenses, stock. Not covered: quotes, credit notes, issuing invoices, supplier bills, jobs, ledger.
-- **App:** about half the rooms use the real client; the rest are engine-only. Tested on the web preview, not on a phone.
-- **Outside assistants (MCP):** customers, expenses, bank, invoice list. Little else.
-- **Not started at all:** leads and campaigns, customer-service cases, assets, communications log, field-service capacity, governed reports beyond receivables, WhatsApp and other channels, proactive pushes, external integrations.
+- **Proven on real staging objects:** the whole business week through the real routes (quote, job, stock, supplier order and bill, invoice, payment approved, bank reconciliation, ledger, year-close preview, credit note) with the books check all ok (2026-12-01); the pack story (lead through to won, a clash, a case, a van, the customer overview, 2026-12-02); the inbox story; memory; capture; print and brand.
+- **Recovery at size:** a 40,000-row table snapshotted and restored on staging, and 80,000 rows refused with a named error rather than failing half way (2026-12-06). Whether that is the "real size" Pierre means, and accepting the gate, is his.
+- **Not proven:** a second business that cannot see the first (still to add to the story), and a real restore of a pilot-sized business.
+- **Conversation (a real model reads the sentence):** staging real-model runs passed for selling, stock, procurement, jobs, needs-attention, the pack entries, spoken corrections (21 of 21, 14 of 14 safe), the review and the explanations (6 questions, words on 5; the sixth named a customer that business did not have).
+- **App:** new screens (review, inbox with kept photos, voice notes and attachments, explanations beside answers) are CI-checked only: the app has no local SDK here and **nothing built since 2026-11-30 reaches Pierre's phone until a merge to `main`**, which has not happened.
+- **Outside assistants (MCP):** customers, expenses, bank, invoice list, and the engine's reads. Little else.
+- **Channels:** the email, WhatsApp and SMS doors are built and tested but **not connected to any real address or number**. Email and WhatsApp are parked by Pierre (2026-12-05 and 06); SMS needs a provider number and three settings (`docs/decisions/sms-adapter.md`).
+- **Not started:** campaigns, proactive pushes from the server (a 06:00 phone notification is built in the app), external integrations, reminders, a document viewer in the app for PDFs, a held proposal made from a tapped review suggestion.
 
 ## What blocks "go live" (these are the real gates)
 1. **Recovery-gate acceptance.** Pierre's alone. A restore at real size has not been accepted.
@@ -53,7 +55,7 @@ Everything else in `OPEN_QUESTIONS.md` section A is legacy-system detail and can
 Work now goes in blocks, each proven whole before the next: [BLOCKS.md](BLOCKS.md).
 
 ## The wider vision
-The capability map tracks engine rows only. The full list of what was designed and agreed, against what the engine has, is [VISION_LEDGER.md](VISION_LEDGER.md). Its finding: the engine is the strong truth layer; memory, search, relationships, follow-up triggers and the WhatsApp channel are not in it.
+The capability map tracks engine rows only. The full list of what was designed and agreed, against what the engine has, is [VISION_LEDGER.md](VISION_LEDGER.md). Refreshed 2026-12-07: the engine is the strong truth layer; relationship is started (memory, customer overview, inbox, leads) and cognition is a first slice (review, explanations); search across every record type, triggers and reminders, Pulse and learning from use are not built, and the channels are built but not connected.
 
 ## Which documents to trust
 - **Read first:** this page, then [CAPABILITY_MAP.md](CAPABILITY_MAP.md), then [RESUME.md](RESUME.md) for working rules.
@@ -68,6 +70,11 @@ The capability map tracks engine rows only. The full list of what was designed a
 - The capability map's Reach row said the engine has no MCP tools (wrong; it has some) and the year-close row showed no boxes (it is built). Corrected.
 - `docs/audit/DOMAIN_BLUEPRINT_2026-11-02.md`: assessed against code from 2 Nov; superseded by the map. Left as a dated record.
 - Not yet reviewed line by line: the 31 "unaudited" engine docs and the five large legacy logs. Their banners say so.
+
+## Pierre's own open items (2026-12-07)
+1. Accept (or not) the recovery gate: the size guard and the staging ramp are the evidence.
+2. Delete the throwaway branches `staging-bisect` and `staging-lastgood` on GitHub (this session's proxy cannot delete branches).
+3. Say whether to run the staging checks, connect a channel, or merge when ready: none of those happens without his word.
 
 ## Beyond the plan: where this could become more than it set out to be
 These are ideas that follow from what is already built. **None is approved or scheduled.**
