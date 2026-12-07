@@ -758,3 +758,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What was decided (architect's call, on "best practice and move on")](docs/decisions/sms-adapter.md) (new)
 - [Connecting the number (the owner's steps)](docs/decisions/sms-adapter.md) (new)
 - [Not in this slice](docs/decisions/sms-adapter.md) (new)
+
+### [post-deploy-gate](docs/decisions/post-deploy-gate.md): The authenticated post-deploy check (2026-12-08, go-live gate 2) (4 sections, listed 2026-12-08)
+- [Why](docs/decisions/post-deploy-gate.md) (new)
+- [What it checks (all reads, nothing is written, no model is called)](docs/decisions/post-deploy-gate.md) (new)
+- [Wiring it in (needs Pierre's word, not done)](docs/decisions/post-deploy-gate.md) (new)
+- [Not in this check](docs/decisions/post-deploy-gate.md) (new)
