@@ -752,3 +752,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The guards](docs/decisions/ai-explain.md) (new)
 - [The pass rule for the real-model run (written before the run)](docs/decisions/ai-explain.md) (new)
 - [Not in this slice](docs/decisions/ai-explain.md) (new)
+
+### [sms-adapter](docs/decisions/sms-adapter.md): The SMS door (2026-12-07, block 3 of docs/BLOCKS.md) (4 sections, listed 2026-12-07)
+- [Why](docs/decisions/sms-adapter.md) (new)
+- [What was decided (architect's call, on "best practice and move on")](docs/decisions/sms-adapter.md) (new)
+- [Connecting the number (the owner's steps)](docs/decisions/sms-adapter.md) (new)
+- [Not in this slice](docs/decisions/sms-adapter.md) (new)

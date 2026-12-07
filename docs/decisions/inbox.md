@@ -20,7 +20,7 @@ The owner's day arrives as messages: a WhatsApp from a customer, an email from a
 `POST /engine/inbox {channel, direction?, fromName?, fromAddress?, subject?, body, receivedAt?}` (any member; direct and attributed). `GET /engine/inbox?party=&job=&status=matched|unmatched|all&channel=&q=&limit=`. `POST /engine/inbox/match {messageId, partyId, jobId?}`.
 
 ## Not in this slice
-- Channel adapters for email and SMS. (WhatsApp is built: see `whatsapp-adapter.md`.)
+- Channel adapters: email, WhatsApp and SMS are all built (see `email-adapter.md`, `whatsapp-adapter.md`, `sms-adapter.md`).
 - Email attachments in the app (they are kept and served from 2026-12-07, see `email-adapter.md`; the app lists none yet). The voice note or photo kept with a message IS served back from 2026-12-06: `GET /engine/inbox/file?messageId=N` (engine-capture.ts, through the read `inbox.file`), for a member who may see that message; a hidden message answers like a missing one. The app shows a photo from the inbox menu ("See the photo"); a voice note has no player yet. Capture-to-inbox itself is built: see `capture-to-inbox.md`.
 - Search by meaning (this is words, any case, every word present).
 - An app screen for the inbox.

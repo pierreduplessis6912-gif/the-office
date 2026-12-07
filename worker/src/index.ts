@@ -27,6 +27,7 @@ import { atomically } from "./atomic";
 import { contractForHeldType, executeThroughContract } from "./capability-contract";
 import { actionModeRefusal, engineModeGate, isEngineMode } from "./engine/boundary";
 import { handleWhatsapp } from "./engine/whatsapp";
+import { handleSms } from "./engine/sms";
 import { handleEmail } from "./engine/email";
 import { handleEngineRoute } from "./engine/routes";
 import { handlePrintDoor, handleShareRevoke, handleSharedPage, handleSignedPrint, isPrintDoor, isShareRevokeDoor } from "./engine-print";
@@ -493,6 +494,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     // A customer's page, opened by a 60-day signed link: one document, no sign-in, nothing about who made it (engine/print-door.ts).
     if (request.method === "GET" && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"));
+    if (url.pathname === "/channels/sms") return handleSms(request, env);   // the provider's own calls: signed, checked by the door itself (engine/sms.ts)
     if (url.pathname === "/channels/whatsapp") return handleWhatsapp(request, env);   // Meta's own calls: signed, checked by the door itself (engine/whatsapp.ts)
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);

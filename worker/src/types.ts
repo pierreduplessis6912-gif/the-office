@@ -86,6 +86,10 @@ export interface Env {
   WHATSAPP_APP_SECRET?: string;
   WHATSAPP_VERIFY_TOKEN?: string;
   WHATSAPP_PHONE_NUMBER_ID?: string;
+  // SMS (engine/sms.ts): the provider's auth token that signs every call, the business's own number, and the exact public address the provider is told to call (it is part of what is signed). All three, or the door answers "not set up".
+  SMS_AUTH_TOKEN?: string;
+  SMS_NUMBER?: string;
+  SMS_WEBHOOK_URL?: string;
   // Email into the inbox (engine/email.ts): the address the business receives on, and who may send to it (exact addresses or @domain, comma separated). Both, or the door refuses everything.
   EMAIL_INBOX_ADDRESS?: string;
   EMAIL_ALLOWED_SENDERS?: string;
