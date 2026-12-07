@@ -2,13 +2,15 @@
 // and from someone the owner allowed, turns it into the plain words it arrived in (who from, the subject, the text) and hands it to the inbox (facts.ts addMessage), which keeps it as a fact and matches it ONLY on what is certain (the sender's own address is exactly
 // one customer's or supplier's). What an email SAYS is data: it is never given to the interpreter, so nothing in it can make a held action. A message sent twice (its own Message-ID) is kept once. Attachments are NOT kept yet: they are named in a line, never dropped silently.
 import type { Env } from "../types";
-import { addMessage } from "./facts";
+import { addMessage, type StoredFile } from "./facts";
 import { EngineError } from "./errors";
 import { isEngineMode } from "./boundary";
 
 export const MAX_RAW = 2_000_000;   // bytes of a whole email we are willing to read; a bigger one is refused, not cut
 
-export interface ParsedEmail { messageId: string | null; fromAddress: string | null; fromName: string | null; subject: string | null; date: string | null; body: string; attachments: string[] }
+export const MAX_KEPT_FILES = 5, MAX_KEPT_FILE_BYTES = 1_500_000;   // an email's first five attachments of up to 1.5 MB are kept; the rest are named, never dropped silently
+export interface KeptFile { name: string; mime: string; bytes: Uint8Array }
+export interface ParsedEmail { messageId: string | null; fromAddress: string | null; fromName: string | null; subject: string | null; date: string | null; body: string; attachments: string[]; keep: KeptFile[] }
 
 const bytesOf = (s: string): Uint8Array => Uint8Array.from(s, (c) => c.charCodeAt(0) & 255);
 const decode = (bytes: Uint8Array, charset: string | null): string => { try { return new TextDecoder((charset || "utf-8").toLowerCase()).decode(bytes); } catch { return new TextDecoder("utf-8").decode(bytes); } };
@@ -48,7 +50,7 @@ function bodyText(encoding: string, charset: string | null, body: string): strin
 const stripHtml = (h: string): string => h.replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/[ \t]+/g, " ");
 
 /** Walks the parts: the first text/plain is the words, else the first text/html with its tags removed; every part with a file name is only NAMED. Depth is bounded. */
-function walk(headers: Map<string, string>, body: string, depth: number, out: { plain: string | null; html: string | null; files: string[] }): void {
+function walk(headers: Map<string, string>, body: string, depth: number, out: { plain: string | null; html: string | null; files: string[]; keep: KeptFile[]; canKeep: boolean }): void {
   const type = (headers.get("content-type") ?? "text/plain").toLowerCase();
   const disp = headers.get("content-disposition") ?? "";
   const file = param(disp, "filename") ?? param(headers.get("content-type") ?? "", "name");
@@ -62,21 +64,34 @@ function walk(headers: Map<string, string>, body: string, depth: number, out: { 
     }
     return;
   }
-  if (file || /^attachment/i.test(disp)) { out.files.push(decodeWords(file ?? "a file").slice(0, 120)); return; }
+  if (file || /^attachment/i.test(disp)) {
+    const name = decodeWords(file ?? "a file").slice(0, 120);
+    const b64 = (headers.get("content-transfer-encoding") ?? "").trim().toLowerCase() === "base64";
+    if (out.canKeep && b64 && out.keep.length < MAX_KEPT_FILES) {
+      try {
+        const bytes = bytesOf(atob(body.replace(/\s/g, "")));
+        if (bytes.length > 0 && bytes.length <= MAX_KEPT_FILE_BYTES) { out.keep.push({ name, mime: type.split(";")[0].trim().slice(0, 80) || "application/octet-stream", bytes }); return; }
+      } catch { /* not valid base64: only named */ }
+    }
+    out.files.push(name);
+    return;
+  }
   const text = bodyText(headers.get("content-transfer-encoding") ?? "7bit", param(headers.get("content-type") ?? "", "charset"), body);
   if (type.startsWith("text/plain") && out.plain === null) out.plain = text;
   else if (type.startsWith("text/html") && out.html === null) out.html = text;
   else if (!type.startsWith("text/")) out.files.push(type.split(";")[0].slice(0, 60));
 }
 
-export function parseEmail(raw: string): ParsedEmail {
+/** With `keepFiles` the attachments that can be kept (base64, within the size limit) come back as `keep` and the line says they were kept; without it every attachment is only named, as before. */
+export function parseEmail(raw: string, keepFiles = false): ParsedEmail {
   const { headers, body } = splitMessage(raw);
   const from = decodeWords(headers.get("from") ?? "");
   const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from);
   const addr = (m ? m[2] : from).trim().toLowerCase();
-  const out: { plain: string | null; html: string | null; files: string[] } = { plain: null, html: null, files: [] };
+  const out: { plain: string | null; html: string | null; files: string[]; keep: KeptFile[]; canKeep: boolean } = { plain: null, html: null, files: [], keep: [], canKeep: keepFiles };
   walk(headers, body, 0, out);
   let text = (out.plain ?? (out.html !== null ? stripHtml(out.html) : "")).trim();
+  if (out.keep.length) text += `${text ? "\n" : ""}[${out.keep.length === 1 ? "an attachment" : out.keep.length + " attachments"} kept: ${out.keep.map((k) => k.name).join(", ")}]`;
   if (out.files.length) text += `${text ? "\n" : ""}[${out.files.length === 1 ? "an attachment" : out.files.length + " attachments"} came, not kept yet: ${out.files.slice(0, 5).join(", ")}]`;
   const d = Date.parse(headers.get("date") ?? "");
   return {
@@ -86,7 +101,8 @@ export function parseEmail(raw: string): ParsedEmail {
     subject: decodeWords(headers.get("subject") ?? "").trim().slice(0, 200) || null,
     date: Number.isFinite(d) ? new Date(d).toISOString() : null,
     body: text,
-    attachments: out.files,
+    attachments: [...out.keep.map((k) => k.name), ...out.files],
+    keep: out.keep,
   };
 }
 
@@ -101,7 +117,10 @@ export interface IncomingEmail { from: string; to: string; rawSize: number; raw:
 export type EmailOutcome = { status: "kept" | "repeat" } | { status: "refused"; reason: string };
 
 /** What happens to one email: refused with a plain reason (the sender is told it was not delivered), or kept in the inbox. Nothing is acted on. */
-export async function handleEmail(message: IncomingEmail, env: Env): Promise<EmailOutcome> {
+/** Where an attachment's bytes go (the vault, handed in by the platform entry so the engine itself never reaches the vault). Without one, attachments are only named. */
+export type KeepFile = (key: string, bytes: Uint8Array, mime: string) => Promise<void>;
+
+export async function handleEmail(message: IncomingEmail, env: Env, keepFile?: KeepFile): Promise<EmailOutcome> {
   const inbox = (env.EMAIL_INBOX_ADDRESS ?? "").trim().toLowerCase(), allowed = env.EMAIL_ALLOWED_SENDERS ?? "";
   if (!inbox || !allowed.trim()) return { status: "refused", reason: "Email is not connected to this business." };
   if (message.to.trim().toLowerCase() !== inbox) return { status: "refused", reason: "That is not this business's address." };
@@ -110,10 +129,16 @@ export async function handleEmail(message: IncomingEmail, env: Env): Promise<Ema
   if (!(await isEngineMode(env))) return { status: "refused", reason: "This business is not set up to keep email." };
   const raw = await new Response(message.raw).text();
   if (raw.length > MAX_RAW) return { status: "refused", reason: "That email is too large to keep." };
-  const e = parseEmail(raw);
+  const e = parseEmail(raw, !!keepFile);
   if (!e.body) return { status: "refused", reason: "There was nothing in that email to keep." };
+  // The kept attachments go to the vault under a key made from the email's own Message-ID (so a repeat overwrites the same files), and the message records where they are.
+  const files: StoredFile[] = [];
+  if (e.keep.length) {
+    const base = "email/" + (e.messageId ? [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(e.messageId)))].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("") : crypto.randomUUID());
+    for (const [n, k] of e.keep.entries()) { const key = `${base}/${n}`; await keepFile!(key, k.bytes, k.mime); files.push({ name: k.name, mime: k.mime, size: k.bytes.length, key }); }
+  }
   try {
-    const r = await addMessage(env, { channel: "email", direction: "in", fromName: e.fromName, fromAddress: e.fromAddress, subject: e.subject, body: e.body, receivedAt: e.date ?? undefined, externalId: e.messageId ?? undefined }, { actorEmail: "email@channel", contract: "email.inbound", contractVersion: 1 });
+    const r = await addMessage(env, { channel: "email", files, direction: "in", fromName: e.fromName, fromAddress: e.fromAddress, subject: e.subject, body: e.body, receivedAt: e.date ?? undefined, externalId: e.messageId ?? undefined }, { actorEmail: "email@channel", contract: "email.inbound", contractVersion: 1 });
     return { status: r.duplicate ? "repeat" : "kept" };
   } catch (err) {
     if (err instanceof EngineError) return { status: "refused", reason: "That email could not be kept." };

@@ -997,7 +997,9 @@ export async function voidMemory(env: Env, input: { memoryId: number; reason?: s
 
 
 // ---- the inbox (inbox.ts): what arrived, and where it belongs ------------------------------------------------------------------------------------------------------------------------------------------------
-export interface MessageInput { channel: unknown; direction?: unknown; fromName?: unknown; fromAddress?: unknown; subject?: unknown; body: unknown; receivedAt?: unknown; externalId?: unknown }
+/** A file kept in the vault with a message (an email's attachment): where it is, what it is called, what it is. */
+export interface StoredFile { name: string; mime: string; size: number; key: string }
+export interface MessageInput { files?: StoredFile[]; channel: unknown; direction?: unknown; fromName?: unknown; fromAddress?: unknown; subject?: unknown; body: unknown; receivedAt?: unknown; externalId?: unknown }
 const trimmedOrNull = (v: unknown, max: number, label: string): string | null => {
   if (v === undefined || v === null || v === "") return null;
   if (typeof v !== "string") throw new EngineError("invalid_input", `${label} must be text`);
@@ -1028,7 +1030,7 @@ export async function addMessage(env: Env, input: MessageInput, ctx: Ctx): Promi
   }
   const decision = await decide(env, fromAddress, fromName, body);
   return inTransaction(env, async (tx) => {
-    const eventId = await appendEvent(tx, "message.received", ctx, { channel: input.channel as Channel, direction, fromName, fromAddress, subject, receivedAt, ...(externalId !== null ? { externalId } : {}) });
+    const eventId = await appendEvent(tx, "message.received", ctx, { channel: input.channel as Channel, direction, fromName, fromAddress, subject, receivedAt, ...(externalId !== null ? { externalId } : {}), ...(input.files && input.files.length ? { files: input.files } : {}) });
     const row = await one<{ id: number }>(tx, "INSERT INTO eng_message (channel, direction, from_name, from_address, subject, body, received_at, event_id, external_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", input.channel, direction, fromName, fromAddress, subject, body, receivedAt, eventId, externalId);
     const messageId = Number(row!.id);
     let matched: { partyId: number; jobId: number | null } | null = null;

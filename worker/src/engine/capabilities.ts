@@ -3,7 +3,7 @@
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
 import { memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
-import { CHANNELS, findMessages, mayView, messageById, type Channel, type Find } from "./inbox";
+import { CHANNELS, findMessages, mayView, messageById, filesOf, type Channel, type Find } from "./inbox";
 import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
 import type { Env } from "../types";
 import type { CapabilityContract } from "../capability-contract";
@@ -1824,18 +1824,25 @@ export const reviewRun: ReadCapability<{ asOf?: string }> = {
 };
 
 // Which kept file belongs to a message this viewer may see (the door that serves it is engine-capture.ts; docs/decisions/inbox.md). A message the viewer may not see answers exactly like a missing one.
-export const inboxFile: ReadCapability<{ messageId: number }> = {
+export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   id: "inbox.file", label: "The file kept with a message", permissions: [],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["messageId"]);
+    const s = stray(params, ["messageId", "file"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
     if (!whole(params.messageId)) return { ok: false, reason: "messageId must be a record number" };
-    return { ok: true, value: { messageId: params.messageId } };
+    if (params.file !== undefined && !(typeof params.file === "number" && Number.isInteger(params.file) && params.file >= 0 && params.file < 20)) return { ok: false, reason: "file must be the number of an attachment, counting from 0" };
+    return { ok: true, value: { messageId: params.messageId, ...(params.file !== undefined ? { file: params.file as number } : {}) } };
   },
   async run(env, viewer, value) {
     const m = await messageById(env, value.messageId);
     if (!m || !(await mayView(env, viewer, m))) throw new EngineError("not_found", "There is no such message.");
+    if (value.file !== undefined) {   // an attachment kept with the message (an email's): the message's own event says where it is
+      const ev = await env.OFFICE_DB.prepare("SELECT payload_json FROM eng_event WHERE id = ?").bind(m.eventId).first<{ payload_json: string }>();
+      const f = filesOf(ev?.payload_json ?? "{}")[value.file];
+      if (!f) throw new EngineError("not_found", "There is no such attachment.");
+      return { messageId: m.id, key: f.key, name: f.name, mime: f.mime, derivedBy: "inbox.messageById" };
+    }
     if (m.captureId === null) throw new EngineError("not_found", "No file was kept with this message.");
     return { messageId: m.id, captureId: m.captureId, channel: m.channel, derivedBy: "inbox.messageById" };
   },

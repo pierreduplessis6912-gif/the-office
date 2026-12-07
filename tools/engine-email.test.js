@@ -8,12 +8,13 @@ module.exports = kit.guard('engine email door', async ({ check }) => {
   const { facts, capabilities, operations, email } = eng;
   const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 };
   const INBOX = 'office@acme.example';
-  const w = kit.makeWorld(); w.configure({ mode: 'engine', available: capabilities.CAPABILITY_IDS, currency: 'ZAR' });
+  const w = kit.makeWorld({ backups: true }); w.configure({ mode: 'engine', available: capabilities.CAPABILITY_IDS, currency: 'ZAR' });
   const env = { ...w.env, EMAIL_INBOX_ADDRESS: INBOX, EMAIL_ALLOWED_SENDERS: 'owner@example.com, @mokoena.example' };
   const owner = { email: 'owner@example.com', caps: kit.bundle('auth.ts', 'authemail').ROLE_CAPABILITIES.owner };
   await facts.recordParty(w.env, { kind: 'organisation', name: 'Mokoena Properties', roles: ['customer'], contact: { email: 'buyer@mokoena.example' } }, CTX);
   const stream = (s) => new Response(s).body;
-  const send = (raw, { from = 'owner@example.com', to = INBOX, e = env, size } = {}) => email.handleEmail({ from, to, rawSize: size === undefined ? raw.length : size, raw: stream(raw) }, e);
+  const vault = async (key, bytes, mime) => { await w.env.OFFICE_VAULT.put(key, bytes, { httpMetadata: { contentType: mime } }); };
+  const send = (raw, { from = 'owner@example.com', to = INBOX, e = env, size, keep = vault } = {}) => email.handleEmail({ from, to, rawSize: size === undefined ? raw.length : size, raw: stream(raw) }, e, keep || undefined);
   const msgs = async () => ((await operations.invokeRead(w.env, owner, 'inbox.find', { limit: 50 })).result || {}).messages || [];
   const count = async () => Number((await w.env.OFFICE_DB.prepare('SELECT COUNT(*) AS n FROM eng_message').first()).n);
   const mail = (headers, body) => Object.entries({ 'Message-ID': '<m1@x>', Date: 'Fri, 04 Dec 2026 09:00:00 +0200', ...headers }).map(([k, v]) => `${k}: ${v}`).join('\r\n') + '\r\n\r\n' + body;
@@ -56,5 +57,28 @@ module.exports = kit.guard('engine email door', async ({ check }) => {
   r = await send(mail({ From: 'Buyer <buyer@mokoena.example>', Subject: 'Is Monday on?', 'Message-ID': '<c1@x>' }, 'Is Monday still on?'), { from: 'buyer@mokoena.example' });
   const c = (await msgs()).find((x) => x.subject === 'Is Monday on?');
   check(r.status === 'kept' && c && c.match && c.match.basis === 'contact', `a customer whose own address is on file is matched: ${JSON.stringify(c && c.match)}`);
+
+  // ---- ATTACHMENTS KEPT (docs/decisions/email-adapter.md): base64 attachments (five at most, 1.5 MB each; an email over 2 MB is refused whole anyway) go to the vault, the message records where, and the owner can read them back
+  const PDF = Buffer.from('%PDF-1.4 a supplier quotation');
+  const withFiles = mail({ From: 'owner@example.com', Subject: 'Quote attached', 'Message-ID': '<att1@x>', 'Content-Type': 'multipart/mixed; boundary="F1"' }, ['--F1', 'Content-Type: text/plain; charset=utf-8', '', 'Quote attached.', '--F1', 'Content-Type: application/pdf; name="quote.pdf"', 'Content-Disposition: attachment; filename="quote.pdf"', 'Content-Transfer-Encoding: base64', '', PDF.toString('base64'), '--F1', 'Content-Type: text/plain; name="notes.txt"', 'Content-Disposition: attachment; filename="notes.txt"', 'Content-Transfer-Encoding: quoted-printable', '', 'plain notes', '--F1--', ''].join('\r\n'));
+  p = email.parseEmail(withFiles, false);
+  check(p.keep.length === 0 && /came, not kept yet: quote.pdf, notes.txt/.test(p.body), 'without keeping, both are only named, as before');
+  p = email.parseEmail(withFiles, true);
+  check(p.keep.length === 1 && p.keep[0].name === 'quote.pdf' && p.keep[0].mime === 'application/pdf' && Buffer.from(p.keep[0].bytes).equals(PDF) && /\[an attachment kept: quote.pdf\]/.test(p.body) && /an attachment came, not kept yet: notes.txt/.test(p.body), 'a small base64 attachment is kept, one that cannot be kept (not base64) is named and says so');
+  const beforeFiles = await count();
+  let o = await send(withFiles);
+  check(o.status === 'kept' && (await count()) === beforeFiles + 1, 'an email with an attachment is kept as one message');
+  const kept = (await msgs()).find((m) => m.subject === 'Quote attached');
+  check(kept && Array.isArray(kept.files) && kept.files.length === 1 && kept.files[0].name === 'quote.pdf' && kept.files[0].size === PDF.length && !('key' in kept.files[0]), 'the inbox says what was kept (name, type, size), not where it is');
+  let f = await operations.invokeRead(w.env, owner, 'inbox.file', { messageId: kept.id, file: 0 });
+  const obj = f.status === 'ok' ? await w.env.OFFICE_VAULT.get(f.result.key) : null;
+  check(f.status === 'ok' && f.result.name === 'quote.pdf' && f.result.mime === 'application/pdf' && obj && Buffer.from(await obj.arrayBuffer()).equals(PDF), 'the owner reads the attachment back, byte for byte');
+  f = await operations.invokeRead(w.env, owner, 'inbox.file', { messageId: kept.id, file: 3 });
+  check(f.status !== 'ok', 'an attachment that is not there is not found');
+  o = await send(withFiles);
+  check(o.status === 'repeat' && (await count()) === beforeFiles + 1, 'the same email again is kept once');
+  await send(withFiles.replace('att1@x', 'att2@x'), { keep: null });
+  const m2 = (await msgs()).find((m) => m.subject === 'Quote attached' && m.id !== kept.id);
+  check(m2 && m2.files.length === 0 && /came, not kept yet: quote.pdf, notes.txt/.test(m2.body), 'with no vault the attachments are only named, never claimed as kept');
 });
 if (require.main === module) kit.standalone(module.exports);

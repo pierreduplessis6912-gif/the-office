@@ -63,20 +63,25 @@ export async function decide(env: Env, fromAddress: string | null, fromName: str
 // ---- the facts, folded ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export interface MessageInfo {
   id: number; channel: Channel; direction: "in" | "out"; fromName: string | null; fromAddress: string | null; subject: string | null; body: string; receivedAt: string;
-  recordedBy: string | null; eventId: number; captureId: number | null;
+  recordedBy: string | null; eventId: number; captureId: number | null; files: { name: string; mime: string; size: number }[];
   match: { partyId: number | null; jobId: number | null; basis: "contact" | "said" | "person"; by: string | null; at: string } | null;
 }
-interface Row { id: number; channel: string; direction: string; from_name: string | null; from_address: string | null; subject: string | null; body: string; received_at: string; event_id: number; actor_email: string | null; capture_id: number | null }
+interface Row { id: number; channel: string; direction: string; from_name: string | null; from_address: string | null; subject: string | null; body: string; received_at: string; event_id: number; actor_email: string | null; capture_id: number | null; payload_json: string }
+
+/** The files the message's own event says were kept with it (an email's attachments), in order. */
+export function filesOf(payloadJson: string): { name: string; mime: string; size: number; key: string }[] {
+  try { const f = (JSON.parse(payloadJson) as { files?: unknown }).files; return Array.isArray(f) ? f.filter((x) => x && typeof x.key === "string" && typeof x.name === "string") : []; } catch { return []; }
+}
 
 async function load(env: Env, where: string, ...binds: unknown[]): Promise<MessageInfo[]> {
-  const rows = await many<Row>(env, `SELECT m.id, m.channel, m.direction, m.from_name, m.from_address, m.subject, m.body, m.received_at, m.event_id, e.actor_email, e.capture_id FROM eng_message m JOIN eng_event e ON e.id = m.event_id ${where} ORDER BY m.id DESC`, ...binds);
+  const rows = await many<Row>(env, `SELECT m.id, m.channel, m.direction, m.from_name, m.from_address, m.subject, m.body, m.received_at, m.event_id, e.actor_email, e.capture_id, e.payload_json FROM eng_message m JOIN eng_event e ON e.id = m.event_id ${where} ORDER BY m.id DESC`, ...binds);
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const matches = await many<{ message_id: number; party_id: number | null; job_id: number | null; basis: string; actor_email: string | null; occurred_at: string }>(env,
     `SELECT x.message_id, x.party_id, x.job_id, x.basis, e.actor_email, e.occurred_at FROM eng_message_match x JOIN eng_event e ON e.id = x.event_id WHERE x.message_id IN (${ids.map(() => "?").join(",")}) ORDER BY x.id`, ...ids);
   const current = new Map<number, MessageInfo["match"]>();
   for (const x of matches) current.set(x.message_id, { partyId: x.party_id, jobId: x.job_id, basis: x.basis as "contact" | "said" | "person", by: x.actor_email, at: x.occurred_at });   // later rows replace earlier ones
-  return rows.map((r) => ({ id: r.id, channel: r.channel as Channel, direction: r.direction as "in" | "out", fromName: r.from_name, fromAddress: r.from_address, subject: r.subject, body: r.body, receivedAt: r.received_at, recordedBy: r.actor_email, eventId: r.event_id, captureId: r.capture_id, match: current.get(r.id) ?? null }));
+  return rows.map((r) => ({ id: r.id, channel: r.channel as Channel, direction: r.direction as "in" | "out", fromName: r.from_name, fromAddress: r.from_address, subject: r.subject, body: r.body, receivedAt: r.received_at, recordedBy: r.actor_email, eventId: r.event_id, captureId: r.capture_id, files: filesOf(r.payload_json).map(({ name, mime, size }) => ({ name, mime, size })), match: current.get(r.id) ?? null }));
 }
 export async function messageById(env: Env, id: number): Promise<MessageInfo | null> { return (await load(env, "WHERE m.id = ?", id))[0] ?? null; }
 

@@ -594,6 +594,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What was decided (architect's call)](docs/decisions/email-adapter.md) (new)
 - [Connecting it (the owner's steps)](docs/decisions/email-adapter.md) (new)
 - [Not in this slice](docs/decisions/email-adapter.md) (new)
+- [Attachments are kept (2026-12-07)](docs/decisions/email-adapter.md) (new)
 
 ### [inbox](docs/decisions/inbox.md): The inbox: what arrives, and where it belongs (2026-12-02, block 3 of docs/BLOCKS.md) (4 sections, listed 2026-12-02)
 - [Why](docs/decisions/inbox.md) (new)

@@ -173,8 +173,17 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
 export async function engineMessageFile(env: Env, member: Member, url: URL): Promise<Response> {
   const id = Number(url.searchParams.get("messageId"));
   if (!Number.isInteger(id) || id < 1) return refuse(422, "invalid_payload", "messageId must be a record number.");
-  const o = await invokeRead(env, member, "inbox.file", { messageId: id });
+  const fileParam = url.searchParams.get("file");
+  const fileNo = fileParam === null ? undefined : Number(fileParam);
+  if (fileNo !== undefined && (!Number.isInteger(fileNo) || fileNo < 0)) return refuse(422, "invalid_payload", "file must be the number of an attachment, counting from 0.");
+  const o = await invokeRead(env, member, "inbox.file", { messageId: id, ...(fileNo !== undefined ? { file: fileNo } : {}) });
   if (o.status !== "ok") return refuse(o.status === "refused" && (o as { code?: string }).code === "not_permitted" ? 403 : 404, "not_found", "There is no file for that message.");
+  if (fileNo !== undefined) {   // an attachment kept with an email: served as the type it came as, never run by the browser
+    const kept = o.result as { key: string; name: string; mime: string };
+    const got = await env.OFFICE_VAULT.get(kept.key);
+    if (!got) return refuse(404, "not_found", "There is no file for that message.");
+    return new Response(got.body, { headers: { "Content-Type": kept.mime, "Content-Disposition": `attachment; filename*=UTF-8''${encodeURIComponent(kept.name)}`, "Content-Security-Policy": "sandbox", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+  }
   const captureId = (o.result as { captureId: number }).captureId;
   const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(captureId).first<{ r2_key: string | null }>();
   const stored = row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;

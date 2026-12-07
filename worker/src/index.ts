@@ -4206,7 +4206,7 @@ export default {
   // Mail sent to the business's own address (Cloudflare Email Routing, engine/email.ts): kept in the inbox, never acted on. A refusal bounces with a plain reason. In object mode this Worker's database holds no business data, so the door says it is not connected there yet.
   async email(message: ForwardableEmailMessage, env: Env): Promise<void> {
     if (env.BUSINESS_MODE === "object") { message.setReject("Email is not connected to this business."); return; }
-    const outcome = await handleEmail({ from: message.from, to: message.to, rawSize: message.rawSize, raw: message.raw }, env);
+    const outcome = await handleEmail({ from: message.from, to: message.to, rawSize: message.rawSize, raw: message.raw }, env, env.OFFICE_VAULT ? async (key, bytes, mime) => { await env.OFFICE_VAULT.put(key, bytes, { httpMetadata: { contentType: mime } }); } : undefined);
     if (outcome.status === "refused") message.setReject(outcome.reason);
   },
 
