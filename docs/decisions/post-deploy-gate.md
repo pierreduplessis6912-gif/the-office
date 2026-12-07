@@ -17,7 +17,7 @@ The deploy smoke test only asks `/health`, which answers even when one business'
 Run: `SESSION_TOKEN=... ADMIN_KEY=... [ADMIN_CONFIRM=...] [EXPECT_COMMIT=sha] python3 tools/engine-postdeploy-check.py BASE BUSINESS`. Exit 0 only when every check passes.
 
 ## Wiring it in (needs Pierre's word, not done)
-- **First, on staging:** a `postdeploy-check` mode of `staging.yml` against `staging-preview`, once, to see it pass for real.
+- **First, on staging:** a `postdeploy-check` mode of `staging.yml` now exists (it provisions a fresh staging business with the sample and runs the check read-only, then records check names and ok/FAIL in `ops/staging-postdeploy-check-last.json`). It has NOT been run: running it needs Pierre's word.
 - **Then:** a step after each deploy of the engine's worker that runs it for one named business and turns the deploy red when it fails. Production would use the business that already has a health alert (`prod-health.yml`); that is a change to `deploy.yml` and is Pierre's to approve.
 
 ## Not in this check

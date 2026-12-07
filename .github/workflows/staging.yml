@@ -40,6 +40,7 @@ on:
           - pack-model-run
           - attention-model-run
           - review-model-run
+          - postdeploy-check
           - extract-model-run
           - web-preview
           - capture-proof
@@ -1168,6 +1169,46 @@ jobs:
             sleep 3
           done
           python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/review-model-run.json'))['passed'] else 1)"
+
+      - name: Post-deploy check (mode postdeploy-check, a fresh staging business only)
+        if: env.MODE == 'postdeploy-check'
+        run: |
+          # The authenticated post-deploy check (docs/decisions/post-deploy-gate.md) run for real ONCE on staging, to see it pass. Read-only: GET requests only; the setup adds a fresh business with the engine sample. Never production.
+          set +e
+          export BASE="https://${SLUG}.websitehub.co.za"
+          export RUN="${{ github.run_id }}"
+          export BIZ="staging-postdeploy-${RUN}"
+          mkdir -p "$RESULTS" ops
+          cat > "$RESULTS/mktoken.py" <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 3600000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print(p + "." + s)
+          PY
+          export SESSION_TOKEN=$(EMAIL="staging-postdeploy-owner-${RUN}@example.com" python3 "$RESULTS/mktoken.py")
+          echo "::add-mask::$SESSION_TOKEN"
+          A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $BIZ" -H "Content-Type: application/json" -H "User-Agent: curl/8.5.0")
+          curl -s -X POST "$BASE/debug/create-membership" "${A[@]}" -d "{\"google_email\":\"staging-postdeploy-owner-${RUN}@example.com\",\"role\":\"owner\"}" > /dev/null
+          curl -s -X POST "$BASE/admin/engine/provision-sample" "${A[@]}" -d "{\"confirm\":\"$BIZ\"}" > /dev/null
+          ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-postdeploy-check.py "$BASE" "$BIZ" 2>&1 | tee "$RESULTS/postdeploy.txt"
+          RC=${PIPESTATUS[0]}
+          python3 - <<'PY'
+          import json, os, datetime
+          lines = open(os.environ["RESULTS"] + "/postdeploy.txt").read().splitlines()
+          json.dump({"when": datetime.datetime.utcnow().isoformat() + "Z", "run": os.environ["RUN"], "business": os.environ["BIZ"], "passed": any(l.startswith("POST-DEPLOY CHECK: all ok") for l in lines), "lines": [l[:200] for l in lines]}, open("ops/staging-postdeploy-check-last.json", "w"), indent=1)
+          PY
+          git config user.name "staging-workflow"
+          git config user.email "noreply@github.com"
+          git checkout -- worker/src/schema-steps.ts worker/src/baseline-sql.ts 2>/dev/null
+          git add ops/staging-postdeploy-check-last.json
+          git commit -m "Staging post-deploy check record (check names and ok or FAIL only)" || echo "nothing to record"
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin HEAD:"$GITHUB_REF_NAME" && break
+            sleep 3
+          done
+          exit $RC
 
       - name: Staging web view, login and sample business (mode web-preview, staging only)
         if: env.MODE == 'web-preview'
