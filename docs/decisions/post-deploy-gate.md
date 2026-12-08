@@ -2,7 +2,7 @@
 
 # The authenticated post-deploy check (2026-12-08, go-live gate 2 in `WHERE_WE_ARE.md`)
 
-**Status:** the check is BUILT and its logic is tested in CI against a stand-in server (11 checks, three deliberate breakages caught). It has NOT been run against staging or production, and it is NOT wired into any deploy: both need Pierre's word (a deploy workflow touches production).
+**Status:** BUILT, tested in CI against a stand-in server (11 checks, three deliberate breakages caught), and RUN for real on staging 2026-12-08 (all eight checks passed; record in `ops/staging-postdeploy-check-last.json`). WIRED into `deploy.yml` 2026-12-08 on Pierre's word, but INERT: the step runs only after the smoke test passes and only when the repository variable `POSTDEPLOY_BUSINESS` is set, so today production deploys are unchanged.
 
 ## Why
 The deploy smoke test only asks `/health`, which answers even when one business's object is broken, so a deploy can look green while a customer's business is down. This check asks, as a real member and as the admin, what a broken object cannot answer.
@@ -16,9 +16,8 @@ The deploy smoke test only asks `/health`, which answers even when one business'
 
 Run: `SESSION_TOKEN=... ADMIN_KEY=... [ADMIN_CONFIRM=...] [EXPECT_COMMIT=sha] python3 tools/engine-postdeploy-check.py BASE BUSINESS`. Exit 0 only when every check passes.
 
-## Wiring it in (needs Pierre's word, not done)
-- **First, on staging:** a `postdeploy-check` mode of `staging.yml` now exists (it provisions a fresh staging business with the sample and runs the check read-only, then records check names and ok/FAIL in `ops/staging-postdeploy-check-last.json`). It has NOT been run: running it needs Pierre's word.
-- **Then:** a step after each deploy of the engine's worker that runs it for one named business and turns the deploy red when it fails. Production would use the business that already has a health alert (`prod-health.yml`); that is a change to `deploy.yml` and is Pierre's to approve.
+## Wiring it in (done, inert until armed)
+`deploy.yml` has a step after the smoke test. When it fails, the existing automatic rollback runs and the run ends red. To arm it, once a production business is in engine mode: set the repository variable `POSTDEPLOY_BUSINESS` to that business and add the secret `POSTDEPLOY_SESSION_TOKEN` (a member's bearer for it). It also uses the existing `PROD_ADMIN_KEY` and `PROD_CONFIRM_KEY`. Until then it is skipped. It is not part of the rollback drill. Arming it is Pierre's step, because production is not on the engine yet and a business that is not in engine mode would fail it by design.
 
 ## Not in this check
 Writes of any kind (a held proposal approved, a restore), a model call, tenant isolation (`tools/isolation-check.py` and `tools/engine-isolation.test.js` do that), and any business other than the one named.

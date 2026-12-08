@@ -136,8 +136,20 @@ jobs:
           FORCE_FAIL: ${{ github.event.inputs.drill == 'true' && '1' || '0' }}
         run: bash tools/smoke-test.sh https://office.websitehub.co.za
 
+      - name: Authenticated post-deploy check (docs/decisions/post-deploy-gate.md; runs only once armed)
+        id: postdeploy
+        if: steps.smoke.outcome == 'success' && vars.POSTDEPLOY_BUSINESS != '' && github.event.inputs.drill != 'true'
+        continue-on-error: true
+        env:
+          SESSION_TOKEN: ${{ secrets.POSTDEPLOY_SESSION_TOKEN }}
+          ADMIN_KEY: ${{ secrets.PROD_ADMIN_KEY }}
+          ADMIN_CONFIRM: ${{ secrets.PROD_CONFIRM_KEY }}
+          EXPECT_COMMIT: ${{ github.sha }}
+        # Armed by setting the repository variable POSTDEPLOY_BUSINESS (one business already in engine mode) and the secret POSTDEPLOY_SESSION_TOKEN (a member's bearer). Until then this step is skipped and the deploy is unchanged. READ-ONLY.
+        run: python3 tools/engine-postdeploy-check.py https://office.websitehub.co.za "${{ vars.POSTDEPLOY_BUSINESS }}"
+
       - name: Roll back to the previous version
-        if: steps.smoke.outcome == 'failure'
+        if: steps.smoke.outcome == 'failure' || steps.postdeploy.outcome == 'failure'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CF_API_TOKEN }}
@@ -146,11 +158,11 @@ jobs:
           command: 'rollback --message "Automatic rollback after a failed smoke test" --yes'
 
       - name: Smoke test again after the rollback
-        if: steps.smoke.outcome == 'failure'
+        if: steps.smoke.outcome == 'failure' || steps.postdeploy.outcome == 'failure'
         run: bash tools/smoke-test.sh https://office.websitehub.co.za
 
       - name: Mark the run failed (the deploy was rolled back)
-        if: steps.smoke.outcome == 'failure' && github.event.inputs.drill != 'true'
+        if: (steps.smoke.outcome == 'failure' || steps.postdeploy.outcome == 'failure') && github.event.inputs.drill != 'true'
         run: |
           echo "The new version failed its smoke test and was rolled back. Production is on the previous version. Fix the cause and push again."
           exit 1
