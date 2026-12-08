@@ -1,0 +1,17 @@
+{
+ "when": "2026-12-08T07:50:56.857380Z",
+ "run": "48014027169",
+ "business": "staging-postdeploy-48014027169",
+ "passed": true,
+ "lines": [
+  "ok    the service answers /health",
+  "ok    a member's session is accepted and names the business",
+  "ok    the member can read the attention list (200, with its own shape)",
+  "ok    the member can read the aged receivables report",
+  "ok    the admin status of the business's own object answers",
+  "ok    the engine mode is engine",
+  "ok    the integrity verifier reports OK with no problems",
+  "ok    every engine table has a readable row count",
+  "POST-DEPLOY CHECK: all ok"
+ ]
+}
