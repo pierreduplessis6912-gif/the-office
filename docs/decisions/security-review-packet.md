@@ -2,6 +2,8 @@
 
 # Gate 3 review packet: object ownership and the open security-contract questions (2026-12-09)
 
+**Decided 2026-12-09 (Pierre: "Go with your recommendations"):** behaviour 4 is CLOSED (below, section 6); behaviours 1, 2, 3 and 5 are ACCEPTED for now, defended by the runtime-name check, and stay recorded as OBSERVATION; a name mismatch on a bound object keeps REFUSING; the binding is NOT yet provisioning-only (revisit when a second channel or a pilot makes it worth the change).
+
 **What this is:** the one-page version of what Pierre, or a reviewer he names, has to look at to close go-live gate 3 in `WHERE_WE_ARE.md`. It is written from `engine-foundation.md` and the tests it cites; the claims were not re-derived from source for this packet, so a reviewer should treat the cited tests as the evidence, not this page.
 
 ## 1. What commit `da55997` is
@@ -27,3 +29,8 @@ Not established: production's runtime name and manifests (unread); isolation on 
 
 ## 5. How this gate closes
 Pierre answers the three questions above. Claude then makes the change for any item he wants closed (tests first), and flips the matching tests from OBSERVATION to INVARIANT. The gate is closed when the answers are recorded in `engine-foundation.md` and `WHERE_WE_ARE.md`. Nothing here needs staging or production.
+
+## 6. What was done for behaviour 4 (2026-12-09)
+`routeRequest` (`routing.ts`) now asks the directory whether a business exists before waking an object for an `/mcp` key or a customer's signed link, the only two requests that arrive with an unverified claim. A business the directory does not hold, or a directory that cannot answer, sends the request to the Worker's own gate, which refuses it; no object is created or bound. The one extra read is a primary-key lookup in the shared database. A link made before the move that has no business still goes to the operator-designated `LEGACY_LINK_BUSINESS` as before.
+Evidence: three new router checks, one new `/mcp` check, `object-binding.test.js` flipped from OBSERVATION to INVARIANT (40 of 40), three new breakage mutations (all caught, 33 of 33 in the router group).
+Still open from this packet: production's runtime name and manifests (unread), and isolation on a real object.

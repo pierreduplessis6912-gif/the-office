@@ -120,13 +120,13 @@ module.exports = kit.guard('object binding', async ({ check }) => {
   check(wrongClaim.status === 403 && boundOf(sf, id) === id, 'PROVISIONING (sign-up): a request naming another business is refused by the new object');
 
   // ======================================================================================================================================================================================================================
-  // OBSERVATION, recorded and NOT endorsed: an UNAUTHENTICATED key naming an unknown business still creates and binds an object
+  // INVARIANT (closed 2026-12-09, review packet behaviour 4): an UNAUTHENTICATED key naming a business the directory does not hold creates and binds NOTHING
   // ======================================================================================================================================================================================================================
   const ghost = await kit.makeFleet({ ids: [], directory: true, autoWake: true });
   const key = 'omk.ghost-co.0123456789abcdef.' + 'A'.repeat(43);
   const gr = await ghost.front('/mcp', { method: 'POST', headers: { Authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }) });
   const directoryHasGhost = ghost.directoryRaw ? (() => { try { return Boolean(ghost.directoryRaw.prepare("SELECT 1 FROM businesses WHERE id = 'ghost-co'").get()); } catch { return false; } })() : null;
-  check(gr.status >= 400 && gr.status < 500 && boundOf(ghost, 'ghost-co') === 'ghost-co' && directoryHasGhost === false, `OBSERVATION (a recorded behaviour, NOT a security contract; the principle says only authenticated provisioning should bind): a well-formed key naming a business that is NOT in the directory is refused (${gr.status}) yet its object was created and bound to "ghost-co" by that unauthenticated request (directory row: ${directoryHasGhost})`);
+  check(gr.status >= 400 && gr.status < 500 && (boundOf(ghost, 'ghost-co') ?? null) === null && directoryHasGhost === false, `INVARIANT: a well-formed key naming a business that is NOT in the directory is refused (${gr.status}) and its object is never created or bound (bound: ${boundOf(ghost, 'ghost-co')}; directory row: ${directoryHasGhost})`);
 });
 
 if (require.main === module) kit.standalone(module.exports);

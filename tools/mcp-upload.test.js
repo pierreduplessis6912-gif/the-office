@@ -46,7 +46,7 @@ async function uploadTests({ check, srcDir }) {
     check(shapes.every((x) => x === 401), 'a path that only looks like an upload (not a number, an extra part, no id) is not opened by it: it falls to the normal sign-in rule (401)'); }
 
   // ---- the ROUTER sends the link to the business it was made for ----
-  { const w = world(); const id = await ticket(w); const sigFor = async (b) => await auth.signDocumentPath({ ...w.env, BUSINESS_ID: b }, `/upload/${id}`, 60000); const route = async (p, sig, method = 'GET') => routing.routeRequest(new Request(`${ORIGIN}${p}${sig ? '?sig=' + encodeURIComponent(sig) : ''}`, { method }), { ...w.env });
+  { const w = world(); const id = await ticket(w); const sigFor = async (b) => await auth.signDocumentPath({ ...w.env, BUSINESS_ID: b }, `/upload/${id}`, 60000); const route = async (p, sig, method = 'GET') => routing.routeRequest(new Request(`${ORIGIN}${p}${sig ? '?sig=' + encodeURIComponent(sig) : ''}`, { method }), { ...w.env, OFFICE_DB: { prepare: () => ({ bind: (b) => ({ first: async () => (['acme-co', 'other-co'].includes(b) ? { found: 1 } : null) }) }) } });
     const a = await route(`/upload/${id}`, await sigFor('acme-co')), none = await route(`/upload/${id}`, undefined), junk = await route(`/upload/${id}`, 'not.a.token'), post = await route(`/upload/${id}`, await sigFor('other-co'), 'POST');
     check(a.kind === 'business' && a.businessId === 'acme-co' && post.kind === 'business' && post.businessId === 'other-co' && none.kind === 'worker' && junk.kind === 'worker', 'the router hands an upload link to the business named in its signature (page and upload alike); one with no signature, or a garbled one, wakes no business and meets the Worker\'s own gate'); }
 

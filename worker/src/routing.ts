@@ -1,6 +1,6 @@
 // The Worker's router (object mode): which business's object should serve this request, or should the Worker answer itself?
 //
-// Architecture stage 2b, 2026-10-12. A request is routed with NO database lookup: a signed-in member's session carries the business id (`b`), a customer's signed link carries it, and an
+// Architecture stage 2b, 2026-10-12. A request is routed with NO database lookup (the one exception, 2026-12-09: an /mcp key or a signed link, which carry only an unverified claim, is checked against the directory): a signed-in member's session carries the business id (`b`), a customer's signed link carries it, and an
 // administrator names it in a header. The router verifies the signature before it trusts a session, and what it finds is only a ROUTING hint: every object independently refuses a session
 // or a link made for another business (auth.ts), so a mistake here can send a request to the wrong object but can never show it another business's data.
 import { bearerKey, peekBusinessFromKey } from "./mcp-key-format";
@@ -9,6 +9,17 @@ import { safeEqual } from "./admin-gate";
 import { isBusinessId, objectNameFor } from "./directory";
 import { OAUTH_PUBLIC_PATHS } from "./mcp-oauth";
 import type { Env } from "./types";
+
+// Whether the directory (the Worker's own shared database) holds this business. The two requests that arrive with only an UNVERIFIED claim of a business (an /mcp key, a customer's signed link) are checked against it before they wake anything,
+// so a well-formed key or link naming a business that does not exist can no longer cause an object to be created and bound (docs/decisions/security-review-packet.md, behaviour 4). Any failure to answer is "no": the Worker's own gate then refuses.
+async function businessExists(env: Env, businessId: string): Promise<boolean> {
+  try {
+    const row = await env.OFFICE_DB.prepare("SELECT 1 AS found FROM businesses WHERE id = ?").bind(businessId).first();
+    return !!row;
+  } catch {
+    return false;
+  }
+}
 
 export type Route = { kind: "worker" } | { kind: "business"; businessId: string } | { kind: "refuse"; status: number; error: string };
 
@@ -37,11 +48,11 @@ export async function routeRequest(request: Request, env: Env): Promise<Route> {
   if (path === "/mcp") {
     // The read-only MCP endpoint is opened by a key that names its business: hand the request to that business's object, which verifies the key. A missing or malformed key wakes nothing: the Worker's own gate refuses it.
     const business = peekBusinessFromKey(bearerKey(request));
-    return business ? { kind: "business", businessId: business } : { kind: "worker" };
+    return business && (await businessExists(env, business)) ? { kind: "business", businessId: business } : { kind: "worker" };
   }
   if (path.endsWith("/pdf") || /^\/upload\/\d+$/.test(path)) {
     const business = peekBusinessFromToken(url.searchParams.get("sig"));
-    if (business) return { kind: "business", businessId: business };
+    if (business) return (await businessExists(env, business)) ? { kind: "business", businessId: business } : { kind: "worker" };
     // A link issued before the move carries no business: it belongs to the one business designated for such links (that object verifies the signature itself); with none designated, the Worker's gate refuses it.
     return isBusinessId(env.LEGACY_LINK_BUSINESS) && peekIsLegacyLink(url.searchParams.get("sig")) ? { kind: "business", businessId: env.LEGACY_LINK_BUSINESS } : { kind: "worker" };
   }

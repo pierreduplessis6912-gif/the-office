@@ -771,3 +771,4 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. The decisions only Pierre can make](docs/decisions/security-review-packet.md) (new)
 - [4. What is already proven, and what is not](docs/decisions/security-review-packet.md) (new)
 - [5. How this gate closes](docs/decisions/security-review-packet.md) (new)
+- [6. What was done for behaviour 4 (2026-12-09)](docs/decisions/security-review-packet.md) (new)

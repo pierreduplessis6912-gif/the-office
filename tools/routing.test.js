@@ -6,7 +6,8 @@ const path = require('path'), fs = require('fs'), os = require('os'), esbuild = 
 module.exports = async function runRoutingTests({ check, srcDir }) {
   const bundle = (entry) => { const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'rt-')), 'm.js'); esbuild.buildSync({ entryPoints: [path.join(srcDir, entry)], bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'silent' }); return require(out); };
   const routing = bundle('routing.ts'), auth = bundle('auth.ts');
-  const base = { SESSION_SECRET: 'router-secret', ADMIN_KEY: 'k-admin' };
+  const directoryOf = (ids, fail) => ({ prepare: () => ({ bind: (id) => ({ first: async () => { if (fail) throw new Error('database unavailable'); return ids.includes(id) ? { found: 1 } : null; } }) }) });
+  const base = { SESSION_SECRET: 'router-secret', ADMIN_KEY: 'k-admin', OFFICE_DB: directoryOf(['alpha-co', 'beta-co']) };
   const req = (p, init = {}) => new Request('https://office.example' + p, init);
   const route = (p, init, env = base) => routing.routeRequest(req(p, init), env);
   const sess = async (email, b, env = base) => auth.signSession(env, email, b);
@@ -45,6 +46,11 @@ module.exports = async function runRoutingTests({ check, srcDir }) {
   check(is(await route('/invoices/3/pdf?sig=garbage', undefined, legacyEnv), 'worker') && is(await route('/invoices/3/pdf', undefined, legacyEnv), 'worker') && is(await route('/invoices/3/pdf?sig=' + encodeURIComponent(linkNoB), undefined, { ...base, LEGACY_LINK_BUSINESS: 'NOT valid' }), 'worker'), 'garbage, no link, and an invalid designation are still left to the Worker, which refuses them');
   check(is(await route('/invoices/3/pdf?sig=' + encodeURIComponent(linkNoB)), 'worker') && is(await route('/invoices/3/pdf?sig=garbage'), 'worker') && is(await route('/invoices/3/pdf'), 'worker'), 'a link with no business, a garbled link and no link are left to the Worker, which refuses them');
 
+  // ---- an unverified claim wakes nothing unless the directory holds that business (review packet, behaviour 4) ----------------------------------------
+  const ghost = await auth.signDocumentPath({ ...base, BUSINESS_ID: 'ghost-co' }, '/invoices/3/pdf', 60000);
+  check(is(await route('/invoices/3/pdf?sig=' + encodeURIComponent(ghost)), 'worker'), 'a validly SIGNED link naming a business the directory does not hold wakes no object');
+  check(is(await route('/invoices/3/pdf?sig=' + encodeURIComponent(link), undefined, { ...base, OFFICE_DB: directoryOf([], true) }), 'worker') && is(await route('/invoices/3/pdf?sig=' + encodeURIComponent(link), undefined, { SESSION_SECRET: 'router-secret', ADMIN_KEY: 'k-admin' }), 'worker'), 'and when the directory cannot answer (an error, or no database) the answer is "no", never "yes"');
+  check(is(await route('/invoices/3/pdf?sig=' + encodeURIComponent(link), undefined, { ...base, OFFICE_DB: directoryOf(['alpha-co']) }), 'business', 'alpha-co'), 'a link for a business the directory holds still goes to it');
   // ---- forwarding -------------------------------------------------------------------------------------------------------------------------------------
   // ---- BEFORE the switch to object mode: only an administrator can reach an object --------------------------------------------------------------------------------------------
   const pre = { ...base, BUSINESS: {} };   // a deployment that has business objects but still serves from its database
