@@ -9,7 +9,7 @@ Direction, **not a schedule and not permission to implement anything.** There ar
 - Business isolation and identity; authentication and permissions; reliable records and relationships; integrity verification; recovery and restore; evidence and provenance; governed operations.
 - **State:** per-business objects, authentication and role permissions are established on `main`. The engine (events, facts, documents, payments, reversals, an integrity verifier, tenant-isolation and ownership tests, manifest-validated restore) is on branch `engine-phase1`: tested, and partly proven on real **staging** objects, **not deployed**. Release gates remain open (see HANDOFF.md).
 - **Sources:** [engine-foundation.md](decisions/engine-foundation.md), [ROUTE_POLICY.md](../ROUTE_POLICY.md), [SHIP_CHECKLIST.md](../SHIP_CHECKLIST.md).
-- **Open decisions:** the ownership-boundary policy; the deployment verification gate; recovery-gate acceptance.
+- **Open decisions:** none of the three gates is open any more (ownership policy decided and the post-deploy check built 2026-12-09; recovery gate accepted 2026-12-09); what is left is the staging preview with the app, the pilot and the merge, each on Pierre's word.
 
 ## 2. Investigation: any answer can be traced to its records
 **Unlocks:** "show me why" for every figure.
@@ -45,4 +45,4 @@ Direction, **not a schedule and not permission to implement anything.** There ar
 **An authorised business user asks a meaningful business question, The Office investigates authoritative records, returns an evidence-bearing answer, and lets the user trace that answer to its source records.** It builds on stages 1 and 2 and is developed on `engine-phase1` against a fake API where appropriate. It is not authorised to begin until [HANDOFF.md](../HANDOFF.md) says so.
 
 ## Unresolved decisions that shape this roadmap
-The ownership-boundary policy and whether a name mismatch on a bound object refuses or only reports; the authenticated post-deployment gate; recovery-gate acceptance and memory margin at size; whether the investigation foundation is approved; how the engine gets a conversation path; the preview route for the app, which today is published from `main` only. Owner-only decisions: [OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md).
+The ownership-boundary policy and whether a name mismatch on a bound object refuses or only reports; (decided 2026-12-09: the ownership policy, the post-deployment check and the recovery gate;) memory margin at size beyond the guard; whether the investigation foundation is approved; how the engine gets a conversation path; the preview route for the app, which today is published from `main` only. Owner-only decisions: [OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md).

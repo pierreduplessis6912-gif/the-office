@@ -30,7 +30,7 @@ Customers and suppliers, quotations, invoices, payments and corrections, credit 
 - **Not started:** campaigns, proactive pushes from the server (a 06:00 phone notification is built in the app), external integrations, reminders, a document viewer in the app for PDFs, a held proposal made from a tapped review suggestion.
 
 ## What blocks "go live" (these are the real gates)
-1. **Recovery-gate acceptance.** Pierre's alone. A restore at real size has not been accepted.
+1. **Recovery gate: ACCEPTED by Pierre 2026-12-09** (scope and what it does not cover: `docs/decisions/engine-foundation.md`, "Recovery gate: ACCEPTED"). Closed.
 2. **Authenticated post-deploy health check.** Built, passed on staging 2026-12-08, and wired into `deploy.yml` but inert until armed with the variable `POSTDEPLOY_BUSINESS` and secret `POSTDEPLOY_SESSION_TOKEN` once a production business runs on the engine (`docs/decisions/post-deploy-gate.md`).
 3. **Review of commit `da55997`** and the "recorded, not endorsed" ownership behaviours in `docs/decisions/engine-foundation.md`. Open security-contract questions. Decided 2026-12-09 on Pierre's "go with your recommendations" (`docs/decisions/security-review-packet.md`): the unauthenticated object creation is closed and tested; the other four recorded behaviours are accepted for now. What remains: production's runtime name and manifests, read after the first deploy.
 4. **A payment approved on a real object**, and the app connected to a real engine business (staging preview, then pilot, then merge). Approved in principle 2026-11-14; each step needs his word.
@@ -72,9 +72,8 @@ The capability map tracks engine rows only. The full list of what was designed a
 - Not yet reviewed line by line: the 31 "unaudited" engine docs and the five large legacy logs. Their banners say so.
 
 ## Pierre's own open items (2026-12-07)
-1. Accept (or not) the recovery gate: the size guard and the staging ramp are the evidence.
-2. Delete the throwaway branches `staging-bisect` and `staging-lastgood` on GitHub (this session's proxy cannot delete branches).
-3. Say whether to run the staging checks, connect a channel, or merge when ready: none of those happens without his word.
+1. Delete the throwaway branches `staging-bisect` and `staging-lastgood` on GitHub (this session's proxy cannot delete branches).
+2. Say whether to run the staging checks, connect a channel, or merge when ready: none of those happens without his word.
 
 ## Beyond the plan: where this could become more than it set out to be
 These are ideas that follow from what is already built. **None is approved or scheduled.**
