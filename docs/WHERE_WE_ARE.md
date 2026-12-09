@@ -32,7 +32,7 @@ Customers and suppliers, quotations, invoices, payments and corrections, credit 
 ## What blocks "go live" (these are the real gates)
 1. **Recovery-gate acceptance.** Pierre's alone. A restore at real size has not been accepted.
 2. **Authenticated post-deploy health check.** Built, passed on staging 2026-12-08, and wired into `deploy.yml` but inert until armed with the variable `POSTDEPLOY_BUSINESS` and secret `POSTDEPLOY_SESSION_TOKEN` once a production business runs on the engine (`docs/decisions/post-deploy-gate.md`).
-3. **Review of commit `da55997`** and the "recorded, not endorsed" ownership behaviours in `docs/decisions/engine-foundation.md`. Open security-contract questions.
+3. **Review of commit `da55997`** and the "recorded, not endorsed" ownership behaviours in `docs/decisions/engine-foundation.md`. Open security-contract questions. The review packet is `docs/decisions/security-review-packet.md` (three questions for Pierre; the recommended first fix is the unauthenticated object creation).
 4. **A payment approved on a real object**, and the app connected to a real engine business (staging preview, then pilot, then merge). Approved in principle 2026-11-14; each step needs his word.
 5. **Hard rules still stand:** never merge to `main` (that deploys production), never touch production, staging runs only on his word.
 

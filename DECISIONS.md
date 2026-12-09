@@ -764,3 +764,10 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What it checks (all reads, nothing is written, no model is called)](docs/decisions/post-deploy-gate.md) (new)
 - [Wiring it in (done, inert until armed)](docs/decisions/post-deploy-gate.md) (new)
 - [Not in this check](docs/decisions/post-deploy-gate.md) (new)
+
+### [security-review-packet](docs/decisions/security-review-packet.md): Gate 3 review packet: object ownership and the open security-contract questions (2026-12-09) (5 sections, listed 2026-12-09)
+- [1. What commit `da55997` is](docs/decisions/security-review-packet.md) (new)
+- [2. The five recorded behaviours, ranked by what a wrong outcome would cost](docs/decisions/security-review-packet.md) (new)
+- [3. The decisions only Pierre can make](docs/decisions/security-review-packet.md) (new)
+- [4. What is already proven, and what is not](docs/decisions/security-review-packet.md) (new)
+- [5. How this gate closes](docs/decisions/security-review-packet.md) (new)

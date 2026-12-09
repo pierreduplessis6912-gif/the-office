@@ -1,0 +1,29 @@
+> **Status:** unaudited. **Verified:** not yet. **Owns:** nothing (a review aid; the sources are `docs/decisions/engine-foundation.md` and the tests it names).
+
+# Gate 3 review packet: object ownership and the open security-contract questions (2026-12-09)
+
+**What this is:** the one-page version of what Pierre, or a reviewer he names, has to look at to close go-live gate 3 in `WHERE_WE_ARE.md`. It is written from `engine-foundation.md` and the tests it cites; the claims were not re-derived from source for this packet, so a reviewer should treat the cited tests as the evidence, not this page.
+
+## 1. What commit `da55997` is
+Tests only (no source changed). It pins how a business object's ownership is established and that nothing ordinary can change it: `tools/object-binding.test.js` (40 checks), 15 identity-state checks in `tools/business-object.test.js`, six breakage mutations, all caught. It also labels five behaviours OBSERVATION: recorded, not endorsed.
+
+## 2. The five recorded behaviours, ranked by what a wrong outcome would cost
+| # | Behaviour today | Worst case | Suggested decision |
+|---|---|---|---|
+| 4 | An UNAUTHENTICATED key naming a business that is not in the directory is refused, yet creates and binds an object for that id (`/mcp` and signed links are forwarded on an unverified claim). | Anyone can cause objects to be created: a cost and clutter problem, not a data leak (the objects are empty). | Close it: verify the claim against the directory before forwarding. Small change; do before any public exposure of `/mcp`. |
+| 1 | An ordinary request still establishes ownership of an unbound object, where only authenticated provisioning should. | With a router fault, the wrong business could claim an unused object. The runtime-name check (staging-verified 2026-11-02) already blocks the mismatch case. | Accept for now (defended by the name check); close later by making binding provisioning-only. |
+| 2 | With no runtime name, an object whose binding row is gone is re-bound by the next valid claim. | Only where the runtime exposes no name, which staging shows it does. Production's runtime name has not been read. | Read production's object identity after the first deploy (`prod-health.yml` can); then accept. |
+| 3 | The hourly alarm checks only the stored binding, not the runtime name. | A mismatched object keeps running its job and backups. Already fail-closed for malformed bindings. | Accept; low value to close. |
+| 5 | The first sign-up call is read-only and still binds. | Same as 1; sign-up is the authenticated path. | Accept. |
+
+## 3. The decisions only Pierre can make
+1. **Is the contract "binding only through authenticated provisioning"?** If yes, 1, 4 and 5 become fixes, not observations, and the tests flip from OBSERVATION to INVARIANT. If no, record that 1 and 5 are accepted by design.
+2. **On a name mismatch with a bound object: refuse (today) or only report?** Refusing is the safe default and is what runs now.
+3. **Is closing 4 required before merge?** Recommended yes: it is the only item an outsider can trigger.
+
+## 4. What is already proven, and what is not
+Proven on real staging objects: the object knows its own name (`business-<id>`) and no legitimate request was refused (`ops/staging-identity-last.json`). Proven only on the stand-in: the refusal of a mismatched claim, and engine isolation on a real object.
+Not established: production's runtime name and manifests (unread); isolation on real objects; permissions within a business; timing or other side channels.
+
+## 5. How this gate closes
+Pierre answers the three questions above. Claude then makes the change for any item he wants closed (tests first), and flips the matching tests from OBSERVATION to INVARIANT. The gate is closed when the answers are recorded in `engine-foundation.md` and `WHERE_WE_ARE.md`. Nothing here needs staging or production.
