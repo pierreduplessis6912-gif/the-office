@@ -33,8 +33,9 @@ Customers and suppliers, quotations, invoices, payments and corrections, credit 
 1. **Recovery gate: ACCEPTED by Pierre 2026-12-09** (scope and what it does not cover: `docs/decisions/engine-foundation.md`, "Recovery gate: ACCEPTED"). Closed.
 2. **Authenticated post-deploy health check.** Built, passed on staging 2026-12-08, and wired into `deploy.yml` but inert until armed with the variable `POSTDEPLOY_BUSINESS` and secret `POSTDEPLOY_SESSION_TOKEN` once a production business runs on the engine (`docs/decisions/post-deploy-gate.md`).
 3. **Review of commit `da55997`** and the "recorded, not endorsed" ownership behaviours in `docs/decisions/engine-foundation.md`. Open security-contract questions. Decided 2026-12-09 on Pierre's "go with your recommendations" (`docs/decisions/security-review-packet.md`): the unauthenticated object creation is closed and tested; the other four recorded behaviours are accepted for now. What remains: production's runtime name and manifests, read after the first deploy.
-4. **A payment approved on a real object**, and the app connected to a real engine business (staging preview, then pilot, then merge). Approved in principle 2026-11-14; each step needs his word.
-5. **Hard rules still stand:** never merge to `main` (that deploys production), never touch production, staging runs only on his word.
+4. **The complete onboarding journey (new 2026-12-12, Pierre: before merging anything the engine needs it).** `docs/decisions/engine-onboarding.md`, blocks O1 to O6 (BLOCKS.md block 6): a new engine business starts empty, the legacy system stays out, and the persistent orb comes with it. Scoped; nothing built.
+5. **A payment approved on a real object**, and the app connected to a real engine business (staging preview, then pilot, then merge). Approved in principle 2026-11-14; each step needs his word.
+6. **Hard rules still stand:** never merge to `main` (that deploys production), never touch production, staging runs only on his word.
 
 ## Decisions taken (2026-12-01)
 Pierre asked Claude to pick the decisions that fit the engine's model. These are Claude's choices on that delegation: **each is reversible by Pierre at any time**, and none of them overrides a hard rule (never merge to `main`, never touch production, staging only on his word).

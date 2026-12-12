@@ -773,3 +773,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [4. What is already proven, and what is not](docs/decisions/security-review-packet.md) (new)
 - [5. How this gate closes](docs/decisions/security-review-packet.md) (new)
 - [6. What was done for behaviour 4 (2026-12-09)](docs/decisions/security-review-packet.md) (new)
+
+### [engine-onboarding](docs/decisions/engine-onboarding.md): The engine's onboarding journey and the persistent assistant (scoped 2026-12-12) (7 sections, listed 2026-12-12)
+- [What is true today (checked 2026-12-12)](docs/decisions/engine-onboarding.md) (new)
+- [The decision that keeps this small: a new engine business starts empty](docs/decisions/engine-onboarding.md) (new)
+- [The journey, as the owner meets it](docs/decisions/engine-onboarding.md) (new)
+- [The persistent assistant (the orb, in the manner of Clippy, minus Clippy's faults)](docs/decisions/engine-onboarding.md) (new)
+- [Blocks, in order, each proven before the next](docs/decisions/engine-onboarding.md) (new)
+- [Merge condition (new, replaces "gates closed" as sufficient)](docs/decisions/engine-onboarding.md) (new)
+- [Not in this scope](docs/decisions/engine-onboarding.md) (new)
