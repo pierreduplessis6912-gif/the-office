@@ -782,3 +782,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Blocks, in order, each proven before the next](docs/decisions/engine-onboarding.md) (new)
 - [Merge condition (new, replaces "gates closed" as sufficient)](docs/decisions/engine-onboarding.md) (new)
 - [Not in this scope](docs/decisions/engine-onboarding.md) (new)
+
+### [ui-vision-map](docs/decisions/ui-vision-map.md): Which UI vision governs what (2026-12-13) (4 sections, listed 2026-12-13)
+- [The layers, oldest first](docs/decisions/ui-vision-map.md) (new)
+- [What is true of the engine app today (grepped, not run)](docs/decisions/ui-vision-map.md) (new)
+- [Where the layers conflict (these need a decision, not an assumption)](docs/decisions/ui-vision-map.md) (new)
+- [Missing, to be supplied by Pierre](docs/decisions/ui-vision-map.md) (new)

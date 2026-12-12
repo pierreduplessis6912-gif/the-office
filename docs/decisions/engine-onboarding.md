@@ -2,6 +2,8 @@
 
 # The engine's onboarding journey and the persistent assistant (scoped 2026-12-12)
 
+> **Superseded in part 2026-12-13:** the "persistent assistant" and "journey" sections were written against the July Design Constitution alone. Pierre asked that the whole UI vision be read first; the layers and their conflicts are in `ui-vision-map.md`. Do not build O2, O3 or O5 from this file until that is settled.
+
 **Decided (Pierre, 2026-12-12):** the legacy system stays out of it. Before anything is merged, the engine needs the COMPLETE onboarding journey, and that surfaces UI work: a persistent orb in the manner of the Clippy reference. This file scopes both; it builds nothing. The older legacy design is `ONBOARDING_JOURNEY.md` (still the source for the showcase ideas below).
 
 ## What is true today (checked 2026-12-12)
