@@ -53,7 +53,7 @@ The orb is mounted once, above the navigator, so it floats over every screen; sc
 5. Port the rest of the rooms, most used first; the generic room replaces the duplicates.
 6. Play track and minimum-version check.
 
-## Open questions for Pierre
-1. Is a staging web preview enough to judge speed, or do you want a build on your phone before step 3?
-2. Recommended: keep the last known data on disk for the home screen only at first. Business figures stored on the phone are a privacy decision for a lost-phone case; do you want them stored, or kept in memory only?
-3. Play internal testing needs a Google Play developer account. Do you have one?
+## Decided by Pierre (2026-12-13)
+1. **Judge on staging for now.** Speed and design are judged on the staging web preview. The architecture is researched and settled first, then the app build follows.
+2. **Stored data on the phone** starts with the home screen only, but is not a binding decision: the whole BI suite should eventually be covered, so the choice is reopened when that is built. Recommended default until then: keep it in memory only for anything beyond the home screen.
+3. **Google Play developer account:** Pierre thinks he has one (to be confirmed before the Play track is set up).
