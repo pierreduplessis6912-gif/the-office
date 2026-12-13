@@ -1,18 +1,20 @@
 {
- "commit": "3e9cd8d",
- "when": "2026-12-13T19:40:54.812798+00:00",
+ "commit": "f549e1d",
+ "when": "2026-12-13T20:18:26.265813+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/demo_margin_test.dart: on the invoice page the orb offers the margin question and shows the recorded answer (failed)"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 606 tests passed."
+  "::error::605 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
