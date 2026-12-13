@@ -3,6 +3,7 @@
 // issue stock to the job, or hold stock for it.
 import 'package:flutter/material.dart';
 
+import '../core/page_scope.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -37,7 +38,7 @@ class JobPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final j = job;
-    return Scaffold(
+    return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', child: Scaffold(
       appBar: AppBar(title: Text(j.description)),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -113,6 +114,6 @@ class JobPage extends StatelessWidget {
           ],
         ]),
       ),
-    );
+    ));
   }
 }

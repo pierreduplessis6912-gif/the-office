@@ -9,6 +9,7 @@ import 'engine/engine_api.dart';
 import 'engine/engine_fixtures.dart';
 import 'engine/assistant_panel.dart';
 import 'engine/engine_shell.dart';
+import 'features/orb/orb_overlay.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,6 +25,7 @@ class EngineDemoApp extends StatelessWidget {
       title: 'The Office',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true).copyWith(scaffoldBackgroundColor: const Color(0xFF0A0A0B)),
+      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
       home: const EngineDemoHome(),
     );
   }
