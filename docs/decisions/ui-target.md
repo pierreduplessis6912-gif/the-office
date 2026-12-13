@@ -14,6 +14,9 @@ Warm daylight: a warm paper background, dark warm ink, one red-orange orb, amber
 - **The small orb** is on every screen except home. It is the voice button: tap, talk, tap to finish. It asks about the page you are on. A back arrow in the top bar goes back; the orb never goes home.
 - **Typing** is a plain input beside the orb, for when talking is not possible.
 
+## The browsing door (for people who like to look around)
+The rooms and drill-downs that the staging preview has today (invoices, quotations, customers, jobs, stock, the books and the rest of the roughly 30 rooms) stay. They are the same rooms the orb's answers open, so nothing is built twice. A quiet door on the home screen, "Everything", opens the full menu; from there a person browses, filters and drills down as before. The orb is the fast way in and the menu is the second door, and both lead to the same records. Nobody has to give up browsing to get the orb, and the orb is not hidden behind the menu.
+
 ## How each conflict is resolved
 | # | Conflict | Resolution |
 |---|---|---|

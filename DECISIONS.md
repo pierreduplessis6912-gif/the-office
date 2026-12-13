@@ -809,9 +809,10 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Order of work (each step proven in CI before the next)](docs/decisions/app-architecture.md) (new)
 - [Decided by Pierre (2026-12-13)](docs/decisions/app-architecture.md) (new)
 
-### [ui-target](docs/decisions/ui-target.md): The UI target: one design the layers can be measured against (2026-12-13) (7 sections, listed 2026-12-13)
+### [ui-target](docs/decisions/ui-target.md): The UI target: one design the layers can be measured against (2026-12-13) (8 sections, listed 2026-12-13)
 - [The look](docs/decisions/ui-target.md) (new)
 - [The shape](docs/decisions/ui-target.md) (new)
+- [The browsing door (for people who like to look around)](docs/decisions/ui-target.md) (new)
 - [How each conflict is resolved](docs/decisions/ui-target.md) (new)
 - [What an answer looks like](docs/decisions/ui-target.md) (new)
 - [First run](docs/decisions/ui-target.md) (new)
