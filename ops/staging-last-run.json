@@ -1,7 +1,7 @@
 {
- "when": "2026-11-10T09:15:59.064271Z",
- "run": "42787643627",
- "commit": "026d11d",
+ "when": "2026-12-13T18:39:37.432754Z",
+ "run": "49147085895",
+ "commit": "5e47f7e",
  "resources": {
   "database_id": "527785b0-2ca7-4d18-a3b0-0a1d6d0d671a",
   "kv_namespace_id": "5cb9a972eeef4e6b95fea4f6ed95e28a",
@@ -18,7 +18,7 @@
   "signup_on_cloudflare": "success",
   "memory_index_probe": "success",
   "model_probe": "success",
-  "backup_restore": "success",
+  "backup_restore": "failure",
   "engine_migration_rehearsal": "failure",
   "onboarding_imports": "success",
   "health_report": "success",
@@ -116,23 +116,23 @@
   "sharedTrips": 0,
   "sharedMs": null,
   "objectColo": null,
-  "rowsInThisObjectsOwnTable": 2716,
+  "rowsInThisObjectsOwnTable": 2744,
   "object": "staging-a",
   "hint": "weur",
   "callsMs": [
-   556,
-   140,
-   141,
-   141
+   448,
+   111,
+   108,
+   107
   ],
-  "firstCallMs": 556,
-  "warmCallsMedianMs": 141,
-  "workerToObjectAndBackMs": 141
+  "firstCallMs": 448,
+  "warmCallsMedianMs": 108,
+  "workerToObjectAndBackMs": 107
  },
  "trial_d1": {
   "statements": 10,
-  "totalMs": 1878,
-  "perStatementMs": 187.8,
+  "totalMs": 1191,
+  "perStatementMs": 119.1,
   "note": "SELECT 1 against the production database: reads no data"
  },
  "businesses": {
@@ -165,11 +165,11 @@
    "admin_call_naming_no_business": "400"
   },
   "five_list_calls_seconds_from_a_US_runner": [
-   0.356337,
-   0.339996,
-   0.335397,
-   0.358005,
-   0.330365
+   0.197983,
+   0.202375,
+   0.196656,
+   0.203099,
+   0.2011
   ]
  },
  "memory_index_probe": {
@@ -177,18 +177,18 @@
    "first_business": "200",
    "second_business": "200"
   },
-  "seconds_waited_for_cloudflare_to_process_the_writes": 70,
+  "seconds_waited_for_cloudflare_to_process_the_writes": 155,
   "index_info_before_waiting": {
-   "dimensions": 768,
-   "vectorCount": 229,
-   "processedUpToDatetime": "2026-11-02T12:37:17.208Z",
-   "processedUpToMutation": "7a923067-59b5-47ba-af48-232b013951c1"
-  },
-  "index_info_after_waiting": {
    "dimensions": 768,
    "vectorCount": 229,
    "processedUpToDatetime": "2026-11-10T09:11:48.777Z",
    "processedUpToMutation": "2ce47c2a-3ad4-4356-8a2d-daed32fe7007"
+  },
+  "index_info_after_waiting": {
+   "dimensions": 768,
+   "vectorCount": 229,
+   "processedUpToDatetime": "2026-12-13T18:33:32.039Z",
+   "processedUpToMutation": "ed7adfad-fb9d-47ad-acef-97daa1d97868"
   },
   "search_in_first_business_returns": [
    "FIRST probe",
@@ -231,8 +231,8 @@
   ],
   "raw_first_search_answer": "{\"matches\":[{\"id\":\"staging-co:probe-1\",\"score\":1,\"metadata\":{\"customerId\":\"1\",\"text\":\"FIRST probe\"}},{\"id\":\"probe-1\",\"score\":1,\"metadata\":{\"customerId\":\"1\",\"text\":\"FIRST probe\"}}]}",
   "raw_first_by_id_answer": "{\"vectors\":[{\"id\":\"probe-1\",\"values\":[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,",
-  "raw_first_upsert_answer": "{\"written\":1,\"mutationId\":\"0e96eb2a-8873-43b4-8e6d-5f4de504569b\"}",
-  "raw_second_upsert_answer": "{\"written\":1,\"mutationId\":\"2ce47c2a-3ad4-4356-8a2d-daed32fe7007\"}",
+  "raw_first_upsert_answer": "{\"written\":1,\"mutationId\":\"4c05d6cb-969e-4137-81bc-84bbec0bb482\"}",
+  "raw_second_upsert_answer": "{\"written\":1,\"mutationId\":\"ed7adfad-fb9d-47ad-acef-97daa1d97868\"}",
   "raw_direct_query_staging_two": "{\"result\":{\"count\":2,\"matches\":[{\"id\":\"staging-two:probe-1\",\"score\":1.0,\"namespace\":\"staging-two\",\"metadata\":{\"customerId\":\"1\",\"text\":\"SECOND probe\"}},{\"id\":\"2e7af795~probe-1\",\"score\":1.0,\"namespace\":\"staging-two\",\"metadata\":{\"customerId\":\"1\",\"text\":\"SECOND probe\"}}]},\"result_info\":null,\"success\":true,\"errors\":[],\"messages\":[]}"
  },
  "model_probe": {
@@ -240,167 +240,167 @@
    "padding_chars": 500,
    "affinity_sent": false,
    "calls_ms": [
-    745,
-    243,
-    255
+    519,
+    300,
+    617
    ],
-   "first_ms": 745,
-   "later_calls_median_ms": 255,
+   "first_ms": 519,
+   "later_calls_median_ms": 617,
    "first_usage": {
-    "prompt_tokens": 114,
+    "prompt_tokens": 106,
     "completion_tokens": 2,
-    "total_tokens": 116,
+    "total_tokens": 108,
     "prompt_tokens_details": {
      "cached_tokens": 0
     },
-    "neurons": 10.57272720336914
+    "neurons": 3.10909104347229
    },
    "last_usage": {
-    "prompt_tokens": 114,
+    "prompt_tokens": 106,
     "completion_tokens": 2,
-    "total_tokens": 116,
+    "total_tokens": 108,
     "prompt_tokens_details": {
-     "cached_tokens": 64
+     "cached_tokens": 0
     },
-    "neurons": 5.9763641357421875
+    "neurons": 3.10909104347229
    }
   },
   "medium": {
    "padding_chars": 8000,
    "affinity_sent": false,
    "calls_ms": [
-    359,
-    243,
-    220
+    263,
+    262,
+    222
    ],
-   "first_ms": 359,
-   "later_calls_median_ms": 243,
+   "first_ms": 263,
+   "later_calls_median_ms": 262,
    "first_usage": {
-    "prompt_tokens": 1412,
+    "prompt_tokens": 1404,
     "completion_tokens": 2,
-    "total_tokens": 1414,
+    "total_tokens": 1406,
     "prompt_tokens_details": {
      "cached_tokens": 0
     },
-    "neurons": 122.6727294921875
+    "neurons": 38.50909423828125
    },
    "last_usage": {
-    "prompt_tokens": 1412,
+    "prompt_tokens": 1404,
     "completion_tokens": 2,
-    "total_tokens": 1414,
+    "total_tokens": 1406,
     "prompt_tokens_details": {
-     "cached_tokens": 1408
+     "cached_tokens": 1344
     },
-    "neurons": 21.55272674560547
+    "neurons": 2.587630271911621
    }
   },
   "large": {
    "padding_chars": 40000,
    "affinity_sent": false,
    "calls_ms": [
-    1100,
-    292,
-    271
+    564,
+    254,
+    227
    ],
-   "first_ms": 1100,
-   "later_calls_median_ms": 292,
+   "first_ms": 564,
+   "later_calls_median_ms": 254,
    "first_usage": {
-    "prompt_tokens": 6949,
+    "prompt_tokens": 6941,
     "completion_tokens": 2,
-    "total_tokens": 6951,
+    "total_tokens": 6943,
     "prompt_tokens_details": {
      "cached_tokens": 0
     },
-    "neurons": 600.8682250976562
+    "neurons": 189.51820373535156
    },
    "last_usage": {
-    "prompt_tokens": 6949,
+    "prompt_tokens": 6941,
     "completion_tokens": 2,
-    "total_tokens": 6951,
+    "total_tokens": 6943,
     "prompt_tokens_details": {
      "cached_tokens": 6912
     },
-    "neurons": 104.4609146118164
+    "neurons": 4.779241561889648
    }
   },
   "large-with-affinity": {
    "padding_chars": 40000,
    "affinity_sent": true,
    "calls_ms": [
-    527,
-    288,
-    1078,
-    251,
-    294
+    570,
+    299,
+    340,
+    303,
+    213
    ],
-   "first_ms": 527,
-   "later_calls_median_ms": 294,
+   "first_ms": 570,
+   "later_calls_median_ms": 303,
    "first_usage": {
-    "prompt_tokens": 6950,
+    "prompt_tokens": 6942,
     "completion_tokens": 2,
-    "total_tokens": 6952,
+    "total_tokens": 6944,
     "prompt_tokens_details": {
      "cached_tokens": 0
     },
-    "neurons": 600.95458984375
+    "neurons": 189.54547119140625
    },
    "last_usage": {
-    "prompt_tokens": 6950,
+    "prompt_tokens": 6942,
     "completion_tokens": 2,
-    "total_tokens": 6952,
+    "total_tokens": 6944,
     "prompt_tokens_details": {
      "cached_tokens": 6912
     },
-    "neurons": 104.54727935791016
+    "neurons": 4.806514263153076
    }
   },
   "large-no-affinity": {
    "padding_chars": 40000,
    "affinity_sent": false,
    "calls_ms": [
-    997,
-    272,
-    595,
-    268,
-    251
+    580,
+    226,
+    228,
+    229,
+    272
    ],
-   "first_ms": 997,
-   "later_calls_median_ms": 272,
+   "first_ms": 580,
+   "later_calls_median_ms": 229,
    "first_usage": {
-    "prompt_tokens": 6950,
+    "prompt_tokens": 6942,
     "completion_tokens": 2,
-    "total_tokens": 6952,
+    "total_tokens": 6944,
     "prompt_tokens_details": {
      "cached_tokens": 0
     },
-    "neurons": 600.95458984375
+    "neurons": 189.54547119140625
    },
    "last_usage": {
-    "prompt_tokens": 6950,
+    "prompt_tokens": 6942,
     "completion_tokens": 2,
-    "total_tokens": 6952,
+    "total_tokens": 6944,
     "prompt_tokens_details": {
      "cached_tokens": 6912
     },
-    "neurons": 104.54727935791016
+    "neurons": 4.806514263153076
    }
   }
  },
  "backup_restore": {
-  "snapshot": "20261110T090946Z",
+  "snapshot": null,
   "snapshot_took": {
-   "tables": 58,
-   "rows": 45523,
-   "notes": 3,
-   "files": 0,
-   "filesMirroredNow": 0,
-   "ms": 33828
+   "tables": null,
+   "rows": null,
+   "notes": null,
+   "files": null,
+   "filesMirroredNow": null,
+   "ms": null
   },
   "status_after_the_snapshot": {
    "backupBucketConfigured": true,
-   "lastAttemptOk": true,
+   "lastAttemptOk": false,
    "complete": 14,
-   "newestAgeHours": 0
+   "newestAgeHours": 179.3
   },
   "customers_as_listed": {
    "before": 50,
@@ -408,41 +408,41 @@
    "restored": 50
   },
   "customers_in_the_fingerprints": {
-   "original": 26500,
-   "damaged": 26503,
-   "restored": 26500
+   "original": 26505,
+   "damaged": 26508,
+   "restored": 26508
   },
   "the_import_answered": "{\"status\": \"ok\", \"totalRows\": 3, \"created\": 3, \"matched\": 0, \"skipped\": 0, \"skippedRows\": [], \"possibleDuplicateCount\": 2, \"possibleDuplicates\": [{\"row\": 3, \"as",
   "damage_1_customers_were_added": true,
   "damage_2_the_note_was_overwritten": true,
   "the_damaged_fingerprint_differs_from_the_original": true,
-  "the_note_is_back": true,
-  "drill_run": "42787643627",
-  "restore_http_status": "200",
+  "the_note_is_back": false,
+  "drill_run": "49147085895",
+  "restore_http_status": "400",
   "restore_response_kind": "json-object",
-  "restore_response_head": "{\"ok\":true,\"snapshot\":\"20261110T090946Z\",\"safetySnapshot\":\"20261110T091046Z-pre-restore\",\"tablesRestored\":58,\"rowsRestored\":45523,\"notesRestored\":3,\"filesRestor",
+  "restore_response_head": "{\"error\":\"send {\\\"snapshot\\\": \\\"<name>\\\", \\\"confirm\\\": \\\"<this business's id>\\\"}\"}",
   "restore_report": {
-   "ok": true,
-   "tablesRestored": 58,
-   "rowsRestored": 45523,
-   "notesRestored": 3,
-   "filesRestoredFromMirror": 0,
-   "filesMissingEverywhere": [],
-   "differences": [],
-   "error": null
+   "ok": null,
+   "tablesRestored": null,
+   "rowsRestored": null,
+   "notesRestored": null,
+   "filesRestoredFromMirror": null,
+   "filesMissingEverywhere": null,
+   "differences": null,
+   "error": "send {\"snapshot\": \"<name>\", \"confirm\": \"<this business's id>\"}"
   },
-  "customers_are_back_exactly_as_before": true,
-  "the_whole_business_fingerprint_equals_the_original": true,
-  "no_damage_left": true,
+  "customers_are_back_exactly_as_before": false,
+  "the_whole_business_fingerprint_equals_the_original": false,
+  "no_damage_left": false,
   "linked_import_answered": "{\"status\": \"ok\", \"totalRows\": 2, \"imported\": 0, \"heldForConfirmation\": 0, \"skipped\": 0, \"skippedRows\": [], \"alreadyImported\": 2, \"possibleDuplicateCount\": 0, \"p",
   "payments_before_and_after": {
-   "original": 92,
-   "restored": 92
+   "original": 93,
+   "restored": 93
   },
   "linked_rows_exist_before": true,
-  "the_linked_rows_are_back": true,
-  "restore_ok": true,
-  "a_safety_snapshot_was_taken": true,
+  "the_linked_rows_are_back": false,
+  "restore_ok": false,
+  "a_safety_snapshot_was_taken": false,
   "the_other_business_is_untouched": true
  },
  "onboarding_imports": {
@@ -674,7 +674,7 @@
     ],
     "cx-mine": [
      "200",
-     "{\"version\":1,\"scope\":\"own\",\"items\":[{\"id\":7,\"at\":\"2026-11-10 09:09:18\",\"source\":\"text\",\"viewing\":{\"room\":\"finance\",\"repo"
+     "{\"version\":1,\"scope\":\"own\",\"items\":[{\"id\":7,\"at\":\"2026-12-13 18:32:55\",\"source\":\"text\",\"viewing\":{\"room\":\"finance\",\"repo"
     ],
     "cx-check": [
      "200",
@@ -696,15 +696,15 @@
     ],
     "hs-mine": [
      "200",
-     "{\"version\":1,\"scope\":\"own\",\"items\":[{\"id\":6,\"at\":\"2026-11-10 09:09:15\",\"source\":\"text\",\"viewing\":null,\"recorde"
+     "{\"version\":1,\"scope\":\"own\",\"items\":[{\"id\":6,\"at\":\"2026-12-13 18:32:54\",\"source\":\"text\",\"viewing\":null,\"recorde"
     ],
     "hs-all": [
      "200",
-     "{\"version\":1,\"scope\":\"all\",\"items\":[{\"id\":6,\"at\":\"2026-11-10 09:09:15\",\"source\":\"text\",\"viewing\":null,\"recorde"
+     "{\"version\":1,\"scope\":\"all\",\"items\":[{\"id\":6,\"at\":\"2026-12-13 18:32:54\",\"source\":\"text\",\"viewing\":null,\"recorde"
     ],
     "hs-sales": [
      "200",
-     "{\"version\":1,\"scope\":\"own\",\"items\":[{\"id\":5,\"at\":\"2026-11-10 09:08:59\",\"source\":\"text\",\"viewing\":{\"room\":\"anal"
+     "{\"version\":1,\"scope\":\"own\",\"items\":[{\"id\":5,\"at\":\"2026-12-13 18:32:44\",\"source\":\"text\",\"viewing\":{\"room\":\"anal"
     ],
     "hs-sales-all": [
      "403",
@@ -768,11 +768,11 @@
     ],
     "rp-deb": [
      "200",
-     "{\"report\":\"aged_debtors\",\"version\":1,\"certainty\":\"calculated\",\"currency\":\"ZAR\",\"asAt\":\"2026-11-10\",\"basis\":{\"a"
+     "{\"report\":\"aged_debtors\",\"version\":1,\"certainty\":\"calculated\",\"currency\":\"ZAR\",\"asAt\":\"2026-12-13\",\"basis\":{\"a"
     ],
     "rp-cre": [
      "200",
-     "{\"report\":\"aged_creditors\",\"version\":1,\"certainty\":\"calculated\",\"currency\":\"ZAR\",\"asAt\":\"2026-11-10\",\"basis\":{"
+     "{\"report\":\"aged_creditors\",\"version\":1,\"certainty\":\"calculated\",\"currency\":\"ZAR\",\"asAt\":\"2026-12-13\",\"basis\":{"
     ]
    },
    "card_update": {
@@ -845,11 +845,11 @@
      "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name="
     ]
    },
-   "plans_start": "303 https://office-staging.websitehub.co.za/billing/pay?order=5ec4dd4b-4b02-4258-94ff-dc06d1ff960c",
+   "plans_start": "303 https://office-staging.websitehub.co.za/billing/pay?order=b921e349-4525-46b7-9789-03b6cb0538c8",
    "access": {
     "ac-set-cancelled": [
      "200",
-     "{\"business\":{\"id\":\"signup-floors-r42787643627-73c533\",\"name\":\"Signup Floors r42787643627\","
+     "{\"business\":{\"id\":\"signup-floors-r49147085895-137934\",\"name\":\"Signup Floors r49147085895\","
     ],
     "ac-owner-lapsed": [
      "401",
@@ -865,15 +865,15 @@
     ],
     "ac-set-grace": [
      "200",
-     "{\"business\":{\"id\":\"signup-floors-r42787643627-73c533\",\"name\":\"Signup Floors r42787643627\","
+     "{\"business\":{\"id\":\"signup-floors-r49147085895-137934\",\"name\":\"Signup Floors r49147085895\","
     ],
     "ac-owner-grace": [
      "200",
-     "{\"members\":[{\"id\":1,\"email\":\"signup-owner-r42787643627@example.com\",\"role\":\"owner\",\"status"
+     "{\"members\":[{\"id\":1,\"email\":\"signup-owner-r49147085895@example.com\",\"role\":\"owner\",\"status"
     ],
     "ac-set-pastdue": [
      "200",
-     "{\"business\":{\"id\":\"signup-floors-r42787643627-73c533\",\"name\":\"Signup Floors r42787643627\","
+     "{\"business\":{\"id\":\"signup-floors-r49147085895-137934\",\"name\":\"Signup Floors r49147085895\","
     ],
     "ac-owner-pastdue": [
      "401",
@@ -889,11 +889,11 @@
     ],
     "ac-set-active": [
      "200",
-     "{\"business\":{\"id\":\"signup-floors-r42787643627-73c533\",\"name\":\"Signup Floors r42787643627\","
+     "{\"business\":{\"id\":\"signup-floors-r49147085895-137934\",\"name\":\"Signup Floors r49147085895\","
     ],
     "ac-owner-back": [
      "200",
-     "{\"members\":[{\"id\":1,\"email\":\"signup-owner-r42787643627@example.com\",\"role\":\"owner\",\"status"
+     "{\"members\":[{\"id\":1,\"email\":\"signup-owner-r49147085895@example.com\",\"role\":\"owner\",\"status"
     ],
     "ac-sales-back": [
      "403",
@@ -901,11 +901,11 @@
     ],
     "ac-sales-me": [
      "200",
-     "{\"signedIn\":true,\"email\":\"sales-member-r42787643627@example.com\",\"role\":\"sales\"}"
+     "{\"signedIn\":true,\"email\":\"sales-member-r49147085895@example.com\",\"role\":\"sales\",\"mode\":\"le"
     ],
     "ac-me-back": [
      "200",
-     "{\"signedIn\":true,\"email\":\"signup-owner-r42787643627@example.com\",\"role\":\"owner\"}"
+     "{\"signedIn\":true,\"email\":\"signup-owner-r49147085895@example.com\",\"role\":\"owner\",\"mode\":\"le"
     ]
    },
    "billing": {
@@ -941,7 +941,7 @@
    "again": "303",
    "garbage": "400",
    "untick": "400",
-   "days_left": 13.998,
+   "days_left": 13.999,
    "business": {
     "plan": "trial",
     "status": "active",
@@ -970,27 +970,27 @@
  "health_report": {
   "business": "staging-co",
   "model_today": {
-   "day": "2026-11-10",
-   "requests": 1,
-   "modelCalls": 3,
+   "day": "2026-12-13",
+   "requests": 0,
+   "modelCalls": 0,
    "failures": 0,
-   "promptTokens": 11724,
-   "completionTokens": 149,
-   "cachedTokens": 1024,
-   "neurons": 993.2,
-   "estimatedUsd": 0.0109
+   "promptTokens": 0,
+   "completionTokens": 0,
+   "cachedTokens": 0,
+   "neurons": 0,
+   "estimatedUsd": 0
   },
-  "estimated_usd_today": 0.0109,
-  "usage_was_recorded": true,
-  "cached_tokens_seen": 1024,
+  "estimated_usd_today": 0,
+  "usage_was_recorded": false,
+  "cached_tokens_seen": 0,
   "the_other_business_was_not_charged": true,
   "hourly_job": {
-   "lastRunAt": "2026-11-10T08:53:04.771Z",
-   "minutesSinceLastRun": 21,
+   "lastRunAt": "2026-12-13T17:41:07.412Z",
+   "minutesSinceLastRun": 56,
    "lastOk": true,
    "lastError": null,
    "lastMs": null,
-   "nextAlarmAt": "2026-11-10T09:53:04.771Z"
+   "nextAlarmAt": "2026-12-13T18:41:07.412Z"
   },
   "next_alarm_is_recorded": true,
   "memory_queue": {
@@ -998,11 +998,17 @@
    "oldestPendingMinutes": null
   },
   "backup": {
-   "lastSuccessAt": "2026-11-10T09:10:20.019Z",
-   "lastAttemptOk": true,
-   "lastError": null,
-   "newestAgeHours": 0.1,
-   "skipped": null
+   "lastSuccessAt": "2026-12-06T07:16:33.633Z",
+   "lastAttemptOk": false,
+   "lastError": "The backup was refused: the table customers is about 50.1 MB, over the 19 MB one table may be in a snapshot. Nothing was uploaded.",
+   "newestAgeHours": 179.3,
+   "skipped": null,
+   "tables": {
+    "largest": "customers",
+    "estimatedMB": 50.1,
+    "capMB": 19,
+    "overCap": true
+   }
   },
   "requests": {
    "recent": 200,
@@ -1018,7 +1024,7 @@
    "reason": "messages",
    "limit": 1,
    "used": 1,
-   "resetsInSeconds": 53168
+   "resetsInSeconds": 19383
   },
   "enforce_blocked_with_429": true,
   "retry_after_header_present": true,
@@ -1026,7 +1032,7 @@
   "warn_status": "200",
   "warn_let_it_through": true,
   "warn_header_present": true,
-  "the_model_WAS_called_in_warn_mode": true,
+  "the_model_WAS_called_in_warn_mode": false,
   "health_shows_a_member_at_the_limit": true,
   "limits_in_health": {
    "plan": {
@@ -1043,35 +1049,35 @@
   "plan_restored": true
  },
  "schema_migration": {
-  "step_added_to_the_build_only": "1116_staging_probe",
-  "column": "probe_116",
+  "step_added_to_the_build_only": "1228_staging_probe",
+  "column": "probe_228",
   "businesses": {
    "staging-co": {
     "migrated_by_this_deploy": true,
     "last_migration_applied": [
-     "1116_staging_probe"
+     "1228_staging_probe"
     ],
     "nothing_pending": true,
     "no_error": true,
-    "steps_applied": 91,
-    "steps_this_code_knows": 1116,
-    "steps_from_earlier_runs_this_code_does_not_know": 86,
+    "steps_applied": 106,
+    "steps_this_code_knows": 1228,
+    "steps_from_earlier_runs_this_code_does_not_know": 87,
     "column_is_there": true,
     "column_was_not_there_before": true,
-    "customers_before": 26495,
-    "customers_after": 26495,
+    "customers_before": 26500,
+    "customers_after": 26500,
     "data_kept": true
    },
    "staging-two": {
     "migrated_by_this_deploy": true,
     "last_migration_applied": [
-     "1116_staging_probe"
+     "1228_staging_probe"
     ],
     "nothing_pending": true,
     "no_error": true,
-    "steps_applied": 91,
-    "steps_this_code_knows": 1116,
-    "steps_from_earlier_runs_this_code_does_not_know": 86,
+    "steps_applied": 106,
+    "steps_this_code_knows": 1228,
+    "steps_from_earlier_runs_this_code_does_not_know": 87,
     "column_is_there": true,
     "column_was_not_there_before": true,
     "customers_before": 101,
@@ -1108,12 +1114,12 @@
    },
    "6_a_child_can_use_the_parent_id_from_RETURNING_inside_transactionSync": {
     "ran": true,
-    "parentId": 793,
+    "parentId": 803,
     "childrenFound": 2
    },
    "7_last_insert_rowid_moves_after_every_insert_so_it_cannot_serve_several_children": {
     "ran": true,
-    "parentId": 796,
+    "parentId": 806,
     "firstChildPointsAtTheParent": true,
     "secondChildPointsAtTheParent": false
    },
@@ -1144,29 +1150,37 @@
   "the_engine_is_back_exactly": true,
   "nothing_is_pending_at_the_end": true,
   "details": {
-   "pre_migration_snapshot": "20261110T090457Z",
-   "post_migration_snapshot": "20261110T091409Z",
+   "pre_migration_snapshot": "20261213T182941Z",
+   "post_migration_snapshot": "20261213T183714Z",
    "pending_right_after_the_rollback_restore": [
-    "1116_staging_probe"
+    "1228_staging_probe"
    ],
    "pending_after_the_retry": [],
    "rollback_restore": {
     "ok": true,
-    "tablesRestored": 57,
-    "rowsRestored": 255,
-    "safetySnapshot": "20261110T091449Z-pre-restore",
+    "tablesRestored": 78,
+    "rowsRestored": 270,
+    "safetySnapshot": "20261213T183809Z-pre-restore",
     "differences": []
    },
    "roll_forward_restore": {
     "ok": true,
-    "tablesRestored": 57,
-    "rowsRestored": 256,
-    "safetySnapshot": "20261110T091532Z-pre-restore",
+    "tablesRestored": 78,
+    "rowsRestored": 271,
+    "safetySnapshot": "20261213T183905Z-pre-restore",
     "differences": []
    },
    "engine_rows_provisioned": 42,
    "engine_tables_in_manifest": [
+    "eng_account",
+    "eng_account_role",
     "eng_allocation",
+    "eng_asset",
+    "eng_bank_account",
+    "eng_bank_line",
+    "eng_bank_match",
+    "eng_bank_statement",
+    "eng_case",
     "eng_config",
     "eng_document",
     "eng_document_line",
@@ -1174,67 +1188,53 @@
     "eng_draft",
     "eng_event",
     "eng_interpretation",
+    "eng_item",
+    "eng_job",
+    "eng_job_link",
+    "eng_journal_entry",
+    "eng_journal_line",
+    "eng_lead",
+    "eng_location",
+    "eng_memory",
+    "eng_memory_term",
+    "eng_message",
+    "eng_message_match",
     "eng_money_movement",
     "eng_observation",
     "eng_party",
     "eng_party_role",
-    "eng_reversal"
+    "eng_reversal",
+    "eng_stock_move",
+    "eng_timeoff"
    ]
   },
   "all_ok": false
  },
  "real_sentence": {
   "sentence": "Invoice Staging Customer One R1500 for repairing the bathroom floor",
-  "message_status_and_seconds_from_a_US_runner": "200 5.080620",
-  "reply": "Invoice noted for Staging Customer One of R1500 \u2014 needs your confirmation (action #311) before it's recorded. Job scope #107 also recorded \u2014 1 component measured, 1 task noted.",
+  "message_status_and_seconds_from_a_US_runner": "200 7.702961",
+  "reply": "Invoice noted for Staging Customer One of R1500 \u2014 needs your confirmation (action #313) before it's recorded. Job scope #108 also recorded \u2014 1 component measured, 1 task noted.",
   "held_action": {
-   "id": 311,
+   "id": 313,
    "type": "invoice"
   },
   "customer_matched": "Staging Customer One",
-  "confirm_status_and_seconds": "200 0.348258",
+  "confirm_status_and_seconds": "200 0.211285",
   "confirm_reply": "confirmed",
   "inside_the_object_model_versus_database": {
-   "POST /admin/backup/restore": {
-    "n": 1,
-    "p50Ms": 63540,
-    "p95Ms": 63540,
-    "meanAiMs": 0,
-    "meanAiCalls": 0,
-    "meanDbMs": 16,
-    "meanDbCalls": 47514
-   },
-   "POST /admin/backup/run": {
-    "n": 1,
-    "p50Ms": 33828,
-    "p95Ms": 33828,
-    "meanAiMs": 0,
-    "meanAiCalls": 0,
-    "meanDbMs": 0,
-    "meanDbCalls": 968
-   },
    "POST /messages/text": {
     "n": 1,
-    "p50Ms": 4618,
-    "p95Ms": 4618,
-    "meanAiMs": 4576,
-    "meanAiCalls": 3,
+    "p50Ms": 7507,
+    "p95Ms": 7507,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
     "meanDbMs": 0,
     "meanDbCalls": 33
    },
    "POST /admin/migration/vectors": {
     "n": 1,
-    "p50Ms": 2377,
-    "p95Ms": 2377,
-    "meanAiMs": 0,
-    "meanAiCalls": 0,
-    "meanDbMs": 0,
-    "meanDbCalls": 1
-   },
-   "POST /admin/migration/vectors-query": {
-    "n": 1,
-    "p50Ms": 1416,
-    "p95Ms": 1416,
+    "p50Ms": 2047,
+    "p95Ms": 2047,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
@@ -1242,8 +1242,17 @@
    },
    "POST /admin/migration/vectors-by-ids": {
     "n": 1,
-    "p50Ms": 983,
-    "p95Ms": 983,
+    "p50Ms": 680,
+    "p95Ms": 680,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
+    "meanDbMs": 0,
+    "meanDbCalls": 1
+   },
+   "POST /admin/migration/vectors-query": {
+    "n": 1,
+    "p50Ms": 490,
+    "p95Ms": 490,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
@@ -1251,8 +1260,8 @@
    },
    "POST /debug/kv-set": {
     "n": 3,
-    "p50Ms": 51,
-    "p95Ms": 60,
+    "p50Ms": 53,
+    "p95Ms": 56,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
@@ -1260,66 +1269,84 @@
    },
    "POST /files/customers-csv-import": {
     "n": 4,
-    "p50Ms": 26,
+    "p50Ms": 27,
     "p95Ms": 34,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
     "meanDbCalls": 9.8
    },
-   "POST /files/invoices-csv-import": {
-    "n": 4,
-    "p50Ms": 24,
-    "p95Ms": 29,
-    "meanAiMs": 0,
-    "meanAiCalls": 0,
-    "meanDbMs": 0,
-    "meanDbCalls": 7
-   },
    "POST /files/suppliers-csv-import": {
     "n": 2,
-    "p50Ms": 26,
-    "p95Ms": 28,
+    "p50Ms": 23,
+    "p95Ms": 33,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
     "meanDbCalls": 6
    },
-   "POST /files/team-csv-import": {
-    "n": 2,
-    "p50Ms": 27,
-    "p95Ms": 28,
-    "meanAiMs": 0,
-    "meanAiCalls": 0,
-    "meanDbMs": 0,
-    "meanDbCalls": 5
-   },
-   "POST /onboarding/step": {
-    "n": 4,
-    "p50Ms": 26,
-    "p95Ms": 28,
-    "meanAiMs": 0,
-    "meanAiCalls": 0,
-    "meanDbMs": 0,
-    "meanDbCalls": 8.8
-   },
    "POST /actions/:id/confirm": {
     "n": 1,
-    "p50Ms": 23,
-    "p95Ms": 23,
+    "p50Ms": 27,
+    "p95Ms": 27,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
     "meanDbCalls": 12
    },
+   "POST /files/invoices-csv-import": {
+    "n": 4,
+    "p50Ms": 24,
+    "p95Ms": 27,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
+    "meanDbMs": 0,
+    "meanDbCalls": 7
+   },
    "POST /files/products-csv-import": {
     "n": 2,
-    "p50Ms": 21,
-    "p95Ms": 22,
+    "p50Ms": 24,
+    "p95Ms": 27,
     "meanAiMs": 0,
     "meanAiCalls": 0,
     "meanDbMs": 0,
     "meanDbCalls": 6
+   },
+   "POST /onboarding/step": {
+    "n": 4,
+    "p50Ms": 23,
+    "p95Ms": 24,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
+    "meanDbMs": 0,
+    "meanDbCalls": 8.8
+   },
+   "POST /files/team-csv-import": {
+    "n": 2,
+    "p50Ms": 21,
+    "p95Ms": 23,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
+    "meanDbMs": 0,
+    "meanDbCalls": 5
+   },
+   "POST /admin/backup/restore": {
+    "n": 1,
+    "p50Ms": 0,
+    "p95Ms": 0,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
+    "meanDbMs": 0,
+    "meanDbCalls": 1
+   },
+   "POST /admin/backup/run": {
+    "n": 1,
+    "p50Ms": 0,
+    "p95Ms": 0,
+    "meanAiMs": 0,
+    "meanAiCalls": 0,
+    "meanDbMs": 0,
+    "meanDbCalls": 1028
    },
    "POST /debug/init-indexes": {
     "n": 7,
