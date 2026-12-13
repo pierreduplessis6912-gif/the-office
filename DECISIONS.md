@@ -813,7 +813,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The two doors](docs/decisions/engine-start.md) (new)
 - [The order, so a failure part way is safe](docs/decisions/engine-start.md) (new)
 - [What it refuses (and leaves untouched)](docs/decisions/engine-start.md) (new)
-- [Proved in CI, not yet on staging](docs/decisions/engine-start.md) (new)
+- [Proved in CI and on staging](docs/decisions/engine-start.md) (new)
 - [Not done](docs/decisions/engine-start.md) (new)
 
 ### [ui-target](docs/decisions/ui-target.md): The UI target: one design the layers can be measured against (2026-12-13) (8 sections, listed 2026-12-13)

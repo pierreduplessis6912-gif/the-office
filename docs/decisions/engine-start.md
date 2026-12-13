@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-13 (CI only: `tools/engine-start.test.js`, 37 checks; seven mutations, all caught; full suite 12,841 of 12,841; not yet run on staging). **Owns:** none.
+> **Status:** unaudited. **Verified:** 2026-12-13 (CI only: `tools/engine-start.test.js`, 37 checks; six mutations, all caught; full suite 12,841 of 12,841; run on staging 2026-12-13, run 49131614175, record `ops/staging-start-last.json`). **Owns:** none.
 
 # Starting a new engine business (O1, 2026-12-13)
 
@@ -19,8 +19,10 @@ A repeat of the same request picks up where it stopped, or says "already started
 ## What it refuses (and leaves untouched)
 A wrong or missing confirmation; no owner; a person who is not the business's only owner; a profile the owner has filled in; a second member; no members; any legacy data; a business already on the engine that this door did not start (a rehearsal sample); a business that exists but was not made by this door; an owner who belongs elsewhere.
 
-## Proved in CI, not yet on staging
+## Proved in CI and on staging
 `tools/engine-start.test.js` runs both doors through the real front door into real objects: the directory row comes before the object's first call, every call carries the admin keys, the owner and name are in place, the engine is on with no facts, a half-made business stays pending with its owner unregistered, and one business cannot see another. Mutations (`start:` in `tools/engine-breakage.js`) cover each refusal and the order.
 
+On staging (mode `start-engine-business`, `tools/engine-start-story.py`, run 49131614175, 14 story checks and the read-only post-deploy check against the new business, all ok): the door is shut without the admin keys; a new business is made and started; asking again changes nothing; it holds no engine facts and its integrity is clean; its owner signs in to an engine business as owner and can read its (empty) attention list and parties; a business made the ordinary way is refused and left as it was; an owner who belongs elsewhere is refused.
+
 ## Not done
-No staging run yet and no workflow to call it. Pierre's word is needed to run it on staging, and again for every production use. Setting the owner's role beyond `owner`, inviting a team and any billing or trial settings are not part of it: the business is made with the standard plan and no trial end, which is a decision for the pilot.
+No workflow calls it for production. Pierre's word is needed for every production use. Setting the owner's role beyond `owner`, inviting a team and any billing or trial settings are not part of it: the business is made with the standard plan and no trial end, which is a decision for the pilot.
