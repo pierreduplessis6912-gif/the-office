@@ -797,4 +797,4 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Rules that do not change](docs/decisions/orb-conversational-bi.md) (new)
 - [Proposed slices (each proven whole, in order)](docs/decisions/orb-conversational-bi.md) (new)
 - [Proposed conversation state (for slice 5)](docs/decisions/orb-conversational-bi.md) (new)
-- [Open questions for Pierre](docs/decisions/orb-conversational-bi.md) (new)
+- [Decided by Pierre (2026-12-13: "Yes go ahead with the scope")](docs/decisions/orb-conversational-bi.md) (new)

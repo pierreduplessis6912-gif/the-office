@@ -55,8 +55,10 @@ One structure, whether the answer is a number or a long analysis, so the app can
 ## Proposed conversation state (for slice 5)
 A short-lived record per member, not business truth: the last question's capability, its parameters, and the page scope, kept for a few minutes and used only to resolve "that", "why" and "compare it to". It is never written to the event log and never trusted as a fact. A follow-up is read into the same kind of structured read as a first question.
 
-## Open questions for Pierre
-1. Is labour cost normally recorded (logged time with an hourly cost)? The margin is only as good as the labour entered, and the answer should say when none was logged.
-2. Group comparisons by product, or populate category first (a separate piece of work)?
-3. Should suggestions appear unasked on the page (a quiet line under a late or low-margin invoice), or only when the orb is tapped? Recommended: only when asked, with the morning note carrying the unprompted ones.
-4. Where a viewer may not see costs, should the orb answer the parts they may see, or decline the whole question? Recommended: answer what they may see and say what was left out.
+## Decided by Pierre (2026-12-13: "Yes go ahead with the scope")
+1. **Labour.** The margin can be shown more than one way, and the owner can choose: with labour, or materials only. If no labour has been logged on the job, the answer says in plain words that labour has not been factored into the margin, and does not present the figure as the final margin.
+2. **Comparisons** group by product (Claude's call, accepted as "whatever feels natural"). Category stays unpopulated until its own piece of work.
+3. **Suggestions** appear only when the orb is asked; the morning note carries the unprompted ones.
+4. **Costs a viewer may not see.** The orb answers the parts the viewer may see and says what was left out.
+
+Slice 1 is the next build once Pierre says to start it. Nothing is built yet.
