@@ -216,6 +216,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (sp.get("asOf")) p.asOf = sp.get("asOf");
     return answer(await invokeRead(env, member, path.endsWith("-history") ? "reports.margin_history" : "reports.margin", p));
   }
+  if (request.method === "GET" && path === "/engine/reports/price-change") {
+    const sp = url.searchParams, p: Record<string, unknown> = {};
+    if (sp.get("itemId") !== null) p.itemId = /^\d+$/.test(sp.get("itemId") as string) ? Number(sp.get("itemId")) : sp.get("itemId");
+    if (sp.get("since")) p.since = sp.get("since");
+    return answer(await invokeRead(env, member, "reports.price_change", p));
+  }
   if (request.method === "GET" && path === "/engine/reports/customer-sales") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
     for (const k of ["from", "to", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);

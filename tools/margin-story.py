@@ -69,6 +69,17 @@ check((h.get("thisJob") or {}).get("materialsOnlyPercent") == (m.get("materialsO
 st, h2 = call("GET", "/engine/reports/margin-history?documentId=999999")
 h2 = h2.get("result") if isinstance(h2, dict) and isinstance(h2.get("result"), dict) else h2
 check(st == 200 and h2.get("found") is False, f"an invoice with no job has no history to compare ({st})")
+# slice 3: how supplier prices have changed (reports.price_change), whatever receipts this business has
+st, pc = call("GET", "/engine/reports/price-change")
+pc = pc.get("result") if isinstance(pc, dict) and isinstance(pc.get("result"), dict) else pc
+prs = pc.get("rows")
+check(st == 200 and pc.get("costShown") is True and isinstance(prs, list), f"the price change answer is readable ({st}, {len(prs) if isinstance(prs, list) else '-'} rows)")
+check(all(r.get("receipts", 0) >= 1 and r["latest"].get("unitCostMinor", 0) > 0 for r in prs), "every row has at least one receipt behind it and a real latest price")
+check(all((r.get("baseline") is None) == (r.get("direction") is None) and (r.get("baseline") is not None or isinstance(r.get("note"), str)) for r in prs), "a row with nothing earlier to compare with says so in words and gives no change")
+check(all(r.get("direction") is None or (r["direction"] == "up") == (r["changeMinor"] > 0) and (r["direction"] == "down") == (r["changeMinor"] < 0) for r in prs), "up and down agree with the sign of the change")
+check(len({(r["itemId"], r["supplierId"]) for r in prs}) == len(prs), "each product and supplier appears once, so two suppliers' prices are never mixed")
+st, bad = call("GET", "/engine/reports/price-change?since=soon")
+check(400 <= st < 500, f"a date that is not a date is refused ({st})")
 st, none = margin("documentId=999999")
 check(st == 200 and none.get("found") is False, f"an invoice that is not tied to a job has no margin and says so ({st})")
 st, _ = margin("documentId=1&jobId=1")

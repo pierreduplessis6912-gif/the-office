@@ -124,7 +124,7 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
 
   const m = await read('measures.list', []);
-  check(m.measures.length === 11 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 12 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'supplier_price_change', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
 
   // ---- margin against the business's own history (reports.margin_history): by product, finished jobs only
@@ -165,6 +165,41 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(hw.found && hw.costShown === false && hw.products.length === 0 && hw.thisJob === null && hw.withheld.length === 1 && !/\b(80|69|68)\b/.test(JSON.stringify(hw)), 'a member who may not see stock values gets none of the comparison, and is told why');
   const hv = capabilities.READS.find((q) => q.id === 'reports.margin_history');
   check(!hv.validate({}).ok && !hv.validate({ jobId: 1, documentId: 2 }).ok && hv.validate({ jobId: 5 }).ok, 'the request must name the job or the invoice, one of them');
+
+  // ---- supplier price change (reports.price_change): per product and supplier, never mixing two suppliers
+  const pc = (perms, params) => read('reports.price_change', perms, params);
+  const pine = (await facts.createItem(w.env, { sku: 'PN', name: 'Pine board', unit: 'each' }, CTX)).itemId;
+  const vendorB = (await facts.recordParty(w.env, { kind: 'organisation', name: 'Timberland', roles: ['supplier'] }, CTX)).id;
+  const came = async (supplier, on, unitMinor, qty = 10) => {
+    const g = await facts.recordDocument(w.env, { kind: 'goods_receipt', direction: 'buy', partyId: supplier, currency: 'ZAR', issuedOn: on, lines: [{ description: 'Pine board', quantityMilli: qty * 1000, unit: 'each', unitPriceMinor: unitMinor, taxBp: 0 }] }, CTX);
+    return (await facts.receiveStock(w.env, { itemId: pine, locationId: wh, quantityMilli: qty * 1000, receivedOn: on, receipt: { documentId: g.id, lineNo: 1 } }, CTX));
+  };
+  await came(vendor, '2026-08-10', 10000);
+  await came(vendorB, '2026-09-01', 9000);
+  const upMove = await came(vendor, '2026-11-10', 10600);
+  await facts.receiveStock(w.env, { itemId: pine, locationId: wh, quantityMilli: 4000, receivedOn: '2026-07-01', unitCostMinor: 8000 }, CTX);
+  await facts.receiveStock(w.env, { itemId: pine, locationId: wh, quantityMilli: 4000, receivedOn: '2026-12-01', unitCostMinor: 8000 }, CTX);
+  const bad = await came(vendor, '2026-12-05', 20000);
+  await facts.reverseStockMove(w.env, { moveId: bad.moveId, reason: 'wrong delivery', reversedOn: '2026-12-06' }, CTX);
+  const c1 = await pc(FULL, { itemId: pine });
+  const rowA = c1.rows.find((r) => r.supplierId === vendor), rowB = c1.rows.find((r) => r.supplierId === vendorB), rowH = c1.rows.find((r) => r.supplierId === null);
+  check(c1.rows.length === 3 && c1.costShown === true, `one row per product and supplier, the suppliers not mixed (${c1.rows.map((r) => r.supplierName)})`);
+  check(rowA.latest.unitCostMinor === 10600 && rowA.baseline.unitCostMinor === 10000 && rowA.changeMinor === 600 && rowA.changePercent === 6 && rowA.direction === 'up' && rowA.latest.moveId === upMove.moveId && rowA.latest.documentId > 0 && rowA.receipts === 2, `the supplier's latest price against its earlier one, with the records behind both (${JSON.stringify([rowA.latest, rowA.baseline])})`);
+  check(rowA.latest.on === '2026-11-10', 'a reversed receipt is ignored: the later wrong delivery is not the latest price');
+  check(rowB.baseline === null && rowB.changePercent === null && rowB.direction === null && /only one receipt/i.test(rowB.note), 'one receipt from a supplier has no change figure and says why');
+  check(rowH.supplierName === null && rowH.direction === 'same' && rowH.changeMinor === 0 && rowH.changePercent === 0, 'receipts with no supplier are their own group, and an unchanged price is "same"');
+  check(c1.rows[0].supplierId === vendor, 'the biggest change comes first');
+  const c2 = await pc(FULL, { itemId: pine, since: '2026-09-30' });
+  const a2 = c2.rows.find((r) => r.supplierId === vendor), b2 = c2.rows.find((r) => r.supplierId === vendorB);
+  check(a2.baseline.on === '2026-08-10' && a2.changePercent === 6 && b2.baseline === null && /on or before 2026-09-30/.test(b2.note) === false && b2.note !== null, `with "since", the baseline is the last receipt on or before that date (${JSON.stringify(b2.note)})`);
+  const c3 = await pc(['job.read', 'stock.read'], { itemId: pine });
+  check(c3.costShown === false && c3.rows.length === 0 && c3.withheld.length === 1 && !/\b(10000|10600|9000|8000)\b/.test(JSON.stringify(c3)), 'a member who may not see stock values gets no prices, and is told why');
+  const vendorC = (await facts.recordParty(w.env, { kind: 'organisation', name: 'Oakridge', roles: ['supplier'] }, CTX)).id;
+  await came(vendorC, '2026-08-01', 5000); await came(vendorC, '2026-10-01', 5500); await came(vendorC, '2026-12-01', 6000);
+  const rowC = (await pc(FULL, { itemId: pine })).rows.find((r) => r.supplierId === vendorC), rowC2 = (await pc(FULL, { itemId: pine, since: '2026-09-15' })).rows.find((r) => r.supplierId === vendorC);
+  check(rowC.baseline.unitCostMinor === 5500 && rowC.changePercent === 9.1 && rowC.receipts === 3 && rowC2.baseline.unitCostMinor === 5000 && rowC2.changePercent === 20 && rowC2.baseline.on === '2026-08-01', `by default the change is against the receipt before the latest; with "since" it is against the last one on or before that date (${rowC.changePercent}% then ${rowC2.changePercent}%)`);
+  const cv = capabilities.READS.find((q) => q.id === 'reports.price_change');
+  check(cv.validate({}).ok && !cv.validate({ itemId: 0 }).ok && !cv.validate({ since: 'soon' }).ok && !cv.validate({ x: 1 }).ok, 'the request is checked: a record number, a real date, nothing extra');
 });
 
 if (require.main === module) kit.standalone(module.exports);

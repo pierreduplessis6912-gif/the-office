@@ -26,6 +26,7 @@ export const MEASURES = [
   { id: "job_margin", label: "Job margin", definition: "Job profit as a share of job income, in whole percent. Not shown when nothing has been invoiced.", source: "job profit and job income" },
   { id: "job_margin_views", label: "Margin on a sale", definition: "The margin on the job an invoice belongs to, shown with materials only, and with labour as well when time has been logged. When no time has been logged the answer says labour is not factored in. Shown only to someone who may see stock values.", source: "the job's invoices, expenses, stock issued and time logged" },
   { id: "job_margin_history", label: "Margin against your own earlier jobs", definition: "For each product issued to the job, the other finished jobs that used it, with each one's margin and an overall figure (their total profit over their total income). With fewer than two earlier jobs no overall figure is given and the answer says so. Shown only to someone who may see stock values.", source: "finished jobs, their invoices, expenses, stock issued and time logged" },
+  { id: "supplier_price_change", label: "Supplier price change", definition: "What a product cost the last time it came in, against the time before (or the last time on or before a date you give), per supplier. A receipt that was reversed is ignored. Shown only to someone who may see stock values.", source: "stock receipts and the supplier bills they came in on" },
   { id: "period_change", label: "This period against the one before", definition: "Income, cost of sales, expenses and profit from the books for a period, against the period of the same length straight before it. A change is the difference and its percent of the earlier figure (none when the earlier figure was nothing). Nothing here says why a figure changed.", source: "the books' profit and loss" },
   { id: "monthly_trend", label: "Month by month", definition: "Income, costs and profit from the books for each of the last months, oldest first, so a trend can be seen.", source: "the books' profit and loss" },
 ] as const;
@@ -175,6 +176,35 @@ export async function marginHistory(env: Env, today: string, showStockValue: boo
       note: other.length === 0 ? `No other finished job used ${name}, so there is nothing to compare this one with yet.` : other.length === 1 ? `Only one other finished job used ${name}, so this is one comparison, not a pattern.` : null });
   }
   return { ...base, thisJob, products, withheld: [], notes: products.length === 0 ? ["No stock has been issued to this job, so there is no product to compare it by."] : [] };
+}
+
+// ---- supplier price change (slice 3): what a product cost the last time it came in, against an earlier time. Per product AND supplier (a receipt that came in on a supplier's bill names the supplier; one received by hand has none and is grouped on its own), never mixing two suppliers' prices. Unit cost is the receipt's value over its quantity. A receipt that was reversed is ignored. The baseline is the receipt before the latest one, or, when `since` is given, the latest receipt on or before that date. Costs are only shown to a member who may see stock values.
+export interface PriceReceipt { moveId: number; documentId: number | null; on: string; unitCostMinor: number }
+export interface PriceChangeRow { itemId: number; itemName: string; unit: string; supplierId: number | null; supplierName: string | null; receipts: number; latest: PriceReceipt; baseline: PriceReceipt | null; changeMinor: number | null; changePercent: number | null; direction: "up" | "down" | "same" | null; note: string | null }
+export interface PriceChangeResult { costShown: boolean; since: string | null; rows: PriceChangeRow[]; withheld: string[]; measure: string }
+
+export async function priceChange(env: Env, showStockValue: boolean, scope: { itemId?: number; since?: string }): Promise<PriceChangeResult> {
+  const base = { costShown: showStockValue, since: scope.since ?? null, measure: "supplier_price_change" };
+  if (!showStockValue) return { ...base, rows: [], withheld: ["what the products cost to buy, because this member may not see stock values"] };
+  const recs = await many<{ id: number; item_id: number; name: string; unit: string; q: number; v: number; on: string; doc: number | null; sid: number | null; sname: string | null }>(env,
+    "SELECT m.id AS id, m.item_id AS item_id, i.name AS name, i.unit AS unit, m.quantity_milli AS q, m.value_minor AS v, m.occurred_on AS \"on\", m.source_document_id AS doc, d.party_id AS sid, p.name AS sname FROM eng_stock_move m JOIN eng_item i ON i.id = m.item_id LEFT JOIN eng_document d ON d.id = m.source_document_id LEFT JOIN eng_party p ON p.id = d.party_id WHERE m.kind = 'receive' AND m.value_minor > 0 AND NOT EXISTS (SELECT 1 FROM eng_stock_move r WHERE r.reverses_move_id = m.id)" + (scope.itemId !== undefined ? " AND m.item_id = ?" : "") + " ORDER BY m.occurred_on, m.id",
+    ...(scope.itemId !== undefined ? [scope.itemId] : []));
+  const groups = new Map<string, typeof recs>();
+  for (const r of recs) { const k = `${r.item_id}/${r.sid ?? "none"}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(r); }
+  const rows: PriceChangeRow[] = [];
+  for (const g of groups.values()) {
+    const unitOf = (r: (typeof recs)[number]): PriceReceipt => ({ moveId: r.id, documentId: r.doc, on: r.on, unitCostMinor: Math.round((r.v * 1000) / r.q) });
+    const latestRaw = g[g.length - 1], latest = unitOf(latestRaw);
+    const earlier = g.slice(0, -1).filter((r) => scope.since === undefined || r.on <= scope.since);
+    const baseRaw = earlier.length ? earlier[earlier.length - 1] : null, baseline = baseRaw ? unitOf(baseRaw) : null;
+    const change = baseline ? latest.unitCostMinor - baseline.unitCostMinor : null;
+    rows.push({ itemId: latestRaw.item_id, itemName: latestRaw.name, unit: latestRaw.unit, supplierId: latestRaw.sid, supplierName: latestRaw.sname, receipts: g.length, latest, baseline, changeMinor: change,
+      changePercent: baseline && baseline.unitCostMinor > 0 ? Math.round(((change as number) * 1000) / baseline.unitCostMinor) / 10 : null,
+      direction: change === null ? null : change > 0 ? "up" : change < 0 ? "down" : "same",
+      note: baseline ? null : g.length === 1 ? `Only one receipt of ${latestRaw.name}${latestRaw.sname ? ` from ${latestRaw.sname}` : ""} is on record, so there is no earlier price to compare it with.` : `There is no receipt of ${latestRaw.name}${latestRaw.sname ? ` from ${latestRaw.sname}` : ""} on or before ${scope.since}, so there is nothing to compare the latest price with.` });
+  }
+  rows.sort((a, b) => Math.abs(b.changePercent ?? 0) - Math.abs(a.changePercent ?? 0) || a.itemId - b.itemId);
+  return { ...base, rows, withheld: [] };
 }
 
 // ---- time: a period against the one before it, and month by month. Every figure is the books' own profit and loss; this adds only differences, percents and a month grid, never a cause. -------------------------------------------------------
