@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""The MARGIN question (reports.margin, docs/decisions/orb-conversational-bi.md slice 1) through the real routes as the owner, run after tools/sell-story.py: the Dlamini lounge invoice is asked about by its invoice number, the answer must show materials only and say labour is not factored in while no time is logged; 90 minutes are then logged through a normal held proposal and approved, and the answer must show the with-labour figure that agrees with the job profit report. Asking records nothing. Safe to repeat.
+Usage: margin-story.py BASE TOKEN BUSINESS"""
+import json, sys, urllib.request, urllib.error
+
+BASE, TOKEN, BIZ = sys.argv[1], sys.argv[2], sys.argv[3]
+H = {"User-Agent": "the-office-margin-story/1", "Authorization": f"Bearer {TOKEN}", "X-Target-Business": BIZ, "Content-Type": "application/json"}
+bad = []
+
+def call(method, path, body=None):
+    req = urllib.request.Request(BASE + path, method=method, headers=H, data=None if body is None else json.dumps(body).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read() or b"{}")
+        except Exception: return e.code, {"raw": "non-JSON body"}
+
+def check(ok, label):
+    print(("ok  " if ok else "BAD ") + label)
+    if not ok: bad.append(label)
+
+def margin(q):
+    st, b = call("GET", "/engine/reports/margin?" + q)
+    return st, (b.get("result") if isinstance(b, dict) and isinstance(b.get("result"), dict) else b)
+
+st, jp = call("GET", "/engine/reports/job-profit")
+rows = ((jp.get("result") or jp) if isinstance(jp, dict) else {}).get("rows") or []
+row = next((r for r in rows if r.get("description") and "lounge" in r["description"].lower() and any(d.get("kind") == "invoice" for d in r.get("documents", []))), None)
+if not row: sys.exit("STOP the selling story has not run yet (no Dlamini lounge job with an invoice)")
+job = row["jobId"]; inv = next(d["id"] for d in row["documents"] if d["kind"] == "invoice")
+
+st, m = margin(f"documentId={inv}")
+check(st == 200 and m.get("found") is True and m.get("jobId") == job, f"the invoice resolves to its job ({st})")
+mo = m.get("materialsOnly") or {}
+check(mo.get("costMinor") == (row.get("expensesMinor") or 0) + (row.get("stockCostMinor") or 0) and m.get("incomeMinor") == row.get("incomeMinor") and mo.get("costMinor", 0) > 0, "materials only is the job's expenses plus the stock issued to it, from the same income as the job profit report")
+check(len(m.get("sources", {}).get("stock", [])) >= 1 and any(d.get("id") == inv for d in m.get("documents", [])), "the stock issued and the invoice are named as the records behind it")
+
+if not m.get("labourLogged"):
+    check(m.get("withLabour") is None and m.get("notFactored") == ["labour"], "with no time logged there is no with-labour figure and labour is named as not factored in")
+    st, p = call("POST", "/engine/proposals", {"capability": "job.log_time", "payload": {"jobId": job, "workedOn": "2026-11-28", "minutes": 90, "rateMinor": 12000, "note": "margin story"}, "transcript": "Log 90 minutes on the lounge job"})
+    check(st == 200 and p.get("status") == "held", f"logging time is held for approval ({st})")
+    st, m2 = margin(f"documentId={inv}")
+    check(m2.get("withLabour") is None, "a held proposal changes nothing: the answer is the same before approval")
+    st, c = call("POST", f"/actions/{p.get('actionId')}/confirm", {})
+    check(st == 200, f"the time is approved ({st})")
+    st, m = margin(f"documentId={inv}")
+
+wl = m.get("withLabour") or {}
+check(m.get("labourLogged") is True and m.get("notFactored") == [] and wl.get("labourMinutes", 0) >= 90, f"after approval the with-labour figure appears and nothing is left unfactored ({json.dumps(wl)[:160]})")
+check(wl.get("costMinor") == (m.get("materialsOnly") or {}).get("costMinor", 0) + wl.get("labourMinor", -1) and wl.get("profitMinor") == m.get("incomeMinor", 0) - wl.get("costMinor", 0), "with labour is materials plus the labour cost, from the same income")
+check(len(m.get("sources", {}).get("time", [])) >= 1, "the time entries are named as the records behind the labour figure")
+st, jp2 = call("GET", "/engine/reports/job-profit")
+row2 = next(r for r in ((jp2.get("result") or jp2).get("rows") or []) if r["jobId"] == job)
+check(row2.get("costMinor") == wl.get("costMinor") and row2.get("profitMinor") == wl.get("profitMinor"), "with labour agrees with the job profit report")
+st, byjob = margin(f"jobId={job}")
+check(json.dumps(byjob, sort_keys=True) == json.dumps(m, sort_keys=True), "asking by the job gives the same answer as asking by its invoice")
+st, again = margin(f"documentId={inv}")
+check(json.dumps(again, sort_keys=True) == json.dumps(m, sort_keys=True), "asking again changes nothing and records nothing")
+st, none = margin("documentId=999999")
+check(st == 200 and none.get("found") is False, f"an invoice that is not tied to a job has no margin and says so ({st})")
+st, _ = margin("documentId=1&jobId=1")
+check(st >= 400 and st < 500, f"naming both, or neither, is refused ({st})")
+st, _ = margin("")
+check(st >= 400 and st < 500, f"naming neither is refused ({st})")
+if bad: sys.exit("STOP " + "; ".join(bad))
+print("DONE margin story")

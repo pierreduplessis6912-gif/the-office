@@ -1286,6 +1286,8 @@ jobs:
           # The stock story: one product from supplier and purchase order to goods receipt, stock, a van, a job and stock issued to it, walked through the real routes as the owner (tools/stock-story.py). Safe to repeat.
           python3 tools/stock-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the stock story did not finish; see its last line above"
           python3 tools/sell-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the selling half of the story did not finish; see its last line above"
+          # Orb slice 1 (docs/decisions/orb-conversational-bi.md): the margin on a sale, with and without logged labour (tools/margin-story.py). A failure here fails the run: it is a proof, not a courtesy.
+          python3 tools/margin-story.py "$BASE" "$TOKEN" "$B"
           python3 tools/insights-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the trading-history half of the story did not finish; see its last line above"
           python3 tools/week-story.py "$BASE" "$TOKEN" "$B" || echo "::warning::the hard-cases half of the story did not finish; see its last line above"
           # Block 3 (docs/BLOCKS.md): the inbox through the real routes (tools/inbox-story.py)
