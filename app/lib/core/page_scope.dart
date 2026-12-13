@@ -12,6 +12,17 @@ class PageInfo {
 /// The tags of the pages open now, oldest first; the last is the one on top.
 class PageScopeRegistry extends ChangeNotifier {
   final List<_Entry> _open = <_Entry>[];
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!_disposed) notifyListeners();
+  }
 
   PageInfo? get current => _open.isEmpty ? null : _open.last.info;
   int get depth => _open.length;
@@ -19,7 +30,7 @@ class PageScopeRegistry extends ChangeNotifier {
   Object add(PageInfo info) {
     final e = _Entry(info);
     _open.add(e);
-    notifyListeners();
+    _changed();
     return e;
   }
 
@@ -27,12 +38,12 @@ class PageScopeRegistry extends ChangeNotifier {
     final i = _open.indexWhere((e) => identical(e, token));
     if (i < 0) return;
     _open[i].info = info;
-    notifyListeners();
+    _changed();
   }
 
   void remove(Object token) {
     _open.removeWhere((e) => identical(e, token));
-    notifyListeners();
+    _changed();
   }
 }
 
