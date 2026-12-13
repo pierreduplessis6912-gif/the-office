@@ -1,18 +1,18 @@
 {
- "commit": "64e7d4d",
- "when": "2026-12-13T18:20:11.704797+00:00",
+ "commit": "3e9cd8d",
+ "when": "2026-12-13T19:40:54.812798+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "success",
  "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time logged on a job is sent as minutes and the hourly cost in cents, and a removal names the entry",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time without hours or an hourly cost is not sent, and hours read naturally",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: choosing a person fills their hourly rate and sends their name with the time",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "\ud83c\udf89 605 tests passed."
+  "\ud83c\udf89 606 tests passed."
  ],
  "build": "success"
 }
