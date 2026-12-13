@@ -1,6 +1,7 @@
 // Two admin routes so the engine's migration can be REHEARSED on real Cloudflare objects (branch engine-phase1). Called from debug.ts, handled INSIDE a business's object (an admin call names the business with
 // X-Target-Business), exactly like the backup routes. Deliberately narrow:
 //   GET  /admin/engine/status            tier read: the engine's state in one answer: mode, availability, a row count AND a content hash per engine table, and the integrity verifier's verdict. Read-only.
+//   POST /admin/engine/start             tier PRIVILEGED: O1, switches the engine on for an EMPTY business, once (see the case below).
 //   POST /admin/engine/provision-sample  tier PRIVILEGED (both admin secrets): puts an engine-EMPTY business into engine mode with a small known sample. It exists only where ENGINE_REHEARSAL=1 (a variable the
 //                                        staging deployment sets and production does not have), needs the business id as confirmation, and refuses a business that already has engine data: it cannot top up or overwrite.
 // The hashes are what the rehearsal compares before and after a restore, so they are a function of the rows only (tools/engine-admin.test.js proves they are stable, sensitive, and survive a restore).
@@ -75,7 +76,11 @@ async function rampTo(env: Env, rows: number): Promise<Record<string, unknown>> 
   return { requested: rows, added: (now?.n ?? 0) - have, rampRows: now?.n ?? 0, rampBytes: now?.bytes ?? 0 };
 }
 
-export async function engineAdminRoute(request: Request, env: Env, url: URL): Promise<Response | null> {
+/** What the engine may not import itself (rule R3 in tools/engine-rules): the one question O1 needs from the platform, asked by the caller and passed in. */
+export interface StartDeps { isEmpty(env: Env, ownerEmail: string): Promise<{ empty: boolean; why?: string }> }
+const normaliseOwner = (email: string): string => email.trim().toLowerCase();
+
+export async function engineAdminRoute(request: Request, env: Env, url: URL, deps?: StartDeps): Promise<Response | null> {
   if (!url.pathname.startsWith("/admin/engine/")) return null;
   if (!env.BUSINESS_ID) return bad("the engine is per business: name one with X-Target-Business", 400);
   const route = `${request.method} ${url.pathname.slice("/admin/engine".length)}`;
@@ -91,6 +96,22 @@ export async function engineAdminRoute(request: Request, env: Env, url: URL): Pr
         if ((now.rows as number) > 0 || now.mode !== "legacy") return bad("this business already has engine data, so nothing was done", 409);
         await provisionSample(env);
         return Response.json(await engineStatus(env));
+      }
+      case "POST /start": {
+        // O1 (docs/decisions/engine-onboarding.md): switch the engine on for a business that is EMPTY, once. This is the production door for a new business, so it needs no rehearsal flag; it is only ever called on Pierre's word, by the Worker's start-engine-business route, with both admin secrets. It writes only the engine's own configuration and starts with no engine facts.
+        const body = (await request.json().catch(() => null)) as { confirm?: string; ownerEmail?: string } | null;
+        if (!body || body.confirm !== env.BUSINESS_ID) return bad("confirm must be the business id", 400);
+        if (typeof body.ownerEmail !== "string" || !body.ownerEmail.includes("@")) return bad("ownerEmail must be the owner's email address", 400);
+        const owner = normaliseOwner(body.ownerEmail);
+        const marker = await env.OFFICE_DB.prepare("SELECT value_json FROM eng_config WHERE key = 'started'").first<{ value_json: string }>().catch(() => null);
+        if (marker) return Response.json({ started: false, ...(await engineStatus(env)) });
+        if (!deps) return bad("starting a business is not wired on this deployment", 500);
+        const empty = await deps.isEmpty(env, owner);
+        if (!empty.empty) return bad(`this business is not empty (${empty.why ?? "it holds data"}), so nothing was done`, 409);
+        await setEngineMode(env, true);
+        await env.OFFICE_DB.prepare("INSERT INTO eng_config (key, value_json) VALUES ('available', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").bind(JSON.stringify(CAPABILITY_IDS)).run();
+        await env.OFFICE_DB.prepare("INSERT INTO eng_config (key, value_json) VALUES ('started', ?) ON CONFLICT(key) DO NOTHING").bind(JSON.stringify({ owner, at: new Date().toISOString() })).run();
+        return Response.json({ started: true, ...(await engineStatus(env)) });
       }
       case "POST /refresh-available": {
         // Rehearsal only: a staging business keeps the list of capabilities it HAD when it was provisioned, so a capability added since is unavailable to it until the list is topped up. This adds every capability the engine now has to the list (nothing is removed) and changes no business data.

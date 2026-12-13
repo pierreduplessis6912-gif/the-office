@@ -22,7 +22,7 @@ import { healthReport } from "./health";
 import { backupRoute } from "./backup-routes";
 import { engineAdminRoute } from "./engine/admin";
 import { migrationRoute } from "./migration-routes";
-import { addDirectoryMember, createBusiness, findDirectoryConflicts, isBusinessId, listDirectory, normaliseEmail } from "./directory";
+import { addDirectoryMember, createBusiness, ensureDirectory, findDirectoryConflicts, isBusinessId, listDirectory, normaliseEmail } from "./directory";
 import { convertTrial, extendTrial } from "./freetrial";
 import { seedBusinessName } from "./profile-seed";
 import { businessIsEmpty } from "./emptiness";
@@ -31,6 +31,7 @@ import { ensureTeamPerson, validFullName } from "./team-people";
 import { checkSeat } from "./seats";
 import { billingHealth, billingStatus, createOrder, pingPayFast, setBillingState, subscriptionAction } from "./billing";
 import { callBusiness } from "./routing";
+import { memberRole } from "./signup";
 import { applyIndexes } from "./indexes";
 import { trialAi, trialD1, trialDo, trialTx } from "./trial";
 import { extractProbe } from "./extract-probe";
@@ -183,7 +184,7 @@ if (url.pathname === "/debug/timings" && request.method === "GET") {
     const backupReply = await backupRoute(request, env, url);
     if (backupReply) return backupReply;
     // The engine's two admin routes (engine/admin.ts): a status read, and a privileged sample provisioning that exists only on a rehearsal deployment.
-    const engineReply = await engineAdminRoute(request, env, url);
+    const engineReply = await engineAdminRoute(request, env, url, { isEmpty: businessIsEmpty });
     if (engineReply) return engineReply;
 
 // The shared directory (directory.ts): which email belongs to which business. Worker-level admin routes (the shared layer is the Worker's own D1); the two that write are privileged.
@@ -207,6 +208,36 @@ if (url.pathname === "/debug/directory" && request.method === "GET") {
         return Response.json({ business: body.id, created: created.created, ownerInDirectory: added.added, ownerMembershipStatus: membership.status });
       } catch (error) {
         return Response.json({ error: String((error as { message?: string }).message ?? error) }, { status: 400 });
+      }
+    }
+    // O1 (docs/decisions/engine-onboarding.md): make a NEW business that is on the engine from its first moment. Privileged and only ever used on Pierre's word. Order: the directory row (pending, so nobody can sign in), the owner and the name inside the
+    // business's own object, the engine switched on there (refused if the business holds anything), and only then the owner's directory entry and the business going active. A failure part way leaves it pending and a repeat picks up where it stopped.
+    if (url.pathname === "/debug/directory/start-engine-business" && request.method === "POST") {
+      const body = (await request.json().catch(() => ({}))) as { id?: unknown; name?: unknown; owner_email?: unknown };
+      const id = String(body.id ?? ""), name = typeof body.name === "string" ? body.name.trim() : "", owner = normaliseEmail(String(body.owner_email ?? ""));
+      if (!isBusinessId(id)) return Response.json({ error: "a business id is 3 to 40 lower-case letters, digits and hyphens, not starting or ending with a hyphen" }, { status: 400 });
+      if (!name || name.length > 80) return Response.json({ error: "a business needs a name of up to 80 characters" }, { status: 400 });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(owner)) return Response.json({ error: "the owner must be an email address" }, { status: 400 });
+      try {
+        await ensureDirectory(env);
+        const existing = await env.OFFICE_DB.prepare("SELECT source FROM businesses WHERE id = ?").bind(id).first<{ source: string }>();
+        if (existing && existing.source !== "engine-start") return Response.json({ error: "that business already exists and was not made by this door, so nothing was done" }, { status: 409 });
+        const conflicts = await findDirectoryConflicts(env, [owner], id);
+        if (conflicts.length > 0) return Response.json({ error: "that owner already belongs to another business, so nothing was done" }, { status: 409 });
+        await createBusiness(env, id, name, "standard", { status: "pending", source: "engine-start" });
+        if (!(await memberRole(env, id, owner))) {
+          const made = await callBusiness(env, id, "POST", "/debug/create-membership", { google_email: owner, role: "owner" });
+          if (!made.ok) return Response.json({ error: `the owner could not be created (${made.status})` }, { status: 500 });
+        }
+        await callBusiness(env, id, "POST", "/debug/seed-business-name", { name }).catch(() => undefined);
+        const started = await callBusiness(env, id, "POST", "/admin/engine/start", { confirm: id, ownerEmail: owner });
+        const result = (await started.json().catch(() => ({}))) as { started?: boolean; mode?: string; error?: string };
+        if (!started.ok) return Response.json({ error: result.error ?? `the engine could not be started (${started.status})`, business: id }, { status: started.status === 409 ? 409 : 500 });
+        await addDirectoryMember(env, owner, id);
+        await env.OFFICE_DB.prepare("UPDATE businesses SET status = 'active' WHERE id = ? AND status = 'pending'").bind(id).run();
+        return Response.json({ business: id, started: result.started === true, mode: result.mode ?? null });
+      } catch (error) {
+        return Response.json({ error: String((error as { message?: string }).message ?? error) }, { status: 500 });
       }
     }
     // Would these team emails clash with another business? Asked by the migration runner BEFORE it copies anything.

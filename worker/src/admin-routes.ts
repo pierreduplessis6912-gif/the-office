@@ -118,6 +118,8 @@ export const ADMIN_ROUTE_TIERS: Readonly<Record<string, AdminTier>> = {
   "POST /admin/schema/retry": "write",
   "POST /admin/backup/run": "write",
   "POST /admin/engine/provision-sample": "privileged",
+  "POST /admin/engine/start": "privileged",
+  "POST /debug/directory/start-engine-business": "privileged",
   "POST /admin/engine/refresh-available": "privileged",
   "POST /admin/engine/ramp": "privileged",
   "POST /admin/engine/ramp-clear": "privileged",
