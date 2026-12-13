@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/engine_main.dart';
+import 'package:the_office/core/office_theme.dart';
 
 // The demo's first screen has an orb that never stops moving, so pumpAndSettle would never return: pump a few frames instead.
 Future<void> _settle(WidgetTester tester) async {
@@ -12,6 +13,7 @@ Future<void> _settle(WidgetTester tester) async {
 
 void main() {
   testWidgets('on the invoice page the orb offers the margin question and shows the recorded answer', (tester) async {
+    demoLight.value = false;
     await tester.pumpWidget(const EngineDemoApp());
     await _settle(tester);
     await tester.tap(find.text('Invoices'));
@@ -29,5 +31,6 @@ void main() {
     await tester.pump();
     expect(find.textContaining('Margin 54%'), findsOneWidget);
     expect(find.textContaining('counted twice', skipOffstage: false), findsOneWidget);
+    expect(Theme.of(tester.element(find.byKey(const Key('orb-answer')))).scaffoldBackgroundColor, OfficeColors.daylight, reason: 'the invoices tab and what opens from it use the light look');
   });
 }

@@ -5,6 +5,7 @@
 // The menu at the top right switches who is asking and what the business has, so every honest answer (a restricted member, a business without the capability, a member who cannot record, a stale approval, two customers with one name) can be seen.
 import 'package:flutter/material.dart';
 
+import 'core/office_theme.dart';
 import 'data/demo_margin_fixture.dart';
 import 'engine/engine_api.dart';
 import 'engine/engine_fixtures.dart';
@@ -12,6 +13,9 @@ import 'engine/assistant_panel.dart';
 import 'engine/engine_shell.dart';
 import 'engine/invoices_room.dart';
 import 'features/orb/orb_overlay.dart';
+
+/// Which look is on: the new light one on the invoices tab and the pages opened from it, the earlier dark one on the first two tabs (not yet redrawn).
+final ValueNotifier<bool> demoLight = ValueNotifier<bool>(false);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,12 +27,15 @@ class EngineDemoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'The Office',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true).copyWith(scaffoldBackgroundColor: const Color(0xFF0A0A0B)),
-      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
-      home: const EngineDemoHome(),
+    return ValueListenableBuilder<bool>(
+      valueListenable: demoLight,
+      builder: (context, light, _) => MaterialApp(
+        title: 'The Office',
+        debugShowCheckedModeBanner: false,
+        theme: light ? officeTheme() : ThemeData.dark(useMaterial3: true).copyWith(scaffoldBackgroundColor: const Color(0xFF0A0A0B)),
+        builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
+        home: const EngineDemoHome(),
+      ),
     );
   }
 }
@@ -84,12 +91,12 @@ class _EngineDemoHomeState extends State<EngineDemoHome> {
   Widget build(BuildContext context) {
     final assistantApi = _assistantApis.putIfAbsent(_scenario, () => _api() as FixtureEngineApi);
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0B),
+      backgroundColor: _tab == 2 ? OfficeColors.daylight : const Color(0xFF0A0A0B),
       body: _tab == 0 ? _slice() : _tab == 2 ? SafeArea(child: InvoicesRoom(key: ValueKey<String>('invoices-$_scenario'), api: assistantApi)) : SafeArea(child: AssistantPanel(key: ValueKey<String>('assistant-$_scenario'), api: assistantApi, footnote: 'Recorded engine answers, not a live business. Showing: ${_label()}.')),
       bottomNavigationBar: NavigationBar(
         key: const Key('demo-tabs'),
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) { demoLight.value = i == 2; setState(() => _tab = i); },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'What is owed'),
           NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Assistant'),

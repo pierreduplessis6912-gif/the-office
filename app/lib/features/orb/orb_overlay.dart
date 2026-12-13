@@ -1,11 +1,13 @@
 // The small orb on every tagged inner page (docs/decisions/ui-target.md, "small orb"; app-architecture.md, "orb above navigator"). Tap it and a panel says what page the question is about and offers the questions that page can answer; an answer is drawn as figures with the records behind each (tap a line to open them), the owner can switch between views (with labour, materials only), and what the answer did not factor in is stated. No microphone yet: the questions are tapped, not spoken. Facts only; nothing is recorded.
 import 'package:flutter/material.dart';
 
+import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 
-const Color _orbRed = Color(0xFFC0452B);
-const Color _ink = Color(0xFF2B2623);
+const Color _orbRed = OfficeColors.orb;
+const Color _ink = OfficeColors.ink;
+const Color _quiet = OfficeColors.quiet;
 
 /// The words for the scope line: "Asking about Invoice #1".
 String askingAbout(PageInfo page) => 'Asking about ${page.label}';
@@ -83,7 +85,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
   }
 
   Widget _panel(PageInfo page) {
-    const grey = TextStyle(color: Color(0xFF6B625B), fontSize: 13);
+    const grey = TextStyle(color: _quiet, fontSize: 13);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(askingAbout(page), key: const Key('orb-scope'), style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
@@ -103,21 +105,35 @@ class _OrbOverlayState extends State<OrbOverlay> {
   }
 
   Widget _answerBody(OrbAnswer a) {
-    const grey = TextStyle(color: Color(0xFF6B625B), fontSize: 13);
+    const grey = TextStyle(color: _quiet, fontSize: 13);
     final view = a.views.isEmpty ? null : a.views[_view.clamp(0, a.views.length - 1)];
     return Column(key: const Key('orb-answer'), crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 6),
       Text(a.title, style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
       if (a.views.length > 1)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Wrap(spacing: 8, children: [
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(children: [
             for (var i = 0; i < a.views.length; i++)
-              ChoiceChip(key: Key('orb-view-$i'), label: Text(a.views[i].label), selected: i == _view, onSelected: (_) => setState(() { _view = i; _opened.clear(); })),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: i == a.views.length - 1 ? 0 : 8),
+                  child: GestureDetector(
+                    key: Key('orb-view-$i'),
+                    onTap: () => setState(() { _view = i; _opened.clear(); }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: i == _view ? _ink : Colors.transparent, borderRadius: BorderRadius.circular(22), border: Border.all(color: i == _view ? _ink : OfficeColors.line)),
+                      child: Text(a.views[i].label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: i == _view ? OfficeColors.paper : _ink)),
+                    ),
+                  ),
+                ),
+              ),
           ]),
         ),
       if (view != null) ...[
-        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: const TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w600))),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: officeFigure(size: 22))),
         for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
       ],
       for (final n in a.notes)
@@ -130,7 +146,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
     final open = _opened.contains(key);
     final has = r.sources.isNotEmpty;
     final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: const Color(0xFF6B625B)),
+      if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: const _quiet),
       Expanded(child: Text(r.label, style: const TextStyle(color: _ink, fontSize: 13))),
       if (r.value.isNotEmpty) Text(r.value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w600)),
     ]);
@@ -144,8 +160,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
           Padding(
             padding: const EdgeInsets.only(left: 18, bottom: 2),
             child: Row(children: [
-              Expanded(child: Text(c.label, style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12))),
-              if (c.value.isNotEmpty) Text(c.value, style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12)),
+              Expanded(child: Text(c.label, style: const TextStyle(color: _quiet, fontSize: 12))),
+              if (c.value.isNotEmpty) Text(c.value, style: const TextStyle(color: _quiet, fontSize: 12)),
             ]),
           ),
     ]);
@@ -172,7 +188,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
                   constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: const Color(0xFFFFFBF5), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE4DACB))),
+                  decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(20), border: Border.all(color: OfficeColors.line), boxShadow: const [BoxShadow(color: Color(0x1F2B2623), blurRadius: 24, offset: Offset(0, 8))]),
                   child: SingleChildScrollView(child: _panel(page)),
                 ),
               Semantics(
