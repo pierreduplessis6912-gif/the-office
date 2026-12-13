@@ -41,6 +41,7 @@ on:
           - attention-model-run
           - review-model-run
           - postdeploy-check
+          - start-engine-business
           - extract-model-run
           - web-preview
           - capture-proof
@@ -1209,6 +1210,46 @@ jobs:
             sleep 3
           done
           exit $RC
+
+      - name: Start a new engine business (mode start-engine-business, staging only)
+        if: env.MODE == 'start-engine-business'
+        run: |
+          # O1 (docs/decisions/engine-start.md) run for real ONCE on staging: makes ONE fresh business that is on the engine from its first moment, proves the door's refusals, then runs the post-deploy check against it. Staging only; never production.
+          set +e
+          export BASE="https://${SLUG}.websitehub.co.za"
+          export RUN="${{ github.run_id }}"
+          mkdir -p "$RESULTS" ops
+          ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" SESSION_SECRET="$STAGING_SESSION_SECRET" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-start-story.py "$BASE" "$RUN" 2>&1 | tee "$RESULTS/start-story.txt"
+          RC=${PIPESTATUS[0]}
+          export BIZ="staging-start-${RUN}"
+          cat > "$RESULTS/mktoken.py" <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 3600000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print(p + "." + s)
+          PY
+          export SESSION_TOKEN=$(EMAIL="staging-start-owner-${RUN}@example.com" python3 "$RESULTS/mktoken.py")
+          echo "::add-mask::$SESSION_TOKEN"
+          ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-postdeploy-check.py "$BASE" "$BIZ" 2>&1 | tee "$RESULTS/start-postdeploy.txt"
+          RC2=${PIPESTATUS[0]}
+          python3 - <<'PY'
+          import json, os, datetime
+          a = open(os.environ["RESULTS"] + "/start-story.txt").read().splitlines()
+          b = open(os.environ["RESULTS"] + "/start-postdeploy.txt").read().splitlines()
+          json.dump({"when": datetime.datetime.utcnow().isoformat() + "Z", "run": os.environ["RUN"], "business": os.environ["BIZ"], "story_passed": any(l.startswith("START STORY: all ok") for l in a), "postdeploy_passed": any(l.startswith("POST-DEPLOY CHECK: all ok") for l in b), "checks": [l[:140] for l in a + b if l.startswith(("ok ", "FAIL"))]}, open("ops/staging-start-last.json", "w"), indent=1)
+          PY
+          git config user.name "staging-workflow"
+          git config user.email "noreply@github.com"
+          git checkout -- worker/src/schema-steps.ts worker/src/baseline-sql.ts 2>/dev/null
+          git add ops/staging-start-last.json
+          git commit -m "Staging start-engine-business record (check names and ok or FAIL only)" || echo "nothing to record"
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin HEAD:"$GITHUB_REF_NAME" && break
+            sleep 3
+          done
+          [ "$RC" = "0" ] && [ "$RC2" = "0" ]
 
       - name: Staging web view, login and sample business (mode web-preview, staging only)
         if: env.MODE == 'web-preview'
