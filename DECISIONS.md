@@ -798,3 +798,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Proposed slices (each proven whole, in order)](docs/decisions/orb-conversational-bi.md) (new)
 - [Proposed conversation state (for slice 5)](docs/decisions/orb-conversational-bi.md) (new)
 - [Decided by Pierre (2026-12-13: "Yes go ahead with the scope")](docs/decisions/orb-conversational-bi.md) (new)
+
+### [app-architecture](docs/decisions/app-architecture.md): The engine app: structure, speed and updates (2026-12-13) (8 sections, listed 2026-12-13)
+- [Goals, in order](docs/decisions/app-architecture.md) (new)
+- [What the code is today (read, not run)](docs/decisions/app-architecture.md) (new)
+- [Structure: three layers, feature-first](docs/decisions/app-architecture.md) (new)
+- [Speed rules](docs/decisions/app-architecture.md) (new)
+- [The orb above every screen](docs/decisions/app-architecture.md) (new)
+- [Updates and distribution](docs/decisions/app-architecture.md) (new)
+- [Order of work (each step proven in CI before the next)](docs/decisions/app-architecture.md) (new)
+- [Open questions for Pierre](docs/decisions/app-architecture.md) (new)
