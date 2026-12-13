@@ -1,14 +1,18 @@
 {
- "commit": "ab5345b",
- "when": "2026-12-13T20:32:53.456068+00:00",
- "analyze": "failure",
- "analyze_errors": 2,
- "analyze_error_lines": [
-  "error \u2022 Expected to find '(' \u2022 lib/features/orb/orb_overlay.dart:149:90 \u2022 expected_token",
-  "error \u2022 The name '_quiet' isn't a class. Try correcting the name to match an existing class \u2022 lib/features/orb/orb_overlay.dart:149:90 \u2022 creation_with_non_type"
- ],
- "tests": "skipped",
+ "commit": "2cb2341",
+ "when": "2026-12-13T20:36:54.469256+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "success",
  "failing_lines": [],
- "test_tail": [],
- "build": "skipped"
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
+  "::endgroup::",
+  "",
+  "\ud83c\udf89 606 tests passed."
+ ],
+ "build": "success"
 }
