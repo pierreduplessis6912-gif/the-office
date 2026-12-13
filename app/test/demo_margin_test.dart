@@ -3,19 +3,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/engine_main.dart';
 
+// The demo's first screen has an orb that never stops moving, so pumpAndSettle would never return: pump a few frames instead.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+}
+
 void main() {
   testWidgets('on the invoice page the orb offers the margin question and shows the recorded answer', (tester) async {
     await tester.pumpWidget(const EngineDemoApp());
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.text('Invoices'));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byKey(const Key('invoice-row-1')));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     await tester.tap(find.byKey(const Key('orb-button')));
     await tester.pump();
     expect(find.text('Asking about Invoice #1'), findsOneWidget);
     await tester.tap(find.byKey(const Key('orb-q-margin')));
-    await tester.pumpAndSettle();
+    await _settle(tester);
     expect(find.textContaining('Margin 6%'), findsOneWidget, reason: 'with labour first');
     await tester.ensureVisible(find.byKey(const Key('orb-view-1')));
     await tester.tap(find.byKey(const Key('orb-view-1')));
