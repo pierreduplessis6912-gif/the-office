@@ -121,9 +121,11 @@ void main() {
     expect(find.byKey(const Key('orb-answer')), findsOneWidget);
     expect(find.text('Margin 51% · profit R1,020.00'), findsOneWidget);
     expect(find.text('2026-11-28 · 90 min'), findsNothing, reason: 'the records behind a line stay closed until it is tapped');
+    await tester.ensureVisible(find.byKey(const Key('orb-row-With labour/0')));
     await tester.tap(find.byKey(const Key('orb-row-With labour/0')));
     await tester.pump();
     expect(find.text('2026-11-28 · 90 min'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('orb-view-1')));
     await tester.tap(find.byKey(const Key('orb-view-1')));
     await tester.pump();
     expect(find.text('Margin 60% · profit R1,200.00'), findsOneWidget);
