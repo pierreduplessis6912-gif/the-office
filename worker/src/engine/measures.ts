@@ -25,6 +25,7 @@ export const MEASURES = [
   { id: "job_profit", label: "Job profit to date", definition: "Job income less job cost. A job still being worked on has costs yet to come, so this is profit so far, not the final figure. Shown only to someone who may see stock values.", source: "job income and job cost" },
   { id: "job_margin", label: "Job margin", definition: "Job profit as a share of job income, in whole percent. Not shown when nothing has been invoiced.", source: "job profit and job income" },
   { id: "job_margin_views", label: "Margin on a sale", definition: "The margin on the job an invoice belongs to, shown with materials only, and with labour as well when time has been logged. When no time has been logged the answer says labour is not factored in. Shown only to someone who may see stock values.", source: "the job's invoices, expenses, stock issued and time logged" },
+  { id: "job_margin_history", label: "Margin against your own earlier jobs", definition: "For each product issued to the job, the other finished jobs that used it, with each one's margin and an overall figure (their total profit over their total income). With fewer than two earlier jobs no overall figure is given and the answer says so. Shown only to someone who may see stock values.", source: "finished jobs, their invoices, expenses, stock issued and time logged" },
   { id: "period_change", label: "This period against the one before", definition: "Income, cost of sales, expenses and profit from the books for a period, against the period of the same length straight before it. A change is the difference and its percent of the earlier figure (none when the earlier figure was nothing). Nothing here says why a figure changed.", source: "the books' profit and loss" },
   { id: "monthly_trend", label: "Month by month", definition: "Income, costs and profit from the books for each of the last months, oldest first, so a trend can be seen.", source: "the books' profit and loss" },
 ] as const;
@@ -136,6 +137,44 @@ export async function marginFor(env: Env, today: string, showStockValue: boolean
     withLabour: logged ? { ...viewOf(row.incomeMinor, materials + lab.costMinor), labourMinor: lab.costMinor, labourMinutes: lab.minutes } : null,
     labourLogged: logged, notFactored: logged ? [] : ["labour"], withheld: [],
     sources: { stock: stockLines.map((m) => ({ moveId: m.moveId, name: m.name, valueMinor: m.valueMinor, occurredOn: m.occurredOn })), time: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, costMinor: t.costMinor })) } };
+}
+
+// ---- margin against the business's own history (slice 2): for each product issued to this job, the other FINISHED jobs that used the same product, with each one's margin and an overall figure. Grouped by product (Pierre's decision 2026-12-13). The overall figure is total profit over total income of those jobs, not an average of percents. With too little history the answer says so in words and gives no overall figure. Costs follow the same rule as the margin itself: a member who may not see stock values gets none of this.
+export interface HistoryJob { jobId: number; description: string; partyName: string; incomeMinor: number; materialsOnlyPercent: number | null; withLabourPercent: number | null; labourLogged: boolean }
+export interface HistoryProduct { itemId: number; name: string; otherJobs: HistoryJob[]; count: number; overallMaterialsOnlyPercent: number | null; overallWithLabourPercent: number | null; labourJobs: number; note: string | null }
+export type MarginHistoryResult =
+  | { found: false; reason: "not_tied_to_a_job" | "no_such_job"; measure: string }
+  | { found: true; jobId: number; description: string; costShown: boolean; thisJob: { materialsOnlyPercent: number | null; withLabourPercent: number | null } | null; products: HistoryProduct[]; withheld: string[]; notes: string[]; measure: string };
+const pctOf = (profit: number, income: number): number | null => (income > 0 ? Math.round((profit * 100) / income) : null);
+
+export async function marginHistory(env: Env, today: string, showStockValue: boolean, scope: { jobId?: number; documentId?: number }): Promise<MarginHistoryResult> {
+  const here = await marginFor(env, today, showStockValue, scope);
+  if (!here.found) return { found: false, reason: here.reason, measure: "job_margin_history" };
+  const base = { found: true as const, jobId: here.jobId, description: here.description, costShown: showStockValue, measure: "job_margin_history" };
+  if (!showStockValue || here.materialsOnly === null) return { ...base, thisJob: null, products: [], withheld: ["how this job compares with your earlier ones, because that rests on what the materials and the labour cost and this member may not see stock values"], notes: [] };
+  const thisJob = { materialsOnlyPercent: here.materialsOnly.marginPercent, withLabourPercent: here.withLabour ? here.withLabour.marginPercent : null };
+  const jobs = await allJobs(env, { status: "any" }, today), profit = new Map((await jobProfit(env, today, true)).rows.map((r) => [r.jobId, r]));
+  const mine = jobs.find((j) => j.id === here.jobId);
+  const items = new Map<number, string>();
+  for (const m of mine ? (await stockForJob(env, here.jobId, mine.reference)).issued : []) if (!items.has(m.itemId)) items.set(m.itemId, m.name);
+  const products: HistoryProduct[] = [];
+  for (const [itemId, name] of items) {
+    const other: HistoryJob[] = []; let inc = 0, matProfit = 0, labInc = 0, labProfit = 0;
+    for (const j of jobs) {
+      if (j.id === here.jobId || j.status !== "done") continue;
+      const row = profit.get(j.id); if (!row || row.stockCostMinor === null || row.incomeMinor <= 0) continue;
+      if (!(await stockForJob(env, j.id, j.reference)).issued.some((m) => m.itemId === itemId)) continue;
+      const materials = row.expensesMinor + row.stockCostMinor, logged = row.labourMinutes > 0 && row.labourMinor !== null;
+      inc += row.incomeMinor; matProfit += row.incomeMinor - materials;
+      if (logged) { labInc += row.incomeMinor; labProfit += row.incomeMinor - materials - (row.labourMinor as number); }
+      other.push({ jobId: j.id, description: j.description, partyName: j.partyName, incomeMinor: row.incomeMinor, materialsOnlyPercent: pctOf(row.incomeMinor - materials, row.incomeMinor), withLabourPercent: logged ? pctOf(row.incomeMinor - materials - (row.labourMinor as number), row.incomeMinor) : null, labourLogged: logged });
+    }
+    other.sort((a, b) => b.jobId - a.jobId);
+    const enough = other.length >= 2;
+    products.push({ itemId, name, otherJobs: other, count: other.length, overallMaterialsOnlyPercent: enough ? pctOf(matProfit, inc) : null, overallWithLabourPercent: enough && other.filter((o) => o.labourLogged).length >= 2 ? pctOf(labProfit, labInc) : null, labourJobs: other.filter((o) => o.labourLogged).length,
+      note: other.length === 0 ? `No other finished job used ${name}, so there is nothing to compare this one with yet.` : other.length === 1 ? `Only one other finished job used ${name}, so this is one comparison, not a pattern.` : null });
+  }
+  return { ...base, thisJob, products, withheld: [], notes: products.length === 0 ? ["No stock has been issued to this job, so there is no product to compare it by."] : [] };
 }
 
 // ---- time: a period against the one before it, and month by month. Every figure is the books' own profit and loss; this adds only differences, percents and a month grid, never a cause. -------------------------------------------------------

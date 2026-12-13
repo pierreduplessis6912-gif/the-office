@@ -26,7 +26,7 @@ import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
-import { agedPayables, agedReceivables, customerSales, jobProfit, marginFor, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
+import { agedPayables, agedReceivables, customerSales, jobProfit, marginFor, marginHistory, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { goodsUnbilled } from "./bills";
@@ -1579,6 +1579,20 @@ export const reportsMargin: ReadCapability<{ jobId?: number; documentId?: number
   },
   async run(env, viewer, v) { return { ...(await marginFor(env, v.asOf ?? businessToday(), showValue(viewer), v)), derivedBy: "measures.marginFor" }; },
 };
+export const reportsMarginHistory: ReadCapability<{ jobId?: number; documentId?: number; asOf?: string }> = {
+  id: "reports.margin_history", label: "Margin against your own earlier jobs", permissions: ["job.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["jobId", "documentId", "asOf"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if ((params.jobId === undefined) === (params.documentId === undefined)) return { ok: false, reason: "give the job or the invoice, one of them" };
+    const out: { jobId?: number; documentId?: number; asOf?: string } = {};
+    if (params.jobId !== undefined) { if (!whole(params.jobId)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = params.jobId; }
+    if (params.documentId !== undefined) { if (!whole(params.documentId)) return { ok: false, reason: "documentId must be a record number" }; out.documentId = params.documentId; }
+    if (params.asOf !== undefined) { const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
+    return { ok: true, value: out };
+  },
+  async run(env, viewer, v) { return { ...(await marginHistory(env, v.asOf ?? businessToday(), showValue(viewer), v)), derivedBy: "measures.marginHistory" }; },
+};
 export const reportsCustomerSales: ReadCapability<{ from?: string; to?: string; limit?: number; asOf?: string }> = {
   id: "reports.customer_sales", label: "Best customers", permissions: ["receivables.read"],
   validate(params) {
@@ -1862,7 +1876,7 @@ export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

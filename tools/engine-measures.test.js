@@ -124,8 +124,47 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
 
   const m = await read('measures.list', []);
-  check(m.measures.length === 10 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 11 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
+
+  // ---- margin against the business's own history (reports.margin_history): by product, finished jobs only
+  const hist = (perms, params) => read('reports.margin_history', perms, params);
+  const finished = async (party, label, price, m2, minutes, finish = true, itemId = item) => {
+    const j = (await facts.createJob(w.env, { partyId: party, description: label, reference: label }, CTX)).jobId;
+    const i = await inv(party, '2026-11-20', price); await facts.linkToJob(w.env, { jobId: j, documentId: i.id }, CTX);
+    await facts.issueStock(w.env, { itemId, locationId: wh, quantityMilli: m2 * 1000, issuedOn: '2026-11-21', reason: 'job', jobId: j }, CTX);   // 100.00 a m2
+    if (minutes) await facts.logJobTime(w.env, { jobId: j, workedOn: '2026-11-22', minutes, rateMinor: 12000 }, CTX);
+    if (finish) await facts.completeJob(w.env, { jobId: j }, CTX);
+    return j;
+  };
+  const hB = await finished(dlamini, 'Hist B', 100000, 2, 0);
+  const hC = await finished(mokoena, 'Hist C', 200000, 5, 60);
+  const hD = await finished(dlamini, 'Hist D', 100000, 1, 120);
+  const other = (await facts.createItem(w.env, { sku: 'GL', name: 'Glue', unit: 'each' }, CTX)).itemId;
+  await facts.receiveStock(w.env, { itemId: other, locationId: wh, quantityMilli: 50000, receivedOn: '2026-11-01', unitCostMinor: 5000 }, CTX);
+  await finished(mokoena, 'Hist E other product', 100000, 1, 0, true, other);
+  await finished(mokoena, 'Hist F still open', 100000, 1, 0, false);
+  const h1 = await hist(FULL, { documentId: jinv.id });
+  const p1 = h1.products.find((p) => p.name === 'Vinyl');
+  check(h1.found && h1.jobId === job && h1.products.length === 1 && p1 && p1.count === 3 && p1.otherJobs.map((o) => o.jobId).sort().join() === [hB, hC, hD].sort().join(), `only FINISHED jobs that used the same product are compared (${JSON.stringify(h1.products.map((p) => [p.name, p.count]))})`);
+  check(p1.otherJobs.find((o) => o.jobId === hB).materialsOnlyPercent === 80 && p1.otherJobs.find((o) => o.jobId === hB).withLabourPercent === null && p1.otherJobs.find((o) => o.jobId === hC).withLabourPercent === 69 && p1.otherJobs.find((o) => o.jobId === hD).materialsOnlyPercent === 90, 'each earlier job shows its own margin, and a job with no time logged has no with-labour figure');
+  check(p1.overallMaterialsOnlyPercent === 80 && p1.overallWithLabourPercent === 68 && p1.labourJobs === 2 && p1.note === null, `the overall figure is total profit over total income, and the with-labour one only over jobs that logged time (${p1.overallMaterialsOnlyPercent}/${p1.overallWithLabourPercent})`);
+  check(h1.thisJob.materialsOnlyPercent === m1.materialsOnly.marginPercent && h1.thisJob.withLabourPercent === m1.withLabour.marginPercent, 'this job is shown with the same figures as its own margin answer');
+  const hj = await hist(FULL, { jobId: hB });
+  check(hj.products[0].count === 2 && hj.products[0].otherJobs.every((o) => o.jobId !== hB), 'a job is never compared with itself');
+  const lone = await finished(dlamini, 'Hist G alone', 100000, 1, 0, false, other);
+  const hl = await hist(FULL, { jobId: lone });
+  check(hl.products[0].name === 'Glue' && hl.products[0].count === 1 && hl.products[0].overallMaterialsOnlyPercent === null && /only one other finished job/i.test(hl.products[0].note), 'with one earlier job there is no overall figure and the answer says it is one comparison, not a pattern');
+  await finished(dlamini, 'Hist I glue with time', 100000, 1, 60, true, other);
+  const hl2 = (await hist(FULL, { jobId: lone })).products[0];
+  check(hl2.count === 2 && hl2.overallMaterialsOnlyPercent !== null && hl2.overallWithLabourPercent === null && hl2.labourJobs === 1, 'two earlier jobs give an overall materials figure, but with labour needs two of them to have logged time');
+  const none = await finished(mokoena, 'Hist H nothing before', 100000, 1, 0, false, (await facts.createItem(w.env, { sku: 'NW', name: 'New thing', unit: 'each' }, CTX)).itemId).catch(() => null);
+  const hn = await hist(FULL, { documentId: loose.id });
+  check(hn.found === false && hn.reason === 'not_tied_to_a_job', 'an invoice with no job has no history to compare');
+  const hw = await hist(['job.read'], { documentId: jinv.id });
+  check(hw.found && hw.costShown === false && hw.products.length === 0 && hw.thisJob === null && hw.withheld.length === 1 && !/\b(80|69|68)\b/.test(JSON.stringify(hw)), 'a member who may not see stock values gets none of the comparison, and is told why');
+  const hv = capabilities.READS.find((q) => q.id === 'reports.margin_history');
+  check(!hv.validate({}).ok && !hv.validate({ jobId: 1, documentId: 2 }).ok && hv.validate({ jobId: 5 }).ok, 'the request must name the job or the invoice, one of them');
 });
 
 if (require.main === module) kit.standalone(module.exports);

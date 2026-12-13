@@ -789,7 +789,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Where the layers conflict (these need a decision, not an assumption)](docs/decisions/ui-vision-map.md) (new)
 - [Missing, to be supplied by Pierre](docs/decisions/ui-vision-map.md) (new)
 
-### [orb-conversational-bi](docs/decisions/orb-conversational-bi.md): The orb as the business-intelligence layer (2026-12-13) (9 sections, listed 2026-12-13)
+### [orb-conversational-bi](docs/decisions/orb-conversational-bi.md): The orb as the business-intelligence layer (2026-12-13) (10 sections, listed 2026-12-13)
 - [The promise, in one paragraph](docs/decisions/orb-conversational-bi.md) (new)
 - [What the engine already has (read, not run)](docs/decisions/orb-conversational-bi.md) (new)
 - [What the promise needs that does not exist](docs/decisions/orb-conversational-bi.md) (new)
@@ -799,6 +799,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Proposed conversation state (for slice 5)](docs/decisions/orb-conversational-bi.md) (new)
 - [Decided by Pierre (2026-12-13: "Yes go ahead with the scope")](docs/decisions/orb-conversational-bi.md) (new)
 - [Slice 1: what is built (2026-12-13, first part)](docs/decisions/orb-conversational-bi.md) (new)
+- [Slice 2: what is built (2026-12-13)](docs/decisions/orb-conversational-bi.md) (new)
 
 ### [app-architecture](docs/decisions/app-architecture.md): The engine app: structure, speed and updates (2026-12-13) (8 sections, listed 2026-12-13)
 - [Goals, in order](docs/decisions/app-architecture.md) (new)

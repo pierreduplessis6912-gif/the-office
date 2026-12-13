@@ -57,6 +57,18 @@ st, byjob = margin(f"jobId={job}")
 check(json.dumps(byjob, sort_keys=True) == json.dumps(m, sort_keys=True), "asking by the job gives the same answer as asking by its invoice")
 st, again = margin(f"documentId={inv}")
 check(json.dumps(again, sort_keys=True) == json.dumps(m, sort_keys=True), "asking again changes nothing and records nothing")
+# slice 2: the comparison with the business's own earlier finished jobs, by product (reports.margin_history)
+st, h = call("GET", f"/engine/reports/margin-history?documentId={inv}")
+h = h.get("result") if isinstance(h, dict) and isinstance(h.get("result"), dict) else h
+prods = h.get("products") or []
+check(st == 200 and h.get("found") is True and h.get("jobId") == job and len(prods) >= 1, f"the history answer names the products issued to the job ({st}, {[p.get('name') for p in prods]})")
+check(all(p.get("count") == len(p.get("otherJobs", [])) and all(o.get("jobId") != job for o in p.get("otherJobs", [])) for p in prods), "a job is never compared with itself, and the count is the jobs shown")
+check(all(((p.get("count", 0) >= 2) == (p.get("overallMaterialsOnlyPercent") is not None)) for p in prods), "an overall figure appears only with at least two earlier jobs")
+check(all(p.get("count", 0) >= 2 or (isinstance(p.get("note"), str) and len(p["note"]) > 20) for p in prods), "with too little history the answer says so in words")
+check((h.get("thisJob") or {}).get("materialsOnlyPercent") == (m.get("materialsOnly") or {}).get("marginPercent"), "this job's figure in the history answer is the same as in its own margin answer")
+st, h2 = call("GET", "/engine/reports/margin-history?documentId=999999")
+h2 = h2.get("result") if isinstance(h2, dict) and isinstance(h2.get("result"), dict) else h2
+check(st == 200 and h2.get("found") is False, f"an invoice with no job has no history to compare ({st})")
 st, none = margin("documentId=999999")
 check(st == 200 and none.get("found") is False, f"an invoice that is not tied to a job has no margin and says so ({st})")
 st, _ = margin("documentId=1&jobId=1")
