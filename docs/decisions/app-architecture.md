@@ -14,7 +14,7 @@
 ## What the code is today (read, not run)
 - The engine app is 61 files in `app/lib/engine/`, mostly one room per file, plus a 10,325-line legacy `app/lib/main.dart` the engine app does not use.
 - One `HttpEngineApi` holds one reused `http.Client` with a 20 s timeout. I found no response cache in it.
-- About 74 `initState` calls and 14 spinners: most screens fetch their own data when they open. Roughly 266 `setState` calls. About 19 files build their own `Scaffold` and screens open by pushing routes.
+- About 74 `initState` calls and 14 spinners: most screens fetch their own data when they open. Roughly 266 `setState` calls. About 11 files build their own `Scaffold` (corrected 2026-12-13; I first said 19) and screens open by pushing routes.
 - `EngineOrb` (shader, any size) and `DeviceVoiceRecorder` already exist.
 - A spoken or typed ask goes through the engine's interpreter (a model call) to a read, then `explain.read` (a second model call) words the result. Two model calls in a row is the likely slowest part. That is an inference from reading the route; no timings exist.
 
@@ -46,7 +46,7 @@ The orb is mounted once, above the navigator, so it floats over every screen; sc
 - Optional later: Shorebird code push (patches Dart only, not native). Its pricing and fit are unchecked; decide after the first Play release.
 
 ## Order of work (each step proven in CI before the next)
-1. Rules in CI (file size, no http in screens, no cross-feature imports) set against today's code as a baseline that may only improve.
+1. Rules in CI (file size, no http in screens, no cross-feature imports) set against today's code as a baseline that may only improve. **Built 2026-12-13** (`tools/app-structure.test.js`, `tools/app-structure-baseline.json`): five rules, with seven files over 400 lines and one network file (`http_engine_api.dart`) recorded as today's baseline; the 61 flat `lib/engine/` files are frozen, so every new file must go in `core/`, `data/` or `features/`. The legacy `main.dart` is outside its scope.
 2. `core/` with the repository and cache, and the timing record. Move two rooms over (Invoices and the invoice record) as the pattern.
 3. The orb overlay with the tag mechanism and a stubbed answer, on five screens.
 4. Scoped answer, slice 1 of `orb-conversational-bi.md`, on the staging web preview.
