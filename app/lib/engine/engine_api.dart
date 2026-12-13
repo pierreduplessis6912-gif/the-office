@@ -152,6 +152,10 @@ abstract class EngineApi {
 /// Answers from recorded engine responses, chosen by who is asking and what the business has. [fixtures] is keyed by fixture name without its extension.
 class FixtureEngineApi implements EngineApi {
   final Map<String, EngineResponse> fixtures;
+  @override
+  EngineResponse? peekInvoices() => null;
+  @override
+  EngineResponse? peekRecord(String kind, int id) => null;
 
   /// The member's role. An installer or sales member is refused by the engine; the recorded refusal is what comes back.
   final String role;
