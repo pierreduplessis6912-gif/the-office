@@ -146,7 +146,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
     final open = _opened.contains(key);
     final has = r.sources.isNotEmpty;
     final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: const _quiet),
+      if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: _quiet),
       Expanded(child: Text(r.label, style: const TextStyle(color: _ink, fontSize: 13))),
       if (r.value.isNotEmpty) Text(r.value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w600)),
     ]);
