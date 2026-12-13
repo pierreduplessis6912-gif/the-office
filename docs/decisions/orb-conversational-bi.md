@@ -1,0 +1,62 @@
+> **Status:** unaudited. **Verified:** 2026-12-13 (measures and read capabilities read in `worker/src/engine/measures.ts` and `capabilities.ts`; nothing here is built or run; waiting for Pierre's "Yes"). **Owns:** none.
+
+# The orb as the business-intelligence layer (2026-12-13)
+
+**Why this exists.** Pierre's vision (2026-12-13): the small orb, tap and talk, carries the whole of conversational BI, so the owner never digs through reports, drill-downs and filters. On any page it means "ask about what I am looking at". It answers in the business's own figures, shows where each one comes from, and says what the business's own history suggests. This file scopes that against what the engine has. It replaces the thin "persistent orb" line in `engine-onboarding.md` (O5), which was written as a nudging helper.
+
+## The promise, in one paragraph
+Tap the orb on invoice 0412 and say "what was the margin on this sale, and what can we do to increase it?" The Office answers with the margin, the working behind it (sold, materials, labour), the records each figure came from, how it compares with the business's own history, and a short list of suggestions that follow from that history. Facts and advice are kept apart. Advice never records anything. Anything that would change the business is held for approval as before.
+
+## What the engine already has (read, not run)
+| Need | Built | Where |
+|---|---|---|
+| Job income, cost, profit and margin | Yes. Cost is expenses tied to the job plus stock issued at cost plus logged time at the entered hourly cost; warns when materials and stock may be counted twice; hidden from anyone who may not see stock values | `measures.jobProfit`, read `reports.job_profit` |
+| This period against the one before | Yes. Says nothing about why | `measures.periodChange`, `reports.period_change` |
+| Month by month trend | Yes | `measures.monthlyTrend`, `reports.monthly` |
+| Aged debtors and creditors | Yes | `reports.aged_receivables`, `reports.aged_payables` |
+| Best customers, one customer overview | Yes, each figure naming its records | `reports.customer_sales`, `party.overview` |
+| Price history | Yes, nothing offers it while pricing | `prices.find` |
+| Definitions, so the Office can say how a figure is worked out | Yes | `measures.list` |
+| A sentence read into a read, and the answer worded with no figure the result lacks | Yes, single question only | `explain.read`, `interpret` |
+| Suggestions over the attention list | First slice; today's needs, not history | `review.run` |
+
+## What the promise needs that does not exist
+1. **Page scope.** The app tells the engine what the owner is looking at (a record kind and id), so the question never needs "which invoice?". Nothing carries this today.
+2. **Follow-ups.** "Why?", "and last quarter?", "compare it to August". There is no multi-turn state. `CONVERSATIONAL_BI_ARCHITECTURE.md` leaves the persistence design open; this file proposes one below.
+3. **Comparison against the business's own history.** "Your last three vinyl jobs averaged 38%" needs a measure that groups finished jobs by what was sold and returns the average and the jobs behind it. Category is an empty column by design, so group by product (the architecture file's own rule), not category.
+4. **Change in a cost over time.** "Floorworld's vinyl is up 6% since August" needs a measure over supplier invoice lines per product. Price history exists; this comparison does not.
+5. **Mix and rate by line.** "Skirting made a better rate than the vinyl" needs margin per invoice line, not only per job. The inventory design lists margin per line as planned.
+6. **A suggestion rule set.** Suggestions must come from named rules over measures (for example "this job is under your recent average for its product and a cost rose"), never from the model's general opinion.
+7. **A voice front door for scoped asks.** The prototype's tap-to-talk, with speech turned into the question and the page scope attached.
+
+## The answer contract (what the engine must return)
+One structure, whether the answer is a number or a long analysis, so the app can draw it and the guard can check it:
+- **facts:** figures, each with its measure id and the records behind it (the existing `derivedBy` and refs). The explanation guard stays: a number appears in the words only if it is in the result.
+- **comparisons:** the business's own earlier figures, each with its records.
+- **suggestions:** each names the rule that produced it and the facts it rests on, so tapping one shows its evidence. A suggestion with no evidence is not shown. When there is too little history the answer says so ("only one finished vinyl job so far").
+- **offers:** actions the owner may take ("draft a note to the supplier"). An offer opens a normal held proposal; it never acts.
+- The words are written by the model over the structure and checked by the guard. The model never computes a figure.
+
+## Rules that do not change
+- Facts are derived by code, one derivation each; advice is labelled advice and records nothing.
+- A hidden record answers exactly like a missing one. A viewer who may not see stock values gets no margin and is told why, as now.
+- Both model routes stay records routes on Cloudflare.
+- No invented figures, no invented history. Where the business has too little data, say so.
+- Start from real questions and grow the vocabulary from them, not from a speculative list (the architecture file's warning).
+
+## Proposed slices (each proven whole, in order)
+1. **Scoped single answer.** Page scope plus tap-to-talk, answering from measures that already exist: margin on this job, owed on this invoice, how this customer is doing. Source rows drill down as in the prototype. No suggestions yet.
+2. **Own-history comparison.** Measure 3 (finished jobs by product) and the comparison line, with its records.
+3. **Supplier price change and line margin.** Measures 4 and 5.
+4. **Suggestions from rules.** Rule set (6), each rule tested against fixed data, suggestions tappable to evidence.
+5. **Follow-ups.** Short conversation state (below).
+6. **Unprompted.** The same rules feed the morning note, so the orb and the home screen are one intelligence.
+
+## Proposed conversation state (for slice 5)
+A short-lived record per member, not business truth: the last question's capability, its parameters, and the page scope, kept for a few minutes and used only to resolve "that", "why" and "compare it to". It is never written to the event log and never trusted as a fact. A follow-up is read into the same kind of structured read as a first question.
+
+## Open questions for Pierre
+1. Is labour cost normally recorded (logged time with an hourly cost)? The margin is only as good as the labour entered, and the answer should say when none was logged.
+2. Group comparisons by product, or populate category first (a separate piece of work)?
+3. Should suggestions appear unasked on the page (a quiet line under a late or low-margin invoice), or only when the orb is tapped? Recommended: only when asked, with the morning note carrying the unprompted ones.
+4. Where a viewer may not see costs, should the orb answer the parts they may see, or decline the whole question? Recommended: answer what they may see and say what was left out.
