@@ -97,6 +97,10 @@ abstract class EngineApi {
   /// Every customer invoice, newest first, with what is still owed on each (GET /engine/invoices). Read only.
   Future<EngineResponse> invoices();
 
+  /// The last good answer already held for a read, if any, so a room can show it at once and refresh behind it. Null unless a client keeps one (only the real client does).
+  EngineResponse? peekInvoices() => null;
+  EngineResponse? peekRecord(String kind, int id) => null;
+
   /// The quotations that are not superseded (GET /engine/quotations). Read only.
   Future<EngineResponse> quotations();
 

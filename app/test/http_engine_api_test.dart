@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:the_office/core/request_timings.dart';
+import 'package:the_office/data/read_cache.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_shell.dart';
 import 'package:the_office/engine/http_engine_api.dart';
@@ -139,5 +141,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('R850.00'), findsOneWidget);
     expect(headersSeen, <String>['Bearer $_token']);
+  });
+
+  group('the memory-only read cache and the timings', () {
+    HttpEngineApi cached(MockClientHandler handler, ReadCache cache, RequestTimings timings) =>
+        HttpEngineApi(baseUrl: 'https://office.example.test', sessionToken: _token, client: MockClient(handler), cache: cache, timings: timings);
+
+    test('a client with no cache holds nothing', () async {
+      final a = api((r) async => _json(200, <String, Object?>{'status': 'ok'}));
+      await a.invoices();
+      expect(a.peekInvoices(), isNull);
+    });
+
+    test('a good read is kept and offered back, and timed under its path only', () async {
+      final cache = ReadCache();
+      final timings = RequestTimings();
+      final a = cached((r) async => _json(200, <String, Object?>{'status': 'ok', 'n': 1}), cache, timings);
+      expect(a.peekInvoices(), isNull);
+      await a.invoices();
+      expect((a.peekInvoices()!.body as Map)['n'], 1);
+      expect(timings.samples.single.label, '/engine/invoices');
+    });
+
+    test('a failed read is not kept', () async {
+      final cache = ReadCache();
+      final a = cached((r) async => _json(500, <String, Object?>{'error': 'x'}), cache, RequestTimings());
+      await a.invoices();
+      expect(a.peekInvoices(), isNull);
+    });
+
+    test('a record is kept under its kind and id, and a bad kind is never offered', () async {
+      final cache = ReadCache();
+      final a = cached((r) async => _json(200, <String, Object?>{'status': 'ok'}), cache, RequestTimings());
+      await a.record('invoice', 7);
+      expect(a.peekRecord('invoice', 7), isNotNull);
+      expect(a.peekRecord('invoice', 8), isNull);
+      expect(a.peekRecord('../x', 7), isNull);
+    });
+
+    test('any write clears everything held, so nothing from before an approval is shown after it', () async {
+      final cache = ReadCache();
+      final a = cached((r) async => _json(200, <String, Object?>{'status': 'ok'}), cache, RequestTimings());
+      await a.invoices();
+      expect(a.peekInvoices(), isNotNull);
+      await a.propose('payment.record', <String, Object?>{'amountMinor': 100}, 'test');
+      expect(a.peekInvoices(), isNull);
+    });
   });
 }

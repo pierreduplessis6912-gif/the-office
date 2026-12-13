@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
+import '../core/request_timings.dart';
+import '../data/read_cache.dart';
 import 'engine_api.dart';
 
 class HttpEngineApi implements EngineApi {
@@ -14,8 +16,12 @@ class HttpEngineApi implements EngineApi {
   final http.Client client;
   final Duration timeout;
 
+  /// Memory-only last answers (cleared by every write) and request timings. Both optional; a client without them behaves as before.
+  final ReadCache? cache;
+  final RequestTimings? timings;
+
   /// [baseUrl] must be https (or a local address for development); a token is never sent in the clear to anywhere else.
-  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20)})
+  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20), this.cache, this.timings})
       : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         client = client ?? http.Client() {
     final secure = baseUrl.startsWith('https://');
@@ -39,11 +45,33 @@ class HttpEngineApi implements EngineApi {
     return EngineResponse(response.statusCode, body);
   }
 
-  Future<EngineResponse> _get(String path) async => _wrap(await client.get(Uri.parse('$baseUrl$path'), headers: _headers()).timeout(timeout));
+  Future<EngineResponse> _get(String path) async {
+    final watch = Stopwatch()..start();
+    final response = _wrap(await client.get(Uri.parse('$baseUrl$path'), headers: _headers()).timeout(timeout));
+    timings?.record(path.split('?').first, watch.elapsedMilliseconds);
+    cache?.put(path, response);
+    return response;
+  }
 
-  Future<EngineResponse> _put(String path, Object body) async => _wrap(await client.put(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
+  @override
+  EngineResponse? peekInvoices() => cache?.peek('/engine/invoices')?.response;
 
-  Future<EngineResponse> _post(String path, Object body) async => _wrap(await client.post(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
+  @override
+  EngineResponse? peekRecord(String kind, int id) => _safeSegment.hasMatch(kind) && id >= 1 ? cache?.peek('/engine/records/$kind/$id')?.response : null;
+
+  Future<EngineResponse> _put(String path, Object body) async {
+    cache?.clear();
+    return _putSent(path, body);
+  }
+
+  Future<EngineResponse> _putSent(String path, Object body) async => _wrap(await client.put(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
+
+  Future<EngineResponse> _post(String path, Object body) async {
+    cache?.clear();
+    return _postSent(path, body);
+  }
+
+  Future<EngineResponse> _postSent(String path, Object body) async => _wrap(await client.post(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
 
   @override
   Future<EngineResponse> receivables(String party) => _get('/engine/receivables?party=${Uri.encodeQueryComponent(party)}');
@@ -93,6 +121,7 @@ class HttpEngineApi implements EngineApi {
     if (intent != null) request.fields['intent'] = intent;
     if (partyId != null && intent == 'inbox') request.fields['partyId'] = '$partyId';
     if (jobId != null && partyId != null && intent == 'inbox') request.fields['jobId'] = '$jobId';
+    cache?.clear();
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
   }
 
@@ -114,6 +143,7 @@ class HttpEngineApi implements EngineApi {
     if (partyId != null && intent == 'inbox') request.fields['partyId'] = '$partyId';
     if (jobId != null && partyId != null && intent == 'inbox') request.fields['jobId'] = '$jobId';
     if (caption != null && caption.trim().isNotEmpty) request.fields['caption'] = caption.trim();
+    cache?.clear();
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(timeout)));
   }
 
@@ -205,6 +235,7 @@ class HttpEngineApi implements EngineApi {
     final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/brand/logo'))
       ..headers['Authorization'] = 'Bearer $sessionToken'
       ..files.add(http.MultipartFile.fromBytes('logo', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    cache?.clear();
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 60))));
   }
 

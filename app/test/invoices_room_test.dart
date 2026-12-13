@@ -1,5 +1,7 @@
 // The invoices room (lib/engine/invoices_room.dart) and its parser (parseInvoiceList). Pinned: each invoice shows its customer, number, issue date, total and what is still owed (or Paid), the engine's own total owing
 // is shown, an empty list and an unreadable one each say so. Read only. Recorded client, no network.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/engine/assistant_model.dart';
@@ -16,6 +18,16 @@ class _InvoicesApi extends FixtureEngineApi {
     reads++;
     return answer;
   }
+}
+
+class _HeldApi extends FixtureEngineApi {
+  final EngineResponse held;
+  final Future<EngineResponse> fresh;
+  _HeldApi(Map<String, EngineResponse> fixtures, this.held, this.fresh) : super(fixtures);
+  @override
+  EngineResponse? peekInvoices() => held;
+  @override
+  Future<EngineResponse> invoices() => fresh;
 }
 
 Map<String, Object?> _row(int id, int number, String party, String issued, int gross, int outstanding) =>
@@ -87,5 +99,32 @@ void main() {
     await tester.tap(find.byKey(const Key('invoices-refresh')));
     await tester.pump();
     expect(api.reads, 2);
+  });
+
+  testWidgets('shows an answer already held at once, says it is updating, then replaces it with the fresh one', (tester) async {
+    final held = _ok(<Object?>[_row(1, 1, 'Held Customer', '2026-10-01', 1000, 1000)], 1000);
+    final fresh = Completer<EngineResponse>();
+    final api = _HeldApi(fixtures, held, fresh.future);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InvoicesRoom(key: UniqueKey(), api: api))));
+    await tester.pump();
+    expect(find.text('Held Customer · #1'), findsOneWidget, reason: 'the held answer is on screen before the fresh read returns');
+    expect(find.byKey(const Key('invoices-updating')), findsOneWidget);
+    fresh.complete(_ok(<Object?>[_row(2, 2, 'Fresh Customer', '2026-10-02', 2000, 0)], 0));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Fresh Customer · #2'), findsOneWidget);
+    expect(find.text('Held Customer · #1'), findsNothing);
+    expect(find.byKey(const Key('invoices-updating')), findsNothing);
+  });
+
+  testWidgets('keeps the held answer, and says so, when the fresh read fails', (tester) async {
+    final held = _ok(<Object?>[_row(1, 1, 'Held Customer', '2026-10-01', 1000, 1000)], 1000);
+    final api = _HeldApi(fixtures, held, Future<EngineResponse>.value(const EngineResponse(500, <String, Object?>{'error': 'x'})));
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: InvoicesRoom(key: UniqueKey(), api: api))));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Held Customer · #1'), findsOneWidget);
+    expect(find.byKey(const Key('invoices-stale')), findsOneWidget);
+    expect(find.byKey(const Key('invoices-error')), findsNothing);
   });
 }

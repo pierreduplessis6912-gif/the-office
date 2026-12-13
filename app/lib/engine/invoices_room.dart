@@ -22,6 +22,8 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
   InvoiceList? _list;
   bool _loading = true;
   bool _failed = false;
+  bool _refreshing = false; // an earlier answer is on show while the fresh one is read
+  bool _staleKept = false; // the fresh read failed, so the earlier answer stays
   bool _paying = false;
   bool _invoicing = false;
   bool _refunding = false;
@@ -33,9 +35,18 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
   }
 
   Future<void> _load() async {
+    final held = widget.api.peekInvoices();
+    final earlier = held == null ? null : parseInvoiceList(held.status, held.body);
     setState(() {
-      _loading = true;
+      if (earlier != null) {
+        _list = earlier;
+        _loading = false;
+        _refreshing = true;
+      } else {
+        _loading = true;
+      }
       _failed = false;
+      _staleKept = false;
     });
     InvoiceList? list;
     try {
@@ -46,9 +57,11 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
     }
     if (!mounted) return;
     setState(() {
-      _list = list;
-      _failed = list == null;
+      _staleKept = list == null && earlier != null;
+      _list = list ?? earlier;
+      _failed = _list == null;
       _loading = false;
+      _refreshing = false;
     });
   }
 
@@ -93,6 +106,8 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
     } else {
       body = Column(children: [
         Padding(padding: const EdgeInsets.only(bottom: 8), child: Align(alignment: Alignment.centerLeft, child: Text('Owing in total: ${randFromMinor(list.owingMinor)}', key: const Key('invoices-owing'), style: const TextStyle(fontWeight: FontWeight.w600)))),
+        if (_refreshing) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Updating…', key: Key('invoices-updating'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))))),
+        if (_staleKept) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Could not refresh, showing the last answer.', key: Key('invoices-stale'), style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))))),
         for (final i in list.rows) _row(i),
         if (list.truncated) const Text('Showing the latest 50.', key: Key('invoices-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
       ]);

@@ -39,6 +39,15 @@ class _RecordPageState extends State<RecordPage> {
   }
 
   Future<void> _load() async {
+    // An answer already held is shown at once and replaced by the fresh one; if the fresh read fails the held one stays.
+    final held = widget.api.peekRecord(widget.kind, widget.id);
+    final earlier = held == null ? null : parseRecord(held.status, held.body);
+    if (earlier != null) {
+      setState(() {
+        _record = earlier;
+        _loading = false;
+      });
+    }
     SliceRecord? record;
     try {
       final response = await widget.api.record(widget.kind, widget.id);
@@ -48,7 +57,7 @@ class _RecordPageState extends State<RecordPage> {
     }
     if (!mounted) return;
     setState(() {
-      _record = record;
+      _record = record ?? earlier;
       _loading = false;
     });
   }
