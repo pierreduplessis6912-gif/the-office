@@ -80,6 +80,17 @@ check(all(r.get("direction") is None or (r["direction"] == "up") == (r["changeMi
 check(len({(r["itemId"], r["supplierId"]) for r in prs}) == len(prs), "each product and supplier appears once, so two suppliers' prices are never mixed")
 st, bad = call("GET", "/engine/reports/price-change?since=soon")
 check(400 <= st < 500, f"a date that is not a date is refused ({st})")
+# slice 4: suggestions from named rules (reports.margin_suggestions): advice, each with its rule and evidence, and recording nothing
+st, sgb = call("GET", f"/engine/reports/margin-suggestions?documentId={inv}")
+sgb = sgb.get("result") if isinstance(sgb, dict) and isinstance(sgb.get("result"), dict) else sgb
+sug = sgb.get("suggestions")
+check(st == 200 and sgb.get("found") is True and sgb.get("jobId") == job and isinstance(sug, list), f"the suggestions answer is readable ({st}, {len(sug) if isinstance(sug, list) else '-'} suggestions)")
+check(all(x.get("rule") and x.get("text") and len(x.get("evidence", [])) >= 1 and x.get("kind") in ("suggestion", "observation") for x in sug), "every suggestion names its rule, says what it rests on, and carries evidence")
+check(len(sug) > 0 or (isinstance(sgb.get("noneBecause"), str) and len(sgb["noneBecause"]) > 20), "with nothing to suggest the answer says why instead of staying silent")
+check(any(x["rule"] == "labour_not_logged" for x in sug) == (not m.get("labourLogged")) , "the hours-not-logged suggestion appears exactly when no time is logged")
+st, ev0 = call("GET", "/engine/reports/margin-suggestions?documentId=999999")
+ev0 = ev0.get("result") if isinstance(ev0, dict) and isinstance(ev0.get("result"), dict) else ev0
+check(st == 200 and ev0.get("found") is False, f"an invoice with no job has nothing to suggest ({st})")
 st, none = margin("documentId=999999")
 check(st == 200 and none.get("found") is False, f"an invoice that is not tied to a job has no margin and says so ({st})")
 st, _ = margin("documentId=1&jobId=1")

@@ -124,7 +124,7 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
 
   const m = await read('measures.list', []);
-  check(m.measures.length === 12 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'supplier_price_change', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 13 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'supplier_price_change', 'margin_suggestions', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
 
   // ---- margin against the business's own history (reports.margin_history): by product, finished jobs only
@@ -200,6 +200,36 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(rowC.baseline.unitCostMinor === 5500 && rowC.changePercent === 9.1 && rowC.receipts === 3 && rowC2.baseline.unitCostMinor === 5000 && rowC2.changePercent === 20 && rowC2.baseline.on === '2026-08-01', `by default the change is against the receipt before the latest; with "since" it is against the last one on or before that date (${rowC.changePercent}% then ${rowC2.changePercent}%)`);
   const cv = capabilities.READS.find((q) => q.id === 'reports.price_change');
   check(cv.validate({}).ok && !cv.validate({ itemId: 0 }).ok && !cv.validate({ since: 'soon' }).ok && !cv.validate({ x: 1 }).ok, 'the request is checked: a record number, a real date, nothing extra');
+
+  // ---- suggestions from named rules (reports.margin_suggestions): each names its rule and carries its evidence
+  const sg = (perms, params) => read('reports.margin_suggestions', perms, params);
+  const low = await finished(mokoena, 'Sugg low', 100000, 8, 0, false);
+  const heavy = await finished(dlamini, 'Sugg heavy labour', 100000, 1, 600, false);
+  const rose = await finished(mokoena, 'Sugg pine', 100000, 2, 30, false, pine);
+  const okj = await finished(dlamini, 'Sugg in line', 100000, 2, 5, false);
+  const s1 = await sg(FULL, { jobId: low });
+  const ru = (r, id) => r.suggestions.filter((x) => x.rule === id);
+  check(s1.found && ru(s1, 'below_own_average').length === 1 && ru(s1, 'below_own_average')[0].kind === 'suggestion' && /20% on materials only, 60 points under the 80%/.test(ru(s1, 'below_own_average')[0].text), `a job well under its own history is told so, in figures the history holds (${ru(s1, 'below_own_average')[0] && ru(s1, 'below_own_average')[0].text})`);
+  check(ru(s1, 'labour_not_logged').length === 1 && /labour is not in its margin/.test(ru(s1, 'labour_not_logged')[0].text), 'a job with no hours logged is told its margin has no labour in it');
+  check(s1.suggestions.every((x) => x.evidence.length >= 1 && x.rule && x.text), 'every suggestion names its rule and carries evidence; one with none is never shown');
+  const e1 = ru(s1, 'below_own_average')[0].evidence;
+  check(e1.some((e) => e.jobId === low && e.percent === 20) && [hB, hC, hD].every((id) => e1.some((e) => e.jobId === id)), 'the evidence is this job and each earlier job it was compared with');
+  const s2 = await sg(FULL, { jobId: heavy });
+  check(ru(s2, 'labour_heavier_than_usual').length === 1 && ru(s2, 'better_than_usual').length === 1 && ru(s2, 'better_than_usual')[0].kind === 'observation' && ru(s2, 'below_own_average').length === 0, 'heavy labour is flagged, and a good materials result is an observation, not advice');
+  const s3 = await sg(FULL, { jobId: rose });
+  const up = ru(s3, 'supplier_price_rose');
+  check(up.length === 2 && up.some((x) => /Oakridge's price for Pine board has gone up 9\.1%, from R55\.00 to R60\.00/.test(x.text)) && up.some((x) => /gone up 6%, from R100\.00 to R106\.00/.test(x.text)) && up.every((x) => x.evidence.length === 2 && x.evidence.every((e) => e.moveId > 0)), `a supplier price that rose is named with both receipts behind it (${up.map((x) => x.text)})`);
+  const s4 = await sg(FULL, { jobId: okj });
+  check(s4.suggestions.length === 0 && typeof s4.noneBecause === 'string' && /No rule applies/.test(s4.noneBecause), 'when no rule applies the answer says so instead of inventing advice');
+  const s5 = await sg(['job.read'], { jobId: low });
+  check(s5.found && s5.costShown === false && s5.suggestions.length === 0 && s5.withheld.length === 1 && !/\b(20%|60 points|80%)\b/.test(JSON.stringify(s5)), 'a member who may not see stock values gets no suggestions and is told why');
+  check((await sg(FULL, { documentId: loose.id })).reason === 'not_tied_to_a_job', 'an invoice with no job has nothing to suggest');
+  const evCount = async () => (await w.env.OFFICE_DB.prepare('SELECT COUNT(*) AS n FROM eng_event').first()).n;
+  const before = await evCount();
+  await sg(FULL, { jobId: low });
+  check((await evCount()) === before, 'asking for suggestions records nothing');
+  const sgv = capabilities.READS.find((q) => q.id === 'reports.margin_suggestions');
+  check(!sgv.validate({}).ok && !sgv.validate({ jobId: 1, documentId: 2 }).ok && sgv.validate({ documentId: 5 }).ok, 'the request must name the job or the invoice, one of them');
 });
 
 if (require.main === module) kit.standalone(module.exports);

@@ -27,6 +27,7 @@ export const MEASURES = [
   { id: "job_margin_views", label: "Margin on a sale", definition: "The margin on the job an invoice belongs to, shown with materials only, and with labour as well when time has been logged. When no time has been logged the answer says labour is not factored in. Shown only to someone who may see stock values.", source: "the job's invoices, expenses, stock issued and time logged" },
   { id: "job_margin_history", label: "Margin against your own earlier jobs", definition: "For each product issued to the job, the other finished jobs that used it, with each one's margin and an overall figure (their total profit over their total income). With fewer than two earlier jobs no overall figure is given and the answer says so. Shown only to someone who may see stock values.", source: "finished jobs, their invoices, expenses, stock issued and time logged" },
   { id: "supplier_price_change", label: "Supplier price change", definition: "What a product cost the last time it came in, against the time before (or the last time on or before a date you give), per supplier. A receipt that was reversed is ignored. Shown only to someone who may see stock values.", source: "stock receipts and the supplier bills they came in on" },
+  { id: "margin_suggestions", label: "Suggestions about a job's margin", definition: "Short suggestions from named rules, each with the facts it rests on: margin under (or over) what your earlier jobs of the same product made, labour heavier than usual, a supplier price that rose, hours not logged. Advice only; it records nothing. Shown only to someone who may see stock values.", source: "the job's margin, your earlier finished jobs and supplier receipts" },
   { id: "period_change", label: "This period against the one before", definition: "Income, cost of sales, expenses and profit from the books for a period, against the period of the same length straight before it. A change is the difference and its percent of the earlier figure (none when the earlier figure was nothing). Nothing here says why a figure changed.", source: "the books' profit and loss" },
   { id: "monthly_trend", label: "Month by month", definition: "Income, costs and profit from the books for each of the last months, oldest first, so a trend can be seen.", source: "the books' profit and loss" },
 ] as const;
@@ -205,6 +206,45 @@ export async function priceChange(env: Env, showStockValue: boolean, scope: { it
   }
   rows.sort((a, b) => Math.abs(b.changePercent ?? 0) - Math.abs(a.changePercent ?? 0) || a.itemId - b.itemId);
   return { ...base, rows, withheld: [] };
+}
+
+// ---- suggestions from named rules (slice 4). Asked for, never unprompted; each one names the rule that produced it and carries the facts it rests on, and a rule that finds nothing says nothing. Advice only: this records nothing. The words are written here from the figures, so no figure can appear that the result does not hold. The thresholds are named below and returned with the answer.
+export const SUGGEST_GAP_POINTS = 5, SUGGEST_PRICE_RISE_PERCENT = 3;
+export interface Evidence { label: string; percent?: number; valueMinor?: number; jobId?: number; moveId?: number; documentId?: number; on?: string }
+export interface Suggestion { rule: string; kind: "suggestion" | "observation"; text: string; evidence: Evidence[] }
+export type SuggestionsResult =
+  | { found: false; reason: "not_tied_to_a_job" | "no_such_job"; measure: string }
+  | { found: true; jobId: number; description: string; costShown: boolean; suggestions: Suggestion[]; noneBecause: string | null; notes: string[]; withheld: string[]; thresholds: { gapPoints: number; priceRisePercent: number }; measure: string };
+const randText = (minor: number): string => `R${(minor / 100).toFixed(2)}`;
+
+export async function marginSuggestions(env: Env, today: string, showStockValue: boolean, scope: { jobId?: number; documentId?: number }): Promise<SuggestionsResult> {
+  const here = await marginFor(env, today, showStockValue, scope);
+  if (!here.found) return { found: false, reason: here.reason, measure: "margin_suggestions" };
+  const base = { found: true as const, jobId: here.jobId, description: here.description, costShown: showStockValue, thresholds: { gapPoints: SUGGEST_GAP_POINTS, priceRisePercent: SUGGEST_PRICE_RISE_PERCENT }, measure: "margin_suggestions" };
+  if (!showStockValue || here.materialsOnly === null) return { ...base, suggestions: [], noneBecause: null, notes: [], withheld: ["suggestions about this job's margin, because they rest on what the materials and the labour cost and this member may not see stock values"] };
+  const out: Suggestion[] = [], notes: string[] = [];
+  const mine = here.materialsOnly.marginPercent, mineLab = here.withLabour ? here.withLabour.marginPercent : null;
+  const hist = await marginHistory(env, today, true, { jobId: here.jobId });
+  const products = hist.found ? hist.products : [];
+  for (const p of products) {
+    if (p.note) notes.push(p.note);
+    const ev = (): Evidence[] => [{ label: "This job, materials only", percent: mine ?? undefined, jobId: here.jobId }, ...p.otherJobs.map((o) => ({ label: `${o.description} (${o.partyName})`, percent: o.materialsOnlyPercent ?? undefined, jobId: o.jobId }))];
+    if (mine !== null && p.overallMaterialsOnlyPercent !== null) {
+      const gap = p.overallMaterialsOnlyPercent - mine;
+      if (gap >= SUGGEST_GAP_POINTS) out.push({ rule: "below_own_average", kind: "suggestion", text: `This job made ${mine}% on materials only, ${gap} points under the ${p.overallMaterialsOnlyPercent}% your ${p.count} earlier finished ${p.name} jobs made overall. Worth checking what was different: the quantity used, the price quoted, or a cost that went up.`, evidence: ev() });
+      else if (-gap >= SUGGEST_GAP_POINTS) out.push({ rule: "better_than_usual", kind: "observation", text: `This job made ${mine}% on materials only, ${-gap} points over the ${p.overallMaterialsOnlyPercent}% your ${p.count} earlier finished ${p.name} jobs made overall.`, evidence: ev() });
+    }
+    if (mineLab !== null && p.overallWithLabourPercent !== null && p.overallWithLabourPercent - mineLab >= SUGGEST_GAP_POINTS)
+      out.push({ rule: "labour_heavier_than_usual", kind: "suggestion", text: `With labour this job made ${mineLab}%, ${p.overallWithLabourPercent - mineLab} points under the ${p.overallWithLabourPercent}% your earlier ${p.name} jobs that logged time made. The time on this job may be worth a look.`, evidence: [{ label: "This job, with labour", percent: mineLab, jobId: here.jobId }, ...p.otherJobs.filter((o) => o.withLabourPercent !== null).map((o) => ({ label: `${o.description} (${o.partyName})`, percent: o.withLabourPercent as number, jobId: o.jobId }))] });
+    for (const r of (await priceChange(env, true, { itemId: p.itemId })).rows) {
+      if (r.changePercent !== null && r.baseline && r.changePercent >= SUGGEST_PRICE_RISE_PERCENT)
+        out.push({ rule: "supplier_price_rose", kind: "suggestion", text: `${r.supplierName ?? "A supplier"}'s price for ${r.itemName} has gone up ${r.changePercent}%, from ${randText(r.baseline.unitCostMinor)} to ${randText(r.latest.unitCostMinor)} per ${r.unit}. Quote new work on the current price.`, evidence: [{ label: `Earlier receipt (${r.baseline.on})`, valueMinor: r.baseline.unitCostMinor, moveId: r.baseline.moveId, documentId: r.baseline.documentId ?? undefined, on: r.baseline.on }, { label: `Latest receipt (${r.latest.on})`, valueMinor: r.latest.unitCostMinor, moveId: r.latest.moveId, documentId: r.latest.documentId ?? undefined, on: r.latest.on }] });
+    }
+  }
+  if (!here.labourLogged) out.push({ rule: "labour_not_logged", kind: "suggestion", text: "No time has been logged on this job, so labour is not in its margin. Log the hours to see the real margin.", evidence: [{ label: "Hours logged on this job: none", jobId: here.jobId }] });
+  const order = ["below_own_average", "labour_heavier_than_usual", "supplier_price_rose", "labour_not_logged", "better_than_usual"];
+  out.sort((a, b) => order.indexOf(a.rule) - order.indexOf(b.rule));
+  return { ...base, suggestions: out, noneBecause: out.length === 0 ? (products.length === 0 ? "No stock has been issued to this job, so there is nothing to compare it with and no rule applies." : "No rule applies: this job's margin is in line with your earlier jobs of the same product, no supplier price has risen enough to matter, and its hours are logged.") : null, notes, withheld: [] };
 }
 
 // ---- time: a period against the one before it, and month by month. Every figure is the books' own profit and loss; this adds only differences, percents and a month grid, never a cause. -------------------------------------------------------

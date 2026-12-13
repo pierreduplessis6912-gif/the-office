@@ -209,12 +209,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const id = path === "/engine/reports/aged-receivables" ? "reports.aged_receivables" : path === "/engine/reports/aged-payables" ? "reports.aged_payables" : "reports.job_profit";
     return answer(await invokeRead(env, member, id, url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
   }
-  if (request.method === "GET" && (path === "/engine/reports/margin" || path === "/engine/reports/margin-history")) {
+  if (request.method === "GET" && (path === "/engine/reports/margin" || path === "/engine/reports/margin-history" || path === "/engine/reports/margin-suggestions")) {
     // The margin on a sale: the invoice (documentId) or the job (jobId), as the number it is; the engine checks the rest.
     const sp = url.searchParams, p: Record<string, unknown> = {};
     for (const k of ["documentId", "jobId"]) if (sp.get(k) !== null) p[k] = /^\d+$/.test(sp.get(k) as string) ? Number(sp.get(k)) : sp.get(k);
     if (sp.get("asOf")) p.asOf = sp.get("asOf");
-    return answer(await invokeRead(env, member, path.endsWith("-history") ? "reports.margin_history" : "reports.margin", p));
+    return answer(await invokeRead(env, member, path.endsWith("-history") ? "reports.margin_history" : path.endsWith("-suggestions") ? "reports.margin_suggestions" : "reports.margin", p));
   }
   if (request.method === "GET" && path === "/engine/reports/price-change") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
