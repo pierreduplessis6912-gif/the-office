@@ -1,5 +1,7 @@
 // A RECORDED answer of the engine's margin read (reports.margin), for the demo app only (lib/engine_main.dart): the real engine was run over an invoice tied to a job with materials bought, stock issued and four hours of time logged, and its answer saved here as it came out. Nothing in it is invented by the app. The invoice is record 1, the one the demo already opens. It is not a live business.
 const Map<String, String> demoMarginFixtures = <String, String>{
+  // The demo's invoice list: the one invoice the demo can open (its figures are those of the recorded invoice #1 in engine_fixtures.dart).
+  'assistant-invoices': r'''{"status": 200, "body": {"status": "ok", "result": {"invoices": [{"id": 1, "number": 1, "partyName": "Mokoena", "issuedOn": "2026-10-01", "grossMinor": 115000, "outstandingMinor": 85000}], "count": 1, "owingMinor": 85000, "truncated": false}}}''',
   'read:/engine/reports/margin?documentId=1': r'''{
   "status": 200,
   "body": {

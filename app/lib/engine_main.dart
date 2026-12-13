@@ -10,6 +10,7 @@ import 'engine/engine_api.dart';
 import 'engine/engine_fixtures.dart';
 import 'engine/assistant_panel.dart';
 import 'engine/engine_shell.dart';
+import 'engine/invoices_room.dart';
 import 'features/orb/orb_overlay.dart';
 
 void main() {
@@ -84,7 +85,7 @@ class _EngineDemoHomeState extends State<EngineDemoHome> {
     final assistantApi = _assistantApis.putIfAbsent(_scenario, () => _api() as FixtureEngineApi);
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0B),
-      body: _tab == 0 ? _slice() : SafeArea(child: AssistantPanel(key: ValueKey<String>('assistant-$_scenario'), api: assistantApi, footnote: 'Recorded engine answers, not a live business. Showing: ${_label()}.')),
+      body: _tab == 0 ? _slice() : _tab == 2 ? SafeArea(child: InvoicesRoom(key: ValueKey<String>('invoices-$_scenario'), api: assistantApi)) : SafeArea(child: AssistantPanel(key: ValueKey<String>('assistant-$_scenario'), api: assistantApi, footnote: 'Recorded engine answers, not a live business. Showing: ${_label()}.')),
       bottomNavigationBar: NavigationBar(
         key: const Key('demo-tabs'),
         selectedIndex: _tab,
@@ -92,6 +93,7 @@ class _EngineDemoHomeState extends State<EngineDemoHome> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'What is owed'),
           NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Assistant'),
+          NavigationDestination(icon: Icon(Icons.receipt_long_outlined), label: 'Invoices'),
         ],
       ),
     );
