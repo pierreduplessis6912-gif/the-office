@@ -5,6 +5,7 @@
 // The menu at the top right switches who is asking and what the business has, so every honest answer (a restricted member, a business without the capability, a member who cannot record, a stale approval, two customers with one name) can be seen.
 import 'package:flutter/material.dart';
 
+import 'data/demo_margin_fixture.dart';
 import 'engine/engine_api.dart';
 import 'engine/engine_fixtures.dart';
 import 'engine/assistant_panel.dart';
@@ -54,7 +55,7 @@ class EngineDemoHome extends StatefulWidget {
 }
 
 class _EngineDemoHomeState extends State<EngineDemoHome> {
-  final Map<String, EngineResponse> _fixtures = engineResponsesFrom(engineFixtureJson);
+  final Map<String, EngineResponse> _fixtures = engineResponsesFrom(<String, String>{...engineFixtureJson, ...demoMarginFixtures});
   String _scenario = 'accountant';
   int _tab = 0;   // 0: the first slice (what a customer owes); 1: the assistant (everything built since)
   final Map<String, FixtureEngineApi> _assistantApis = <String, FixtureEngineApi>{};
