@@ -1,0 +1,31 @@
+{
+ "when": "2026-12-13T16:05:13.332818Z",
+ "run": "49131614175",
+ "business": "staging-start-49131614175",
+ "story_passed": true,
+ "postdeploy_passed": true,
+ "checks": [
+  "ok   without the admin keys the door is shut and nothing is made",
+  "ok   an invalid business id is refused",
+  "ok   a new business is made and started on the engine",
+  "ok   asking again says it was already started",
+  "ok   its own object reports engine mode",
+  "ok   it holds NO engine facts (only its configuration rows)",
+  "ok   the integrity verifier reports OK with no problems",
+  "ok   its owner signs in to an engine business as owner",
+  "ok   the owner can read the attention list of a business with nothing in it",
+  "ok   and the parties list, which is empty",
+  "ok   setup: a business made the ordinary way exists",
+  "ok   the door refuses a business that already exists some other way",
+  "ok   and that business was NOT switched to the engine",
+  "ok   the door refuses an owner who already belongs to another business",
+  "ok    the service answers /health",
+  "ok    a member's session is accepted and names the business",
+  "ok    the member can read the attention list (200, with its own shape)",
+  "ok    the member can read the aged receivables report",
+  "ok    the admin status of the business's own object answers",
+  "ok    the engine mode is engine",
+  "ok    the integrity verifier reports OK with no problems",
+  "ok    every engine table has a readable row count"
+ ]
+}
