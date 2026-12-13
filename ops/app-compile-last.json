@@ -1,18 +1,13 @@
 {
- "commit": "2df84f7",
- "when": "2026-12-07T12:09:14.566086+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time logged on a job is sent as minutes and the hourly cost in cents, and a removal names the entry",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time without hours or an hourly cost is not sent, and hours read naturally",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: choosing a person fills their hourly rate and sends their name with the time",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 578 tests passed."
+ "commit": "ba8e8b8",
+ "when": "2026-12-13T17:22:46.708410+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 Missing concrete implementations of 'EngineApi.peekInvoices' and 'EngineApi.peekRecord'. Try implementing the missing methods, or make the class abstract \u2022 lib/engine/engine_api.dart:153:7 \u2022 n"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
