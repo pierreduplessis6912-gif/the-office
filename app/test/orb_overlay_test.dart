@@ -1,6 +1,7 @@
 // The small orb (lib/features/orb/orb_overlay.dart) and the page tags (lib/core/page_scope.dart). Pinned: no orb on a page with no tag; a tagged page shows the orb; tapping it names the page it is about and says it is not connected yet; going back removes it; stacked pages scope to the one on top; a tag with no host above it does nothing.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 
@@ -99,5 +100,49 @@ void main() {
     r.remove(a);
     expect(r.current, isNull);
     expect(r.depth, 0);
+  });
+
+  testWidgets('a page that offers a question: tapping it shows the answer, a switch between views, the note, and the records behind a line', (tester) async {
+    const answer = OrbAnswer('Margin on Lounge floor', <AnswerView>[
+      AnswerView('With labour', 'Margin 51% · profit R1,020.00', <AnswerRow>[AnswerRow('Labour (90 min logged)', 'R180.00', sources: <AnswerRow>[AnswerRow('2026-11-28 · 90 min', 'R180.00')])]),
+      AnswerView('Materials only', 'Margin 60% · profit R1,200.00', <AnswerRow>[AnswerRow('Total cost', 'R800.00')]),
+    ], <String>['Labour is counted at the hourly cost entered.']);
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (id) async => id == 'margin' ? answer : null, child: const Scaffold(body: Text('page'))),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
+    expect(find.byKey(const Key('orb-stub-note')), findsNothing);
+    await tester.tap(find.byKey(const Key('orb-q-margin')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('orb-answer')), findsOneWidget);
+    expect(find.text('Margin 51% · profit R1,020.00'), findsOneWidget);
+    expect(find.text('2026-11-28 · 90 min'), findsNothing, reason: 'the records behind a line stay closed until it is tapped');
+    await tester.tap(find.byKey(const Key('orb-row-With labour/0')));
+    await tester.pump();
+    expect(find.text('2026-11-28 · 90 min'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('orb-view-1')));
+    await tester.pump();
+    expect(find.text('Margin 60% · profit R1,200.00'), findsOneWidget);
+    expect(find.text('Labour is counted at the hourly cost entered.'), findsOneWidget);
+    expect(find.text('These are facts from your records. Nothing has been recorded.'), findsOneWidget);
+  });
+
+  testWidgets('a question that cannot be read says so and shows no answer', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (id) async => null, child: const Scaffold(body: Text('page'))),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('orb-q-margin')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const Key('orb-failed')), findsOneWidget);
+    expect(find.byKey(const Key('orb-answer')), findsNothing);
   });
 }

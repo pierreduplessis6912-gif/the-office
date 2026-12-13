@@ -24,6 +24,7 @@ export const MEASURES = [
   { id: "job_cost", label: "Job cost", definition: "Expenses tied to the job before VAT, plus the stock issued to the job at what it cost when it was bought, plus the time logged on the job at the hourly cost entered with it. If materials were bought for the job AND the same stock was issued to it, the row warns that one may be counted twice.", source: "expenses tied to the job, stock issued to it and time logged on it" },
   { id: "job_profit", label: "Job profit to date", definition: "Job income less job cost. A job still being worked on has costs yet to come, so this is profit so far, not the final figure. Shown only to someone who may see stock values.", source: "job income and job cost" },
   { id: "job_margin", label: "Job margin", definition: "Job profit as a share of job income, in whole percent. Not shown when nothing has been invoiced.", source: "job profit and job income" },
+  { id: "job_margin_views", label: "Margin on a sale", definition: "The margin on the job an invoice belongs to, shown with materials only, and with labour as well when time has been logged. When no time has been logged the answer says labour is not factored in. Shown only to someone who may see stock values.", source: "the job's invoices, expenses, stock issued and time logged" },
   { id: "period_change", label: "This period against the one before", definition: "Income, cost of sales, expenses and profit from the books for a period, against the period of the same length straight before it. A change is the difference and its percent of the earlier figure (none when the earlier figure was nothing). Nothing here says why a figure changed.", source: "the books' profit and loss" },
   { id: "monthly_trend", label: "Month by month", definition: "Income, costs and profit from the books for each of the last months, oldest first, so a trend can be seen.", source: "the books' profit and loss" },
 ] as const;
@@ -107,6 +108,34 @@ export async function jobProfit(env: Env, today: string, showStockValue: boolean
   rows.sort((a, b) => (b.profitMinor ?? Number.NEGATIVE_INFINITY) - (a.profitMinor ?? Number.NEGATIVE_INFINITY) || a.jobId - b.jobId);
   const income = rows.reduce((s, r) => s + r.incomeMinor, 0);
   return { rows, totals: { incomeMinor: income, costMinor: showStockValue ? rows.reduce((s, r) => s + (r.costMinor ?? 0), 0) : null, profitMinor: showStockValue ? rows.reduce((s, r) => s + (r.profitMinor ?? 0), 0) : null }, stockCostShown: showStockValue, measure: "job_profit" };
+}
+
+// ---- margin on a sale: the job an invoice belongs to, its materials and its labour, shown more than one way. Labour is a CHOICE the owner makes (materials only, or with labour); when no time has been logged the answer says labour is not factored and gives no "with labour" figure, so a materials-only margin is never presented as the final one. Stock and labour cost are shown only to a member who may see stock values.
+export interface MarginView { costMinor: number; profitMinor: number; marginPercent: number | null }
+export type MarginResult =
+  | { found: false; reason: "not_tied_to_a_job" | "no_such_job"; measure: string }
+  | { found: true; jobId: number; description: string; partyName: string; status: string; incomeMinor: number; documents: Array<{ id: number; kind: string }>; costShown: boolean;
+      materialsOnly: (MarginView & { expensesMinor: number; stockMinor: number }) | null; withLabour: (MarginView & { labourMinor: number; labourMinutes: number }) | null; labourLogged: boolean; notFactored: string[];
+      withheld: string[]; warnings: Array<{ kind: string; text: string }>;
+      sources: { stock: Array<{ moveId: number; name: string; valueMinor: number; occurredOn: string }>; time: Array<{ id: number; workedOn: string; minutes: number; costMinor: number }> }; measure: string };
+const viewOf = (income: number, cost: number): MarginView => ({ costMinor: cost, profitMinor: income - cost, marginPercent: income > 0 ? Math.round(((income - cost) * 100) / income) : null });
+
+export async function marginFor(env: Env, today: string, showStockValue: boolean, scope: { jobId?: number; documentId?: number }): Promise<MarginResult> {
+  let jobId: number | null = scope.jobId ?? null;
+  if (jobId === null && scope.documentId !== undefined) jobId = (await many<{ job_id: number }>(env, "SELECT job_id FROM eng_job_link WHERE document_id = ? ORDER BY id LIMIT 1", scope.documentId))[0]?.job_id ?? null;
+  if (jobId === null) return { found: false, reason: "not_tied_to_a_job", measure: "job_margin" };
+  const row = (await jobProfit(env, today, showStockValue)).rows.find((r) => r.jobId === jobId);
+  if (!row) return { found: false, reason: "no_such_job", measure: "job_margin" };
+  const base = { found: true as const, jobId: row.jobId, description: row.description, partyName: row.partyName, status: row.status, incomeMinor: row.incomeMinor, documents: row.documents, costShown: showStockValue, warnings: row.warnings, measure: "job_margin" };
+  if (!showStockValue || row.stockCostMinor === null) return { ...base, materialsOnly: null, withLabour: null, labourLogged: row.labourMinutes > 0, notFactored: [], withheld: ["what the materials and the labour cost, because this member may not see stock values"], sources: { stock: [], time: [] } };
+  const job = (await allJobs(env, { status: "any" }, today)).find((j) => j.id === jobId);
+  const stockLines = job ? (await stockForJob(env, jobId, job.reference)).issued : [];
+  const lab = await labourFor(env, jobId), logged = lab.minutes > 0, materials = row.expensesMinor + row.stockCostMinor;
+  return { ...base,
+    materialsOnly: { ...viewOf(row.incomeMinor, materials), expensesMinor: row.expensesMinor, stockMinor: row.stockCostMinor },
+    withLabour: logged ? { ...viewOf(row.incomeMinor, materials + lab.costMinor), labourMinor: lab.costMinor, labourMinutes: lab.minutes } : null,
+    labourLogged: logged, notFactored: logged ? [] : ["labour"], withheld: [],
+    sources: { stock: stockLines.map((m) => ({ moveId: m.moveId, name: m.name, valueMinor: m.valueMinor, occurredOn: m.occurredOn })), time: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, costMinor: t.costMinor })) } };
 }
 
 // ---- time: a period against the one before it, and month by month. Every figure is the books' own profit and loss; this adds only differences, percents and a month grid, never a cause. -------------------------------------------------------

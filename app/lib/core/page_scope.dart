@@ -1,12 +1,18 @@
 // What page the person is looking at, so the small orb can ask about it (docs/decisions/app-architecture.md, "orb above navigator with page tags"). A page wraps itself in PageTag; the orb reads the newest tag. A page that is not tagged has no orb. No network, no storage: a list of what is open right now.
 import 'package:flutter/widgets.dart';
 
+import 'orb_answer.dart';
+
 /// One tagged page: what kind of thing it shows, which one, and the words for it.
 class PageInfo {
   final String kind;
   final int? id;
   final String label;
-  const PageInfo(this.kind, this.id, this.label);
+
+  /// What the orb offers to answer here, and how. None means the orb only names the page.
+  final List<OrbQuestion> questions;
+  final OrbAsk? ask;
+  const PageInfo(this.kind, this.id, this.label, {this.questions = const <OrbQuestion>[], this.ask});
 }
 
 /// The tags of the pages open now, oldest first; the last is the one on top.
@@ -34,11 +40,11 @@ class PageScopeRegistry extends ChangeNotifier {
     return e;
   }
 
-  void update(Object token, PageInfo info) {
+  void update(Object token, PageInfo info, {bool notify = true}) {
     final i = _open.indexWhere((e) => identical(e, token));
     if (i < 0) return;
     _open[i].info = info;
-    _changed();
+    if (notify) _changed();
   }
 
   void remove(Object token) {
@@ -68,8 +74,10 @@ class PageTag extends StatefulWidget {
   final String kind;
   final int? id;
   final String label;
+  final List<OrbQuestion> questions;
+  final OrbAsk? ask;
   final Widget child;
-  const PageTag({super.key, required this.kind, this.id, required this.label, required this.child});
+  const PageTag({super.key, required this.kind, this.id, required this.label, this.questions = const <OrbQuestion>[], this.ask, required this.child});
 
   @override
   State<PageTag> createState() => _PageTagState();
@@ -79,7 +87,7 @@ class _PageTagState extends State<PageTag> {
   PageScopeRegistry? _registry;
   Object? _token;
 
-  PageInfo get _info => PageInfo(widget.kind, widget.id, widget.label);
+  PageInfo get _info => PageInfo(widget.kind, widget.id, widget.label, questions: widget.questions, ask: widget.ask);
 
   @override
   void didChangeDependencies() {
@@ -99,7 +107,11 @@ class _PageTagState extends State<PageTag> {
   void didUpdateWidget(PageTag old) {
     super.didUpdateWidget(old);
     final t = _token;
-    if (t != null && (old.kind != widget.kind || old.id != widget.id || old.label != widget.label)) {
+    if (t == null) return;
+    // The page rebuilds often and hands in a fresh callback each time: keep the newest one, and tell the orb only when what the page is about has changed.
+    final moved = old.kind != widget.kind || old.id != widget.id || old.label != widget.label || old.questions.length != widget.questions.length;
+    _registry?.update(t, _info, notify: false);
+    if (moved) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _token != null) _registry?.update(_token!, _info);
       });

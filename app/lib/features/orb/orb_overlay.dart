@@ -1,6 +1,7 @@
-// The small orb on every tagged inner page (docs/decisions/ui-target.md, "small orb"; app-architecture.md, "orb above navigator"). Tap it and a panel says what page the question is about. THIS IS THE STUB: no microphone and no engine yet, so the panel says so plainly and answers nothing. It exists to prove the placement, the page scope and the back behaviour before the voice and the answers are built on it.
+// The small orb on every tagged inner page (docs/decisions/ui-target.md, "small orb"; app-architecture.md, "orb above navigator"). Tap it and a panel says what page the question is about and offers the questions that page can answer; an answer is drawn as figures with the records behind each (tap a line to open them), the owner can switch between views (with labour, materials only), and what the answer did not factor in is stated. No microphone yet: the questions are tapped, not spoken. Facts only; nothing is recorded.
 import 'package:flutter/material.dart';
 
+import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 
 const Color _orbRed = Color(0xFFC0452B);
@@ -21,6 +22,38 @@ class OrbOverlay extends StatefulWidget {
 class _OrbOverlayState extends State<OrbOverlay> {
   final PageScopeRegistry _registry = PageScopeRegistry();
   bool _open = false;
+  String? _forPage;      // which page the answer on show belongs to
+  String? _asked;        // the question being shown
+  OrbAnswer? _answer;
+  bool _loading = false;
+  bool _failed = false;
+  int _view = 0;
+  final Set<String> _opened = <String>{};
+
+  void _reset(String pageKey) {
+    _forPage = pageKey;
+    _asked = null;
+    _answer = null;
+    _loading = false;
+    _failed = false;
+    _view = 0;
+    _opened.clear();
+  }
+
+  Future<void> _ask(PageInfo page, OrbQuestion q) async {
+    final ask = page.ask;
+    if (ask == null) return;
+    final key = '${page.kind}/${page.id}';
+    setState(() { _asked = q.id; _answer = null; _loading = true; _failed = false; _view = 0; _opened.clear(); });
+    OrbAnswer? got;
+    try {
+      got = await ask(q.id);
+    } catch (_) {
+      got = null;
+    }
+    if (!mounted || _forPage != key || _asked != q.id) return;
+    setState(() { _answer = got; _failed = got == null; _loading = false; });
+  }
 
   @override
   void dispose() {
@@ -49,7 +82,78 @@ class _OrbOverlayState extends State<OrbOverlay> {
     );
   }
 
+  Widget _panel(PageInfo page) {
+    const grey = TextStyle(color: Color(0xFF6B625B), fontSize: 13);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      Text(askingAbout(page), key: const Key('orb-scope'), style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 8),
+      if (page.questions.isEmpty || page.ask == null)
+        const Text('Talking to the orb is not connected yet. Nothing is listened to and nothing is recorded.', key: Key('orb-stub-note'), style: grey)
+      else ...[
+        for (final q in page.questions)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: OutlinedButton(key: Key('orb-q-${q.id}'), onPressed: _loading ? null : () => _ask(page, q), child: Align(alignment: Alignment.centerLeft, child: Text(q.label))),
+          ),
+        if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: grey),
+        if (_failed) const Text('I could not read that just now. Try again.', key: Key('orb-failed'), style: grey),
+        if (_answer != null) _answerBody(_answer!),
+      ],
+    ]);
+  }
+
+  Widget _answerBody(OrbAnswer a) {
+    const grey = TextStyle(color: Color(0xFF6B625B), fontSize: 13);
+    final view = a.views.isEmpty ? null : a.views[_view.clamp(0, a.views.length - 1)];
+    return Column(key: const Key('orb-answer'), crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 6),
+      Text(a.title, style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+      if (a.views.length > 1)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Wrap(spacing: 8, children: [
+            for (var i = 0; i < a.views.length; i++)
+              ChoiceChip(key: Key('orb-view-$i'), label: Text(a.views[i].label), selected: i == _view, onSelected: (_) => setState(() { _view = i; _opened.clear(); })),
+          ]),
+        ),
+      if (view != null) ...[
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: const TextStyle(color: _ink, fontSize: 18, fontWeight: FontWeight.w600))),
+        for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
+      ],
+      for (final n in a.notes)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
+      const Padding(padding: EdgeInsets.only(top: 8), child: Text('These are facts from your records. Nothing has been recorded.', style: grey)),
+    ]);
+  }
+
+  Widget _row(AnswerRow r, String key) {
+    final open = _opened.contains(key);
+    final has = r.sources.isNotEmpty;
+    final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: const Color(0xFF6B625B)),
+      Expanded(child: Text(r.label, style: const TextStyle(color: _ink, fontSize: 13))),
+      if (r.value.isNotEmpty) Text(r.value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w600)),
+    ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: has ? InkWell(key: Key('orb-row-$key'), onTap: () => setState(() { open ? _opened.remove(key) : _opened.add(key); }), child: line) : line,
+      ),
+      if (open)
+        for (final c in r.sources)
+          Padding(
+            padding: const EdgeInsets.only(left: 18, bottom: 2),
+            child: Row(children: [
+              Expanded(child: Text(c.label, style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12))),
+              if (c.value.isNotEmpty) Text(c.value, style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12)),
+            ]),
+          ),
+    ]);
+  }
+
   Widget _orb(PageInfo page) {
+    final pageKey = '${page.kind}/${page.id}';
+    if (_forPage != pageKey) _reset(pageKey);
     return Positioned(
       right: 16,
       bottom: 16,
@@ -64,15 +168,12 @@ class _OrbOverlayState extends State<OrbOverlay> {
               if (_open)
                 Container(
                   key: const Key('orb-panel'),
-                  width: 280,
+                  width: 320,
+                  constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.6),
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: const Color(0xFFFFFBF5), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE4DACB))),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(askingAbout(page), key: const Key('orb-scope'), style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 6),
-                    const Text('Talking to the orb is not connected yet. Nothing is listened to and nothing is recorded.', key: Key('orb-stub-note'), style: TextStyle(color: Color(0xFF6B625B), fontSize: 13)),
-                  ]),
+                  child: SingleChildScrollView(child: _panel(page)),
                 ),
               Semantics(
                 button: true,

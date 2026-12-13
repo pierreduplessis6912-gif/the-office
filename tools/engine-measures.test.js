@@ -88,6 +88,31 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   const warned = (await read('reports.job_profit', ['job.read', 'stock.value'], { asOf: TODAY })).rows.find((x) => x.jobId === job);
   check(warned.warnings.length === 1 && warned.warnings[0].kind === 'materials_and_stock' && /counted twice/.test(warned.warnings[0].text) && warned.expensesMinor === 30000, `materials bought for the job and stock issued to it raise a double-count warning, and both still count (${JSON.stringify(warned.warnings)})`);
 
+  // ---- margin on a sale (reports.margin): one invoice, its job, materials only and with labour
+  const mg = (perms, params) => read('reports.margin', perms, params);
+  const FULL = ['job.read', 'stock.value'];
+  const m1 = await mg(FULL, { documentId: jinv.id });
+  check(m1.found && m1.jobId === job && m1.incomeMinor === warned.incomeMinor && m1.materialsOnly.costMinor === warned.expensesMinor + warned.stockCostMinor && m1.materialsOnly.expensesMinor === warned.expensesMinor && m1.materialsOnly.stockMinor === warned.stockCostMinor, `an invoice resolves to its job and shows materials only (${JSON.stringify(m1.materialsOnly)})`);
+  check(m1.labourLogged && m1.withLabour && m1.withLabour.costMinor === warned.costMinor && m1.withLabour.profitMinor === warned.profitMinor && m1.withLabour.marginPercent === warned.marginPercent && m1.withLabour.labourMinutes === 90 && m1.notFactored.length === 0, 'with labour agrees with job profit, and nothing is left out when time is logged');
+  check(m1.materialsOnly.marginPercent === Math.round(((m1.incomeMinor - m1.materialsOnly.costMinor) * 100) / m1.incomeMinor) && m1.materialsOnly.profitMinor > m1.withLabour.profitMinor, 'materials only is the higher margin, worked from the same income');
+  check(m1.sources.time.length === 1 && m1.sources.time[0].costMinor === 18000 && m1.sources.stock.length === 1 && m1.sources.stock[0].valueMinor === 50000 && m1.documents.some((d) => d.id === jinv.id), 'every figure names the records behind it (time entries, stock issued, documents)');
+  check(JSON.stringify(await mg(FULL, { jobId: job })) === JSON.stringify(m1), 'asking by the job gives the same answer as asking by its invoice');
+  const nolab = (await facts.createJob(w.env, { partyId: dlamini, description: 'No time logged' }, CTX)).jobId;
+  const ninv = await inv(dlamini, '2026-11-25', 100000);
+  await facts.linkToJob(w.env, { jobId: nolab, documentId: ninv.id }, CTX);
+  const nexp = await facts.recordExpense(w.env, { supplierId: vendor, incurredOn: '2026-11-26', method: 'eft', category: 'materials', currency: 'ZAR', amountsIncludeTax: true, lines: [{ description: 'Glue', amountMinor: 11500, taxBp: 1500 }], amountPaidMinor: 11500, taxInvoiceHeld: true }, CTX);
+  await facts.linkToJob(w.env, { jobId: nolab, documentId: nexp.documentId }, CTX);
+  const m2 = await mg(FULL, { documentId: ninv.id });
+  check(m2.found && m2.labourLogged === false && m2.withLabour === null && m2.notFactored.length === 1 && m2.notFactored[0] === 'labour' && m2.materialsOnly.costMinor === 10000 && m2.materialsOnly.marginPercent === 90, `with no time logged there is no with-labour figure and labour is named as not factored (${JSON.stringify(m2)})`);
+  const loose = await inv(mokoena, '2026-11-25', 100000);
+  const m3 = await mg(FULL, { documentId: loose.id });
+  check(m3.found === false && m3.reason === 'not_tied_to_a_job', 'an invoice that is not tied to a job has no margin, and says why');
+  check((await mg(FULL, { jobId: gone })).found === false && (await mg(FULL, { jobId: 424242 })).found === false, 'a cancelled or missing job has no margin');
+  const m4 = await mg(['job.read'], { documentId: jinv.id });
+  check(m4.found && m4.costShown === false && m4.materialsOnly === null && m4.withLabour === null && m4.withheld.length === 1 && m4.incomeMinor === m1.incomeMinor && !/\b(50000|18000|12000)\b/.test(JSON.stringify(m4)), 'a member who may not see stock values gets the income, is told the costs were left out, and no cost figure leaks');
+  const marginRead = capabilities.READS.find((q) => q.id === 'reports.margin');
+  check(!marginRead.validate({}).ok && !marginRead.validate({ jobId: 1, documentId: 2 }).ok && !marginRead.validate({ jobId: 0 }).ok && !marginRead.validate({ jobId: 1, x: 1 }).ok && marginRead.validate({ documentId: 5 }).ok, 'the request must name the job or the invoice, one of them, as a record number');
+
   // ---- time: a period against the one before, and month by month
   const ch = await read('reports.change', ['ledger.read'], { from: '2026-11-01', to: '2026-11-30' });
   check(ch.previous.from === '2026-10-02' && ch.previous.to === '2026-10-31' && ch.current.from === '2026-11-01', 'the comparison period is the same length straight before');
@@ -99,7 +124,7 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
 
   const m = await read('measures.list', []);
-  check(m.measures.length === 9 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 10 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
 });
 

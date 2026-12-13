@@ -89,6 +89,7 @@ const HINTS: Record<string, string> = {
   "reports.aged_receivables": "params {asOf?: date}: what customers owe, grouped by days past due (not due, 1-30, 31-60, 61-90, over 90), per customer with the invoices behind each figure.",
   "reports.aged_payables": "params {asOf?: date}: what the business owes suppliers, grouped by days past due, per supplier with the bills behind each figure.",
   "reports.job_profit": "params {asOf?: date}: per job, income (invoiced before VAT), cost (expenses before VAT plus stock issued at cost), profit to date and margin; cost and profit are left out for a member who may not see stock values.",
+  "reports.margin": "params {jobId? or documentId? (an invoice: its job is used), asOf?}: the margin on a sale: income before VAT, cost with materials only, and with labour when time has been logged; says labour is not factored in when none was; cost left out for a member who may not see stock values.",
   "reports.change": "params {from?, to?}: income, cost of sales, expenses and profit for a period against the period of the same length before it, with the accounts that moved most and plain statements of the differences. It never says why anything changed. With no dates: this month so far.",
   "reports.monthly": "params {months? 2 to 12, asOf?}: income, costs and profit from the books for each of the last months, oldest first.",
   "measures.list": "params {}: how each business figure is defined, in plain words.",
