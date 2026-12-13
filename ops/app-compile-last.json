@@ -1,18 +1,14 @@
 {
- "commit": "e13ff15",
- "when": "2026-12-13T20:21:29.346007+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time logged on a job is sent as minutes and the hourly cost in cents, and a removal names the entry",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time without hours or an hourly cost is not sent, and hours read naturally",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: choosing a person fills their hourly rate and sends their name with the time",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 606 tests passed."
+ "commit": "ab5345b",
+ "when": "2026-12-13T20:32:53.456068+00:00",
+ "analyze": "failure",
+ "analyze_errors": 2,
+ "analyze_error_lines": [
+  "error \u2022 Expected to find '(' \u2022 lib/features/orb/orb_overlay.dart:149:90 \u2022 expected_token",
+  "error \u2022 The name '_quiet' isn't a class. Try correcting the name to match an existing class \u2022 lib/features/orb/orb_overlay.dart:149:90 \u2022 creation_with_non_type"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
