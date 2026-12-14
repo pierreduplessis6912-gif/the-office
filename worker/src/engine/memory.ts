@@ -100,6 +100,28 @@ async function load(env: Env, where: string, ...binds: unknown[]): Promise<Memor
   });
 }
 
+// ---- the business's own words (docs/decisions/orb-conversational-bi.md, "The business's glossary"): a term and what the business means by it, learned by being asked. It is a memory (kind decision, channel "glossary", text "term = meaning"), so it is a fact with its event, is withdrawn rather than edited, and is replaced by a newer one.
+export const GLOSSARY_CHANNEL = "glossary", MAX_TERMS = 100, MAX_TERM_CHARS = 60, MAX_MEANING_CHARS = 300;
+export interface GlossaryTerm { id: number; term: string; meaning: string }
+/** The text a glossary memory holds. The term may not hold the separator, so the first " = " always splits it back. */
+export const glossaryText = (term: string, meaning: string): string => `${term} = ${meaning}`;
+/** The business's words, newest definition of each term, never a withdrawn one, never one that looks sensitive (it goes into a model's instructions). The vocabulary belongs to the business, so every member's conversation gets it. */
+export async function glossary(env: Env): Promise<GlossaryTerm[]> {
+  const rows = await load(env, "WHERE m.kind = 'decision'");
+  const seen = new Set<string>(); const out: GlossaryTerm[] = [];
+  for (const m of rows) {
+    if (m.channel !== GLOSSARY_CHANNEL || m.status !== "active" || m.sensitive) continue;
+    const i = m.text.indexOf(" = ");
+    if (i < 1) continue;
+    const term = m.text.slice(0, i).trim(), meaning = m.text.slice(i + 3).trim();
+    const key = term.toLowerCase();
+    if (!term || !meaning || seen.has(key)) continue;
+    seen.add(key); out.push({ id: m.id, term, meaning });
+    if (out.length >= MAX_TERMS) break;
+  }
+  return out;
+}
+
 export async function memoryById(env: Env, id: number): Promise<MemoryInfo | null> { return (await load(env, "WHERE m.id = ?", id))[0] ?? null; }
 
 /** Whether this viewer may see this memory. A hidden one answers exactly like a missing one. */

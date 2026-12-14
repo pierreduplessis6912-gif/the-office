@@ -844,7 +844,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/engine\/export(\/link|\/share)?$/ },   // any member: what is printed is read through the same capability the screen uses, so it holds the same permission (print.ts)
   { method: "POST", path: /^\/engine\/proposals$/ },
   // A model as one more interpreter (engine/interpret.ts): any member may ASK; the model is shown only what this member may already do, and what it chooses goes through the same door, so every permission is checked there.
-  { method: "POST", path: /^\/engine\/interpret$/ },
+  { method: "POST", path: /^\/engine\/(interpret|converse)$/ },   // converse (engine/converse.ts) is the same: any member may ask, and every read it makes is checked for that member
   { method: "POST", path: /^\/engine\/capture\/audio$/ },
   { method: "POST", path: /^\/engine\/capture\/(photo|document)$/ },   // a voice note: stored, heard, then read through the same door as typed text (engine-capture.ts)
   { method: "POST", path: /^\/messages\/text$/ },

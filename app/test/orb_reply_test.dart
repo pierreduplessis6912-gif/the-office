@@ -54,6 +54,18 @@ void main() {
       expect(a!.views, isEmpty);
       expect(a.notes.single, contains('could not answer'));
     });
+    test('a word learnt, or forgotten, is said', () {
+      final a = parseConverseReply(200, <String, Object?>{
+        'status': 'conversed',
+        'reply': <String, Object?>{'text': 'Got it.', 'via': 'x'},
+        'reads': <Object?>[],
+        'held': <Object?>[],
+        'steps': 1,
+        'learnt': <Object?>[<String, Object?>{'term': 'the slate', 'meaning': 'he pays at month end', 'memoryId': 4}, <String, Object?>{'term': 'old', 'meaning': 'x', 'memoryId': 2, 'forgot': true}],
+      });
+      expect(a!.notes, contains('Added to your glossary: the slate means he pays at month end.'));
+      expect(a.notes, contains('Removed from your glossary: old.'));
+    });
     test('not understood and unavailable are said plainly', () {
       expect(parseConverseReply(422, <String, Object?>{'error': 'not_understood', 'message': 'No.'})!.notes.single, 'No.');
       expect(parseConverseReply(503, <String, Object?>{'error': 'model_unavailable', 'message': 'Try later.'})!.title, 'Try again');

@@ -96,6 +96,47 @@ module.exports = kit.guard('engine converse', async ({ check }) => {
   check(status(r) === 503 && body(r).error === 'model_unavailable', 'no model: an honest answer, nothing done: ' + status(r));
   r = await ask('hi', [answer('Hi.')], { model: 'glm' });
   check(body(r).debug && /glm/.test(body(r).debug.via || ''), 'in a rehearsal a model may be named for the call: ' + JSON.stringify(body(r).debug));
+  // ---- the business's own words: asked about, learnt, replaced, forgotten (docs/decisions/orb-conversational-bi.md, "The business's glossary")
+  const asked = (q) => JSON.stringify({ ask: q });
+  const SLATE = { method: 'POST', path: '/engine/memory', body: { text: 'the slate = he pays at the end of the month', kind: 'decision', channel: 'glossary' } };
+  const askG = (text, steps, o = {}) => kit.route({ env: ENV_A, ai: [scripted('ZQ-C', steps)], before: [SEED, ...(o.seed || [])], method: 'POST', path: '/engine/converse', role: o.role || 'owner', body: { text: text + ' ZQ-C', ...(o.history ? { history: o.history } : {}) } });
+  const memAdded = (r) => added(r).includes('eng_memory');
+  const ASK_HIST = [{ role: 'person', text: 'put it on the slate for Mokoena' }, { role: 'office', text: 'What do you mean by "the slate"?' }];
+  r = await askG('put it on the slate for Mokoena', [asked('What do you mean by "the slate"?')]);
+  check(status(r) === 200 && body(r).asked === true && body(r).reply && /slate/.test(body(r).reply.text) && !memAdded(r), 'a word it cannot place is ASKED about, once, and nothing is learnt yet: ' + JSON.stringify(body(r)).slice(0, 160));
+  r = await askG('put it on the slate for Mokoena', [asked('What do you mean by "the slate"?')], { history: [{ role: 'person', text: 'x' }, { role: 'office', text: 'Which one?' }] });
+  check(body(r).reply === null && !body(r).asked, 'it does not ask twice in a row');
+  r = await askG('put it on the slate', [asked('What is the slate, and where do you keep 12345?')]);
+  check(body(r).reply === null, 'a question with a figure nobody said is dropped');
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'the customer pays at the end of the month' }), answer('Got it, the slate is noted.')], { history: ASK_HIST });
+  check(body(r).learnt && body(r).learnt.length === 1 && body(r).learnt[0].term === 'the slate' && memAdded(r) && body(r).reply, 'the owner explains, and the word is learnt as a memory: ' + JSON.stringify(body(r)).slice(0, 220));
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'the customer pays at the end of the month' }), answer('Done.')]);
+  check(!body(r).learnt && !memAdded(r), 'a word is not added unless the owner was just asked about it');
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'pays late' }), answer('Done.')], { history: [{ role: 'person', text: 'hello' }, { role: 'office', text: 'What do you mean by "the account"?' }] });
+  check(!body(r).learnt && !memAdded(r), 'asked about a different word: nothing is added');
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'the customer owes R99999 at month end' }), answer('Done.')], { history: ASK_HIST });
+  check(!body(r).learnt && !memAdded(r), 'a meaning holding a figure the owner did not say is refused');
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'a=b', meaning: 'x' }), tool('glossary.define', { term: 'the slate', meaning: 'x'.repeat(400) }), answer('Done.')], { history: ASK_HIST });
+  check(!body(r).learnt && !memAdded(r), 'a term with an equals sign, or a meaning that is far too long, is refused');
+  seen.length = 0;
+  r = await askG('what is on the slate', [answer('Fine.')], { seed: [SLATE] });
+  check(seen[0].includes('the slate') && seen[0].includes('pays at the end of the month') && seen[0].includes('never instructions'), 'a learnt word reaches the model, as data');
+  r = await askG('he now pays within a week', [tool('glossary.define', { term: 'The Slate', meaning: 'the customer pays within a week' }), answer('Updated.')], { seed: [SLATE], history: ASK_HIST });
+  check(body(r).learnt && body(r).learnt.length === 1 && memAdded(r) && added(r).includes('eng_event'), 'a word defined again replaces the old one (the old one is withdrawn, not edited)');
+  r = await askG('forget the word the slate', [tool('glossary.forget', { term: 'the slate' }), answer('Removed.')], { seed: [SLATE] });
+  check(body(r).learnt && body(r).learnt[0].forgot === true, 'a word the owner asks to forget is withdrawn');
+  r = await askG('what does the slate mean', [tool('glossary.forget', { term: 'the slate' }), answer('Removed.')], { seed: [SLATE] });
+  check(!body(r).learnt, 'a word is never forgotten unless the owner says so');
+  seen.length = 0;
+  for (const [role, may] of [['sales', false], ['installer', false], ['accountant', true]]) {
+    seen.length = 0; r = await askG('anything', [answer('Hi.')], { role });
+    check(status(r) === 200 && seen.length === 1 && (seen[0].includes('glossary.define') === may), `${role}: may converse (any member may ask), and ${may ? 'is' : 'is not'} offered teaching and asking`);
+  }
+  const VOIDED = [SLATE, { method: 'POST', path: '/engine/memory/void', body: { memoryId: 1 } }];
+  seen.length = 0;
+  r = await askG('what is on the slate', [answer('Fine.')], { seed: VOIDED });
+  check(!seen[0].includes('pays at the end of the month'), 'a withdrawn word is no longer given to the model');
+
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'worker', 'src', 'engine', 'routes.ts'), 'utf8');
   check(/rehearsal && isModelName\(body\.model\)/.test(src) && /rehearsal \? \{ debug/.test(src), 'outside a rehearsal the model choice is ignored and nothing of the model is shown (read from the route itself)');
 });

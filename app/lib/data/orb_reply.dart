@@ -69,6 +69,12 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     final m = _map(h);
     if (m != null && m['message'] is String) notes.add('Waiting for your approval, nothing is done yet: ${m['message']}');
   }
+  final learnt = b['learnt'];
+  for (final l in learnt is List ? learnt : const <Object?>[]) {
+    final m = _map(l);
+    if (m == null || m['term'] is! String) continue;
+    notes.add(m['forgot'] == true ? 'Removed from your glossary: ${m['term']}.' : 'Added to your glossary: ${m['term']} means ${m['meaning']}.');
+  }
   if (!hasWords && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
   if (notes.isEmpty && views.isEmpty) notes.add('I could not answer that from what I can look at. Nothing was done.');
   return OrbAnswer('Answer', views, notes, capability: cap);

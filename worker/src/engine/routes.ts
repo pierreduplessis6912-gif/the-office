@@ -323,7 +323,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
     const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
     const r = await converse(env, member, body.text, new Date().toISOString().slice(0, 10), { history, ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
-    if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...(rehearsal ? { debug: { via: r.via } } : {}) });
+    if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...(r.asked ? { asked: true } : {}), ...(r.learnt ? { learnt: r.learnt } : {}), ...(rehearsal ? { debug: { via: r.via } } : {}) });
     if (r.kind === "not_understood") return Response.json({ error: "not_understood", message: r.message }, { status: 422 });
     return Response.json({ error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) }, { status: 503 });
   }
