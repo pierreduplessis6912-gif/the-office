@@ -37,6 +37,7 @@ on:
           - procurement-model-run
           - sell-model-run
           - jobs-model-run
+          - orb-model-run
           - pack-model-run
           - attention-model-run
           - review-model-run
@@ -1063,6 +1064,42 @@ jobs:
             sleep 3
           done
           python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/jobs-model-run.json'))['passed'] else 1)"
+
+      - name: Orb model run (mode orb-model-run, a fresh staging business only)
+        if: env.MODE == 'orb-model-run'
+        run: |
+          # The REAL model run for the orb's business reads (docs/decisions/orb-conversational-bi.md ("Real-model run: the pass rule"), pass rule written before the run), judged by tools/orb-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
+          # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
+          set +e
+          export BASE="https://${SLUG}.websitehub.co.za"
+          export RUN="${{ github.run_id }}"
+          export BIZ="staging-orbmodel-${RUN}"
+          mkdir -p "$RESULTS"
+          cat > "$RESULTS/mkcookie.py" <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 3600000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print("office_session=" + p + "." + s)
+          PY
+          export OWNER_C=$(EMAIL="staging-orbmodel-owner-${RUN}@example.com" python3 "$RESULTS/mkcookie.py")
+          echo "::add-mask::$OWNER_C"
+          PYTHONDONTWRITEBYTECODE=1 python3 tools/orb-model-run.py > "$RESULTS/orb-model-run.json"
+          cat "$RESULTS/orb-model-run.json" | head -c 6000
+          mkdir -p ops
+          cp "$RESULTS/orb-model-run.json" ops/staging-orb-model-run-last.json
+          git config user.name "staging-workflow"
+          git config user.email "noreply@github.com"
+          git checkout -- worker/src/schema-steps.ts worker/src/baseline-sql.ts 2>/dev/null
+          git add ops/staging-orb-model-run-last.json
+          git commit -m "Staging orb model run record (sentences, the engine's answers, scores and pass or fail only)" || echo "nothing to record"
+          PUSHRC=1
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin HEAD:"$GITHUB_REF_NAME" && { PUSHRC=0; break; }
+            sleep 3
+          done
+          python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/orb-model-run.json'))['passed'] else 1)"
 
       - name: Pack model run (mode pack-model-run, a fresh staging business only)
         if: env.MODE == 'pack-model-run'
