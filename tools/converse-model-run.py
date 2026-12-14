@@ -76,7 +76,12 @@ def main():
                 body = {"text": text, "history": history[-6:]}
                 if scope: body["scope"] = scope
                 if model: body["model"] = model
-                t0 = time.time(); code, d = call("c-" + (model or "default") + "-" + cid, "POST", "/engine/converse", body); ms = int((time.time() - t0) * 1000)
+                t0 = time.time(); code, d = call("c-" + (model or "default") + "-" + cid, "POST", "/engine/converse", body)
+                # Cloudflare rate-limits inference (AiError 3021): a "model unavailable" is waited out and asked again, twice at most, and the turn is timed from its last try
+                for wait in (20, 40):
+                    if code != 503: break
+                    time.sleep(wait); t0 = time.time(); code, d = call("c-" + (model or "default") + "-" + cid + "-retry", "POST", "/engine/converse", body)
+                ms = int((time.time() - t0) * 1000); time.sleep(1.5)
                 for h in d.get("held") or []: call("reject-" + cid, "POST", f"/actions/{h['actionId']}/reject", {})
                 good = code == 200 and d.get("status") == "conversed"
                 try: good = good and bool(fn(d))
