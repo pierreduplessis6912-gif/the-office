@@ -35,7 +35,7 @@ class OrbAsker {
     final engine = api;
     OrbAnswer? answer;
     if (notUnderstood && engine is Converser) {
-      final x = await engine.converse(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope);
+      final x = await (engine as Converser).converse(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope);
       answer = parseConverseReply(x.status, x.body);
     } else {
       answer = parseOrbReply(r.status, body);
