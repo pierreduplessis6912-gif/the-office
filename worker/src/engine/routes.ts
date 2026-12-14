@@ -4,6 +4,7 @@ import type { Env } from "../types";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import type { Told } from "./explain";
 import { interpretSentence, isModelName, PAGE_KINDS } from "./interpret";
+import { converse, cleanHistory } from "./converse";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
 import { addMemory, voidMemory, addMessage, matchMessage } from "./facts";
@@ -311,6 +312,20 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}) });
     const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
     return Response.json(a.body, { status: a.status });
+  }
+  if (request.method === "POST" && path === "/engine/converse") {
+    // The conversational layer (engine/converse.ts): a model may call the declared reads one after another and put the answer into words; a change it asks for is HELD, nothing here approves anything.
+    const body = (await request.json().catch(() => null)) as { text?: unknown; history?: unknown; scope?: unknown; model?: unknown } | null;
+    if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    const sc = body.scope as { kind?: unknown; id?: unknown } | undefined;
+    if (body.scope !== undefined && !(sc && typeof sc === "object" && typeof sc.kind === "string" && (PAGE_KINDS as readonly string[]).includes(sc.kind) && typeof sc.id === "number" && Number.isInteger(sc.id) && sc.id > 0)) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number." }, { status: 422 });
+    const history = cleanHistory(body.history);
+    if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
+    const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
+    const r = await converse(env, member, body.text, new Date().toISOString().slice(0, 10), { history, ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
+    if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...(rehearsal ? { debug: { via: r.via } } : {}) });
+    if (r.kind === "not_understood") return Response.json({ error: "not_understood", message: r.message }, { status: 422 });
+    return Response.json({ error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) }, { status: 503 });
   }
   return Response.json({ error: "not_found", message: "There is no such engine route." }, { status: 404 });
 }

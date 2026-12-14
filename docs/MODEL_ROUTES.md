@@ -47,6 +47,7 @@ Pierre agreed that **the person's own sentences** may go to Moonshot. He has not
 | `vision.describe` | ai.ts describeImage | describes a photo | **records** (a photo) |
 | `debug.rewrite` | debug.ts /debug/rewrite-thinking-test | an admin diagnostic on invented text | default |
 | `converse.reply` | converse.ts tryConverse | the in-Worker reply to a message nothing understood (earlier turns include the Office's own answers) | **records** (history) |
+| `converse.chat` | engine/converse.ts | the orb's conversational layer: a model calls the declared reads and puts the answer into words (results of the reads, earlier turns) | **records** (reads, history) |
 
 ## Not on the router yet (the ledger in the test: `UNMOVED`)
 Nothing: every chat call is on the router (the ledger is empty and a new file can never join it). `trial.ts` (the timing probe) still calls the Cloudflare binding directly, on purpose, because it measures that binding; it uses the catalogue's DeepSeek id. The Moonshot front door `converse-moonshot.ts` calls Moonshot directly on its own path (its own tests pin its one fetch). The speech and search models, `@cf/openai/whisper`, `@cf/openai/whisper-large-v3-turbo`, `@cf/baai/bge-base-en-v1.5` and `@cf/baai/bge-reranker-base`, are not chat models and are not on Cloudflare's retirement list; they are called directly.

@@ -240,8 +240,9 @@ function speechEntry(id: string): Entry {
 }
 
 /** The ONE generic runner for every capability declared in speech.ts: reads each word by its kind, resolves names with the engine's own resolvers, works dates out from today, then goes through the same door as any client. */
-async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope): Promise<InterpretOutcome> {
-  const no = () => notUnderstood(env, member, text);
+export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false): Promise<InterpretOutcome> {
+  // quiet: a tool call inside a conversation (converse.ts) that is not understood is told to the model and records nothing
+  const no = (): Promise<InterpretOutcome> => quiet ? Promise.resolve({ kind: "not_understood", message: NOT_UNDERSTOOD }) : notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
   const values: Record<string, string | number | boolean> = {};
   const names: Record<string, string> = {};
@@ -393,11 +394,12 @@ export type InterpretOutcome =
   | { kind: "refused"; understood?: Understood; code: string; message: string }
   | { kind: "not_understood"; message: string }
   | { kind: "model_unavailable"; message: string; why: string | null };
+export type { Entry };
 export interface Understood { capability: string; interpreter: "model" }
 
 const NOT_UNDERSTOOD = "I did not understand that as something I can do, so nothing was done.";
 
-async function usable(env: Env, member: Member, opts?: InterpretOptions): Promise<Entry[]> {
+export async function usable(env: Env, member: Member, opts?: InterpretOptions): Promise<Entry[]> {
   const scoped = await withEngineAvailability(env);
   const perms = permissionsFor(member.caps);
   return catalogue().filter((e) => (!e.readingOnly || opts?.only?.includes(e.id) === true) && isAvailable(scoped, e.gate ?? e.id) && e.permissions.every((p) => perms.has(p)) && (!e.anyOf || e.anyOf.some((p) => perms.has(p))));

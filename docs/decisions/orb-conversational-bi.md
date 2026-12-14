@@ -128,3 +128,13 @@ Pierre (2026-12-14): two layers; the second must hold a business-level conversat
 **Open and Pierre's to decide.** Which providers may ever hold records (POPIA, revisited later); whether layer 2 may also answer from memory of earlier conversations (not in this slice).
 
 **Build order.** (1) the tool loop with a scripted model and the guard, proven by tests with no real model; (2) the route and the rehearsal-only model choice; (3) the 12 conversations and the staging run; (4) app: the orb's typed or spoken free question goes to layer 2 when layer 1 does not understand.
+
+## Conversational layer, step 1 built: the tool loop and its guard (2026-12-14)
+
+Built and proven with a scripted model (`tools/engine-converse.test.js`, 33 checks; six mutations caught). No real model has been asked yet, and the app does not call it yet.
+
+`POST /engine/converse` with `{text, history?, scope?}` (history: at most 6 turns of `{role: person|office, text}`, each at most 600 characters; `model` honoured only in a rehearsal). The model replies, step by step, with a JSON tool call or an answer, so any model works without native function calling. Its tools are the interpreter's own declared entries, run through the same runner (`runSpeech`, now exported with a `quiet` flag so a tool call the model gets wrong is told to the model and records nothing): the same permissions (a member is shown only the tools they may use), the same page scope (a read that needs a page takes it from the page, never from the model), the same refusal of arguments the tool does not list.
+
+Limits, as written in the pass rule: at most 6 tool calls (then the reads so far are given without words); at most 2 changes held in one conversation; a change is only taken from a sentence that is not asking (no question mark, not opened by an asking word), and it comes back held, never made. The guard: every digit-run in the words must be in a result got this turn, in a held message or in the owner's own question; otherwise (or if the words are data, or over 900 characters) the words are dropped and the reads are given as they are. Not guarded, honestly: names and claims without a digit (the instructions forbid inventing them; nothing checks them). The route is `converse.chat`, a restricted route (records), so it stays on a Cloudflare model.
+
+Next: the pass rule's 12 conversations against real Cloudflare models (step 3), then the app hook (step 4).
