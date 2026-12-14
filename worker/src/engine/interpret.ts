@@ -130,6 +130,10 @@ function catalogue(): Entry[] {
     speechEntry("asset.retire"),
     speechEntry("timeoff.record"),
     speechEntry("reports.customer_sales"),
+    speechEntry("reports.margin"),
+    speechEntry("reports.margin_history"),
+    speechEntry("reports.margin_suggestions"),
+    speechEntry("reports.price_change"),
   ];
 }
 
@@ -230,7 +234,7 @@ function speechEntry(id: string): Entry {
 }
 
 /** The ONE generic runner for every capability declared in speech.ts: reads each word by its kind, resolves names with the engine's own resolvers, works dates out from today, then goes through the same door as any client. */
-async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood): Promise<InterpretOutcome> {
+async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope): Promise<InterpretOutcome> {
   const no = () => notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
   const values: Record<string, string | number | boolean> = {};
@@ -243,6 +247,12 @@ async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typ
   // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood (real model run 44120067321, S3)
   if (s.write && Object.values(s.slots).some((x) => x.kind === "day") && args.when === undefined && JOB_DATE_TALK.test(text)) return no();
   const refusedAs = (code: string, message: string): InterpretOutcome => ({ kind: "refused", understood, code, message });
+  if (s.scope) {
+    // the page fills the record, the model never does; off a page this entry can work from, the person is asked to open one rather than guessed for
+    const param = scope ? (s.scope as Record<string, string | undefined>)[scope.kind] : undefined;
+    if (!scope || !param) return refusedAs("needs_page", "Open the invoice or the job you mean, and ask again from there.");
+    params[param] = scope.id;
+  }
   for (const [name, slot] of Object.entries(s.slots)) {
     const v = args[name];
     const absent = v === undefined || (slot.kind === "account" && (v === null || v === ""));
@@ -388,7 +398,10 @@ async function usable(env: Env, member: Member, opts?: InterpretOptions): Promis
 }
 
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
-export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean }
+/** The page the person is on, passed with the sentence as a hint (never a fence): the kind of record and its number. The route checks its shape; an entry that works from a page (speech.ts `scope`) takes the record from here and never from the model. */
+export interface PageScope { kind: string; id: number }
+export const PAGE_KINDS = ["invoice", "quotation", "customer", "job", "payment"] as const;
+export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
   return [
@@ -468,7 +481,7 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
 
 
   const declared = speechFor(chosen.id);
-  if (declared) return runSpeech(env, member, declared, args, text, today, understood);
+  if (declared) return runSpeech(env, member, declared, args, text, today, understood, opts?.scope);
 
   // ---- the stack ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   const heldOrRefused = (proposed: Awaited<ReturnType<typeof proposeCapabilityAs>>): InterpretOutcome => proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: proposed.message } : { kind: "refused", understood, code: proposed.code, message: proposed.message };

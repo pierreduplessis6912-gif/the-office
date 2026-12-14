@@ -73,6 +73,8 @@ export interface Speech {
   slots: Record<string, Slot>;
   /** a read gets the date as asOf when true */
   asOf?: true;
+  /** the page the person is on fills in the record this entry is about ("this invoice", "this job"): which page kinds it works from, and the parameter each fills. The model supplies no word for it, so it can never name a record; with no matching page the person is asked to open one. The page is a starting point, never a fence: an entry without this is asked from anywhere. */
+  scope?: Partial<Record<"invoice" | "job", "documentId" | "jobId">>;
   /** a WRITE: builds the engine's payload from the validated words; the contract checks it again. Absent for a read. */
   /** what a member needs, when not simply the capability's own: used by entries that are not a read or a held write (memory, drafts) */
   permissions?: readonly string[];
@@ -356,6 +358,11 @@ export const SPEECH: readonly Speech[] = [
       if (to < from) return askInstead("invalid_input", "The last day is before the first day. Please say both days again.");
       return { partyId: who.one.id, from, to, ...(v.note !== undefined ? { note: v.note } : {}) };
     } } },
+  { id: "reports.margin", describes: "The margin on the sale the person is looking at (\"what was the margin on this?\", \"how much did we make on this job?\"): income, what the materials cost, and with labour when time was logged. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
+  { id: "reports.margin_history", describes: "How the sale the person is looking at compares with the business's own earlier finished jobs of the same product (\"is that normal for us?\", \"how does this compare with other jobs?\"). Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
+  { id: "reports.margin_suggestions", describes: "What could be done to improve the margin on the sale the person is looking at (\"what can we do to increase this?\", \"anything I should look at on this job?\"): short suggestions from the business's own history, each with its evidence. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
+  { id: "reports.price_change", describes: "Whether what suppliers charge has gone up or down: each product's latest buying price against the time before, per supplier (\"has the price of vinyl gone up?\", \"which supplier prices changed?\").",
+    arguments: { item: "a product, only if the person named one" }, slots: { item: { kind: "item", optional: true } } },
   { id: "reports.customer_sales", describes: "Who the best customers are: what each customer was invoiced this year so far, biggest first, with what is paid and owing.", arguments: {}, slots: {}, asOf: true },
   { id: "party.overview", describes: "How a customer is doing, in one answer: what they owe, open quotations, jobs, open cases, where they came from and their latest messages (\"how is Dube doing?\", \"tell me about Smith\").",
     arguments: { customer: "the customer's name as the person said it" }, slots: { customer: { kind: "customer", param: "partyId" } }, asOf: true },
