@@ -34,4 +34,32 @@ void main() {
     final m = parseOrbReply(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'reports.margin'}, 'result': <String, Object?>{'found': false, 'reason': 'not_tied_to_a_job'}});
     expect(m!.capability, 'reports.margin');
   });
+
+  group('conversation replies', () {
+    test('words come first, with the figures of each read drawn beside them and a held change said to be waiting', () {
+      final a = parseConverseReply(200, <String, Object?>{
+        'status': 'conversed',
+        'reply': <String, Object?>{'text': 'Two customers owe you R1 310.', 'via': 'x'},
+        'reads': <Object?>[
+          <String, Object?>{'capability': 'reports.aged_receivables', 'result': <String, Object?>{'buckets': <Object?>[], 'totalMinor': 131000}},
+        ],
+        'held': <Object?>[<String, Object?>{'capability': 'job.create', 'actionId': 3, 'message': 'Making a job is held for confirmation.'}],
+        'steps': 1,
+      });
+      expect(a!.notes.first, 'Two customers owe you R1 310.');
+      expect(a.notes.any((n) => n.contains('Waiting for your approval')), isTrue);
+    });
+    test('when the engine dropped the words the figures are given and it says so', () {
+      final a = parseConverseReply(200, <String, Object?>{'status': 'conversed', 'reply': null, 'reads': <Object?>[], 'held': <Object?>[], 'steps': 0});
+      expect(a!.views, isEmpty);
+      expect(a.notes.single, contains('could not answer'));
+    });
+    test('not understood and unavailable are said plainly', () {
+      expect(parseConverseReply(422, <String, Object?>{'error': 'not_understood', 'message': 'No.'})!.notes.single, 'No.');
+      expect(parseConverseReply(503, <String, Object?>{'error': 'model_unavailable', 'message': 'Try later.'})!.title, 'Try again');
+    });
+    test('anything else is not drawn', () {
+      expect(parseConverseReply(500, <String, Object?>{}), isNull);
+    });
+  });
 }

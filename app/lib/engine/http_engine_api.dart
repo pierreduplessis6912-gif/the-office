@@ -7,10 +7,11 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../core/request_timings.dart';
+import '../data/orb_asker.dart' show Converser;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi {
+class HttpEngineApi implements EngineApi, Converser {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -107,6 +108,9 @@ class HttpEngineApi implements EngineApi {
 
   @override
   Future<EngineResponse> interpret(String text, {Map<String, Object?>? scope, String? previous}) => _post('/engine/interpret', <String, Object?>{'text': text, 'explain': true, if (scope != null) 'scope': scope, if (previous != null) 'previous': <String, Object?>{'capability': previous}});
+
+  @override
+  Future<EngineResponse> converse(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope}) => _post('/engine/converse', <String, Object?>{'text': text, if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope});
 
   @override
   Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, int? partyId, int? jobId, String filename = 'note.m4a', String contentType = 'audio/m4a'}) async {

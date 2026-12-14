@@ -1,0 +1,55 @@
+// The orb's way of asking a page's question (docs/decisions/orb-conversational-bi.md, "The conversational layer"): the sentence goes to the quick interpreter first (POST /engine/interpret, the page as its scope); only when that does not understand it, and the engine can converse, it goes to the conversational layer (POST /engine/converse) with the last few turns of this page's conversation, which the app holds and the engine never stores. Pinned by app/test/orb_asker_test.dart.
+import '../core/orb_answer.dart';
+import '../engine/engine_api.dart';
+import 'orb_reply.dart';
+
+/// An engine that can hold a conversation (the real one over HTTP; the recorded demo cannot, and the orb then says it did not understand).
+abstract class Converser {
+  Future<EngineResponse> converse(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope});
+}
+
+class OrbAsker {
+  OrbAsker._(this.api, this.scope);
+  final EngineApi api;
+  final Map<String, Object?> scope;
+  final List<Map<String, Object?>> _history = <Map<String, Object?>>[];
+  DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
+  static final Map<String, OrbAsker> _pages = <String, OrbAsker>{};
+  static const int _keep = 6, _clip = 550;
+  static const Duration _idle = Duration(minutes: 5);
+
+  /// One conversation per page, kept while the app runs and forgotten after five idle minutes: a page rebuilt by the app keeps its conversation.
+  static OrbAsker forPage(EngineApi api, String kind, int id) {
+    final key = '$kind/$id';
+    final held = _pages[key];
+    if (held != null && identical(held.api, api)) return held;
+    return _pages[key] = OrbAsker._(api, <String, Object?>{'kind': kind, 'id': id});
+  }
+
+  Future<OrbAnswer?> ask(String sentence, String? previous) async {
+    final now = DateTime.now();
+    if (now.difference(_at) > _idle) _history.clear();
+    final r = await api.interpret(sentence, previous: previous, scope: scope);
+    final body = r.body;
+    final notUnderstood = r.status == 422 && body is Map && body['error'] == 'not_understood';
+    final engine = api;
+    OrbAnswer? answer;
+    if (notUnderstood && engine is Converser) {
+      final x = await engine.converse(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope);
+      answer = parseConverseReply(x.status, x.body);
+    } else {
+      answer = parseOrbReply(r.status, body);
+    }
+    if (answer != null && answer.title != 'Not understood' && answer.title != 'Try again') {
+      final said = answer.notes.isNotEmpty ? answer.notes.first : answer.title;
+      _history
+        ..add(<String, Object?>{'role': 'person', 'text': sentence.length > _clip ? sentence.substring(0, _clip) : sentence})
+        ..add(<String, Object?>{'role': 'office', 'text': said.length > _clip ? said.substring(0, _clip) : said});
+      while (_history.length > _keep) {
+        _history.removeAt(0);
+      }
+      _at = now;
+    }
+    return answer;
+  }
+}

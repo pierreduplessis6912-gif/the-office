@@ -36,3 +36,40 @@ OrbAnswer? _read(int status, Object? body) {
   if (words is String && words.trim().isNotEmpty) return OrbAnswer('Answer', const <AnswerView>[], <String>[words]);
   return OrbAnswer('Answer', const <AnswerView>[], const <String>['The engine has answered, but this screen cannot draw that kind of answer yet. Nothing has been recorded.']);
 }
+
+/// Reads the engine's answer to a question the quick interpreter did not take as one read (POST /engine/converse): the words the model wrote, if the engine's guard let them through, with the figures of every read it made drawn beside them, and a change it asked for said to be waiting for approval. Words are never shown INSTEAD of the figures.
+OrbAnswer? parseConverseReply(int status, Object? body) {
+  final b = _map(body);
+  if (b == null) return null;
+  if (status == 422) return OrbAnswer('Not understood', const <AnswerView>[], <String>['${b['message'] ?? 'I did not understand that. Nothing was done.'}']);
+  if (status == 503) return OrbAnswer('Try again', const <AnswerView>[], <String>['${b['message'] ?? 'I could not think that through just now. Please try again.'}']);
+  if (status != 200 || b['status'] != 'conversed') return null;
+  final views = <AnswerView>[];
+  final notes = <String>[];
+  final drawn = <String>[];
+  String? cap;
+  final reply = _map(b['reply']);
+  final words = reply == null ? null : reply['text'];
+  final hasWords = words is String && words.trim().isNotEmpty;
+  if (hasWords) notes.add(words.trim());
+  final reads = b['reads'];
+  for (final r in reads is List ? reads : const <Object?>[]) {
+    final m = _map(r);
+    final c = m == null ? null : m['capability'];
+    if (m == null || c is! String) continue;
+    final a = _read(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': c}, 'result': m['result']});
+    if (a == null || a.views.isEmpty) continue;
+    views.addAll(a.views);
+    drawn.addAll(a.notes.where((n) => !notes.contains(n) && !drawn.contains(n)));
+    cap = c;
+  }
+  notes.addAll(drawn);
+  final held = b['held'];
+  for (final h in held is List ? held : const <Object?>[]) {
+    final m = _map(h);
+    if (m != null && m['message'] is String) notes.add('Waiting for your approval, nothing is done yet: ${m['message']}');
+  }
+  if (!hasWords && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
+  if (notes.isEmpty && views.isEmpty) notes.add('I could not answer that from what I can look at. Nothing was done.');
+  return OrbAnswer('Answer', views, notes, capability: cap);
+}
