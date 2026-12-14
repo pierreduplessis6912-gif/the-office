@@ -5,6 +5,13 @@ import 'margin_answer.dart';
 Map<String, Object?>? _map(Object? v) => v is Map<String, Object?> ? v : (v is Map ? v.cast<String, Object?>() : null);
 
 OrbAnswer? parseOrbReply(int status, Object? body) {
+  final a = _read(status, body);
+  final u = _map(_map(body)?['understood']);
+  final cap = u == null ? null : u['capability'];
+  return a == null || cap is! String ? a : OrbAnswer(a.title, a.views, a.notes, capability: cap);
+}
+
+OrbAnswer? _read(int status, Object? body) {
   final b = _map(body);
   if (b == null) return null;
   if (status == 409 && b['error'] == 'needs_page') return OrbAnswer('Open a page first', const <AnswerView>[], <String>['${b['message'] ?? 'Open the invoice or the job you mean, and ask again from there.'}']);

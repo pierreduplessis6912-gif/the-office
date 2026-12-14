@@ -60,9 +60,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
     _failed = false;
     _view = 0;
     _opened.clear();
+    _last = null;
+    _lastAt = null;
   }
 
   final TextEditingController _typed = TextEditingController();
+  String? _last;          // the capability that answered the last question on this page
+  DateTime? _lastAt;
 
   Future<void> _ask(PageInfo page, String sentence) async {
     final ask = page.ask;
@@ -72,11 +76,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
     setState(() { _asked = q; _answer = null; _loading = true; _failed = false; _view = 0; _opened.clear(); });
     OrbAnswer? got;
     try {
-      got = await ask(q);
+      got = await ask(q, _lastAt != null && DateTime.now().difference(_lastAt!) < const Duration(minutes: 5) ? _last : null);
     } catch (_) {
       got = null;
     }
     if (!mounted || _forPage != key || _asked != q) return;
+    _last = got?.capability;
+    _lastAt = got?.capability == null ? null : DateTime.now();
     setState(() { _answer = got; _failed = got == null; _loading = false; });
   }
 

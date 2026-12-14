@@ -30,8 +30,11 @@ class OrbAnswer {
 
   /// Plain statements the answer must carry, such as what was not factored in or what was left out.
   final List<String> notes;
-  const OrbAnswer(this.title, this.views, this.notes);
+
+  /// What the engine used to answer (its capability id), kept only to say "the last answer was this" with the next sentence so a follow-up can be read. Never shown, never stored.
+  final String? capability;
+  const OrbAnswer(this.title, this.views, this.notes, {this.capability});
 }
 
-/// A sentence asked from the page the orb is on (tapped, typed, later spoken): the answer drawn, or null when it could not be read.
-typedef OrbAsk = Future<OrbAnswer?> Function(String sentence);
+/// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.
+typedef OrbAsk = Future<OrbAnswer?> Function(String sentence, String? previous);

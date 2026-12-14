@@ -109,7 +109,7 @@ void main() {
     ], <String>['Labour is counted at the hourly cost entered.']);
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
-      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (s) async => s.contains('margin') ? answer : null, child: const Scaffold(body: Text('page'))),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (s, _) async => s.contains('margin') ? answer : null, child: const Scaffold(body: Text('page'))),
     ));
     await tester.pump();
     await tester.tap(find.byKey(const Key('orb-button')));
@@ -136,7 +136,7 @@ void main() {
   testWidgets('a question that cannot be read says so and shows no answer', (tester) async {
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
-      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (id) async => null, child: const Scaffold(body: Text('page'))),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (id, _) async => null, child: const Scaffold(body: Text('page'))),
     ));
     await tester.pump();
     await tester.tap(find.byKey(const Key('orb-button')));
@@ -152,7 +152,7 @@ void main() {
     final asked = <String>[];
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
-      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', ask: (s) async { asked.add(s); return const OrbAnswer('Answer', <AnswerView>[], <String>['said']); }, child: const Scaffold(body: Text('page'))),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', ask: (s, _) async { asked.add(s); return const OrbAnswer('Answer', <AnswerView>[], <String>['said']); }, child: const Scaffold(body: Text('page'))),
     ));
     await tester.pump();
     await tester.tap(find.byKey(const Key('orb-button')));
@@ -168,5 +168,24 @@ void main() {
     await tester.tap(find.byKey(const Key('orb-send')));
     await tester.pump();
     expect(asked.length, 1, reason: 'an empty sentence is not sent');
+  });
+
+  testWidgets('a follow-up carries what answered the last question on this page, and a page that was left forgets it', (tester) async {
+    final previous = <String?>[];
+    OrbAnswer? answer(String cap) => OrbAnswer('Answer', const <AnswerView>[], <String>['ok'], capability: cap);
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', ask: (s, prev) async { previous.add(prev); return answer('reports.margin'); }, child: const Scaffold(body: Text('page'))),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
+    for (final t in <String>['first', 'and compared with earlier jobs?']) {
+      await tester.enterText(find.byKey(const Key('orb-typed')), t);
+      await tester.tap(find.byKey(const Key('orb-send')));
+      await tester.pump();
+      await tester.pump();
+    }
+    expect(previous, <String?>[null, 'reports.margin'], reason: 'the first question has no last answer; the second carries the capability that answered the first');
   });
 }

@@ -28,4 +28,10 @@ void main() {
     expect(parseOrbReply(200, <String, Object?>{'status': 'held', 'actionId': 3}), isNull);
     expect(parseOrbReply(200, 'junk'), isNull);
   });
+  test('the capability that answered is kept, so the next sentence can say what the last one was', () {
+    final a = parseOrbReply(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'reports.price_change'}, 'result': <String, Object?>{}});
+    expect(a!.capability, 'reports.price_change');
+    final m = parseOrbReply(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'reports.margin'}, 'result': <String, Object?>{'found': false, 'reason': 'not_tied_to_a_job'}});
+    expect(m!.capability, 'reports.margin');
+  });
 }

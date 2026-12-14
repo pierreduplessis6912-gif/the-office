@@ -114,7 +114,7 @@ abstract class EngineApi {
   Future<EngineResponse> parties({String? role});
 
   /// A sentence the person typed, read by the engine's interpreter: POST /engine/interpret. The engine answers a read, HOLDS a write (nothing is recorded until it is confirmed), or says it did not understand.
-  Future<EngineResponse> interpret(String text, {Map<String, Object?>? scope});
+  Future<EngineResponse> interpret(String text, {Map<String, Object?>? scope, String? previous});
 
   /// A recorded voice note: POST /engine/capture/audio (multipart). The engine keeps the file first, hears it, then reads it like typed text (a read is answered, a write is HELD). [idempotencyKey] makes a resend after a dropped network safe.
   Future<EngineResponse> captureAudio(List<int> bytes, {required String idempotencyKey, String? intent, int? partyId, int? jobId, String filename = 'note.m4a', String contentType = 'audio/m4a'});
@@ -261,7 +261,7 @@ class FixtureEngineApi implements EngineApi {
   bool _heldResolved = false;
 
   @override
-  Future<EngineResponse> interpret(String text, {Map<String, Object?>? scope}) async {
+  Future<EngineResponse> interpret(String text, {Map<String, Object?>? scope, String? previous}) async {
     final onPage = scope != null && text.toLowerCase().contains('margin') ? fixtures['read:/engine/reports/margin?documentId=${scope['id']}'] : null; if (onPage != null) return onPage;
     if (!capabilityAvailable) return fixtures['unavailable-ask'] ?? _missing;
     if (role == 'installer' || role == 'sales') return fixtures['assistant-refused-installer'] ?? _missing;
