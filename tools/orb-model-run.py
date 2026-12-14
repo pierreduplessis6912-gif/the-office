@@ -40,7 +40,7 @@ def main():
         U("U4", "Which jobs made us money?", reads("reports.job_profit")),
         U("U5", "How are we doing compared to last month?", reads("reports.change")),
         U("U6", "How have the last six months gone?", reads("reports.monthly")),
-        U("U7", "Has the price of vinyl gone up?", reads("reports.price_change")),
+        U("U7", "Has the price of anything we buy gone up?", reads("reports.price_change")),
         U("U8", "Is any supplier charging us more lately?", reads("reports.price_change")),
         U("U9", "Who is overdue?", reads("reports.aged_receivables")),
         U("U10", "Is this month better than last month?", reads("reports.change")),
