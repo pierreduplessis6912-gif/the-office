@@ -2,7 +2,10 @@
 class OrbQuestion {
   final String id;
   final String label;
-  const OrbQuestion(this.id, this.label);
+
+  /// The sentence a tap submits: the same endpoint a typed or spoken sentence goes to.
+  final String sentence;
+  const OrbQuestion(this.id, this.label, [String? sentence]) : sentence = sentence ?? label;
 }
 
 /// One line of an answer. [sources] are the records behind it, shown when the line is opened.
@@ -30,5 +33,5 @@ class OrbAnswer {
   const OrbAnswer(this.title, this.views, this.notes);
 }
 
-/// Asked of the page the orb is about: answer one of its questions, or null when the answer could not be read.
-typedef OrbAsk = Future<OrbAnswer?> Function(String questionId);
+/// A sentence asked from the page the orb is on (tapped, typed, later spoken): the answer drawn, or null when it could not be read.
+typedef OrbAsk = Future<OrbAnswer?> Function(String sentence);

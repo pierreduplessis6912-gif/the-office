@@ -109,7 +109,7 @@ void main() {
     ], <String>['Labour is counted at the hourly cost entered.']);
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
-      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (id) async => id == 'margin' ? answer : null, child: const Scaffold(body: Text('page'))),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', questions: const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')], ask: (s) async => s.contains('margin') ? answer : null, child: const Scaffold(body: Text('page'))),
     ));
     await tester.pump();
     await tester.tap(find.byKey(const Key('orb-button')));
@@ -146,5 +146,27 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('orb-failed')), findsOneWidget);
     expect(find.byKey(const Key('orb-answer')), findsNothing);
+  });
+
+  testWidgets('a typed sentence goes to the same ask as a tapped one, and the box is cleared', (tester) async {
+    final asked = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
+      home: PageTag(kind: 'invoice', id: 7, label: 'Invoice #7', ask: (s) async { asked.add(s); return const OrbAnswer('Answer', <AnswerView>[], <String>['said']); }, child: const Scaffold(body: Text('page'))),
+    ));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('orb-typed')), 'Is the price of anything rising?');
+    await tester.tap(find.byKey(const Key('orb-send')));
+    await tester.pump();
+    await tester.pump();
+    expect(asked, <String>['Is the price of anything rising?']);
+    expect(find.text('said'), findsOneWidget);
+    expect(tester.widget<TextField>(find.byKey(const Key('orb-typed'))).controller!.text, '');
+    await tester.enterText(find.byKey(const Key('orb-typed')), '   ');
+    await tester.tap(find.byKey(const Key('orb-send')));
+    await tester.pump();
+    expect(asked.length, 1, reason: 'an empty sentence is not sent');
   });
 }

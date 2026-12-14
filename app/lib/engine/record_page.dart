@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
-import '../data/margin_answer.dart';
+import '../data/orb_reply.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
@@ -349,8 +349,8 @@ class _RecordPageState extends State<RecordPage> {
     final docKind = r?.fields.where((f) => f.key == 'kind').map((f) => f.display.toLowerCase()).firstOrNull;
     final isInvoice = widget.kind == 'document' && docKind == 'invoice';
     return PageTag(kind: widget.kind == 'party' ? 'customer' : (docKind ?? r?.ref.kind ?? widget.kind), id: widget.id, label: r?.title ?? 'this record',
-      questions: isInvoice ? const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?')] : const <OrbQuestion>[],
-      ask: isInvoice ? (q) async { final x = await widget.api.read('/engine/reports/margin?documentId=${widget.id}'); return parseMargin(x.status, x.body); } : null,
+      questions: isInvoice ? const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?', 'What was the margin on this?')] : const <OrbQuestion>[],
+      ask: isInvoice || widget.kind == 'party' ? (s) async { final x = await widget.api.interpret(s, scope: <String, Object?>{'kind': widget.kind == 'party' ? 'customer' : 'invoice', 'id': widget.id}); return parseOrbReply(x.status, x.body); } : null,
       child: Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body)));
   }
 }

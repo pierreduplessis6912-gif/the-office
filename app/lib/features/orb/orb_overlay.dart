@@ -42,23 +42,27 @@ class _OrbOverlayState extends State<OrbOverlay> {
     _opened.clear();
   }
 
-  Future<void> _ask(PageInfo page, OrbQuestion q) async {
+  final TextEditingController _typed = TextEditingController();
+
+  Future<void> _ask(PageInfo page, String sentence) async {
     final ask = page.ask;
-    if (ask == null) return;
+    if (ask == null || sentence.trim().isEmpty) return;
     final key = '${page.kind}/${page.id}';
-    setState(() { _asked = q.id; _answer = null; _loading = true; _failed = false; _view = 0; _opened.clear(); });
+    final q = sentence;
+    setState(() { _asked = q; _answer = null; _loading = true; _failed = false; _view = 0; _opened.clear(); });
     OrbAnswer? got;
     try {
-      got = await ask(q.id);
+      got = await ask(q);
     } catch (_) {
       got = null;
     }
-    if (!mounted || _forPage != key || _asked != q.id) return;
+    if (!mounted || _forPage != key || _asked != q) return;
     setState(() { _answer = got; _failed = got == null; _loading = false; });
   }
 
   @override
   void dispose() {
+    _typed.dispose();
     _registry.dispose();
     super.dispose();
   }
@@ -89,14 +93,18 @@ class _OrbOverlayState extends State<OrbOverlay> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
       Text(askingAbout(page), key: const Key('orb-scope'), style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
       const SizedBox(height: 8),
-      if (page.questions.isEmpty || page.ask == null)
+      if (page.ask == null)
         const Text('Talking to the orb is not connected yet. Nothing is listened to and nothing is recorded.', key: Key('orb-stub-note'), style: grey)
       else ...[
         for (final q in page.questions)
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
-            child: OutlinedButton(key: Key('orb-q-${q.id}'), onPressed: _loading ? null : () => _ask(page, q), child: Align(alignment: Alignment.centerLeft, child: Text(q.label))),
+            child: OutlinedButton(key: Key('orb-q-${q.id}'), onPressed: _loading ? null : () => _ask(page, q.sentence), child: Align(alignment: Alignment.centerLeft, child: Text(q.label))),
           ),
+        Row(children: [
+          Expanded(child: TextField(key: const Key('orb-typed'), controller: _typed, enabled: !_loading, textInputAction: TextInputAction.send, onSubmitted: (s) { _ask(page, s); _typed.clear(); }, decoration: const InputDecoration(hintText: 'Ask about this, or anything in the business', isDense: true))),
+          IconButton(key: const Key('orb-send'), onPressed: _loading ? null : () { _ask(page, _typed.text); _typed.clear(); }, icon: const Icon(Icons.arrow_upward, size: 20)),
+        ]),
         if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: grey),
         if (_failed) const Text('I could not read that just now. Try again.', key: Key('orb-failed'), style: grey),
         if (_answer != null) _answerBody(_answer!),

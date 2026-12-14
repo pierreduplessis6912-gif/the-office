@@ -3,7 +3,9 @@
 // issue stock to the job, or hold stock for it.
 import 'package:flutter/material.dart';
 
+import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
+import '../data/orb_reply.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -38,7 +40,7 @@ class JobPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final j = job;
-    return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', child: Scaffold(
+    return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', questions: const <OrbQuestion>[OrbQuestion('margin', 'What is the margin on this job?', 'What is the margin on this job?')], ask: (s) async { final x = await api.interpret(s, scope: <String, Object?>{'kind': 'job', 'id': j.id}); return parseOrbReply(x.status, x.body); }, child: Scaffold(
       appBar: AppBar(title: Text(j.description)),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: [

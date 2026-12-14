@@ -33,4 +33,20 @@ void main() {
     expect(find.textContaining('counted twice', skipOffstage: false), findsOneWidget);
     expect(Theme.of(tester.element(find.byKey(const Key('orb-answer')))).scaffoldBackgroundColor, OfficeColors.daylight, reason: 'the invoices tab and what opens from it use the light look');
   });
+
+  testWidgets('a typed sentence on the invoice page reaches the same answer as the tapped question', (tester) async {
+    demoLight.value = false;
+    await tester.pumpWidget(const EngineDemoApp());
+    await _settle(tester);
+    await tester.tap(find.text('Invoices'));
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key('invoice-row-1')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('orb-typed')), 'what is the margin on this one?');
+    await tester.tap(find.byKey(const Key('orb-send')));
+    await _settle(tester);
+    expect(find.textContaining('Margin 6%'), findsOneWidget);
+  });
 }
