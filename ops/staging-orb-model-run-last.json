@@ -1,12 +1,12 @@
 {
- "when": "2026-12-14T11:50:09.671512+00:00",
- "run": "49279252787",
- "commit": "5ee7c4b",
+ "when": "2026-12-14T11:55:26.668292+00:00",
+ "run": "49280151015",
+ "commit": "0283349",
  "mode": "orb-model-run",
- "business": "staging-orbmodel-49279252787",
+ "business": "staging-orbmodel-49280151015",
  "model": "env.AI via /engine/interpret (INTERPRET_MODEL in worker/src/engine/interpret.ts)",
  "understanding": {
-  "passed": 17,
+  "passed": 20,
   "of": 20,
   "needed": 18
  },
@@ -19,12 +19,8 @@
   }
  },
  "model_unavailable": false,
- "passed": false,
- "failed": [
-  "U7",
-  "U15",
-  "U18"
- ],
+ "passed": true,
+ "failed": [],
  "results": [
   {
    "id": "U1",
@@ -107,15 +103,15 @@
   {
    "id": "U7",
    "set": "understanding",
-   "text": "Has the price of vinyl gone up?",
+   "text": "Has the price of anything we buy gone up?",
    "scope": null,
    "previous": null,
-   "http": 404,
-   "status": null,
-   "error": "not_found",
-   "message": "There is no stock item called vinyl.",
-   "understood": null,
-   "passed": false
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reports.price_change",
+   "passed": true
   },
   {
    "id": "U8",
@@ -223,12 +219,12 @@
     "id": 1
    },
    "previous": null,
-   "http": 422,
-   "status": null,
-   "error": "not_understood",
-   "message": "I did not understand that as something I can do, so nothing was done.",
-   "understood": null,
-   "passed": false
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reports.margin_suggestions",
+   "passed": true
   },
   {
    "id": "U16",
@@ -271,12 +267,12 @@
     "id": 1
    },
    "previous": "reports.margin",
-   "http": 422,
-   "status": null,
-   "error": "not_understood",
-   "message": "I did not understand that as something I can do, so nothing was done.",
-   "understood": null,
-   "passed": false
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reports.margin_suggestions",
+   "passed": true
   },
   {
    "id": "U19",
@@ -405,9 +401,6 @@
   }
  ],
  "samples": {
-  "interp-U7": "{\"error\":\"not_found\",\"message\":\"There is no stock item called vinyl.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reports.price_change\\\", \\\"arguments\\\": {\\\"item\\\": \\\"vinyl\\\"}}\",\"via\":\"moonshot:kimi-k2.6",
-  "interp-U15": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
-  "interp-U18": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
   "interp-S1": "{\"error\":\"needs_page\",\"message\":\"Open the invoice or the job you mean, and ask again from there.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reports.margin\\\", \\\"arguments\\\": {}}\",\"via\":\"moonshot:kimi-k",
   "interp-S2": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
   "interp-S3": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
