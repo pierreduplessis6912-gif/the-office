@@ -26,7 +26,7 @@ def margin(q):
 
 st, jp = call("GET", "/engine/reports/job-profit")
 rows = ((jp.get("result") or jp) if isinstance(jp, dict) else {}).get("rows") or []
-row = next((r for r in rows if r.get("description") and "lounge" in r["description"].lower() and any(d.get("kind") == "invoice" for d in r.get("documents", []))), None)
+row = next((r for r in rows if r.get("description") and "dlamini" in r["description"].lower() and any(d.get("kind") == "invoice" for d in r.get("documents", []))), None)
 if not row: sys.exit("STOP the selling story has not run yet (no Dlamini lounge job with an invoice)")
 job = row["jobId"]; inv = next(d["id"] for d in row["documents"] if d["kind"] == "invoice")
 
@@ -78,7 +78,7 @@ check(all(r.get("receipts", 0) >= 1 and r["latest"].get("unitCostMinor", 0) > 0 
 check(all((r.get("baseline") is None) == (r.get("direction") is None) and (r.get("baseline") is not None or isinstance(r.get("note"), str)) for r in prs), "a row with nothing earlier to compare with says so in words and gives no change")
 check(all(r.get("direction") is None or (r["direction"] == "up") == (r["changeMinor"] > 0) and (r["direction"] == "down") == (r["changeMinor"] < 0) for r in prs), "up and down agree with the sign of the change")
 check(len({(r["itemId"], r["supplierId"]) for r in prs}) == len(prs), "each product and supplier appears once, so two suppliers' prices are never mixed")
-st, bad = call("GET", "/engine/reports/price-change?since=soon")
+st, _ = call("GET", "/engine/reports/price-change?since=soon")
 check(400 <= st < 500, f"a date that is not a date is refused ({st})")
 # slice 4: suggestions from named rules (reports.margin_suggestions): advice, each with its rule and evidence, and recording nothing
 st, sgb = call("GET", f"/engine/reports/margin-suggestions?documentId={inv}")

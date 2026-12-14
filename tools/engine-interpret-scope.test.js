@@ -58,6 +58,35 @@ module.exports = kit.guard('engine interpret scope', async ({ check }) => {
     r = await ask('ZQ-MARGIN', { kind: 'invoice', id: 1 }, 'owner', bad);
     check(status(r) === 422, 'a malformed previous is refused: ' + JSON.stringify(bad).slice(0, 40) + ' ' + status(r));
   }
+
+  // ---- the whole-business reads (aged receivables and payables, profit by job, month against month, the trend) are reachable from ANY page and from none: the page is a hint, never a fence
+  const BIZ = [
+    { match: /ZQ-AGED/, reply: call('reports.aged_receivables', {}) },
+    { match: /ZQ-OWE/, reply: call('reports.aged_payables', {}) },
+    { match: /ZQ-JOBS/, reply: call('reports.job_profit', {}) },
+    { match: /ZQ-CHANGE-LAST/, reply: call('reports.change', { period: 'last_month' }) },
+    { match: /ZQ-CHANGE-DATES/, reply: call('reports.change', { from: '2020-01-01', to: '2020-01-31' }) },
+    { match: /ZQ-CHANGE/, reply: call('reports.change', {}) },
+    { match: /ZQ-TREND-ONE/, reply: call('reports.monthly', { months: 1 }) },
+    { match: /ZQ-TREND-SIX/, reply: call('reports.monthly', { months: 6 }) },
+    { match: /ZQ-TREND/, reply: call('reports.monthly', {}) },
+  ];
+  const biz = (text, scope, role) => ask(text, scope, role, undefined, BIZ);
+  for (const [t, cap, key] of [['ZQ-AGED', 'reports.aged_receivables', 'buckets'], ['ZQ-OWE', 'reports.aged_payables', 'buckets'], ['ZQ-JOBS', 'reports.job_profit', null], ['ZQ-CHANGE', 'reports.change', null], ['ZQ-CHANGE-LAST', 'reports.change', null], ['ZQ-TREND', 'reports.monthly', null], ['ZQ-TREND-SIX', 'reports.monthly', null]]) {
+    for (const where of [undefined, { kind: 'invoice', id: 1 }]) {
+      r = await biz(t, where);
+      check(status(r) === 200 && body(r).status === 'ok' && body(r).understood.capability === cap && body(r).result && typeof body(r).result === 'object', `${cap} (${t}) answers ${where ? 'from a page' : 'from nowhere'}: ${status(r)} ${JSON.stringify(body(r)).slice(0, 120)}`);
+      check(!key || body(r).result[key], `${cap} carries the engine's own ${key || 'figures'}`);
+    }
+  }
+  r = await biz('ZQ-CHANGE-DATES');
+  check(!(status(r) === 200 && body(r).status === 'ok'), 'a model that supplies dates of its own is refused: the engine works the period out');
+  r = await biz('ZQ-TREND-ONE');
+  check(!(status(r) === 200 && body(r).status === 'ok'), 'a trend of one month is not understood (2 to 12)');
+  r = await biz('ZQ-AGED', undefined, 'installer');
+  check(!(status(r) === 200 && body(r).status === 'ok'), 'a member who may not read receivables is not given them: ' + status(r));
+  r = await biz('ZQ-AGED');
+  check(added(r).every((t) => ['captures', 'eng_interpretation', 'eng_observation'].includes(t)), 'asking records no business fact');
 });
 
 if (require.main === module) kit.standalone(module.exports);
