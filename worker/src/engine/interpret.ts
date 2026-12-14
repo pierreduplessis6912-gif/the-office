@@ -20,6 +20,7 @@ import { MEMORY_KINDS } from "./memory";
 import { JOB_DAY_WORDS, JOB_PERIODS, speechFor, type BillLine } from "./speech";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
+export { isModelName } from "../model-routes";
 import { EngineError } from "./errors";
 
 const MAX_TEXT = 500;
@@ -406,7 +407,7 @@ async function usable(env: Env, member: Member, opts?: InterpretOptions): Promis
 /** The page the person is on, passed with the sentence as a hint (never a fence): the kind of record and its number. The route checks its shape; an entry that works from a page (speech.ts `scope`) takes the record from here and never from the model. */
 export interface PageScope { kind: string; id: number }
 export const PAGE_KINDS = ["invoice", "quotation", "customer", "job", "payment"] as const;
-export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string }
+export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
   return [
@@ -425,7 +426,7 @@ function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
 /** The model's text and WHICH model gave it, or null with the REASONS it gave none (a rehearsal shows them so a run that got nothing back can be diagnosed; a production answer never does). The model, its fallback and the switch between them live in model-routes.ts (route "interpret"). */
 async function askModel(env: Env, entries: Entry[], text: string, opts?: InterpretOptions): Promise<{ content: string | null; why: string | null; via: string | null }> {
   const messages = [{ role: "system", content: systemPrompt(entries, opts) }, { role: "user", content: `<<<\n${text}\n>>>` }];
-  const r = await chat(env, "interpret", { messages, temperature: 0, maxTokens: 200, timeoutMs: MODEL_TIMEOUT_MS });
+  const r = await chat(env, "interpret", { messages, temperature: 0, maxTokens: 200, timeoutMs: opts?.model ? 60_000 : MODEL_TIMEOUT_MS, ...(opts?.model ? { model: opts.model } : {}) });
   return { content: r.content, why: r.why, via: r.via };
 }
 

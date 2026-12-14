@@ -27,6 +27,18 @@ module.exports = kit.guard('model routes', async ({ check, srcDir }) => {
   check(Object.keys(mod.MODELS).includes('kimi') && Object.keys(mod.MODELS).includes('deepseek') && mod.DEFAULT_ROUTE.primary === 'kimi' && mod.DEFAULT_ROUTE.fallback === 'deepseek', 'the catalogue names kimi (Moonshot) and deepseek (Cloudflare); the default route is Kimi first, DeepSeek as the fallback');
   check(mod.MODELS.kimi.provider === 'moonshot' && mod.MODELS.kimi.id === 'kimi-k2.6' && mod.MODELS.deepseek.provider === 'cloudflare' && mod.MODELS.deepseek.id === '@cf/deepseek-ai/deepseek-v4.1-flash-1017', 'each catalogue entry names its provider and its model id');
 
+  // ---- the two candidates for the conversational layer, and a model chosen for ONE call (rehearsal comparisons) ---------------------------------------------------------------------------------------------------------------
+  check(mod.MODELS.glm.provider === 'cloudflare' && mod.MODELS.glm.id === '@cf/zai-org/glm-5.3' && mod.MODELS.inkling.provider === 'cloudflare' && mod.MODELS.inkling.id === '@cf/thinkingmachines/inkling-2-small', 'the two candidates are Cloudflare-hosted models, named by their Cloudflare ids');
+  let one = await run({}, 'interpret', { model: 'glm' });
+  check(one.log.cf.length === 1 && one.log.cf[0].model === '@cf/zai-org/glm-5.3' && one.log.moon.length === 0 && one.out.via === 'cloudflare:glm-5.3', 'a model chosen for one call is the only one asked (no Moonshot call, no fallback)');
+  check(one.log.cf[0].input.reasoning_effort === 'low' && one.log.cf[0].input.max_completion_tokens === 3000, 'GLM, which cannot turn reasoning off, is asked for low reasoning and given room to think');
+  one = await run({}, 'interpret', { model: 'inkling' });
+  check(one.log.cf[0].input.reasoning_effort === 'none' && one.log.cf[0].input.max_completion_tokens === 200, 'Inkling is asked with reasoning off and the caller\'s own length');
+  one = await run({}, 'interpret', { model: 'gpt-9' });
+  check(one.log.moon.length === 1 && one.log.cf.length === 0, 'a model name that is not in the catalogue changes nothing: the route decides');
+  check(mod.isModelName('glm') && !mod.isModelName('gpt-9') && !mod.isModelName(5), 'only catalogue names are model names');
+  check(JSON.stringify(mod.resolveRoute({}, 'interpret')) === JSON.stringify({ primary: 'kimi', fallback: 'deepseek' }) && mod.resolveRoute({ MODEL_ROUTES: '{"*":"glm"}' }, 'interpret').primary === 'glm', 'neither candidate is a default; an override can still name one');
+
   // ---- resolving a route ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   const R = (routes, route) => mod.resolveRoute({ MODEL_ROUTES: routes }, route);
   check(JSON.stringify(R(undefined, 'interpret')) === JSON.stringify({ primary: 'kimi', fallback: 'deepseek' }), 'no override: the default route');

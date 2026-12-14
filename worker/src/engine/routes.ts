@@ -3,7 +3,7 @@
 import type { Env } from "../types";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import type { Told } from "./explain";
-import { interpretSentence, PAGE_KINDS } from "./interpret";
+import { interpretSentence, isModelName, PAGE_KINDS } from "./interpret";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
 import { addMemory, voidMemory, addMessage, matchMessage } from "./facts";
@@ -302,13 +302,13 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   }
   if (request.method === "POST" && path === "/engine/interpret") {
     // A model as one more interpreter (engine/interpret.ts): the sentence goes to the model, and what it understood goes through the same door as every other client; nothing here approves anything.
-    const body = (await request.json().catch(() => null)) as { text?: unknown; explain?: unknown; scope?: unknown; previous?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { text?: unknown; explain?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const sc = body.scope as { kind?: unknown; id?: unknown } | undefined;
     if (body.scope !== undefined && !(sc && typeof sc === "object" && typeof sc.kind === "string" && (PAGE_KINDS as readonly string[]).includes(sc.kind) && typeof sc.id === "number" && Number.isInteger(sc.id) && sc.id > 0)) return Response.json({ error: "invalid_payload", message: "scope must be the page the person is on: {kind: invoice, quotation, customer, job or payment, id: its number}" }, { status: 422 });
     const prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
-    const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}) });
+    const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}) });
     const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
     return Response.json(a.body, { status: a.status });
   }

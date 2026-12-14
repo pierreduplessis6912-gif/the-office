@@ -37,7 +37,7 @@ jobs:
           base = f"https://api.cloudflare.com/client/v4/accounts/{acct}/workers/scripts/office-staging-api/secrets"
           # THE MODEL SWITCH (worker/src/model-routes.ts, docs/MODEL_ROUTES.md): sets or removes the Worker secret MODEL_ROUTES on the STAGING Worker only. Refused here if the router would not understand it; it takes effect at the next staging deploy. Commits nothing.
           if act in ("route-set", "route-clear"):
-              MODELS = ["kimi", "deepseek"]
+              MODELS = ["kimi", "deepseek", "glm", "inkling"]
               if act == "route-set":
                   raw = os.environ.get("ROUTES", "")
                   try: spec = json.loads(raw)

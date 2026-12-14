@@ -55,6 +55,10 @@ on:
         description: "Load mode only: how many real sentences wait on the model while reads are timed (each costs a little; never more than 8)"
         required: false
         default: "5"
+      models:
+        description: "orb-model-run only: a space-separated list of catalogue models to compare with today's default (glm inkling); empty = the pass-rule run on the default only"
+        required: false
+        default: ""
       owner_email:
         description: "Optional: a Google account to make an owner of staging (needs the redirect URI added to the Google OAuth client first)"
         required: false
@@ -1073,6 +1077,7 @@ jobs:
           set +e
           export BASE="https://${SLUG}.websitehub.co.za"
           export RUN="${{ github.run_id }}"
+          export MODELS="${{ inputs.models }}"
           export BIZ="staging-orbmodel-${RUN}"
           mkdir -p "$RESULTS"
           cat > "$RESULTS/mkcookie.py" <<'PY'
@@ -1088,11 +1093,12 @@ jobs:
           PYTHONDONTWRITEBYTECODE=1 python3 tools/orb-model-run.py > "$RESULTS/orb-model-run.json"
           cat "$RESULTS/orb-model-run.json" | head -c 6000
           mkdir -p ops
-          cp "$RESULTS/orb-model-run.json" ops/staging-orb-model-run-last.json
+          OPSF=staging-orb-model-run-last.json; [ -n "$MODELS" ] && OPSF=staging-orb-model-compare-last.json
+          cp "$RESULTS/orb-model-run.json" "ops/$OPSF"
           git config user.name "staging-workflow"
           git config user.email "noreply@github.com"
           git checkout -- worker/src/schema-steps.ts worker/src/baseline-sql.ts 2>/dev/null
-          git add ops/staging-orb-model-run-last.json
+          git add "ops/$OPSF"
           git commit -m "Staging orb model run record (sentences, the engine's answers, scores and pass or fail only)" || echo "nothing to record"
           PUSHRC=1
           for attempt in 1 2 3; do

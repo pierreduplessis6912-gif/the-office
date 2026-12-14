@@ -10,11 +10,15 @@
 import type { Env } from "./types";
 
 export type Provider = "moonshot" | "cloudflare";
-export interface ModelEntry { provider: Provider; id: string; via: string }
+/** effort: the reasoning setting a Cloudflare model is asked with (default "none"; GLM-5.3 cannot turn reasoning off, so it is asked for "low"); tokens: a floor for the answer length for a model that thinks before it answers (its thinking counts against the limit). */
+export interface ModelEntry { provider: Provider; id: string; via: string; effort?: string; tokens?: number }
 /** The catalogue: every model a route may name. Adding a model is one entry here (and its name in the workflow's choices, which a test pins). */
 export const MODELS: Record<string, ModelEntry> = {
   kimi: { provider: "moonshot", id: "kimi-k2.6", via: "moonshot:kimi-k2.6" },
   deepseek: { provider: "cloudflare", id: "@cf/deepseek-ai/deepseek-v4.1-flash-1017", via: "cloudflare:deepseek-v4.1-flash-1017" },
+  // candidates for the conversational layer (compared on staging 2026-12-14; neither is a default for any route): both are hosted by Cloudflare
+  glm: { provider: "cloudflare", id: "@cf/zai-org/glm-5.3", via: "cloudflare:glm-5.3", effort: "low", tokens: 3000 },
+  inkling: { provider: "cloudflare", id: "@cf/thinkingmachines/inkling-2-small", via: "cloudflare:inkling-2-small", effort: "none" },
 };
 export interface Route { primary: string; fallback: string | null }
 /** Kimi at Moonshot first (the credits are there), DeepSeek on Cloudflare if it fails in any way. */
@@ -28,9 +32,11 @@ export const RESTRICTED_ROUTES: readonly string[] = [
 ];
 export const LOCAL_ROUTE: Route = { primary: "deepseek", fallback: null };
 
-export interface ChatRequest { messages: unknown[]; temperature?: number; maxTokens?: number; timeoutMs?: number }
+/** model: a catalogue name that overrides the route for this one call, with no fallback (used only for a rehearsal's comparison of models; the caller decides whether it may be set). */
+export interface ChatRequest { messages: unknown[]; temperature?: number; maxTokens?: number; timeoutMs?: number; model?: string }
 export type ChatResult = { content: string; why: null; via: string } | { content: null; why: string; via: null };
 
+export const isModelName = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(MODELS, v);
 const known = (v: unknown): v is string => typeof v === "string" && Object.prototype.hasOwnProperty.call(MODELS, v);
 function parseOverride(raw: unknown): Record<string, Route> {
   const out: Record<string, Route> = {};
@@ -86,8 +92,8 @@ async function askCloudflare(env: Env, entry: ModelEntry, req: ChatRequest): Pro
   if (!ai || typeof ai.run !== "function") return { content: null, why: "no AI binding on this business object" };
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const input: Record<string, unknown> = { temperature: req.temperature ?? 0, reasoning_effort: "none", messages: req.messages };
-    if (req.maxTokens !== undefined) input.max_completion_tokens = req.maxTokens;
+    const input: Record<string, unknown> = { temperature: req.temperature ?? 0, reasoning_effort: entry.effort ?? "none", messages: req.messages };
+    if (req.maxTokens !== undefined) input.max_completion_tokens = Math.max(req.maxTokens, entry.tokens ?? 0);
     const call = Promise.resolve().then(() => (env.AI as unknown as { run: (m: string, i: unknown) => Promise<unknown> }).run(entry.id, input));
     const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("model timeout")), req.timeoutMs ?? DEFAULT_TIMEOUT_MS); });
     const reply = (await Promise.race([call, timeout])) as { choices?: Array<{ message?: { content?: unknown } }>; response?: unknown };
@@ -102,7 +108,7 @@ async function askCloudflare(env: Env, entry: ModelEntry, req: ChatRequest): Pro
 
 /** The model's text and WHICH model gave it, or null with the REASONS it gave none (a rehearsal shows them; a production answer never does). The primary first, then the fallback if there is one and it differs. */
 export async function chat(env: Env, route: string, req: ChatRequest): Promise<ChatResult> {
-  const { primary, fallback } = resolveRoute(env, route);
+  const { primary, fallback } = req.model !== undefined && known(req.model) ? { primary: req.model, fallback: null } : resolveRoute(env, route);
   const order = fallback && fallback !== primary ? [primary, fallback] : [primary];
   const reasons: string[] = [];
   for (const name of order) {
