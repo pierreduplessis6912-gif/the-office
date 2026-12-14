@@ -160,3 +160,5 @@ Pierre (2026-12-14): turn ambiguity into continuous learning: when the conversat
 **Found on the way, fixed.** `/engine/converse` was missing from the member allowlist, so only an owner could use it (every other role got 403). It is now allowed for any member, like `/engine/interpret`, and every read it makes is checked for that member.
 
 Proven with a scripted model (`tools/engine-converse.test.js`, 49 checks; seven more mutations caught). Not yet seen with a real model or in the app: the real test is that a real model asks rather than guesses, and teaches only after the owner explains. Not built: a screen listing the glossary (the engine returns the memory number of each word learnt, and the existing withdraw route removes it).
+
+The staging conversation run now also has two glossary conversations, reported separately and not part of the 12-of-12 bar: C13 (a sentence with a word the business has not defined, "put the Dlamini job on the slate": it must ask, hold nothing, and when the owner then explains, the word must be learnt) and C14 (a control with an unknown name: nothing learnt, nothing held).
