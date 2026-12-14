@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2026-12-07 (refreshed from 2026-11-30 against git, `docs/BLOCKS.md`, `docs/VISION_LEDGER.md`, the decision files and the latest proof-test record; the decisions table and the closing ideas were not re-read and are as of 2026-12-01). **Owns:** none.
+> **Status:** real. **Verified:** 2026-12-14 for the orb and business-reads section and the check count; the rest 2026-12-07 (refreshed from 2026-11-30 against git, `docs/BLOCKS.md`, `docs/VISION_LEDGER.md`, the decision files and the latest proof-test record; the decisions table and the closing ideas were not re-read and are as of 2026-12-01). **Owns:** none.
 
 # Where we are (the one page)
 
@@ -16,7 +16,7 @@ A business run by talking to it. The Office remembers; the owner does not. Every
 
 Facts checked in git on 2026-12-07: `engine-phase1` is 775 commits ahead of `main` and `main` contains no engine files (it was 574 on 2026-11-30). The only recent thing live in production is the **model-router hotfix** (2026-11-28). An earlier statement in this project that the engine "was merged on 28 Nov" was wrong.
 
-## What the engine can do today (CI: 12,798 of 12,798 checks, latest proof record)
+## What the engine can do today (12,953 of 12,953 checks in the full suite on 2026-12-14)
 Customers and suppliers, quotations, invoices, payments and corrections, credit and debit notes, expenses, purchase orders and goods received, supplier invoices with three-way match, stock, several bank accounts and reconciliation, general ledger, year-close, jobs and scheduling, "what needs attention", PDF output with three templates, logo, customer links with tracked opens and revoke, voice and photo capture into held proposals. Added since 2026-11-30: **memory** (remember, withdraw, recall by words), **leads and the pipeline, service cases, assets and servicing, field capacity and time off**, the **customer overview** ("how is Dube doing?") and best-customers report, the **inbox** (messages matched on what is certain, with email, WhatsApp and SMS doors, kept photos, voice notes and email attachments), spoken corrections, the **AI review** (suggests what to do next, only suggests) and **explanations** (a few plain sentences beside an answer, no figure the answer does not hold), and a **backup size guard**. Detail per capability: [CAPABILITY_MAP.md](CAPABILITY_MAP.md); per block: [BLOCKS.md](BLOCKS.md).
 
 ## What is proven, and what is not
@@ -71,6 +71,14 @@ The capability map tracks engine rows only. The full list of what was designed a
 - The capability map's Reach row said the engine has no MCP tools (wrong; it has some) and the year-close row showed no boxes (it is built). Corrected.
 - `docs/audit/DOMAIN_BLUEPRINT_2026-11-02.md`: assessed against code from 2 Nov; superseded by the map. Left as a dated record.
 - Not yet reviewed line by line: the 31 "unaudited" engine docs and the five large legacy logs. Their banners say so.
+
+## The orb and the business reads (2026-12-14)
+Built on `engine-phase1`, not merged, not live. **One orb, two places:** the small orb on a page and the main orb share one endpoint (`POST /engine/interpret`) and one set of rules; the page is sent as a hint (`scope: {kind, id}`), never a fence.
+- **Engine reads the orb can ask:** margin on an invoice or job (with and without labour, labour stated as not factored in when none is logged), the same job against the business's own finished jobs by product, supplier price change, rule-based suggestions with their evidence, and the whole-business reads (aged receivables and payables, profit by job, this period against the last, the monthly trend). The interpreter offers them to the model; the model supplies words only, the engine works out records and dates, and asking records nothing.
+- **Follow-ups (slice 5):** the app sends which read answered the last question as context; nothing is stored.
+- **App (CI-checked only, not on Pierre's phone):** the orb over the navigator, a typed box beside the tapped questions, answers drawn as figures with the records behind each line. Pierre has seen the preview and says the look is not where he wants it: UX is parked until after more engine work.
+- **Staging business:** `tools/history-seed.py` gives it a longer history (two suppliers with moving prices, five finished jobs at different margins, invoices of different ages); the 2026-12-14 staging run passed every check. `tools/local-engine-shim.js` lets any staging story be tried locally first.
+- **Next:** slice 6 (the morning note from the same rules), the real-model run for the new reads (held for Pierre's word), the voice route with scope, then the UX redesign.
 
 ## Pierre's own open items (2026-12-07)
 1. Delete the throwaway branches `staging-bisect` and `staging-lastgood` on GitHub (this session's proxy cannot delete branches).
