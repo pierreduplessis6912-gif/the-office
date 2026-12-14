@@ -21,7 +21,27 @@ class OrbOverlay extends StatefulWidget {
   State<OrbOverlay> createState() => _OrbOverlayState();
 }
 
+/// Tells the orb's own overlay to draw again when this state changes (an overlay entry does not rebuild with its parent).
+class _Redraw extends ChangeNotifier {
+  void poke() => notifyListeners();
+}
+
 class _OrbOverlayState extends State<OrbOverlay> {
+  final _Redraw _redraw = _Redraw();
+  late final OverlayEntry _entry = OverlayEntry(builder: (context) => ListenableBuilder(
+        listenable: Listenable.merge(<Listenable>[_registry, _redraw]),
+        builder: (context, _) {
+          final page = _registry.current;
+          return Stack(textDirection: TextDirection.ltr, children: [if (page != null) _orb(page)]);
+        },
+      ));
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _redraw.poke();
+  }
+
   final PageScopeRegistry _registry = PageScopeRegistry();
   bool _open = false;
   String? _forPage;      // which page the answer on show belongs to
@@ -63,6 +83,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
   @override
   void dispose() {
     _typed.dispose();
+    _redraw.dispose();
     _registry.dispose();
     super.dispose();
   }
@@ -75,14 +96,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
         textDirection: TextDirection.ltr,
         children: [
           Positioned.fill(child: widget.child),
-          ListenableBuilder(
-            listenable: _registry,
-            builder: (context, _) {
-              final page = _registry.current;
-              if (page == null) return const SizedBox.shrink();
-              return _orb(page);
-            },
-          ),
+          // the orb draws in an overlay of its own: it sits above the navigator, and a text box needs an Overlay above it
+          Positioned.fill(child: Overlay(initialEntries: <OverlayEntry>[_entry])),
         ],
       ),
     );

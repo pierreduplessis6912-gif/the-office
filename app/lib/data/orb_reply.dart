@@ -11,7 +11,8 @@ OrbAnswer? parseOrbReply(int status, Object? body) {
   if (status == 422 && b['error'] == 'not_understood') return OrbAnswer('Not understood', const <AnswerView>[], <String>['${b['message'] ?? 'I did not understand that. Nothing was done.'}']);
   if (status != 200 || b['status'] != 'ok') return null;
   final understood = _map(b['understood']);
-  if (understood != null && understood['capability'] == 'reports.margin') return parseMargin(status, body);
+  final r = _map(b['result']);
+  if ((understood != null && understood['capability'] == 'reports.margin') || (r != null && r['measure'] == 'job_margin')) return parseMargin(status, body);
   final told = _map(b['told']);
   final words = told == null ? null : told['text'];
   if (words is String && words.trim().isNotEmpty) return OrbAnswer('Answer', const <AnswerView>[], <String>[words]);
