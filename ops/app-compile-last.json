@@ -1,18 +1,13 @@
 {
- "commit": "f4a45bd",
- "when": "2026-12-14T11:19:14.118671+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 620 tests passed."
+ "commit": "e122d37",
+ "when": "2026-12-14T21:44:27.252329+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 The method 'converse' isn't defined for the type 'EngineApi'. Try correcting the name to the name of an existing method, or defining a method named 'converse' \u2022 lib/data/orb_asker.dart:38:30 \u2022"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
