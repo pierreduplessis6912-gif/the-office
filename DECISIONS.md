@@ -774,7 +774,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [5. How this gate closes](docs/decisions/security-review-packet.md) (new)
 - [6. What was done for behaviour 4 (2026-12-09)](docs/decisions/security-review-packet.md) (new)
 
-### [engine-onboarding](docs/decisions/engine-onboarding.md): The engine's onboarding journey and the persistent assistant (scoped 2026-12-12, rewritten 2026-12-13) (12 sections, listed 2026-12-12)
+### [engine-onboarding](docs/decisions/engine-onboarding.md): The engine's onboarding journey and the persistent assistant (scoped 2026-12-12, rewritten 2026-12-13) (13 sections, listed 2026-12-12)
 - [What is true today (checked 2026-12-12)](docs/decisions/engine-onboarding.md) (new)
 - [The decision that keeps this small: a new engine business starts empty](docs/decisions/engine-onboarding.md) (new)
 - [The journey, as the owner meets it](docs/decisions/engine-onboarding.md) (new)
@@ -787,6 +787,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [O4: what you can say, built (2026-12-15)](docs/decisions/engine-onboarding.md) (new)
 - [O5: the persistent orb, built (2026-12-15)](docs/decisions/engine-onboarding.md) (new)
 - [O6: the journey proof, built (2026-12-15)](docs/decisions/engine-onboarding.md) (new)
+- [Frozen here (2026-12-15, Pierre's decision)](docs/decisions/engine-onboarding.md) (new)
 ### [ui-vision-map](docs/decisions/ui-vision-map.md): Which UI vision governs what (2026-12-13) (4 sections, listed 2026-12-13)
 - [The layers, oldest first](docs/decisions/ui-vision-map.md) (new)
 - [What is true of the engine app today (grepped, not run)](docs/decisions/ui-vision-map.md) (new)
