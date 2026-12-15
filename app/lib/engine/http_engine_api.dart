@@ -9,10 +9,11 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import '../core/request_timings.dart';
 import '../data/import_preview.dart' show Importer;
 import '../data/orb_asker.dart' show Converser;
+import '../data/team_admin.dart' show TeamAdmin;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -252,4 +253,11 @@ class HttpEngineApi implements EngineApi, Converser, Importer {
 
   @override
   Future<EngineResponse> reject(int actionId) => _post('/actions/$actionId/reject', <String, Object?>{});
+
+  @override
+  Future<EngineResponse> invite(String email, String role, String firstName, String surname) =>
+      _post('/team/invite', <String, Object?>{'email': email.trim(), 'role': role, 'firstName': firstName.trim(), 'surname': surname.trim()});
+
+  @override
+  Future<EngineResponse> revokeInvitation(int id) => _post('/team/invitations/$id/revoke', <String, Object?>{});
 }
