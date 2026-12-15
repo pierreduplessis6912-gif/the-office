@@ -44,6 +44,7 @@ on:
           - review-model-run
           - postdeploy-check
           - start-engine-business
+          - journey-run
           - extract-model-run
           - web-preview
           - capture-proof
@@ -1256,6 +1257,41 @@ jobs:
           done
           exit $RC
 
+      - name: The journey with a real model (mode journey-run, staging only)
+        if: env.MODE == 'journey-run'
+        run: |
+          # O6 (docs/decisions/engine-onboarding.md): makes ONE fresh EMPTY engine business with the start door (O1), then tools/engine-journey-story.py walks it from the first screen to a first payment with a REAL model reading the sentences. Staging only; never production. The run approves only what it itself holds, in the business it made.
+          set +e
+          export BASE="https://${SLUG}.websitehub.co.za"
+          export RUN="${{ github.run_id }}"
+          mkdir -p "$RESULTS" ops
+          ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" SESSION_SECRET="$STAGING_SESSION_SECRET" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-start-story.py "$BASE" "$RUN" 2>&1 | tee "$RESULTS/journey-start.txt"
+          RC=${PIPESTATUS[0]}
+          export BIZ="staging-start-${RUN}"
+          cat > "$RESULTS/mkcookie.py" <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 3600000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print("office_session=" + p + "." + s)
+          PY
+          export OWNER_C=$(EMAIL="staging-start-owner-${RUN}@example.com" python3 "$RESULTS/mkcookie.py")
+          echo "::add-mask::$OWNER_C"
+          PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-journey-story.py > "$RESULTS/journey.json"
+          RC2=$?
+          cat "$RESULTS/journey.json" | head -c 4000
+          cp "$RESULTS/journey.json" ops/staging-journey-last.json
+          git config user.name "staging-workflow"
+          git config user.email "noreply@github.com"
+          git checkout -- worker/src/schema-steps.ts worker/src/baseline-sql.ts 2>/dev/null
+          git add ops/staging-journey-last.json
+          git commit -m "Staging journey record (step names and ok or FAIL only)" || echo "nothing to record"
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin HEAD:"$GITHUB_REF_NAME" && break
+            sleep 3
+          done
+          [ "$RC" = "0" ] && [ "$RC2" = "0" ]
       - name: Start a new engine business (mode start-engine-business, staging only)
         if: env.MODE == 'start-engine-business'
         run: |
