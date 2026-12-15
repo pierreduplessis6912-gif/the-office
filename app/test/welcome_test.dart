@@ -10,13 +10,13 @@ class _WApi extends FixtureEngineApi {
   final bool hold;
   final int confirmStatus;
   final bool throws;
-  final List<(String, Map<String, Object?>)> proposed = <(String, Map<String, Object?>)>[];
+  final List<(String, Map<String, Object?>)> sent = <(String, Map<String, Object?>)>[];
   final List<int> confirmed = <int>[];
 
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
     if (throws) throw Exception('offline');
-    proposed.add((capability, payload));
+    sent.add((capability, payload));
     return hold ? const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 11, 'message': 'x'}) : const EngineResponse(422, <String, Object?>{'error': 'invalid_input', 'message': 'That name cannot be used.'});
   }
 
@@ -52,8 +52,8 @@ void main() {
     await tester.enterText(find.byKey(const Key('welcome-name')), 'Zulu Interiors');
     await tester.tap(find.byKey(const Key('welcome-continue')));
     await tester.pumpAndSettle();
-    expect(api.proposed.single.$1, 'business.profile.set');
-    expect(api.proposed.single.$2, <String, Object?>{'legalName': 'Zulu Interiors'});
+    expect(api.sent.single.$1, 'business.profile.set');
+    expect(api.sent.single.$2, <String, Object?>{'legalName': 'Zulu Interiors'});
     expect(api.confirmed, isEmpty, reason: 'proposing is not approving');
     expect(done, 0);
     expect(find.text('Your business is called "Zulu Interiors". Is that right?'), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
     await tester.tap(find.byKey(const Key('welcome-not-now')));
     await tester.pumpAndSettle();
     expect(done, 1);
-    expect(api.proposed, isEmpty);
+    expect(api.sent, isEmpty);
     expect(api.confirmed, isEmpty);
     expect(WelcomePage.seen, isTrue);
   });
@@ -96,7 +96,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('welcome-name')), 'A');
     await tester.tap(find.byKey(const Key('welcome-continue')));
     await tester.pumpAndSettle();
-    expect(api.proposed, isEmpty);
+    expect(api.sent, isEmpty);
   });
 
   testWidgets('a refusal is shown in the engine\'s words and nothing is approved', (tester) async {

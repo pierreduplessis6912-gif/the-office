@@ -1,5 +1,5 @@
-// Adding a list (lib/features/setup/import_page.dart, lib/data/import_preview.dart): the engine's preview is shown (which column was taken for what, which rows will not be added and why), only the rows it accepted are proposed,
-// the proposal is ONE held item, and nothing is proposed from a list with nothing to add. Recorded client, no network.
+// Adding a list (lib/features/setup/import_page.dart, lib/data/import_preview.dart): the engine's preview is shown (which column was taken for what, which rows will not be added and why), only the rows it accepted are sent,
+// the proposal is ONE held item, and nothing is sent from a list with nothing to add. Recorded client, no network.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/data/import_preview.dart';
@@ -10,7 +10,7 @@ class _IApi extends FixtureEngineApi implements Importer {
   _IApi(this.preview) : super(<String, EngineResponse>{});
   final EngineResponse preview;
   final List<(String, String?, String)> previews = <(String, String?, String)>[];
-  final List<(String, Map<String, Object?>)> proposed = <(String, Map<String, Object?>)>[];
+  final List<(String, Map<String, Object?>)> sent = <(String, Map<String, Object?>)>[];
 
   @override
   Future<EngineResponse> previewImport(String entity, String? role, String csv) async {
@@ -20,7 +20,7 @@ class _IApi extends FixtureEngineApi implements Importer {
 
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
-    proposed.add((capability, payload));
+    sent.add((capability, payload));
     return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 5, 'message': 'x'});
   }
 }
@@ -47,7 +47,7 @@ Future<_IApi> _show(WidgetTester tester, EngineResponse preview) async {
 }
 
 void main() {
-  test('the preview is read, and only the accepted rows are the ones proposed', () {
+  test('the preview is read, and only the accepted rows are the ones sent', () {
     final p = parseImportPreview(200, _preview().body)!;
     expect(p.columns.map((c) => c.field), ['name', null]);
     expect(p.accepted, 2);
@@ -67,7 +67,7 @@ void main() {
     expect(find.text('Notes  →  not used'), findsOneWidget);
     expect(find.text('2 will be added, 1 will not.'), findsOneWidget);
     expect(find.text('Line 4: that name is already on record'), findsOneWidget);
-    expect(api.proposed, isEmpty, reason: 'checking proposes nothing');
+    expect(api.sent, isEmpty, reason: 'checking proposes nothing');
   });
 
   testWidgets('proposing sends ONE held item with exactly the rows shown', (tester) async {
@@ -77,10 +77,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('import-propose')));
     await tester.pumpAndSettle();
-    expect(api.proposed.length, 1);
-    expect(api.proposed.single.$1, 'parties.import');
-    expect(api.proposed.single.$2['role'], 'customer');
-    expect((api.proposed.single.$2['rows'] as List).map((r) => (r as Map)['name']), ['Dube', 'Zola']);
+    expect(api.sent.length, 1);
+    expect(api.sent.single.$1, 'parties.import');
+    expect(api.sent.single.$2['role'], 'customer');
+    expect((api.sent.single.$2['rows'] as List).map((r) => (r as Map)['name']), ['Dube', 'Zola']);
     expect(find.textContaining('Waiting for your approval: add 2 customers'), findsOneWidget);
   });
 
@@ -102,8 +102,8 @@ void main() {
     expect(api.previews.last.$2, isNull);
     await tester.tap(find.byKey(const Key('import-propose')));
     await tester.pumpAndSettle();
-    expect(api.proposed.single.$1, 'items.import');
-    expect(api.proposed.single.$2.containsKey('role'), isFalse);
+    expect(api.sent.single.$1, 'items.import');
+    expect(api.sent.single.$2.containsKey('role'), isFalse);
   });
 
   testWidgets('a list the engine cannot read shows its problem and offers nothing to propose', (tester) async {
@@ -113,10 +113,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('import-problem')), findsOneWidget);
     expect(find.byKey(const Key('import-propose')), findsNothing);
-    expect(api.proposed, isEmpty);
+    expect(api.sent, isEmpty);
   });
 
-  testWidgets('a list with nothing to add cannot be proposed, and an empty box checks nothing', (tester) async {
+  testWidgets('a list with nothing to add cannot be sent, and an empty box checks nothing', (tester) async {
     final api = await _show(tester, _preview(rows: <Object?>[<String, Object?>{'line': 2, 'ok': false, 'reason': 'no name'}], accepted: 0, refused: 1));
     await tester.tap(find.byKey(const Key('import-check')));
     await tester.pumpAndSettle();
