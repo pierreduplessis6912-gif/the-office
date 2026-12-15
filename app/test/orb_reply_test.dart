@@ -23,9 +23,8 @@ void main() {
     final bare = parseOrbReply(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'reports.price_change'}, 'result': <String, Object?>{}});
     expect(bare!.notes.single, contains('cannot draw that kind of answer yet'));
   });
-  test('a failure or a held write is not drawn as an answer', () {
+  test('a failure is not drawn as an answer (a held proposal is: see below)', () {
     expect(parseOrbReply(500, <String, Object?>{'error': 'x'}), isNull);
-    expect(parseOrbReply(200, <String, Object?>{'status': 'held', 'actionId': 3}), isNull);
     expect(parseOrbReply(200, 'junk'), isNull);
   });
   test('the capability that answered is kept, so the next sentence can say what the last one was', () {
