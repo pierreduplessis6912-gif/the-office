@@ -21,7 +21,7 @@ export type ConverseOutcome =
   | { kind: "model_unavailable"; message: string; why: string | null };
 
 const GLOSSARY_TOOLS = {
-  "glossary.define": { describes: "Add or replace a word the owner uses and what they mean by it, in THEIR words. Only after you asked them about it and they explained.", arguments: { term: "the word or phrase, as the owner says it", meaning: "what it means, in the owner's own words" } },
+  "glossary.define": { describes: "Add or replace a word the owner uses and what they mean by it, in THEIR words. Only after you asked them about it and they explained; what is saved is their reply, word for word.", arguments: { term: "the word or phrase, as the owner says it", meaning: "ignored: the owner's reply is saved word for word" } },
   "glossary.forget": { describes: "Remove a word from the owner's glossary, only when the owner asks to forget or remove it.", arguments: { term: "the word or phrase to remove" } },
 } as const;
 
@@ -80,11 +80,11 @@ async function learn(env: Env, member: Member, tool: string, args: unknown, ques
       learnt.push({ term, meaning: old.meaning, memoryId: old.id, forgot: true });
       return `Tool result: ${term} was removed from the glossary.`;
     }
-    const meaning = tidy(a.meaning, MAX_MEANING_CHARS, false);
-    if (!meaning) return "Tool result: the meaning must be a short description in the owner's own words; nothing was changed.";
+    // what is saved is the OWNER'S OWN REPLY, word for word: the model's wording of the meaning is never stored (it once added a language and a plural nobody had said)
+    const meaning = tidy(question, MAX_MEANING_CHARS, false);
+    if (!meaning) return `Tool result: the owner's explanation must be one short message of at most ${MAX_MEANING_CHARS} characters; nothing was added. Ask them to say it more briefly.`;
     const asked = lastOfficeTurn(history);
     if (!asked || !asked.trim().endsWith("?") || !asked.toLowerCase().includes(term.toLowerCase())) return "Tool result: the owner was not just asked about that word, so nothing was added. Ask first.";
-    if (!grounded(meaning, { question })) return "Tool result: the meaning holds a figure the owner did not say; nothing was added.";
     if (looksSensitive(`${term} ${meaning}`)) return "Tool result: that looks private, so it was not added to the glossary.";
     if (!old && words.length >= MAX_TERMS) return "Tool result: the glossary is full; nothing was added.";
     const made = await addMemory(env, { text: glossaryText(term, meaning), kind: "decision", channel: "glossary", replaces: old ? old.id : null }, ctx);

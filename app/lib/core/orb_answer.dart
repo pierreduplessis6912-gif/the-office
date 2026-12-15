@@ -33,7 +33,9 @@ class OrbAnswer {
 
   /// What the engine used to answer (its capability id), kept only to say "the last answer was this" with the next sentence so a follow-up can be read. Never shown, never stored.
   final String? capability;
-  const OrbAnswer(this.title, this.views, this.notes, {this.capability});
+  /// The line under the answer when it must say something other than "facts from your records, nothing recorded" (a conversation's words, a word added to the glossary, a change waiting for approval).
+  final String? footer;
+  const OrbAnswer(this.title, this.views, this.notes, {this.capability, this.footer});
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

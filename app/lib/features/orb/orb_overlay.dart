@@ -167,7 +167,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
       ],
       for (final n in a.notes)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
-      const Padding(padding: EdgeInsets.only(top: 8), child: Text('These are facts from your records. Nothing has been recorded.', style: grey)),
+      Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
     ]);
   }
 

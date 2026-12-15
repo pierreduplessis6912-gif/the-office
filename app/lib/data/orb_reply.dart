@@ -77,5 +77,12 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   }
   if (!hasWords && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
   if (notes.isEmpty && views.isEmpty) notes.add('I could not answer that from what I can look at. Nothing was done.');
-  return OrbAnswer('Answer', views, notes, capability: cap);
+  final said = learnt is List && learnt.isNotEmpty;
+  final waiting = held is List && held.isNotEmpty;
+  final footer = said
+      ? 'Your glossary was updated. Nothing else has been recorded.'
+      : waiting
+          ? 'Nothing is done until you approve it.'
+          : 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
+  return OrbAnswer('Answer', views, notes, capability: cap, footer: footer);
 }

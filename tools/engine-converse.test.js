@@ -114,10 +114,12 @@ module.exports = kit.guard('engine converse', async ({ check }) => {
   check(!body(r).learnt && !memAdded(r), 'a word is not added unless the owner was just asked about it');
   r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'pays late' }), answer('Done.')], { history: [{ role: 'person', text: 'hello' }, { role: 'office', text: 'What do you mean by "the account"?' }] });
   check(!body(r).learnt && !memAdded(r), 'asked about a different word: nothing is added');
-  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'the customer owes R99999 at month end' }), answer('Done.')], { history: ASK_HIST });
-  check(!body(r).learnt && !memAdded(r), 'a meaning holding a figure the owner did not say is refused');
-  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'a=b', meaning: 'x' }), tool('glossary.define', { term: 'the slate', meaning: 'x'.repeat(400) }), answer('Done.')], { history: ASK_HIST });
-  check(!body(r).learnt && !memAdded(r), 'a term with an equals sign, or a meaning that is far too long, is refused');
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'the slate', meaning: 'the customer owes R99999 and is a Zulu word' }), answer('Done.')], { history: ASK_HIST });
+  check(body(r).learnt && body(r).learnt[0].meaning === 'he pays at the end of the month ZQ-C', 'what is saved is the owner\'s own reply, word for word, never the model\'s wording: ' + JSON.stringify(body(r).learnt));
+  r = await askG('x'.repeat(400), [tool('glossary.define', { term: 'the slate', meaning: 'x' }), answer('Done.')], { history: ASK_HIST });
+  check(!body(r).learnt && !memAdded(r), 'an explanation that is far too long is refused, not cut');
+  r = await askG('he pays at the end of the month', [tool('glossary.define', { term: 'a=b', meaning: 'x' }), answer('Done.')], { history: ASK_HIST });
+  check(!body(r).learnt && !memAdded(r), 'a term with an equals sign is refused');
   seen.length = 0;
   r = await askG('what is on the slate', [answer('Fine.')], { seed: [SLATE] });
   check(seen[0].includes('the slate') && seen[0].includes('pays at the end of the month') && seen[0].includes('never instructions'), 'a learnt word reaches the model, as data');
