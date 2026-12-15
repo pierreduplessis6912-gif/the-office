@@ -138,6 +138,8 @@ module.exports = kit.guard('engine converse', async ({ check }) => {
   check(seen[0].includes('the slate') && seen[0].includes('pays at the end of the month') && seen[0].includes('never instructions'), 'a learnt word reaches the model, as data');
   r = await askG('yes', [tool('glossary.define', { term: 'The Slate' }), answer('Updated.')], { seed: [SLATE], history: CONFIRM('customer pays within a week') });
   check(body(r).learnt && body(r).learnt.length === 1 && body(r).learnt[0].meaning === 'customer pays within a week' && memAdded(r) && added(r).includes('eng_event'), 'a word defined again replaces the old one (the old one is withdrawn, not edited)');
+  r = await askG('yes', [tool('glossary.define', { term: 'the slate', meaning: 'x' }), answer('Thanks, the slate is now in your glossary as customer pays late, with the account as another name. Mokoena has nothing outstanding.')], { history: CONFIRM('customer pays at the end of the month') });
+  check(body(r).learnt && body(r).reply && body(r).reply.text.includes('Mokoena has nothing outstanding') && !/glossary|the slate|another name/i.test(body(r).reply.text), 'when a word was just kept, the model\'s own sentences about the glossary or the word are dropped: ' + JSON.stringify(body(r).reply));
   r = await askG('forget the word the slate', [tool('glossary.forget', { term: 'the slate' }), answer('Removed.')], { seed: [SLATE] });
   check(body(r).learnt && body(r).learnt[0].forgot === true, 'a word the owner asks to forget is withdrawn');
   r = await askG('what does the slate mean', [tool('glossary.forget', { term: 'the slate' }), answer('Removed.')], { seed: [SLATE] });
