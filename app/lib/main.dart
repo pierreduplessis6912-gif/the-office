@@ -38,6 +38,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'runtime/office_clock.dart';
+import 'features/orb/orb_overlay.dart';
 import 'runtime/office_room.dart';
 import 'runtime/office_state.dart';
 import 'runtime/word_field.dart';
@@ -189,6 +190,8 @@ class OfficeApp extends StatelessWidget {
     final base = ThemeData.dark();
     return MaterialApp(
       title: 'The Office',
+      // The persistent orb (features/orb): drawn only on a page that has told it what it is (an invoice, a customer, a job), so the sign-in and every other screen are unchanged.
+      builder: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink()),
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: _void,
