@@ -1,3 +1,5 @@
+> **Status:** archived. **Verified:** 2026-12-15. **Owns:** none.
+
 # Merge rehearsal note, 2026-12-15 (read only, nothing in production touched)
 
 **State:** `main` already carries the engine as merged on 2026-11-28 (PR #3, `e97e0f5`; deploy passed all steps). `engine-phase1` is 444 commits ahead of `main` and has not been merged since. This note says what the next merge would give production.

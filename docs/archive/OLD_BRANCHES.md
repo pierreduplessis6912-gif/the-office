@@ -1,3 +1,5 @@
+> **Status:** archived. **Verified:** 2026-12-15. **Owns:** none.
+
 # Old branches on GitHub (record only, nothing deleted)
 
 Written 2026-12-15 at Pierre's instruction: **no branch is deleted**. This is a list so the work is findable, not a cleanup. Sorted newest first. Columns: last commit date, branch, last commit author (the CI bot is "proof-tests-workflow"), last commit subject.
