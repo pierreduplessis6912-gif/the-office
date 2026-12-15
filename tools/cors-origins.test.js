@@ -9,6 +9,8 @@ module.exports = kit.guard('cors origins', async ({ check }) => {
   check(asked(PROD) === PROD && asked(PROD, {}) === PROD && asked(PROD, { ENGINE_REHEARSAL: '1' }) === PROD, 'the production web app may always read the answers');
   check(asked(STAGING, { ENGINE_REHEARSAL: '1' }) === STAGING, 'the staging web view may read the answers on a rehearsal (staging) deployment');
   check(asked(STAGING) === undefined && asked(STAGING, {}) === undefined && asked(STAGING, { ENGINE_REHEARSAL: '' }) === undefined && asked(STAGING, { ENGINE_REHEARSAL: '0' }) === undefined, 'on production (no rehearsal setting) the staging web view is NOT allowed');
+  const EMPTY = 'https://the-office-staging-empty.pages.dev';
+  check(asked(EMPTY, { ENGINE_REHEARSAL: '1' }) === EMPTY && asked(EMPTY) === undefined && asked(EMPTY, { ENGINE_REHEARSAL: '0' }) === undefined, 'the empty-business staging view may read the answers on staging only, never on production');
   for (const other of ['https://evil.example', 'https://the-office-staging-preview.pages.dev.evil.example', 'http://the-office-staging-preview.pages.dev', 'https://x-the-office-staging-preview.pages.dev']) {
     check(asked(other, { ENGINE_REHEARSAL: '1' }) === undefined && asked(other) === undefined, `no other origin is allowed, even on staging (${other})`);
   }

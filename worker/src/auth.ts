@@ -1318,9 +1318,9 @@ const CORS_STATIC_HEADERS = {
 // browser in the first place — the value returned here is harmless
 // either way for those. Only a real browser, sending a real Origin,
 // is actually affected by what this returns.
-// The staging web view (staging.yml, mode web-preview) is a separate Pages project. Its address is allowed ONLY on a rehearsal deployment (ENGINE_REHEARSAL = "1", a staging wrangler var; production has none),
+// The staging web view (staging.yml, modes web-preview and web-preview-empty) are separate Pages projects. Its address is allowed ONLY on a rehearsal deployment (ENGINE_REHEARSAL = "1", a staging wrangler var; production has none),
 // so production's list above is unchanged.
-const STAGING_WEB_ORIGINS = ["https://the-office-staging-preview.pages.dev"];
+const STAGING_WEB_ORIGINS = ["https://the-office-staging-preview.pages.dev", "https://the-office-staging-empty.pages.dev"];   // the second is the empty-business view (staging.yml, mode web-preview-empty)
 
 export function corsHeadersFor(request: Request, env?: { ENGINE_REHEARSAL?: string }): Record<string, string> {
   const origin = request.headers.get("Origin");
