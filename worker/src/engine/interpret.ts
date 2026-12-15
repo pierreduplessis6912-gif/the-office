@@ -113,6 +113,9 @@ function catalogue(): Entry[] {
     speechEntry("inbox.find"),
     speechEntry("leads.find"),
     speechEntry("lead.create"),
+    speechEntry("business.profile.set"),
+    speechEntry("item.create"),
+    speechEntry("bank_account.add"),
     speechEntry("cases.find"),
     speechEntry("case.open"),
     speechEntry("assets.find"),
@@ -140,6 +143,7 @@ function catalogue(): Entry[] {
     speechEntry("reports.margin_history"),
     speechEntry("reports.margin_suggestions"),
     speechEntry("reports.morning_note"),
+    speechEntry("setup.status"),
     speechEntry("reports.price_change"),
   ];
 }
@@ -268,6 +272,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
     switch (slot.kind) {
       case "text": {
         if (!isName(v) || (slot.max !== undefined && v.trim().length > slot.max)) return no();
+        if (slot.inSentence && !text.toLowerCase().replace(/[^a-z0-9]+/g, "").includes(v.toLowerCase().replace(/[^a-z0-9]+/g, ""))) return no();
         values[name] = v.trim(); said[name] = values[name] as string; params[slot.param] = values[name]; break;
       }
       case "enum": {

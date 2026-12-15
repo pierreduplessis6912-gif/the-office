@@ -20,7 +20,7 @@ import { allProfiles } from "./parties";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
-  | { kind: "text"; param: string; max?: number; optional?: true }                    // plain words, passed on as a parameter
+  | { kind: "text"; param: string; max?: number; optional?: true; inSentence?: true } // plain words, passed on as a parameter; with inSentence, the words must be IN the sentence (a name or a number is never the model's)
   | { kind: "enum"; param: string; values: readonly string[]; optional?: true; said?: true }   // one of a fixed list; with said, the SENTENCE must also say it (how something was paid is never a guess)
   | { kind: "customer"; param: "partyId" | "partyName"; optional?: true; addFirst?: true }             // a customer, by name: resolved by the engine (ambiguous: asks; none: says so)
   | { kind: "supplier"; optional?: true; addFirst?: true }                                             // a supplier, by name: resolved to supplierId by the engine (ambiguous: asks; none: says so)
@@ -293,6 +293,19 @@ export const SPEECH: readonly Speech[] = [
     slots: { customer: { kind: "customer", param: "partyId" }, description: { kind: "text", param: "description", max: 300 }, site: { kind: "text", param: "siteAddress", max: 200, optional: true } },
     write: { build: (w) => ({ partyId: w.customer, description: w.description, ...(w.site ? { siteAddress: w.site } : {}) }) } },
   // ---- the rest of the pack, spoken (docs/decisions/speech-table.md): every one is only PROPOSED; the engine finds the record by the name the person said and asks when it is not exactly one
+  // SETTING THE BUSINESS UP (docs/decisions/engine-onboarding.md, O3): each setup item is one short conversation that ends in a held proposal, never in a record
+  { id: "business.profile.set", notWhen: ASKING, describes: "Set the business's own details: its name, its address, its VAT number, only what the person said (it is only proposed; a person approves it).",
+    arguments: { name: "the business's name, only if the person said", address: "the business's address, only if the person said", vatNumber: "the business's VAT number, ten digits, only if the person said" },
+    slots: { name: { kind: "text", param: "name", optional: true, max: 120, inSentence: true }, address: { kind: "text", param: "address", optional: true, max: 300, inSentence: true }, vatNumber: { kind: "text", param: "vatNumber", optional: true, max: 20, inSentence: true } },
+    write: { build: (w) => ({ ...(w.name ? { legalName: w.name } : {}), ...(w.address ? { address: w.address } : {}), ...(w.vatNumber ? { vatNumber: String(w.vatNumber).replace(/\s+/g, ""), vatRegistered: true } : {}) }) } },
+  { id: "item.create", notWhen: ASKING, describes: "Add a product or material the business stocks or sells (it is only proposed; a person approves it).",
+    arguments: { name: "the product's name as the person said it", unit: "what it is sold by, such as each, m, m2, box, litre, kg, only if the person said (otherwise each)" },
+    slots: { name: { kind: "text", param: "name", max: 120, inSentence: true }, unit: { kind: "text", param: "unit", optional: true, max: 20, inSentence: true } },
+    write: { build: (w) => ({ sku: String(w.name).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "ITEM", name: w.name, unit: w.unit ? String(w.unit) : "each" }) } },
+  { id: "bank_account.add", notWhen: ASKING, describes: "Add a bank account the business uses, by the name the person gives it (it is only proposed; a person approves it).",
+    arguments: { name: "what to call the account, as the person said it" },
+    slots: { name: { kind: "text", param: "name", max: 60, inSentence: true } },
+    write: { build: (w) => ({ name: w.name }) } },
   { id: "lead.advance", notWhen: ASKING, describes: "Move a lead along: it has been contacted, or it has been quoted (it is only proposed; a person approves it).",
     arguments: { lead: "the lead's name as the person said it", stage: "one of contacted, quoted" },
     slots: { lead: { kind: "text", param: "lead", max: 120 }, stage: { kind: "enum", param: "stage", values: ["contacted", "quoted"] } },
@@ -360,6 +373,7 @@ export const SPEECH: readonly Speech[] = [
     } } },
   { id: "reports.margin", describes: "The margin on the sale the person is looking at (\"what was the margin on this?\", \"how much did we make on this job?\"): income, what the materials cost, and with labour when time was logged. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.margin_history", describes: "How the sale the person is looking at compares with the business's own earlier finished jobs of the same product (\"is that normal for us?\", \"how does this compare with other jobs?\"). Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
+  { id: "setup.status", describes: "What is left to set up in the business: its details, its first customers and suppliers, its products, its bank account (\"what is left to set up?\", \"what should I do next to get started?\", \"am I set up?\").", arguments: {}, slots: {} },
   { id: "reports.morning_note", describes: "What is worth knowing about the business this morning (\"anything I should know this morning?\", \"what should I look at today?\", \"morning note\", \"anything to watch?\"): the few margin suggestions and supplier price rises from the last few days, each with its evidence, or nothing when there is nothing.", arguments: {}, slots: {}, asOf: true },
   { id: "reports.margin_suggestions", describes: "What could be done to improve the margin on the sale the person is looking at (\"what can we do to increase this?\", \"anything I should look at on this job?\", \"any advice on this one?\", \"is there anything I should do about it?\", \"what should I change?\"): advice as short suggestions from the business's own history, each with its evidence. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.price_change", describes: "Whether what suppliers charge has gone up or down: each product's latest buying price against the time before, per supplier (\"has the price of vinyl gone up?\", \"which supplier prices changed?\").",

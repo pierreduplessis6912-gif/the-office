@@ -217,6 +217,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (sp.get("asOf")) p.asOf = sp.get("asOf");
     return answer(await invokeRead(env, member, path.endsWith("-history") ? "reports.margin_history" : path.endsWith("-suggestions") ? "reports.margin_suggestions" : "reports.margin", p));
   }
+  if (request.method === "GET" && path === "/engine/setup") return answer(await invokeRead(env, member, "setup.status", {}));
   if (request.method === "GET" && path === "/engine/reports/morning-note") return answer(await invokeRead(env, member, "reports.morning_note", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
   if (request.method === "GET" && path === "/engine/reports/price-change") {
     const sp = url.searchParams, p: Record<string, unknown> = {};

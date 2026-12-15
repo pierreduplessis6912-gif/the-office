@@ -74,4 +74,16 @@ void main() {
       expect(parseConverseReply(500, <String, Object?>{}), isNull);
     });
   });
+
+  group('a held proposal', () {
+    test('is shown as waiting for approval, in the engine\'s own words, and says nothing is recorded', () {
+      final a = parseOrbReply(200, <String, Object?>{'status': 'held', 'actionId': 7, 'message': 'Add Tile Co as a supplier. Waiting for approval.', 'understood': <String, Object?>{'capability': 'party.create'}});
+      expect(a!.title, 'Waiting for your approval');
+      expect(a.notes.first, 'Add Tile Co as a supplier. Waiting for approval.');
+      expect(a.notes, contains('Nothing is recorded until you approve it.'));
+    });
+    test('without words it still says it is waiting', () {
+      expect(parseOrbReply(200, <String, Object?>{'status': 'held', 'actionId': 7})!.notes.first, 'This is waiting for your approval.');
+    });
+  });
 }

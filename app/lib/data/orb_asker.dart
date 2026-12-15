@@ -11,7 +11,7 @@ abstract class Converser {
 class OrbAsker {
   OrbAsker._(this.api, this.scope);
   final EngineApi api;
-  final Map<String, Object?> scope;
+  final Map<String, Object?>? scope;
   final List<Map<String, Object?>> _history = <Map<String, Object?>>[];
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
   static final Map<String, OrbAsker> _pages = <String, OrbAsker>{};
@@ -24,6 +24,13 @@ class OrbAsker {
     final held = _pages[key];
     if (held != null && identical(held.api, api)) return held;
     return _pages[key] = OrbAsker._(api, <String, Object?>{'kind': kind, 'id': id});
+  }
+
+  /// The business-wide conversation, for questions asked away from any page (the setup card): no page is named.
+  static OrbAsker forBusiness(EngineApi api) {
+    final held = _pages['business'];
+    if (held != null && identical(held.api, api)) return held;
+    return _pages['business'] = OrbAsker._(api, null);
   }
 
   Future<OrbAnswer?> ask(String sentence, String? previous) async {

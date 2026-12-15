@@ -1,6 +1,8 @@
 // What needs attention: the list the engine works out (GET /engine/attention), shown in the engine's own order with its own reason under each line. It only READS; nothing here changes anything.
 import 'package:flutter/material.dart';
 
+import '../data/setup_next.dart';
+import '../features/setup/setup_card.dart';
 import 'assistant_model.dart';
 import 'daily_summary.dart' show parseMorningNote;
 import 'engine_api.dart';
@@ -19,6 +21,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
   bool _failed = false;
   bool _truncated = false;
   List<String> _note = <String>[];
+  SetupNext? _setup;
 
   @override
   void initState() {
@@ -45,8 +48,16 @@ class _AttentionRoomState extends State<AttentionRoom> {
     } catch (_) {
       note = <String>[];
     }
+    SetupNext? setup;
+    try {
+      final r = await widget.api.read('/engine/setup');
+      setup = parseSetupNext(r.status, r.body);
+    } catch (_) {
+      setup = null;
+    }
     if (!mounted) return;
     setState(() {
+      _setup = setup;
       _note = note;
       _rows = parsed?.items ?? <AttentionEntry>[];
       _truncated = parsed?.truncated ?? false;
@@ -69,10 +80,11 @@ class _AttentionRoomState extends State<AttentionRoom> {
         TextButton(key: const Key('attention-retry'), onPressed: _load, child: const Text('Try again')),
       ]));
     }
-    if (_rows.isEmpty && _note.isEmpty) return const Center(child: Text('Nothing needs your attention right now.', key: Key('attention-empty')));
+    if (_rows.isEmpty && _note.isEmpty && _setup == null) return const Center(child: Text('Nothing needs your attention right now.', key: Key('attention-empty')));
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
+        if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!),
         if (_note.isNotEmpty)
           Card(
             key: const Key('morning-note'),

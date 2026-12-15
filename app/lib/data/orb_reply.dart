@@ -17,6 +17,10 @@ OrbAnswer? _read(int status, Object? body) {
   if (b == null) return null;
   if (status == 409 && b['error'] == 'needs_page') return OrbAnswer('Open a page first', const <AnswerView>[], <String>['${b['message'] ?? 'Open the invoice or the job you mean, and ask again from there.'}']);
   if (status == 422 && b['error'] == 'not_understood') return OrbAnswer('Not understood', const <AnswerView>[], <String>['${b['message'] ?? 'I did not understand that. Nothing was done.'}']);
+  if (status == 200 && b['status'] == 'held') {
+    final m = b['message'];
+    return OrbAnswer('Waiting for your approval', const <AnswerView>[], <String>[m is String && m.trim().isNotEmpty ? m.trim() : 'This is waiting for your approval.', 'Nothing is recorded until you approve it.'], footer: 'Approve it where your approvals wait, and it is recorded.');
+  }
   if (status != 200 || b['status'] != 'ok') return null;
   final understood = _map(b['understood']);
   final r = _map(b['result']);

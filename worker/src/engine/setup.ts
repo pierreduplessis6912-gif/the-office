@@ -1,0 +1,30 @@
+// WHAT IS LEFT TO SET UP (docs/decisions/engine-onboarding.md, O3): the setup items, worked out from the business's own records and nothing else. An item is DONE because the records say so (a customer exists, the business has a name and an address), never because a box was ticked, so
+// it cannot be done by mistake or stay undone after the work was done. One item is offered at a time (`next`), in a fixed order, and none is ever required: a business with every item undone still works. Skipping is a display matter on the person's device, not a record.
+// Nothing is written here and no model words anything: each item carries the plain request the orb takes (`ask`), and an example of how to say it.
+import type { Env } from "../types";
+import { businessProfile } from "./business";
+
+const count = async (env: Env, sql: string): Promise<number> => ((await env.OFFICE_DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
+
+export interface SetupItem { id: "profile" | "customers" | "suppliers" | "products" | "bank"; title: string; ask: string; example: string; done: boolean; evidence: string }
+export interface SetupStatus { items: SetupItem[]; next: SetupItem | null; remaining: number; allDone: boolean; measure: string; notes: string[] }
+
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+export async function setupStatus(env: Env): Promise<SetupStatus> {
+  const p = await businessProfile(env);
+  const name = p.legalName ?? p.tradingName;
+  const customers = await count(env, "SELECT COUNT(*) AS n FROM eng_party_role WHERE role = 'customer'");
+  const suppliers = await count(env, "SELECT COUNT(*) AS n FROM eng_party_role WHERE role = 'supplier'");
+  const products = await count(env, "SELECT COUNT(*) AS n FROM eng_item");
+  const banks = await count(env, "SELECT COUNT(*) AS n FROM eng_bank_account") + await count(env, "SELECT COUNT(*) AS n FROM eng_bank_statement");
+  const items: SetupItem[] = [
+    { id: "profile", title: "Your business details", ask: "Tell me your business name and address, and your VAT number if you have one.", example: "My business is Zulu Interiors, 12 Main Road, Empangeni, VAT number 4123456789", done: !!name && !!p.address, evidence: name && p.address ? `${name}, ${p.address}` : name ? `${name}; no address yet` : "no name or address recorded yet" },
+    { id: "customers", title: "Your first customers", ask: "Tell me a customer you work for, and I will add them for your approval.", example: "Add Naidoo Interiors as a customer", done: customers > 0, evidence: plural(customers, "customer", "customers") + " on record" },
+    { id: "suppliers", title: "Your suppliers", ask: "Tell me a supplier you buy from.", example: "Add Tile Co as a supplier", done: suppliers > 0, evidence: plural(suppliers, "supplier", "suppliers") + " on record" },
+    { id: "products", title: "What you sell or stock", ask: "Tell me a product or material you use.", example: "Add pine board, sold by the metre", done: products > 0, evidence: plural(products, "product", "products") + " on record" },
+    { id: "bank", title: "Your bank account", ask: "Tell me what you call your bank account.", example: "Add a bank account called FNB Business", done: banks > 0, evidence: banks > 0 ? "a bank account or statement is on record" : "no bank account or statement on record" },
+  ];
+  const left = items.filter((i) => !i.done);
+  return { measure: "setup_status", items, next: left[0] ?? null, remaining: left.length, allDone: left.length === 0, notes: [] };
+}
