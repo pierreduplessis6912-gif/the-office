@@ -1,23 +1,18 @@
 {
- "commit": "a9a6ad7",
- "when": "2026-12-15T14:28:29.550233+00:00",
+ "commit": "c07830d",
+ "when": "2026-12-15T14:34:34.027397+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/import_page_test.dart (failed)",
-  "Failed to load \"/home/runner/work/the-office/the-office/app/test/import_page_test.dart\":",
-  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/welcome_test.dart (failed)",
-  "Failed to load \"/home/runner/work/the-office/the-office/app/test/welcome_test.dart\":"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time logged on a job is sent as minutes and the hourly cost in cents, and a removal names the entry",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time without hours or an hourly cost is not sent, and hours read naturally",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: choosing a person fills their hourly rate and sends their name with the time",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::645 tests passed, 2 failed."
+  "\ud83c\udf89 659 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
