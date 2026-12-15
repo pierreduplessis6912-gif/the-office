@@ -35,6 +35,15 @@ def run():
     hold_and_approve("the business details", "POST", "/engine/interpret", {"text": "My business is Zulu Interiors, 12 Main Road Empangeni"})
     c, d = call("GET", "/engine/setup")
     step("the welcome is over and customers are next", c == 200 and result(d).get("firstRun") is False and (result(d).get("next") or {}).get("id") == "customers")
+    hold_and_approve("a bank account", "POST", "/engine/interpret", {"text": "Add a bank account called FNB Business"})
+    c, d = call("GET", "/engine/setup")
+    step("the opening balances item is offered once a bank account exists", c == 200 and any(i.get("id") == "opening" and not i.get("done") for i in result(d).get("items") or []))
+    hold_and_approve("the opening balances", "POST", "/engine/interpret", {"text": "We start with R42,000 in the bank and R1,500 cash"})
+    c, d = call("GET", "/engine/ledger/trial-balance")
+    rows = {r.get("code"): r.get("balanceMinor") for r in (result(d).get("rows") or [])}
+    step("the opening is in the books: bank R42,000, cash R1,500, equity R43,500", c == 200 and rows.get("1000") == 4200000 and rows.get("1010") == 150000 and rows.get("3000") == -4350000 and result(d).get("balanced") is True)
+    c, d = call("GET", "/engine/setup")
+    step("the opening balances item is done", c == 200 and any(i.get("id") == "opening" and i.get("done") for i in result(d).get("items") or []))
     for role, csv in (("customer", "Name,Phone\nNaidoo Interiors,0821110000\nDube Builders,0832220000\n"), ("supplier", "Name\nTile Co\n")):
         c, d = call("POST", "/engine/import/parties/preview", {"role": role, "csv": csv})
         rows = [r["row"] for r in (result(d).get("rows") or []) if r.get("ok")]
