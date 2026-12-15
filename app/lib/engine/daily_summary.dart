@@ -47,6 +47,28 @@ SummaryMessage withReview(SummaryMessage plain, int count, ReviewResult? review)
   return SummaryMessage(plain.title, [...shown, if (more > 0) '+ $more more'].join('\n'));
 }
 
+/// The morning note (GET /engine/reports/morning-note, the margin rules run unprompted): the words of each item, or nothing when it is quiet or could not be read. At most [max] lines.
+List<String> parseMorningNote(int status, Object? body, {int max = 3}) {
+  if (status != 200 || body is! Map) return <String>[];
+  final result = body['result'];
+  final items = result is Map ? result['items'] : null;
+  if (items is! List) return <String>[];
+  return [
+    for (final i in items)
+      if (i is Map && i['text'] is String && (i['text'] as String).trim().isNotEmpty) (i['text'] as String).trim(),
+  ].take(max).toList();
+}
+
+/// The attention list with the morning note under it; when nothing needs attention but the note has something, the note alone. Neither: null.
+SummaryMessage? withMorningNote(SummaryMessage? plain, List<String> note) {
+  if (note.isEmpty) return plain;
+  if (plain == null) return SummaryMessage('Worth a look this morning', note.join('\n'));
+  return SummaryMessage(plain.title, '${plain.body}\n${note.join('\n')}');
+}
+
+/// How long the morning waits for the note before it is left out.
+const Duration morningNoteWait = Duration(seconds: 20);
+
 /// How long the morning waits for the model before the plain list is posted instead.
 const Duration reviewWait = Duration(seconds: 40);
 
@@ -56,16 +78,25 @@ Future<SummaryMessage?> dailySummaryMessage(EngineApi api) async {
   try {
     final response = await api.attention();
     final parsed = parseAttention(response.status, response.body);
-    final plain = summaryMessage(parsed);
-    if (plain == null || parsed == null) return plain;
-    ReviewResult? review;
-    try {
-      final r = await api.read('/engine/review').timeout(reviewWait);
-      review = parseReview(r.status, r.body);
-    } catch (_) {
-      review = null;
+    var plain = summaryMessage(parsed);
+    if (plain != null && parsed != null) {
+      ReviewResult? review;
+      try {
+        final r = await api.read('/engine/review').timeout(reviewWait);
+        review = parseReview(r.status, r.body);
+      } catch (_) {
+        review = null;
+      }
+      plain = withReview(plain, parsed.count, review);
     }
-    return withReview(plain, parsed.count, review);
+    var note = <String>[];
+    try {
+      final r = await api.read('/engine/reports/morning-note').timeout(morningNoteWait);
+      note = parseMorningNote(r.status, r.body);
+    } catch (_) {
+      note = <String>[];
+    }
+    return withMorningNote(plain, note);
   } catch (_) {
     return null;
   }

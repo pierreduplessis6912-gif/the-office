@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'assistant_model.dart';
+import 'daily_summary.dart' show parseMorningNote;
 import 'engine_api.dart';
 
 class AttentionRoom extends StatefulWidget {
@@ -17,6 +18,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
   bool _loading = true;
   bool _failed = false;
   bool _truncated = false;
+  List<String> _note = <String>[];
 
   @override
   void initState() {
@@ -36,8 +38,16 @@ class _AttentionRoomState extends State<AttentionRoom> {
     } catch (_) {
       parsed = null;
     }
+    var note = <String>[];
+    try {
+      final r = await widget.api.read('/engine/reports/morning-note');
+      note = parseMorningNote(r.status, r.body, max: 4);
+    } catch (_) {
+      note = <String>[];
+    }
     if (!mounted) return;
     setState(() {
+      _note = note;
       _rows = parsed?.items ?? <AttentionEntry>[];
       _truncated = parsed?.truncated ?? false;
       _failed = parsed == null;
@@ -59,10 +69,18 @@ class _AttentionRoomState extends State<AttentionRoom> {
         TextButton(key: const Key('attention-retry'), onPressed: _load, child: const Text('Try again')),
       ]));
     }
-    if (_rows.isEmpty) return const Center(child: Text('Nothing needs your attention right now.', key: Key('attention-empty')));
+    if (_rows.isEmpty && _note.isEmpty) return const Center(child: Text('Nothing needs your attention right now.', key: Key('attention-empty')));
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
+        if (_note.isNotEmpty)
+          Card(
+            key: const Key('morning-note'),
+            child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Worth a look', style: TextStyle(fontWeight: FontWeight.w600)),
+              for (final t in _note) Padding(padding: const EdgeInsets.only(top: 6), child: Text(t)),
+            ])),
+          ),
         for (var i = 0; i < _rows.length; i++)
           Card(
             key: Key('attention-row-$i'),

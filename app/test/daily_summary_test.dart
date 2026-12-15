@@ -34,6 +34,19 @@ class _RevApi extends _AttApi {
   }
 }
 
+class _NoteApi extends _AttApi {
+  final EngineResponse? note;
+  _NoteApi(Map<String, EngineResponse> fixtures, EngineResponse answer, this.note) : super(fixtures, answer);
+  @override
+  Future<EngineResponse> read(String path) async {
+    if (path == '/engine/reports/morning-note') {
+      if (note == null) throw Exception('offline');
+      return note!;
+    }
+    return super.read(path);
+  }
+}
+
 EngineResponse _rev(List<String> says, {bool available = true}) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'available': available, 'note': null, 'suggestions': [for (final t in says) <String, Object?>{'say': t, 'why': 'because', 'title': 'x'}]}});
 
 EngineResponse _ok(List<Object?> items, int count) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'items': items, 'count': count, 'truncated': count > items.length}});
@@ -231,5 +244,40 @@ void main() {
       expect(m.body, plain.body);
     }
     expect(await dailySummaryMessage(_RevApi(fixtures, _ok(<Object?>[], 0), _rev(['Never shown.']))), isNull);
+  });
+
+  test('the morning note: its items are read, capped, and a quiet or unreadable note is nothing', () {
+    EngineResponse note(List<Object?> items) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'items': items, 'count': items.length, 'quiet': items.isEmpty}});
+    Map<String, Object?> it(String t) => <String, Object?>{'rule': 'supplier_price_rose', 'text': t};
+    expect(parseMorningNote(200, note([it('A'), it('B'), it('C'), it('D')]).body), ['A', 'B', 'C']);
+    expect(parseMorningNote(200, note([it('A'), it('B'), it('C'), it('D')]).body, max: 4), ['A', 'B', 'C', 'D']);
+    expect(parseMorningNote(200, note(<Object?>[]).body), isEmpty);
+    expect(parseMorningNote(500, null), isEmpty);
+    expect(parseMorningNote(200, <String, Object?>{'result': <String, Object?>{'items': 'x'}}), isEmpty);
+  });
+
+  test('the notification: the note sits under what needs attention, stands alone when nothing does, and is nothing when quiet', () {
+    final att = summaryMessage(parseAttention(200, _ok([_item('Tile Co bill is overdue')], 1).body));
+    expect(withMorningNote(att, <String>['Pine price up 9%.'])!.body, 'Tile Co bill is overdue\nPine price up 9%.');
+    expect(withMorningNote(att, <String>['Pine price up 9%.'])!.title, '1 thing needs your attention');
+    final alone = withMorningNote(null, <String>['Pine price up 9%.']);
+    expect(alone!.title, 'Worth a look this morning');
+    expect(alone.body, 'Pine price up 9%.');
+    expect(withMorningNote(null, <String>[]), isNull);
+    expect(withMorningNote(att, <String>[]), same(att));
+  });
+
+  test('a morning with a note but nothing needing attention still posts the note', () async {
+    final api = _NoteApi(fixtures, _ok(<Object?>[], 0), EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'items': [<String, Object?>{'text': 'Pine board is up 9.1%.'}]}}));
+    final m = await dailySummaryMessage(api);
+    expect(m!.title, 'Worth a look this morning');
+    expect(m.body, 'Pine board is up 9.1%.');
+  });
+
+  test('a note that cannot be read leaves the morning as it was', () async {
+    final api = _NoteApi(fixtures, _ok([_item('A')], 1), null);
+    final m = await dailySummaryMessage(api);
+    expect(m!.title, '1 thing needs your attention');
+    expect(m.body, 'A');
   });
 }

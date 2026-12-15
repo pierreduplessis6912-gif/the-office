@@ -124,7 +124,7 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check(!capabilities.READS.find((q) => q.id === 'reports.monthly').validate({ months: 1 }).ok && !capabilities.READS.find((q) => q.id === 'reports.change').validate({ from: '2026-11-01' }).ok, 'a trend needs 2 to 12 months and a comparison needs both dates or neither');
 
   const m = await read('measures.list', []);
-  check(m.measures.length === 13 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'supplier_price_change', 'margin_suggestions', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
+  check(m.measures.length === 14 && ['aged_receivables', 'customer_sales', 'aged_payables', 'job_income', 'job_cost', 'job_profit', 'job_margin', 'job_margin_views', 'job_margin_history', 'supplier_price_change', 'margin_suggestions', 'morning_note', 'period_change', 'monthly_trend'].every((id) => m.measures.some((x) => x.id === id && x.definition.length > 20)), 'every measure is defined in plain words');
   check(ar.measure === 'aged_receivables' && ap.measure === 'aged_payables' && full.measure === 'job_profit', 'each report names the measure it is');
 
   // ---- margin against the business's own history (reports.margin_history): by product, finished jobs only
@@ -230,6 +230,29 @@ module.exports = kit.guard('engine measures', async ({ check }) => {
   check((await evCount()) === before, 'asking for suggestions records nothing');
   const sgv = capabilities.READS.find((q) => q.id === 'reports.margin_suggestions');
   check(!sgv.validate({}).ok && !sgv.validate({ jobId: 1, documentId: 2 }).ok && sgv.validate({ documentId: 5 }).ok, 'the request must name the job or the invoice, one of them');
+  // ---- the morning note (reports.morning_note): the same rules, unprompted, over recently finished jobs and recent price rises; quiet when nothing qualifies
+  const mn = (perms, params) => read('reports.morning_note', perms, params);
+  await finished(mokoena, 'Morning pine', 100000, 2, 30, true, pine);   // a finished job that used a product whose price rose: its own rule must not repeat the business-wide price rise
+  const n1 = await mn(FULL, { asOf: '2026-11-22' });
+  check(n1.measure === 'morning_note' && n1.count === n1.items.length && n1.count >= 1 && n1.count <= 4 && n1.quiet === false && n1.items.every((x) => x.rule && x.text && x.evidence.length >= 1), `the note carries at most four items, each with its rule and evidence (${n1.count})`);
+  check(n1.items.every((x) => x.rule === 'supplier_price_rose' || (x.jobId > 0 && x.text.includes(x.jobDescription) && x.text.includes(x.partyName))), 'a job item says which job and customer it is about, because it is read out of context');
+  check(n1.items.filter((x) => x.rule === 'supplier_price_rose').every((x, i, a) => x.jobId === undefined && a.findIndex((y) => y.text === x.text) === i), 'a price rise is said once for the business, not once for each job');
+  const order = ['below_own_average', 'labour_heavier_than_usual', 'supplier_price_rose', 'labour_not_logged', 'better_than_usual'];
+  check(n1.items.every((x, i, a) => i === 0 || order.indexOf(a[i - 1].rule) <= order.indexOf(x.rule)), 'what matters most comes first');
+  check(n1.items.filter((x) => x.rule === 'supplier_price_rose').length === 2 && n1.notes.some((t) => /more items were left out/.test(t)), 'recent supplier price rises are in the note, and the cap says how many items it left out');
+  const nWide = await mn(FULL, { asOf: '2026-11-22' });
+  check(JSON.stringify(nWide.items) === JSON.stringify(n1.items), 'asked twice the same day the note is the same');
+  const nOld = await mn(FULL, { asOf: '2026-12-30' });
+  check(nOld.quiet === true && nOld.count === 0 && nOld.items.length === 0 && nOld.lookedAt.jobs === 0, 'when no job finished lately and no price rose lately, the note is empty and says it is quiet');
+  const nEarly = await mn(FULL, { asOf: '2026-11-10' });
+  check(nEarly.lookedAt.jobs === 0, 'a job is not looked at before its invoice was issued');
+  const nHid = await mn(['job.read'], { asOf: '2026-11-22' });
+  check(nHid.quiet === true && nHid.items.length === 0 && nHid.withheld.length === 1 && !/\d+%/.test(JSON.stringify(nHid)), 'a member who may not see stock values gets nothing and is told why');
+  const beforeN = await evCount();
+  await mn(FULL, { asOf: '2026-11-22' });
+  check((await evCount()) === beforeN, 'the morning note records nothing');
+  const mnv = capabilities.READS.find((q) => q.id === 'reports.morning_note');
+  check(mnv.validate({}).ok && mnv.validate({ asOf: '2026-11-22' }).ok && !mnv.validate({ asOf: 'soon' }).ok && !mnv.validate({ jobId: 1 }).ok, 'the request is checked: only a real date, nothing else');
 });
 
 if (require.main === module) kit.standalone(module.exports);

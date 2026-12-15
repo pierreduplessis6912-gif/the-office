@@ -139,6 +139,7 @@ function catalogue(): Entry[] {
     speechEntry("reports.margin"),
     speechEntry("reports.margin_history"),
     speechEntry("reports.margin_suggestions"),
+    speechEntry("reports.morning_note"),
     speechEntry("reports.price_change"),
   ];
 }

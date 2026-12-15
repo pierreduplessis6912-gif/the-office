@@ -8,8 +8,15 @@ import 'package:the_office/engine/engine_api.dart';
 
 class _AApi extends FixtureEngineApi {
   final EngineResponse answer;
+  final EngineResponse? note;
   int asked = 0;
-  _AApi(this.answer) : super(<String, EngineResponse>{});
+  _AApi(this.answer, {this.note}) : super(<String, EngineResponse>{});
+
+  @override
+  Future<EngineResponse> read(String path) async {
+    if (path == '/engine/reports/morning-note' && note != null) return note!;
+    return super.read(path);
+  }
 
   @override
   Future<EngineResponse> attention() async {
@@ -20,8 +27,8 @@ class _AApi extends FixtureEngineApi {
 
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
 
-Future<_AApi> _show(WidgetTester tester, EngineResponse answer) async {
-  final api = _AApi(answer);
+Future<_AApi> _show(WidgetTester tester, EngineResponse answer, {EngineResponse? note}) async {
+  final api = _AApi(answer, note: note);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: AttentionRoom(api: api))));
   await tester.pumpAndSettle();
   return api;
@@ -75,5 +82,19 @@ void main() {
     expect(ok.items.first.amountMinor, 5);
     expect(ok.count, 1, reason: 'with no count from the engine it is the rows');
     expect(parseAttention(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'items': <Object?>[], 'count': 80, 'truncated': true}})!.count, 80, reason: 'the engine count can be more than the rows it sent');
+  });
+
+  testWidgets('the morning note is shown above the list, and alone when nothing needs attention', (tester) async {
+    final note = _ok(<String, Object?>{'items': [<String, Object?>{'text': 'Pine board is up 9.1%.'}, <String, Object?>{'text': 'Job X made 20% on materials.'}]});
+    await _show(tester, _ok(<String, Object?>{'items': <Object?>[], 'truncated': false}), note: note);
+    expect(find.byKey(const Key('morning-note')), findsOneWidget);
+    expect(find.text('Pine board is up 9.1%.'), findsOneWidget);
+    expect(find.byKey(const Key('attention-empty')), findsNothing, reason: 'a note is something to show even with an empty list');
+  });
+
+  testWidgets('no note means the room is exactly as it was', (tester) async {
+    await _show(tester, _ok(<String, Object?>{'items': <Object?>[], 'truncated': false}));
+    expect(find.byKey(const Key('morning-note')), findsNothing);
+    expect(find.byKey(const Key('attention-empty')), findsOneWidget);
   });
 }
