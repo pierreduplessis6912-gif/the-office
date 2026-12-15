@@ -368,7 +368,8 @@ async function __runRouteCase(fns, workerDir, spec) {
             const role = step.role || 'owner';
             await processOne(env, step.transcript, { ...EXTRACTION_DEFAULTS, ...step.extraction }, [], ctx, captureId, auth.ROLE_CAPABILITIES[role] || [], `${role}@example.com`);
           } else {
-            await call(step);
+            const got = await call(step);
+            if (step.then) await step.then(got, db);   // a journey checks each answer as it comes (tools/engine-journey.test.js)
           }
           await Promise.all(pendingWork.splice(0));
         }

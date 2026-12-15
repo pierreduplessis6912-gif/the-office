@@ -764,6 +764,8 @@ const MUTATIONS = [
   { name: 'tryit: a milestone example is shown before the milestone', suite: 'engine-tryit.test.js', file: 'worker/src/engine/tryit.ts', find: 'if (s.tryIt.after && !reached.includes(s.tryIt.after)) continue;', replace: '' },
   { name: 'tryit: a member is shown examples they may not do', suite: 'engine-tryit.test.js', file: 'worker/src/engine/tryit.ts', find: 'needs.every((p) => viewer.perms.has(p as never)) || ', replace: '' },
   { name: 'tryit: a first invoice is not needed for the invoice milestone', suite: 'engine-tryit.test.js', file: 'worker/src/engine/tryit.ts', find: "WHERE kind = 'invoice'", replace: "WHERE kind <> 'invoice'" },
+  { name: 'journey: the welcome never ends', suite: 'engine-journey.test.js', file: 'worker/src/engine/setup.ts', find: 'const firstRun = !name &&', replace: 'const firstRun = true ||' },
+  { name: 'journey: an invoice raises no payment example', suite: 'engine-journey.test.js', file: 'worker/src/engine/tryit.ts', find: "WHERE kind = 'invoice'", replace: "WHERE kind = 'none'" },
   { name: 'import: a name already on record is added again', suite: 'engine-import.test.js', file: 'worker/src/engine/import.ts', find: 'if (existing.has(k)) {', replace: 'if (false && existing.has(k)) {' },
   { name: 'import: a name twice in the list is added twice', suite: 'engine-import.test.js', file: 'worker/src/engine/import.ts', find: 'else if (seen.has(k)) {', replace: 'else if (false) {' },
   { name: 'import: one column is taken for two fields', suite: 'engine-import.test.js', file: 'worker/src/engine/import.ts', find: '!taken.has(f) && names.includes(n)', replace: 'names.includes(n)' },
