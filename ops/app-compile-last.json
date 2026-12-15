@@ -1,22 +1,18 @@
 {
- "commit": "bb3d0ce",
- "when": "2026-12-15T13:45:06.580820+00:00",
+ "commit": "9e66847",
+ "when": "2026-12-15T13:49:39.500462+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/orb_reply_test.dart: a failure or a held write is not drawn as an answer (failed)",
-  "Expected: null",
-  "Actual: <Instance of 'OrbAnswer'>"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
   "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
   "::endgroup::",
   "",
-  "::error::643 tests passed, 1 failed."
+  "\ud83c\udf89 644 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
