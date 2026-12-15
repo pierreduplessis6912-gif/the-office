@@ -21,6 +21,7 @@ import 'assistant_model.dart' show parseAttention;
 import '../data/setup_next.dart' show parseFirstRun;
 import '../features/setup/import_page.dart';
 import '../features/setup/try_it_page.dart';
+import '../core/unprompted.dart';
 import '../features/setup/welcome_page.dart';
 import 'attention_room.dart';
 import 'review_room.dart';
@@ -82,6 +83,16 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
     _loadWaiting();
     _loadSummary();
     _loadWelcome();
+    _loadEmber();
+  }
+
+  /// The morning note's first line becomes an ember on the orb (core/unprompted.dart decides whether it may show): it names its evidence, is never a dialog, and the note itself is unchanged.
+  Future<void> _loadEmber() async {
+    try {
+      final r = await _api.read('/engine/reports/morning-note').timeout(morningNoteWait);
+      final note = parseMorningNote(r.status, r.body);
+      if (note.isNotEmpty) EmberHub.instance.offer(Ember(kind: 'morning_note', evidence: note.first));
+    } catch (_) {}
   }
 
   Future<void> _loadWelcome() async {

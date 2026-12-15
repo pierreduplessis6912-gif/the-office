@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
+import '../../core/unprompted.dart';
+import '../../accessibility.dart' show reducedMotion;
 
 const Color _orbRed = OfficeColors.orb;
 const Color _ink = OfficeColors.ink;
@@ -15,7 +17,9 @@ String askingAbout(PageInfo page) => 'Asking about ${page.label}';
 /// Wraps the navigator. Put it in MaterialApp.builder: it owns the registry, so every page below can tag itself.
 class OrbOverlay extends StatefulWidget {
   final Widget child;
-  const OrbOverlay({super.key, required this.child});
+  final EmberHub? hub;
+  final DateTime Function() clock;
+  OrbOverlay({super.key, required this.child, this.hub, DateTime Function()? clock}) : clock = clock ?? DateTime.now;
 
   @override
   State<OrbOverlay> createState() => _OrbOverlayState();
@@ -29,7 +33,7 @@ class _Redraw extends ChangeNotifier {
 class _OrbOverlayState extends State<OrbOverlay> {
   final _Redraw _redraw = _Redraw();
   late final OverlayEntry _entry = OverlayEntry(builder: (context) => ListenableBuilder(
-        listenable: Listenable.merge(<Listenable>[_registry, _redraw]),
+        listenable: Listenable.merge(<Listenable>[_registry, _redraw, _hub]),
         builder: (context, _) {
           final page = _registry.current;
           return Stack(textDirection: TextDirection.ltr, children: [if (page != null) _orb(page)]);
@@ -43,6 +47,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
   }
 
   final PageScopeRegistry _registry = PageScopeRegistry();
+  EmberHub get _hub => widget.hub ?? EmberHub.instance;
+  bool _emberCounted = false;
   bool _open = false;
   String? _forPage;      // which page the answer on show belongs to
   String? _asked;        // the question being shown
@@ -196,9 +202,25 @@ class _OrbOverlayState extends State<OrbOverlay> {
     ]);
   }
 
+  /// The one unprompted line: what it noticed, with its evidence, and a way to say not now. Dismissing twice stops that kind until the owner asks for it.
+  Widget _emberLine(Ember e) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: Text(e.evidence, key: const Key('orb-ember-line'), style: const TextStyle(color: _ink, fontSize: 13))),
+          TextButton(key: const Key('orb-ember-dismiss'), onPressed: () => setState(() { _hub.gate.dismissed(e.kind); _hub.clear(); }), child: const Text('Not now')),
+        ]),
+      );
+
   Widget _orb(PageInfo page) {
     final pageKey = '${page.kind}/${page.id}';
     if (_forPage != pageKey) _reset(pageKey);
+    // never during input: with the keyboard up the orb steps out of the way entirely (it never covers what is being typed)
+    final inputOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+    if (inputOpen) return const SizedBox.shrink();
+    final e = _hub.offered;
+    final glow = e != null && !_open && _hub.gate.allow(e, widget.clock(), inputOpen: false);
+    if (glow && !_emberCounted) { _emberCounted = true; _hub.gate.shown(widget.clock()); }
+    if (e == null) _emberCounted = false;
     return Positioned(
       right: 16,
       bottom: 16,
@@ -218,7 +240,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(20), border: Border.all(color: OfficeColors.line), boxShadow: const [BoxShadow(color: Color(0x1F2B2623), blurRadius: 24, offset: Offset(0, 8))]),
-                  child: SingleChildScrollView(child: _panel(page)),
+                  child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) _emberLine(e), _panel(page)])),
                 ),
               Semantics(
                 button: true,
@@ -229,7 +251,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
                   child: Container(
                     width: 56,
                     height: 56,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: _orbRed, boxShadow: [BoxShadow(color: Color(0x55C0452B), blurRadius: 14)]),
+                    key: glow ? const Key('orb-ember') : null,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: _orbRed, boxShadow: <BoxShadow>[BoxShadow(color: Color(glow ? 0xAAC0452B : 0x55C0452B), blurRadius: glow && !reducedMotion(context) ? 26 : 14)]),
                   ),
                 ),
               ),
