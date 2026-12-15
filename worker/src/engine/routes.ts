@@ -217,6 +217,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (sp.get("asOf")) p.asOf = sp.get("asOf");
     return answer(await invokeRead(env, member, path.endsWith("-history") ? "reports.margin_history" : path.endsWith("-suggestions") ? "reports.margin_suggestions" : "reports.margin", p));
   }
+  const imp = path.match(/^\/engine\/import\/(parties|items)\/preview$/);
+  if (request.method === "POST" && imp) {
+    const b = (await request.json().catch(() => null)) as { role?: unknown; csv?: unknown } | null;
+    if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    return answer(await invokeRead(env, member, imp[1] === "parties" ? "parties.import_preview" : "items.import_preview", imp[1] === "parties" ? { role: b.role, csv: b.csv } : { csv: b.csv }));
+  }
   if (request.method === "GET" && path === "/engine/setup") return answer(await invokeRead(env, member, "setup.status", {}));
   if (request.method === "GET" && path === "/engine/reports/morning-note") return answer(await invokeRead(env, member, "reports.morning_note", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
   if (request.method === "GET" && path === "/engine/reports/price-change") {

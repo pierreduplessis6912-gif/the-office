@@ -7,7 +7,7 @@ import { businessProfile } from "./business";
 const count = async (env: Env, sql: string): Promise<number> => ((await env.OFFICE_DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
 
 export interface SetupItem { id: "profile" | "customers" | "suppliers" | "products" | "bank"; title: string; ask: string; example: string; done: boolean; evidence: string }
-export interface SetupStatus { items: SetupItem[]; next: SetupItem | null; remaining: number; allDone: boolean; measure: string; notes: string[] }
+export interface SetupStatus { items: SetupItem[]; next: SetupItem | null; remaining: number; allDone: boolean; firstRun: boolean; measure: string; notes: string[] }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
@@ -26,5 +26,8 @@ export async function setupStatus(env: Env): Promise<SetupStatus> {
     { id: "bank", title: "Your bank account", ask: "Tell me what you call your bank account.", example: "Add a bank account called FNB Business", done: banks > 0, evidence: banks > 0 ? "a bank account or statement is on record" : "no bank account or statement on record" },
   ];
   const left = items.filter((i) => !i.done);
-  return { measure: "setup_status", items, next: left[0] ?? null, remaining: left.length, allDone: left.length === 0, notes: [] };
+  // a business is on its FIRST RUN until it has a name or any record at all: the welcome is for that moment only, and it ends by itself the first time anything is on record
+  const documents = await count(env, "SELECT COUNT(*) AS n FROM eng_document");
+  const firstRun = !name && customers + suppliers + products + banks + documents === 0;
+  return { measure: "setup_status", items, next: left[0] ?? null, remaining: left.length, allDone: left.length === 0, firstRun, notes: [] };
 }

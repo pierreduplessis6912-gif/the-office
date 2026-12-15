@@ -9,7 +9,10 @@ import 'engine_api.dart';
 
 class AttentionRoom extends StatefulWidget {
   final EngineApi api;
-  const AttentionRoom({super.key, required this.api});
+
+  /// Opens the screen for adding a list (the setup card offers it).
+  final VoidCallback? onImport;
+  const AttentionRoom({super.key, required this.api, this.onImport});
 
   @override
   State<AttentionRoom> createState() => _AttentionRoomState();
@@ -84,7 +87,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.all(12), children: [
-        if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!),
+        if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!, onImport: widget.onImport),
         if (_note.isNotEmpty)
           Card(
             key: const Key('morning-note'),

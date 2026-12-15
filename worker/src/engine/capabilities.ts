@@ -28,6 +28,7 @@ import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMove
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
 import { morningNote } from "./morning";
 import { setupStatus } from "./setup";
+import { MAX_IMPORT_ROWS, previewImport, type PartyRow } from "./import";
 import { agedPayables, agedReceivables, customerSales, jobProfit, marginFor, marginHistory, marginSuggestions, priceChange, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
@@ -592,6 +593,52 @@ export const bankStatementImport: CapabilityContract<StatementInput> = {
   validate(payload) { return checkStatementInput(payload); },
   async check(env, value) { await planStatement(env, value); },
   async execute(env, v, c) { const r = await facts.importStatement(env, v, ctxOf(c, "bank_statement.import")); return { eventId: r.eventId, statementId: r.statementId, added: r.added, skipped: r.skipped }; },
+};
+
+// IMPORTING A LIST (import.ts): one held proposal for the whole list, approved or refused as a whole; what is approved is what the preview showed (the rows are the payload).
+const importRowsOf = <R>(v: unknown, label: string, one: (x: unknown) => { ok: true; value: R } | { ok: false; reason: string }): { ok: true; value: R[] } | { ok: false; reason: string } => {
+  if (!Array.isArray(v) || v.length < 1 || v.length > MAX_IMPORT_ROWS) return { ok: false, reason: `${label} must be a list of 1 to ${MAX_IMPORT_ROWS}` };
+  const out: R[] = [];
+  for (let i = 0; i < v.length; i++) { const r = one(v[i]); if (!r.ok) return { ok: false, reason: `row ${i + 1}: ${r.reason}` }; out.push(r.value); }
+  return { ok: true, value: out };
+};
+export const partiesImport: CapabilityContract<{ role: "customer" | "supplier"; rows: PartyRow[] }> = {
+  id: "parties.import", heldType: "engine.parties.import", label: "Adding a list of customers or suppliers", requires: [], permissions: ["party.manage"], version: 1, recordsExecution: true,
+  validate(payload) {
+    if (!isObj(payload)) return { ok: false, reason: "the import must be an object" };
+    const s = stray(payload, ["role", "rows"]); if (s) return { ok: false, reason: `${s} is not a field of an import` };
+    if (payload.role !== "customer" && payload.role !== "supplier") return { ok: false, reason: "role must be customer or supplier" };
+    const rows = importRowsOf<PartyRow>(payload.rows, "rows", (x) => {
+      if (!isObj(x)) return { ok: false, reason: "must be an object" };
+      const t = stray(x, ["kind", "name", "contact"]); if (t) return { ok: false, reason: `${t} is not a field` };
+      if (x.kind !== "person" && x.kind !== "organisation") return { ok: false, reason: "kind must be person or organisation" };
+      const n = checkName(x.name); if (!n.ok) return n;
+      let contact: Record<string, string> | undefined;
+      if (x.contact !== undefined) { const c = checkContact(x.contact, false); if (!c.ok) return c; contact = c.value as Record<string, string>; }
+      return { ok: true, value: { kind: x.kind, name: n.value, ...(contact && Object.keys(contact).length ? { contact } : {}) } };
+    });
+    return rows.ok ? { ok: true, value: { role: payload.role, rows: rows.value } } : rows;
+  },
+  async check(env, value) {
+    const have = new Set(((await env.OFFICE_DB.prepare("SELECT p.name FROM eng_party p JOIN eng_party_role r ON r.party_id = p.id WHERE r.role = ?").bind(value.role).all<{ name: string }>()).results ?? []).map((r) => r.name.trim().toLowerCase()));
+    const seen = new Set<string>();
+    for (const r of value.rows) { const k = r.name.trim().replace(/\s+/g, " ").toLowerCase(); if (have.has(k) || seen.has(k)) throw new EngineError("duplicate", `${r.name} is already on record, or is in the list twice.`); seen.add(k); }
+  },
+  async execute(env, v, c) { const r = await facts.importParties(env, v, ctxOf(c, "parties.import")); return { eventId: r.eventId, added: r.added }; },
+};
+export const itemsImport: CapabilityContract<{ rows: ItemInput[] }> = {
+  id: "items.import", heldType: "engine.items.import", label: "Adding a list of products", requires: [], permissions: ["stock.manage"], version: 1, recordsExecution: true,
+  validate(payload) {
+    if (!isObj(payload)) return { ok: false, reason: "the import must be an object" };
+    const s = stray(payload, ["rows"]); if (s) return { ok: false, reason: `${s} is not a field of an import` };
+    const rows = importRowsOf<ItemInput>(payload.rows, "rows", (x) => { const r = checkItemInput(x); return r.ok && Object.keys(r.value).some((k) => !["sku", "name", "unit"].includes(k)) ? { ok: false, reason: "only a code, a name and a unit can be imported" } : r; });
+    return rows.ok ? { ok: true, value: { rows: rows.value } } : rows;
+  },
+  async check(env, value) {
+    const seen = new Set<string>();
+    for (const r of value.rows) { await planItem(env, { sku: r.sku }); if (seen.has(r.sku.toLowerCase())) throw new EngineError("duplicate", `The code ${r.sku} is in the list twice.`); seen.add(r.sku.toLowerCase()); }
+  },
+  async execute(env, v, c) { const r = await facts.importItems(env, v, ctxOf(c, "items.import")); return { eventId: r.eventId, added: r.added }; },
 };
 
 export const bankMatchConfirm: CapabilityContract<MatchInput> = {
@@ -1609,6 +1656,27 @@ export const reportsMarginSuggestions: ReadCapability<{ jobId?: number; document
   },
   async run(env, viewer, v) { return { ...(await marginSuggestions(env, v.asOf ?? businessToday(), showValue(viewer), v)), derivedBy: "measures.marginSuggestions" }; },
 };
+export const partiesImportPreview: ReadCapability<{ role: "customer" | "supplier"; csv: string }> = {
+  id: "parties.import_preview", label: "Checking a list of customers or suppliers", permissions: ["party.manage"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["role", "csv"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (params.role !== "customer" && params.role !== "supplier") return { ok: false, reason: "role must be customer or supplier" };
+    if (typeof params.csv !== "string") return { ok: false, reason: "csv must be the text of the list" };
+    return { ok: true, value: { role: params.role, csv: params.csv } };
+  },
+  async run(env, _viewer, v) { return { ...(await previewImport(env, "parties", v.role, v.csv)), derivedBy: "import.previewImport" }; },
+};
+export const itemsImportPreview: ReadCapability<{ csv: string }> = {
+  id: "items.import_preview", label: "Checking a list of products", permissions: ["stock.manage"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["csv"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (typeof params.csv !== "string") return { ok: false, reason: "csv must be the text of the list" };
+    return { ok: true, value: { csv: params.csv } };
+  },
+  async run(env, _viewer, v) { return { ...(await previewImport(env, "items", undefined, v.csv)), derivedBy: "import.previewImport" }; },
+};
 export const setupStatusRead: ReadCapability<Record<string, never>> = {
   id: "setup.status", label: "What is left to set up", permissions: ["business.manage"],
   validate(params) { if (!isObj(params) || Object.keys(params).length) return { ok: false, reason: "this request takes nothing" }; return { ok: true, value: {} }; },
@@ -1920,7 +1988,7 @@ export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({
@@ -2018,5 +2086,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

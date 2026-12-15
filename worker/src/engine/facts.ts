@@ -664,6 +664,31 @@ export async function createItem(env: Env, input: ItemInput, ctx: Ctx): Promise<
     return { itemId: Number(row!.id), eventId };
   });
 }
+// IMPORTS (import.ts): the rows of an approved list, recorded together or not at all, each as the same fact a single customer, supplier or product would be.
+export async function importParties(env: Env, input: { role: string; rows: Array<{ kind: string; name: string; contact?: Record<string, string> }> }, ctx: Ctx): Promise<{ added: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    let last = 0;
+    for (const r of input.rows) {
+      const eventId = await appendEvent(tx, "party.created", ctx, { kind: r.kind, name: r.name, roles: [input.role], ...(r.contact && Object.keys(r.contact).length ? { contact: r.contact } : {}) });
+      const row = await one<{ id: number }>(tx, "INSERT INTO eng_party (kind, name, event_id) VALUES (?, ?, ?) RETURNING id", r.kind, r.name, eventId);
+      await run(tx, "INSERT INTO eng_party_role (party_id, role, event_id) VALUES (?, ?, ?)", row!.id, input.role, eventId);
+      last = eventId;
+    }
+    return { added: input.rows.length, eventId: last };
+  });
+}
+export async function importItems(env: Env, input: { rows: Array<{ sku: string; name: string; unit: string }> }, ctx: Ctx): Promise<{ added: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    let last = 0;
+    for (const r of input.rows) {
+      await planItem(tx, { sku: r.sku });
+      const eventId = await appendEvent(tx, "item.created", ctx, { sku: r.sku, name: r.name, unit: r.unit });
+      await run(tx, "INSERT INTO eng_item (sku, name, unit, event_id) VALUES (?, ?, ?, ?)", r.sku, r.name, r.unit, eventId);
+      last = eventId;
+    }
+    return { added: input.rows.length, eventId: last };
+  });
+}
 export async function reviseItem(env: Env, input: ItemRevision, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {
     await planItemRevision(tx, input);

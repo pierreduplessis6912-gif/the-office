@@ -14,14 +14,21 @@ module.exports = kit.guard('engine setup', async ({ check }) => {
   const s0 = await read();
   check(s0.items.map((i) => i.id).join() === 'profile,customers,suppliers,products,bank' && s0.items.every((i) => !i.done) && s0.next.id === 'profile' && s0.remaining === 5 && s0.allDone === false, 'an empty business: five items in a fixed order, none done, the business details first');
   check(s0.items.every((i) => i.title && i.ask && i.example && i.evidence), 'every item says what it is, how to answer it, an example, and what the records show');
+  check(s0.firstRun === true, 'an empty business is on its first run');
   const before = await events();
   await read(); await read();
   check((await events()) === before, 'asking what is left records nothing');
+
+  const w2 = kit.makeWorld(); w2.configure({ currency: 'ZAR' });
+  await facts.recordParty(w2.env, { kind: 'person', name: 'First', roles: ['customer'] }, CTX);
+  const sCust = await capabilities.READS.find((q) => q.id === 'setup.status').run(w2.env, { perms: new Set(['business.manage']), available: new Set(kit.ALL_CAPABILITIES) }, {});
+  check(sCust.firstRun === false && sCust.items[0].done === false, 'any record at all ends the first run, even with the business still unnamed');
 
   // each item turns done from the records, and the next one is offered
   await facts.setBusinessProfile(w.env, { legalName: 'Zulu Interiors' }, CTX);
   const s1 = await read();
   check(!s1.items[0].done && /no address/.test(s1.items[0].evidence) && s1.next.id === 'profile', 'a name without an address is not done, and the evidence says what is missing');
+  check(s1.firstRun === false, 'a business with a name is no longer on its first run');
   await facts.setBusinessProfile(w.env, { address: '12 Main Road, Empangeni' }, CTX);
   const s2 = await read();
   check(s2.items[0].done && s2.next.id === 'customers' && s2.remaining === 4, 'a name and an address make the details done; the customers come next');

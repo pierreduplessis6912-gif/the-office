@@ -18,6 +18,9 @@ import 'bank_room.dart';
 import 'orders_room.dart';
 import 'invoices_room.dart';
 import 'assistant_model.dart' show parseAttention;
+import '../data/setup_next.dart' show parseFirstRun;
+import '../features/setup/import_page.dart';
+import '../features/setup/welcome_page.dart';
 import 'attention_room.dart';
 import 'review_room.dart';
 import 'pack_rooms.dart';
@@ -68,12 +71,29 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
   late final DailySummary _summary = widget.dailySummary ?? createDailySummary();
   bool _summaryOn = false;
 
+  /// Shown once to the owner of a business with nothing on record (the engine says so); never by mistake.
+  bool _welcome = false;
+
   @override
   void initState() {
     super.initState();
     _loadAttention();
     _loadWaiting();
     _loadSummary();
+    _loadWelcome();
+  }
+
+  Future<void> _loadWelcome() async {
+    if (WelcomePage.seen) return;
+    bool first = false;
+    try {
+      final r = await _api.read('/engine/setup');
+      first = parseFirstRun(r.status, r.body);
+    } catch (_) {
+      first = false;
+    }
+    if (!mounted || !first || WelcomePage.seen) return;
+    setState(() => _welcome = true);
   }
 
   Future<void> _loadSummary() async {
@@ -148,7 +168,8 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'bank' => BankRoom(key: const ValueKey<String>('bank-live'), api: _api),
         'invoices' => InvoicesRoom(key: const ValueKey<String>('invoices-live'), api: _api),
         'review' => ReviewRoom(key: const ValueKey<String>('review-live'), api: _api),
-        'attention' => AttentionRoom(key: const ValueKey<String>('attention-live'), api: _api),
+        'import' => ImportPage(key: const ValueKey<String>('import-live'), api: _api),
+        'attention' => AttentionRoom(key: const ValueKey<String>('attention-live'), api: _api, onImport: () => setState(() => _room = 'import')),
         'jobs' => JobsRoom(key: const ValueKey<String>('jobs-live'), api: _api),
         'quotes' => QuotesRoom(key: const ValueKey<String>('quotes-live'), api: _api),
         'memory' => MemoryRoom(key: const ValueKey<String>('memory-live'), api: _api),
@@ -185,6 +206,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         tile('jobs', Icons.event_outlined, 'Jobs'),
         tile('quotes', Icons.description_outlined, 'Quotations'),
         tile('parties', Icons.people_outline, 'Customers and suppliers'),
+        tile('import', Icons.upload_file_outlined, 'Add a list of customers, suppliers or products'),
         tile('inbox', Icons.inbox_outlined, _waiting > 0 ? 'Inbox ($_waiting waiting)' : 'Inbox'),
         tile('leads', Icons.person_search_outlined, 'Leads'),
         tile('cases', Icons.build_circle_outlined, 'Service cases'),
@@ -220,6 +242,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
   @override
   Widget build(BuildContext context) {
     const footnote = 'Connected to your business. Nothing is recorded until you approve it.';
+    if (_welcome) return Scaffold(backgroundColor: const Color(0xFF0A0A0B), body: SafeArea(child: WelcomePage(key: const Key('welcome-live'), api: _api, onDone: () { setState(() => _welcome = false); _loadAttention(); })));
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0B),
       body: _tab == 3

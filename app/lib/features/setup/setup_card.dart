@@ -8,9 +8,12 @@ import '../../data/setup_next.dart';
 import '../../engine/engine_api.dart';
 
 class SetupCard extends StatefulWidget {
-  const SetupCard({super.key, required this.api, required this.next});
+  const SetupCard({super.key, required this.api, required this.next, this.onImport});
   final EngineApi api;
   final SetupNext next;
+
+  /// Opens the screen for adding a list; offered for the items a list can fill (customers, suppliers, products).
+  final VoidCallback? onImport;
 
   static final Set<String> _notNow = <String>{};
 
@@ -61,6 +64,7 @@ class _SetupCardState extends State<SetupCard> {
           if (widget.next.evidence.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.next.evidence, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
           TextField(key: const Key('setup-input'), controller: _text, enabled: !_busy, minLines: 1, maxLines: 3, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: widget.next.example)),
           Row(children: [
+            if (widget.onImport != null && const <String>{'customers', 'suppliers', 'products'}.contains(widget.next.id)) TextButton(key: const Key('setup-import'), onPressed: widget.onImport, child: const Text('Add a list')),
             TextButton(key: const Key('setup-not-now'), onPressed: () => setState(() => SetupCard._notNow.add(widget.next.id)), child: const Text('Not now')),
             const Spacer(),
             FilledButton(key: const Key('setup-send'), onPressed: _busy ? null : _send, child: Text(_busy ? 'Working…' : 'Send')),

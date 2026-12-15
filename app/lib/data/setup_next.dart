@@ -22,3 +22,10 @@ SetupNext? parseSetupNext(int status, Object? body) {
   final rem = r['remaining'];
   return SetupNext(id: id, title: title, ask: ask, example: example, evidence: s('evidence') ?? '', remaining: rem is int ? rem : 1);
 }
+
+/// True only when the engine says this business has nothing on record at all (GET /engine/setup, firstRun): the welcome is for that moment. Anything unreadable is false, so the welcome never shows by mistake.
+bool parseFirstRun(int status, Object? body) {
+  if (status != 200 || body is! Map) return false;
+  final r = body['result'];
+  return r is Map && r['firstRun'] == true;
+}

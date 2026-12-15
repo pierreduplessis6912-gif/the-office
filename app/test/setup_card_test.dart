@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/data/setup_next.dart';
 import 'package:the_office/engine/attention_room.dart';
 import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/features/setup/setup_card.dart';
 
 EngineResponse _ok(Object? result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
 
@@ -44,6 +45,18 @@ Future<_SApi> _show(WidgetTester tester, EngineResponse? setup) async {
 }
 
 void main() {
+  testWidgets('a list item offers "Add a list", and a bank account does not', (tester) async {
+    var opened = 0;
+    final api = _SApi(null);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: Column(children: [
+      SetupCard(key: const ValueKey<String>('a'), api: api, onImport: () => opened++, next: const SetupNext(id: 'customers', title: 'Your first customers', ask: 'x', example: 'y', evidence: '', remaining: 4)),
+      SetupCard(key: const ValueKey<String>('b'), api: api, onImport: () => opened++, next: const SetupNext(id: 'bank', title: 'Your bank account', ask: 'x', example: 'y', evidence: '', remaining: 1)),
+    ])))));
+    expect(find.byKey(const Key('setup-import')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('setup-import')));
+    expect(opened, 1);
+  });
+
   test('the next item is read, and anything unreadable or finished is nothing', () {
     final n = parseSetupNext(200, _next('suppliers').body)!;
     expect(n.id, 'suppliers');
