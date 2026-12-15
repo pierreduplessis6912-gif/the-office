@@ -62,15 +62,17 @@ void main() {
     await tester.pumpWidget(app(hub));
     await tester.pump();
     for (var n = 0; n < 2; n++) {
-      if (n == 0) {
-        await tester.tap(find.byKey(const Key('orb-button')));
-        await tester.pump();
-      }
+      await tester.tap(find.byKey(const Key('orb-button')));   // open
+      await tester.pump();
       await tester.tap(find.byKey(const Key('orb-ember-dismiss')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('orb-button')));   // close
       await tester.pump();
       hub.offer(_e);
       await tester.pump();
     }
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
     expect(hub.gate.mutedKind('morning_note'), isTrue);
     expect(find.byKey(const Key('orb-ember')), findsNothing);
     expect(find.byKey(const Key('orb-panel')), findsOneWidget); // the orb still answers when asked
