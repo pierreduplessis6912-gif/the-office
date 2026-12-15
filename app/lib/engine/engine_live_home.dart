@@ -20,6 +20,7 @@ import 'invoices_room.dart';
 import 'assistant_model.dart' show parseAttention;
 import '../data/setup_next.dart' show parseFirstRun;
 import '../features/setup/import_page.dart';
+import '../features/setup/try_it_page.dart';
 import '../features/setup/welcome_page.dart';
 import 'attention_room.dart';
 import 'review_room.dart';
@@ -168,6 +169,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         'bank' => BankRoom(key: const ValueKey<String>('bank-live'), api: _api),
         'invoices' => InvoicesRoom(key: const ValueKey<String>('invoices-live'), api: _api),
         'review' => ReviewRoom(key: const ValueKey<String>('review-live'), api: _api),
+        'tryit' => TryItPage(key: const ValueKey<String>('tryit-live'), api: _api),
         'import' => ImportPage(key: const ValueKey<String>('import-live'), api: _api),
         'attention' => AttentionRoom(key: const ValueKey<String>('attention-live'), api: _api, onImport: () => setState(() => _room = 'import')),
         'jobs' => JobsRoom(key: const ValueKey<String>('jobs-live'), api: _api),
@@ -206,6 +208,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         tile('jobs', Icons.event_outlined, 'Jobs'),
         tile('quotes', Icons.description_outlined, 'Quotations'),
         tile('parties', Icons.people_outline, 'Customers and suppliers'),
+        tile('tryit', Icons.chat_bubble_outline, 'What you can say'),
         tile('import', Icons.upload_file_outlined, 'Add a list of customers, suppliers or products'),
         tile('inbox', Icons.inbox_outlined, _waiting > 0 ? 'Inbox ($_waiting waiting)' : 'Inbox'),
         tile('leads', Icons.person_search_outlined, 'Leads'),

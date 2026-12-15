@@ -28,6 +28,7 @@ import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMove
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
 import { morningNote } from "./morning";
 import { setupStatus } from "./setup";
+import { tryIts } from "./tryit";
 import { MAX_IMPORT_ROWS, previewImport, type PartyRow } from "./import";
 import { agedPayables, agedReceivables, customerSales, jobProfit, marginFor, marginHistory, marginSuggestions, priceChange, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
@@ -1682,6 +1683,11 @@ export const setupStatusRead: ReadCapability<Record<string, never>> = {
   validate(params) { if (!isObj(params) || Object.keys(params).length) return { ok: false, reason: "this request takes nothing" }; return { ok: true, value: {} }; },
   async run(env) { return { ...(await setupStatus(env)), derivedBy: "setup.setupStatus" }; },
 };
+export const helpTryIt: ReadCapability<Record<string, never>> = {
+  id: "help.try_it", label: "What you can say", permissions: [],
+  validate(params) { if (!isObj(params) || Object.keys(params).length) return { ok: false, reason: "this request takes nothing" }; return { ok: true, value: {} }; },
+  async run(env, viewer) { return { ...(await tryIts(env, viewer, [...ENGINE_CONTRACTS, ...READS].map((c) => ({ id: c.id, permissions: (c.permissions ?? []) as readonly string[] })), new Set(ENGINE_CONTRACTS.map((c) => c.id)))), derivedBy: "tryit.tryIts" }; },
+};
 export const reportsMorningNote: ReadCapability<{ asOf?: string }> = {
   id: "reports.morning_note", label: "The morning note", permissions: ["job.read"],
   validate(params) {
@@ -1988,7 +1994,7 @@ export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [helpTryIt, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

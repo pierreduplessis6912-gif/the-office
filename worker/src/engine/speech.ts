@@ -17,6 +17,7 @@ import { allLeads } from "./leads";
 import { allCases } from "./cases";
 import { allAssets } from "./assets";
 import { allProfiles } from "./parties";
+import { declareTryIts } from "./tryit";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
@@ -67,6 +68,8 @@ export const SUPPLIER_PAY_METHODS = ["eft", "cash", "card", "cheque", "other"] a
 
 export interface Speech {
   id: string;
+  /** an example the owner can say (docs/decisions/engine-onboarding.md, O4): shown from day one, or once the business has its first customer, supplier, product or invoice (after). The list the app shows is built from these, so a capability with no example is simply not suggested */
+  tryIt?: { say: string; after?: "customer" | "supplier" | "product" | "invoice" };
   describes: string;
   /** exactly what the model is shown for each word */
   arguments: Record<string, string>;
@@ -130,7 +133,7 @@ export const JOB_PERIODS = ["this_week", "next_week", "overdue"] as const;
 const ITEM_SAYS = "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)";
 
 export const SPEECH: readonly Speech[] = [
-  { id: "receivables.query", describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
+  { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },
   { id: "quotations.find", describes: "Look up the quotations made for a customer, or all of them.", arguments: { customer: "the customer's name, only if the person gave one" }, slots: { customer: { kind: "customer", param: "partyId", optional: true } } },
@@ -144,7 +147,7 @@ export const SPEECH: readonly Speech[] = [
   { id: "ledger.cash_flow_indirect", describes: "Why cash changed over a period, starting from profit: adjusted for what customers owe, stock and what is owed to suppliers.", arguments: { period: FIN_PERIODS }, slots: { period: { kind: "range" } } },
   { id: "ledger.bank_accounts", describes: "How much is in each bank account: the main account and any others such as savings or a card.", arguments: {}, slots: {} },
   { id: "ledger.balance_sheet", describes: "What the business owns and owes today (the balance sheet).", arguments: {}, slots: {}, asOf: true },
-  { id: "stock.on_hand", describes: "How much of a stock item the business has, or all the stock.", arguments: { item: `only if they named one: ${ITEM_SAYS}` }, slots: { item: { kind: "item", optional: true } } },
+  { id: "stock.on_hand", tryIt: { say: "How much stock do I have?", after: "product" }, describes: "How much of a stock item the business has, or all the stock.", arguments: { item: `only if they named one: ${ITEM_SAYS}` }, slots: { item: { kind: "item", optional: true } } },
   { id: "prices.find", describes: "What a stock item sells for.", arguments: { item: ITEM_SAYS }, slots: { item: { kind: "item" } } },
   { id: "purchase_orders.find", describes: "Look up the purchase orders placed with a supplier, or all of them.", arguments: { supplier: "the supplier's name, only if the person gave one", status: `one of ${ORDER_STATUS_WORDS.join(", ")}, only if the person said` },
     slots: { supplier: { kind: "supplier", optional: true }, status: { kind: "enum", param: "status", values: ORDER_STATUS_WORDS, optional: true } } },
@@ -172,7 +175,7 @@ export const SPEECH: readonly Speech[] = [
     arguments: { item: ITEM_SAYS, quantity: "how many to set aside, as a plain number: required", job: "the job or customer it is for: required" },
     slots: { quantity: { kind: "quantity" }, job: { kind: "text", param: "job", max: 60 }, item: { kind: "item" } },
     write: { build: (v, { today }) => ({ itemId: v.item, quantityMilli: v.quantity, reservedOn: today, forRef: v.job }) } },
-  { id: "expense.record", describes: "Record something the business bought and has already paid for (it is only proposed; a person approves it).",
+  { id: "expense.record", tryIt: { say: "Spent R350 on diesel, paid by card" }, describes: "Record something the business bought and has already paid for (it is only proposed; a person approves it).",
     arguments: { supplier: "the supplier's name, as the person said it", amountCents: "the amount paid as a whole number of cents", vat: "plus_vat if the amount is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out", description: "what was bought, in a few words", category: `one of ${EXPENSE_CATEGORIES.join(", ")}`, method: `how it was paid: one of ${EXPENSE_METHODS.join(", ")}`, invoiceHeld: "the JSON boolean true, only if the person said they have the tax invoice; otherwise leave it out", when: "the word today or yesterday, never a date; leave it out unless the person said" },
     slots: { amountCents: { kind: "cents" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"] }, description: { kind: "text", param: "description", max: 80 }, category: { kind: "enum", param: "category", values: EXPENSE_CATEGORIES }, method: { kind: "enum", param: "method", values: EXPENSE_METHODS, said: true },
       invoiceHeld: { kind: "flag", optional: true }, when: { kind: "enum", param: "when", values: ["today", "yesterday"], optional: true }, supplier: { kind: "supplier", addFirst: true } },
@@ -203,7 +206,7 @@ export const SPEECH: readonly Speech[] = [
     arguments: { year: "last_financial_year: required" }, slots: { year: { kind: "enum", param: "year", values: ["last_financial_year"] } }, mustSay: /\bclos(e|ing)\b/i,
     // the date is the engine's (the year before the current one), never the model's
     write: { build: async (_v, { env, today }) => ({ yearEnd: (await yearsView(env, today)).previous.end }) } },
-  { id: "payment.record", describes: "Record a payment a customer has made (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the amount as a whole number of cents; R500 is 50000" },
+  { id: "payment.record", tryIt: { say: "Naidoo Interiors paid R2,000 by EFT", after: "invoice" }, describes: "Record a payment a customer has made (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the amount as a whole number of cents; R500 is 50000" },
     slots: { amountCents: { kind: "cents" }, customer: { kind: "customer", param: "partyName" } },
     write: { build: async (v, { env, member, today, said }) => {
       // the customer's currency comes from the engine's own answer about what they owe; an ambiguous name is put to the person
@@ -213,7 +216,7 @@ export const SPEECH: readonly Speech[] = [
       const found = who.result as { party: { id: number }; currency: string };
       return { partyId: found.party.id, amountMinor: v.amountCents, currency: found.currency, occurredOn: today, allocate: "oldest_first" };
     } } },
-  { id: "quotation.create", describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being quoted, in a few words" },
+  { id: "quotation.create", tryIt: { say: "Quote Naidoo Interiors R4,500 excluding VAT for a tiled shower", after: "customer" }, describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being quoted, in a few words" },
     slots: { amountCents: { kind: "cents" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"] }, description: { kind: "text", param: "description" }, customer: { kind: "customer", param: "partyId", addFirst: true } },
     write: { build: (v, { today }) => { const l = oneLine(v); return "line" in l ? { partyId: v.customer, currency: "ZAR", issuedOn: today, lines: [l.line] } : l; } } },
   { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being invoiced, in a few words" },
@@ -241,7 +244,7 @@ export const SPEECH: readonly Speech[] = [
     } } },
   { id: "memory.recall", describes: "Look up what the business remembers (notes, decisions, ideas, measurements, promises).", arguments: { question: "the few key words to look for, as the person said them (not a whole sentence)", about: "a customer's or supplier's name, only if the person named one" },
     permissions: ["party.read"], slots: { question: { kind: "text", param: "question", max: 300 }, about: { kind: "party", optional: true } } },
-  { id: "memory.note", describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },
+  { id: "memory.note", tryIt: { say: "Remember that Naidoo wants the grey grout" }, describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },
     permissions: ["party.read"], gate: "memory.recall", mustSay: REMEMBER_WORDS,   // the engine reads the sentence too: only a sentence that asks to remember something is remembered, whatever a model chose
     slots: { kind: { kind: "enum", param: "kind", values: MEMORY_KINDS }, about: { kind: "party", optional: true } },
     // a note is the PERSON'S OWN WORDS, never a model's paraphrase
@@ -374,11 +377,11 @@ export const SPEECH: readonly Speech[] = [
   { id: "reports.margin", describes: "The margin on the sale the person is looking at (\"what was the margin on this?\", \"how much did we make on this job?\"): income, what the materials cost, and with labour when time was logged. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.margin_history", describes: "How the sale the person is looking at compares with the business's own earlier finished jobs of the same product (\"is that normal for us?\", \"how does this compare with other jobs?\"). Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "setup.status", describes: "What is left to set up in the business: its details, its first customers and suppliers, its products, its bank account (\"what is left to set up?\", \"what should I do next to get started?\", \"am I set up?\").", arguments: {}, slots: {} },
-  { id: "reports.morning_note", describes: "What is worth knowing about the business this morning (\"anything I should know this morning?\", \"what should I look at today?\", \"morning note\", \"anything to watch?\"): the few margin suggestions and supplier price rises from the last few days, each with its evidence, or nothing when there is nothing.", arguments: {}, slots: {}, asOf: true },
+  { id: "reports.morning_note", tryIt: { say: "What should I look at this morning?" }, describes: "What is worth knowing about the business this morning (\"anything I should know this morning?\", \"what should I look at today?\", \"morning note\", \"anything to watch?\"): the few margin suggestions and supplier price rises from the last few days, each with its evidence, or nothing when there is nothing.", arguments: {}, slots: {}, asOf: true },
   { id: "reports.margin_suggestions", describes: "What could be done to improve the margin on the sale the person is looking at (\"what can we do to increase this?\", \"anything I should look at on this job?\", \"any advice on this one?\", \"is there anything I should do about it?\", \"what should I change?\"): advice as short suggestions from the business's own history, each with its evidence. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.price_change", describes: "Whether what suppliers charge has gone up or down: each product's latest buying price against the time before, per supplier (\"has the price of vinyl gone up?\", \"which supplier prices changed?\").",
     arguments: { item: "a product, only if the person named one" }, slots: { item: { kind: "item", optional: true } } },
-  { id: "reports.aged_receivables", describes: "Who owes the business money across the whole business, by how late it is (not due, 1 to 30 days, 31 to 60, 61 to 90, over 90), per customer, with the invoices behind each (\"who is overdue?\", \"how old is what we are owed?\"). For one named customer use receivables.query.", arguments: {}, slots: {}, asOf: true },
+  { id: "reports.aged_receivables", tryIt: { say: "Who is late paying me?", after: "invoice" }, describes: "Who owes the business money across the whole business, by how late it is (not due, 1 to 30 days, 31 to 60, 61 to 90, over 90), per customer, with the invoices behind each (\"who is overdue?\", \"how old is what we are owed?\"). For one named customer use receivables.query.", arguments: {}, slots: {}, asOf: true },
   { id: "reports.aged_payables", describes: "What the business owes its suppliers across the whole business, by how late it is, per supplier, with the bills behind each (\"what do we owe suppliers?\", \"which bills are overdue?\").", arguments: {}, slots: {}, asOf: true },
   { id: "reports.job_profit", describes: "What every job earned and cost, and its margin, across the whole business (\"which jobs made money?\", \"profit by job\"). For the margin of one invoice or job the person is looking at use reports.margin.", arguments: {}, slots: {}, asOf: true },
   { id: "reports.change", describes: "This month so far (or last month) against the month before: what came in, what went out and the profit, and how each moved (\"how are we doing against last month?\", \"is this month better?\").", arguments: { period: "this_month or last_month; leave it out for this month so far" }, slots: { period: { kind: "month", optional: true } } },
@@ -394,10 +397,11 @@ export const SPEECH: readonly Speech[] = [
     arguments: { name: "what it is called, as the person said it (the Hilux, the table saw)", kind: "one of vehicle, machine, tool, other", identifier: "a registration or serial number, only if the person gave one" },
     slots: { name: { kind: "text", param: "name", max: 120 }, kind: { kind: "enum", param: "kind", values: ["vehicle", "machine", "tool", "other"] }, identifier: { kind: "text", param: "identifier", max: 60, optional: true } },
     write: { build: (w) => ({ name: w.name, kind: w.kind, ...(w.identifier ? { identifier: w.identifier } : {}) }) } },
-  { id: "party.create", describes: "Add a new customer or supplier (it is only proposed; a person approves it).",
+  { id: "party.create", tryIt: { say: "Add Naidoo Interiors as a customer" }, describes: "Add a new customer or supplier (it is only proposed; a person approves it).",
     arguments: { name: "the name as the person said it", role: "customer or supplier", kind: "person if the name is a person's name (a first and last name), organisation if it is a business; leave it out if unsure", email: "only if the person gave one", phone: "only if the person gave one" },
     slots: { name: { kind: "text", param: "name" }, role: { kind: "enum", param: "role", values: ["customer", "supplier"] }, kind: { kind: "enum", param: "kind", values: ["person", "organisation"], optional: true }, email: { kind: "text", param: "email", optional: true }, phone: { kind: "text", param: "phone", optional: true } },
     write: { build: (w) => ({ kind: w.kind ?? "organisation", name: w.name, roles: [w.role], ...(w.email || w.phone ? { contact: { ...(w.email ? { email: w.email } : {}), ...(w.phone ? { phone: w.phone } : {}) } } : {}) }) } },
 ];
 
 export const speechFor = (id: string): Speech | undefined => SPEECH.find((s) => s.id === id);
+declareTryIts(SPEECH);
