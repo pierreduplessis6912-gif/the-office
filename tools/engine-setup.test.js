@@ -41,7 +41,10 @@ module.exports = kit.guard('engine setup', async ({ check }) => {
   check(s4.items[1].done && s4.items[3].done && s4.next.id === 'bank' && s4.remaining === 1, 'a customer and a product turn their items done; the bank account is what is left');
   await facts.addBankAccount(w.env, { name: 'FNB Business' }, CTX);
   const s5 = await read();
-  check(s5.allDone === true && s5.next === null && s5.remaining === 0 && s5.items.every((i) => i.done), 'with all five on record nothing is left and no item is offered');
+  check(s5.next.id === 'opening' && s5.remaining === 1 && s5.items.length === 6 && s5.allDone === false, 'once a bank account exists, "what you start with" (opening balances) is the last item offered');
+  await facts.postJournal(w.env, { date: '2026-03-01', kind: 'opening', reason: 'Opening balances', lines: [{ account: '1000', debitMinor: 4200000 }, { account: '3000', creditMinor: 4200000 }] }, CTX);
+  const s6 = await read();
+  check(s6.allDone === true && s6.next === null && s6.remaining === 0 && s6.items.every((i) => i.done), 'with all six on record nothing is left and no item is offered');
 
   // who may ask
   const cap = capabilities.READS.find((q) => q.id === 'setup.status');

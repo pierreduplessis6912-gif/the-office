@@ -547,6 +547,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.bank_match.confirm": ["can_manage_settings"],
   "engine.bank_match.undo": ["can_manage_settings"],
   "engine.journal.post": ["can_manage_settings"],
+  "engine.opening.balances": ["can_manage_settings"],
   "engine.journal.reverse": ["can_manage_settings"],
   "engine.timeoff.record": ["can_manage_invoices", "can_make_quotes"],
   "engine.timeoff.cancel": ["can_manage_invoices", "can_make_quotes"],

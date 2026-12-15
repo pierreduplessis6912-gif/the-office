@@ -184,6 +184,35 @@ export function checkJournalInput(v: unknown): { ok: true; value: JournalInput }
   if (dr !== cr) return { ok: false, reason: `the journal does not balance (debits ${dr}, credits ${cr})` };
   return { ok: true, value: { date: d.value, kind: v.kind, reason: v.reason.trim(), lines } };
 }
+// OPENING BALANCES (docs/decisions/engine-onboarding.md, "Opening balances"): what is in the bank and in cash on the day the books start, as ONE opening journal. The other side is the owner's equity (3000), so it always balances.
+// Money owed by customers or to suppliers, and stock, are NOT journalled (they are kept from invoices, bills and counts).
+export interface OpeningInput { date: string; bankMinor?: number; cashMinor?: number }
+export function checkOpeningInput(v: unknown): { ok: true; value: OpeningInput } | { ok: false; reason: string } {
+  if (!isObj(v)) return { ok: false, reason: "the opening balances must be an object" };
+  const bad = Object.keys(v).find((k) => !["date", "bankMinor", "cashMinor"].includes(k));
+  if (bad) return { ok: false, reason: `${bad} is not a field of the opening balances` };
+  const d = checkDate(v.date, "date"); if (!d.ok) return d;
+  const out: OpeningInput = { date: d.value };
+  for (const k of ["bankMinor", "cashMinor"] as const) {
+    if (v[k] === undefined) continue;
+    if (typeof v[k] !== "number" || !Number.isSafeInteger(v[k]) || (v[k] as number) < 1) return { ok: false, reason: `${k} must be a whole number of cents, at least 1` };
+    out[k] = v[k] as number;
+  }
+  if (out.bankMinor === undefined && out.cashMinor === undefined) return { ok: false, reason: "give the money in the bank, the cash on hand, or both" };
+  return { ok: true, value: out };
+}
+export function openingJournal(o: OpeningInput): JournalInput {
+  const lines: JournalLineInput[] = [];
+  if (o.bankMinor) lines.push({ account: "1000", debitMinor: o.bankMinor });
+  if (o.cashMinor) lines.push({ account: "1010", debitMinor: o.cashMinor });
+  lines.push({ account: "3000", creditMinor: (o.bankMinor ?? 0) + (o.cashMinor ?? 0) });
+  return { date: o.date, kind: "opening", reason: "Opening balances: money in the bank and cash on hand when the books start", lines };
+}
+// Has an opening journal been posted (and not reversed)? Read by the setup list.
+export async function openingPosted(env: Env): Promise<boolean> {
+  return Boolean(await one(env, "SELECT 1 AS ok FROM eng_event e WHERE e.type = 'journal.posted' AND json_extract(e.payload_json, '$.kind') = 'opening' AND NOT EXISTS (SELECT 1 FROM eng_event r WHERE r.type = 'journal.reversed' AND json_extract(r.payload_json, '$.journalEventId') = e.id)"));
+}
+
 // Everything that needs the database: the date is open, the accounts exist and are ones a person may journal into, and there is only one opening journal.
 export async function planJournal(env: Env, input: JournalInput): Promise<Array<{ accountId: number; code: string; debitMinor: number; creditMinor: number }>> {
   await assertBooksOpen(env, input.date);

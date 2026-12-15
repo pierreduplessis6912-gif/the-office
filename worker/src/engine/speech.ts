@@ -309,6 +309,18 @@ export const SPEECH: readonly Speech[] = [
     arguments: { name: "what to call the account, as the person said it" },
     slots: { name: { kind: "text", param: "name", max: 60, inSentence: true } },
     write: { build: (w) => ({ name: w.name }) } },
+  { id: "opening.balances", notWhen: ASKING, tryIt: { say: "We start with R42,000 in the bank and R1,500 cash" }, mustSay: /\b(?:start|starting|began|begin|opening|open with|have|had|got)\b/i,
+    describes: "Set the opening balances: the money in the bank and the cash on hand when the books start (it is only proposed; a person approves it). Money owed by customers or to suppliers is not set this way.",
+    arguments: { bankCents: "the money in the main bank account, as a whole number of cents, only if the person said", cashCents: "the cash on hand, as a whole number of cents, only if the person said", date: "the day the books start as YYYY-MM-DD, only if the person said a day; otherwise leave it out" },
+    slots: { bankCents: { kind: "cents", optional: true }, cashCents: { kind: "cents", optional: true }, date: { kind: "date", optional: true, withinDays: 800 } },
+    write: { build: (v, { today, text }) => {
+      const bank = v.bankCents as number | undefined, cash = v.cashCents as number | undefined;
+      if (bank === undefined && cash === undefined) return askInstead("invalid", "Tell me the money in the bank, the cash on hand, or both.");
+      const flat = text.replace(/[\s,]/g, "");
+      for (const c of [bank, cash]) if (c !== undefined && !flat.includes(String(c / 100)) && !flat.includes((c / 100).toFixed(2))) return askInstead("invalid", "I could not find that amount in what you said. Please say the amounts again.");
+      const date = (v.date as string | undefined) ?? today;
+      return withNote({ date, ...(bank !== undefined ? { bankMinor: bank } : {}), ...(cash !== undefined ? { cashMinor: cash } : {}) }, `Opening balances as at ${date}, set against the owner's equity.`);
+    } } },
   { id: "lead.advance", notWhen: ASKING, describes: "Move a lead along: it has been contacted, or it has been quoted (it is only proposed; a person approves it).",
     arguments: { lead: "the lead's name as the person said it", stage: "one of contacted, quoted" },
     slots: { lead: { kind: "text", param: "lead", max: 120 }, stage: { kind: "enum", param: "stage", values: ["contacted", "quoted"] } },

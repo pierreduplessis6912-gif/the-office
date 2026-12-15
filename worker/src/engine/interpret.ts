@@ -116,6 +116,7 @@ function catalogue(): Entry[] {
     speechEntry("business.profile.set"),
     speechEntry("item.create"),
     speechEntry("bank_account.add"),
+    speechEntry("opening.balances"),
     speechEntry("cases.find"),
     speechEntry("case.open"),
     speechEntry("assets.find"),

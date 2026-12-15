@@ -12,7 +12,7 @@ import * as facts from "./facts";
 import { isEffective, outstandingForDocument, outstandingForParty } from "./ledger";
 import { issueDraft, readDraft } from "./drafts";
 import * as reports from "./ledger-reports";
-import { booksLockDate, checkJournalInput, planJournal, planJournalReversal, type JournalInput } from "./journal";
+import { booksLockDate, checkJournalInput, checkOpeningInput, openingJournal, type OpeningInput, planJournal, planJournalReversal, type JournalInput } from "./journal";
 import { checkYearEnd, closedYears, yearEndMonth, yearsView } from "./periods";
 import { checkCloseInput, checkReopenInput, planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkMatchInput, checkStatementInput, checkUnmatchInput, planMatches, planStatement, planUnmatch, suggestMatches, type MatchInput, type StatementInput, type UnmatchInput } from "./bank";
@@ -698,6 +698,13 @@ export const journalPost: CapabilityContract<JournalInput> = {
   validate(payload) { return checkJournalInput(payload); },
   async check(env, value) { await planJournal(env, value); },
   async execute(env, v, c) { const r = await facts.postJournal(env, v, ctxOf(c, "journal.post")); return { eventId: r.eventId, entryId: r.entryId }; },
+};
+
+export const openingBalances: CapabilityContract<OpeningInput> = {
+  id: "opening.balances", heldType: "engine.opening.balances", label: "Setting the opening balances", requires: [], permissions: ["journal.post"], version: 1, recordsExecution: true,
+  validate(payload) { return checkOpeningInput(payload); },
+  async check(env, value) { await planJournal(env, openingJournal(value)); },
+  async execute(env, v, c) { const r = await facts.postJournal(env, openingJournal(v), ctxOf(c, "opening.balances")); return { eventId: r.eventId, entryId: r.entryId }; },
 };
 
 interface JournalReverse { journalEventId: number; date: string; reason: string }
@@ -2092,5 +2099,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([openingBalances, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

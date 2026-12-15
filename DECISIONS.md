@@ -787,6 +787,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [O4: what you can say, built (2026-12-15)](docs/decisions/engine-onboarding.md) (new)
 - [O5: the persistent orb, built (2026-12-15)](docs/decisions/engine-onboarding.md) (new)
 - [O6: the journey proof, built (2026-12-15)](docs/decisions/engine-onboarding.md) (new)
+- [Opening balances, built (2026-12-15, Pierre: "start with opening balances")](docs/decisions/engine-onboarding.md) (new)
 - [Frozen here (2026-12-15, Pierre's decision)](docs/decisions/engine-onboarding.md) (new)
 ### [ui-vision-map](docs/decisions/ui-vision-map.md): Which UI vision governs what (2026-12-13) (4 sections, listed 2026-12-13)
 - [The layers, oldest first](docs/decisions/ui-vision-map.md) (new)
