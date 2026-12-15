@@ -66,7 +66,9 @@ def pairs(o, out=None):
     if isinstance(o, dict):
         if isinstance(o.get("bankLineId"), int) and isinstance(o.get("journalLineIds"), list) and o["journalLineIds"]:
             out.append({"bankLineId": o["bankLineId"], "journalLineIds": o["journalLineIds"]})
-        for v in o.values(): pairs(v, out)
+        for k, v in o.items():
+            if k in ("ambiguous", "weak"): continue   # never confirm a match the books are unsure of: an ambiguous line shares its ledger entry with another bank line, and the engine rightly refuses a list that uses one entry twice (the 2026-12 'ledger entry used twice' warning was this script's, not the engine's)
+            pairs(v, out)
     elif isinstance(o, list):
         for v in o: pairs(v, out)
     return out
