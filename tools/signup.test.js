@@ -196,8 +196,15 @@ async function body({ check, srcDir }) {
   // ---- how a sign-in ends ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   {
     const e = world().env, who = { sessionEmail: 'a@b.co', displayEmail: 'A@B.co', role: 'owner', businessId: 'acme-co' };
-    const native = await m.signedInRedirect(new Request('https://x/'), e, who), web = await m.signedInRedirect(new Request('https://x/', { headers: { Cookie: 'oauth_platform=web; oauth_redirect_origin=https://app.example.com' } }), e, who, 303);
-    check(native.status === 302 && native.headers.get('Location').startsWith('theoffice://auth-callback?token=') && new URL(native.headers.get('Location')).searchParams.get('email') === 'A@B.co' && web.status === 303 && web.headers.get('Location').startsWith('https://app.example.com/auth-callback.html?token='), 'a sign-in ends with a redirect to the app\'s own address: theoffice:// on a phone, the remembered web origin on the web; the status can be chosen (302 from the callback, 303 after the form)');
+    const native = await m.signedInRedirect(new Request('https://x/'), e, who), web = await m.signedInRedirect(new Request('https://x/', { headers: { Cookie: 'oauth_platform=web; oauth_redirect_origin=https://the-office-preview.pages.dev' } }), e, who, 303);
+    check(native.status === 302 && native.headers.get('Location').startsWith('theoffice://auth-callback?token=') && new URL(native.headers.get('Location')).searchParams.get('email') === 'A@B.co' && web.status === 303 && web.headers.get('Location').startsWith('https://the-office-preview.pages.dev/auth-callback.html?token='), 'a sign-in ends with a redirect to the app\'s own address: theoffice:// on a phone, the remembered web origin on the web; the status can be chosen (302 from the callback, 303 after the form)');
+    // the session token travels in this address, so a remembered web origin that is not a page the Office runs is NEVER used, even if a cookie names one (found 2026-12-16: any address in the sign-in link received the token)
+    const via = (origin, env2 = e) => m.signedInRedirect(new Request('https://x/', { headers: { Cookie: `oauth_platform=web; oauth_redirect_origin=${origin}` } }), env2, who);
+    for (const bad of ['https://evil.example', 'https://the-office-preview.pages.dev.evil.example', 'http://the-office-preview.pages.dev', 'https://the-office-preview.pages.dev/', 'https://the-office-preview.pages.dev@evil.example', 'https://the-office-staging-preview.pages.dev']) {
+      const loc = (await via(bad)).headers.get('Location') ?? '';
+      check(loc.startsWith('theoffice://auth-callback?token=') && !loc.includes('evil') && !loc.includes('pages.dev'), `a remembered web origin that is not the production web app gets no token, the sign-in falls back to the phone address (${bad})`);
+    }
+    check((await via('https://the-office-staging-preview.pages.dev', { ...e, ENGINE_REHEARSAL: '1' })).headers.get('Location').startsWith('https://the-office-staging-preview.pages.dev/auth-callback.html?token='), 'the staging web view receives its own sign-in on a rehearsal (staging) deployment only');
   }
 
   // ---- the REAL sign-in, end to end, with Google faked ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -216,6 +223,23 @@ async function body({ check, srcDir }) {
     google('Boss@Live.co'); const r1 = await signIn(a, HTML), l1 = new URL(r1.headers.get('Location') ?? 'x:/'), s1 = l1.searchParams.get('token'), p1 = s1 ? decode(s1) : {};
     check(r1.status === 302 && l1.protocol === 'theoffice:' && l1.searchParams.get('role') === 'owner' && l1.searchParams.get('email') === 'Boss@Live.co' && (await m.readSessionPayload(a.env, s1))?.b === 'live-co' && p1.email === 'boss@live.co' && Math.abs(p1.exp - (Date.now() + 30 * 86400000)) < 60000 && /office_session=/.test(r1.headers.get('Set-Cookie')), 'THE LIVE PATH: a member of an operator-created business signs in as before: a 302 to the app with their session for that business, their role and address, a normal 30-day session, and the cookie');
     check(a.calls.filter((c) => c.path === '/debug/membership-check').length === 1 && a.db.prepare('SELECT COUNT(*) n FROM businesses').get().n === 1, 'and the sign-in asked the business\'s own object once, and created nothing');
+    // the sign-in LINK may only name a page the Office runs: a crafted link must never be able to send a person's session to someone else's site (found 2026-12-16)
+    const PROD = 'https://the-office-preview.pages.dev', STAGING = 'https://the-office-staging-preview.pages.dev';
+    const loginAt = (query, over = {}) => worker.fetch(new Request(`https://office.websitehub.co.za/auth/google/login?${query}`), { ...a.env, GOOGLE_CLIENT_ID: 'client-id', GOOGLE_CLIENT_SECRET: 'secret', ...over }, ctx);
+    const cookiesOf = (r) => (r.headers.getSetCookie ? r.headers.getSetCookie() : []).join('|');
+    const okLink = await loginAt(`platform=web&redirect_origin=${encodeURIComponent(PROD)}`);
+    check(okLink.status === 302 && (okLink.headers.get('Location') ?? '').startsWith('https://accounts.google.com/') && cookiesOf(okLink).includes(`oauth_redirect_origin=${encodeURIComponent(PROD)}`) && cookiesOf(okLink).includes('oauth_platform=web'), 'a sign-in link naming the production web app works and remembers it');
+    for (const bad of ['https://evil.example', 'https://the-office-preview.pages.dev.evil.example', 'http://the-office-preview.pages.dev', 'https://the-office-preview.pages.dev/', 'https://the-office-preview.pages.dev@evil.example', 'javascript:alert(1)', STAGING, '']) {
+      const r = await loginAt(`platform=web&redirect_origin=${encodeURIComponent(bad)}`);
+      check(r.status === 400 && !r.headers.get('Location') && cookiesOf(r) === '', `a web sign-in link naming any other address is refused before Google is involved, with nothing remembered (${bad || 'empty'})`);
+    }
+    const noOrigin = await loginAt('platform=web');
+    check(noOrigin.status === 400 && !noOrigin.headers.get('Location'), 'a web sign-in link naming no address is refused');
+    check((await loginAt(`platform=web&redirect_origin=${encodeURIComponent(STAGING)}`, { ENGINE_REHEARSAL: '1' })).status === 302, 'the staging web view may start a sign-in on a rehearsal (staging) deployment');
+    const native = await loginAt(`redirect_origin=${encodeURIComponent('https://evil.example')}`), other = await loginAt(`platform=ios&redirect_origin=${encodeURIComponent('https://evil.example')}`);
+    check(native.status === 302 && !cookiesOf(native).includes('oauth_redirect_origin') && !cookiesOf(native).includes('oauth_platform') && other.status === 302 && !cookiesOf(other).includes('oauth_redirect_origin') && !cookiesOf(other).includes('oauth_platform'), 'the phone sign-in (no platform, or any other value) remembers no web origin at all, whatever the link says');
+    google('Boss@Live.co'); const forged = await signIn(a, { ...HTML, Cookie: 'oauth_state=S; oauth_platform=web; oauth_redirect_origin=https%3A%2F%2Fevil.example' }), lf = forged.headers.get('Location') ?? '';
+    check(forged.status === 302 && lf.startsWith('theoffice://auth-callback?token=') && !lf.includes('evil'), 'even a cookie that names another site (set some other way) cannot move the token off the phone address: the redirect is checked again where the token is attached');
     // an unknown address: a page for a browser, the old JSON for anything else
     google('Fresh@Person.co'); const r2 = await signIn(a, HTML), b2 = await text(r2), t2 = b2.match(/name="token" value="([^"]+)"/)?.[1];
     check(r2.status === 200 && /Start my business/.test(b2) && /fresh@person\.co/.test(b2) && (await m.readSignupToken(a.env, t2))?.email === 'fresh@person.co', 'an UNKNOWN address, from a browser, gets the page with a proof for exactly that address');

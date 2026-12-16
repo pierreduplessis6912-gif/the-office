@@ -1325,6 +1325,12 @@ const CORS_STATIC_HEADERS = {
 // so production's list above is unchanged.
 const STAGING_WEB_ORIGINS = ["https://the-office-staging-preview.pages.dev", "https://the-office-staging-empty.pages.dev"];   // the second is the empty-business view (staging.yml, mode web-preview-empty)
 
+// Where a WEB sign-in may send the person afterwards. The session token travels in that address, so it must be a page we run: the pages the API already answers (production, plus the staging views on a rehearsal deployment), never an address a sign-in link names. Exact match, no pattern.
+export function webSignInOriginAllowed(origin: string | null | undefined, env?: { ENGINE_REHEARSAL?: string }): boolean {
+  if (!origin) return false;
+  return ALLOWED_ORIGINS.includes(origin) || (env?.ENGINE_REHEARSAL === "1" && STAGING_WEB_ORIGINS.includes(origin));
+}
+
 export function corsHeadersFor(request: Request, env?: { ENGINE_REHEARSAL?: string }): Record<string, string> {
   const origin = request.headers.get("Origin");
   const headers: Record<string, string> = { ...CORS_STATIC_HEADERS };

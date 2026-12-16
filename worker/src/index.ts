@@ -84,6 +84,7 @@ import {
   completeIdempotencyKey,
   runIdempotentMigration,
   corsHeadersFor,
+  webSignInOriginAllowed,
   signDocumentPath,
   resolveCapabilities,
   getMemberContext,
@@ -1822,15 +1823,19 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       // different from the native theoffice:// scheme. The app
       // itself is the only thing that knows its own real origin, so
       // it's passed here, not assumed.
+      // The session token is handed to this address when the sign-in ends, so the link may only name a page the Office itself runs (auth.ts webSignInOriginAllowed). Anything else is refused before Google is involved:
+      // a crafted link must never be able to send a person's session to someone else's site.
       const platform = url.searchParams.get("platform");
       const redirectOrigin = url.searchParams.get("redirect_origin");
+      const isWeb = platform === "web";
+      if (isWeb && !webSignInOriginAllowed(redirectOrigin, env)) {
+        return Response.json({ error: "this sign-in link names a page the Office does not run" }, { status: 400 });
+      }
       const headers = new Headers({ Location: googleUrl.toString() });
       headers.append("Set-Cookie", `oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
-      if (platform) {
-        headers.append("Set-Cookie", `oauth_platform=${encodeURIComponent(platform)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
-      }
-      if (redirectOrigin) {
-        headers.append("Set-Cookie", `oauth_redirect_origin=${encodeURIComponent(redirectOrigin)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
+      if (isWeb) {
+        headers.append("Set-Cookie", `oauth_platform=web; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
+        headers.append("Set-Cookie", `oauth_redirect_origin=${encodeURIComponent(redirectOrigin as string)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
       }
       // A normal app sign-in drops any assistant request left over from a half-finished connect (its sealed cookie lives ten minutes), so it can never turn a sign-in into a consent page. /oauth/authorize comes here with mcp=1 and keeps it.
       if (url.searchParams.get("mcp") !== "1") headers.append("Set-Cookie", "oauth_mcp=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
