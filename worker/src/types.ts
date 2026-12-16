@@ -83,6 +83,7 @@ export interface Env {
   // "1" only on a REHEARSAL deployment (a staging wrangler var; production has none): enables POST /admin/engine/provision-sample (worker/src/engine/admin.ts).
   ENGINE_REHEARSAL?: string;
   REQUIRE_SIGNIN_CHALLENGE?: string;   // "1": a sign-in that sends no challenge is no longer handed the session in the address (auth.ts, sign-in codes)
+  REQUIRE_STEP_UP?: string;   // "1": a money-moving approval needs a pass from a fresh Google sign-in made in the last 15 minutes (auth.ts, step-up)
   MIN_APP_BUILD?: string;   // the oldest app build the Office still serves; /auth/me tells the app, which then asks for an update
   // WhatsApp Cloud API (engine/whatsapp.ts): the app secret that signs every call, the word Meta's one-off check must repeat, and the id of the business's own number. All three, or the door answers "not set up".
   WHATSAPP_APP_SECRET?: string;

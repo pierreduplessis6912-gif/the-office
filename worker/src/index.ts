@@ -43,7 +43,7 @@ import { handleJoinPost, handleSignupPost, handleUnknownAccount, maybeHandoverPa
 import { cancelledPage, createOrder, handleNotification, payPage, returnPage } from "./billing";
 import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
-import { handleSignInExchange, signedInRedirect } from "./signin";
+import { handleSignInExchange, handleStepUpExchange, handleStepUpStart, signedInRedirect, stepUpCallback } from "./signin";
 import { listDevices, revokeAllDevices, revokeDevice } from "./devices";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
@@ -87,6 +87,7 @@ import {
   corsHeadersFor,
   webSignInOriginAllowed,
   isCodeChallenge,
+  readStepUpStart,
   minAppBuild,
   signDocumentPath,
   resolveCapabilities,
@@ -1840,7 +1841,15 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (challenge !== null && !isCodeChallenge(challenge)) {
         return Response.json({ error: "code_challenge must be 43 characters of A-Z a-z 0-9 - _" }, { status: 400 });
       }
+      // A step-up (a fresh check before a money approval) names the signed start the app was given; Google is asked to ask for the password again. A bad one is refused, never run as an ordinary sign-in.
+      const stepUp = url.searchParams.get("stepup");
+      if (stepUp !== null) {
+        if (!(await readStepUpStart(env, stepUp))) return Response.json({ error: "this confirmation link is not valid or has expired" }, { status: 400 });
+        googleUrl.searchParams.set("prompt", "login");
+        googleUrl.searchParams.set("max_age", "0");
+      }
       const headers = new Headers({ Location: googleUrl.toString() });
+      if (stepUp !== null) headers.append("Set-Cookie", `oauth_stepup=${stepUp}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
       headers.append("Set-Cookie", `oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
       headers.append("Set-Cookie", challenge !== null ? `oauth_challenge=${challenge}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600` : "oauth_challenge=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
       if (isWeb) {
@@ -1895,6 +1904,10 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
         return Response.json({ error: "Google account email is not verified" }, { status: 401 });
       }
 
+      // A step-up ends here: Google has said who this is, and the answer goes back to the app as a code. No session is made.
+      const stepUpReply = await stepUpCallback(request, env, claims.email);
+      if (stepUpReply) return stepUpReply;
+
       let membership: { id?: number; google_email?: string; role: string; status: string } | null;
       let sessionEmail = claims.email;
       let sessionBusiness: string | undefined;
@@ -1941,6 +1954,9 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
 
     // A new owner starting their own business (signup.ts): the form on the page the callback showed comes back here, carrying a short-lived signed proof that Google verified the address.
     // The app swaps the code from the sign-in address for the session (signin.ts). Public: the person has no session yet; the code and the secret the app kept are the proof.
+    if (url.pathname === "/auth/stepup/start" && request.method === "POST") return await handleStepUpStart(request, env);
+    if (url.pathname === "/auth/stepup/exchange" && request.method === "POST") return await handleStepUpExchange(request, env);
+
     if (url.pathname === "/auth/exchange" && request.method === "POST") {
       return await handleSignInExchange(request, env);
     }

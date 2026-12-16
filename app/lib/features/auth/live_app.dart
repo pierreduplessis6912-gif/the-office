@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/config.dart';
 import '../../core/office_theme.dart';
+import '../../data/step_up.dart';
 import '../../engine/engine_live_home.dart';
+import '../../engine/http_engine_api.dart';
 import '../../engine/voice_recorder.dart';
 import '../../engine/voice_recorder_device.dart';
 import '../../data/auth_api.dart';
@@ -46,7 +48,13 @@ class _LiveAppState extends State<LiveApp> {
     final build = widget.homeBuilder;
     if (build != null) return build(token, _auth.signOut);
     _recorder ??= DeviceVoiceRecorder();
-    return EngineLiveHome(baseUrl: officeApiBase, sessionToken: token, onSignOut: _auth.signOut, voiceRecorder: _recorder);
+    return EngineLiveHome(
+      baseUrl: officeApiBase,
+      sessionToken: token,
+      onSignOut: _auth.signOut,
+      voiceRecorder: _recorder,
+      apiFactory: (base, t) => HttpEngineApi(baseUrl: base, sessionToken: t, stepUpPass: StepUp(base, t).pass),
+    );
   }
 
   @override

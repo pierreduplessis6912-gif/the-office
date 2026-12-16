@@ -314,6 +314,34 @@ async function body({ check, srcDir }) {
     check((await (await as(otherPerson, '/auth/me')).json()).signedIn === true, 'another person\'s session is not touched by any of that');
     const legacyTok = await (async () => { const payloadB64 = Buffer.from(JSON.stringify({ email: 'boss@live.co', exp: Date.now() + 3600000 })).toString('base64url'); const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(L.env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return `${payloadB64}.${Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64))).toString('base64url')}`; })();
     check((await (await as(legacyTok, '/auth/me')).json()).signedIn === true, 'a session made before this existed (no id) still works until it expires');
+    // ---- step-up: a fresh Google sign-in, 15 minutes, before a money-moving approval ----
+    L.db.exec("CREATE TABLE pending_actions (id INTEGER PRIMARY KEY, type TEXT, status TEXT DEFAULT 'pending'); INSERT INTO pending_actions (id, type) VALUES (1, 'engine.payment.record'), (2, 'engine.stock.receive'), (3, 'payment')");
+    const phone2 = await mintFor('Samsung S24'), tablet2 = await mintFor('Old tablet');
+    const startOf = (tok, ch = CHALLENGE) => as(tok, '/auth/stepup/start', 'POST', { code_challenge: ch });
+    check((await as('', '/auth/stepup/start', 'POST', { code_challenge: CHALLENGE })).status === 401 && (await startOf(phone2, 'short')).status === 400, 'step-up needs a signed-in session and a proper challenge');
+    const { state } = await (await startOf(phone2)).json();
+    const stepLogin = (st) => worker.fetch(new Request(`https://office.websitehub.co.za/auth/google/login?stepup=${encodeURIComponent(st)}`), { ...L.env, GOOGLE_CLIENT_ID: 'client-id', GOOGLE_CLIENT_SECRET: 'secret' }, ctx);
+    const sl = await stepLogin(state), slLoc = new URL(sl.headers.get('Location') ?? 'x:/');
+    check(sl.status === 302 && slLoc.searchParams.get('prompt') === 'login' && slLoc.searchParams.get('max_age') === '0' && /oauth_stepup=/.test(cookiesOf(sl)), 'the step-up sign-in asks Google for the password again and remembers it is a step-up');
+    check((await stepLogin('garbage')).status === 400 && (await stepLogin(state.slice(0, -2) + 'xx')).status === 400 && (await stepLogin(first.loc.searchParams.get('code'))).status === 400, 'a made-up, altered or wrong-kind step-up link is refused, never run as an ordinary sign-in');
+    const stepCallback = (email) => { google(email); return signIn(L, { Cookie: `oauth_state=S; oauth_stepup=${state}`, ...HTML }); };
+    const sc = await stepCallback('Boss@Live.co'), scLoc = new URL(sc.headers.get('Location') ?? 'x:/');
+    check(sc.status === 302 && scLoc.searchParams.has('stepup_code') && !scLoc.searchParams.has('token') && !scLoc.searchParams.has('code') && !/office_session=/.test(cookiesOf(sc)), 'when Google confirms the same person, the app gets a step-up code and NO new session is made');
+    const wrong = await stepCallback('Someone@Else.co'), wLoc = new URL(wrong.headers.get('Location') ?? 'x:/');
+    check(wLoc.searchParams.get('error') === 'stepup_mismatch' && !wLoc.searchParams.has('stepup_code'), 'a different Google account grants nothing');
+    const exchangeStep = (tok, body) => as(tok, '/auth/stepup/exchange', 'POST', body);
+    const stepCode = scLoc.searchParams.get('stepup_code');
+    check((await exchangeStep(phone2, { code: stepCode, code_verifier: 'x'.repeat(43) })).status === 400 && (await exchangeStep(tablet2, { code: stepCode, code_verifier: VERIFIER })).status === 400 && (await exchangeStep('', { code: stepCode, code_verifier: VERIFIER })).status === 401 && (await exchangeStep(phone2, { code: first.loc.searchParams.get('code'), code_verifier: VERIFIER })).status === 400, 'the code is refused with the wrong secret, from another device, with no session, or as a sign-in code');
+    const got = await (await exchangeStep(phone2, { code: stepCode, code_verifier: VERIFIER })).json();
+    check(typeof got.pass === 'string' && got.expiresAt - Date.now() > 14 * 60000 && got.expiresAt - Date.now() <= 15 * 60000, 'the right secret from the same device gives a pass for 15 minutes');
+    const confirm = (tok, id, pass, env = { ...L.env, REQUIRE_STEP_UP: '1' }) => worker.fetch(new Request(`https://office.websitehub.co.za/actions/${id}/confirm`, { method: 'POST', headers: { Authorization: `Bearer ${tok}`, ...(pass ? { 'X-Step-Up': pass } : {}) } }), env, ctx);
+    const blocked = async (r) => r.status === 403 && (await r.clone().json()).code === 'step_up_required';
+    check(await blocked(await confirm(phone2, 1)) && await blocked(await confirm(phone2, 3)), 'with the switch on, a money approval (engine or earlier kind) is refused without a pass');
+    check(!(await blocked(await confirm(phone2, 2))), 'a non-money approval is not asked for one');
+    check(!(await blocked(await confirm(phone2, 1, got.pass))) && !(await blocked(await confirm(phone2, 3, got.pass))), 'with the pass, the money approval goes through to the normal checks');
+    check(await blocked(await confirm(tablet2, 1, got.pass)) && await blocked(await confirm(phone2, 1, 'garbage')) && await blocked(await confirm(phone2, 1, stepCode)), 'another device\'s pass, a made-up pass, or a step-up code is no pass');
+    check(!(await blocked(await confirm(phone2, 1, undefined, { ...L.env }))), 'with the switch off nothing changes');
+    { const realNow = Date.now; Date.now = () => realNow() + 16 * 60000; try { const late = await mintFor('Late'); void late; check(await blocked(await confirm(phone2, 1, got.pass)) || (await confirm(phone2, 1, got.pass)).status === 401, 'after 15 minutes the pass no longer works'); } finally { Date.now = realNow; } }
     check(/PUBLIC_ROUTES = new Set\([\s\S]{0,400}"\/auth\/exchange"/.test(src('auth.ts')) && /WORKER_ONLY = new Set\(\[[^\]]*"\/auth\/exchange"/.test(src('routing.ts')), 'the exchange is a public route the Worker itself answers (the person has no session yet)');
     // an unknown address: a page for a browser, the old JSON for anything else
     google('Fresh@Person.co'); const r2 = await signIn(a, HTML), b2 = await text(r2), t2 = b2.match(/name="token" value="([^"]+)"/)?.[1];

@@ -845,6 +845,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   // A member's own devices: see them, sign one or all out (devices.ts). Every role may, because it only ever touches the caller's own sessions.
   { method: "GET", path: /^\/auth\/devices$/ },
   { method: "POST", path: /^\/auth\/devices\/(revoke|revoke-all)$/ },
+  { method: "POST", path: /^\/auth\/stepup\/(start|exchange)$/ },   // a member proves it is them again before a money approval (signin.ts)
   // The engine's record view and its proposals (worker/src/engine): any member may ASK. What a record shows is decided per kind (a record the member may not see answers as one that does not exist) and a proposal is
   // checked against the engine permission of its capability at the door; the mode gate refuses both in a business that does not use the engine.
   { method: "GET", path: /^\/engine\/records\/[a-z]+\/\d+$/ },
@@ -1201,6 +1202,19 @@ export async function authGate(request: Request, env: Env, url: URL): Promise<Re
   if (!membership || membership.status !== "active") {
     return Response.json({ error: "no active membership" }, { status: 403 });
   }
+  // Money-moving approvals need a fresh Google check (step-up), when switched on. The owner is not exempt: a stolen owner session is the case this is for.
+  if (requiresStepUp(env) && request.method === "POST") {
+    const confirm = path.match(/^\/actions\/(\d+)\/confirm$/);
+    if (confirm) {
+      const row = await env.OFFICE_DB.prepare("SELECT type FROM pending_actions WHERE id = ?").bind(Number(confirm[1])).first<{ type: string }>();
+      if (row && STEP_UP_ACTION_TYPES.has(row.type)) {
+        const me = await readSessionPayload(env, getSessionToken(request));
+        if (!me?.sid || !(await stepUpPassIsValid(env, request.headers.get("X-Step-Up"), { email: me.email, sid: me.sid }))) {
+          return Response.json({ error: "confirm with a fresh Google sign-in", code: "step_up_required" }, { status: 403 });
+        }
+      }
+    }
+  }
   // A business that has stopped paying (a failed payment past its grace period, or a cancelled subscription past the period it paid for) is refused on EVERY request, the owner too, so a session issued weeks ago cannot outlive the lapse. 401 is what the
   // app already treats as "sign in again", and the sign-in then says why (access.ts). It fails open.
   if (await businessLapsed(env)) return Response.json({ error: "This business's subscription has ended or its payment is overdue.", code: "access_ended" }, { status: 401 });
@@ -1421,3 +1435,62 @@ export function peekIsLegacyLink(token: string | null): boolean {
     return false;
   }
 }
+
+// ---- step-up: a fresh Google sign-in proves it is the person right now, before a money-moving approval ----
+// Three signed things, each over its own purpose string so none can pass as another or as a session: a START (the app asked, signed for this session and this challenge), a CODE (Google confirmed the same person, 60 seconds)
+// and a PASS (what the app shows on an approval, 15 minutes). A pass is for one session of one person; it works for any money approval inside its window.
+export const STEP_UP_WINDOW_MS = 15 * 60 * 1000;
+
+async function signPurpose(env: Env, purpose: string, body: Record<string, unknown>, ttlMs: number): Promise<string> {
+  const payloadB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ ...body, purpose, exp: Date.now() + ttlMs })));
+  const signature = await crypto.subtle.sign("HMAC", await hmacKey(env.SESSION_SECRET), new TextEncoder().encode(`${purpose}.${payloadB64}`));
+  return `${payloadB64}.${base64UrlEncode(signature)}`;
+}
+
+async function readPurpose(env: Env, purpose: string, token: string | null | undefined): Promise<Record<string, unknown> | null> {
+  if (typeof token !== "string" || token.length > 2000) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  try {
+    const valid = await crypto.subtle.verify("HMAC", await hmacKey(env.SESSION_SECRET), base64UrlDecode(parts[1]), new TextEncoder().encode(`${purpose}.${parts[0]}`));
+    if (!valid) return null;
+    const p = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0]))) as Record<string, unknown>;
+    return p.purpose === purpose && typeof p.exp === "number" && Date.now() <= p.exp ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export type StepUpWho = { email: string; sid: string };
+export const signStepUpStart = (env: Env, who: StepUpWho & { challenge: string }) => signPurpose(env, "stepupstart", who, 10 * 60 * 1000);
+export const signStepUpCode = (env: Env, who: StepUpWho & { challenge: string }) => signPurpose(env, "stepupcode", who, 60 * 1000);
+export const signStepUpPass = (env: Env, who: StepUpWho) => signPurpose(env, "stepuppass", who, STEP_UP_WINDOW_MS);
+
+async function readWho(p: Record<string, unknown> | null): Promise<(StepUpWho & { challenge?: string }) | null> {
+  if (!p || typeof p.email !== "string" || typeof p.sid !== "string") return null;
+  return { email: p.email, sid: p.sid, ...(typeof p.challenge === "string" ? { challenge: p.challenge } : {}) };
+}
+export async function readStepUpStart(env: Env, token: string | null | undefined): Promise<(StepUpWho & { challenge: string }) | null> {
+  const w = await readWho(await readPurpose(env, "stepupstart", token));
+  return w && isCodeChallenge(w.challenge) ? (w as StepUpWho & { challenge: string }) : null;
+}
+export async function readStepUpCode(env: Env, token: string | null | undefined): Promise<(StepUpWho & { challenge: string }) | null> {
+  const w = await readWho(await readPurpose(env, "stepupcode", token));
+  return w && isCodeChallenge(w.challenge) ? (w as StepUpWho & { challenge: string }) : null;
+}
+// True when the pass was made for THIS session of THIS person and has not run out.
+export async function stepUpPassIsValid(env: Env, token: string | null | undefined, who: StepUpWho): Promise<boolean> {
+  const w = await readWho(await readPurpose(env, "stepuppass", token));
+  return !!w && w.email === who.email && w.sid === who.sid;
+}
+
+// The approvals that move money or change the books. Each is shown a fresh Google check when REQUIRE_STEP_UP is on. One list, here.
+export const STEP_UP_ACTION_TYPES = new Set([
+  "invoice", "payment", "expense", "supplier_invoice", "supplier_payment",
+  "engine.payment.record", "engine.payment.correct", "engine.payment.allocate", "engine.payment.refund", "engine.invoice.issue",
+  "engine.credit_note.issue", "engine.credit_note.void", "engine.credit.apply", "engine.debit_note.issue", "engine.refund.record", "engine.refund.void", "engine.allocation.remove",
+  "engine.expense.record", "engine.expense.void", "engine.supplier_invoice.record", "engine.supplier_invoice.void", "engine.supplier_payment.record",
+  "engine.bank.transfer", "engine.bank_match.confirm", "engine.bank_match.undo", "engine.bank_statement.import",
+  "engine.journal.post", "engine.journal.reverse", "engine.opening.balances", "engine.year.close", "engine.year.reopen", "engine.tax_lock.set", "engine.books_lock.set",
+]);
+export const requiresStepUp = (env: Env): boolean => env.REQUIRE_STEP_UP === "1";

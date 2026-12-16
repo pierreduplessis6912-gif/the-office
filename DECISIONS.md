@@ -837,12 +837,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Order of work (each step proven in CI before the next)](docs/decisions/app-architecture.md) (new)
 - [Decided by Pierre (2026-12-13)](docs/decisions/app-architecture.md) (new)
 
-### [live-app-build](docs/decisions/live-app-build.md): The live engine app and its build (2026-12-16) (5 sections, listed 2026-12-16)
+### [live-app-build](docs/decisions/live-app-build.md): The live engine app and its build (2026-12-16) (6 sections, listed 2026-12-16)
 - [The live app](docs/decisions/live-app-build.md) (new)
 - [The build](docs/decisions/live-app-build.md) (new)
 - [Known limits](docs/decisions/live-app-build.md) (new)
 - [Retiring the older sign-in, and the minimum build (2026-12-16)](docs/decisions/live-app-build.md) (new)
 - [Per-device sessions (2026-12-16)](docs/decisions/live-app-build.md) (new)
+- [Step-up: a fresh Google sign-in before a money approval (2026-12-16)](docs/decisions/live-app-build.md) (new)
 
 ### [engine-start](docs/decisions/engine-start.md): Starting a new engine business (O1, 2026-12-13) (5 sections, listed 2026-12-13)
 - [The two doors](docs/decisions/engine-start.md) (new)

@@ -24,8 +24,11 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   final ReadCache? cache;
   final RequestTimings? timings;
 
+  /// Gets a pass from a fresh Google sign-in when the server asks for one on a money approval (lib/data/step_up.dart). Null where there is no way to ask.
+  final Future<String?> Function()? stepUpPass;
+
   /// [baseUrl] must be https (or a local address for development); a token is never sent in the clear to anywhere else.
-  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20), this.cache, this.timings})
+  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20), this.cache, this.timings, this.stepUpPass})
       : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         client = client ?? http.Client() {
     final secure = baseUrl.startsWith('https://');
@@ -37,7 +40,7 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   static final RegExp _safeSegment = RegExp(r'^[a-z_]{1,32}$');
   static const EngineResponse _notFound = EngineResponse(404, <String, Object?>{'error': 'not_found', 'message': 'There is no such record.'});
 
-  Map<String, String> _headers({bool json = false}) => <String, String>{'Authorization': 'Bearer $sessionToken', if (json) 'Content-Type': 'application/json'};
+  Map<String, String> _headers({bool json = false, String? stepUp}) => <String, String>{'Authorization': 'Bearer $sessionToken', if (json) 'Content-Type': 'application/json', if (stepUp != null) 'X-Step-Up': stepUp};
 
   EngineResponse _wrap(http.Response response) {
     Object? body;
@@ -75,7 +78,7 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
     return _postSent(path, body);
   }
 
-  Future<EngineResponse> _postSent(String path, Object body) async => _wrap(await client.post(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
+  Future<EngineResponse> _postSent(String path, Object body, {String? stepUp}) async => _wrap(await client.post(Uri.parse('$baseUrl$path'), headers: _headers(json: true, stepUp: stepUp), body: jsonEncode(body)).timeout(timeout));
 
   @override
   Future<EngineResponse> receivables(String party) => _get('/engine/receivables?party=${Uri.encodeQueryComponent(party)}');
@@ -250,7 +253,17 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   }
 
   @override
-  Future<EngineResponse> confirm(int actionId) => _post('/actions/$actionId/confirm', <String, Object?>{});
+  Future<EngineResponse> confirm(int actionId) async {
+    final path = '/actions/$actionId/confirm';
+    final first = await _post(path, <String, Object?>{});
+    final body = first.body;
+    final asked = first.status == 403 && body is Map && body['code'] == 'step_up_required';
+    final getPass = stepUpPass;
+    if (!asked || getPass == null) return first;
+    final pass = await getPass();
+    if (pass == null) return first;
+    return _postSent(path, <String, Object?>{}, stepUp: pass);
+  }
 
   @override
   Future<EngineResponse> reject(int actionId) => _post('/actions/$actionId/reject', <String, Object?>{});
