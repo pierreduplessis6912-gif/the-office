@@ -27,6 +27,14 @@ class AuthStatusScreen extends StatelessWidget {
           actionKey: const Key('sign-out'),
           onAction: controller.signOut,
         );
+      case AuthPhase.updateRequired:
+        return _Panel(
+          title: 'Please update',
+          body: 'This version of The Office is out of date. Install the latest version to carry on.',
+          action: 'Check again',
+          actionKey: const Key('check-again'),
+          onAction: controller.start,
+        );
       case AuthPhase.offline:
         return _Panel(
           title: 'Cannot reach the Office',

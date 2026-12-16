@@ -1366,6 +1366,17 @@ export async function readSignInCode(env: Env, code: string | null): Promise<Sig
   }
 }
 
+// The oldest app build the Office still serves (MIN_APP_BUILD, a whole number). Absent or not a positive whole number means no minimum. /auth/me tells the app, which then asks the person to update.
+export function minAppBuild(env: Env): number | undefined {
+  const n = Number(env.MIN_APP_BUILD);
+  return Number.isInteger(n) && n >= 1 ? n : undefined;
+}
+
+// True when a sign-in that sent no challenge must NOT be handed the session in the address (REQUIRE_SIGNIN_CHALLENGE = "1"). Off until every installed app sends one.
+export function requiresSignInChallenge(env: Env): boolean {
+  return env.REQUIRE_SIGNIN_CHALLENGE === "1";
+}
+
 // Where a WEB sign-in may send the person afterwards. The session token travels in that address, so it must be a page we run: the pages the API already answers (production, plus the staging views on a rehearsal deployment), never an address a sign-in link names. Exact match, no pattern.
 export function webSignInOriginAllowed(origin: string | null | undefined, env?: { ENGINE_REHEARSAL?: string }): boolean {
   if (!origin) return false;

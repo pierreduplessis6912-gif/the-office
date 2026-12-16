@@ -16,4 +16,7 @@ Three workflows: the earlier app (on every push to `main`, as before), the live 
 ## Known limits
 - **Both apps answer `theoffice://`.** While the earlier app and the live app are installed together, Android may ask which one should receive the sign-in. The code is useless without the secret only the starting app holds, so the wrong choice cannot sign anyone in; the person just taps again. Fixed by giving the live app its own sign-in address when the earlier app is retired or the server learns a second one.
 - **Flutter is not pinned yet.** The scripts print the Flutter version in every build log; the pin follows once a good build shows which version to hold.
-- **Not yet done:** Android signing and Play internal testing (needs the Google Play account confirmed), the minimum app version check, per-device sessions and the approval step-up.
+- **Not yet done:** Android signing and Play internal testing (needs the Google Play account confirmed), per-device sessions and the approval step-up.
+
+## Retiring the older sign-in, and the minimum build (2026-12-16)
+Two switches on the server, both off until you say so (nothing changes on production by merging alone). `REQUIRE_SIGNIN_CHALLENGE=1` makes a sign-in that sends no challenge end with `error=update_required` instead of the session in the address; the browser cookie flows are unchanged. `MIN_APP_BUILD=<n>` is shown on `/auth/me`; an app whose own build (`--dart-define=APP_BUILD`, `app/lib/core/app_build.dart`) is lower shows "Please update" before and after sign-in. Turn the first on only after the earlier app (`main.dart`, which now sends a challenge) has been rebuilt and installed everywhere it is used.

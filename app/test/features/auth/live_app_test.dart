@@ -13,7 +13,7 @@ class _Api implements AuthApi {
   @override
   Future<AuthSession?> exchange(String code, String verifier) async => null;
   @override
-  Future<BusinessMode?> mode(String token) async => answer;
+  Future<MeResult> me(String? token) async => MeResult(answer);
 }
 
 class _Flow implements SignInFlow {

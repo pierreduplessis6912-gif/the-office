@@ -273,6 +273,14 @@ async function body({ check, srcDir }) {
     check((await asSession.json()).signedIn === false, 'a code cannot be used as a session');
     const oldWay = await signIn(a, HTML);
     check(new URL(oldWay.headers.get('Location')).searchParams.has('token') && !new URL(oldWay.headers.get('Location')).searchParams.has('code'), 'an older app, which sends no challenge, still gets the token as before until it is retired');
+    // ---- retiring the older way, and the minimum app build ----
+    google('Boss@Live.co'); const strict = await signIn({ env: { ...a.env, REQUIRE_SIGNIN_CHALLENGE: '1' } }, HTML);
+    const strictLoc = new URL(strict.headers.get('Location') ?? 'x:/');
+    check(strict.status === 302 && strictLoc.searchParams.get('error') === 'update_required' && !strictLoc.searchParams.has('token') && !strictLoc.searchParams.has('code') && !strict.headers.get('Location').includes('token=') && /office_session=/.test(cookiesOf(strict)), 'with the switch on, an app that sends no challenge is told to update and gets no session in the address (the browser cookie flows are unchanged)');
+    google('Boss@Live.co'); const strictOk = await signIn({ env: { ...a.env, REQUIRE_SIGNIN_CHALLENGE: '1' } }, cookieFor(''));
+    check(new URL(strictOk.headers.get('Location')).searchParams.has('code'), 'and with the switch on, an app that sends a challenge still signs in');
+    const meAt = async (env) => (await (await worker.fetch(new Request('https://office.websitehub.co.za/auth/me'), env, ctx)).json());   // signed out
+    check((await meAt({ ...a.env, MIN_APP_BUILD: '7' })).minAppBuild === 7 && !('minAppBuild' in await meAt({ ...a.env })) && !('minAppBuild' in await meAt({ ...a.env, MIN_APP_BUILD: 'abc' })) && !('minAppBuild' in await meAt({ ...a.env, MIN_APP_BUILD: '0' })), '/auth/me tells the app the oldest build still served, and says nothing when no valid minimum is set');
     check(/PUBLIC_ROUTES = new Set\([\s\S]{0,400}"\/auth\/exchange"/.test(src('auth.ts')) && /WORKER_ONLY = new Set\(\[[^\]]*"\/auth\/exchange"/.test(src('routing.ts')), 'the exchange is a public route the Worker itself answers (the person has no session yet)');
     // an unknown address: a page for a browser, the old JSON for anything else
     google('Fresh@Person.co'); const r2 = await signIn(a, HTML), b2 = await text(r2), t2 = b2.match(/name="token" value="([^"]+)"/)?.[1];

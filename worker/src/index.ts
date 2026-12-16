@@ -86,6 +86,7 @@ import {
   corsHeadersFor,
   webSignInOriginAllowed,
   isCodeChallenge,
+  minAppBuild,
   signDocumentPath,
   resolveCapabilities,
   getMemberContext,
@@ -1969,12 +1970,12 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
 
     if (url.pathname === "/auth/me" && request.method === "GET") {
       const session = await verifySession(env, getSessionToken(request));
-      if (!session) return Response.json({ signedIn: false });
-      if (await businessLapsed(env)) return Response.json({ signedIn: false, code: "access_ended" });   // a business that has stopped paying (access.ts) is not signed in, and the app can say why
+      if (!session) return Response.json({ signedIn: false, ...minBuildField(env) });
+      if (await businessLapsed(env)) return Response.json({ signedIn: false, code: "access_ended", ...minBuildField(env) });   // a business that has stopped paying (access.ts) is not signed in, and the app can say why
       const membership = await env.OFFICE_DB.prepare("SELECT * FROM memberships WHERE google_email = ?")
         .bind(session.email)
         .first<{ role: string; status: string }>();
-      return Response.json({ signedIn: true, email: session.email, role: membership?.role ?? null, mode: (await isEngineMode(env)) ? "engine" : "legacy" });   // which shell the app should show (docs/decisions/app-connection.md, decision 2)
+      return Response.json({ signedIn: true, email: session.email, role: membership?.role ?? null, mode: (await isEngineMode(env)) ? "engine" : "legacy", ...minBuildField(env) });   // which shell the app should show (docs/decisions/app-connection.md, decision 2)
     }
 
     if (url.pathname === "/auth/logout" && request.method === "POST") {
@@ -4202,6 +4203,12 @@ export async function serveRequest(request: Request, env: Env, ctx: ExecutionCon
 }
 
 export const BusinessObject = makeBusinessObject(serveRequest, { consolidate: runConsolidation, backup: (env) => takeSnapshot(env) });
+
+// The oldest app build still served, shown to the app on /auth/me (nothing when there is no minimum).
+function minBuildField(env: Env): { minAppBuild?: number } {
+  const n = minAppBuild(env);
+  return n === undefined ? {} : { minAppBuild: n };
+}
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

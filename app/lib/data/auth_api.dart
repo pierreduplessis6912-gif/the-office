@@ -12,12 +12,19 @@ class AuthSession {
   const AuthSession(this.token, {this.email, this.role});
 }
 
+/// What /auth/me said: the business kind (null when the server rejected the session), and the oldest app build still served (null when it names none).
+class MeResult {
+  final BusinessMode? mode;
+  final int? minBuild;
+  const MeResult(this.mode, [this.minBuild]);
+}
+
 abstract class AuthApi {
   /// The session for a code and the secret the app kept, or null when the server refuses.
   Future<AuthSession?> exchange(String code, String verifier);
 
-  /// The business kind for this session. Null means the server rejected the session (it has expired); unknown means it could not be read.
-  Future<BusinessMode?> mode(String token);
+  /// Asks /auth/me. With no token it only learns the minimum build. A rejected session gives a null mode; an unreadable answer gives unknown.
+  Future<MeResult> me(String? token);
 }
 
 class HttpAuthApi implements AuthApi {
@@ -43,16 +50,17 @@ class HttpAuthApi implements AuthApi {
   }
 
   @override
-  Future<BusinessMode?> mode(String token) async {
+  Future<MeResult> me(String? token) async {
     try {
-      final res = await _client.get(Uri.parse('$baseUrl/auth/me'), headers: {'Authorization': 'Bearer $token'});
-      if (res.statusCode == 401) return null;
-      if (res.statusCode != 200) return BusinessMode.unknown;
+      final res = await _client.get(Uri.parse('$baseUrl/auth/me'), headers: {if (token != null) 'Authorization': 'Bearer $token'});
+      if (res.statusCode == 401) return const MeResult(null);
+      if (res.statusCode != 200) return const MeResult(BusinessMode.unknown);
       final body = jsonDecode(res.body);
-      if (body is Map && body['signedIn'] == false) return null;
-      return businessModeFrom(body);
+      final min = body is Map && body['minAppBuild'] is int ? body['minAppBuild'] as int : null;
+      if (body is Map && body['signedIn'] == false) return MeResult(null, min);
+      return MeResult(businessModeFrom(body), min);
     } catch (_) {
-      return BusinessMode.unknown;
+      return const MeResult(BusinessMode.unknown);
     }
   }
 }

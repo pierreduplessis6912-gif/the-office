@@ -1,6 +1,6 @@
 // How a successful sign-in ends, shared by the Google callback and by starting a business from the app (signup.ts): the session is cookie-ed AND handed to the app by a redirect, to its own address (`theoffice://` on a phone, the
 // web origin remembered from /auth/google/login on the web). Moved out of index.ts unchanged in behaviour so the two paths cannot drift apart.
-import { getCookie, isCodeChallenge, isCodeVerifier, readSignInCode, sameText, sha256B64Url, signSession, signSignInCode, webSignInOriginAllowed } from "./auth";
+import { getCookie, isCodeChallenge, isCodeVerifier, readSignInCode, requiresSignInChallenge, sameText, sha256B64Url, signSession, signSignInCode, webSignInOriginAllowed } from "./auth";
 import { callBusiness } from "./routing";
 import type { Env } from "./types";
 
@@ -29,6 +29,8 @@ export async function signedInRedirect(
   const challenge = getCookie(request, "oauth_challenge");
   if (isCodeChallenge(challenge)) {
     callbackUrl.searchParams.set("code", await signSignInCode(env, { email: who.sessionEmail, displayEmail: who.displayEmail, role: who.role, ...(who.businessId ? { b: who.businessId } : {}), ...(who.notAfterMs !== undefined ? { notAfterMs: who.notAfterMs } : {}), challenge }));
+  } else if (requiresSignInChallenge(env)) {
+    callbackUrl.searchParams.set("error", "update_required");   // an app too old to send a challenge is told to update, and gets no session in the address
   } else {
     callbackUrl.searchParams.set("token", sessionToken);
   }

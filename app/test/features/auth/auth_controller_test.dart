@@ -7,14 +7,15 @@ import 'package:the_office/features/auth/sign_in_flow.dart';
 
 class _Api implements AuthApi {
   BusinessMode? answer;
+  int? minBuild;
   String? asked;
-  _Api(this.answer);
+  _Api(this.answer, [this.minBuild]);
   @override
   Future<AuthSession?> exchange(String code, String verifier) async => null;
   @override
-  Future<BusinessMode?> mode(String token) async {
+  Future<MeResult> me(String? token) async {
     asked = token;
-    return answer;
+    return MeResult(answer, minBuild);
   }
 }
 
@@ -28,12 +29,27 @@ class _Flow implements SignInFlow {
 AuthController _make(MemorySessionStore store, _Api api, [_Flow? flow]) => AuthController(store: store, api: api, flow: flow ?? _Flow(null));
 
 void main() {
-  test('nothing saved: signed out, and the server is not asked', () async {
-    final api = _Api(BusinessMode.engine);
+  test('nothing saved: signed out, and no session is sent', () async {
+    final api = _Api(null);
     final c = _make(MemorySessionStore(), api);
     await c.start();
     expect(c.phase, AuthPhase.signedOut);
     expect(api.asked, isNull);
+  });
+
+  test('a build older than the server\'s minimum is told to update, signed in or not', () async {
+    final signedOut = AuthController(store: MemorySessionStore(), api: _Api(null, 7), flow: _Flow(null), build: 6);
+    await signedOut.start();
+    expect(signedOut.phase, AuthPhase.updateRequired);
+    final signedIn = AuthController(store: MemorySessionStore('tok'), api: _Api(BusinessMode.engine, 7), flow: _Flow(null), build: 6);
+    await signedIn.start();
+    expect(signedIn.phase, AuthPhase.updateRequired);
+  });
+
+  test('a build at or above the minimum carries on as normal', () async {
+    final c = AuthController(store: MemorySessionStore('tok'), api: _Api(BusinessMode.engine, 7), flow: _Flow(null), build: 7);
+    await c.start();
+    expect(c.phase, AuthPhase.ready);
   });
 
   test('a saved session for an engine business opens the engine', () async {
