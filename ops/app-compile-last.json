@@ -1,23 +1,18 @@
 {
- "commit": "73dc3f2",
- "when": "2026-12-16T20:24:54.752395+00:00",
+ "commit": "60a5e46",
+ "when": "2026-12-16T20:29:18.378649+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: swiping down, or tapping outside, puts the card away (failed)",
-  "Expected: no matching candidates",
-  "Actual: _TextContainingWidgetFinder:<Found 1 widget with text containing usually pays: [",
-  "Which: means one was found but none were expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "::error::722 tests passed, 1 failed."
+  "\ud83c\udf89 723 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
