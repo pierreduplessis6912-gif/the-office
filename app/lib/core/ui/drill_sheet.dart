@@ -42,25 +42,46 @@ Future<void> showDrill(BuildContext context, {required WidgetBuilder builder, Of
   ));
 }
 
-class _Sheet extends StatelessWidget {
+class _Sheet extends StatefulWidget {
   const _Sheet({required this.label, required this.child});
   final String label;
   final Widget child;
 
   @override
+  State<_Sheet> createState() => _SheetState();
+}
+
+class _SheetState extends State<_Sheet> {
+  // Raw touches, so a scroll view inside cannot take the gesture away. A downward pull of 90 pixels that began with the card at its top puts it away.
+  bool _atTop = true;
+  bool _startedAtTop = true;
+  double _pulled = 0;
+
+  @override
   Widget build(BuildContext context) {
     return Stack(children: [
-      Positioned.fill(child: Semantics(button: true, label: 'Close $label', child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.of(context).maybePop()))),
+      Positioned.fill(child: Semantics(button: true, label: 'Close ${widget.label}', child: GestureDetector(behavior: HitTestBehavior.opaque, onTap: () => Navigator.of(context).maybePop()))),
       SafeArea(
         child: Align(
           alignment: Alignment.bottomCenter,
-          child: GestureDetector(
-            onVerticalDragEnd: (d) {
-              if ((d.primaryVelocity ?? 0) > 250) Navigator.of(context).maybePop();
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              _atTop = n.metrics.pixels <= 0.5;
+              return false;
             },
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 40, 14, 14),
-              child: Semantics(scopesRoute: true, namesRoute: true, explicitChildNodes: true, label: label, child: child),
+            child: Listener(
+              onPointerDown: (_) {
+                _startedAtTop = _atTop;
+                _pulled = 0;
+              },
+              onPointerMove: (e) => _pulled += e.delta.dy,
+              onPointerUp: (_) {
+                if (_startedAtTop && _pulled > 90) Navigator.of(context).maybePop();
+              },
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 40, 14, 14),
+                child: Semantics(scopesRoute: true, namesRoute: true, explicitChildNodes: true, label: widget.label, child: widget.child),
+              ),
             ),
           ),
         ),
