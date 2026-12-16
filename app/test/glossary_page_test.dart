@@ -15,7 +15,10 @@ class _GApi extends FixtureEngineApi implements GlossaryWriter {
   _GApi(this.terms, {this.saveAnswer}) : super(<String, EngineResponse>{});
 
   @override
-  Future<EngineResponse> read(String path) async => path == '/engine/glossary' ? _list(terms) : super.read(path);
+  Future<EngineResponse> read(String path) async {
+    if (path == '/engine/glossary') return _list(terms);
+    return super.read(path);
+  }
 
   @override
   Future<EngineResponse> saveWord(String term, String meaning) async {
