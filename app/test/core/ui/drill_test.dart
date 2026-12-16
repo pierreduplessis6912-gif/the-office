@@ -9,6 +9,13 @@ Widget host({bool reduced = false}) => MaterialApp(
       home: const Scaffold(body: SingleChildScrollView(child: DrillSamples())),
     );
 
+// A closing route's clock starts on the frame after the pop, and it is taken out of the tree on the frame after it finishes.
+Future<void> closed(WidgetTester t) async {
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 900));
+  await t.pump();
+}
+
 void main() {
   void phone(WidgetTester t) {
     t.view.physicalSize = const Size(1080, 2400);
@@ -36,16 +43,14 @@ void main() {
     await t.pump(const Duration(milliseconds: 900));
     expect(find.textContaining('usually pays'), findsOneWidget);
     await t.fling(find.textContaining('usually pays'), const Offset(0, 500), 1500);
-    await t.pump(const Duration(milliseconds: 900));
-    await t.pump();
+    await closed(t);
     expect(find.textContaining('usually pays'), findsNothing);
     await t.tap(find.text('Where a figure comes from'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
     expect(find.textContaining('three invoices'), findsOneWidget);
     await t.tapAt(const Offset(20, 60));
-    await t.pump(const Duration(milliseconds: 900));
-    await t.pump();
+    await closed(t);
     expect(find.textContaining('three invoices'), findsNothing);
   });
 
