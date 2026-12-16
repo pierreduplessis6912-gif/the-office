@@ -37,6 +37,7 @@ void main() {
     expect(find.textContaining('usually pays'), findsOneWidget);
     await t.fling(find.textContaining('usually pays'), const Offset(0, 500), 1500);
     await t.pump(const Duration(milliseconds: 900));
+    await t.pump();
     expect(find.textContaining('usually pays'), findsNothing);
     await t.tap(find.text('Where a figure comes from'));
     await t.pump();
@@ -44,6 +45,7 @@ void main() {
     expect(find.textContaining('three invoices'), findsOneWidget);
     await t.tapAt(const Offset(20, 60));
     await t.pump(const Duration(milliseconds: 900));
+    await t.pump();
     expect(find.textContaining('three invoices'), findsNothing);
   });
 
