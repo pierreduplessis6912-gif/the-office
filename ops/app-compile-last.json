@@ -1,39 +1,27 @@
 {
- "commit": "9ef1319",
- "when": "2026-12-16T20:01:44.453961+00:00",
+ "commit": "8194a9a",
+ "when": "2026-12-16T20:07:52.425032+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: a button opens the invoice card, which unfolds and reads as a sheet (failed)",
-  "Failed assertion: line 4954 pos 7: '((_properties.scopesRoute ?? false) && explicitChildNodes) ||",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing has not been paid: []>",
-  "Which: means none were found but one was expected",
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: swiping down, or tapping outside, puts the card away (failed)",
-  "Failed assertion: line 4954 pos 7: '((_properties.scopesRoute ?? false) && explicitChildNodes) ||",
   "Expected: exactly one matching candidate",
   "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing usually pays: []>",
   "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: with reduced motion the card is simply there (failed)",
-  "Failed assertion: line 4954 pos 7: '((_properties.scopesRoute ?? false) && explicitChildNodes) ||",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing has not been paid: []>",
-  "Which: means none were found but one was expected",
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: the orb answer says its sentence and its proof opens the invoice (failed)",
-  "Failed assertion: line 4954 pos 7: '((_properties.scopesRoute ?? false) && explicitChildNodes) ||",
   "Expected: exactly one matching candidate",
   "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing has not been paid: []>",
   "Which: means none were found but one was expected"
  ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "::error::719 tests passed, 4 failed."
+  "::error::721 tests passed, 2 failed."
  ],
  "build": "skipped"
 }
