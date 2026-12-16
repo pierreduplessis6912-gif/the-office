@@ -52,7 +52,7 @@ workflows:
     artifacts:
       - app/build/app/outputs/**/*.apk
 
-  # The component gallery (lib/gallery_main.dart): every shared part in every state, for looking at on a phone. Not connected to any business. Started by hand.
+  # The component gallery (lib/gallery_main.dart): every shared part in every state, to look at on a phone. Not connected to any business. Started by hand.
   office-gallery-android:
     name: Office Gallery (components)
     max_build_duration: 30
