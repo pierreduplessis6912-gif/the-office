@@ -45,6 +45,14 @@ dependency_overrides:
 
 flutter:
   uses-material-design: true
+  # Bundled type (SIL Open Font License, licence files beside them). One variable file each; the weight is set by the theme.
+  fonts:
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/DMSans-Variable.ttf
+    - family: Fraunces
+      fonts:
+        - asset: assets/fonts/Fraunces-Variable.ttf
   # Real orb rebuild, Stage 1, 2026-08-07 — the real material shader.
   # Stage 0's own pulse-only proof shader is gone, confirmed and
   # superseded — see DECISIONS.md for the real record.

@@ -52,4 +52,18 @@ workflows:
     artifacts:
       - app/build/app/outputs/**/*.apk
 
+  # The component gallery (lib/gallery_main.dart): every shared part in every state, for looking at on a phone. Not connected to any business. Started by hand.
+  office-gallery-android:
+    name: Office Gallery (components)
+    max_build_duration: 30
+    environment:
+      flutter: stable
+    scripts:
+      - name: Native scaffold
+        script: bash tools/build/android_scaffold.sh the_office_gallery
+      - name: Build APK
+        script: bash tools/build/build_apk.sh lib/gallery_main.dart
+    artifacts:
+      - app/build/app/outputs/**/*.apk
+
   # iOS is not added yet: it needs an Apple Developer account and Codemagic code signing first. When it is, it is one more workflow of this same shape.
