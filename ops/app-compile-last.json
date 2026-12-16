@@ -1,20 +1,17 @@
 {
- "commit": "f9f0f73",
- "when": "2026-12-16T17:47:01.422837+00:00",
+ "commit": "f439e2a",
+ "when": "2026-12-16T17:53:17.302719+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Web: j\": []>",
-  "Which: means none were found but one was expected"
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)"
  ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
   "::error::718 tests passed, 1 failed."
