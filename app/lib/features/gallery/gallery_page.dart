@@ -59,10 +59,10 @@ class _GalleryPageState extends State<GalleryPage> {
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Reduced motion'), subtitle: const Text('Holds every moving part still'), value: _reduced, onChanged: (v) => setState(() => _reduced = v)),
           Text(_note, key: const Key('gallery-note'), style: const TextStyle(color: OfficeColors.orb)),
           const SizedBox(height: 16),
-          _section('Orb', Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.end, children: [
+          _section('Orb', Wrap(alignment: WrapAlignment.spaceEvenly, crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, runSpacing: 12, children: [
             for (final s in OrbState.values) Column(children: [OrbView(state: s, size: 110, onTap: () => _said('Orb: ${s.name}')), Text(s.name, style: const TextStyle(fontSize: 12))]),
           ])),
-          _section('Embers', Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          _section('Embers', Wrap(alignment: WrapAlignment.spaceEvenly, spacing: 12, runSpacing: 8, children: [
             Ember(label: 'Tasks', count: 3, onTap: () => _said('Ember: Tasks')),
             Ember(label: 'Money', count: 1, onTap: () => _said('Ember: Money')),
             const Ember(label: 'Stock'),
