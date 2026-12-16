@@ -61,7 +61,7 @@ function makeWorld({ businessId = 'eng-a', config, backups = false } = {}) {
     CUSTOMER_NOTES: { get: async (k) => notes.get(k) ?? null, put: async (k, v) => { puts.push(k); notes.set(k, v); }, delete: async (k) => { notes.delete(k); }, list: async () => ({ keys: [...notes.keys()].map((name) => ({ name })), list_complete: true }) },
   };
   const count = (t) => Number(db.prepare(`SELECT COUNT(*) AS n FROM "${t}"`).get().n);
-  const tables = () => db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) => r.name);
+  const tables = () => db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT IN ('device_sessions', 'device_floor') ORDER BY name").all().map((r) => r.name);
   const counts = () => Object.fromEntries(tables().map((t) => [t, count(t)]));
   const changedTables = (before) => { const after = counts(); return Object.keys(after).filter((t) => (after[t] || 0) !== (before[t] || 0)).sort(); };
   if (backups) { db.exec('CREATE TABLE IF NOT EXISTS object_meta (key TEXT PRIMARY KEY, value TEXT)'); env.BACKUPS = fakeBucket(); env.OFFICE_VAULT = fakeBucket(); }

@@ -11,6 +11,7 @@
 // test suite (the 165-case role matrix, the PDF-signing round-trip,
 // the CORS allowlist test, and the live-bug regression test) all
 // re-extract from this file now and still pass.
+import { sessionIsLive } from "./devices";
 import { cannotRecord, type Refusal } from "./refusals";
 import { bearerKey, parseKey } from "./mcp-key-format";
 import { challengeHeader, OAUTH_PUBLIC_PATHS } from "./mcp-oauth";
@@ -46,9 +47,16 @@ async function hmacKey(secret: string): Promise<CryptoKey> {
 // `businessId` is set when the sign-in found the member's business in the directory (object mode): the session then carries it (`b`), so a request can be routed to that
 // business's object without any lookup, and an object can refuse a session that was made for another business.
 // `notAfterMs` ends the session EARLY: a business on a free trial gets a session that dies when the trial does, so nothing has to check the trial on every request (the next sign-in finds the business no longer active).
-export async function signSession(env: Env, email: string, businessId?: string, notAfterMs?: number): Promise<string> {
-  const exp = Math.min(Date.now() + 30 * 24 * 60 * 60 * 1000, notAfterMs ?? Infinity); // 30 real days, or sooner
-  const payload = JSON.stringify({ email, exp, ...(businessId ? { b: businessId } : {}) });
+// How long a sign-in lasts. Two weeks: with each device able to be signed out on its own (devices.ts), a lost phone is cut off at once, and a quiet one still expires.
+export const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+
+// Every session carries its own id (sid) so it can be shown and signed out by itself (devices.ts), the time it was made (iat) and, when the app told us, a short name for the device (dev).
+export async function signSession(env: Env, email: string, businessId?: string, notAfterMs?: number, device?: string): Promise<string> {
+  const now = Date.now();
+  const exp = Math.min(now + SESSION_TTL_MS, notAfterMs ?? Infinity);
+  const sid = base64UrlEncode(crypto.getRandomValues(new Uint8Array(12)));
+  const dev = (device ?? "").replace(/[^\p{L}\p{N} ._()-]/gu, "").trim().slice(0, 40);
+  const payload = JSON.stringify({ email, exp, iat: now, sid, ...(dev ? { dev } : {}), ...(businessId ? { b: businessId } : {}) });
   const payloadB64 = base64UrlEncode(new TextEncoder().encode(payload));
   const key = await hmacKey(env.SESSION_SECRET);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payloadB64));
@@ -108,7 +116,7 @@ async function verifyDocumentToken(env: Env, path: string, token: string | null)
 }
 
 // The verified content of a session: its signature, its expiry and its shape. Used by the Worker's ROUTER (to find the business) and by verifySession below.
-export async function readSessionPayload(env: Env, token: string | null): Promise<{ email: string; b?: string } | null> {
+export async function readSessionPayload(env: Env, token: string | null): Promise<{ email: string; b?: string; sid?: string; iat?: number; dev?: string } | null> {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 2) return null;
@@ -117,9 +125,9 @@ export async function readSessionPayload(env: Env, token: string | null): Promis
     const key = await hmacKey(env.SESSION_SECRET);
     const valid = await crypto.subtle.verify("HMAC", key, base64UrlDecode(sigB64), new TextEncoder().encode(payloadB64));
     if (!valid) return null;
-    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64))) as { email: string; exp: number; b?: unknown };
+    const payload = JSON.parse(new TextDecoder().decode(base64UrlDecode(payloadB64))) as { email: string; exp: number; b?: unknown; sid?: unknown; iat?: unknown; dev?: unknown };
     if (Date.now() > payload.exp) return null; // real expiry, not just a signature check
-    return { email: payload.email, ...(isBusinessId(payload.b) ? { b: payload.b } : {}) };
+    return { email: payload.email, ...(isBusinessId(payload.b) ? { b: payload.b } : {}), ...(typeof payload.sid === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(payload.sid) ? { sid: payload.sid } : {}), ...(typeof payload.iat === "number" ? { iat: payload.iat } : {}), ...(typeof payload.dev === "string" ? { dev: payload.dev.slice(0, 40) } : {}) };
   } catch {
     return null; // malformed token: never trust something that fails to parse cleanly
   }
@@ -131,6 +139,7 @@ export async function verifySession(env: Env, token: string | null): Promise<{ e
   const payload = await readSessionPayload(env, token);
   if (!payload) return null;
   if (env.BUSINESS_MODE === "object" && (!env.BUSINESS_ID || payload.b !== env.BUSINESS_ID)) return null;
+  if (payload.sid && !(await sessionIsLive(env, { sid: payload.sid, email: payload.email, iat: payload.iat }))) return null;   // signed out from the devices list (devices.ts)
   return { email: payload.email };
 }
 
@@ -833,6 +842,9 @@ export function intentCreationRefusalInfo(intent: string | null | undefined, cap
 // they only ever create a held action; the confirmation is what is
 // checked, by type, below.
 const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
+  // A member's own devices: see them, sign one or all out (devices.ts). Every role may, because it only ever touches the caller's own sessions.
+  { method: "GET", path: /^\/auth\/devices$/ },
+  { method: "POST", path: /^\/auth\/devices\/(revoke|revoke-all)$/ },
   // The engine's record view and its proposals (worker/src/engine): any member may ASK. What a record shows is decided per kind (a record the member may not see answers as one that does not exist) and a proposal is
   // checked against the engine permission of its capability at the door; the mode gate refuses both in a business that does not use the engine.
   { method: "GET", path: /^\/engine\/records\/[a-z]+\/\d+$/ },

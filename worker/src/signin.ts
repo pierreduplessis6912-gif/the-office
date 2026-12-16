@@ -1,8 +1,22 @@
 // How a successful sign-in ends, shared by the Google callback and by starting a business from the app (signup.ts): the session is cookie-ed AND handed to the app by a redirect, to its own address (`theoffice://` on a phone, the
 // web origin remembered from /auth/google/login on the web). Moved out of index.ts unchanged in behaviour so the two paths cannot drift apart.
-import { getCookie, isCodeChallenge, isCodeVerifier, readSignInCode, requiresSignInChallenge, sameText, sha256B64Url, signSession, signSignInCode, webSignInOriginAllowed } from "./auth";
+import { getCookie, isCodeChallenge, isCodeVerifier, readSessionPayload, readSignInCode, requiresSignInChallenge, sameText, sha256B64Url, signSession, signSignInCode, webSignInOriginAllowed } from "./auth";
+import { recordDevice } from "./devices";
 import { callBusiness } from "./routing";
 import type { Env } from "./types";
+
+// Records a session just made: when the person last signed in (team-log.ts) and the device row that lets it be listed and signed out alone (devices.ts). Each session is made in one place of two (the redirect below and the exchange), and both
+// call this. In a business object the Worker asks the object; in the single-database mode it writes itself. Best-effort: it must never block or fail a sign-in.
+async function recordSession(env: Env, email: string, businessId: string | undefined, token: string): Promise<void> {
+  const p = await readSessionPayload(env, token);
+  const device = p?.sid ? { sid: p.sid, label: p.dev, iat: p.iat } : {};
+  try {
+    if (env.BUSINESS_MODE === "object" && businessId) await callBusiness(env, businessId, "POST", "/debug/record-sign-in", { email, ...device });
+    else if (p?.sid) await recordDevice(env, { sid: p.sid, email, label: p.dev, iat: p.iat });
+  } catch {
+    /* never block a sign-in */
+  }
+}
 
 export async function signedInRedirect(
   request: Request,
@@ -10,16 +24,8 @@ export async function signedInRedirect(
   who: { sessionEmail: string; displayEmail: string; role: string; businessId?: string; notAfterMs?: number },
   status = 302
 ): Promise<Response> {
-  const sessionToken = await signSession(env, who.sessionEmail, who.businessId, who.notAfterMs);
-  // Record the sign-in in the business it is for (team-log.ts): when each person last signed in with Google, so an owner can see who has NEVER signed in. This is the one place every session is issued (the Google callback, starting a
-  // business, and both join paths), so it is recorded once, here. Best-effort: it adds one call and must never block or fail a sign-in.
-  if (env.BUSINESS_MODE === "object" && who.businessId) {
-    try {
-      await callBusiness(env, who.businessId, "POST", "/debug/record-sign-in", { email: who.sessionEmail });
-    } catch {
-      /* never block a sign-in */
-    }
-  }
+  const sessionToken = await signSession(env, who.sessionEmail, who.businessId, who.notAfterMs, "Browser");
+  await recordSession(env, who.sessionEmail, who.businessId, sessionToken);
   // The redirect target is platform-aware (2026-07-27): flutter_web_auth_2's web implementation must land on the exact origin the app runs on, while native uses the theoffice:// scheme. With no platform
   // remembered from /auth/google/login it falls back to native, which has always been the working path. A web origin that is not one the Office runs is treated as no platform at all (the token is never sent to it), even if a cookie names one.
   const platform = getCookie(request, "oauth_platform");
@@ -67,6 +73,7 @@ export async function handleSignInExchange(request: Request, env: Env): Promise<
   } catch {
     return Response.json({ error: "sign-in could not be completed, try again" }, { status: 503, headers });   // never hand out a session we could not mark as used
   }
-  const token = await signSession(env, payload.email, payload.b, payload.notAfterMs);
+  const token = await signSession(env, payload.email, payload.b, payload.notAfterMs, typeof b.device === "string" ? b.device : undefined);
+  await recordSession(env, payload.email, payload.b, token);
   return Response.json({ token, email: payload.displayEmail, role: payload.role }, { headers });
 }

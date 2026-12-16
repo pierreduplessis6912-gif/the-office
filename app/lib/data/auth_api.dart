@@ -1,9 +1,23 @@
 // The two server calls sign-in needs: swap a code for a session, and ask what kind of business this is. No screens here.
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
 
 import '../engine/engine_mode.dart';
+
+/// The name shown in the person's list of signed-in devices.
+String deviceName() {
+  if (kIsWeb) return 'Web browser';
+  switch (defaultTargetPlatform) {
+    case TargetPlatform.android:
+      return 'Android phone';
+    case TargetPlatform.iOS:
+      return 'iPhone';
+    default:
+      return 'This device';
+  }
+}
 
 class AuthSession {
   final String token;
@@ -38,7 +52,7 @@ class HttpAuthApi implements AuthApi {
       final res = await _client.post(
         Uri.parse('$baseUrl/auth/exchange'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'code': code, 'code_verifier': verifier}),
+        body: jsonEncode({'code': code, 'code_verifier': verifier, 'device': deviceName()}),
       );
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body);

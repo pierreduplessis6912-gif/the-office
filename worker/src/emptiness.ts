@@ -9,7 +9,7 @@
 import { normaliseEmail } from "./directory";
 import type { Env } from "./types";
 
-const BOOKKEEPING = new Set(["member_sign_ins", "object_meta", "schema_steps", "admin_audit", "request_timings"]);
+const BOOKKEEPING = new Set(["member_sign_ins", "object_meta", "schema_steps", "admin_audit", "request_timings", "device_sessions", "device_floor"]);
 // What a profile holds once the owner has started setting it up (a name alone is what signup leaves, and is still empty).
 const PROFILE_TOUCHED = ["trading_as", "vat_no", "address", "phone", "email", "website", "banking_details", "logo_r2_key"];
 

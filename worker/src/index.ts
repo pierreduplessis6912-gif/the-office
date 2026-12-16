@@ -44,6 +44,7 @@ import { cancelledPage, createOrder, handleNotification, payPage, returnPage } f
 import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
 import { handleSignInExchange, signedInRedirect } from "./signin";
+import { listDevices, revokeAllDevices, revokeDevice } from "./devices";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
 import { runGuarded } from "./frontdoor";
@@ -94,6 +95,7 @@ import {
   denyForRole,
   verifySession,
   getSessionToken,
+  readSessionPayload,
   getCookie,
   base64UrlEncode,
   ROLE_CAPABILITIES,
@@ -1976,6 +1978,27 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
         .bind(session.email)
         .first<{ role: string; status: string }>();
       return Response.json({ signedIn: true, email: session.email, role: membership?.role ?? null, mode: (await isEngineMode(env)) ? "engine" : "legacy", ...minBuildField(env) });   // which shell the app should show (docs/decisions/app-connection.md, decision 2)
+    }
+
+    // A member's own devices (devices.ts): the list, and signing one or all out. The gate has already verified the session and the membership; these only ever touch the caller's own sessions.
+    if (url.pathname === "/auth/devices" && request.method === "GET") {
+      const me = await readSessionPayload(env, getSessionToken(request));
+      if (!me) return Response.json({ error: "sign in required" }, { status: 401 });
+      const devices = await listDevices(env, me.email);
+      return Response.json({ devices: devices.map((d) => ({ id: d.sid, label: d.label || "A device", signedInAt: d.created_at, lastSeenAt: d.last_seen_at, thisDevice: d.sid === me.sid })) }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/auth/devices/revoke" && request.method === "POST") {
+      const me = await readSessionPayload(env, getSessionToken(request));
+      if (!me) return Response.json({ error: "sign in required" }, { status: 401 });
+      const body = (await request.json().catch(() => ({}))) as { id?: unknown };
+      if (typeof body.id !== "string" || !body.id) return Response.json({ error: "id is required" }, { status: 400 });
+      return (await revokeDevice(env, me.email, body.id)) ? Response.json({ status: "signed_out" }) : Response.json({ error: "no such device" }, { status: 404 });
+    }
+    if (url.pathname === "/auth/devices/revoke-all" && request.method === "POST") {
+      const me = await readSessionPayload(env, getSessionToken(request));
+      if (!me) return Response.json({ error: "sign in required" }, { status: 401 });
+      const body = (await request.json().catch(() => ({}))) as { keepThisDevice?: unknown };
+      return Response.json({ status: "signed_out", count: await revokeAllDevices(env, me.email, body.keepThisDevice === true ? me.sid : undefined) });
     }
 
     if (url.pathname === "/auth/logout" && request.method === "POST") {

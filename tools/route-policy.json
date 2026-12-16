@@ -24,6 +24,18 @@
   "class": "any member"
  },
  {
+  "route": "GET /auth/devices",
+  "pattern": "/auth/devices",
+  "how": "exact path",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "any member"
+ },
+ {
   "route": "GET /auth/exchange",
   "pattern": "/auth/exchange",
   "how": "public list",
@@ -987,6 +999,30 @@
   "route": "POST /actions/:id/reject [stock_add]",
   "pattern": "/actions/:id/reject",
   "how": "id in path",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "any member"
+ },
+ {
+  "route": "POST /auth/devices/revoke",
+  "pattern": "/auth/devices/revoke",
+  "how": "exact path",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "any member"
+ },
+ {
+  "route": "POST /auth/devices/revoke-all",
+  "pattern": "/auth/devices/revoke-all",
+  "how": "exact path",
   "none": 401,
   "owner": "A",
   "accountant": "A",

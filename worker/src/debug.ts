@@ -15,6 +15,7 @@
 // are NOT imported here beyond what a route genuinely reads directly
 // (like ROLE_CAPABILITIES, to validate a role name) — the actual
 // gating already ran in index.ts before this function is ever called.
+import { recordDevice } from "./devices";
 import { issueForCode } from "./mcp-oauth-issue";
 import { atomically } from "./atomic";
 import { assignPlan, listPlans, setPlan } from "./limits";
@@ -1180,9 +1181,12 @@ if (url.pathname === "/debug/memberships" && request.method === "GET") {
 
 // A person signed in (signin.ts): their last-signed-in stamp (team-log.ts). Called by the Worker, best-effort on its side; it records nothing for an address that is not on the team.
 if (url.pathname === "/debug/record-sign-in" && request.method === "POST") {
-      const body = (await request.json().catch(() => ({}))) as { email?: unknown };
+      const body = (await request.json().catch(() => ({}))) as { email?: unknown; sid?: unknown; label?: unknown; iat?: unknown };
       if (typeof body.email !== "string" || !body.email) return Response.json({ error: "email is required" }, { status: 400 });
       await recordSignIn(env, body.email);
+      if (typeof body.sid === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(body.sid)) {
+        await recordDevice(env, { sid: body.sid, email: body.email, label: typeof body.label === "string" ? body.label : undefined, iat: typeof body.iat === "number" ? body.iat : undefined });
+      }
       return Response.json({ status: "recorded" });
     }
 

@@ -9,7 +9,7 @@ const MARK = '@@SIGNUP-RESULT@@';
 async function body({ check, srcDir }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'signup-')), entry = path.join(dir, 'entry.ts'), out = path.join(dir, 'signup.js');
   const at = (f) => JSON.stringify(path.join(srcDir, f));
-  fs.writeFileSync(entry, `export * from ${at('signup')};\nexport { signedInRedirect } from ${at('signin')};\nexport { signSession, readSessionPayload, signSignupToken, readSignupToken, signSignInCode, readSignInCode, sha256B64Url, isCodeChallenge } from ${at('auth')};\nexport { createBusiness, addDirectoryMember, ensureDirectory, lookupAccessForEmail, lookupBusinessForEmail, findEndedTrialForEmail, listDirectory, upsertInvitation, pendingInvitationsForEmail, revokeInvitation, findDirectoryConflicts, closeBusiness } from ${at('directory')};\nexport { readPlan, clearPlanCache, TRIAL_PLAN } from ${at('limits')};\nexport { convertTrial, extendTrial, sqlTime, fromSqlTime, MAX_EXTEND_DAYS } from ${at('freetrial')};\nexport { seedBusinessName } from ${at('profile-seed')};\n`);
+  fs.writeFileSync(entry, `export * from ${at('signup')};\nexport { signedInRedirect } from ${at('signin')};\nexport { recordDevice } from ${at('devices')};\nexport { signSession, readSessionPayload, signSignupToken, readSignupToken, signSignInCode, readSignInCode, sha256B64Url, isCodeChallenge } from ${at('auth')};\nexport { createBusiness, addDirectoryMember, ensureDirectory, lookupAccessForEmail, lookupBusinessForEmail, findEndedTrialForEmail, listDirectory, upsertInvitation, pendingInvitationsForEmail, revokeInvitation, findDirectoryConflicts, closeBusiness } from ${at('directory')};\nexport { readPlan, clearPlanCache, TRIAL_PLAN } from ${at('limits')};\nexport { convertTrial, extendTrial, sqlTime, fromSqlTime, MAX_EXTEND_DAYS } from ${at('freetrial')};\nexport { seedBusinessName } from ${at('profile-seed')};\n`);
   esbuild.buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'silent' });
   const m = require(out);
   const src = (f) => fs.readFileSync(path.join(srcDir, f), 'utf8');
@@ -59,7 +59,7 @@ async function body({ check, srcDir }) {
   const session = await m.signSession(w0.env, 'a@b.co', 'acme-co');
   check((await m.readSignupToken(w0.env, session)) === null && (await m.readSessionPayload(w0.env, t0)) === null, 'a SESSION can never pass as a signup token, and a signup token can never pass as a session (they are signed over different strings)');
   const session2 = await m.signSession(w0.env, 'a@b.co', 'acme-co', Date.now() + 5000), soon = decode(session2).exp - Date.now();
-  check(soon > 3000 && soon <= 5000 && decode(await m.signSession(w0.env, 'a@b.co', 'acme-co')).exp - Date.now() > 29 * 86400000 && (await m.readSessionPayload(w0.env, await m.signSession(w0.env, 'a@b.co', 'acme-co', Date.now() - 1))) === null, 'a session can be made to END EARLY (a trial\'s ends with the trial), a normal one still lasts 30 days, and one already past its end is refused');
+  check(soon > 3000 && soon <= 5000 && decode(await m.signSession(w0.env, 'a@b.co', 'acme-co')).exp - Date.now() > 13 * 86400000 && (await m.readSessionPayload(w0.env, await m.signSession(w0.env, 'a@b.co', 'acme-co', Date.now() - 1))) === null, 'a session can be made to END EARLY (a trial\'s ends with the trial), a normal one still lasts 30 days, and one already past its end is refused');
 
   // ---- the page a browser sees --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   const w1 = world(), page = await m.handleUnknownAccount(new Request('https://x/auth/google/callback', { headers: { Accept: 'text/html' } }), w1.env, '  New.Owner@Example.com ');
@@ -221,7 +221,7 @@ async function body({ check, srcDir }) {
     // a member of a business an operator created: signs in exactly as before
     const a = world(); await m.ensureDirectory(a.env); await m.createBusiness(a.env, 'live-co', 'Live Co'); await m.addDirectoryMember(a.env, 'Boss@Live.co', 'live-co'); a.objects.set('live-co', new Map([['boss@live.co', { role: 'owner', status: 'active' }]]));
     google('Boss@Live.co'); const r1 = await signIn(a, HTML), l1 = new URL(r1.headers.get('Location') ?? 'x:/'), s1 = l1.searchParams.get('token'), p1 = s1 ? decode(s1) : {};
-    check(r1.status === 302 && l1.protocol === 'theoffice:' && l1.searchParams.get('role') === 'owner' && l1.searchParams.get('email') === 'Boss@Live.co' && (await m.readSessionPayload(a.env, s1))?.b === 'live-co' && p1.email === 'boss@live.co' && Math.abs(p1.exp - (Date.now() + 30 * 86400000)) < 60000 && /office_session=/.test(r1.headers.get('Set-Cookie')), 'THE LIVE PATH: a member of an operator-created business signs in as before: a 302 to the app with their session for that business, their role and address, a normal 30-day session, and the cookie');
+    check(r1.status === 302 && l1.protocol === 'theoffice:' && l1.searchParams.get('role') === 'owner' && l1.searchParams.get('email') === 'Boss@Live.co' && (await m.readSessionPayload(a.env, s1))?.b === 'live-co' && p1.email === 'boss@live.co' && Math.abs(p1.exp - (Date.now() + 14 * 86400000)) < 60000 && /office_session=/.test(r1.headers.get('Set-Cookie')), 'THE LIVE PATH: a member of an operator-created business signs in as before: a 302 to the app with their session for that business, their role and address, a normal two-week session, and the cookie');
     check(a.calls.filter((c) => c.path === '/debug/membership-check').length === 1 && a.db.prepare('SELECT COUNT(*) n FROM businesses').get().n === 1, 'and the sign-in asked the business\'s own object once, and created nothing');
     // the sign-in LINK may only name a page the Office runs: a crafted link must never be able to send a person's session to someone else's site (found 2026-12-16)
     const PROD = 'https://the-office-preview.pages.dev', STAGING = 'https://the-office-staging-preview.pages.dev';
@@ -281,6 +281,39 @@ async function body({ check, srcDir }) {
     check(new URL(strictOk.headers.get('Location')).searchParams.has('code'), 'and with the switch on, an app that sends a challenge still signs in');
     const meAt = async (env) => (await (await worker.fetch(new Request('https://office.websitehub.co.za/auth/me'), env, ctx)).json());   // signed out
     check((await meAt({ ...a.env, MIN_APP_BUILD: '7' })).minAppBuild === 7 && !('minAppBuild' in await meAt({ ...a.env })) && !('minAppBuild' in await meAt({ ...a.env, MIN_APP_BUILD: 'abc' })) && !('minAppBuild' in await meAt({ ...a.env, MIN_APP_BUILD: '0' })), '/auth/me tells the app the oldest build still served, and says nothing when no valid minimum is set');
+    // ---- one session per device: each sign-in has its own id, shows in the list, and can be signed out alone or all together ----
+    const L = world({ BUSINESS_MODE: undefined, BUSINESS: undefined }); L.db.exec("CREATE TABLE memberships (id INTEGER PRIMARY KEY, google_email TEXT, role TEXT, status TEXT); INSERT INTO memberships (google_email, role, status) VALUES ('boss@live.co', 'owner', 'active'), ('Boss@Live.co', 'owner', 'active'), ('someone@else.co', 'owner', 'active')");
+    const as = (token, path, method = 'GET', body) => worker.fetch(new Request(`https://office.websitehub.co.za${path}`, { method, headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), { ...L.env }, ctx);
+    const mintFor = async (device) => { const t = await m.signSession(L.env, 'boss@live.co', undefined, undefined, device); const p = await m.readSessionPayload(L.env, t); await m.recordDevice(L.env, { sid: p.sid, email: p.email, label: p.dev, iat: p.iat }); return t; };
+    const phone = await mintFor('Samsung S24'), tablet = await mintFor('Old tablet');
+    google('Boss@Live.co'); const viaApp = await signIn(L, cookieFor(''));
+    const appCode = new URL(viaApp.headers.get('Location')).searchParams.get('code');
+    const swapped = await (await worker.fetch(new Request('https://office.websitehub.co.za/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: appCode, code_verifier: VERIFIER, device: 'Pixel <script>7' }) }), { ...L.env }, ctx)).json();
+    const swappedSid = (await m.readSessionPayload(L.env, swapped.token)).sid;
+    const deviceRows = L.db.prepare('SELECT sid, label FROM device_sessions').all();
+    check(deviceRows.some((r) => r.sid === swappedSid && r.label === 'Pixel script7') && deviceRows.some((r) => r.label === 'Browser'), 'a real sign-in writes its device row at once (named, with unsafe characters removed), and the browser session of the same sign-in is listed as a browser');
+    const pp = await m.readSessionPayload(L.env, phone), tp = await m.readSessionPayload(L.env, tablet);
+    check(/^[A-Za-z0-9_-]{16}$/.test(pp.sid) && pp.sid !== tp.sid && typeof pp.iat === 'number' && pp.dev === 'Samsung S24', 'every session has its own id, the time it was made and the name of its device');
+    check(decode(phone).exp - Date.now() <= 14 * 86400000 && decode(phone).exp - Date.now() > 13 * 86400000, 'a sign-in lasts two weeks');
+    check((await (await as(phone, '/auth/me')).json()).signedIn === true && (await (await as(tablet, '/auth/me')).json()).signedIn === true, 'both devices are signed in');
+    const listed = await (await as(phone, '/auth/devices')).json();
+    const mine = listed.devices.find((d) => d.thisDevice);
+    check(listed.devices.length >= 2 && mine?.label === 'Samsung S24' && listed.devices.some((d) => d.label === 'Old tablet' && !d.thisDevice) && listed.devices.every((d) => typeof d.id === 'string' && typeof d.lastSeenAt === 'number'), 'the devices list shows each device by name and marks this one');
+    const tabletId = listed.devices.find((d) => d.label === 'Old tablet').id;
+    const stranger = await as(phone, '/auth/devices/revoke', 'POST', { id: 'does-not-exist-123' });
+    check(stranger.status === 404 && (await (await as(tablet, '/auth/me')).json()).signedIn === true, 'signing out a device that is not there changes nothing');
+    const gone = await as(phone, '/auth/devices/revoke', 'POST', { id: tabletId });
+    check(gone.status === 200 && (await (await as(tablet, '/auth/me')).json()).signedIn === false && (await as(tablet, '/auth/devices')).status === 401 && (await (await as(phone, '/auth/me')).json()).signedIn === true, 'signing the tablet out ends ITS session at once and leaves the phone signed in');
+    const third = await m.signSession(L.env, 'boss@live.co', undefined, undefined, 'Work laptop');   // made but never recorded or used: 'everywhere' still ends it
+    await new Promise((r) => setTimeout(r, 5));
+    const all = await (await as(phone, '/auth/devices/revoke-all', 'POST', { keepThisDevice: true })).json();
+    check((await (await as(third, '/auth/me')).json()).signedIn === false && (await (await as(phone, '/auth/me')).json()).signedIn === true, 'sign out everywhere else ends every other device and keeps this one');
+    const everything = await (await as(phone, '/auth/devices/revoke-all', 'POST', {})).json();
+    check((await (await as(phone, '/auth/me')).json()).signedIn === false, 'sign out everywhere ends this device too');
+    const otherPerson = await m.signSession(L.env, 'someone@else.co', undefined, undefined, 'Theirs');   // never recorded, never used: unaffected
+    check((await (await as(otherPerson, '/auth/me')).json()).signedIn === true, 'another person\'s session is not touched by any of that');
+    const legacyTok = await (async () => { const payloadB64 = Buffer.from(JSON.stringify({ email: 'boss@live.co', exp: Date.now() + 3600000 })).toString('base64url'); const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(L.env.SESSION_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return `${payloadB64}.${Buffer.from(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payloadB64))).toString('base64url')}`; })();
+    check((await (await as(legacyTok, '/auth/me')).json()).signedIn === true, 'a session made before this existed (no id) still works until it expires');
     check(/PUBLIC_ROUTES = new Set\([\s\S]{0,400}"\/auth\/exchange"/.test(src('auth.ts')) && /WORKER_ONLY = new Set\(\[[^\]]*"\/auth\/exchange"/.test(src('routing.ts')), 'the exchange is a public route the Worker itself answers (the person has no session yet)');
     // an unknown address: a page for a browser, the old JSON for anything else
     google('Fresh@Person.co'); const r2 = await signIn(a, HTML), b2 = await text(r2), t2 = b2.match(/name="token" value="([^"]+)"/)?.[1];
@@ -600,7 +633,7 @@ async function body({ check, srcDir }) {
   }
   {
     const sIn = src('signin.ts'), dbg = src('debug.ts'), adm = src('admin-routes.ts');
-    check(/callBusiness\(env, who\.businessId, "POST", "\/debug\/record-sign-in", \{ email: who\.sessionEmail \}\)/.test(sIn) && /try \{[\s\S]{0,400}\} catch/.test(sIn) && /BUSINESS_MODE === "object"/.test(sIn), 'the ONE place a session is issued records the sign-in, only in object mode, inside a try/catch');
+    check(/callBusiness\(env, businessId, "POST", "\/debug\/record-sign-in", \{ email, \.\.\.device \}\)/.test(sIn) && /try \{[\s\S]{0,400}\} catch/.test(sIn) && /BUSINESS_MODE === "object"/.test(sIn), 'the ONE place a session is issued records the sign-in, only in object mode, inside a try/catch');
     check(/url\.pathname === "\/debug\/record-sign-in" && request\.method === "POST"/.test(dbg) && /"POST \/debug\/record-sign-in": "privileged"/.test(adm), 'the recording is a PRIVILEGED admin route inside the business object (only the Worker can call it)');
     check(/typeof body\.invited_by === "string"[\s\S]{0,200}recordTeamEvent\(env, body\.google_email, "joined"/.test(dbg), 'a membership created ON AN INVITATION is logged as "joined" (and one created by an operator or at signup is not)');
   }

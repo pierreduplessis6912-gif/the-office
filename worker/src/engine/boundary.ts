@@ -35,6 +35,7 @@ const RULES: Rule[] = [
   ["PATCH", /^\/settings\/permissions$/, "platform_write"],
   ["POST", /^\/settings\/permissions\/reset$/, "platform_write"],
   ["PATCH", /^\/team\/\d+(\/profile)?$/, "platform_write"],
+  ["POST", /^\/auth\/devices\/(revoke|revoke-all)$/, "platform_write"],   // a member signs their own devices out: works in both modes
   ["POST", /^\/team(\/invite|\/\d+\/(deactivate|reactivate)|\/invitations\/\d+\/revoke)?$/, "platform_write"],
   ["POST", /^\/billing\/(checkout|plans-link)$/, "platform_write"],
   ["POST", /^\/business-profile\/logo$/, "platform_write"],
