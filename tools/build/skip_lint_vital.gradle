@@ -1,0 +1,8 @@
+// Gradle init script, installed by build_apk.sh. Turns off only the release-time "lint vital" check.
+// Why: on Flutter 3.50.3 that check crashes inside the image_picker plugin (a bug in Android lint itself, NoSuchMethodError in JavaDocParser), which fails every release build. It is not a finding about our code.
+// Remove this file, and the line in build_apk.sh that installs it, once a Flutter or lint update fixes the crash.
+allprojects {
+    tasks.configureEach { task ->
+        if (task.name.startsWith("lintVital")) task.enabled = false
+    }
+}
