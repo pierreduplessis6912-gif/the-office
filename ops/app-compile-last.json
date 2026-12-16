@@ -1,6 +1,6 @@
 {
- "commit": "6833f71",
- "when": "2026-12-16T20:18:34.155641+00:00",
+ "commit": "73dc3f2",
+ "when": "2026-12-16T20:24:54.752395+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
@@ -12,9 +12,9 @@
   "Which: means one was found but none were expected"
  ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
   "::endgroup::",
   "",
   "::error::722 tests passed, 1 failed."
