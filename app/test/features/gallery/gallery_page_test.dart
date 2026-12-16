@@ -18,7 +18,7 @@ void main() {
     await t.tap(find.text('Floor job'));
     await t.pump();
     await t.fling(find.byType(Scrollable).first, const Offset(0, 5000), 8000);
-    await t.pumpAndSettle();
+    await t.pump(const Duration(seconds: 3));
     expect(find.text('Web: j'), findsOneWidget);
   });
 
