@@ -1,18 +1,22 @@
 {
- "commit": "7d428cf",
- "when": "2026-12-16T16:47:14.278894+00:00",
+ "commit": "9856c45",
+ "when": "2026-12-16T17:40:24.420806+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)",
+  "Expected: null",
+  "Actual: 'Multiple exceptions (2) were detected during the running of the current test, and at"
+ ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: shows the engine's reason when it refuses",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: with nothing to refund it says so",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/refund_form_test.dart: the refund button in the invoices room opens the form",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "\ud83c\udf89 703 tests passed."
+  "::error::718 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
