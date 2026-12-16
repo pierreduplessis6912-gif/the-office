@@ -9,7 +9,7 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(theme: officeTheme(), home: const GalleryPage()));
-    for (final title in ['Orb', 'Embers', 'Figure and proof line', 'Crumb', 'Room rows', 'Chips', 'Sliders', 'Cost bar', 'Date ranker', 'Pivot table', 'Charts', 'Connection web']) {
+    for (final title in ['Drill-downs and an orb answer', 'Orb', 'Embers', 'Figure and proof line', 'Crumb', 'Room rows', 'Chips', 'Sliders', 'Cost bar', 'Date ranker', 'Pivot table', 'Charts', 'Connection web']) {
       await t.scrollUntilVisible(find.text(title), 400, scrollable: find.byType(Scrollable).first);
       expect(find.text(title), findsWidgets);
     }
