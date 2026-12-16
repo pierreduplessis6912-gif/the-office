@@ -1,19 +1,15 @@
 {
- "commit": "8194a9a",
- "when": "2026-12-16T20:07:52.425032+00:00",
+ "commit": "8a96f89",
+ "when": "2026-12-16T20:14:56.263259+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: swiping down, or tapping outside, puts the card away (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing usually pays: []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/ui/drill_test.dart: the orb answer says its sentence and its proof opens the invoice (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing has not been paid: []>",
-  "Which: means none were found but one was expected"
+  "Expected: no matching candidates",
+  "Actual: _TextContainingWidgetFinder:<Found 1 widget with text containing usually pays: [",
+  "Which: means one was found but none were expected"
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
@@ -21,7 +17,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "::error::721 tests passed, 2 failed."
+  "::error::722 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
