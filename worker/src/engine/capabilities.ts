@@ -2,7 +2,7 @@
 // validates its input strictly (a field nobody declared is refused, text is never coerced), and says what "valid now" means for it. A write is held for approval and carries the version of the facts it was proposed
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
-import { memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
+import { glossary, MAX_TERMS, memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
 import { CHANNELS, findMessages, mayView, messageById, filesOf, type Channel, type Find } from "./inbox";
 import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
 import type { Env } from "../types";
@@ -1800,6 +1800,14 @@ export const memoryRecall: ReadCapability<{ question: string; subject: { kind: S
     return { question: value.question, words: r.words, memories: r.matches, truncated: r.truncated, derivedBy: "memory.recall" };
   },
 };
+export const memoryGlossary: ReadCapability<Record<string, never>> = {
+  id: "memory.glossary", label: "The business's own words", permissions: [],
+  validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this request takes no fields" }; },
+  async run(env) {
+    const terms = await glossary(env);
+    return { measure: "glossary", terms: terms.map((t) => ({ id: t.id, term: t.term, meaning: t.meaning })), max: MAX_TERMS, derivedBy: "memory.glossary" };
+  },
+};
 export const memoryAbout: ReadCapability<{ subject: { kind: SubjectKind; id: number } }> = {
   id: "memory.about", label: "What is remembered about a record", permissions: [],
   validate(params) {
@@ -2001,7 +2009,7 @@ export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [helpTryIt, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

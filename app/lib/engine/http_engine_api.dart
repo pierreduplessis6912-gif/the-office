@@ -9,11 +9,12 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import '../core/request_timings.dart';
 import '../data/import_preview.dart' show Importer;
 import '../data/orb_asker.dart' show Converser;
+import '../data/glossary.dart' show GlossaryWriter;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -260,4 +261,7 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin {
 
   @override
   Future<EngineResponse> revokeInvitation(int id) => _post('/team/invitations/$id/revoke', <String, Object?>{});
+
+  @override
+  Future<EngineResponse> saveWord(String term, String meaning) => _post('/engine/glossary', <String, Object?>{'term': term.trim(), 'meaning': meaning.trim()});
 }

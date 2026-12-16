@@ -44,6 +44,14 @@ def run():
     step("the opening is in the books: bank R42,000, cash R1,500, equity R43,500", c == 200 and rows.get("1000") == 4200000 and rows.get("1010") == 150000 and rows.get("3000") == -4350000 and result(d).get("balanced") is True)
     c, d = call("GET", "/engine/setup")
     step("the opening balances item is done", c == 200 and any(i.get("id") == "opening" and i.get("done") for i in result(d).get("items") or []))
+    c, d = call("POST", "/engine/glossary", {"term": "grippers", "meaning": "the smooth-edge strips at the wall"})
+    c2, d2 = call("GET", "/engine/glossary")
+    terms = result(d2).get("terms") or []
+    step("a word typed on the glossary screen is saved and listed", c == 200 and c2 == 200 and any(t.get("term") == "grippers" for t in terms))
+    wid = next((t.get("id") for t in terms if t.get("term") == "grippers"), None)
+    c, d = call("POST", "/engine/memory/void", {"memoryId": wid, "reason": "removed from your words"})
+    c2, d2 = call("GET", "/engine/glossary")
+    step("a removed word leaves the list", c == 200 and not any(t.get("term") == "grippers" for t in (result(d2).get("terms") or [])))
     for role, csv in (("customer", "Name,Phone\nNaidoo Interiors,0821110000\nDube Builders,0832220000\n"), ("supplier", "Name\nTile Co\n")):
         c, d = call("POST", "/engine/import/parties/preview", {"role": role, "csv": csv})
         rows = [r["row"] for r in (result(d).get("rows") or []) if r.get("ok")]

@@ -837,6 +837,8 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/engine\/records\/[a-z]+\/\d+$/ },
   { method: "POST", path: /^\/engine\/shares\/revoke$/ },   // any member who can see the document (checked when it runs): stopping a link is protective, so it is never held for approval
   { method: "GET", path: /^\/engine\/shares$/ },
+  { method: "GET", path: /^\/engine\/glossary$/ },   // any member: the business's own words
+  { method: "POST", path: /^\/engine\/glossary$/ },   // a member's own act, direct and attributed, like any memory
   { method: "GET", path: /^\/engine\/memory$/ },   // any member: each memory is shown only to someone who may see the record it is about (checked when it runs)
   { method: "POST", path: /^\/engine\/memory(\/void)?$/ },   // remembering and withdrawing are the member's own acts: direct, attributed, never held
   { method: "GET", path: /^\/engine\/inbox$/ },   // any member: each message is shown only to someone who may see the customer it belongs to; an unmatched one only to whoever manages the business (checked when it runs)

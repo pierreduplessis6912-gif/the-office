@@ -9,6 +9,7 @@ import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
 import { addMemory, voidMemory, addMessage, matchMessage } from "./facts";
 import { EngineError } from "./errors";
+import { saveTerm } from "./glossary";
 import { permissionsFor } from "./permissions";
 
 export function statusFor(code: string): number {
@@ -132,6 +133,17 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       const subject = body.aboutKind !== undefined ? { kind: body.aboutKind as "party" | "document", id: Number(body.aboutId) } : null;
       return Response.json({ status: "ok", result: await addMemory(env, { text: String(body.text ?? ""), kind: body.kind as undefined, subject, channel: typeof body.channel === "string" ? body.channel : null, replaces: body.replaces === undefined ? null : Number(body.replaces) }, ctx) });
     } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
+  }
+  // The business's own words (glossary.ts): any member reads the list (the conversation uses it for everyone); writing a word is the member's own act, direct and attributed, like any memory. Removing one uses POST /engine/memory/void.
+  if (request.method === "GET" && path === "/engine/glossary") return answer(await invokeRead(env, member, "memory.glossary", {}));
+  if (request.method === "POST" && path === "/engine/glossary") {
+    let body: Record<string, unknown> = {};
+    try { const b = await request.json(); if (b && typeof b === "object" && !Array.isArray(b)) body = b as Record<string, unknown>; } catch { /* an empty body is refused below */ }
+    try { return Response.json({ status: "ok", result: await saveTerm(env, { term: body.term, meaning: body.meaning }, { actorEmail: member.email, contract: "glossary.http", contractVersion: 1 }) }); }
+    catch (e) {
       if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
       throw e;
     }

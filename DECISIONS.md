@@ -823,6 +823,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Conversational layer, step 4 built: the orb asks the conversation when the quick reader does not understand (2026-12-14)](docs/decisions/orb-conversational-bi.md) (new)
 - [The business's glossary: learning a word by asking (2026-12-14, built, to be tested with the conversation)](docs/decisions/orb-conversational-bi.md) (new)
 - [Slice 6: what is built (2026-12-15)](docs/decisions/orb-conversational-bi.md) (new)
+- [The glossary screen, built (2026-12-16, Pierre: "do the glossary")](docs/decisions/orb-conversational-bi.md) (new)
 
 ### [app-architecture](docs/decisions/app-architecture.md): The engine app: structure, speed and updates (2026-12-13) (8 sections, listed 2026-12-13)
 - [Goals, in order](docs/decisions/app-architecture.md) (new)
