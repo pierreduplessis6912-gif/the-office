@@ -1,20 +1,18 @@
 {
- "commit": "f439e2a",
- "when": "2026-12-16T17:53:17.302719+00:00",
+ "commit": "14145be",
+ "when": "2026-12-16T17:56:26.082366+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time logged on a job is sent as minutes and the hourly cost in cents, and a removal names the entry",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: time without hours or an hourly cost is not sent, and hours read naturally",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stock_forms_test.dart: choosing a person fills their hourly rate and sends their name with the time",
   "::endgroup::",
   "",
-  "::error::718 tests passed, 1 failed."
+  "\ud83c\udf89 719 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
