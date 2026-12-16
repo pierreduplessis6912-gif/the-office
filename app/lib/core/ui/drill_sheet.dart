@@ -60,7 +60,7 @@ class _Sheet extends StatelessWidget {
             },
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 40, 14, 14),
-              child: Semantics(scopesRoute: true, namesRoute: true, label: label, child: child),
+              child: Semantics(scopesRoute: true, namesRoute: true, explicitChildNodes: true, label: label, child: child),
             ),
           ),
         ),
