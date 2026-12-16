@@ -1,0 +1,19 @@
+> **Status:** unaudited. **Verified:** 2026-12-16 (written and tested here; no Flutter SDK, so the app code is proven only by the CI compile and tests). **Owns:** none.
+
+# The live engine app and its build (2026-12-16)
+
+**Why this exists.** Pierre agreed the scope doc's decisions A to D on 2026-12-16 and asked that the build be done deliberately for maintainability, with no return of a bloated Codemagic config.
+
+## The live app
+`app/lib/live_main.dart` starts a new app that signs in to a real business and opens the engine (`EngineLiveHome`). The earlier app, `app/lib/main.dart`, is untouched and keeps building for Zululand until it moves.
+Everything the new app owns lives in `app/lib/features/auth/`, one job per file: `session_store.dart` (keep, read, forget the token), `sign_in_flow.dart` (the browser step, with the PKCE secret), `auth_controller.dart` (the only place that decides what is shown first), `sign_in_screen.dart` (the waiting, sign-in and dead-end screens), `live_app.dart` (the app). The two server calls (swap a code for a session; ask what kind of business this is) are in `lib/data/auth_api.dart`, where the structure rules keep all network code. The orb is put around every page by `live_main.dart`, because one feature does not import another. Each part has a stand-in for tests.
+A business that is not on the engine never sees the engine: the person is told it still runs on the earlier app. An answer that cannot be read is treated as offline, never as the engine.
+
+## The build
+`codemagic.yaml` only calls two scripts in `tools/build/` (`android_scaffold.sh`, `build_apk.sh`); no build logic is written in it. A new app is one more workflow of the same shape. `tools/codemagic-structure.test.js` fails when the file grows past 70 lines, when a command is written inline, when two workflows repeat the same steps, or when a script is missing or unused. The GitHub Android check calls the same scaffold script, so the two cannot drift apart.
+Three workflows: the earlier app (on every push to `main`, as before), the live app (by hand, own app id `za.co.websitehub.the_office_live`), and the recorded-answers demo (by hand).
+
+## Known limits
+- **Both apps answer `theoffice://`.** While the earlier app and the live app are installed together, Android may ask which one should receive the sign-in. The code is useless without the secret only the starting app holds, so the wrong choice cannot sign anyone in; the person just taps again. Fixed by giving the live app its own sign-in address when the earlier app is retired or the server learns a second one.
+- **Flutter is not pinned yet.** The scripts print the Flutter version in every build log; the pin follows once a good build shows which version to hold.
+- **Not yet done:** Android signing and Play internal testing (needs the Google Play account confirmed), the minimum app version check, per-device sessions and the approval step-up.

@@ -1,44 +1,19 @@
+# Codemagic builds. Rules (tools/codemagic-structure.test.js enforces them):
+#  - a workflow only CALLS scripts in tools/build/; no build logic is written here
+#  - to change how an app is built, change the script once; every workflow follows
+#  - a new app = one new workflow of this same shape
 workflows:
+  # The earlier app (lib/main.dart). Builds on every push to main. Retired when Zululand moves to the engine.
   office-android:
-    name: Office Android
+    name: Office Android (earlier app)
     max_build_duration: 30
     environment:
       flutter: stable
     scripts:
-      - name: Bootstrap native scaffolding (Android)
-        script: |
-          cd app
-          if [ ! -d "android" ]; then
-            echo "No android/ folder — generating native scaffold with flutter create."
-            cp pubspec.yaml /tmp/pubspec.yaml.bak
-            cp lib/main.dart /tmp/main.dart.bak
-            flutter create --platforms=android --org za.co.websitehub --project-name the_office .
-            cp /tmp/pubspec.yaml.bak pubspec.yaml
-            cp /tmp/main.dart.bak lib/main.dart
-            echo "Patching permissions and the flutter_web_auth_2 CallbackActivity into the generated manifest."
-            python3 ../patch_android_manifest.py
-          else
-            echo "android/ already present, skipping bootstrap."
-          fi
-      - name: Get Flutter packages
-        script: |
-          cd app
-          flutter pub get
-      - name: Build APK (release)
-        script: |
-          cd app
-          # Real fix, found live on the A/B experiment branch: Flutter's
-          # stable channel had moved forward to require a newer minimum
-          # Kotlin version (2.2.20) than the project's regex-based patch
-          # (targeting an older template format) was successfully
-          # setting - the patch was silently not matching, leaving
-          # Flutter's own, still-too-old generated default (2.2.10) in
-          # place. Rather than keep chasing Flutter's evolving Gradle
-          # template syntax with an increasingly fragile regex, using
-          # the official CLI bypass flag Flutter itself offers for
-          # exactly this situation - more robust against future
-          # template changes.
-          flutter build apk --release --android-skip-build-dependency-validation
+      - name: Native scaffold
+        script: bash tools/build/android_scaffold.sh the_office
+      - name: Build APK
+        script: bash tools/build/build_apk.sh
     artifacts:
       - app/build/app/outputs/**/*.apk
     triggering:
@@ -49,39 +24,32 @@ workflows:
           include: true
       cancel_previous_builds: true
 
-  # THE ENGINE DEMO (recorded engine answers, NOT a live business): builds lib/engine_main.dart (the engine shell, with its two tabs: what is owed, and the assistant) as a separate app with its OWN application id
-  # (za.co.websitehub.the_office_engine_demo), so installing it never replaces or conflicts with the live Office app. Started by hand in Codemagic (no automatic trigger), on whichever branch is chosen.
-  office-engine-demo-android:
-    name: Office Engine Demo (Android, recorded answers)
+  # The live engine app (lib/live_main.dart): signs in to a real business. Own app id (za.co.websitehub.the_office_live), so it installs beside the earlier app. Started by hand, on the branch you choose.
+  office-live-android:
+    name: Office Live (engine app)
     max_build_duration: 30
     environment:
       flutter: stable
     scripts:
-      - name: Bootstrap native scaffolding (Android, distinct application id)
-        script: |
-          cd app
-          if [ ! -d "android" ]; then
-            cp pubspec.yaml /tmp/pubspec.yaml.bak
-            cp lib/main.dart /tmp/main.dart.bak
-            flutter create --platforms=android --org za.co.websitehub --project-name the_office_engine_demo .
-            cp /tmp/pubspec.yaml.bak pubspec.yaml
-            cp /tmp/main.dart.bak lib/main.dart
-            python3 ../patch_android_manifest.py
-          fi
-      - name: Get Flutter packages
-        script: |
-          cd app
-          flutter pub get
-      - name: Build APK (release, engine demo)
-        script: |
-          cd app
-          flutter build apk --release --android-skip-build-dependency-validation -t lib/engine_main.dart
+      - name: Native scaffold
+        script: bash tools/build/android_scaffold.sh the_office_live
+      - name: Build APK
+        script: bash tools/build/build_apk.sh lib/live_main.dart
     artifacts:
       - app/build/app/outputs/**/*.apk
 
-  # iOS workflow intentionally not added yet — Android proves the whole
-  # phone-only pipeline first, without the extra signing/provisioning
-  # setup iOS needs. Add an office-ios workflow here once Android is
-  # proven and an Apple Developer account + Codemagic code signing are
-  # actually set up. It'll need the same bootstrap-if-missing pattern,
-  # the same permission patches, plus signing configured separately.
+  # The recorded-answers demo (lib/engine_main.dart). Not connected to any business. Own app id. Started by hand.
+  office-engine-demo-android:
+    name: Office Engine Demo (recorded answers)
+    max_build_duration: 30
+    environment:
+      flutter: stable
+    scripts:
+      - name: Native scaffold
+        script: bash tools/build/android_scaffold.sh the_office_engine_demo
+      - name: Build APK
+        script: bash tools/build/build_apk.sh lib/engine_main.dart
+    artifacts:
+      - app/build/app/outputs/**/*.apk
+
+  # iOS is not added yet: it needs an Apple Developer account and Codemagic code signing first. When it is, it is one more workflow of this same shape.

@@ -10,6 +10,7 @@ on:
       - "app/pubspec.yaml"
       - "app/lib/**"
       - "patch_android_manifest.py"
+      - "tools/build/**"
       - ".github/workflows/android-build-check.yml"
   workflow_dispatch:
 
@@ -32,15 +33,8 @@ jobs:
         with:
           channel: stable
 
-      - name: Bootstrap native scaffolding (same as Codemagic)
-        run: |
-          cd app
-          cp pubspec.yaml /tmp/pubspec.yaml.bak
-          cp lib/main.dart /tmp/main.dart.bak
-          flutter create --platforms=android --org za.co.websitehub --project-name the_office .
-          cp /tmp/pubspec.yaml.bak pubspec.yaml
-          cp /tmp/main.dart.bak lib/main.dart
-          python3 ../patch_android_manifest.py
+      - name: Native scaffold (the script Codemagic calls)
+        run: bash tools/build/android_scaffold.sh the_office
 
       - name: Get Flutter packages
         run: |
@@ -52,6 +46,11 @@ jobs:
           set -o pipefail
           cd app
           flutter build apk --debug --android-skip-build-dependency-validation 2>&1 | tee /tmp/apk.txt
+
+      - name: Build the live app too (debug, lib/live_main.dart)
+        run: |
+          cd app
+          flutter build apk --debug --android-skip-build-dependency-validation -t lib/live_main.dart
 
       - name: The notification permission is in the built manifest
         run: |

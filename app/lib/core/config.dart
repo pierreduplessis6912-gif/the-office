@@ -1,0 +1,3 @@
+// Where the app talks to. Set once; every feature reads it from here.
+// A different server for a test build: --dart-define=OFFICE_API_BASE=https://...
+const officeApiBase = String.fromEnvironment('OFFICE_API_BASE', defaultValue: 'https://office.websitehub.co.za');
