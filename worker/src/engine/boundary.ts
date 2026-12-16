@@ -42,7 +42,7 @@ const RULES: Rule[] = [
   ["POST", /^\/mcp-keys(\/revoke)?$/, "platform_write"],
   ["POST", /^\/onboarding\/step$/, "platform_write"],
   ["POST", /^\/$/, "public"],
-  ["POST", /^\/auth\/(join|logout|signup)$/, "public"],
+  ["POST", /^\/auth\/(exchange|join|logout|signup)$/, "public"],
   ["POST", /^\/billing\/(start|payfast\/notify)$/, "public"],
   ["POST", /^\/channels\/whatsapp$/, "public"],                 // Meta's own calls: signed, and the door itself refuses a business that does not use the engine (engine/whatsapp.ts)
   ["POST", /^\/channels\/sms$/, "public"],                      // the SMS provider's own calls: signed, and the door itself refuses a business that does not use the engine (engine/sms.ts)

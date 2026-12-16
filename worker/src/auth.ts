@@ -433,6 +433,7 @@ const PUBLIC_ROUTES = new Set([
   "/auth/google/callback",
   "/auth/signup",
   "/auth/join",
+  "/auth/exchange",
   // Billing (billing.ts): the pay page the app opens in a browser (an unguessable order id is its only key), PayFast's notification address (authenticated by its signature and by PayFast's own confirmation), and the two pages the payer returns to.
   "/billing/pay",
   "/billing/payfast/notify",
@@ -1324,6 +1325,46 @@ const CORS_STATIC_HEADERS = {
 // The staging web view (staging.yml, modes web-preview and web-preview-empty) are separate Pages projects. Its address is allowed ONLY on a rehearsal deployment (ENGINE_REHEARSAL = "1", a staging wrangler var; production has none),
 // so production's list above is unchanged.
 const STAGING_WEB_ORIGINS = ["https://the-office-staging-preview.pages.dev", "https://the-office-staging-empty.pages.dev"];   // the second is the empty-business view (staging.yml, mode web-preview-empty)
+
+// SIGN-IN CODES (docs/decisions/security-review-packet.md, section 7). The session token used to travel in the web address the sign-in ends on (theoffice:// on a phone, a page on the web), where another app or site could read it. Now the app
+// sends a CHALLENGE (the SHA-256 of a secret it keeps, "PKCE", RFC 7636) when it starts the sign-in; the address carries only a short-lived signed CODE bound to that challenge; and the app swaps the code for the session at POST /auth/exchange by
+// showing the secret. A code taken from the address is useless without the secret, works once, and lasts 60 seconds. The code holds no secret of its own: only who signed in, which business, and the challenge, signed over its own string
+// ("signincode." + payload) so it can never pass as a session or any other token.
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
+const CODE_VERIFIER = /^[A-Za-z0-9._~-]{43,128}$/;
+export const isCodeChallenge = (v: unknown): v is string => typeof v === "string" && CODE_CHALLENGE.test(v);
+export const isCodeVerifier = (v: unknown): v is string => typeof v === "string" && CODE_VERIFIER.test(v);
+export async function sha256B64Url(text: string): Promise<string> {
+  return base64UrlEncode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+export function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+export interface SignInCode { email: string; displayEmail: string; role: string; b?: string; notAfterMs?: number; challenge: string }
+export async function signSignInCode(env: Env, p: SignInCode, ttlMs = 60 * 1000): Promise<string> {
+  const payloadB64 = base64UrlEncode(new TextEncoder().encode(JSON.stringify({ purpose: "signincode", ...p, exp: Date.now() + ttlMs })));
+  const key = await hmacKey(env.SESSION_SECRET);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`signincode.${payloadB64}`));
+  return `${payloadB64}.${base64UrlEncode(signature)}`;
+}
+export async function readSignInCode(env: Env, code: string | null): Promise<SignInCode | null> {
+  if (!code) return null;
+  const parts = code.split(".");
+  if (parts.length !== 2) return null;
+  try {
+    const key = await hmacKey(env.SESSION_SECRET);
+    if (!(await crypto.subtle.verify("HMAC", key, base64UrlDecode(parts[1]), new TextEncoder().encode(`signincode.${parts[0]}`)))) return null;
+    const p = JSON.parse(new TextDecoder().decode(base64UrlDecode(parts[0]))) as Record<string, unknown>;
+    if (p.purpose !== "signincode" || typeof p.exp !== "number" || Date.now() > p.exp) return null;
+    if (typeof p.email !== "string" || typeof p.displayEmail !== "string" || typeof p["role"] !== "string" || !isCodeChallenge(p.challenge)) return null;
+    return { email: p.email, displayEmail: p.displayEmail, role: p.role, ...(isBusinessId(p.b) ? { b: p.b } : {}), ...(typeof p.notAfterMs === "number" ? { notAfterMs: p.notAfterMs } : {}), challenge: p.challenge };
+  } catch {
+    return null;
+  }
+}
 
 // Where a WEB sign-in may send the person afterwards. The session token travels in that address, so it must be a page we run: the pages the API already answers (production, plus the staging views on a rehearsal deployment), never an address a sign-in link names. Exact match, no pattern.
 export function webSignInOriginAllowed(origin: string | null | undefined, env?: { ENGINE_REHEARSAL?: string }): boolean {

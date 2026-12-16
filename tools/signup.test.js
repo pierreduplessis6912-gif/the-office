@@ -9,7 +9,7 @@ const MARK = '@@SIGNUP-RESULT@@';
 async function body({ check, srcDir }) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'signup-')), entry = path.join(dir, 'entry.ts'), out = path.join(dir, 'signup.js');
   const at = (f) => JSON.stringify(path.join(srcDir, f));
-  fs.writeFileSync(entry, `export * from ${at('signup')};\nexport { signedInRedirect } from ${at('signin')};\nexport { signSession, readSessionPayload, signSignupToken, readSignupToken } from ${at('auth')};\nexport { createBusiness, addDirectoryMember, ensureDirectory, lookupAccessForEmail, lookupBusinessForEmail, findEndedTrialForEmail, listDirectory, upsertInvitation, pendingInvitationsForEmail, revokeInvitation, findDirectoryConflicts, closeBusiness } from ${at('directory')};\nexport { readPlan, clearPlanCache, TRIAL_PLAN } from ${at('limits')};\nexport { convertTrial, extendTrial, sqlTime, fromSqlTime, MAX_EXTEND_DAYS } from ${at('freetrial')};\nexport { seedBusinessName } from ${at('profile-seed')};\n`);
+  fs.writeFileSync(entry, `export * from ${at('signup')};\nexport { signedInRedirect } from ${at('signin')};\nexport { signSession, readSessionPayload, signSignupToken, readSignupToken, signSignInCode, readSignInCode, sha256B64Url, isCodeChallenge } from ${at('auth')};\nexport { createBusiness, addDirectoryMember, ensureDirectory, lookupAccessForEmail, lookupBusinessForEmail, findEndedTrialForEmail, listDirectory, upsertInvitation, pendingInvitationsForEmail, revokeInvitation, findDirectoryConflicts, closeBusiness } from ${at('directory')};\nexport { readPlan, clearPlanCache, TRIAL_PLAN } from ${at('limits')};\nexport { convertTrial, extendTrial, sqlTime, fromSqlTime, MAX_EXTEND_DAYS } from ${at('freetrial')};\nexport { seedBusinessName } from ${at('profile-seed')};\n`);
   esbuild.buildSync({ entryPoints: [entry], bundle: true, platform: 'node', format: 'cjs', outfile: out, logLevel: 'silent' });
   const m = require(out);
   const src = (f) => fs.readFileSync(path.join(srcDir, f), 'utf8');
@@ -240,6 +240,40 @@ async function body({ check, srcDir }) {
     check(native.status === 302 && !cookiesOf(native).includes('oauth_redirect_origin') && !cookiesOf(native).includes('oauth_platform') && other.status === 302 && !cookiesOf(other).includes('oauth_redirect_origin') && !cookiesOf(other).includes('oauth_platform'), 'the phone sign-in (no platform, or any other value) remembers no web origin at all, whatever the link says');
     google('Boss@Live.co'); const forged = await signIn(a, { ...HTML, Cookie: 'oauth_state=S; oauth_platform=web; oauth_redirect_origin=https%3A%2F%2Fevil.example' }), lf = forged.headers.get('Location') ?? '';
     check(forged.status === 302 && lf.startsWith('theoffice://auth-callback?token=') && !lf.includes('evil'), 'even a cookie that names another site (set some other way) cannot move the token off the phone address: the redirect is checked again where the token is attached');
+
+    // ---- the one-time CODE: the session never travels in the sign-in address (found 2026-12-16); the app swaps a short-lived code for it by showing a secret it kept (PKCE, RFC 7636) ----
+    const VERIFIER = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk', CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';   // the RFC 7636 appendix B pair
+    check(await m.sha256B64Url(VERIFIER) === CHALLENGE && m.isCodeChallenge(CHALLENGE) && !m.isCodeChallenge(CHALLENGE + 'x') && !m.isCodeChallenge(CHALLENGE.slice(1)) && !m.isCodeChallenge('a'.repeat(42) + '!') && !m.isCodeChallenge(''), 'the challenge is the SHA-256 of the secret (the published test pair matches) and only exactly 43 URL-safe characters are accepted');
+    const withCh = await loginAt(`code_challenge=${CHALLENGE}`), noCh = await loginAt('');
+    check(withCh.status === 302 && cookiesOf(withCh).includes(`oauth_challenge=${CHALLENGE}`) && !/oauth_challenge=[A-Za-z0-9_-]+;/.test(cookiesOf(noCh)), 'a sign-in that sends a challenge remembers it for ten minutes; one that sends none remembers none (an old one is cleared)');
+    for (const bad of ['short', CHALLENGE + 'x', CHALLENGE.slice(1) + '=', 'a'.repeat(42) + '!', '']) {
+      const r = await loginAt(`code_challenge=${encodeURIComponent(bad)}`);
+      check(r.status === 400 && !r.headers.get('Location'), `a malformed challenge is refused, never quietly ignored (${bad || 'empty'})`);
+    }
+    const cookieFor = (extra) => ({ ...HTML, Cookie: `oauth_state=S; oauth_challenge=${CHALLENGE}${extra}` });
+    const callback = async (extra = '') => { google('Boss@Live.co'); const r = await signIn(a, cookieFor(extra)); return { r, loc: new URL(r.headers.get('Location') ?? 'x:/') }; };
+    const first = await callback();
+    check(first.r.status === 302 && first.loc.protocol === 'theoffice:' && first.loc.searchParams.has('code') && !first.loc.searchParams.has('token') && !first.r.headers.get('Location').includes('token=') && first.loc.searchParams.get('role') === 'owner' && first.loc.searchParams.get('email') === 'Boss@Live.co' && /office_session=/.test(cookiesOf(first.r)), 'a sign-in that sent a challenge ends on a CODE: no session token anywhere in the address (the browser cookie is as before)');
+    check(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(first.loc.searchParams.get('code')) && !atob((first.loc.searchParams.get('code').split('.')[0]).replace(/-/g, '+').replace(/_/g, '/')).includes('"token"'), 'and the code holds no session (only who, which business, the challenge and an expiry)');
+    const webCode = await callback('; oauth_platform=web; oauth_redirect_origin=' + encodeURIComponent(PROD));
+    check(webCode.r.headers.get('Location').startsWith(`${PROD}/auth-callback.html?code=`) && !webCode.r.headers.get('Location').includes('token='), 'on the web the code goes to the production web app\'s own page, still never a token');
+    const exch = (body, over = {}) => worker.fetch(new Request('https://office.websitehub.co.za/auth/exchange', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }), { ...a.env, ...over }, ctx);
+    const code1 = first.loc.searchParams.get('code');
+    for (const [label, body] of [['the wrong secret', { code: code1, code_verifier: 'x'.repeat(43) }], ['no secret', { code: code1 }], ['a malformed secret', { code: code1, code_verifier: 'short' }], ['no code', { code_verifier: VERIFIER }], ['not JSON', 'nope'], ['a tampered code', { code: code1.slice(0, -2) + (code1.endsWith('AA') ? 'BB' : 'AA'), code_verifier: VERIFIER }], ['a session token in place of a code', { code: p1 && s1, code_verifier: VERIFIER }]]) {
+      const r = await exch(body), j = await r.json();
+      check(r.status === 400 && j.error === 'this sign-in code is not valid or has expired' && r.headers.get('Cache-Control') === 'no-store', `exchange refuses ${label}, with the same plain answer each time`);
+    }
+    const good = await exch({ code: code1, code_verifier: VERIFIER }), gj = await good.json(), gp = await m.readSessionPayload(a.env, gj.token);
+    check(good.status === 200 && good.headers.get('Cache-Control') === 'no-store' && gp?.b === 'live-co' && gp.email === 'boss@live.co' && gj.email === 'Boss@Live.co' && gj.role === 'owner', 'the RIGHT secret still works after all those wrong tries (someone holding only the code cannot use it up), and returns a real 30-day session for the right member and business');
+    const again = await exch({ code: code1, code_verifier: VERIFIER });
+    check(again.status === 400 && (await m.readSessionPayload(a.env, gj.token)) !== null, 'the same code cannot be used twice (the first session is unaffected)');
+    const expired = await m.signSignInCode(a.env, { email: 'boss@live.co', displayEmail: 'Boss@Live.co', role: 'owner', b: 'live-co', challenge: CHALLENGE }, -1000), plain = await m.signSignInCode(a.env, { email: 'boss@live.co', displayEmail: 'Boss@Live.co', role: 'owner', b: 'live-co', challenge: CHALLENGE });
+    check((await exch({ code: expired, code_verifier: VERIFIER })).status === 400 && (await exch({ code: plain, code_verifier: VERIFIER })).status === 200, 'a code that has expired is refused, and a fresh one with the same secret is accepted');
+    const asSession = await worker.fetch(new Request('https://office.websitehub.co.za/auth/me', { headers: { Authorization: `Bearer ${first.loc.searchParams.get('code')}` } }), { ...a.env }, ctx);
+    check((await asSession.json()).signedIn === false, 'a code cannot be used as a session');
+    const oldWay = await signIn(a, HTML);
+    check(new URL(oldWay.headers.get('Location')).searchParams.has('token') && !new URL(oldWay.headers.get('Location')).searchParams.has('code'), 'an older app, which sends no challenge, still gets the token as before until it is retired');
+    check(/PUBLIC_ROUTES = new Set\([\s\S]{0,400}"\/auth\/exchange"/.test(src('auth.ts')) && /WORKER_ONLY = new Set\(\[[^\]]*"\/auth\/exchange"/.test(src('routing.ts')), 'the exchange is a public route the Worker itself answers (the person has no session yet)');
     // an unknown address: a page for a browser, the old JSON for anything else
     google('Fresh@Person.co'); const r2 = await signIn(a, HTML), b2 = await text(r2), t2 = b2.match(/name="token" value="([^"]+)"/)?.[1];
     check(r2.status === 200 && /Start my business/.test(b2) && /fresh@person\.co/.test(b2) && (await m.readSignupToken(a.env, t2))?.email === 'fresh@person.co', 'an UNKNOWN address, from a browser, gets the page with a proof for exactly that address');

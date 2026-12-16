@@ -24,6 +24,18 @@
   "class": "any member"
  },
  {
+  "route": "GET /auth/exchange",
+  "pattern": "/auth/exchange",
+  "how": "public list",
+  "none": "A",
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "public"
+ },
+ {
   "route": "GET /auth/google/callback",
   "pattern": "/auth/google/callback",
   "how": "public list",
@@ -982,6 +994,18 @@
   "sales": "A",
   "admin": "A",
   "class": "any member"
+ },
+ {
+  "route": "POST /auth/exchange",
+  "pattern": "/auth/exchange",
+  "how": "exact path",
+  "none": "A",
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "public"
  },
  {
   "route": "POST /auth/join",

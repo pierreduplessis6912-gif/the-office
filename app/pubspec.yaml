@@ -13,6 +13,7 @@ dependencies:
   flutter_native_calendar: ^0.3.0
   speech_to_text: ^7.4.0
   http: ^1.2.2
+  crypto: ^3.0.3   # SHA-256 for the sign-in challenge (lib/core/pkce.dart)
   google_fonts: ^6.2.1
   url_launcher: ^6.3.0
   image_picker: ^1.1.2

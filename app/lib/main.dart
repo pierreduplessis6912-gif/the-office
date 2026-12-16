@@ -20,6 +20,7 @@ import 'access_guard.dart';
 import 'accessibility.dart';
 import 'analysis_model.dart';
 import 'workspace_context.dart';
+import 'core/pkce.dart';
 import 'history_model.dart';
 import 'mcp_keys_model.dart';
 import 'mcp_created_model.dart';
@@ -640,11 +641,13 @@ class _OfficeHomeState extends State<OfficeHome> with TickerProviderStateMixin {
   // no platform/origin is given.
   Future<void> _signIn() async {
     try {
-      var loginUrl = '$officeApiBase/auth/google/login';
+      // The server hands back a short-lived CODE; only this app, holding the secret it made here, can swap it for the session.
+      final pkce = Pkce.create();
+      var loginUrl = '$officeApiBase/auth/google/login?code_challenge=${pkce.challenge}';
       var callbackScheme = 'theoffice';
       if (kIsWeb) {
         final origin = Uri.base.origin;
-        loginUrl += '?platform=web&redirect_origin=${Uri.encodeComponent(origin)}';
+        loginUrl += '&platform=web&redirect_origin=${Uri.encodeComponent(origin)}';
         // flutter_web_auth_2's own documented pattern for web: the
         // real redirect lands on an https page (the callback page
         // installed at web/auth-callback.html), not a custom scheme.
@@ -655,9 +658,23 @@ class _OfficeHomeState extends State<OfficeHome> with TickerProviderStateMixin {
         callbackUrlScheme: callbackScheme,
       );
       final uri = Uri.parse(result);
-      final token = uri.queryParameters['token'];
-      final email = uri.queryParameters['email'];
-      final role = uri.queryParameters['role'];
+      var token = uri.queryParameters['token'];   // only an older server still answers this way
+      var email = uri.queryParameters['email'];
+      var role = uri.queryParameters['role'];
+      final code = uri.queryParameters['code'];
+      if (token == null && code != null) {
+        final res = await http.post(
+          Uri.parse('$officeApiBase/auth/exchange'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'code': code, 'code_verifier': pkce.verifier}),
+        );
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          token = body['token'] as String?;
+          email = (body['email'] as String?) ?? email;
+          role = (body['role'] as String?) ?? role;
+        }
+      }
       if (token == null) {
         _addMessage(MessageRole.office, 'Sign-in did not return a real token — try again.');
         return;

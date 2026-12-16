@@ -43,7 +43,7 @@ import { handleJoinPost, handleSignupPost, handleUnknownAccount, maybeHandoverPa
 import { cancelledPage, createOrder, handleNotification, payPage, returnPage } from "./billing";
 import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
-import { signedInRedirect } from "./signin";
+import { handleSignInExchange, signedInRedirect } from "./signin";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
 import { runGuarded } from "./frontdoor";
@@ -85,6 +85,7 @@ import {
   runIdempotentMigration,
   corsHeadersFor,
   webSignInOriginAllowed,
+  isCodeChallenge,
   signDocumentPath,
   resolveCapabilities,
   getMemberContext,
@@ -1831,8 +1832,14 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (isWeb && !webSignInOriginAllowed(redirectOrigin, env)) {
         return Response.json({ error: "this sign-in link names a page the Office does not run" }, { status: 400 });
       }
+      // An app that wants a CODE instead of the session in the address sends its challenge here (auth.ts, sign-in codes); a malformed one is refused, never ignored, so a broken app cannot quietly fall back to the older, weaker way.
+      const challenge = url.searchParams.get("code_challenge");
+      if (challenge !== null && !isCodeChallenge(challenge)) {
+        return Response.json({ error: "code_challenge must be 43 characters of A-Z a-z 0-9 - _" }, { status: 400 });
+      }
       const headers = new Headers({ Location: googleUrl.toString() });
       headers.append("Set-Cookie", `oauth_state=${state}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
+      headers.append("Set-Cookie", challenge !== null ? `oauth_challenge=${challenge}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600` : "oauth_challenge=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
       if (isWeb) {
         headers.append("Set-Cookie", `oauth_platform=web; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
         headers.append("Set-Cookie", `oauth_redirect_origin=${encodeURIComponent(redirectOrigin as string)}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=600`);
@@ -1930,6 +1937,11 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     }
 
     // A new owner starting their own business (signup.ts): the form on the page the callback showed comes back here, carrying a short-lived signed proof that Google verified the address.
+    // The app swaps the code from the sign-in address for the session (signin.ts). Public: the person has no session yet; the code and the secret the app kept are the proof.
+    if (url.pathname === "/auth/exchange" && request.method === "POST") {
+      return await handleSignInExchange(request, env);
+    }
+
     if (url.pathname === "/auth/signup" && request.method === "POST") {
       return await handleSignupPost(request, env);
     }
