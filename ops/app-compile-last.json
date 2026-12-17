@@ -1,18 +1,27 @@
 {
- "commit": "60a5e46",
- "when": "2026-12-16T20:29:18.378649+00:00",
+ "commit": "05cef34",
+ "when": "2026-12-17T15:17:29.506407+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_controller_test.dart: tapping while listening ends the listening; going back drops a late reply (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: speaking: the words are heard, the answer comes, and Ask something else listens again (failed)",
+  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
+  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: approve: one held item, exactly what would be recorded, then Done (failed)",
+  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
+  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: approve: a refusal is shown as the engine said it, and nothing is lost (failed)"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "\ud83c\udf89 723 tests passed."
+  "::error::738 tests passed, 4 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
