@@ -26,6 +26,7 @@ dependencies:
   animations: ^2.2.0
   workmanager: ^0.10.0   # 0.9.3 registered a plugin class its Android module did not build (Android build check)
   flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.0   # the business's own clock for phone alerts (lib/data/phone_alerts_android.dart); already pulled in by flutter_local_notifications
 
 dev_dependencies:
   flutter_test:

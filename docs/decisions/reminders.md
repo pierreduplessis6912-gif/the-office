@@ -21,7 +21,7 @@
 | R1 | The record, reads, routes `/engine/reminders`, due items in needs-attention, migration 0019 | **Built 2026-12-17, CI-tested** |
 | R2 | By sentence: `reminder.add` (splits one sentence), `reminders.find` | **Built 2026-12-17, scripted model in CI**; a real model has not been tried |
 | R3 | App: the To do ember, the list, capture from the orb and from a page, the gallery scenarios | **Built 2026-12-17**, checked by CI only (no Flutter on the workspace): the To do ember (five embers), the To do page, orb answers, four gallery scenarios. Not yet built: page-tagging of the old app's pages, so capture from a page's small orb works in the engine and the gallery but is not yet wired to each old page |
-| R4 | A time of day on a reminder; move to a day and time; by sentence | **Engine built 2026-12-17** (app picker next); then the look-only calendar (R6, **built 2026-12-17**) and handing it to the phone's calendar with an alert (R7, not started) |
+| R4 | A time of day on a reminder; move to a day and time; by sentence | **Engine built 2026-12-17** (app picker next); then the look-only calendar (R6, **built 2026-12-17**) and handing it to the phone's calendar with an alert (R7: **alerts on the phone built 2026-12-17**, checked by the Android build only; the phone calendar event is not started) |
 | R5 | Suggestions that become reminders (chasing a late invoice or an unanswered quotation), shown to the owner to accept | Not started |
 
 ## A time of day (decided with Pierre, 2026-12-17)
@@ -37,6 +37,13 @@
 - **What is on it:** open reminders with a day (with their time), open jobs on their booked day, bills you owe on their due day, and invoices owed to you on their RECORDED due day (the 30-day fallback of needs-attention is a rule, not a fact, so it is not placed on a day).
 - **Who sees what:** each kind needs the same permission as its own list (jobs: `job.read`; bills: `bill.read`; invoices: `receivables.read`), and the answer does not hint at a kind the viewer may not read. Reminders follow what they are about.
 - Changing a day or time is done on the thing itself, never on the calendar.
+
+## Alerts on the phone (decided with Pierre, 2026-12-17)
+- A reminder with a time rings on the phone **at that minute, with the app closed**, on the business's clock (SAST). The phone's own alarm clock does it; nothing runs on a server (the July scheduler decision).
+- **The app reconciles, it does not edit one by one.** Each time the app reads the open reminders (when it opens, and when it comes back from the To do list) it hands the phone ALL the alerts that should exist, and the phone's set is made exactly that: added, changed, removed. So a reminder moved, ticked, dropped, or added by voice is right with no further wiring. At most the nearest 50 are held; the rest are set the next time the app opens.
+- A reminder with no time (all-day) rings nothing; it is on the list, in the calendar and in the morning summary.
+- **Exact minute:** the app asks Android for exact alarms. If the person has them off in Android settings, the alert still rings, but may come a few minutes late. Whether a particular phone rings on the exact minute (battery saving) cannot be proven by a test; it is for Pierre to try on the phone.
+- **What is NOT done:** writing the reminder into the phone's calendar app as an event (so it shows in Google Calendar and can be shared). The plugin for that (`device_calendar_plus`) was found, but its reminder and update calls changed across versions and could not be checked without building it, so it is left as its own next piece rather than guessed. The Office's own look-only calendar already shows everything.
 
 ## Known limits
 - "Today" is the business's day (SAST, UTC+2), worked out on the server for the list and for sentences. Between midnight and 02:00 local the app's own clock and the server's day agree; nothing is lost either way.

@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/config.dart';
+import 'data/phone_alerts_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
 import 'data/step_up.dart';
@@ -14,6 +15,7 @@ import 'features/orb_loop/loop_screen.dart';
 class LiveHome {
   VoiceRecorder? _recorder;
   SpeechInput? _speech;
+  final PhoneAlerts _alerts = createPhoneAlerts();
   StepUp? _stepUp;
   String? _stepUpToken;
 
@@ -29,6 +31,6 @@ class LiveHome {
     _recorder ??= DeviceVoiceRecorder();
     _speech ??= DeviceSpeechInput();
     Widget everything(BuildContext context) => EngineLiveHome(baseUrl: officeApiBase, sessionToken: token, onSignOut: onSignOut, voiceRecorder: _recorder, apiFactory: _engine);
-    return LoopScreen(api: _engine(officeApiBase, token), speech: _speech, everything: everything);
+    return LoopScreen(api: _engine(officeApiBase, token), speech: _speech, alerts: _alerts, everything: everything);
   }
 }

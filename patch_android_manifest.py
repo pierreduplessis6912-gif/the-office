@@ -23,6 +23,9 @@ PERMISSIONS = [
     "android.permission.READ_CALENDAR",
     "android.permission.WRITE_CALENDAR",
     "android.permission.POST_NOTIFICATIONS",   # the daily summary notification (Android 13 and later ask the person)
+    "android.permission.SCHEDULE_EXACT_ALARM",   # a reminder with a time rings on the minute (the person can switch exact alarms off in Android settings; the alert then comes a little late)
+    "android.permission.RECEIVE_BOOT_COMPLETED",   # phone alerts survive a restart of the phone
+    "android.permission.VIBRATE",
 ]
 
 # Real, exact XML required by flutter_web_auth_2 to catch the
@@ -57,6 +60,20 @@ for permission in PERMISSIONS:
             count=1,
         )
 
+# Phone alerts for reminders with a time (flutter_local_notifications scheduled notifications): the plugin's own documented receivers, so an alert rings with the app closed and is set again after a restart.
+ALERT_RECEIVERS = """    <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+    <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+        <intent-filter>
+            <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+        </intent-filter>
+    </receiver>
+"""
+if "ScheduledNotificationReceiver" not in content:
+    content = re.sub(r"(\s*)(</application>)", rf"\1{ALERT_RECEIVERS}\1\2", content, count=1)
+
 if "com.linusu.flutter_web_auth_2.CallbackActivity" not in content:
     content = re.sub(r"(\s*)(</application>)", rf"\1{CALLBACK_ACTIVITY}\1\2", content, count=1)
 
@@ -87,6 +104,7 @@ final = open(MANIFEST_PATH).read()
 for permission in PERMISSIONS:
     assert permission in final, f"missing permission after patch: {permission}"
 assert "com.linusu.flutter_web_auth_2.CallbackActivity" in final, "missing CallbackActivity after patch"
+assert "ScheduledNotificationReceiver" in final and "ScheduledNotificationBootReceiver" in final, "missing the phone alert receivers after patch"
 assert "android.speech.RecognitionService" in final, "missing speech recognition queries block after patch"
 assert "EnableImpeller" in final, "missing Impeller flag after patch"
 print("All permissions, the CallbackActivity, and the Impeller flag confirmed present in manifest.")

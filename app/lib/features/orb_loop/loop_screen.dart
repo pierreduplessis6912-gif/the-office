@@ -7,6 +7,7 @@ import '../../core/ui/calendar_page.dart';
 import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
 import '../../data/orb_asker.dart';
+import '../../data/phone_alerts.dart';
 import '../../data/reminders.dart';
 import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
@@ -20,7 +21,7 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, required this.everything, this.speech});
+  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts});
   final EngineApi api;
 
   /// The rest of the app, until its rooms are rebuilt: opened from "Everything".
@@ -28,6 +29,9 @@ class LoopScreen extends StatefulWidget {
 
   /// Null where there is no microphone (the person types).
   final SpeechInput? speech;
+
+  /// The phone's alarm clock for reminders that have a time; null where there is none (tests, the web).
+  final PhoneAlerts? alerts;
 
   @override
   State<LoopScreen> createState() => _LoopScreenState();
@@ -54,7 +58,10 @@ class _LoopScreenState extends State<LoopScreen> {
     if (api is RemindersApi) {
       try {
         final r = await (api as RemindersApi).listReminders();
-        todo = parseReminders(r.status, r.body)?.open ?? 0;
+        final data = parseReminders(r.status, r.body);
+        todo = data?.open ?? 0;
+        // the phone's alarms follow the list: whatever was moved, ticked, dropped or added is made right here
+        if (data != null) widget.alerts?.reconcile(planAlerts(data.reminders, DateTime.now()));
       } catch (_) {}
     }
     _attention = attention;
