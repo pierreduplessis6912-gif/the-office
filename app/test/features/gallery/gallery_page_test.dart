@@ -15,6 +15,8 @@ void main() {
     }
     expect(t.takeException(), isNull);
     await t.scrollUntilVisible(find.text('Floor job'), 300, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Floor job'));
+    await t.pump();
     await t.tap(find.text('Floor job'));
     await t.pump();
     await t.fling(find.byType(Scrollable).first, const Offset(0, 5000), 8000);

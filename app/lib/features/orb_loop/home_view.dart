@@ -66,8 +66,8 @@ class _HomeViewState extends State<HomeView> {
                 ),
               ),
             ),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            for (final e in widget.embers) Ember(label: e.label, count: e.count, onTap: () => widget.onEmber(e.kind)),
+          Row(children: [
+            for (final e in widget.embers) Expanded(child: Center(child: Ember(label: e.label, count: e.count, onTap: () => widget.onEmber(e.kind)))),
           ]),
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
