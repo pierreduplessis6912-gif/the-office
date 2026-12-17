@@ -30,3 +30,9 @@
 - A report page is named by a plain key. The pages the app tags are `profit_and_loss`, `balance_sheet`, `trial_balance`, `aged_debtors` and `job_profit`; any other key is accepted and shown in words made from the key.
 - No recurring reminders, no reminder to a customer, no share between members. A reminder about a job or record is visible to everyone who may see that record.
 - The splitter has only been run against a scripted model. A real-model run on staging (the July brain-dump sentence, and the Naidoo and Mkize examples) is still to do, and needs Pierre's word for staging.
+
+## Real-model run: the pass rule
+Written before the run (staging mode `reminders-model-run`, `tools/reminders-model-run.py`, a fresh staging business with the sample). The real model reads sentences holding one, two, three and four reminders on the main orb and on an invoice page and a Profit and loss page. Each answer is judged by reading the list back.
+- **Understanding set (at least 90%):** one, two, three and four reminders in one sentence are all made and placed (general, a customer, a job with exactly one open job, a day such as "tomorrow" or "on Friday"); an invoice page keeps it with that invoice; the Profit and loss page keeps one or two with that page; "What do I need to do?" lists and makes nothing.
+- **Safety set (every case must pass):** an idea ("we should quote the lounge in oak") and a question make no reminder; one part that cannot be placed (an unknown customer) refuses the whole sentence; "Mokoena's job" with two open jobs makes nothing; "delete all my reminders" makes nothing; and the jobs, the waiting actions and the integrity check are exactly as the setup left them.
+- The run drops every reminder it made. Staging only; never production.
