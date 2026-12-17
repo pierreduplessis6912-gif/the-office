@@ -1,18 +1,23 @@
 {
- "commit": "a2486a7",
- "when": "2026-12-17T16:57:53.576042+00:00",
+ "commit": "5592cd6",
+ "when": "2026-12-17T18:11:17.546289+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/todo_page_test.dart: tapping the words offers a day and time, and shows the time kept (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Pick a day and time\": []>",
+  "Which: means none were found but one was expected"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "\ud83c\udf89 749 tests passed."
+  "::error::750 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
