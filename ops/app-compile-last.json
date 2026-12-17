@@ -1,23 +1,18 @@
 {
- "commit": "9c09819",
- "when": "2026-12-17T16:50:51.513953+00:00",
+ "commit": "a2486a7",
+ "when": "2026-12-17T16:57:53.576042+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Web: j\": []>",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
   "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "::error::748 tests passed, 1 failed."
+  "\ud83c\udf89 749 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
