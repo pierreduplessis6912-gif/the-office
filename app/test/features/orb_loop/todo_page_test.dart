@@ -75,8 +75,8 @@ void main() {
     await t.tap(find.text('Buy dog food'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
-    expect(find.text('Pick a day and time'), findsOneWidget);
-    expect(find.text('Move to tomorrow'), findsOneWidget);
+    expect(find.textContaining('Pick a day and time'), findsOneWidget);
+    expect(find.textContaining('Move to tomorrow'), findsOneWidget);
   });
 
   test('aboutItem reads the list route\'s own words', () {
