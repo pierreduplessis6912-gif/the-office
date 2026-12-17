@@ -19,8 +19,9 @@ void main() {
     await t.pump();
     await t.tap(find.text('Floor job'));
     await t.pump();
-    await t.fling(find.byType(Scrollable).first, const Offset(0, 5000), 8000);
-    await t.pump(const Duration(seconds: 3));
+    await t.scrollUntilVisible(find.byKey(const Key('gallery-note')), -600, scrollable: find.byType(Scrollable).first, maxScrolls: 200);
+    await t.ensureVisible(find.byKey(const Key('gallery-note')));
+    await t.pump();
     expect(find.text('Web: j'), findsOneWidget);
   });
 
