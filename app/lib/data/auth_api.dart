@@ -46,6 +46,9 @@ class HttpAuthApi implements AuthApi {
   final http.Client _client;
   HttpAuthApi(this.baseUrl, [http.Client? client]) : _client = client ?? http.Client();
 
+  /// What the last exchange got back, for the sign-in screen to show.
+  String lastNote = 'not tried';
+
   @override
   Future<AuthSession?> exchange(String code, String verifier) async {
     try {
@@ -54,11 +57,13 @@ class HttpAuthApi implements AuthApi {
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({'code': code, 'code_verifier': verifier, 'device': deviceName()}),
       );
+      lastNote = 'status ${res.statusCode}';
       if (res.statusCode != 200) return null;
       final body = jsonDecode(res.body);
       if (body is! Map || body['token'] is! String) return null;
       return AuthSession(body['token'] as String, email: body['email'] as String?, role: body['role'] as String?);
-    } catch (_) {
+    } catch (e) {
+      lastNote = 'no connection: ${e.runtimeType}';
       return null;
     }
   }

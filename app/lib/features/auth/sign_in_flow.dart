@@ -14,8 +14,13 @@ class GoogleSignInFlow implements SignInFlow {
   final AuthApi api;
   const GoogleSignInFlow(this.baseUrl, this.api);
 
+  /// Which step failed last time, in a few plain words, so the screen can say so instead of guessing.
+  static String? lastWhy;
+  String? get why => lastWhy;
+
   @override
   Future<AuthSession?> run() async {
+    lastWhy = null;
     try {
       final pkce = Pkce.create();
       final result = await FlutterWebAuth2.authenticate(
@@ -23,9 +28,17 @@ class GoogleSignInFlow implements SignInFlow {
         callbackUrlScheme: 'theoffice',
       );
       final code = Uri.parse(result).queryParameters['code'];
-      if (code == null) return null;
-      return api.exchange(code, pkce.verifier);
-    } catch (_) {
+      final err = Uri.parse(result).queryParameters['error'];
+      if (code == null) {
+        lastWhy = err != null ? 'the server said: $err' : 'no code came back to the app';
+        return null;
+      }
+      final session = await api.exchange(code, pkce.verifier);
+      if (session == null) lastWhy = 'the server refused the code (${api is HttpAuthApi ? (api as HttpAuthApi).lastNote : 'unknown'})';
+      return session;
+    } catch (e) {
+      final text = e.toString().replaceAll(RegExp(r'\s+'), ' ');
+      lastWhy = 'the browser step stopped: ${text.length > 90 ? text.substring(0, 90) : text}';
       return null;
     }
   }

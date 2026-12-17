@@ -37,7 +37,9 @@ class AuthController extends ChangeNotifier {
     notice = null;
     final session = await flow.run();
     if (session == null) {
-      notice = 'Sign-in did not finish. Try again.';
+      final f = flow;
+      final why = f is GoogleSignInFlow ? f.why : null;
+      notice = why == null ? 'Sign-in did not finish. Try again.' : 'Sign-in did not finish ($why). Try again.';
       return _set(AuthPhase.signedOut);
     }
     await store.write(session.token);
