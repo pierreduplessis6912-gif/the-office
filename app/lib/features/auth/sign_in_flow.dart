@@ -9,6 +9,14 @@ abstract class SignInFlow {
   Future<AuthSession?> run();
 }
 
+/// The server that is live today (before the code swap is switched on) puts the session straight in the address; the earlier app accepts that too, so this one does. Null when the address carries no token.
+AuthSession? sessionFromOlderServer(Uri back) {
+  final q = back.queryParameters;
+  final token = q['token'];
+  if (token == null || token.isEmpty) return null;
+  return AuthSession(token, email: q['email'], role: q['role']);
+}
+
 class GoogleSignInFlow implements SignInFlow {
   final String baseUrl;
   final AuthApi api;
@@ -28,7 +36,10 @@ class GoogleSignInFlow implements SignInFlow {
         callbackUrlScheme: 'theoffice',
       );
       final code = Uri.parse(result).queryParameters['code'];
-      final err = Uri.parse(result).queryParameters['error'];
+      final back = Uri.parse(result);
+      final older = sessionFromOlderServer(back);
+      if (code == null && older != null) return older;
+      final err = back.queryParameters['error'];
       if (code == null) {
         lastWhy = err != null ? 'the server said: $err' : 'no code came back to the app';
         return null;
