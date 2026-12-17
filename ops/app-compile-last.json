@@ -1,18 +1,35 @@
 {
- "commit": "7b688f0",
- "when": "2026-12-17T16:34:00.856321+00:00",
- "analyze": "failure",
- "analyze_errors": 6,
- "analyze_error_lines": [
-  "error \u2022 Const variables must be initialized with a constant value. Try changing the initializer to be a constant expression \u2022 lib/features/orb_loop/embers.dart:10:3 \u2022 const_initialized_with_non_consta",
-  "error \u2022 The keys in a const map literal must be constant. Try removing the keyword 'const' from the map literal \u2022 lib/features/orb_loop/embers.dart:10:3 \u2022 non_constant_map_key",
-  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/embers.dart:10:13 \u2022 un",
-  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/embers.dart:34:26 \u2022 un",
-  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/embers.dart:45:36 \u2022 un",
-  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/loop_screen.dart:84:34"
+ "commit": "3bab2af",
+ "when": "2026-12-17T16:43:17.989822+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_controller_test.dart: embers: the engine kinds decide which light, and approvals have their own count (failed)",
+  "Expected: true",
+  "Actual: <false>",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: home: the orb, the five embers (lit where something waits), and Everything (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: typing a question: the answer, the proof behind a line, and back home (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: speaking: the words are heard, the answer comes, and Ask something else listens again (failed)",
+  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
+  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: approve: one held item, exactly what would be recorded, then Done (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: approve: a refusal is shown as the engine said it, and nothing is lost (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: an ember opens the engine's own items for it (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: nothing waiting: Approve says so plainly (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Web: j\": []>",
+  "Which: means none were found but one was expected"
  ],
- "tests": "skipped",
- "failing_lines": [],
- "test_tail": [],
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "::endgroup::",
+  "",
+  "::error::740 tests passed, 9 failed."
+ ],
  "build": "skipped"
 }
