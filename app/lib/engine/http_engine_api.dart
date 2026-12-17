@@ -10,11 +10,12 @@ import '../core/request_timings.dart';
 import '../data/import_preview.dart' show Importer;
 import '../data/orb_asker.dart' show Converser;
 import '../data/glossary.dart' show GlossaryWriter;
+import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -277,4 +278,20 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   @override
   Future<EngineResponse> saveWord(String term, String meaning) => _post('/engine/glossary', <String, Object?>{'term': term.trim(), 'meaning': meaning.trim()});
+
+  // Reminders (docs/decisions/reminders.md): recorded at once, never held.
+  static const Set<String> _reminderActions = <String>{'done', 'drop', 'reopen', 'move'};
+
+  @override
+  Future<EngineResponse> listReminders({String status = 'open', String? about}) =>
+      _get('/engine/reminders?status=${Uri.encodeQueryComponent(status)}${about == null ? '' : '&about=${Uri.encodeQueryComponent(about)}'}');
+
+  @override
+  Future<EngineResponse> addReminders(List<Map<String, Object?>> items, {String? said}) => _post('/engine/reminders', <String, Object?>{'items': items, if (said != null) 'said': said, 'channel': 'app'});
+
+  @override
+  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? reason}) {
+    if (!_reminderActions.contains(action)) return Future<EngineResponse>.value(_notFound);
+    return _post('/engine/reminders/$action', <String, Object?>{'reminderId': id, if (action == 'move') 'dueOn': dueOn, if (reason != null) 'reason': reason});
+  }
 }

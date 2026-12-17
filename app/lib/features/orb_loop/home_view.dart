@@ -1,4 +1,4 @@
-// Home: the resting orb, four embers, and the way to everything else. Tap the orb and talk; or type instead. Nothing here is a list or a dashboard: a lit ember means something waits there, and that is all it says.
+// Home: the resting orb, five embers, and the way to everything else. Tap the orb and talk; or type instead. Nothing here is a list or a dashboard: a lit ember means something waits there, and that is all it says.
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';

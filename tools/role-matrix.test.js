@@ -1032,6 +1032,8 @@ async function expect(role, method, path, want) {
   await require('./engine-print.test.js')({ check, bundleTo, srcDir });
   await require('./engine-brand.test.js')({ check, bundleTo, srcDir });
   await require('./engine-memory.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-reminders.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-interpret-reminders.test.js')({ check, bundleTo, srcDir });
   await require('./logo-prep.test.js')({ check, bundleTo, srcDir });
   await require('./logo-fit.test.js')({ check, bundleTo, srcDir });
   await require('./engine-job-done.test.js')({ check, bundleTo, srcDir });

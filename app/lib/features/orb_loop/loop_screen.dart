@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
+import '../../core/ui/todo_page.dart';
 import '../../data/orb_asker.dart';
+import '../../data/reminders.dart';
 import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../engine/engine_api.dart';
@@ -45,8 +47,16 @@ class _LoopScreenState extends State<LoopScreen> {
       final p = parseAttention(r.status, r.body);
       if (p != null) attention = p.items;
     } catch (_) {}
+    var todo = 0;
+    final api = widget.api;
+    if (api is RemindersApi) {
+      try {
+        final r = await (api as RemindersApi).listReminders();
+        todo = parseReminders(r.status, r.body)?.open ?? 0;
+      } catch (_) {}
+    }
     _attention = attention;
-    return embersFrom(held: held, attention: attention);
+    return embersFrom(held: held, attention: attention, todo: todo);
   }
 
   @override
@@ -71,6 +81,9 @@ class _LoopScreenState extends State<LoopScreen> {
   void _ember(EmberKind kind) {
     if (kind == EmberKind.approve) {
       _open(ApprovalsPage(api: widget.api));
+    } else if (kind == EmberKind.todo) {
+      final api = widget.api;
+      if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi));
     } else {
       _open(ItemsPage(kind: kind, items: itemsFor(kind, _attention), onEverything: _everything));
     }

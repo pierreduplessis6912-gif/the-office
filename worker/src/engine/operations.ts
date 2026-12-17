@@ -40,3 +40,9 @@ export function proposeCapabilityAs(env: Env, member: Member, request: { capabil
   return proposeCapability(env, { ...request, member });
 }
 export { availabilityOf, observe, withEngineAvailability } from "./availability";
+
+/** What this member may see and do, the same as for a read: used by the member's own direct acts (reminders), which are recorded at once and so cannot go through a held proposal. */
+export async function viewerOf(env: Env, member: Member): Promise<{ perms: ReturnType<typeof permissionsFor>; available: Set<string>; email: string | null }> {
+  const scoped = await withEngineAvailability(env);
+  return { perms: permissionsFor(member.caps), available: new Set(CAPABILITY_IDS.filter((id) => isAvailable(scoped, id))), email: member.email };
+}

@@ -16,8 +16,10 @@ import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
 import { explainRead, type Told } from "./explain";
-import { MEMORY_KINDS } from "./memory";
-import { JOB_DAY_WORDS, JOB_PERIODS, speechFor, type BillLine } from "./speech";
+import { MEMORY_KINDS, terms } from "./memory";
+import { MAX_PER_SENTENCE, MAX_REMINDER_CHARS, isPageKey } from "./reminders";
+import { allJobs } from "./jobs";
+import { JOB_DAY_WORDS, JOB_PERIODS, JOB_WORD, speechFor, type BillLine, type ReminderItem } from "./speech";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
 export { isModelName } from "../model-routes";
@@ -76,6 +78,8 @@ function catalogue(): Entry[] {
     // ---- selling (docs/decisions/interpreter-sell.md): a quotation of ONE line, from a sentence. The customer is a WORD, the amount is whole cents, VAT is stated or the sentence is not understood; the engine finds the customer, works the tax out and dates it (today). ----
     speechEntry("quotation.create"),
     // ---- memory (docs/decisions/memory.md): what the business remembers, by sentence. A note is the PERSON'S OWN WORDS (never the model's paraphrase); the model only says which kind it is and, if one was named, whose. ----
+    speechEntry("reminder.add"),
+    speechEntry("reminders.find"),
     speechEntry("memory.recall"),
     speechEntry("memory.note"),
     speechEntry("invoice.draft"),
@@ -256,6 +260,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   if (s.notWhen?.some((re) => re.test(text))) return no();   // a sentence that narrows, names or acts is not the plain question this entry answers
   const said: Record<string, string> = {};
   let billLines: BillLine[] | undefined;
+  let reminderItems: ReminderItem[] | undefined;
   let itemId: number | null = null;
   // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood (real model run 44120067321, S3)
   if (s.write && Object.values(s.slots).some((x) => x.kind === "day") && args.when === undefined && JOB_DATE_TALK.test(text)) return no();
@@ -319,6 +324,52 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         if (sum > MAX_MODEL_AMOUNT_CENTS) return no();
         billLines = got; break;
       }
+      case "reminders": {
+        // one sentence, several things to do: each is the person's OWN words (every word of it must be in the sentence), a day only if the sentence says it, a name resolved by the engine; one that cannot be resolved refuses the whole sentence, so none is half-kept
+        if (!Array.isArray(v) || v.length === 0 || v.length > MAX_PER_SENTENCE) return no();
+        const saidStems = new Set(terms(text));
+        const got: ReminderItem[] = [];
+        for (const it of v as unknown[]) {
+          if (!isObject(it) || Object.keys(it).some((k) => !["what", "about", "onJob", "when"].includes(k))) return no();
+          if (!isShort(it.what, MAX_REMINDER_CHARS)) return no();
+          const what = (it.what as string).trim(), ws = terms(what);
+          if (ws.length === 0 || !ws.every((w) => saidStems.has(w))) return no();
+          let dueOn: string | null = null;
+          if (it.when !== undefined && it.when !== null) {
+            const w = typeof it.when === "string" ? it.when.trim().toLowerCase() : "";
+            if (!(JOB_DAY_WORDS as readonly string[]).includes(w) || !new RegExp(`\\b${w}\\b`, "i").test(text)) return no();   // the sentence itself must say the day
+            dueOn = jobDay(w, today);
+          }
+          if (it.onJob !== undefined && typeof it.onJob !== "boolean") return no();
+          let about: ReminderItem["about"] = null;
+          if (it.about !== undefined && it.about !== null) {
+            if (!isName(it.about)) return no();
+            const named = it.about.trim();
+            let who = await resolveParty(env, member, named, "customer");
+            if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
+            if (who.kind === "refused") return refusedAs(who.code, who.message);
+            if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}. Leave the name out to keep it as a general reminder.`);
+            if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+            about = { kind: "party", id: who.id };
+            if (it.onJob === true) {
+              if (!JOB_WORD.test(text)) return no();   // "for the job" must be said, never guessed
+              const open = await allJobs(env, { partyId: who.id, status: "open" }, today);
+              if (open.length === 0) return refusedAs("not_found", `${who.name} has no open job. Say it without "job" to keep it against ${who.name}.`);
+              if (open.length > 1) return refusedAs("invalid_input", `Which job for ${who.name}? ${open.slice(0, 5).map((j) => j.description).join("; ")}.`);
+              about = { kind: "job", id: open[0].id };
+            }
+          } else if (scope) {
+            // on a page, what names nobody belongs to the page; off a page it is general
+            if (scope.kind === "invoice" || scope.kind === "quotation") about = { kind: "document", id: scope.id };
+            else if (scope.kind === "customer") about = { kind: "party", id: scope.id };
+            else if (scope.kind === "job") about = { kind: "job", id: scope.id };
+            else if (scope.kind === "report" && scope.key) about = { kind: "page", key: scope.key };
+            else return refusedAs("needs_page", "A payment cannot hold a reminder. Open its invoice and ask again from there.");
+          }
+          got.push({ text: what, dueOn, about });
+        }
+        reminderItems = got; break;
+      }
       case "account": {
         if (absent) break;
         if (typeof v !== "string") return no();
@@ -372,7 +423,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
       }
     }
   }
-  const ctx = { env, member, today, names, said, text, lines: billLines };
+  const ctx = { env, member, today, names, said, text, lines: billLines, reminders: reminderItems };
   if (s.direct) {
     try {
       const done = await s.direct(values, ctx);
@@ -414,8 +465,16 @@ export async function usable(env: Env, member: Member, opts?: InterpretOptions):
 
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
 /** The page the person is on, passed with the sentence as a hint (never a fence): the kind of record and its number. The route checks its shape; an entry that works from a page (speech.ts `scope`) takes the record from here and never from the model. */
-export interface PageScope { kind: string; id: number }
-export const PAGE_KINDS = ["invoice", "quotation", "customer", "job", "payment"] as const;
+export interface PageScope { kind: string; id: number; key?: string }
+export const PAGE_KINDS = ["invoice", "quotation", "customer", "job", "payment", "report"] as const;
+/** The shape a page tag must have (both routes use it): a record page names its record by number; a report page names the report by a short key, and has no number. */
+export function validScope(sc: unknown): PageScope | null {
+  if (!sc || typeof sc !== "object") return null;
+  const o = sc as { kind?: unknown; id?: unknown; key?: unknown };
+  if (typeof o.kind !== "string" || !(PAGE_KINDS as readonly string[]).includes(o.kind)) return null;
+  if (o.kind === "report") return isPageKey(o.key) ? { kind: "report", id: 0, key: o.key } : null;
+  return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { kind: o.kind, id: o.id } : null;
+}
 export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
@@ -435,7 +494,7 @@ function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
 /** The model's text and WHICH model gave it, or null with the REASONS it gave none (a rehearsal shows them so a run that got nothing back can be diagnosed; a production answer never does). The model, its fallback and the switch between them live in model-routes.ts (route "interpret"). */
 async function askModel(env: Env, entries: Entry[], text: string, opts?: InterpretOptions): Promise<{ content: string | null; why: string | null; via: string | null }> {
   const messages = [{ role: "system", content: systemPrompt(entries, opts) }, { role: "user", content: `<<<\n${text}\n>>>` }];
-  const r = await chat(env, "interpret", { messages, temperature: 0, maxTokens: 200, timeoutMs: opts?.model ? 60_000 : MODEL_TIMEOUT_MS, ...(opts?.model ? { model: opts.model } : {}) });
+  const r = await chat(env, "interpret", { messages, temperature: 0, maxTokens: 400, timeoutMs: opts?.model ? 60_000 : MODEL_TIMEOUT_MS, ...(opts?.model ? { model: opts.model } : {}) });
   return { content: r.content, why: r.why, via: r.via };
 }
 

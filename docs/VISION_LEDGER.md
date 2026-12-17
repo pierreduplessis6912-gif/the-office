@@ -86,7 +86,7 @@ Not every line was re-read in code. Nothing built since 2026-11-30 is connected 
 | Lives inside the tools people already use | **Not met live.** Email, WhatsApp and SMS doors are built and tested, none connected; the app is the only live door |
 | Voice notes, photos, messages, documents become structured knowledge | PARTIAL: voice, photos, emails and texts are kept in the inbox, matched on what is certain and findable (kept photos and voice notes can be seen and played in the app); a bill or receipt photo becomes a held proposal; only what is said as a memory is recalled as knowledge |
 | Knows customers, suppliers, products, jobs, invoices, payments | ENGINE |
-| Appointments, reminders | PARTIAL: jobs and scheduling; no reminders |
+| Appointments, reminders | PARTIAL: jobs and scheduling; **reminders built 2026-12-17** ([decisions/reminders.md](decisions/reminders.md): one record shown on its invoice, job or page and on the full list; one sentence makes several; due ones are in needs-attention); alerts at an exact time not built |
 | Relationships, business events, ideas, decisions | PARTIAL: ideas and decisions are memory (built); business events are the event log; relationships only as party links and the customer overview |
 | Memory, not storage: knowledge gains confidence, context grows | PARTIAL: memory is built and recalled; confidence growth is not |
 | Every conclusion has provenance, every action attributable | ENGINE (strongest part) |

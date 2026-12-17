@@ -28,7 +28,8 @@ void main() {
   test('embers: the engine kinds decide which light, and approvals have their own count', () {
     final e = embersFrom(held: 2, attention: [item('invoice_late'), item('bill_overdue'), item('job_snag'), item('message_unmatched'), item('stock_low')]);
     expect(e.map((x) => x.kind), EmberKind.values);
-    expect(e.map((x) => x.count), [2, 2, 1, 1]);
+    expect(e.map((x) => x.count), [2, 2, 1, 0, 1]);
+    expect(embersFrom(held: 0, attention: [item('reminder_due')], todo: 4).map((x) => x.count), [0, 0, 0, 4, 0]);
     expect(e.every((x) => x.lit), isTrue);
     final none = embersFrom(held: 0, attention: [item('stock_low')]);
     expect(none.any((x) => x.lit), isFalse);

@@ -5,6 +5,7 @@ export const FACT_TABLES = [
   "eng_event", "eng_party", "eng_party_role", "eng_document", "eng_document_line", "eng_document_number",
   "eng_money_movement", "eng_allocation", "eng_reversal", "eng_interpretation",
   "eng_item", "eng_location", "eng_stock_move",   // 0005_engine_stock.sql (stock: items, locations and the movement ledger)
+  "eng_reminder",   // 0019_engine_reminders.sql (what a person said they need to do; done, dropped, reopened and moved are later events)
   "eng_memory", "eng_memory_term",   // 0012_engine_memory.sql (what the business remembered, and its search words)
   "eng_message", "eng_message_match",   // 0013_engine_inbox.sql (what arrived on any channel, and where it belongs)
   "eng_timeoff",   // 0017_engine_timeoff.sql (days an installer is not available; cancelling is a later event)

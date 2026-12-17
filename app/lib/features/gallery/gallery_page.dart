@@ -16,6 +16,7 @@ import '../../core/ui/pivot_table.dart';
 import '../../core/ui/proof_line.dart';
 import '../../core/ui/room_row.dart';
 import 'gallery_drills.dart';
+import 'gallery_reminders.dart';
 
 const String _longName = 'Mokoena & Sons Building and Renovation Contractors (Pty) Ltd, Richards Bay';
 
@@ -61,6 +62,7 @@ class _GalleryPageState extends State<GalleryPage> {
           Text(_note, key: const Key('gallery-note'), style: const TextStyle(color: OfficeColors.orb)),
           const SizedBox(height: 16),
           _section('Drill-downs and an orb answer', const DrillSamples()),
+          _section('Reminders', const ReminderSamples()),
           _section('Orb', Wrap(alignment: WrapAlignment.spaceEvenly, crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, runSpacing: 12, children: [
             for (final s in OrbState.values) Column(children: [OrbView(state: s, size: 110, onTap: () => _said('Orb: ${s.name}')), Text(s.name, style: const TextStyle(fontSize: 12))]),
           ])),

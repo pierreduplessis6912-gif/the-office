@@ -11,12 +11,16 @@ import { allOrders, orderProgress } from "./purchasing";
 import { invokeRead, type ReadOutcome } from "./operations";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
+import { findReminders } from "./reminders";
+import { remindFor } from "./reminder-acts";
+import { viewerOf } from "./operations";
 import { MEMORY_KINDS } from "./memory";
 import { CHANNELS } from "./inbox";
 import { allLeads } from "./leads";
 import { allCases } from "./cases";
 import { allAssets } from "./assets";
 import { allProfiles } from "./parties";
+import { allJobs } from "./jobs";
 import { declareTryIts } from "./tryit";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
@@ -39,14 +43,20 @@ export type Slot =
   | { kind: "day"; optional?: true }                                                  // today, tomorrow or a weekday, which the sentence itself must say; a date said any other way is not understood
   | { kind: "week"; optional?: true }                                                 // this_week, next_week or overdue, worked out from today
   | { kind: "month"; optional?: true }                                                // this_month or last_month, worked out from today into {from, to}
-  | { kind: "range"; optional?: true };                                               // a month or a financial year, worked out from the books' own year end
+  | { kind: "range"; optional?: true }
+  | { kind: "reminders" };                                                            // one or several things the person says they need to do: [{what, about?, onJob?, when?}], at most ten; the words must be the person's own, a name and a day are checked by the engine                                               // a month or a financial year, worked out from the books' own year end
 
-export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[] }
+export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; reminders?: ReminderItem[] }
+/** A reminder as the runner worked it out: the person's words, a day the sentence itself said, and the record or page it is about (the page the person is on, unless they named someone else). */
+export interface ReminderItem { text: string; dueOn: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
 export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
 /** A build may answer with what to show instead of a payload (an ambiguous name). */
 export const answerWith = (outcome: ReadOutcome) => ({ answerWith: outcome });
 /** A payload plus words added to the held answer. */
 export const withNote = (payload: unknown, note: string) => ({ payload, note });
+/** A sentence that says something is to be done: only such a sentence makes a reminder, whatever a model chose. (\"should\" is left out on purpose: \"we should quote the lounge in oak\" is an idea to remember.) */
+export const REMIND_WORDS = /\b(?:remind|reminder|don'?t forget|do not forget|forget to|need(?:s)? to|have to|got to|gotta|must|to-?do|put .{0,30} on my list|add .{0,30} to my list|note to self)\b/i;
+export const JOB_WORD = /\b(?:job|jobs|site|installation)\b/i;
 export const REMEMBER_WORDS = /\b(?:remember|make a note|note that|noted|keep in mind|don'?t forget|do not forget)\b/i;
 export const ATTENTION_NARROWING = /\b(?:only|just|except|excluding|apart from|other than)\b|\b(?!(?:what|that|there|here|who|it|he|she|let)['\u2019]s\b)[a-z]+['\u2019]s\b|\b(?:jobs?|bills?|invoices?|quotes?|quotations?|stock|customers?|suppliers?)\b/i;
 export const ATTENTION_DOING = /\b(?:send|email|e-mail|share|forward|dismiss|snooze|pay|chase|mark|delete|remove|cancel|approve|clear|whatsapp|print|export)\b/i;
@@ -242,6 +252,29 @@ export const SPEECH: readonly Speech[] = [
       if (ready.length > 1) return askInstead("invalid", `${said.customer} has ${ready.length} draft invoices ready. Open the one you mean and issue it from there.`);
       return { draftId: ready[0].id, expectedVersion: ready[0].version };
     } } },
+  { id: "reminder.add", tryIt: { say: "Remind me to buy dog food and get silicone for Naidoo's job" }, describes: "Make a reminder for something the person says they need to do. ONE sentence may hold SEVERAL things to do: give each its own entry in items.",
+    arguments: { items: 'a list with one entry for EACH thing to do: {"what": that one thing in the person\'s own words, copied from the sentence (buy dog food), "about": a customer\'s or supplier\'s name, ONLY if the person named one for that thing, "onJob": true ONLY if the person said it is for that customer\'s job or site, "when": today, tomorrow or a weekday, ONLY if the person said a day for that thing}' },
+    permissions: ["party.read"], gate: "reminders.find", mustSay: REMIND_WORDS, notWhen: [/\?/], slots: { items: { kind: "reminders" } },
+    direct: async (_v, { env, member, text, reminders, today }) => {
+      const made = await remindFor(env, member, { items: (reminders ?? []).map((r) => ({ text: r.text, dueOn: r.dueOn, about: r.about })), said: text.trim(), channel: "assistant" }, "interpret.reminder");
+      const ids = new Set(made.reminders.map((m) => m.reminderId));
+      const back = (await findReminders(env, await viewerOf(env, member), { status: "open" }, today)).reminders.filter((r) => ids.has(r.id));
+      const n = made.reminders.length;
+      return { status: "ok", result: { measure: "reminders_added", reminders: back, message: n === 1 ? "Reminder added." : `${n} reminders added.`, derivedBy: "reminder.add" } };
+    } },
+  { id: "reminders.find", describes: "List what the person needs to do (their reminders), for everything or for one customer: their jobs, invoices and quotations too.", arguments: { about: "a customer's or supplier's name, only if the person named one" },
+    permissions: ["party.read"], slots: { about: { kind: "party", optional: true } },
+    notWhen: [/\b(?:remind|reminder)s?\b.{0,30}\bto\b/i],
+    direct: async (v, { env, member, today }) => {
+      const viewer = await viewerOf(env, member);
+      const all = await findReminders(env, viewer, { status: "open" }, today);
+      if (v.about === undefined) return { status: "ok", result: { measure: "reminders", asOf: today, ...all, derivedBy: "reminders.find" } };
+      const partyId = v.about as number;
+      const jobs = new Set((await allJobs(env, { partyId, status: "any" }, today)).map((j) => j.id));
+      const docs = new Set(((await env.OFFICE_DB.prepare("SELECT id FROM eng_document WHERE party_id = ?").bind(partyId).all<{ id: number }>()).results ?? []).map((d) => d.id));
+      const mine = all.reminders.filter((r) => r.about && ((r.about.kind === "party" && r.about.id === partyId) || (r.about.kind === "job" && jobs.has(r.about.id ?? 0)) || (r.about.kind === "document" && docs.has(r.about.id ?? 0))));
+      return { status: "ok", result: { measure: "reminders", asOf: today, reminders: mine, counts: all.counts, truncated: all.truncated, derivedBy: "reminders.find" } };
+    } },
   { id: "memory.recall", describes: "Look up what the business remembers (notes, decisions, ideas, measurements, promises).", arguments: { question: "the few key words to look for, as the person said them (not a whole sentence)", about: "a customer's or supplier's name, only if the person named one" },
     permissions: ["party.read"], slots: { question: { kind: "text", param: "question", max: 300 }, about: { kind: "party", optional: true } } },
   { id: "memory.note", tryIt: { say: "Remember that Naidoo wants the grey grout" }, describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },

@@ -1,9 +1,11 @@
 // The engine's own HTTP routes (/engine/*), a thin skin over the operation boundary: the route parses the request and calls the SAME function a test or an outside assistant would, then maps the answer to a status.
 // Authentication and the role gate have already run (auth.ts), the mode gate has already refused a legacy business (boundary.ts), and the member's permissions are the engine's, not the route's.
+import { actOnReminder, remindFor } from "./reminder-acts";
+import { businessToday } from "./capabilities";
 import type { Env } from "../types";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import type { Told } from "./explain";
-import { interpretSentence, isModelName, PAGE_KINDS } from "./interpret";
+import { interpretSentence, isModelName, validScope } from "./interpret";
 import { converse, cleanHistory } from "./converse";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
@@ -137,6 +139,29 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       throw e;
     }
   }
+  // Reminders (reminders.ts, reminder-acts.ts): what a person said they need to do. Reading is a read capability; adding, ticking, dropping, reopening and moving are the member's own acts, direct and attributed, never held (no money, no figure).
+  if (request.method === "GET" && path === "/engine/reminders") {
+    const sp = url.searchParams, p: Record<string, unknown> = {};
+    if (sp.get("status")) p.status = sp.get("status");
+    const about = sp.get("about");
+    if (about) { const i = about.indexOf(":"), k = about.slice(0, i), rest = about.slice(i + 1); p.aboutKind = k; if (k === "page") p.aboutKey = rest; else p.aboutId = Number(rest); }
+    return answer(await invokeRead(env, member, "reminders.find", p));
+  }
+  if (request.method === "POST" && ["/engine/reminders", "/engine/reminders/done", "/engine/reminders/drop", "/engine/reminders/reopen", "/engine/reminders/move"].includes(path)) {
+    let body: Record<string, unknown> = {};
+    try { const b = await request.json(); if (b && typeof b === "object" && !Array.isArray(b)) body = b as Record<string, unknown>; } catch { /* an empty body is refused below */ }
+    try {
+      if (path === "/engine/reminders") {
+        const items = Array.isArray(body.items) ? body.items as never[] : [{ text: body.text, dueOn: body.dueOn, about: body.about } as never];
+        return Response.json({ status: "ok", result: await remindFor(env, member, { items, said: typeof body.said === "string" ? body.said : null, channel: typeof body.channel === "string" ? body.channel : "app" }, "reminders.http") });
+      }
+      const action = path.endsWith("/done") ? "done" : path.endsWith("/drop") ? "dropped" : path.endsWith("/reopen") ? "reopened" : "moved";
+      return Response.json({ status: "ok", result: await actOnReminder(env, member, { reminderId: body.reminderId, action, dueOn: body.dueOn, reason: body.reason }, "reminders.http") });
+    } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
+  }
   // The business's own words (glossary.ts): any member reads the list (the conversation uses it for everyone); writing a word is the member's own act, direct and attributed, like any memory. Removing one uses POST /engine/memory/void.
   if (request.method === "GET" && path === "/engine/glossary") return answer(await invokeRead(env, member, "memory.glossary", {}));
   if (request.method === "POST" && path === "/engine/glossary") {
@@ -211,7 +236,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const spec = LEDGER_READS[path];
     const params: Record<string, unknown> = Object.fromEntries(spec.params.filter((k) => url.searchParams.get(k) !== null).map((k) => [k, url.searchParams.get(k)]));
     if (typeof params.bankAccountId === "string" && /^\d+$/.test(params.bankAccountId)) params.bankAccountId = Number(params.bankAccountId);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = businessToday();
     // The app never works out a date: it may ask for "this_month" or "last_month" (profit and loss) or leave the balance sheet's date out (today), and the ENGINE says which dates those are.
     const period = url.searchParams.get("period");
     if ((spec.id === "ledger.profit_and_loss" || spec.id === "ledger.cash_flow" || spec.id === "ledger.cash_flow_indirect") && period !== null) { const range = await periodRange(env, period, today); if (!range) return Response.json({ error: "invalid_payload", message: "period must be this_month, last_month, this_financial_year or last_financial_year" }, { status: 422 }); Object.assign(params, range); }
@@ -326,11 +351,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     // A model as one more interpreter (engine/interpret.ts): the sentence goes to the model, and what it understood goes through the same door as every other client; nothing here approves anything.
     const body = (await request.json().catch(() => null)) as { text?: unknown; explain?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
-    const sc = body.scope as { kind?: unknown; id?: unknown } | undefined;
-    if (body.scope !== undefined && !(sc && typeof sc === "object" && typeof sc.kind === "string" && (PAGE_KINDS as readonly string[]).includes(sc.kind) && typeof sc.id === "number" && Number.isInteger(sc.id) && sc.id > 0)) return Response.json({ error: "invalid_payload", message: "scope must be the page the person is on: {kind: invoice, quotation, customer, job or payment, id: its number}" }, { status: 422 });
+    const sc = body.scope === undefined ? null : validScope(body.scope);
+    if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be the page the person is on: {kind: invoice, quotation, customer, job or payment, id: its number} or {kind: report, key: the report}" }, { status: 422 });
     const prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
-    const r = await interpretSentence(env, member, body.text, new Date().toISOString().slice(0, 10), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}) });
+    const r = await interpretSentence(env, member, body.text, businessToday(), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: sc } : {}) });
     const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
     return Response.json(a.body, { status: a.status });
   }
@@ -338,12 +363,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     // The conversational layer (engine/converse.ts): a model may call the declared reads one after another and put the answer into words; a change it asks for is HELD, nothing here approves anything.
     const body = (await request.json().catch(() => null)) as { text?: unknown; history?: unknown; scope?: unknown; model?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
-    const sc = body.scope as { kind?: unknown; id?: unknown } | undefined;
-    if (body.scope !== undefined && !(sc && typeof sc === "object" && typeof sc.kind === "string" && (PAGE_KINDS as readonly string[]).includes(sc.kind) && typeof sc.id === "number" && Number.isInteger(sc.id) && sc.id > 0)) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number." }, { status: 422 });
+    const sc = body.scope === undefined ? null : validScope(body.scope);
+    if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number, or {kind: report, key}." }, { status: 422 });
     const history = cleanHistory(body.history);
     if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
     const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
-    const r = await converse(env, member, body.text, new Date().toISOString().slice(0, 10), { history, ...(sc ? { scope: { kind: sc.kind as string, id: sc.id as number } } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
+    const r = await converse(env, member, body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
     if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...(r.asked ? { asked: true } : {}), ...(r.learnt ? { learnt: r.learnt } : {}), ...(rehearsal ? { debug: { via: r.via } } : {}) });
     if (r.kind === "not_understood") return Response.json({ error: "not_understood", message: r.message }, { status: 422 });
     return Response.json({ error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) }, { status: 503 });

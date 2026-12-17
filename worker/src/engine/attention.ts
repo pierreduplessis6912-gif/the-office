@@ -10,20 +10,21 @@ import { allProfiles } from "./parties";
 import { reorderSuggestions } from "./stock";
 import type { ViewerContext } from "./records";
 import { findMessages } from "./inbox";
+import { dueReminders } from "./reminders";
 import { allCases } from "./cases";
 import { allAssets } from "./assets";
 import { capacityFor, addDays as addIsoDays } from "./capacity";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null }
 
 const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const rand = (minor: number): string => `R${(minor / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, " ")}`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -104,6 +105,14 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     for (const m of (await findMessages(env, viewer, { status: "unmatched", limit: 20 })).messages.filter((x) => x.direction === "in")) {
       const who = m.fromName ?? m.fromAddress ?? "Someone";
       out.push({ kind: "message_unmatched", title: `${who} sent a ${m.channel} message that is not matched to a customer`, detail: m.body.length > 120 ? `${m.body.slice(0, 117)}...` : m.body, ref: { kind: "message", id: m.id }, dueOn: null, amountMinor: null });
+    }
+  }
+
+  // A reminder that falls due today or is late (docs/decisions/reminders.md): one item each, in the person's own words, only for someone who may see what it is about. A reminder with no day is on the to-do list but is not "needing attention" until it has one.
+  if (viewer.available.has("reminders.find")) {
+    for (const r of await dueReminders(env, viewer, today)) {
+      const late = r.dueOn! < today;
+      out.push({ kind: "reminder_due", title: r.text, detail: `${r.aboutLabel ? `${r.aboutLabel}. ` : ""}${late ? `Was due ${r.dueOn}, ${daysBetween(r.dueOn!, today)} day${daysBetween(r.dueOn!, today) === 1 ? "" : "s"} ago.` : "Due today."}`, ref: { kind: "reminder", id: r.id }, dueOn: r.dueOn, amountMinor: null });
     }
   }
 

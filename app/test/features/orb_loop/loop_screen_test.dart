@@ -107,7 +107,7 @@ void main() {
     addTearDown(t.view.reset);
   }
 
-  testWidgets('home: the orb, the four embers (lit where something waits), and Everything', (t) async {
+  testWidgets('home: the orb, the five embers (lit where something waits), and Everything', (t) async {
     phone(t);
     final h = t.ensureSemantics();
     await t.pumpWidget(host(FakeApi()));
@@ -116,6 +116,7 @@ void main() {
     expect(find.bySemanticsLabel('Approve, 1 waiting'), findsOneWidget);
     expect(find.bySemanticsLabel('Money, 1 waiting'), findsOneWidget);
     expect(find.bySemanticsLabel('Jobs'), findsOneWidget);
+    expect(find.bySemanticsLabel('To do'), findsOneWidget);
     expect(find.bySemanticsLabel('Inbox'), findsOneWidget);
     await t.tap(find.textContaining('Everything'));
     await t.pumpAndSettle();

@@ -863,3 +863,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [First run](docs/decisions/ui-target.md) (new)
 - [What this changes in the onboarding scope](docs/decisions/ui-target.md) (new)
 - [Not yet settled](docs/decisions/ui-target.md) (new)
+
+### [reminders](docs/decisions/reminders.md): Reminders: what a person says they need to do (2026-12-17) (4 sections, listed 2026-12-17)
+- [Reminders: what a person says they need to do](docs/decisions/reminders.md) (new)
+- [What was decided (Pierre, 2026-12-17)](docs/decisions/reminders.md) (new)
+- [Increments](docs/decisions/reminders.md) (new)
+- [Known limits](docs/decisions/reminders.md) (new)

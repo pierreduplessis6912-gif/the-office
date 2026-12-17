@@ -3,6 +3,7 @@ import '../core/orb_answer.dart';
 import 'business_answers.dart';
 import 'margin_answer.dart';
 import 'margin_history_answer.dart';
+import 'reminders.dart';
 
 Map<String, Object?>? _map(Object? v) => v is Map<String, Object?> ? v : (v is Map ? v.cast<String, Object?>() : null);
 
@@ -28,6 +29,10 @@ OrbAnswer? _read(int status, Object? body) {
   if ((understood != null && understood['capability'] == 'reports.margin_history') || (r != null && r['measure'] == 'job_margin_history')) return parseMarginHistory(status, body);
   if ((understood != null && understood['capability'] == 'reports.margin') || (r != null && r['measure'] == 'job_margin')) return parseMargin(status, body);
   final cap = understood == null ? null : understood['capability'];
+  if (r != null && (r['measure'] == 'reminders_added' || r['measure'] == 'reminders')) {
+    final said = parseReminderAnswer(r, DateTime.now());
+    if (said != null) return said;
+  }
   if (r != null) {
     switch (cap) {
       case 'reports.aged_receivables': return parseAged(r, owed: true);

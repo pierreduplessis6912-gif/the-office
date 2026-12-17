@@ -6,6 +6,7 @@
 import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./brand";
 import { SHAREABLE_KINDS, shareFor, shouldRecordOpen } from "./shares";
 import { CHANNELS, DIRECTIONS, MAX_BODY_CHARS, decide, messageById, type Channel, type Suggestion } from "./inbox";
+import { ABOUT_KINDS, MAX_PER_SENTENCE, MAX_REMINDER_CHARS, isPageKey, isoDay, reminderById, type About, type AboutKind } from "./reminders";
 import { MEMORY_KINDS, MAX_MEMORY_CHARS, SUBJECT_KINDS, looksSensitive, memoryById, terms, type MemoryKind, type SubjectKind } from "./memory";
 import type { Env } from "../types";
 import { atomically } from "../atomic";
@@ -1017,6 +1018,74 @@ export async function voidMemory(env: Env, input: { memoryId: number; reason?: s
     if (m.status === "voided") throw new EngineError("invalid_state", "That memory is already withdrawn.");
     const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim().slice(0, 200) : null;
     return { eventId: await appendEvent(tx, "memory.voided", ctx, { memoryId: mid }, reason) };
+  });
+}
+
+
+// ---- reminders (reminders.ts): something a person says they need to do. Recorded straight away (no money, no figure), attributed, and never edited: done, dropped, reopened and moved are later events. ----------------------------------------------------
+export interface ReminderInput { text: unknown; dueOn?: unknown; about?: { kind: unknown; id?: unknown; key?: unknown } | null }
+async function checkedAbout(env: Env, raw: ReminderInput["about"]): Promise<About | null> {
+  if (raw === undefined || raw === null) return null;
+  if (!(ABOUT_KINDS as readonly unknown[]).includes(raw.kind)) throw new EngineError("invalid_input", "A reminder can be about a customer, supplier, document, job or page, or about nothing.");
+  const kind = raw.kind as AboutKind;
+  if (kind === "page") {
+    if (!isPageKey(raw.key)) throw new EngineError("invalid_input", "A page is named by a short key such as profit_and_loss.");
+    return { kind, id: null, key: raw.key };
+  }
+  const aid = raw.id;
+  if (typeof aid !== "number" || !Number.isSafeInteger(aid) || aid < 1) throw new EngineError("invalid_input", "A reminder is about a record named by its number.");
+  const table = kind === "party" ? "eng_party" : kind === "document" ? "eng_document" : "eng_job";
+  if (!(await one(env, `SELECT 1 AS ok FROM ${table} WHERE id = ?`, aid))) throw new EngineError("not_found", "There is no such record to attach it to.");
+  return { kind, id: aid, key: null };
+}
+/** One or several reminders from one sentence, all or none (one transaction). Each keeps the person's own words and the sentence it came from. */
+export async function addReminders(env: Env, input: { items: ReminderInput[]; said?: string | null; channel?: string | null }, ctx: Ctx): Promise<{ reminders: Array<{ reminderId: number; eventId: number }> }> {
+  if (!Array.isArray(input.items) || input.items.length === 0) throw new EngineError("invalid_input", "There is nothing to remind about.");
+  if (input.items.length > MAX_PER_SENTENCE) throw new EngineError("invalid_input", `At most ${MAX_PER_SENTENCE} reminders at a time.`);
+  const said = typeof input.said === "string" && input.said.trim() ? input.said.trim().slice(0, 1000) : null;
+  const channel = typeof input.channel === "string" && input.channel.trim() ? input.channel.trim().slice(0, 30) : null;
+  const checked: Array<{ text: string; dueOn: string | null; about: About | null }> = [];
+  for (const it of input.items) {
+    if (typeof it.text !== "string" || !it.text.trim()) throw new EngineError("invalid_input", "A reminder needs words.");
+    const text = it.text.trim();
+    if (text.length > MAX_REMINDER_CHARS) throw new EngineError("invalid_input", `A reminder is at most ${MAX_REMINDER_CHARS} characters.`);
+    if (!terms(text).length) throw new EngineError("invalid_input", "That has no words to remind about.");
+    if (it.dueOn !== undefined && it.dueOn !== null && !isoDay(it.dueOn)) throw new EngineError("invalid_input", "The day must be a real date (YYYY-MM-DD).");
+    checked.push({ text, dueOn: (it.dueOn as string | null | undefined) ?? null, about: await checkedAbout(env, it.about) });
+  }
+  return inTransaction(env, async (tx) => {
+    const made: Array<{ reminderId: number; eventId: number }> = [];
+    for (const c of checked) {
+      const eventId = await appendEvent(tx, "reminder.added", ctx, { text: c.text, dueOn: c.dueOn, about: c.about, said, channel });
+      const row = await one<{ id: number }>(tx, "INSERT INTO eng_reminder (about_kind, about_id, about_key, event_id) VALUES (?, ?, ?, ?) RETURNING id", c.about?.kind ?? null, c.about?.id ?? null, c.about?.key ?? null, eventId);
+      made.push({ reminderId: Number(row!.id), eventId });
+    }
+    return { reminders: made };
+  });
+}
+export type ReminderAction = "done" | "dropped" | "reopened" | "moved";
+/** Tick it, drop it, bring it back, or move its day. Each is a later event; the reminder itself is never changed. */
+export async function setReminderState(env: Env, input: { reminderId: unknown; action: ReminderAction; dueOn?: unknown; reason?: unknown }, ctx: Ctx): Promise<{ eventId: number }> {
+  const rid = Number(input.reminderId);
+  if (!Number.isSafeInteger(rid) || rid < 1) throw new EngineError("invalid_input", "reminderId must be a reminder number");
+  return inTransaction(env, async (tx) => {
+    const r = await reminderById(tx, rid);
+    if (!r) throw new EngineError("not_found", "There is no such reminder.");
+    const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim().slice(0, 200) : null;
+    if (input.action === "done" || input.action === "dropped") {
+      if (r.status !== "open") throw new EngineError("invalid_state", r.status === "done" ? "That reminder is already done." : "That reminder is already dropped.");
+      return { eventId: await appendEvent(tx, input.action === "done" ? "reminder.done" : "reminder.dropped", ctx, { reminderId: rid }, input.action === "dropped" ? reason : null) };
+    }
+    if (input.action === "reopened") {
+      if (r.status === "open") throw new EngineError("invalid_state", "That reminder is already open.");
+      return { eventId: await appendEvent(tx, "reminder.reopened", ctx, { reminderId: rid }) };
+    }
+    if (input.action === "moved") {
+      if (r.status !== "open") throw new EngineError("invalid_state", "Only an open reminder can be moved.");
+      if (input.dueOn !== null && input.dueOn !== undefined && !isoDay(input.dueOn)) throw new EngineError("invalid_input", "The day must be a real date (YYYY-MM-DD), or none.");
+      return { eventId: await appendEvent(tx, "reminder.moved", ctx, { reminderId: rid, dueOn: (input.dueOn as string | null | undefined) ?? null }) };
+    }
+    throw new EngineError("invalid_input", "action must be done, dropped, reopened or moved");
   });
 }
 
