@@ -1,18 +1,13 @@
 {
- "commit": "a66f3dd",
- "when": "2026-12-17T18:43:35.193072+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 755 tests passed."
+ "commit": "84a7a58",
+ "when": "2026-12-17T19:14:00.333724+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 Undefined class 'PhoneAlerts'. Try changing the name to the name of an existing class, or creating a class with the name 'PhoneAlerts' \u2022 lib/live_home.dart:18:9 \u2022 undefined_class"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
