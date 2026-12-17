@@ -70,8 +70,8 @@ class _HomeViewState extends State<HomeView> {
             for (final e in widget.embers) Ember(label: e.label, count: e.count, onTap: () => widget.onEmber(e.kind)),
           ]),
           const SizedBox(height: 8),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            if (widget.canSpeak) TextButton(onPressed: () => setState(() => _typing = !_typing), child: Text(_typing ? 'Talk instead' : 'Type instead', style: const TextStyle(color: OfficeColors.quiet))) else const SizedBox(),
+          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (widget.canSpeak) TextButton(onPressed: () => setState(() => _typing = !_typing), child: Text(_typing ? 'Talk instead' : 'Type instead', style: const TextStyle(color: OfficeColors.quiet))),
             TextButton(onPressed: widget.onEverything, child: const Text('Everything  →', style: TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600))),
           ]),
         ]),

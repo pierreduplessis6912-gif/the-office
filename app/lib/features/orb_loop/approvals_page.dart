@@ -109,14 +109,13 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
         for (final l in heldLines(h, names: item.names, draft: item.draft)) Ruled(l.label, l.value),
         if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('approve-note'), style: const TextStyle(color: OfficeColors.orb))),
         const SizedBox(height: 18),
-        Row(children: [
+        Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           FilledButton(
             key: const Key('approve'),
             style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 28), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
             onPressed: _working ? null : () => _decide(approve: true),
             child: Text(_working ? 'One moment…' : 'Approve'),
           ),
-          const SizedBox(width: 12),
           TextButton(key: const Key('decline'), onPressed: _working ? null : () => _decide(approve: false), child: const Text('Decline', style: TextStyle(color: OfficeColors.quiet))),
         ]),
         const SizedBox(height: 10),

@@ -17,7 +17,7 @@ class FakeSpeech implements SpeechInput {
   @override
   Future<void> stop() async {
     stops++;
-    gate?.complete(words);
+    if (gate != null && !gate!.isCompleted) gate!.complete(words);
   }
 }
 
