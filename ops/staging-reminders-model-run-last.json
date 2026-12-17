@@ -1,12 +1,12 @@
 {
- "when": "2026-12-17T17:33:10.067581+00:00",
- "run": "50114553441",
- "commit": "ebdd313",
+ "when": "2026-12-17T17:40:36.206514+00:00",
+ "run": "50116176163",
+ "commit": "45c49f3",
  "mode": "reminders-model-run",
- "business": "staging-remindmodel-50114553441",
+ "business": "staging-remindmodel-50116176163",
  "model": "env.AI via /engine/interpret (INTERPRET_MODEL in worker/src/engine/interpret.ts)",
  "understanding": {
-  "passed": 1,
+  "passed": 8,
   "of": 8,
   "needed": 8
  },
@@ -21,16 +21,8 @@
   }
  },
  "model_unavailable": false,
- "passed": false,
- "failed": [
-  "U1",
-  "U2",
-  "U3",
-  "U4",
-  "U5",
-  "U6",
-  "U7"
- ],
+ "passed": true,
+ "failed": [],
  "results": [
   {
    "id": "U1",
@@ -42,8 +34,23 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "get silicone",
+     "dueOn": null,
+     "about": {
+      "kind": "job",
+      "id": 3,
+      "key": null
+     }
+    },
+    {
+     "text": "buy dog food",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U2",
@@ -55,8 +62,28 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "phone the accountant",
+     "dueOn": "2026-12-18",
+     "about": null
+    },
+    {
+     "text": "get trims",
+     "dueOn": null,
+     "about": {
+      "kind": "party",
+      "id": 1,
+      "key": null
+     }
+    },
+    {
+     "text": "buy dog food",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U3",
@@ -68,8 +95,37 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "phone the accountant",
+     "dueOn": "2026-12-18",
+     "about": null
+    },
+    {
+     "text": "chase Mokoena about the invoice",
+     "dueOn": null,
+     "about": {
+      "kind": "party",
+      "id": 1,
+      "key": null
+     }
+    },
+    {
+     "text": "order silicone for Patel's job",
+     "dueOn": null,
+     "about": {
+      "kind": "job",
+      "id": 3,
+      "key": null
+     }
+    },
+    {
+     "text": "buy dog food",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U4",
@@ -81,8 +137,14 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "buy bread",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U5",
@@ -97,8 +159,18 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "order trims",
+     "dueOn": null,
+     "about": {
+      "kind": "document",
+      "id": 1,
+      "key": null
+     }
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U6",
@@ -114,8 +186,18 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "query expenses with the accountant",
+     "dueOn": null,
+     "about": {
+      "kind": "page",
+      "id": null,
+      "key": "profit_and_loss"
+     }
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U7",
@@ -131,8 +213,27 @@
    "error": null,
    "message": "",
    "understood": "reminder.add",
-   "new": [],
-   "passed": false
+   "new": [
+    {
+     "text": "ask about depreciation",
+     "dueOn": null,
+     "about": {
+      "kind": "page",
+      "id": null,
+      "key": "profit_and_loss"
+     }
+    },
+    {
+     "text": "check the fuel figures",
+     "dueOn": null,
+     "about": {
+      "kind": "page",
+      "id": null,
+      "key": "profit_and_loss"
+     }
+    }
+   ],
+   "passed": true
   },
   {
    "id": "U8",
@@ -227,13 +328,10 @@
   }
  ],
  "samples": {
-  "jobs-read": "{\"error\":\"not available for your role\"}",
-  "snap-jobs": "{\"error\":\"not available for your role\"}",
-  "list": "{\"error\":\"not available for your role\"}",
-  "interp-S1": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-S1": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"quotation.create\\\", \\\"arguments\\\": {\\\"customer\\\": ",
   "interp-S2": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
-  "interp-S3": "{\"error\":\"not_found\",\"message\":\"There is no customer or supplier called Zorbadia Holdings. Leave the name out to keep it as a general reminder.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\":\\\"reminder.add\\\"",
-  "interp-S4": "{\"error\":\"invalid_input\",\"message\":\"Which job for Mokoena? Lounge floor; Bedroom blinds.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"what\\\": \\\"measure up ",
+  "interp-S3": "{\"error\":\"not_found\",\"message\":\"There is no customer or supplier called Zorbadia Holdings. Leave the name out to keep it as a general reminder.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\",
+  "interp-S4": "{\"error\":\"invalid_input\",\"message\":\"Which job for Mokoena? Lounge floor; Bedroom blinds.\",\"debug\":{\"modelReply\":\"```json\\n{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"what\\\": \\\"me",
   "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
   "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}"
  },
