@@ -27,7 +27,7 @@ def setup(name, cap, payload):
 def open_list():
     return (call("list", "GET", "/engine/reminders?status=open")[1].get("result") or {}).get("reminders") or []
 def main():
-    call("membership", "POST", "/debug/create-membership", {"google_email": f"staging-remindmodel-accountant-{RUN}@example.com", "role": "accountant"}, False, True)
+    call("membership", "POST", "/debug/create-membership", {"google_email": f"staging-remindmodel-owner-{RUN}@example.com", "role": "owner"}, False, True)
     st0 = call("status-start", "GET", "/admin/engine/status", None, False, True)[1]
     if st0.get("mode") != "engine": call("provision", "POST", "/admin/engine/provision-sample", {"confirm": BIZ}, False, True)
     # party 1 Mokoena has TWO open jobs (so "Mokoena's job" must ask which); party 2 Patel Builders has ONE (so "Patel's job" is placed)
