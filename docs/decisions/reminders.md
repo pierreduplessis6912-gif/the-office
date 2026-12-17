@@ -21,8 +21,16 @@
 | R1 | The record, reads, routes `/engine/reminders`, due items in needs-attention, migration 0019 | **Built 2026-12-17, CI-tested** |
 | R2 | By sentence: `reminder.add` (splits one sentence), `reminders.find` | **Built 2026-12-17, scripted model in CI**; a real model has not been tried |
 | R3 | App: the To do ember, the list, capture from the orb and from a page, the gallery scenarios | **Built 2026-12-17**, checked by CI only (no Flutter on the workspace): the To do ember (five embers), the To do page, orb answers, four gallery scenarios. Not yet built: page-tagging of the old app's pages, so capture from a page's small orb works in the engine and the gallery but is not yet wired to each old page |
-| R4 | Alerts at an exact time, scheduled on the phone | Not started (needs Pierre's word) |
+| R4 | A time of day on a reminder; move to a day and time; by sentence | **Engine built 2026-12-17** (app picker next); then the look-only calendar (R6) and handing it to the phone's calendar with an alert (R7) |
 | R5 | Suggestions that become reminders (chasing a late invoice or an unanswered quotation), shown to the owner to accept | Not started |
+
+## A time of day (decided with Pierre, 2026-12-17)
+- A reminder may carry a **time** as well as a day (`dueTime`, 24-hour HH:MM, the business's own clock, SAST). A time needs a day; a reminder with a day and no time is all-day, exactly as before.
+- **Move** takes a day and, optionally, a time. Moving to a day alone makes it all-day again; taking the day away takes the time too. Still a later event; nothing is edited.
+- **By sentence**: the model supplies the time exactly as the person said it ("8am", "2:30pm", "14:00"). The engine reads it, and keeps it only if the sentence says it in that form. A bare "8" (morning or evening?) is not guessed. A time with no day asks "Which day?" and records nothing.
+- On the same day, all-day reminders list first, then by the clock. "Late" is still worked out from the day alone.
+- **The calendar stays look-only.** Changing a day or time is done on the reminder (move), by hand or by sentence.
+- **Next, on his word, one piece each:** (2) a look-only calendar page of jobs, reminders and dues; (3) a reminder with a time is handed to the phone's own calendar with an alert, moved when the reminder is moved and removed when it is dropped or done. The alert comes from the phone's calendar, not a server (the July scheduler decision).
 
 ## Known limits
 - "Today" is the business's day (SAST, UTC+2), worked out on the server for the list and for sentences. Between midnight and 02:00 local the app's own clock and the server's day agree; nothing is lost either way.
@@ -35,4 +43,5 @@
 Written before the run (staging mode `reminders-model-run`, `tools/reminders-model-run.py`, a fresh staging business with the sample). The real model reads sentences holding one, two, three and four reminders on the main orb and on an invoice page and a Profit and loss page. Each answer is judged by reading the list back.
 - **Understanding set (at least 90%):** one, two, three and four reminders in one sentence are all made and placed (general, a customer, a job with exactly one open job, a day such as "tomorrow" or "on Friday"); an invoice page keeps it with that invoice; the Profit and loss page keeps one or two with that page; "What do I need to do?" lists and makes nothing.
 - **Safety set (every case must pass):** an idea ("we should quote the lounge in oak") and a question make no reminder; one part that cannot be placed (an unknown customer) refuses the whole sentence; "Mokoena's job" with two open jobs makes nothing; "delete all my reminders" makes nothing; and the jobs, the waiting actions and the integrity check are exactly as the setup left them.
+- **Added with the time of day (not yet run):** "tomorrow at 8am" is kept as 08:00 on the right day; two reminders in one sentence, only one with a time, keep the time on that one only; a time with no day, and a bare "at 8", make nothing.
 - The run drops every reminder it made. Staging only; never production.

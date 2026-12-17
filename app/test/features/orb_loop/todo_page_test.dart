@@ -9,9 +9,9 @@ import 'package:the_office/core/ui/todo_page.dart';
 class Recording extends SampleReminders {
   final List<String> calls = <String>[];
   @override
-  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? reason}) {
-    calls.add('$action $id ${dueOn ?? ''}'.trim());
-    return super.reminderAction(id, action, dueOn: dueOn, reason: reason);
+  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? dueTime, String? reason}) {
+    calls.add('$action $id ${dueOn ?? ''} ${dueTime ?? ''}'.trim());
+    return super.reminderAction(id, action, dueOn: dueOn, dueTime: dueTime, reason: reason);
   }
 }
 
@@ -62,6 +62,21 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
     expect(find.textContaining('Nothing to do'), findsOneWidget);
+  });
+
+  testWidgets('tapping the words offers a day and time, and shows the time kept', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(host(SampleReminders()));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    expect(find.text('Tomorrow, 08:00'), findsOneWidget);
+    await t.tap(find.text('Buy dog food'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    expect(find.text('Pick a day and time'), findsOneWidget);
+    expect(find.text('Move to tomorrow'), findsOneWidget);
   });
 
   test('aboutItem reads the list route\'s own words', () {

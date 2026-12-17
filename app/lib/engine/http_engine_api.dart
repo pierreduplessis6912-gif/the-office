@@ -290,8 +290,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   Future<EngineResponse> addReminders(List<Map<String, Object?>> items, {String? said}) => _post('/engine/reminders', <String, Object?>{'items': items, if (said != null) 'said': said, 'channel': 'app'});
 
   @override
-  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? reason}) {
+  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? dueTime, String? reason}) {
     if (!_reminderActions.contains(action)) return Future<EngineResponse>.value(_notFound);
-    return _post('/engine/reminders/$action', <String, Object?>{'reminderId': id, if (action == 'move') 'dueOn': dueOn, if (reason != null) 'reason': reason});
+    return _post('/engine/reminders/$action', <String, Object?>{'reminderId': id, if (action == 'move') 'dueOn': dueOn,
+      if (action == 'move' && dueTime != null) 'dueTime': dueTime, if (reason != null) 'reason': reason});
   }
 }

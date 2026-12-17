@@ -14,15 +14,15 @@ final DateTime _today = DateTime(2026, 12, 17);
 class SampleReminders implements RemindersApi {
   SampleReminders() {
     _add('Buy dog food', null, null);
-    _add('Get silicone for the shower', '2026-12-18', 'Naidoo: bathroom refit');
-    _add('Order trims', '2026-12-17', 'Mkize: invoice 31');
+    _add('Get silicone for the shower', '2026-12-18', 'Naidoo: bathroom refit', time: '08:00');
+    _add('Order trims', '2026-12-17', 'Mkize: invoice 31', time: '14:00');
     _add('Query expenses with the accountant', null, 'Profit and loss');
     _add('Chase Mokoena about the gate code', '2026-12-14', 'Mokoena');
   }
   final List<Map<String, Object?>> _rows = <Map<String, Object?>>[];
   int _next = 1;
 
-  void _add(String text, String? due, String? where) => _rows.add(<String, Object?>{'id': _next++, 'text': text, 'dueOn': due, 'status': 'open', 'aboutLabel': where, 'about': where == null ? null : <String, Object?>{'kind': 'page', 'key': 'x'}});
+  void _add(String text, String? due, String? where, {String? time}) => _rows.add(<String, Object?>{'id': _next++, 'text': text, 'dueOn': due, 'dueTime': time, 'status': 'open', 'aboutLabel': where, 'about': where == null ? null : <String, Object?>{'kind': 'page', 'key': 'x'}});
 
   EngineResponse _ok(Object? body) => EngineResponse(200, body);
 
@@ -45,13 +45,16 @@ class SampleReminders implements RemindersApi {
   }
 
   @override
-  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? reason}) async {
+  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? dueTime, String? reason}) async {
     for (final r in _rows) {
       if (r['id'] != id) continue;
       if (action == 'done') r['status'] = 'done';
       if (action == 'drop') r['status'] = 'dropped';
       if (action == 'reopen') r['status'] = 'open';
-      if (action == 'move') r['dueOn'] = dueOn;
+      if (action == 'move') {
+        r['dueOn'] = dueOn;
+        r['dueTime'] = dueTime;
+      }
     }
     return _ok(<String, Object?>{'status': 'ok'});
   }
@@ -96,19 +99,25 @@ class _ReminderSamplesState extends State<ReminderSamples> {
       ),
       _page('What was kept', const [
         ReminderTile(text: 'Buy dog food', where: 'General'),
-        ReminderTile(text: 'Get silicone', where: 'Naidoo: bathroom refit', due: 'Tomorrow'),
+        ReminderTile(text: 'Get silicone', where: 'Naidoo: bathroom refit', due: 'Tomorrow, 08:00'),
       ]),
       _head('2. On Mkize\'s invoice, the small orb', 'Said on the page, so it belongs to the page. Nothing to choose.'),
       const OrbReply(question: 'Remind me to order trims', sentence: 'Done. I\'ll keep it with Mkize\'s invoice 31.'),
       _page('Invoice 31 · Mkize', const [
-        ReminderTile(text: 'Order trims', where: 'Mkize: invoice 31', due: 'Today'),
+        ReminderTile(text: 'Order trims', where: 'Mkize: invoice 31', due: 'Today, 14:00'),
       ]),
       _head('3. On the Profit and loss page', 'The same, for a report. It shows up there each time you open it.'),
       const OrbReply(question: 'Remind me to query expenses with the accountant', sentence: 'Kept with your Profit and loss.'),
       _page('Profit and loss', const [
         ReminderTile(text: 'Query expenses with the accountant', where: 'Profit and loss'),
       ]),
-      _head('4. The To do list gathers all of it', 'Late first, then today, then coming up, then no day. Tick, tap the words to move or drop. Try it.'),
+      _head('4. Saying a time, and moving to one', 'Say the day and time and it is kept to the minute. Later, tap the words, then "Pick a day and time". A time needs a day; with none, it asks which day.'),
+      const OrbReply(question: 'Remind me to call the accountant tomorrow at 8am', sentence: 'Added. Tomorrow at 08:00.'),
+      _page('What was kept', const [
+        ReminderTile(text: 'Call the accountant', where: 'General', due: 'Tomorrow, 08:00'),
+      ]),
+      const OrbReply(question: 'Remind me to phone the plumber at 8am', sentence: 'Which day for the plumber? Say the day with the time.'),
+      _head('5. The To do list gathers all of it', 'Late first, then today, then coming up, then no day. Tick, tap the words to move or drop. Try it.'),
       Container(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         decoration: BoxDecoration(color: OfficeColors.daylight, borderRadius: BorderRadius.circular(16), border: Border.all(color: OfficeColors.line)),

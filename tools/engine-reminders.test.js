@@ -79,6 +79,16 @@ module.exports = kit.guard('engine reminders', async ({ check }) => {
   await act(owner, late, 'moved', { dueOn: null });
   check((await list(owner)).find((r) => r.id === late).dueOn === null, 'a day can be taken away');
   check(await codeOf(() => act(owner, late, 'moved', { dueOn: 'next week' })) === 'invalid_input', 'a moved day must be a real date');
+  // ---- a time of day: optional, only with a day, moved like the day, never edited
+  await act(owner, late, 'moved', { dueOn: '2026-12-19', dueTime: '08:30' });
+  const timed = (await list(owner)).find((r) => r.id === late);
+  check(timed.dueOn === '2026-12-19' && timed.dueTime === '08:30', 'a reminder can be moved to a day AND a time');
+  check(await codeOf(() => act(owner, late, 'moved', { dueOn: '2026-12-19', dueTime: '25:00' })) === 'invalid_input' && await codeOf(() => act(owner, late, 'moved', { dueOn: '2026-12-19', dueTime: '8am' })) === 'invalid_input', 'a time must be a real 24-hour HH:MM');
+  check(await codeOf(() => act(owner, late, 'moved', { dueOn: null, dueTime: '08:30' })) === 'invalid_input', 'a time needs a day');
+  await act(owner, late, 'moved', { dueOn: '2026-12-19' });
+  check((await list(owner)).find((r) => r.id === late).dueTime === null, 'moving to a day alone makes it all-day again');
+  await act(owner, late, 'moved', { dueOn: null });
+  check((await list(owner)).find((r) => r.id === late).dueTime === null && (await list(owner)).find((r) => r.id === late).dueOn === null, 'taking the day away takes the time too');
 
   // ---- who may see: a hidden record answers like a missing one; a general reminder is its author's
   check(await codeOf(() => add(sales, [{ text: 'ring Mkize', about: { kind: 'party', id: mkize } }])) === 'not_found' && await codeOf(() => add(sales, [{ text: 'ring a ghost', about: { kind: 'party', id: 9999 } }])) === 'not_found', 'a member who may not see a customer cannot attach to it, and it answers like a customer that is not there');
@@ -101,7 +111,7 @@ module.exports = kit.guard('engine reminders', async ({ check }) => {
   // ---- nothing is edited
   const raw = (await w.env.OFFICE_DB.prepare("SELECT type, COUNT(*) AS n FROM eng_event WHERE type LIKE 'reminder.%' GROUP BY type").all()).results;
   const n = Object.fromEntries(raw.map((r) => [r.type, r.n]));
-  check(n['reminder.added'] === 7 && n['reminder.done'] === 1 && n['reminder.dropped'] === 1 && n['reminder.reopened'] === 2 && n['reminder.moved'] === 2, 'every change is a later event: ' + JSON.stringify(n));
+  check(n['reminder.added'] === 7 && n['reminder.done'] === 1 && n['reminder.dropped'] === 1 && n['reminder.reopened'] === 2 && n['reminder.moved'] === 5, 'every change is a later event: ' + JSON.stringify(n));
 
   // ---- what is due shows in "needs attention" (and so in the 06:00 phone summary); a reminder with no day does not
   const att = (await operations.invokeRead(w.env, owner, 'attention.find', { asOf: '2026-12-17' }));

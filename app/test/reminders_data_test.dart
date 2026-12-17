@@ -19,6 +19,13 @@ void main() {
     expect(dueWords('garbage', today), isNull);
   });
 
+  test('whenWords adds the time to the day, but not to a late one', () {
+    expect(whenWords('2026-12-18', '08:30', today), 'Tomorrow, 08:30');
+    expect(whenWords('2026-12-18', null, today), 'Tomorrow');
+    expect(whenWords('2026-12-12', '08:30', today), '5 days late');
+    expect(whenWords(null, null, today), isNull);
+  });
+
   test('parseReminders reads the engine list, and refuses anything else', () {
     final d = parseReminders(200, <String, Object?>{
       'status': 'ok',

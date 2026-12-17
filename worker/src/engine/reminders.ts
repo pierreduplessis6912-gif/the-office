@@ -26,8 +26,11 @@ const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]>
 const parse = (s: string): Record<string, unknown> => { try { const v = JSON.parse(s); return typeof v === "object" && v !== null && !Array.isArray(v) ? v as Record<string, unknown> : {}; } catch { return {}; } };
 export const isoDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
+/** A time of day on the business's clock (SAST), 24-hour HH:MM. A reminder may carry one only with a day. */
+export const isClock = (v: unknown): v is string => typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+
 export interface ReminderInfo {
-  id: number; eventId: number; text: string; said: string | null; dueOn: string | null; overdue: boolean;
+  id: number; eventId: number; text: string; said: string | null; dueOn: string | null; dueTime: string | null; overdue: boolean;
   about: About | null; aboutLabel: string | null;
   status: "open" | "done" | "dropped"; author: string | null; at: string; channel: string | null;
   closedAt: string | null; closedBy: string | null; reason: string | null;
@@ -38,7 +41,7 @@ async function load(env: Env, where: string, ...binds: unknown[]): Promise<Array
   const rows = await many<Row>(env, `SELECT r.id, r.about_kind, r.about_id, r.about_key, r.event_id, e.occurred_at, e.actor_email, e.payload_json FROM eng_reminder r JOIN eng_event e ON e.id = r.event_id ${where} ORDER BY r.id`, ...binds);
   if (!rows.length) return [];
   const later = await many<{ type: string; occurred_at: string; actor_email: string | null; reason: string | null; payload_json: string }>(env, "SELECT type, occurred_at, actor_email, reason, payload_json FROM eng_event WHERE type IN ('reminder.done','reminder.dropped','reminder.reopened','reminder.moved') ORDER BY id");
-  const state = new Map<number, { status: "open" | "done" | "dropped"; dueOn?: string | null; at: string | null; by: string | null; reason: string | null }>();
+  const state = new Map<number, { status: "open" | "done" | "dropped"; dueOn?: string | null; dueTime?: string | null; at: string | null; by: string | null; reason: string | null }>();
   for (const ev of later) {
     const p = parse(ev.payload_json); const rid = Number(p.reminderId);
     if (!Number.isInteger(rid)) continue;
@@ -46,16 +49,17 @@ async function load(env: Env, where: string, ...binds: unknown[]): Promise<Array
     if (ev.type === "reminder.done") { s.status = "done"; s.at = ev.occurred_at; s.by = ev.actor_email; s.reason = null; }
     else if (ev.type === "reminder.dropped") { s.status = "dropped"; s.at = ev.occurred_at; s.by = ev.actor_email; s.reason = ev.reason; }
     else if (ev.type === "reminder.reopened") { s.status = "open"; s.at = null; s.by = null; s.reason = null; }
-    else if (ev.type === "reminder.moved") { s.dueOn = isoDay(p.dueOn) ? p.dueOn : null; }
+    else if (ev.type === "reminder.moved") { s.dueOn = isoDay(p.dueOn) ? p.dueOn : null; s.dueTime = s.dueOn !== null && isClock(p.dueTime) ? p.dueTime : null; }
     state.set(rid, s);
   }
   return rows.map((r) => {
     const p = parse(r.payload_json); const s = state.get(r.id);
     const about: About | null = r.about_kind ? { kind: r.about_kind as AboutKind, id: r.about_id, key: r.about_key } : null;
     const original = isoDay(p.dueOn) ? p.dueOn : null;
+    const originalTime = original !== null && isClock(p.dueTime) ? p.dueTime : null;
     return {
       id: r.id, eventId: r.event_id, text: String(p.text ?? ""), said: typeof p.said === "string" ? p.said : null,
-      dueOn: s && "dueOn" in s ? (s.dueOn ?? null) : original, about,
+      dueOn: s && "dueOn" in s ? (s.dueOn ?? null) : original, dueTime: s && "dueOn" in s ? (s.dueTime ?? null) : originalTime, about,
       status: s?.status ?? "open", author: r.actor_email, at: r.occurred_at, channel: typeof p.channel === "string" ? p.channel : null,
       closedAt: s?.at ?? null, closedBy: s?.by ?? null, reason: s?.reason ?? null,
     };
@@ -108,7 +112,7 @@ export async function findReminders(env: Env, viewer: ViewerContext, filter: Rem
   const picked = seen.filter((r) => (want === "any" || r.status === want) && (!a || (!!r.about && r.about.kind === a.kind && (a.kind === "page" ? r.about.key === (a.key ?? null) : r.about.id === (a.id ?? null)))));
   picked.sort((x, y) => {
     const xd = x.dueOn, yd = y.dueOn;
-    if (xd !== null && yd !== null) return xd < yd ? -1 : xd > yd ? 1 : y.id - x.id;
+    if (xd !== null && yd !== null) { if (xd !== yd) return xd < yd ? -1 : 1; const xt = x.dueTime ?? "", yt = y.dueTime ?? ""; return xt !== yt ? (xt < yt ? -1 : 1) : y.id - x.id; }   // the same day: all-day first, then by the clock
     if (xd !== null) return -1;
     if (yd !== null) return 1;
     return y.id - x.id;

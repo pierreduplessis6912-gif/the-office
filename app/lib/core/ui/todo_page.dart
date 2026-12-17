@@ -77,9 +77,9 @@ class _TodoPageState extends State<TodoPage> {
     });
   }
 
-  Future<void> _act(Reminder r, String action, {String? dueOn, String? said}) async {
+  Future<void> _act(Reminder r, String action, {String? dueOn, String? dueTime, String? said}) async {
     try {
-      final x = await widget.api.reminderAction(r.id, action, dueOn: dueOn);
+      final x = await widget.api.reminderAction(r.id, action, dueOn: dueOn, dueTime: dueTime);
       if (x.status != 200) {
         final b = x.body;
         if (mounted) setState(() => _note = b is Map && b['message'] is String ? b['message'] as String : 'That did not go through. Nothing changed.');
@@ -150,6 +150,17 @@ class _TodoPageState extends State<TodoPage> {
     await _load();
   }
 
+  /// A real day, then (optionally) a time. Closing the time picker keeps it all-day. The engine keeps both as a later event; the phone's own calendar is a separate step.
+  Future<void> _pick(Reminder r, DateTime today) async {
+    final first = DateTime(today.year, today.month, today.day);
+    final day = await showDatePicker(context: context, initialDate: first, firstDate: first, lastDate: first.add(const Duration(days: 730)), helpText: 'Which day?');
+    if (day == null || !mounted) return;
+    final t = await showTimePicker(context: context, initialTime: const TimeOfDay(hour: 8, minute: 0), helpText: 'What time? Close for all day', builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: w!));
+    if (!mounted) return;
+    final clock = t == null ? null : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+    await _act(r, 'move', dueOn: _iso(day), dueTime: clock, said: clock == null ? 'Moved to ${dueWords(_iso(day), today)}.' : 'Moved to ${dueWords(_iso(day), today)}, $clock.');
+  }
+
   void _more(BuildContext context, Reminder r) {
     final today = (widget.now ?? DateTime.now)();
     showDrill(context, origin: originOf(context), label: r.text, builder: (c) {
@@ -161,9 +172,10 @@ class _TodoPageState extends State<TodoPage> {
       return DrillCard(children: [
         DrillStory(r.text),
         Ruled('Where it lives', whereWords(r)),
-        Ruled('Day', dueWords(r.dueOn, today) ?? 'No day'),
+        Ruled('Day', whenWords(r.dueOn, r.dueTime, today) ?? 'No day'),
         if (r.said != null && r.said != r.text) Ruled('You said', r.said!),
         const SizedBox(height: 10),
+        DrillAction('Pick a day and time', onTap: () => go(() => _pick(r, today))),
         DrillAction('Move to tomorrow', onTap: () => go(() => _act(r, 'move', dueOn: _iso(today.add(const Duration(days: 1))), said: 'Moved to tomorrow.'))),
         DrillAction('Move to next week', onTap: () => go(() => _act(r, 'move', dueOn: _iso(today.add(const Duration(days: 7))), said: 'Moved to next week.'))),
         if (r.dueOn != null) DrillAction('Take the day away', onTap: () => go(() => _act(r, 'move', said: 'The day was taken away.'))),
@@ -182,7 +194,7 @@ class _TodoPageState extends State<TodoPage> {
             key: ValueKey('reminder-${r.id}'),
             text: r.text,
             where: widget.about == null ? whereWords(r) : null,
-            due: dueWords(r.dueOn, today),
+            due: whenWords(r.dueOn, r.dueTime, today),
             isLate: r.overdue,
             done: _ticked.contains(r.id),
             onTick: () => _tick(r),

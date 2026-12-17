@@ -17,7 +17,7 @@ export async function remindFor(env: Env, member: Member, input: { items: Remind
   return addReminders(env, input, { actorEmail: member.email, contract, contractVersion: 1 });
 }
 
-export async function actOnReminder(env: Env, member: Member, input: { reminderId: unknown; action: ReminderAction; dueOn?: unknown; reason?: unknown }, contract: string): Promise<{ eventId: number }> {
+export async function actOnReminder(env: Env, member: Member, input: { reminderId: unknown; action: ReminderAction; dueOn?: unknown; dueTime?: unknown; reason?: unknown }, contract: string): Promise<{ eventId: number }> {
   const id = Number(input.reminderId);
   const r = Number.isSafeInteger(id) && id > 0 ? await reminderById(env, id) : null;
   const viewer = await viewerOf(env, member);

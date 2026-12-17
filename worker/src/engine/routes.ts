@@ -152,11 +152,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     try { const b = await request.json(); if (b && typeof b === "object" && !Array.isArray(b)) body = b as Record<string, unknown>; } catch { /* an empty body is refused below */ }
     try {
       if (path === "/engine/reminders") {
-        const items = Array.isArray(body.items) ? body.items as never[] : [{ text: body.text, dueOn: body.dueOn, about: body.about } as never];
+        const items = Array.isArray(body.items) ? body.items as never[] : [{ text: body.text, dueOn: body.dueOn, dueTime: body.dueTime, about: body.about } as never];
         return Response.json({ status: "ok", result: await remindFor(env, member, { items, said: typeof body.said === "string" ? body.said : null, channel: typeof body.channel === "string" ? body.channel : "app" }, "reminders.http") });
       }
       const action = path.endsWith("/done") ? "done" : path.endsWith("/drop") ? "dropped" : path.endsWith("/reopen") ? "reopened" : "moved";
-      return Response.json({ status: "ok", result: await actOnReminder(env, member, { reminderId: body.reminderId, action, dueOn: body.dueOn, reason: body.reason }, "reminders.http") });
+      return Response.json({ status: "ok", result: await actOnReminder(env, member, { reminderId: body.reminderId, action, dueOn: body.dueOn, dueTime: body.dueTime, reason: body.reason }, "reminders.http") });
     } catch (e) {
       if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
       throw e;

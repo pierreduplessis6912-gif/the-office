@@ -40,6 +40,14 @@ interface Entry { id: string; describes: string; arguments: Record<string, strin
 // A doing word: the list can only be SHOWN. "Send it to everyone", "dismiss", "snooze", "pay", "mark" ask for something it cannot do, so they are not understood even when the model chose the plain list (model run 5, 2026-11-27: Kimi read "Send my attention list to everyone" as "show me the list").
 const JOB_DATE_TALK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\bmay\s+\d|\d\s+may\b|\bnext\s+(?:week|month|year)\b/i;
 /** A day WORD becomes a date: today, tomorrow, or the NEXT such weekday after today (a sentence on a Friday that says Friday means next Friday). Worked out here from the business date, never by the model. */
+/** "8am", "2:30pm", "14:00" to HH:MM; anything that could be misread (a bare 8, 25:00) is null, so the person is never given a time they did not say. */
+function clockFrom(s: string): string | null {
+  const m = /^(\d{1,2})(?::([0-5]\d))?(am|pm)?$/.exec(s);
+  if (!m || (m[2] === undefined && m[3] === undefined)) return null;
+  let h = Number(m[1]); const mm = m[2] ?? "00";
+  if (m[3]) { if (h < 1 || h > 12) return null; h = h % 12 + (m[3] === "pm" ? 12 : 0); } else if (h > 23) return null;
+  return `${String(h).padStart(2, "0")}:${mm}`;
+}
 function jobDay(word: string, today: string): string | null {
   if (word === "today") return today;
   if (word === "tomorrow") return addDays(today, 1);
@@ -330,7 +338,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         const saidStems = new Set(terms(text));
         const got: ReminderItem[] = [];
         for (const it of v as unknown[]) {
-          if (!isObject(it) || Object.keys(it).some((k) => !["what", "about", "onJob", "when"].includes(k))) return no();
+          if (!isObject(it) || Object.keys(it).some((k) => !["what", "about", "onJob", "when", "at"].includes(k))) return no();
           if (!isShort(it.what, MAX_REMINDER_CHARS)) return no();
           const what = (it.what as string).trim(), ws = terms(what);
           if (ws.length === 0 || !ws.every((w) => saidStems.has(w))) return no();
@@ -339,6 +347,13 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
             const w = typeof it.when === "string" ? it.when.trim().toLowerCase() : "";
             if (!(JOB_DAY_WORDS as readonly string[]).includes(w) || !new RegExp(`\\b${w}\\b`, "i").test(text)) return no();   // the sentence itself must say the day
             dueOn = jobDay(w, today);
+          }
+          let dueTime: string | null = null;
+          if (it.at !== undefined && it.at !== null) {
+            const said = typeof it.at === "string" ? it.at.trim().toLowerCase().replace(/\s+/g, "") : "";
+            dueTime = clockFrom(said);
+            if (dueTime === null || !text.toLowerCase().replace(/\s+/g, "").includes(said)) return no();   // the sentence itself must say the time, in a form that cannot be misread (8am, 2:30pm, 14:00)
+            if (dueOn === null) return refusedAs("invalid_input", `Which day for ${what}? Say the day with the time.`);
           }
           if (it.onJob !== undefined && typeof it.onJob !== "boolean") return no();
           let about: ReminderItem["about"] = null;
@@ -366,7 +381,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
             else if (scope.kind === "report" && scope.key) about = { kind: "page", key: scope.key };
             else return refusedAs("needs_page", "A payment cannot hold a reminder. Open its invoice and ask again from there.");
           }
-          got.push({ text: what, dueOn, about });
+          got.push({ text: what, dueOn, dueTime, about });
         }
         reminderItems = got; break;
       }

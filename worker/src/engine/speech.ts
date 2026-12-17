@@ -48,7 +48,7 @@ export type Slot =
 
 export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; reminders?: ReminderItem[] }
 /** A reminder as the runner worked it out: the person's words, a day the sentence itself said, and the record or page it is about (the page the person is on, unless they named someone else). */
-export interface ReminderItem { text: string; dueOn: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
+export interface ReminderItem { text: string; dueOn: string | null; dueTime: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
 export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
 /** A build may answer with what to show instead of a payload (an ambiguous name). */
 export const answerWith = (outcome: ReadOutcome) => ({ answerWith: outcome });
@@ -253,10 +253,10 @@ export const SPEECH: readonly Speech[] = [
       return { draftId: ready[0].id, expectedVersion: ready[0].version };
     } } },
   { id: "reminder.add", tryIt: { say: "Remind me to buy dog food and get silicone for Naidoo's job" }, describes: "Make a reminder for something the person says they need to do. ONE sentence may hold SEVERAL things to do: give each its own entry in items.",
-    arguments: { items: 'a list with one entry for EACH thing to do: {"what": that one thing in the person\'s own words, copied from the sentence (buy dog food), "about": a customer\'s or supplier\'s name, ONLY if the person named one for that thing, "onJob": true ONLY if the person said it is for that customer\'s job or site, "when": today, tomorrow or a weekday, ONLY if the person said a day for that thing}' },
+    arguments: { items: 'a list with one entry for EACH thing to do: {"what": that one thing in the person\'s own words, copied from the sentence (buy dog food), "about": a customer\'s or supplier\'s name, ONLY if the person named one for that thing, "onJob": true ONLY if the person said it is for that customer\'s job or site, "when": today, tomorrow or a weekday, ONLY if the person said a day for that thing, "at": the time exactly as the person said it (8am, 2:30pm, 14:00), ONLY if the person said a time for that thing}' },
     permissions: ["party.read"], gate: "reminders.find", mustSay: REMIND_WORDS, notWhen: [/\?/], slots: { items: { kind: "reminders" } },
     direct: async (_v, { env, member, text, reminders, today }) => {
-      const made = await remindFor(env, member, { items: (reminders ?? []).map((r) => ({ text: r.text, dueOn: r.dueOn, about: r.about })), said: text.trim(), channel: "assistant" }, "interpret.reminder");
+      const made = await remindFor(env, member, { items: (reminders ?? []).map((r) => ({ text: r.text, dueOn: r.dueOn, dueTime: r.dueTime, about: r.about })), said: text.trim(), channel: "assistant" }, "interpret.reminder");
       const ids = new Set(made.reminders.map((m) => m.reminderId));
       const back = (await findReminders(env, await viewerOf(env, member), { status: "open" }, today)).reminders.filter((r) => ids.has(r.id));
       const n = made.reminders.length;

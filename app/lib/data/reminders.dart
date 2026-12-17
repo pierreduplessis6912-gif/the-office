@@ -9,18 +9,21 @@ abstract class RemindersApi {
   /// GET /engine/reminders. [status] is open, done, dropped or any; [about] is "kind:id" (or "page:key") to list one record's own.
   Future<EngineResponse> listReminders({String status = 'open', String? about});
 
-  /// POST /engine/reminders: one or several, all or none. Each item is {text, dueOn?, about?: {kind, id | key}}. Recorded at once; never held.
+  /// POST /engine/reminders: one or several, all or none. Each item is {text, dueOn?, dueTime? (HH:MM, with a day), about?: {kind, id | key}}. Recorded at once; never held.
   Future<EngineResponse> addReminders(List<Map<String, Object?>> items, {String? said});
 
   /// POST /engine/reminders/{done,drop,reopen,move}: [action] is done, drop, reopen or move.
-  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? reason});
+  Future<EngineResponse> reminderAction(int id, String action, {String? dueOn, String? dueTime, String? reason});
 }
 
 class Reminder {
-  const Reminder({required this.id, required this.text, this.dueOn, this.overdue = false, this.aboutKind, this.aboutId, this.aboutKey, this.aboutLabel, this.status = 'open', this.said});
+  const Reminder({required this.id, required this.text, this.dueOn, this.dueTime, this.overdue = false, this.aboutKind, this.aboutId, this.aboutKey, this.aboutLabel, this.status = 'open', this.said});
   final int id;
   final String text;
   final String? dueOn;
+
+  /// The clock time (HH:MM, 24-hour) when one was set; null means all-day.
+  final String? dueTime;
   final bool overdue;
   final String? aboutKind;
   final int? aboutId;
@@ -50,6 +53,7 @@ Reminder? _reminder(Object? v) {
     id: m['id'] as int,
     text: m['text'] as String,
     dueOn: m['dueOn'] is String ? m['dueOn'] as String : null,
+    dueTime: m['dueTime'] is String ? m['dueTime'] as String : null,
     overdue: m['overdue'] == true,
     aboutKind: about == null ? null : about['kind'] as String?,
     aboutId: about == null ? null : (about['id'] is int ? about['id'] as int : null),
@@ -94,6 +98,13 @@ String? dueWords(String? dueOn, DateTime today) {
   return '${d.day} ${_months[d.month - 1]}';
 }
 
+/// The day and, when there is one, the time: "Tomorrow, 08:30", "Fri", "3 days late". Null when there is no day.
+String? whenWords(String? dueOn, String? dueTime, DateTime today) {
+  final d = dueWords(dueOn, today);
+  if (d == null) return null;
+  return dueTime == null || d.endsWith('late') ? d : '$d, $dueTime';
+}
+
 /// Where a reminder lives, in a few words: the record or page it is about, or "General".
 String whereWords(Reminder r) => r.aboutLabel ?? (r.aboutKind == null ? 'General' : 'Kept with a record');
 
@@ -104,7 +115,7 @@ OrbAnswer? parseReminderAnswer(Map<String, Object?> r, DateTime today) {
   final list = _list(r['reminders']);
   final rows = <AnswerRow>[
     for (final x in list)
-      AnswerRow(x.text, [whereWords(x), if (dueWords(x.dueOn, today) != null) dueWords(x.dueOn, today)!].join(' · ')),
+      AnswerRow(x.text, [whereWords(x), if (whenWords(x.dueOn, x.dueTime, today) != null) whenWords(x.dueOn, x.dueTime, today)!].join(' · ')),
   ];
   if (measure == 'reminders_added') {
     final n = list.length;

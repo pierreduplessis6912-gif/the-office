@@ -12,6 +12,11 @@ module.exports = kit.guard('engine interpret (reminders)', async ({ check }) => 
   const SCRIPT = [
     say(/dog food and get silicone for Mokoena/, call('reminder.add', { items: [{ what: 'buy dog food' }, { what: 'get silicone', about: 'Mokoena', onJob: true }] })),
     say(/measure for Patel Builders job/, call('reminder.add', { items: [{ what: 'measure', about: 'Patel Builders', onJob: true }] })),
+    say(/accountant tomorrow at 8am/, call('reminder.add', { items: [{ what: 'call the accountant', when: 'tomorrow', at: '8am' }] })),
+    say(/bank tomorrow at 2:30 pm/, call('reminder.add', { items: [{ what: 'call the bank', when: 'tomorrow', at: '2:30pm' }] })),
+    say(/plumber at 8am/, call('reminder.add', { items: [{ what: 'call the plumber', at: '8am' }] })),
+    say(/electrician tomorrow at half past nine/, call('reminder.add', { items: [{ what: 'call the electrician', when: 'tomorrow', at: '9:30' }] })),
+    say(/glazier tomorrow at 8/, call('reminder.add', { items: [{ what: 'call the glazier', when: 'tomorrow', at: '8' }] })),
     say(/pet nourishment/, call('reminder.add', { items: [{ what: 'buy pet nourishment' }] })),
     say(/phone Mokoena tomorrow/, call('reminder.add', { items: [{ what: 'phone Mokoena', about: 'Mokoena', when: 'tomorrow' }] })),
     say(/phone Mokoena sometime/, call('reminder.add', { items: [{ what: 'phone Mokoena', about: 'Mokoena', when: 'friday' }] })),
@@ -55,6 +60,20 @@ module.exports = kit.guard('engine interpret (reminders)', async ({ check }) => 
   check(added(r, 'eng_reminder') === 0 && status(r) >= 400 && /no customer or supplier called Nobody/i.test(JSON.stringify(body(r))), 'a name that is nobody refuses the WHOLE sentence: the glue is not kept either');
   r = await ask('Remind me to call the bank and buy glue with ids');
   check(added(r, 'eng_reminder') === 0 && body(r).error === 'not_understood', 'a field the entry does not have (an id) is not understood');
+
+  // ---- a time: only the engine reads it, only as the sentence says it, only with a day
+  r = await ask('Remind me to call the accountant tomorrow at 8am');
+  const t1 = ((body(r).result || {}).reminders || [])[0];
+  check(added(r, 'eng_reminder') === 1 && t1 && t1.dueTime === '08:00' && /^\d{4}-\d{2}-\d{2}$/.test(t1.dueOn), 'a time the sentence says (8am) is kept as 08:00 on the day');
+  r = await ask('Remind me to call the bank tomorrow at 2:30 pm');
+  const t2 = ((body(r).result || {}).reminders || [])[0];
+  check(t2 && t2.dueTime === '14:30', 'pm is read by the engine (2:30 pm is 14:30), spaces and all');
+  r = await ask('Remind me to call the plumber at 8am');
+  check(added(r, 'eng_reminder') === 0 && status(r) >= 400 && /Which day/.test(JSON.stringify(body(r))), 'a time with no day asks which day and records nothing');
+  r = await ask('Remind me to call the electrician tomorrow at half past nine');
+  check(added(r, 'eng_reminder') === 0 && body(r).error === 'not_understood', 'a time the sentence did not say in that form is never invented');
+  r = await ask('Remind me to call the glazier tomorrow at 8');
+  check(added(r, 'eng_reminder') === 0 && body(r).error === 'not_understood', 'a bare 8 (morning or evening?) is not guessed');
 
   // ---- questions and plain remembering are not reminders
   r = await ask('Do I need to buy dog food?');
