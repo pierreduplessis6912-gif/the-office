@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
+import '../../core/ui/calendar_page.dart';
 import '../../core/ui/todo_page.dart';
+import '../../data/calendar.dart';
 import '../../data/orb_asker.dart';
 import '../../data/reminders.dart';
 import '../../data/speech_input.dart';
@@ -76,6 +78,11 @@ class _LoopScreenState extends State<LoopScreen> {
     if (mounted) _c.refresh();
   }
 
+  void _calendar() {
+    final api = widget.api;
+    if (api is CalendarApi) _open(CalendarPage(api: api as CalendarApi));
+  }
+
   void _everything() => _open(Builder(builder: widget.everything));
 
   void _ember(EmberKind kind) {
@@ -92,7 +99,7 @@ class _LoopScreenState extends State<LoopScreen> {
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, onCalendar: widget.api is CalendarApi ? _calendar : null);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);

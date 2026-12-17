@@ -140,9 +140,16 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     }
   }
   // Reminders (reminders.ts, reminder-acts.ts): what a person said they need to do. Reading is a read capability; adding, ticking, dropping, reopening and moving are the member's own acts, direct and attributed, never held (no money, no figure).
+  // The calendar (calendar.ts): look only. What falls on each day between two dates, for what this member may see.
+  if (request.method === "GET" && path === "/engine/calendar") {
+    const sp = url.searchParams, p: Record<string, unknown> = {};
+    for (const k of ["from", "to", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);
+    return answer(await invokeRead(env, member, "calendar.find", p));
+  }
   if (request.method === "GET" && path === "/engine/reminders") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
     if (sp.get("status")) p.status = sp.get("status");
+    if (sp.get("asOf")) p.asOf = sp.get("asOf");   // the app's own date, so the list is by the person's day
     const about = sp.get("about");
     if (about) { const i = about.indexOf(":"), k = about.slice(0, i), rest = about.slice(i + 1); p.aboutKind = k; if (k === "page") p.aboutKey = rest; else p.aboutId = Number(rest); }
     return answer(await invokeRead(env, member, "reminders.find", p));

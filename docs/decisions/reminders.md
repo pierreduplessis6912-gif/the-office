@@ -21,7 +21,7 @@
 | R1 | The record, reads, routes `/engine/reminders`, due items in needs-attention, migration 0019 | **Built 2026-12-17, CI-tested** |
 | R2 | By sentence: `reminder.add` (splits one sentence), `reminders.find` | **Built 2026-12-17, scripted model in CI**; a real model has not been tried |
 | R3 | App: the To do ember, the list, capture from the orb and from a page, the gallery scenarios | **Built 2026-12-17**, checked by CI only (no Flutter on the workspace): the To do ember (five embers), the To do page, orb answers, four gallery scenarios. Not yet built: page-tagging of the old app's pages, so capture from a page's small orb works in the engine and the gallery but is not yet wired to each old page |
-| R4 | A time of day on a reminder; move to a day and time; by sentence | **Engine built 2026-12-17** (app picker next); then the look-only calendar (R6) and handing it to the phone's calendar with an alert (R7) |
+| R4 | A time of day on a reminder; move to a day and time; by sentence | **Engine built 2026-12-17** (app picker next); then the look-only calendar (R6, **built 2026-12-17**) and handing it to the phone's calendar with an alert (R7, not started) |
 | R5 | Suggestions that become reminders (chasing a late invoice or an unanswered quotation), shown to the owner to accept | Not started |
 
 ## A time of day (decided with Pierre, 2026-12-17)
@@ -31,6 +31,12 @@
 - On the same day, all-day reminders list first, then by the clock. "Late" is still worked out from the day alone.
 - **The calendar stays look-only.** Changing a day or time is done on the reminder (move), by hand or by sentence.
 - **Next, on his word, one piece each:** (2) a look-only calendar page of jobs, reminders and dues; (3) a reminder with a time is handed to the phone's own calendar with an alert, moved when the reminder is moved and removed when it is dropped or done. The alert comes from the phone's calendar, not a server (the July scheduler decision).
+
+## The calendar (decided with Pierre, 2026-12-17)
+- **Look only.** `calendar.find` (`GET /engine/calendar?from=&to=&asOf=`, at most 62 days) gives what falls on each day, derived on every read; it writes and stores nothing. The app shows a week at a time (arrows, swipe, "This week"); tapping an entry shows it and says where to change it.
+- **What is on it:** open reminders with a day (with their time), open jobs on their booked day, bills you owe on their due day, and invoices owed to you on their RECORDED due day (the 30-day fallback of needs-attention is a rule, not a fact, so it is not placed on a day).
+- **Who sees what:** each kind needs the same permission as its own list (jobs: `job.read`; bills: `bill.read`; invoices: `receivables.read`), and the answer does not hint at a kind the viewer may not read. Reminders follow what they are about.
+- Changing a day or time is done on the thing itself, never on the calendar.
 
 ## Known limits
 - "Today" is the business's day (SAST, UTC+2), worked out on the server for the list and for sentences. Between midnight and 02:00 local the app's own clock and the server's day agree; nothing is lost either way.

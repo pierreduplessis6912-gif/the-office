@@ -10,12 +10,13 @@ import '../core/request_timings.dart';
 import '../data/import_preview.dart' show Importer;
 import '../data/orb_asker.dart' show Converser;
 import '../data/glossary.dart' show GlossaryWriter;
+import '../data/calendar.dart' show CalendarApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -280,6 +281,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   Future<EngineResponse> saveWord(String term, String meaning) => _post('/engine/glossary', <String, Object?>{'term': term.trim(), 'meaning': meaning.trim()});
 
   // Reminders (docs/decisions/reminders.md): recorded at once, never held.
+  @override
+  Future<EngineResponse> calendar({required String from, required String to, String? asOf}) => _get('/engine/calendar?from=$from&to=$to${asOf == null ? '' : '&asOf=$asOf'}');
+
   static const Set<String> _reminderActions = <String>{'done', 'drop', 'reopen', 'move'};
 
   @override

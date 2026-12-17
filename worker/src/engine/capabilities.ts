@@ -3,6 +3,7 @@
 // against (and, for a payment, the EXACT allocations the approver is approving): at confirm the check runs again inside the transaction, so an approval is only ever for what it showed.
 // What a document KIND means is not decided here; whether a kind is settled by money is the business's configuration (config.ts).
 import { ABOUT_KINDS, findReminders, isPageKey, type AboutKind } from "./reminders";
+import { MAX_CALENDAR_DAYS, calendarFor, daysInclusive, isCalendarDay } from "./calendar";
 import { glossary, MAX_TERMS, memoriesAbout, recall, SUBJECT_KINDS, type SubjectKind } from "./memory";
 import { CHANNELS, findMessages, mayView, messageById, filesOf, type Channel, type Find } from "./inbox";
 import { applyBrand, brandGaps, checkBrandChange, currentBrand, DEFAULT_ACCENT, FONTS, SPACINGS, TEMPLATES, type BrandChange } from "./brand";
@@ -1851,6 +1852,21 @@ export const remindersFind: ReadCapability<{ status: "open" | "done" | "dropped"
   },
 };
 
+export const calendarFind: ReadCapability<{ from: string; to: string; asOf: string }> = {
+  id: "calendar.find", label: "Calendar", permissions: [],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["from", "to", "asOf"]);
+    if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (!isCalendarDay(params.from) || !isCalendarDay(params.to)) return { ok: false, reason: "from and to must be dates (YYYY-MM-DD)" };
+    if (params.to < params.from || daysInclusive(params.from, params.to) > MAX_CALENDAR_DAYS) return { ok: false, reason: `to must not be before from, and at most ${MAX_CALENDAR_DAYS} days are shown at once` };
+    const asOf = params.asOf === undefined ? businessToday() : params.asOf;
+    if (!isCalendarDay(asOf)) return { ok: false, reason: "asOf must be a date (YYYY-MM-DD)" };
+    return { ok: true, value: { from: params.from, to: params.to, asOf } };
+  },
+  async run(env, viewer, v) { return { measure: "calendar", asOf: v.asOf, ...(await calendarFor(env, viewer, v.from, v.to, v.asOf)), derivedBy: "calendar.find" }; },
+};
+
 export const measuresList: ReadCapability<Record<string, never>> = {
   id: "measures.list", label: "How the business figures are worked out", permissions: [],
   validate(params) { return isObj(params) && Object.keys(params).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this read takes no fields" }; },
@@ -2036,7 +2052,7 @@ export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

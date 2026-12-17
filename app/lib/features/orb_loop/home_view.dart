@@ -7,12 +7,15 @@ import '../../core/ui/orb_view.dart';
 import 'embers.dart';
 
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.embers, required this.canSpeak, required this.onOrb, required this.onEmber, required this.onEverything, required this.onType});
+  const HomeView({super.key, required this.embers, required this.canSpeak, required this.onOrb, required this.onEmber, required this.onEverything, required this.onType, this.onCalendar});
   final List<EmberCount> embers;
   final bool canSpeak;
   final VoidCallback onOrb;
   final void Function(EmberKind kind) onEmber;
   final VoidCallback onEverything;
+
+  /// Opens the look-only calendar; null where the engine cannot say (the recorded demo), and the way in is then not shown.
+  final VoidCallback? onCalendar;
   final void Function(String sentence) onType;
 
   @override
@@ -72,6 +75,7 @@ class _HomeViewState extends State<HomeView> {
           const SizedBox(height: 8),
           Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
             if (widget.canSpeak) TextButton(onPressed: () => setState(() => _typing = !_typing), child: Text(_typing ? 'Talk instead' : 'Type instead', style: const TextStyle(color: OfficeColors.quiet))),
+            if (widget.onCalendar != null) TextButton(onPressed: widget.onCalendar, child: const Text('Calendar', style: TextStyle(color: OfficeColors.quiet))),
             TextButton(onPressed: widget.onEverything, child: const Text('Everything  →', style: TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600))),
           ]),
         ]),
