@@ -1,35 +1,23 @@
 {
- "commit": "3bab2af",
- "when": "2026-12-17T16:43:17.989822+00:00",
+ "commit": "9c09819",
+ "when": "2026-12-17T16:50:51.513953+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_controller_test.dart: embers: the engine kinds decide which light, and approvals have their own count (failed)",
-  "Expected: true",
-  "Actual: <false>",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: home: the orb, the five embers (lit where something waits), and Everything (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: typing a question: the answer, the proof behind a line, and back home (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: speaking: the words are heard, the answer comes, and Ask something else listens again (failed)",
-  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
-  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: approve: one held item, exactly what would be recorded, then Done (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: approve: a refusal is shown as the engine said it, and nothing is lost (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: an ember opens the engine's own items for it (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: nothing waiting: Approve says so plainly (failed)",
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/gallery/gallery_page_test.dart: the gallery shows every part, without overflow, and taps reach the note (failed)",
   "Expected: exactly one matching candidate",
   "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Web: j\": []>",
   "Which: means none were found but one was expected"
  ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
   "::endgroup::",
   "",
-  "::error::740 tests passed, 9 failed."
+  "::error::748 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
