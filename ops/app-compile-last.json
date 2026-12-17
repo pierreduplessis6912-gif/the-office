@@ -1,18 +1,18 @@
 {
- "commit": "96e1d23",
- "when": "2026-12-17T15:24:56.982382+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: PivotTable: header, rows, heat, empty state, dropdown",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: LineChart and Sparkline: spoken summary, no crash on one or no point",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/core/ui/components_test.dart: ConnectionWeb: dots tap; screen-reader mode is a list that says what is linked",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 742 tests passed."
+ "commit": "7b688f0",
+ "when": "2026-12-17T16:34:00.856321+00:00",
+ "analyze": "failure",
+ "analyze_errors": 6,
+ "analyze_error_lines": [
+  "error \u2022 Const variables must be initialized with a constant value. Try changing the initializer to be a constant expression \u2022 lib/features/orb_loop/embers.dart:10:3 \u2022 const_initialized_with_non_consta",
+  "error \u2022 The keys in a const map literal must be constant. Try removing the keyword 'const' from the map literal \u2022 lib/features/orb_loop/embers.dart:10:3 \u2022 non_constant_map_key",
+  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/embers.dart:10:13 \u2022 un",
+  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/embers.dart:34:26 \u2022 un",
+  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/embers.dart:45:36 \u2022 un",
+  "error \u2022 There's no constant named 'todo' in 'EmberKind'. Try correcting the name to the name of an existing constant, or defining a constant named 'todo' \u2022 lib/features/orb_loop/loop_screen.dart:84:34"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
