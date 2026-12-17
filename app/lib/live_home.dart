@@ -1,0 +1,34 @@
+// What the live app shows once signed in, put together in one place (a feature does not import another, so the joining lives here, beside live_main.dart): the orb loop is the front door, the earlier rooms are behind "Everything" until slice 3 rebuilds them, and both share one engine connection so a fresh Google sign-in for a money approval is asked for once.
+import 'package:flutter/material.dart';
+
+import 'core/config.dart';
+import 'data/speech_input.dart';
+import 'data/speech_input_device.dart';
+import 'data/step_up.dart';
+import 'engine/engine_live_home.dart';
+import 'engine/http_engine_api.dart';
+import 'engine/voice_recorder.dart';
+import 'engine/voice_recorder_device.dart';
+import 'features/orb_loop/loop_screen.dart';
+
+class LiveHome {
+  VoiceRecorder? _recorder;
+  SpeechInput? _speech;
+  StepUp? _stepUp;
+  String? _stepUpToken;
+
+  HttpEngineApi _engine(String base, String token) {
+    if (_stepUpToken != token) {
+      _stepUp = StepUp(base, token);
+      _stepUpToken = token;
+    }
+    return HttpEngineApi(baseUrl: base, sessionToken: token, stepUpPass: _stepUp!.pass);
+  }
+
+  Widget build(String token, VoidCallback onSignOut) {
+    _recorder ??= DeviceVoiceRecorder();
+    _speech ??= DeviceSpeechInput();
+    Widget everything(BuildContext context) => EngineLiveHome(baseUrl: officeApiBase, sessionToken: token, onSignOut: onSignOut, voiceRecorder: _recorder, apiFactory: _engine);
+    return LoopScreen(api: _engine(officeApiBase, token), speech: _speech, everything: everything);
+  }
+}

@@ -2,6 +2,7 @@
 import '../core/orb_answer.dart';
 import 'business_answers.dart';
 import 'margin_answer.dart';
+import 'margin_history_answer.dart';
 
 Map<String, Object?>? _map(Object? v) => v is Map<String, Object?> ? v : (v is Map ? v.cast<String, Object?>() : null);
 
@@ -24,6 +25,7 @@ OrbAnswer? _read(int status, Object? body) {
   if (status != 200 || b['status'] != 'ok') return null;
   final understood = _map(b['understood']);
   final r = _map(b['result']);
+  if ((understood != null && understood['capability'] == 'reports.margin_history') || (r != null && r['measure'] == 'job_margin_history')) return parseMarginHistory(status, body);
   if ((understood != null && understood['capability'] == 'reports.margin') || (r != null && r['measure'] == 'job_margin')) return parseMargin(status, body);
   final cap = understood == null ? null : understood['capability'];
   if (r != null) {

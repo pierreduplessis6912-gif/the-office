@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'features/auth/live_app.dart';
 import 'features/orb/orb_overlay.dart';
+import 'live_home.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(LiveApp(pageWrapper: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink())));
+  runApp(LiveApp(homeBuilder: LiveHome().build, pageWrapper: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink())));
 }

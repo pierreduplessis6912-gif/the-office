@@ -1,0 +1,107 @@
+// The orb loop as one screen: home, speak, answer, and the way into approvals and the embers' lists. It composes the pieces and holds no logic of its own (that is loop_controller.dart); the engine is reached only through the EngineApi it is given.
+import 'package:flutter/material.dart';
+
+import '../../core/motion.dart';
+import '../../core/office_theme.dart';
+import '../../data/orb_asker.dart';
+import '../../data/speech_input.dart';
+import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
+import '../../engine/engine_api.dart';
+import 'answer_screen.dart';
+import 'approvals_page.dart';
+import 'embers.dart';
+import 'home_view.dart';
+import 'items_page.dart';
+import 'loop_controller.dart';
+import 'thinking_view.dart';
+
+class LoopScreen extends StatefulWidget {
+  const LoopScreen({super.key, required this.api, required this.everything, this.speech});
+  final EngineApi api;
+
+  /// The rest of the app, until its rooms are rebuilt: opened from "Everything".
+  final WidgetBuilder everything;
+
+  /// Null where there is no microphone (the person types).
+  final SpeechInput? speech;
+
+  @override
+  State<LoopScreen> createState() => _LoopScreenState();
+}
+
+class _LoopScreenState extends State<LoopScreen> {
+  late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech);
+  List<AttentionEntry> _attention = <AttentionEntry>[];
+
+  Future<List<EmberCount>> _loadEmbers() async {
+    var held = 0;
+    var attention = <AttentionEntry>[];
+    try {
+      final r = await widget.api.pending();
+      held = parseHeldList(r.status, r.body).length;
+    } catch (_) {}
+    try {
+      final r = await widget.api.attention();
+      final p = parseAttention(r.status, r.body);
+      if (p != null) attention = p.items;
+    } catch (_) {}
+    _attention = attention;
+    return embersFrom(held: held, attention: attention);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _c.refresh();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) _c.refresh();
+  }
+
+  void _everything() => _open(Builder(builder: widget.everything));
+
+  void _ember(EmberKind kind) {
+    if (kind == EmberKind.approve) {
+      _open(ApprovalsPage(api: widget.api));
+    } else {
+      _open(ItemsPage(kind: kind, items: itemsFor(kind, _attention), onEverything: _everything));
+    }
+  }
+
+  Widget _screen() {
+    switch (_c.phase) {
+      case LoopPhase.resting:
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type);
+      case LoopPhase.listening:
+      case LoopPhase.thinking:
+        return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);
+      case LoopPhase.answer:
+        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest);
+      case LoopPhase.unclear:
+        return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: OfficeColors.daylight,
+      body: ListenableBuilder(
+        listenable: _c,
+        builder: (context, _) => AnimatedSwitcher(
+          duration: OfficeMotion.of(context, OfficeMotion.fade),
+          switchInCurve: OfficeMotion.curve,
+          child: _screen(),
+        ),
+      ),
+    );
+  }
+}

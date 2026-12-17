@@ -1,0 +1,61 @@
+// While the person speaks, and while the Office reads their records: the orb alone, and the words they said drifting into place. And the one quiet screen for "I did not catch that".
+import 'package:flutter/material.dart';
+
+import '../../core/motion.dart';
+import '../../core/office_theme.dart';
+import '../../core/ui/drill_sheet.dart';
+import '../../core/ui/orb_view.dart';
+
+class ListeningView extends StatelessWidget {
+  const ListeningView({super.key, required this.thinking, required this.heard, required this.onOrb});
+  final bool thinking;
+  final String heard;
+  final VoidCallback onOrb;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          OrbView(state: thinking ? OrbState.thinking : OrbState.listening, size: 200, onTap: thinking ? null : onOrb),
+          const SizedBox(height: 28),
+          if (heard.isNotEmpty)
+            TweenAnimationBuilder<double>(
+              key: ValueKey(heard),
+              tween: Tween(begin: 0, end: 1),
+              duration: OfficeMotion.of(context, OfficeMotion.fade),
+              curve: OfficeMotion.curve,
+              builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child)),
+              child: Text('“$heard”', textAlign: TextAlign.center, style: officeFigure(size: 22).copyWith(fontWeight: FontWeight.w500, height: 1.3)),
+            ),
+          const SizedBox(height: 14),
+          Semantics(liveRegion: true, child: Text(thinking ? 'Reading your records…' : 'Listening… tap the orb when you are done', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+        ]),
+      ),
+    );
+  }
+}
+
+class UnclearView extends StatelessWidget {
+  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack});
+  final bool canSpeak;
+  final VoidCallback onTryAgain;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Center(child: OrbView(size: 140)),
+          const SizedBox(height: 28),
+          const DrillStory('I did not catch that. Nothing was done.'),
+          if (canSpeak) DrillAction('Try again', onTap: onTryAgain),
+          DrillAction('Back', onTap: onBack),
+        ]),
+      ),
+    );
+  }
+}

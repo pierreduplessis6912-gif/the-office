@@ -1,0 +1,73 @@
+// The answer: the figure at size, the lines under it, the proof one tap away, and two quiet actions. Everything shown is what the engine sent (core/orb_answer.dart); nothing is worked out here. An answer with only words (not understood, waiting for approval) is shown as a sentence.
+import 'package:flutter/material.dart';
+
+import '../../core/office_theme.dart';
+import '../../core/orb_answer.dart';
+import '../../core/ui/chip_group.dart';
+import '../../core/ui/drill_sheet.dart';
+import '../../core/ui/figure.dart';
+import '../../core/ui/orb_view.dart';
+import '../../core/ui/room_row.dart';
+
+const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
+
+class AnswerScreen extends StatefulWidget {
+  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone});
+  final OrbAnswer answer;
+  final VoidCallback onAgain;
+  final VoidCallback onDone;
+
+  @override
+  State<AnswerScreen> createState() => _AnswerScreenState();
+}
+
+class _AnswerScreenState extends State<AnswerScreen> {
+  int _view = 0;
+
+  void _proof(BuildContext context, AnswerRow row) => showDrill(
+        context,
+        origin: originOf(context),
+        label: row.label,
+        builder: (_) => DrillCard(children: [
+          DrillStory(row.label),
+          for (final s in row.sources) Ruled(s.label, s.value),
+        ]),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.answer;
+    final views = a.views;
+    final v = views.isEmpty ? null : views[_view.clamp(0, views.length - 1)];
+    final wordsOnly = views.isEmpty;
+    return SafeArea(
+      child: ListView(padding: const EdgeInsets.fromLTRB(26, 20, 26, 32), children: [
+        Row(children: [
+          const OrbView(size: 52),
+          const SizedBox(width: 14),
+          Expanded(child: Text(a.title, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+        ]),
+        const SizedBox(height: 22),
+        if (wordsOnly && a.notes.isNotEmpty) DrillStory(a.notes.first),
+        if (views.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: ChipGroup<int>(options: {for (var i = 0; i < views.length; i++) i: views[i].label}, selected: {_view}, onChanged: (s) => setState(() => _view = s.first)),
+          ),
+        if (v != null) ...[
+          Figure(value: v.headline, caption: v.label, size: 30),
+          const SizedBox(height: 16),
+          for (final row in v.rows)
+            Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: row.sources.isEmpty ? null : () => _proof(c, row))),
+        ],
+        for (final n in (wordsOnly ? a.notes.skip(1) : a.notes))
+          Padding(padding: const EdgeInsets.only(top: 12), child: Text(n, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
+        const SizedBox(height: 16),
+        Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
+        const SizedBox(height: 12),
+        DrillAction('Ask something else', onTap: widget.onAgain),
+        DrillAction('Done', onTap: widget.onDone),
+      ]),
+    );
+  }
+}
