@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/config.dart';
+import 'data/phone_alerts.dart';
 import 'data/phone_alerts_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
