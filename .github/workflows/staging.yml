@@ -1440,10 +1440,19 @@ jobs:
           bash tools/build/android_scaffold.sh the_office_live_staging
           cd app
           flutter pub get
-          flutter build apk --release --android-skip-build-dependency-validation -t lib/live_main.dart --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$LIVE_TOKEN"
+          flutter build apk --release --target-platform android-arm64 --split-per-abi --android-skip-build-dependency-validation -t lib/live_main.dart --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$LIVE_TOKEN"
           mkdir -p /tmp/livepages
-          cp $(find build/app/outputs -name "*.apk" | head -1) /tmp/livepages/office-live-staging.apk
+          # one phone-sized file (64-bit ARM, every current phone): the full APK is over the 25 MiB a Pages file may be
+          cp $(find build/app/outputs -name "*arm64*.apk" | head -1) /tmp/livepages/office-live-staging.apk
+          ls -l /tmp/livepages
           printf '<!doctype html><meta name=viewport content="width=device-width"><title>Office Live (staging)</title><body style="font-family:sans-serif;padding:2em"><h2>Office Live (staging)</h2><p>Fake data only. Signed in for 7 days.</p><p><a href="office-live-staging.apk">Download the APK</a></p>' > /tmp/livepages/index.html
+
+      - uses: actions/upload-artifact@v4
+        if: env.MODE == 'live-apk'
+        with:
+          name: office-live-staging-apk
+          path: /tmp/livepages/office-live-staging.apk
+          retention-days: 7
 
       - name: Live app on staging, publish the APK (mode live-apk)
         if: env.MODE == 'live-apk'
