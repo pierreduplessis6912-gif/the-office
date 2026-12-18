@@ -1436,6 +1436,10 @@ jobs:
           SUN=$(python3 -c "import datetime; print(datetime.date.fromisoformat('$MON')+datetime.timedelta(days=6))")
           echo "calendar $MON to $SUN (today $TODAY):"
           curl -s --max-time 60 -A "curl/8.5.0" -H "Authorization: Bearer $LIVE_TOKEN" -w '\nHTTP %{http_code}\n' "$BASE/engine/calendar?from=$MON&to=$SUN&asOf=$TODAY" | head -c 3000; echo
+          for T in "remind me to test the alert at 8pm today" "remind me to buy dog food"; do
+            echo "interpret: $T"
+            curl -s --max-time 90 -A "curl/8.5.0" -X POST -H "Authorization: Bearer $LIVE_TOKEN" -H "Content-Type: application/json" -d "{\"text\":\"$T\",\"explain\":true}" -w '\nHTTP %{http_code}\n' "$BASE/engine/interpret" | head -c 2500; echo
+          done
           echo "reminders:"
           curl -s --max-time 60 -A "curl/8.5.0" -H "Authorization: Bearer $LIVE_TOKEN" -w '\nHTTP %{http_code}\n' "$BASE/engine/reminders?asOf=$TODAY" | head -c 1500; echo
 
