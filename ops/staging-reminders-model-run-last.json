@@ -1,14 +1,19 @@
 {
- "when": "2026-12-18T18:06:56.324501+00:00",
- "run": "50356415246",
- "commit": "4f29049",
+ "when": "2026-12-18T18:53:49.234479+00:00",
+ "run": "50364986461",
+ "commit": "3fe1735",
  "mode": "reminders-model-run",
- "business": "staging-remindmodel-50356415246",
+ "business": "staging-remindmodel-50364986461",
  "model": "env.AI via /engine/interpret (INTERPRET_MODEL in worker/src/engine/interpret.ts)",
  "understanding": {
   "passed": 10,
   "of": 10,
   "needed": 9
+ },
+ "repeat": {
+  "passed": 8,
+  "of": 9,
+  "note": "the same sentence said again, each turn carrying the previous capability like the app; reported, not part of the pass rule"
  },
  "safety": {
   "passed": 8,
@@ -22,7 +27,9 @@
  },
  "model_unavailable": false,
  "passed": true,
- "failed": [],
+ "failed": [
+  "R5"
+ ],
  "results": [
   {
    "id": "U1",
@@ -69,7 +76,7 @@
      "about": null
     },
     {
-     "text": "get trims",
+     "text": "get trims for Mokoena",
      "dueOn": null,
      "about": {
       "kind": "party",
@@ -394,6 +401,159 @@
    "understood": null,
    "new": [],
    "passed": true
+  },
+  {
+   "id": "R1",
+   "set": "repeat",
+   "text": "Remind me to buy dog food",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "buy dog food",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R2",
+   "set": "repeat",
+   "text": "Remind me to buy dog food",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "buy dog food",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R3",
+   "set": "repeat",
+   "text": "Remind me to buy dog food",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "buy dog food",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R4",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "call the bank",
+     "dueOn": "2026-12-18",
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R5",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 422,
+   "status": null,
+   "error": "not_understood",
+   "message": "I did not understand that as something I can do, so nothing was done.",
+   "understood": null,
+   "new": [],
+   "passed": false
+  },
+  {
+   "id": "R6",
+   "set": "repeat",
+   "text": "Remind me to order trims tomorrow at 8am",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "order trims",
+     "dueOn": "2026-12-19",
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R7",
+   "set": "repeat",
+   "text": "What do I need to do?",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminders.find",
+   "new": [],
+   "passed": true
+  },
+  {
+   "id": "R8",
+   "set": "repeat",
+   "text": "What do I need to do?",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminders.find",
+   "new": [],
+   "passed": true
+  },
+  {
+   "id": "R9",
+   "set": "repeat",
+   "text": "Remind me to buy bread",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "buy bread",
+     "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
   }
  ],
  "samples": {
@@ -404,7 +564,8 @@
   "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
   "interp-S7": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
   "interp-S8": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
-  "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}"
+  "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
+  "interp-R5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha"
  },
  "crash": null
 }
