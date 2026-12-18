@@ -16,7 +16,7 @@ module.exports = kit.guard('engine interpret (reminders)', async ({ check }) => 
     say(/bank tomorrow at 2:30 pm/, call('reminder.add', { items: [{ what: 'call the bank', when: 'tomorrow', at: '2:30pm' }] })),
     say(/plumber at 8am/, call('reminder.add', { items: [{ what: 'call the plumber', at: '8am' }] })),
     say(/plumber at 11:59pm/, call('reminder.add', { items: [{ what: 'call the plumber', at: '11:59pm' }] })),
-    say(/glazier at 12:01am/, call('reminder.add', { items: [{ what: 'call the glazier', at: '12:01am' }] })),
+    say(/glazier at 12:01am/, call('reminder.add', { items: [{ what: 'call the glazier', when: 'today', at: '12:01am' }] })),   // the model adds a "today" the person did not say
     say(/electrician tomorrow at half past nine/, call('reminder.add', { items: [{ what: 'call the electrician', when: 'tomorrow', at: '9:30' }] })),
     say(/glazier tomorrow at 8/, call('reminder.add', { items: [{ what: 'call the glazier', when: 'tomorrow', at: '8' }] })),
     say(/pet nourishment/, call('reminder.add', { items: [{ what: 'buy pet nourishment' }] })),
@@ -57,7 +57,8 @@ module.exports = kit.guard('engine interpret (reminders)', async ({ check }) => 
   const day = ((body(r).result || {}).reminders || [])[0];
   check(added(r, 'eng_reminder') === 1 && day && /^\d{4}-\d{2}-\d{2}$/.test(day.dueOn) && day.about && day.about.kind === 'party', 'a day the sentence says is worked out by the engine, and a name without "job" stays on the customer');
   r = await ask('Remind me to phone Mokoena sometime');
-  check(added(r, 'eng_reminder') === 0 && body(r).error === 'not_understood', 'a day the sentence did not say is never invented by the model');
+  const t0 = ((body(r).result || {}).reminders || [])[0];
+  check(added(r, 'eng_reminder') === 1 && t0 && t0.dueOn === null, 'a day the sentence did not say is never invented by the model: it is dropped and the reminder has no day');
   r = await ask('I need to ring Nobody and buy glue');
   check(added(r, 'eng_reminder') === 0 && status(r) >= 400 && /no customer or supplier called Nobody/i.test(JSON.stringify(body(r))), 'a name that is nobody refuses the WHOLE sentence: the glue is not kept either');
   r = await ask('Remind me to call the bank and buy glue with ids');

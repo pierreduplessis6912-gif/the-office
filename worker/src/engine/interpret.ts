@@ -345,8 +345,8 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
           let dueOn: string | null = null;
           if (it.when !== undefined && it.when !== null) {
             const w = typeof it.when === "string" ? it.when.trim().toLowerCase() : "";
-            if (!(JOB_DAY_WORDS as readonly string[]).includes(w) || !new RegExp(`\\b${w}\\b`, "i").test(text)) return no();   // the sentence itself must say the day
-            dueOn = jobDay(w, today);
+            // the sentence itself must say the day: one it did not say is DROPPED, never kept (the model often adds "today" to "at 9pm"; refusing the whole sentence for that made the same words work one time and fail the next)
+            if ((JOB_DAY_WORDS as readonly string[]).includes(w) && new RegExp(`\\b${w}\\b`, "i").test(text)) dueOn = jobDay(w, today);
           }
           let dueTime: string | null = null;
           if (it.at !== undefined && it.at !== null) {
