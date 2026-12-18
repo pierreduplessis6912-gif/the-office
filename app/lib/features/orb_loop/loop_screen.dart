@@ -46,6 +46,12 @@ class _LoopScreenState extends State<LoopScreen> {
   late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech);
   List<AttentionEntry> _attention = <AttentionEntry>[];
 
+  /// The phone's alarms, THEN its calendar, one after the other: each may ask Android for a permission, and Android answers only one such question at a time (asked together, the second came back "not determined").
+  Future<void> _phone(List<PlannedAlert> planned) async {
+    await widget.phoneCalendar?.reconcile(planned);   // first: its box is answered and done before the alarms' own questions (notifications, then the exact-alarm settings page, which stays open)
+    await widget.alerts?.reconcile(planned);
+  }
+
   Future<List<EmberCount>> _loadEmbers() async {
     var held = 0;
     var attention = <AttentionEntry>[];
@@ -68,8 +74,7 @@ class _LoopScreenState extends State<LoopScreen> {
         // the phone's alarms follow the list: whatever was moved, ticked, dropped or added is made right here
         if (data != null) {
         final planned = planAlerts(data.reminders, DateTime.now());
-        widget.alerts?.reconcile(planned);
-        widget.phoneCalendar?.reconcile(planned);
+        _phone(planned);
       }
       } catch (_) {}
     }

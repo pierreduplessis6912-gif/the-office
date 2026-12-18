@@ -44,8 +44,9 @@ class AndroidPhoneCalendar implements PhoneCalendar {
       }
       final plugin = DeviceCalendar.instance;
       if (!_asked) {
-        _asked = true;
         final status = await plugin.requestPermissions();
+        // 'not determined' means the question was not answered (another permission box was open, or it was closed): ask again next time; a real refusal is asked once per run
+        _asked = status != CalendarPermissionStatus.notDetermined;
         if (status != CalendarPermissionStatus.granted) {
           _note = 'calendar permission was not given ($status), so nothing is written';
           return;

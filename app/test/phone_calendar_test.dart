@@ -75,6 +75,6 @@ void main() {
     await t.pump(const Duration(milliseconds: 900));
     expect(calls.seen, isNotEmpty);
     expect(calls.seen.first, [4]);
-    expect(calls.seen.length, 2);   // once to the alarms, once to the calendar
+    expect(calls.seen.length, 2);   // once to the calendar, once to the alarms
   });
 }
