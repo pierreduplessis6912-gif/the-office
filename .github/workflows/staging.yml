@@ -1387,6 +1387,8 @@ jobs:
           if [ "$MODE0" != "engine" ]; then
             curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d "{\"confirm\":\"$B\"}" "$BASE/admin/engine/provision-sample" -o /dev/null -w 'provision %{http_code}\n'
           fi
+          # which reads this business has is worked out once and kept: a business provisioned before a read existed (reminders, the calendar) must be refreshed or the app is told "not available for this business"
+          curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d "{\"confirm\":\"$B\"}" "$BASE/admin/engine/refresh-available" | head -c 400; echo
           TOKEN=$(EMAIL="staging-preview-owner@example.com" BIZ="$B" python3 - <<'PY'
           import os, json, hmac, hashlib, base64, time
           b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
