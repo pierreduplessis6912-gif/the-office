@@ -113,7 +113,7 @@ class _LoopScreenState extends State<LoopScreen> {
       case LoopPhase.answer:
         return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest);
       case LoopPhase.unclear:
-        return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest);
+        return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why);
     }
   }
 

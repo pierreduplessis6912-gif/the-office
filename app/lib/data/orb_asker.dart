@@ -16,6 +16,9 @@ class OrbAsker {
   DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
   static final Map<String, OrbAsker> _pages = <String, OrbAsker>{};
   static const int _keep = 6, _clip = 550;
+
+  /// What the engine last answered when the orb could not draw it (for the screen that says it did not catch that); null once an answer was drawn.
+  static String? lastNote;
   static const Duration _idle = Duration(minutes: 5);
 
   /// One conversation per page, kept while the app runs and forgotten after five idle minutes: a page rebuilt by the app keeps its conversation.
@@ -38,15 +41,18 @@ class OrbAsker {
     if (now.difference(_at) > _idle) _history.clear();
     final r = await api.interpret(sentence, previous: previous, scope: scope);
     final body = r.body;
+    lastNote = 'the engine answered ${r.status}${body is Map && body['error'] != null ? ' (${body['error']})' : ''}';
     final notUnderstood = r.status == 422 && body is Map && body['error'] == 'not_understood';
     final engine = api;
     OrbAnswer? answer;
     if (notUnderstood && engine is Converser) {
       final x = await (engine as Converser).converse(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope);
+      lastNote = 'the engine answered ${x.status} to the longer question';
       answer = parseConverseReply(x.status, x.body);
     } else {
       answer = parseOrbReply(r.status, body);
     }
+    if (answer != null) lastNote = null;
     if (answer != null && answer.title != 'Not understood' && answer.title != 'Try again') {
       final said = answer.notes.isNotEmpty ? answer.notes.first : answer.title;
       _history

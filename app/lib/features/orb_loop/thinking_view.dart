@@ -38,7 +38,8 @@ class ListeningView extends StatelessWidget {
 }
 
 class UnclearView extends StatelessWidget {
-  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack});
+  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack, this.why});
+  final String? why;
   final bool canSpeak;
   final VoidCallback onTryAgain;
   final VoidCallback onBack;
@@ -52,6 +53,7 @@ class UnclearView extends StatelessWidget {
           const Center(child: OrbView(size: 140)),
           const SizedBox(height: 28),
           const DrillStory('I did not catch that. Nothing was done.'),
+          if (why != null) Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text('($why)', key: const Key('unclear-why'), style: const TextStyle(fontSize: 13, color: Color(0xFF6B635C)))),
           if (canSpeak) DrillAction('Try again', onTap: onTryAgain),
           DrillAction('Back', onTap: onBack),
         ]),

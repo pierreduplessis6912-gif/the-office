@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/orb_answer.dart';
+import '../../data/orb_asker.dart';
 import '../../data/speech_input.dart';
 import 'embers.dart';
 
@@ -42,6 +43,9 @@ class LoopController extends ChangeNotifier {
   }
 
   /// Tap to speak. Tapping again while listening ends it.
+  /// Why the last try ended on the 'did not catch that' screen, in plain words, so it is not a guess.
+  String? why;
+
   Future<void> speak() async {
     final mic = speech;
     if (mic == null) return;
@@ -53,20 +57,28 @@ class LoopController extends ChangeNotifier {
     final turn = ++_turn;
     phase = LoopPhase.listening;
     heard = '';
+    why = null;
     _tell();
     String? words;
     try {
       words = await mic.listen();
-    } catch (_) {
+    } catch (e) {
       words = null;
+      why = 'the microphone step stopped: ${_short(e)}';
     }
     if (turn != _turn || _gone) return;
     if (words == null || words.trim().isEmpty) {
+      why ??= 'the phone heard no words';
       phase = LoopPhase.unclear;
       _tell();
       return;
     }
     await _think(words.trim(), turn);
+  }
+
+  static String _short(Object e) {
+    final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
+    return t.length > 90 ? t.substring(0, 90) : t;
   }
 
   Future<void> type(String sentence) async {
@@ -82,11 +94,13 @@ class LoopController extends ChangeNotifier {
     OrbAnswer? a;
     try {
       a = await ask(sentence, _previous);
-    } catch (_) {
+    } catch (e) {
       a = null;
+      why = 'the question did not get through: ${_short(e)}';
     }
     if (turn != _turn || _gone) return;
     if (a == null) {
+      why ??= OrbAsker.lastNote ?? 'no answer came back';
       phase = LoopPhase.unclear;
     } else {
       answer = a;
