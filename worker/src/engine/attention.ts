@@ -10,7 +10,7 @@ import { allProfiles } from "./parties";
 import { reorderSuggestions } from "./stock";
 import type { ViewerContext } from "./records";
 import { findMessages } from "./inbox";
-import { dueReminders } from "./reminders";
+import { dueReminders, findReminders } from "./reminders";
 import { allCases } from "./cases";
 import { allAssets } from "./assets";
 import { capacityFor, addDays as addIsoDays } from "./capacity";
@@ -18,7 +18,20 @@ import { capacityFor, addDays as addIsoDays } from "./capacity";
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
 export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
-export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null }
+// R5 (docs/decisions/reminders.md, "Suggestions"): an item that is about one invoice, bill or job offers a reminder about it, tomorrow at 09:00. It is only an OFFER: nothing is recorded until the person taps it, and the tap is the ordinary add-a-reminder act (direct, attributed, undoable). Not offered while that record already has an open reminder.
+export interface ReminderSuggestion { text: string; about: { kind: "document" | "job"; id: number }; dueOn: string; dueTime: string }
+export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null; suggestion?: ReminderSuggestion }
+
+const suggestionText = (kind: AttentionKind, title: string): string | null => {
+  switch (kind) {
+    case "invoice_late": return `Chase ${title.replace(/ still owes.*$/, "")} about the invoice`;
+    case "bill_overdue": case "bill_due_soon": return `Pay ${title.replace(/'s bill.*$/, "")}'s bill`;
+    case "job_overdue": return `Sort out ${title.replace(/ is overdue$/, "")}`;
+    case "job_snag": return `Fix the snag on ${title.replace(/ has a snag$/, "")}`;
+    case "quote_expired": return "Follow up on the quotation that ran out";
+    default: return null;
+  }
+};
 
 const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
@@ -113,6 +126,17 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     for (const r of await dueReminders(env, viewer, today)) {
       const late = r.dueOn! < today;
       out.push({ kind: "reminder_due", title: r.text, detail: `${r.aboutLabel ? `${r.aboutLabel}. ` : ""}${late ? `Was due ${r.dueOn}, ${daysBetween(r.dueOn!, today)} day${daysBetween(r.dueOn!, today) === 1 ? "" : "s"} ago.` : "Due today."}`, ref: { kind: "reminder", id: r.id }, dueOn: r.dueOn, amountMinor: null });
+    }
+  }
+
+  // the offers (R5): only where reminders are available, only for a record, and not where an open reminder is already about it
+  if (viewer.available.has("reminders.find")) {
+    const open = (await findReminders(env, viewer, { status: "open" }, today)).reminders;
+    const has = new Set(open.filter((r) => r.about && typeof r.about.id === "number").map((r) => `${r.about!.kind}:${r.about!.id}`));
+    for (const it of out) {
+      const text = suggestionText(it.kind, it.title);
+      if (text === null || it.ref === null || (it.ref.kind !== "document" && it.ref.kind !== "job") || has.has(`${it.ref.kind}:${it.ref.id}`)) continue;
+      it.suggestion = { text: text.slice(0, 200), about: { kind: it.ref.kind, id: it.ref.id }, dueOn: addDays(today, 1), dueTime: "09:00" };
     }
   }
 

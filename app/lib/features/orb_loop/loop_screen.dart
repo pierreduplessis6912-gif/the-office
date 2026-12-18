@@ -11,6 +11,7 @@ import '../../data/phone_alerts.dart';
 import '../../data/reminders.dart';
 import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
+import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
 import 'answer_screen.dart';
 import 'approvals_page.dart';
@@ -92,6 +93,15 @@ class _LoopScreenState extends State<LoopScreen> {
 
   void _everything() => _open(Builder(builder: widget.everything));
 
+  /// A reminder the engine offered for an item: added at once (direct, undoable on the To do page), then the count and the phone's alerts are read again.
+  Future<bool> _remind(ReminderOffer offer) async {
+    final api = widget.api as RemindersApi;
+    final r = await api.addReminders(<Map<String, Object?>>[offer.item], said: offer.text);
+    final ok = r.status == 200;
+    if (ok) _c.refresh();
+    return ok;
+  }
+
   void _ember(EmberKind kind) {
     if (kind == EmberKind.approve) {
       _open(ApprovalsPage(api: widget.api));
@@ -99,7 +109,8 @@ class _LoopScreenState extends State<LoopScreen> {
       final api = widget.api;
       if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi));
     } else {
-      _open(ItemsPage(kind: kind, items: itemsFor(kind, _attention), onEverything: _everything));
+      final api = widget.api;
+      _open(ItemsPage(kind: kind, items: itemsFor(kind, _attention), onEverything: _everything, onRemind: api is RemindersApi ? _remind : null));
     }
   }
 

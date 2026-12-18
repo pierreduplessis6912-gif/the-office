@@ -48,6 +48,12 @@
 
 - **A day the sentence did not say is dropped, not refused** (found on staging 2026-12-18 by saying the same sentence again and again: "call the bank at 9pm" failed 4 times in 17 because the model added "today", and refusing the whole sentence for that made the same words work one time and fail the next). The day is never kept unless the sentence says it, so nothing is invented; a time with no day is then today (or tomorrow if it has passed).
 
+## Suggestions (R5, decided with Pierre, 2026-12-18)
+- An item on the needs-attention list that is about ONE invoice, bill, quotation or job offers a reminder about it: "Chase Mokoena about the invoice", tomorrow at 09:00. The engine writes the offer (attention.ts), so the wording and the day are in one tested place.
+- **An offer is not a record.** Nothing is written until the person taps "Remind me tomorrow at 09:00"; the tap is the ordinary add-a-reminder act (direct, attributed, undoable on the To do page). It is not offered where reminders are not available, or while an open reminder is already about that record.
+- Not offered for items that are not about one record (a stock level, an unmatched message) or whose reminder would be about nothing the person can open.
+- The gallery does not show it yet: the page sits in the orb feature and the gallery may not import another feature (app-structure R4).
+
 ## Known limits
 - "Today" is the business's day (SAST, UTC+2), worked out on the server for the list and for sentences. Between midnight and 02:00 local the app's own clock and the server's day agree; nothing is lost either way.
 - A reminder from a sentence needs a word that says something is to be done ("remind me", "need to", "don't forget"...). "Should" is left out on purpose: "we should quote the lounge in oak" is an idea, kept as memory.

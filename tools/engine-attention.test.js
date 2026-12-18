@@ -89,6 +89,18 @@ module.exports = kit.guard('engine attention', async ({ check }) => {
   const AV2 = [...kit.ALL_CAPABILITIES, 'attention.find', 'invoices.find', 'jobs.find', 'quotations.find'];
   const door = (role) => kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: kit.seedReceivables(AV2), method: 'GET', path: '/engine/attention', role });
   const codeOf = (r) => r.result && r.result.status;
+  // R5: an item about one invoice, bill or job OFFERS a reminder (tomorrow 09:00); nothing is recorded by the offer, and it goes once a reminder is about that record
+  const RV = { perms: FULL.perms, available: new Set([...AV, 'reminders.find']) };
+  const old2 = await facts.recordDocument(w.env, { kind: 'invoice', direction: 'sell', partyId: mokoena, currency: 'ZAR', issuedOn: '2026-10-02', lines: lines(50000) }, CTX);
+  r = await read(RV);
+  const offer = r.items.find((i) => i.kind === 'invoice_late' && i.ref.id === old2.id);
+  check(offer && offer.suggestion && offer.suggestion.text === 'Chase Mokoena about the invoice' && offer.suggestion.about.kind === 'document' && offer.suggestion.about.id === old2.id && offer.suggestion.dueOn === '2026-11-18' && offer.suggestion.dueTime === '09:00', 'a late invoice offers "Chase Mokoena about the invoice" for tomorrow at 09:00');
+  check(!(await read(FULL)).items.some((i) => i.suggestion), 'no offer where reminders are not available to the business');
+  check((await w.env.OFFICE_DB.prepare('SELECT COUNT(*) AS n FROM eng_reminder').first()).n === 0, 'the offer itself records nothing');
+  await facts.addReminders(w.env, { items: [{ text: 'Chase Mokoena about the invoice', dueOn: '2026-11-18', dueTime: '09:00', about: { kind: 'document', id: old2.id } }] }, CTX);
+  r = await read(RV);
+  check(!r.items.find((i) => i.kind === 'invoice_late' && i.ref.id === old2.id).suggestion, 'once a reminder is open about that invoice the offer is not made again');
+
   for (const role of ['owner', 'accountant', 'installer']) {
     const r = await door(role);
     check(codeOf(r) === 200, `the attention list answers the ${role} at the REST door (${codeOf(r)})`);

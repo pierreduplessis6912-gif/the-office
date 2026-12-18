@@ -6,14 +6,40 @@ import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/orb_view.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry;
+import '../../data/reminder_offer.dart';
 import '../../slice_model.dart' show randFromMinor;
 import 'embers.dart';
 
-class ItemsPage extends StatelessWidget {
-  const ItemsPage({super.key, required this.kind, required this.items, required this.onEverything});
+class ItemsPage extends StatefulWidget {
+  const ItemsPage({super.key, required this.kind, required this.items, required this.onEverything, this.onRemind});
   final EmberKind kind;
   final List<AttentionEntry> items;
   final VoidCallback onEverything;
+
+  /// Adds the reminder the engine offered for an item; true when it was recorded. Null where reminders are not available (no button is shown).
+  final Future<bool> Function(ReminderOffer offer)? onRemind;
+
+  @override
+  State<ItemsPage> createState() => _ItemsPageState();
+}
+
+class _ItemsPageState extends State<ItemsPage> {
+  final Set<String> _set = <String>{};
+  final Set<String> _busy = <String>{};
+  String? _problem;
+
+  EmberKind get kind => widget.kind;
+  List<AttentionEntry> get items => widget.items;
+
+  Future<void> _remind(ReminderOffer o) async {
+    final key = o.text;
+    if (_busy.contains(key) || _set.contains(key)) return;
+    setState(() { _busy.add(key); _problem = null; });
+    var ok = false;
+    try { ok = await widget.onRemind!(o); } catch (_) { ok = false; }
+    if (!mounted) return;
+    setState(() { _busy.remove(key); if (ok) { _set.add(key); } else { _problem = 'I could not set that reminder. Nothing has changed.'; } });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,14 +67,19 @@ class ItemsPage extends StatelessWidget {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i.title, style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
                       if (i.detail.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(i.detail, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet, height: 1.35))),
+                      if (i.offer != null && widget.onRemind != null)
+                        _set.contains(i.offer!.text)
+                            ? Padding(padding: const EdgeInsets.only(top: 6), child: Text('Reminder set for tomorrow at ${i.offer!.dueTime}.', key: const Key('reminder-set'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)))
+                            : DrillAction(_busy.contains(i.offer!.text) ? 'Setting it' : 'Remind me tomorrow at ${i.offer!.dueTime}', onTap: () => _remind(i.offer!)),
                     ])),
                     if (i.amountMinor != null) Padding(padding: const EdgeInsets.only(left: 12), child: Text(randFromMinor(i.amountMinor!), style: officeFigure(size: 17))),
                   ]),
                 ),
               ),
+            if (_problem != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem!, key: const Key('remind-problem'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
           ],
           const SizedBox(height: 14),
-          DrillAction('Open Everything', onTap: onEverything),
+          DrillAction('Open Everything', onTap: widget.onEverything),
         ]),
       ),
     );
