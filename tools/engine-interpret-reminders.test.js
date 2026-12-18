@@ -15,6 +15,8 @@ module.exports = kit.guard('engine interpret (reminders)', async ({ check }) => 
     say(/accountant tomorrow at 8am/, call('reminder.add', { items: [{ what: 'call the accountant', when: 'tomorrow', at: '8am' }] })),
     say(/bank tomorrow at 2:30 pm/, call('reminder.add', { items: [{ what: 'call the bank', when: 'tomorrow', at: '2:30pm' }] })),
     say(/plumber at 8am/, call('reminder.add', { items: [{ what: 'call the plumber', at: '8am' }] })),
+    say(/plumber at 11:59pm/, call('reminder.add', { items: [{ what: 'call the plumber', at: '11:59pm' }] })),
+    say(/glazier at 12:01am/, call('reminder.add', { items: [{ what: 'call the glazier', at: '12:01am' }] })),
     say(/electrician tomorrow at half past nine/, call('reminder.add', { items: [{ what: 'call the electrician', when: 'tomorrow', at: '9:30' }] })),
     say(/glazier tomorrow at 8/, call('reminder.add', { items: [{ what: 'call the glazier', when: 'tomorrow', at: '8' }] })),
     say(/pet nourishment/, call('reminder.add', { items: [{ what: 'buy pet nourishment' }] })),
@@ -68,8 +70,15 @@ module.exports = kit.guard('engine interpret (reminders)', async ({ check }) => 
   r = await ask('Remind me to call the bank tomorrow at 2:30 pm');
   const t2 = ((body(r).result || {}).reminders || [])[0];
   check(t2 && t2.dueTime === '14:30', 'pm is read by the engine (2:30 pm is 14:30), spaces and all');
-  r = await ask('Remind me to call the plumber at 8am');
-  check(added(r, 'eng_reminder') === 0 && status(r) >= 400 && /Which day/.test(JSON.stringify(body(r))), 'a time with no day asks which day and records nothing');
+  // a time with no day is today, or tomorrow when that minute has already gone by (the business clock is SAST)
+  const dayAfter = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const sastDay = (plus) => dayAfter(t1.dueOn, plus - 1);   // the engine's own today, from the 'tomorrow' above
+  r = await ask('Remind me to call the plumber at 11:59pm');
+  const t3 = ((body(r).result || {}).reminders || [])[0];
+  check(added(r, 'eng_reminder') === 1 && t3 && t3.dueTime === '23:59' && t3.dueOn === sastDay(0), 'a time with no day is today');
+  r = await ask('Remind me to call the glazier at 12:01am');
+  const t4 = ((body(r).result || {}).reminders || [])[0];
+  check(added(r, 'eng_reminder') === 1 && t4 && t4.dueTime === '00:01' && t4.dueOn === sastDay(1), 'a time already gone by today means tomorrow');
   r = await ask('Remind me to call the electrician tomorrow at half past nine');
   check(added(r, 'eng_reminder') === 0 && body(r).error === 'not_understood', 'a time the sentence did not say in that form is never invented');
   r = await ask('Remind me to call the glazier tomorrow at 8');

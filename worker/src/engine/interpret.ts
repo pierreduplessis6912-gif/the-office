@@ -353,7 +353,8 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
             const said = typeof it.at === "string" ? it.at.trim().toLowerCase().replace(/\s+/g, "") : "";
             dueTime = clockFrom(said);
             if (dueTime === null || !text.toLowerCase().replace(/\s+/g, "").includes(said)) return no();   // the sentence itself must say the time, in a form that cannot be misread (8am, 2:30pm, 14:00)
-            if (dueOn === null) return refusedAs("invalid_input", `Which day for ${what}? Say the day with the time.`);
+            // a time with no day is TODAY (Pierre, 2026-12-18); if that minute has already gone by on the business clock (SAST) it can only mean tomorrow
+            if (dueOn === null) dueOn = dueTime > new Date(Date.now() + 2 * 3_600_000).toISOString().slice(11, 16) ? today : jobDay("tomorrow", today);
           }
           if (it.onJob !== undefined && typeof it.onJob !== "boolean") return no();
           let about: ReminderItem["about"] = null;

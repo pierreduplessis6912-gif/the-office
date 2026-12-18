@@ -27,7 +27,7 @@
 ## A time of day (decided with Pierre, 2026-12-17)
 - A reminder may carry a **time** as well as a day (`dueTime`, 24-hour HH:MM, the business's own clock, SAST). A time needs a day; a reminder with a day and no time is all-day, exactly as before.
 - **Move** takes a day and, optionally, a time. Moving to a day alone makes it all-day again; taking the day away takes the time too. Still a later event; nothing is edited.
-- **By sentence**: the model supplies the time exactly as the person said it ("8am", "2:30pm", "14:00"). The engine reads it, and keeps it only if the sentence says it in that form. A bare "8" (morning or evening?) is not guessed. A time with no day asks "Which day?" and records nothing.
+- **By sentence**: the model supplies the time exactly as the person said it ("8am", "2:30pm", "14:00"). The engine reads it, and keeps it only if the sentence says it in that form. A bare "8" (morning or evening?) is not guessed. A time with no day means TODAY (Pierre, 2026-12-18), or tomorrow when that minute has already gone by on the business clock; it no longer asks "Which day?".
 - On the same day, all-day reminders list first, then by the clock. "Late" is still worked out from the day alone.
 - **The calendar stays look-only.** Changing a day or time is done on the reminder (move), by hand or by sentence.
 - **Next, on his word, one piece each:** (2) a look-only calendar page of jobs, reminders and dues; (3) a reminder with a time is handed to the phone's own calendar with an alert, moved when the reminder is moved and removed when it is dropped or done. The alert comes from the phone's calendar, not a server (the July scheduler decision).
