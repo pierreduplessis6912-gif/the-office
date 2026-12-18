@@ -22,7 +22,7 @@ Map<String, Object?>? aboutItem(String? about) {
 String _iso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class TodoPage extends StatefulWidget {
-  const TodoPage({super.key, required this.api, this.about, this.title = 'To do', this.crumb = const <String>['Home', 'To do'], this.now, this.embedded = false});
+  const TodoPage({super.key, required this.api, this.about, this.title = 'To do', this.crumb = const <String>['Home', 'To do'], this.now, this.embedded = false, this.phoneNote});
   final RemindersApi api;
 
   /// Only this record's or page's own reminders ("kind:id" or "page:key"); null lists everything.
@@ -33,6 +33,9 @@ class TodoPage extends StatefulWidget {
 
   /// True when shown inside another page (a record's own strip): no crumb, no page chrome.
   final bool embedded;
+
+  /// What the phone's calendar last did for these reminders, in plain words (for the page's foot); null where there is no phone calendar.
+  final String? Function()? phoneNote;
 
   @override
   State<TodoPage> createState() => _TodoPageState();
@@ -245,6 +248,8 @@ class _TodoPageState extends State<TodoPage> {
       ],
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
+    final note = widget.phoneNote?.call();
+    if (note != null) body.add(Padding(padding: const EdgeInsets.only(top: 18), child: Text('Phone calendar: $note', key: const Key('phone-note'), style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))));
     return Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: body)),

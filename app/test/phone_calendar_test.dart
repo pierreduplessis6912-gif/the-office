@@ -11,6 +11,8 @@ PlannedAlert alert(int id, String title, {int day = 20, int hour = 8, int minute
 MirroredEvent written(PlannedAlert a, String eventId) => MirroredEvent(reminderId: a.reminderId, eventId: eventId, key: mirrorKey(a));
 
 class Calls implements PhoneAlerts, PhoneCalendar {
+  @override
+  String? get note => null;
   final List<List<int>> seen = <List<int>>[];
   @override
   Future<void> reconcile(List<PlannedAlert> planned) async => seen.add(<int>[for (final p in planned) p.reminderId]);

@@ -15,6 +15,10 @@ class AndroidPhoneCalendar implements PhoneCalendar {
   static const Duration _length = Duration(minutes: 30);
   final FlutterSecureStorage _store = const FlutterSecureStorage();
   bool _asked = false;
+  String? _note = 'not run yet (open the home screen first)';
+
+  @override
+  String? get note => _note;
 
   Future<List<MirroredEvent>> _written() async {
     try {
@@ -34,14 +38,22 @@ class AndroidPhoneCalendar implements PhoneCalendar {
     try {
       final written = await _written();
       final change = diffMirror(written, planned);
-      if (change.remove.isEmpty && change.add.isEmpty) return;
+      if (change.remove.isEmpty && change.add.isEmpty) {
+        _note = planned.isEmpty ? 'nothing to write (no reminder has a day and a time still ahead)' : 'up to date, ${written.length} event(s) already written';
+        return;
+      }
       final plugin = DeviceCalendar.instance;
       if (!_asked) {
         _asked = true;
         final status = await plugin.requestPermissions();
-        if (status != CalendarPermissionStatus.granted) return;
+        if (status != CalendarPermissionStatus.granted) {
+          _note = 'calendar permission was not given ($status), so nothing is written';
+          return;
+        }
       }
       final kept = <MirroredEvent>[...written];
+      var made = 0;
+      String? problem;
       for (final old in change.remove) {
         try {
           await plugin.deleteEvent(instanceId: old.eventId);
@@ -54,13 +66,18 @@ class AndroidPhoneCalendar implements PhoneCalendar {
         try {
           final id = await plugin.createEvent(title: a.title, startDate: a.wall, endDate: a.wall.add(_length));
           kept.add(MirroredEvent(reminderId: a.reminderId, eventId: '$id', key: mirrorKey(a)));
-        } catch (_) {
+          made++;
+        } catch (e) {
           // this one could not be written; the next read tries again
+          final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
+          problem = t.length > 110 ? t.substring(0, 110) : t;
         }
       }
       await _remember(kept);
-    } catch (_) {
-      // a phone that cannot simply gets no events
+      _note = problem == null ? 'wrote $made event(s), removed ${change.remove.length}' : 'wrote $made, could not write one: $problem';
+    } catch (e) {
+      final t = e.toString().replaceAll(RegExp(r'\s+'), ' ');
+      _note = 'could not reach the calendar: ${t.length > 110 ? t.substring(0, 110) : t}';
     }
   }
 }

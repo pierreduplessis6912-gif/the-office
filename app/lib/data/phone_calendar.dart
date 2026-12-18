@@ -35,11 +35,16 @@ String mirrorKey(PlannedAlert a) => '${a.wall.toIso8601String()}|${a.title}';
 abstract class PhoneCalendar {
   /// Make the events this app wrote match [planned]. Never throws; a phone that cannot (no permission, no calendar) simply gets none, and the reminder is still on the list and in the app's own calendar.
   Future<void> reconcile(List<PlannedAlert> planned);
+
+  /// What the last reconcile did, in plain words (shown at the foot of the To do page so a calendar that stays empty can say why); null where there is no phone calendar.
+  String? get note;
 }
 
 /// Where there is no phone calendar (the web, tests, the recorded demo).
 class NoPhoneCalendar implements PhoneCalendar {
   const NoPhoneCalendar();
+  @override
+  String? get note => null;
   @override
   Future<void> reconcile(List<PlannedAlert> planned) async {}
 }

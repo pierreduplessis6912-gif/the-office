@@ -115,7 +115,7 @@ class _LoopScreenState extends State<LoopScreen> {
       _open(ApprovalsPage(api: widget.api));
     } else if (kind == EmberKind.todo) {
       final api = widget.api;
-      if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi));
+      if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi, phoneNote: widget.phoneCalendar == null ? null : () => widget.phoneCalendar!.note));
     } else {
       final api = widget.api;
       _open(ItemsPage(kind: kind, items: itemsFor(kind, _attention), onEverything: _everything, onRemind: api is RemindersApi ? _remind : null));
