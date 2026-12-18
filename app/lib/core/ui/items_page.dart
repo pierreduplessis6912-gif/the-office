@@ -1,18 +1,22 @@
 // What is waiting behind an ember (Money, Jobs, Inbox): the engine's own needs-attention items for that family, each with the reason it gives. Reading only. The rooms that open a record come in a later slice; until then "Everything" is the way in.
 import 'package:flutter/material.dart';
 
-import '../../core/office_theme.dart';
-import '../../core/ui/crumb.dart';
-import '../../core/ui/drill_sheet.dart';
-import '../../core/ui/orb_view.dart';
-import '../../engine/assistant_model.dart' show AttentionEntry;
 import '../../data/reminder_offer.dart';
+import '../../engine/assistant_model.dart' show AttentionEntry;
 import '../../slice_model.dart' show randFromMinor;
-import 'embers.dart';
+import '../office_theme.dart';
+import 'crumb.dart';
+import 'drill_sheet.dart';
+import 'orb_view.dart';
 
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, required this.kind, required this.items, required this.onEverything, this.onRemind});
-  final EmberKind kind;
+  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.onRemind, this.embedded = false});
+
+  /// What the family is called (Money, Jobs, Inbox).
+  final String name;
+
+  /// True when shown inside another page (the gallery): no crumb, no page chrome.
+  final bool embedded;
   final List<AttentionEntry> items;
   final VoidCallback onEverything;
 
@@ -28,7 +32,6 @@ class _ItemsPageState extends State<ItemsPage> {
   final Set<String> _busy = <String>{};
   String? _problem;
 
-  EmberKind get kind => widget.kind;
   List<AttentionEntry> get items => widget.items;
 
   Future<void> _remind(ReminderOffer o) async {
@@ -43,13 +46,12 @@ class _ItemsPageState extends State<ItemsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final name = emberNames[kind]!;
-    return Scaffold(
-      backgroundColor: OfficeColors.daylight,
-      body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
-          Crumb(path: ['Home', name], onBack: (_) => Navigator.of(context).maybePop()),
-          const SizedBox(height: 18),
+    final name = widget.name;
+    final body = <Widget>[
+          if (!widget.embedded) ...[
+            Crumb(path: ['Home', name], onBack: (_) => Navigator.of(context).maybePop()),
+            const SizedBox(height: 18),
+          ],
           if (items.isEmpty) ...[
             const Center(child: OrbView(size: 110)),
             const SizedBox(height: 22),
@@ -80,8 +82,11 @@ class _ItemsPageState extends State<ItemsPage> {
           ],
           const SizedBox(height: 14),
           DrillAction('Open Everything', onTap: widget.onEverything),
-        ]),
-      ),
+    ];
+    if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
+    return Scaffold(
+      backgroundColor: OfficeColors.daylight,
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: body)),
     );
   }
 }

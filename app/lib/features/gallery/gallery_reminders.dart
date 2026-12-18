@@ -2,10 +2,13 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/ui/items_page.dart';
 import '../../core/ui/orb_reply.dart';
 import '../../core/ui/reminder_tile.dart';
 import '../../core/ui/todo_page.dart';
+import '../../data/reminder_offer.dart';
 import '../../data/reminders.dart';
+import '../../engine/assistant_model.dart' show AttentionEntry;
 import '../../engine/engine_api.dart';
 
 final DateTime _today = DateTime(2026, 12, 17);
@@ -70,6 +73,17 @@ class ReminderSamples extends StatefulWidget {
 class _ReminderSamplesState extends State<ReminderSamples> {
   final SampleReminders _api = SampleReminders();
 
+  static const List<AttentionEntry> _offered = <AttentionEntry>[
+    AttentionEntry(
+      kind: 'invoice_late',
+      title: 'Mkize: invoice 31',
+      detail: 'Eight days late.',
+      amountMinor: 1250000,
+      offer: ReminderOffer(text: 'Chase Mkize about the invoice', aboutKind: 'document', aboutId: 31, dueOn: '2026-12-18', dueTime: '09:00'),
+    ),
+    AttentionEntry(kind: 'bill_due_soon', title: 'Cape Timber: bill', detail: 'Due on Friday.', amountMinor: 480000),
+  ];
+
   Widget _head(String t, String sub) => Padding(
         padding: const EdgeInsets.only(top: 22, bottom: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -111,13 +125,19 @@ class _ReminderSamplesState extends State<ReminderSamples> {
       _page('Profit and loss', const [
         ReminderTile(text: 'Query expenses with the accountant', where: 'Profit and loss'),
       ]),
-      _head('4. Saying a time, and moving to one', 'Say the day and time and it is kept to the minute. Later, tap the words, then "Pick a day and time". A time needs a day; with none, it asks which day.'),
+      _head('4. Saying a time, and moving to one', 'Say the day and time and it is kept to the minute. Later, tap the words, then "Pick a day and time". A time with no day means today, or tomorrow if that time has passed.'),
       const OrbReply(question: 'Remind me to call the accountant tomorrow at 8am', sentence: 'Added. Tomorrow at 08:00.'),
       _page('What was kept', const [
         ReminderTile(text: 'Call the accountant', where: 'General', due: 'Tomorrow, 08:00'),
       ]),
-      const OrbReply(question: 'Remind me to phone the plumber at 8am', sentence: 'Which day for the plumber? Say the day with the time.'),
-      _head('5. The To do list gathers all of it', 'Late first, then today, then coming up, then no day. Tick, tap the words to move or drop. Try it.'),
+      const OrbReply(question: 'Remind me to phone the plumber at 8am', sentence: 'Added. Tomorrow at 08:00.'),
+      _head('5. The Office offers a reminder', 'On a page of things needing attention, an overdue item can carry "Remind me tomorrow at 09:00". Nothing is kept until you tap it.'),
+      Container(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+        decoration: BoxDecoration(color: OfficeColors.daylight, borderRadius: BorderRadius.circular(16), border: Border.all(color: OfficeColors.line)),
+        child: ItemsPage(name: 'Money', embedded: true, items: _offered, onEverything: () {}, onRemind: (o) async => true),
+      ),
+      _head('6. The To do list gathers all of it', 'Late first, then today, then coming up, then no day. Tick, tap the words to move or drop. Try it.'),
       Container(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         decoration: BoxDecoration(color: OfficeColors.daylight, borderRadius: BorderRadius.circular(16), border: Border.all(color: OfficeColors.line)),

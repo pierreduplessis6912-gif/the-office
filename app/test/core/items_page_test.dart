@@ -3,15 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/data/reminder_offer.dart';
 import 'package:the_office/engine/assistant_model.dart';
-import 'package:the_office/features/orb_loop/embers.dart';
-import 'package:the_office/features/orb_loop/items_page.dart';
+import 'package:the_office/core/ui/items_page.dart';
 
 const offer = ReminderOffer(text: 'Chase Mokoena about the invoice', aboutKind: 'document', aboutId: 7, dueOn: '2026-12-19', dueTime: '09:00');
 const entry = AttentionEntry(kind: 'invoice_late', title: 'Mokoena still owes R1 150.00', detail: 'No due date was recorded.', amountMinor: 115000, offer: offer);
 const plain = AttentionEntry(kind: 'stock_low', title: 'Oak is below its reorder level', detail: '');
 
 Widget host(Future<bool> Function(ReminderOffer)? onRemind, List<AttentionEntry> items) =>
-    MaterialApp(theme: officeTheme(), home: ItemsPage(kind: EmberKind.money, items: items, onEverything: () {}, onRemind: onRemind));
+    MaterialApp(theme: officeTheme(), home: ItemsPage(name: 'Money', items: items, onEverything: () {}, onRemind: onRemind));
 
 void main() {
   test('the engine\'s offer is read from the attention answer, and becomes the reminder to add', () {

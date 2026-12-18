@@ -22,7 +22,7 @@
 | R2 | By sentence: `reminder.add` (splits one sentence), `reminders.find` | **Built 2026-12-17, scripted model in CI**; a real model has not been tried |
 | R3 | App: the To do ember, the list, capture from the orb and from a page, the gallery scenarios | **Built 2026-12-17**, checked by CI only (no Flutter on the workspace): the To do ember (five embers), the To do page, orb answers, four gallery scenarios. Not yet built: page-tagging of the old app's pages, so capture from a page's small orb works in the engine and the gallery but is not yet wired to each old page |
 | R4 | A time of day on a reminder; move to a day and time; by sentence | **Engine built 2026-12-17** (app picker next); then the look-only calendar (R6, **built 2026-12-17**) and handing it to the phone's calendar with an alert (R7: **alerts on the phone built 2026-12-17**, checked by the Android build only; the phone calendar event is not started) |
-| R5 | Suggestions that become reminders (chasing a late invoice or an unanswered quotation), shown to the owner to accept | Not started |
+| R5 | Suggestions that become reminders (chasing a late invoice or an unanswered quotation), shown to the owner to accept | **Built 2026-12-18**, in the gallery too |
 
 ## A time of day (decided with Pierre, 2026-12-17)
 - A reminder may carry a **time** as well as a day (`dueTime`, 24-hour HH:MM, the business's own clock, SAST). A time needs a day; a reminder with a day and no time is all-day, exactly as before.
@@ -53,7 +53,7 @@
 - An item on the needs-attention list that is about ONE invoice, bill, quotation or job offers a reminder about it: "Chase Mokoena about the invoice", tomorrow at 09:00. The engine writes the offer (attention.ts), so the wording and the day are in one tested place.
 - **An offer is not a record.** Nothing is written until the person taps "Remind me tomorrow at 09:00"; the tap is the ordinary add-a-reminder act (direct, attributed, undoable on the To do page). It is not offered where reminders are not available, or while an open reminder is already about that record.
 - Not offered for items that are not about one record (a stock level, an unmatched message) or whose reminder would be about nothing the person can open.
-- The gallery does not show it yet: the page sits in the orb feature and the gallery may not import another feature (app-structure R4).
+- The gallery shows it (scenario 5, with the To do list now scenario 6). The page moved to shared UI (`lib/core/ui/items_page.dart`) so the gallery can use it without breaking app-structure R4; it takes the family's name and an `embedded` flag instead of the orb feature's ember kind.
 
 ## Known limits
 - "Today" is the business's day (SAST, UTC+2), worked out on the server for the list and for sentences. Between midnight and 02:00 local the app's own clock and the server's day agree; nothing is lost either way.
