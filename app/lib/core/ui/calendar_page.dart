@@ -23,8 +23,11 @@ String kindWords(CalendarKind k) => switch (k) {
     };
 
 class CalendarPage extends StatefulWidget {
-  const CalendarPage({super.key, required this.api, this.now, this.embedded = false});
+  const CalendarPage({super.key, required this.api, this.now, this.embedded = false, this.onOpen});
   final CalendarApi api;
+
+  /// Goes to the thing an entry is about (a reminder to the To do list, anything else to the rooms that hold it). Null where there is nowhere to go (the gallery): no button is shown.
+  final void Function(CalendarEntry entry)? onOpen;
   final DateTime Function()? now;
 
   /// True when shown inside another page (the gallery): no crumb, no page chrome.
@@ -89,7 +92,10 @@ class _CalendarPageState extends State<CalendarPage> {
           if (e.amountMinor != null) Ruled('Amount', randWords(e.amountMinor!), strong: true),
           if (e.isLate) const Ruled('State', 'Late'),
           const SizedBox(height: 8),
-          const DrillStory('To change this, open it where it lives. The calendar only shows.'),
+          if (widget.onOpen != null) DrillAction(e.kind == CalendarKind.reminder ? 'Open in To do' : 'Open in Everything', onTap: () {
+            Navigator.of(context).maybePop();
+            widget.onOpen!(e);
+          }) else const DrillStory('The calendar only shows.'),
         ]));
   }
 

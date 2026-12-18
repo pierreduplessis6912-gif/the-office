@@ -101,7 +101,7 @@ class _LoopScreenState extends State<LoopScreen> {
 
   void _calendar() {
     final api = widget.api;
-    if (api is CalendarApi) _open(CalendarPage(api: api as CalendarApi));
+    if (api is CalendarApi) _open(CalendarPage(api: api as CalendarApi, onOpen: (e) => e.kind == CalendarKind.reminder ? _ember(EmberKind.todo) : _everything()));
   }
 
   void _everything() => _open(Builder(builder: widget.everything));

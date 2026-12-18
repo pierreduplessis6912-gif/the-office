@@ -89,4 +89,27 @@ void main() {
     expect(find.textContaining('could not load the calendar'), findsOneWidget);
     expect(find.text('Nothing'), findsNothing);
   });
+
+  testWidgets('an entry card offers to open where it lives, by kind; none without somewhere to go', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final opened = <CalendarKind>[];
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: CalendarPage(api: SampleCalendar(), now: () => DateTime(2026, 12, 17), onOpen: (e) => opened.add(e.kind))));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    await t.tap(find.text('Order trims'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    expect(find.textContaining('Open in To do'), findsOneWidget);
+    await t.tap(find.textContaining('Open in To do'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    expect(opened, <CalendarKind>[CalendarKind.reminder]);
+    await t.tap(find.text('Floornet: bill 881'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    expect(find.textContaining('Open in Everything'), findsOneWidget);
+    expect(find.textContaining('open it where it lives'), findsNothing);
+  });
 }

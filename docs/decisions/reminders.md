@@ -33,7 +33,7 @@
 - **Next, on his word, one piece each:** (2) a look-only calendar page of jobs, reminders and dues; (3) a reminder with a time is handed to the phone's own calendar with an alert, moved when the reminder is moved and removed when it is dropped or done. The alert comes from the phone's calendar, not a server (the July scheduler decision).
 
 ## The calendar (decided with Pierre, 2026-12-17)
-- **Look only.** `calendar.find` (`GET /engine/calendar?from=&to=&asOf=`, at most 62 days) gives what falls on each day, derived on every read; it writes and stores nothing. The app shows a week at a time (arrows, swipe, "This week"); tapping an entry shows it and says where to change it.
+- **Look only.** `calendar.find` (`GET /engine/calendar?from=&to=&asOf=`, at most 62 days) gives what falls on each day, derived on every read; it writes and stores nothing. The app shows a week at a time (arrows, swipe, "This week"); tapping an entry shows it with a button to open it where it lives (a reminder opens the To do list; a job, invoice or bill opens Everything, the earlier rooms, until Rooms (slice 3) can open that very record, with a link to its document).
 - **What is on it:** open reminders with a day (with their time), open jobs on their booked day, bills you owe on their due day, and invoices owed to you on their RECORDED due day (the 30-day fallback of needs-attention is a rule, not a fact, so it is not placed on a day).
 - **Who sees what:** each kind needs the same permission as its own list (jobs: `job.read`; bills: `bill.read`; invoices: `receivables.read`), and the answer does not hint at a kind the viewer may not read. Reminders follow what they are about.
 - Changing a day or time is done on the thing itself, never on the calendar.

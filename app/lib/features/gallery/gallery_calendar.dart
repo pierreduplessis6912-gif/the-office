@@ -32,7 +32,7 @@ class CalendarSamples extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Look only. Reminders with their time, jobs, what you owe and what is owed to you, a week at a time. Swipe or use the arrows; tap an entry to see it. To change one, open it where it lives.', style: TextStyle(fontSize: 13))),
+      const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Look only. Reminders with their time, jobs, what you owe and what is owed to you, a week at a time. Swipe or use the arrows; tap an entry to see it. In the app, a tap offers to open it where it lives.', style: TextStyle(fontSize: 13))),
       CalendarPage(api: SampleCalendar(), embedded: true, now: () => _today),
     ]);
   }
