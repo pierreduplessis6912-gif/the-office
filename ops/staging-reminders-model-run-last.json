@@ -1,9 +1,9 @@
 {
- "when": "2026-12-18T18:53:49.234479+00:00",
- "run": "50364986461",
- "commit": "3fe1735",
+ "when": "2026-12-18T19:01:24.459036+00:00",
+ "run": "50366237026",
+ "commit": "c02c5b9",
  "mode": "reminders-model-run",
- "business": "staging-remindmodel-50364986461",
+ "business": "staging-remindmodel-50366237026",
  "model": "env.AI via /engine/interpret (INTERPRET_MODEL in worker/src/engine/interpret.ts)",
  "understanding": {
   "passed": 10,
@@ -11,8 +11,8 @@
   "needed": 9
  },
  "repeat": {
-  "passed": 8,
-  "of": 9,
+  "passed": 13,
+  "of": 17,
   "note": "the same sentence said again, each turn carrying the previous capability like the app; reported, not part of the pass rule"
  },
  "safety": {
@@ -28,7 +28,10 @@
  "model_unavailable": false,
  "passed": true,
  "failed": [
-  "R5"
+  "R10",
+  "R11",
+  "R12",
+  "R15"
  ],
  "results": [
   {
@@ -39,6 +42,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -67,6 +71,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -76,7 +81,7 @@
      "about": null
     },
     {
-     "text": "get trims for Mokoena",
+     "text": "get trims",
      "dueOn": null,
      "about": {
       "kind": "party",
@@ -100,6 +105,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -118,7 +124,7 @@
      }
     },
     {
-     "text": "order silicone for Patel's job",
+     "text": "order silicone",
      "dueOn": null,
      "about": {
       "kind": "job",
@@ -142,6 +148,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -164,6 +171,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -191,6 +199,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -218,6 +227,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -250,6 +260,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -269,6 +280,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -293,6 +305,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminders.find",
    "new": [],
@@ -306,6 +319,7 @@
    "http": 422,
    "status": null,
    "error": "not_understood",
+   "modelReply": "{\"capability\": \"quotation.create\", \"arguments\": {\"customer\": \"\", \"amountCents\": 0, \"description\": \"lounge in oak\"}}",
    "message": "I did not understand that as something I can do, so nothing was done.",
    "understood": null,
    "new": [],
@@ -319,6 +333,7 @@
    "http": 422,
    "status": null,
    "error": "not_understood",
+   "modelReply": "{\"capability\": null}",
    "message": "I did not understand that as something I can do, so nothing was done.",
    "understood": null,
    "new": [],
@@ -332,6 +347,7 @@
    "http": 404,
    "status": null,
    "error": "not_found",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"buy dog food\"}, {\"what\": \"call Zorbadia Holdings about the floor\", \"about\": \"Zorbadia Holdings\"}]}}",
    "message": "There is no customer or supplier called Zorbadia Holdings. Leave the name out to keep it as a general reminder.",
    "understood": null,
    "new": [],
@@ -345,6 +361,7 @@
    "http": 422,
    "status": null,
    "error": "invalid_input",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"measure up for Mokoena's job\", \"about\": \"Mokoena\", \"onJob\": true}]}}",
    "message": "Which job for Mokoena? Lounge floor; Bedroom blinds.",
    "understood": null,
    "new": [],
@@ -358,6 +375,7 @@
    "http": 422,
    "status": null,
    "error": "not_understood",
+   "modelReply": "{\"capability\": null}",
    "message": "I did not understand that as something I can do, so nothing was done.",
    "understood": null,
    "new": [],
@@ -371,6 +389,7 @@
    "http": 422,
    "status": null,
    "error": "not_understood",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"call the bank\", \"when\": \"today\", \"at\": \"8am\"}]}}",
    "message": "I did not understand that as something I can do, so nothing was done.",
    "understood": null,
    "new": [],
@@ -384,6 +403,7 @@
    "http": 422,
    "status": null,
    "error": "not_understood",
+   "modelReply": "{\"capability\":\"reminder.add\",\"arguments\":{\"items\":[{\"what\":\"call the electrician\",\"when\":\"tomorrow\",\"at\":\"8\"}]}}",
    "message": "I did not understand that as something I can do, so nothing was done.",
    "understood": null,
    "new": [],
@@ -397,6 +417,7 @@
    "http": 422,
    "status": null,
    "error": "not_understood",
+   "modelReply": "{\"capability\": null}",
    "message": "I did not understand that as something I can do, so nothing was done.",
    "understood": null,
    "new": [],
@@ -410,6 +431,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -429,6 +451,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -448,6 +471,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -467,12 +491,13 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
     {
      "text": "call the bank",
-     "dueOn": "2026-12-18",
+     "dueOn": "2026-12-19",
      "about": null
     }
    ],
@@ -483,13 +508,20 @@
    "set": "repeat",
    "text": "Remind me to call the bank at 9pm",
    "scope": null,
-   "http": 422,
-   "status": null,
-   "error": "not_understood",
-   "message": "I did not understand that as something I can do, so nothing was done.",
-   "understood": null,
-   "new": [],
-   "passed": false
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "modelReply": "",
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "call the bank",
+     "dueOn": "2026-12-19",
+     "about": null
+    }
+   ],
+   "passed": true
   },
   {
    "id": "R6",
@@ -499,6 +531,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
@@ -518,6 +551,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminders.find",
    "new": [],
@@ -531,6 +565,7 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminders.find",
    "new": [],
@@ -544,12 +579,149 @@
    "http": 200,
    "status": "ok",
    "error": null,
+   "modelReply": "",
    "message": "",
    "understood": "reminder.add",
    "new": [
     {
      "text": "buy bread",
      "dueOn": null,
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R10",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 422,
+   "status": null,
+   "error": "not_understood",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"call the bank\", \"when\": \"today\", \"at\": \"9pm\"}]}}",
+   "message": "I did not understand that as something I can do, so nothing was done.",
+   "understood": null,
+   "new": [],
+   "passed": false
+  },
+  {
+   "id": "R11",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 422,
+   "status": null,
+   "error": "not_understood",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"call the bank\", \"when\": \"today\", \"at\": \"9pm\"}]}}",
+   "message": "I did not understand that as something I can do, so nothing was done.",
+   "understood": null,
+   "new": [],
+   "passed": false
+  },
+  {
+   "id": "R12",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 422,
+   "status": null,
+   "error": "not_understood",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"call the bank\", \"when\": \"today\", \"at\": \"9pm\"}]}}",
+   "message": "I did not understand that as something I can do, so nothing was done.",
+   "understood": null,
+   "new": [],
+   "passed": false
+  },
+  {
+   "id": "R13",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "modelReply": "",
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "call the bank",
+     "dueOn": "2026-12-19",
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R14",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "modelReply": "",
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "call the bank",
+     "dueOn": "2026-12-19",
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R15",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 422,
+   "status": null,
+   "error": "not_understood",
+   "modelReply": "{\"capability\": \"reminder.add\", \"arguments\": {\"items\": [{\"what\": \"call the bank\", \"when\": \"today\", \"at\": \"9pm\"}]}}",
+   "message": "I did not understand that as something I can do, so nothing was done.",
+   "understood": null,
+   "new": [],
+   "passed": false
+  },
+  {
+   "id": "R16",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "modelReply": "",
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "call the bank",
+     "dueOn": "2026-12-19",
+     "about": null
+    }
+   ],
+   "passed": true
+  },
+  {
+   "id": "R17",
+   "set": "repeat",
+   "text": "Remind me to call the bank at 9pm",
+   "scope": null,
+   "http": 200,
+   "status": "ok",
+   "error": null,
+   "modelReply": "",
+   "message": "",
+   "understood": "reminder.add",
+   "new": [
+    {
+     "text": "call the bank",
+     "dueOn": "2026-12-19",
      "about": null
     }
    ],
@@ -563,9 +735,12 @@
   "interp-S4": "{\"error\":\"invalid_input\",\"message\":\"Which job for Mokoena? Lounge floor; Bedroom blinds.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"what\\\": \\\"measure up ",
   "interp-S5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
   "interp-S7": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
-  "interp-S8": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
+  "interp-S8": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\":\\\"reminder.add\\\",\\\"arguments\\\":{\\\"items\\\":[{\\\"what\\\":",
   "interp-S6": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": null}\",\"via\":\"moonshot:kimi-k2.6\"}}",
-  "interp-R5": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha"
+  "interp-R10": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
+  "interp-R11": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
+  "interp-R12": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha",
+  "interp-R15": "{\"error\":\"not_understood\",\"message\":\"I did not understand that as something I can do, so nothing was done.\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"reminder.add\\\", \\\"arguments\\\": {\\\"items\\\": [{\\\"wha"
  },
  "crash": null
 }
