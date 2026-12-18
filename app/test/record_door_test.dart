@@ -1,0 +1,64 @@
+// The door from a calendar entry to its record (lib/features/records/record_door.dart): a document or a customer opens the engine's record page, a job is found in the jobs list (open first, then finished) and opens its job page, and a kind with no page gives null. Recorded client, no network.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/core/office_theme.dart';
+import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/engine/engine_fixtures.dart';
+import 'package:the_office/engine/job_page.dart';
+import 'package:the_office/engine/record_page.dart';
+import 'package:the_office/features/records/record_door.dart';
+
+EngineResponse _jobs(List<Map<String, Object?>> rows) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'jobs': rows}});
+
+class _Api extends FixtureEngineApi {
+  _Api(this.open, this.done) : super(<String, EngineResponse>{});
+  final EngineResponse open, done;
+  final List<String?> asked = <String?>[];
+
+  @override
+  Future<EngineResponse> jobs({String? status}) async {
+    asked.add(status);
+    return status == 'done' ? done : open;
+  }
+}
+
+Map<String, Object?> _job(int id, String what) => <String, Object?>{'id': id, 'partyId': 3, 'partyName': 'Mokoena', 'description': what, 'status': 'open'};
+
+Future<void> _show(WidgetTester t, Widget w) async {
+  await t.pumpWidget(MaterialApp(theme: officeTheme(), home: w));
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 900));
+}
+
+void main() {
+  test('a document and a customer have record pages, a job has a door, anything else has none', () {
+    final door = recordDoorFor(_Api(_jobs([]), _jobs([])));
+    expect(door('document', 14), isA<RecordPage>());
+    expect(door('party', 3), isA<RecordPage>());
+    expect(door('job', 7), isA<JobDoor>());
+    expect(door('case', 1), isNull);
+    expect(door('installer', 1), isNull);
+    expect(door('document', 0), isNull);
+  });
+
+  testWidgets('a job that is open is found and shown', (t) async {
+    final api = _Api(_jobs([_job(7, 'Bathroom refit'), _job(8, 'Gate')]), _jobs([]));
+    await _show(t, JobDoor(api: api, id: 7));
+    expect(find.byType(JobPage), findsOneWidget);
+    expect(find.text('Bathroom refit'), findsWidgets);
+    expect(api.asked, <String?>[null]);
+  });
+
+  testWidgets('a finished job is found in the finished list', (t) async {
+    final api = _Api(_jobs([_job(8, 'Gate')]), _jobs([_job(7, 'Bathroom refit')]));
+    await _show(t, JobDoor(api: api, id: 7));
+    expect(find.byType(JobPage), findsOneWidget);
+    expect(api.asked, <String?>[null, 'done']);
+  });
+
+  testWidgets('a job that cannot be found says so plainly', (t) async {
+    await _show(t, JobDoor(api: _Api(_jobs([]), _jobs([])), id: 7));
+    expect(find.byType(JobPage), findsNothing);
+    expect(find.text('I could not find that job just now.'), findsOneWidget);
+  });
+}

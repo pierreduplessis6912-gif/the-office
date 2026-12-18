@@ -23,11 +23,14 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar});
+  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar, this.record});
   final EngineApi api;
 
   /// The rest of the app, until its rooms are rebuilt: opened from "Everything".
   final WidgetBuilder everything;
+
+  /// The page for one record (kind, id), or null when there is none; given by the app's joining file. Without it, a calendar entry's button goes to Everything.
+  final Widget? Function(String kind, int id)? record;
 
   /// Null where there is no microphone (the person types).
   final SpeechInput? speech;
@@ -101,7 +104,15 @@ class _LoopScreenState extends State<LoopScreen> {
 
   void _calendar() {
     final api = widget.api;
-    if (api is CalendarApi) _open(CalendarPage(api: api as CalendarApi, onOpen: (e) => e.kind == CalendarKind.reminder ? _ember(EmberKind.todo) : _everything()));
+    if (api is CalendarApi) _open(CalendarPage(api: api as CalendarApi, onOpen: _openEntry));
+  }
+
+  /// A calendar entry's button: a reminder goes to To do, an invoice, bill or job to its own page when there is one, anything else to Everything.
+  void _openEntry(CalendarEntry e) {
+    if (e.kind == CalendarKind.reminder) return _ember(EmberKind.todo);
+    final kind = e.refKind, id = e.refId;
+    final page = kind == null || id == null ? null : widget.record?.call(kind, id);
+    page == null ? _everything() : _open(page);
   }
 
   void _everything() => _open(Builder(builder: widget.everything));

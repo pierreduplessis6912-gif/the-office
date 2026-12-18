@@ -14,6 +14,7 @@ import 'engine/http_engine_api.dart';
 import 'engine/voice_recorder.dart';
 import 'engine/voice_recorder_device.dart';
 import 'features/orb_loop/loop_screen.dart';
+import 'features/records/record_door.dart';
 
 class LiveHome {
   VoiceRecorder? _recorder;
@@ -35,6 +36,7 @@ class LiveHome {
     _recorder ??= DeviceVoiceRecorder();
     _speech ??= DeviceSpeechInput();
     Widget everything(BuildContext context) => EngineLiveHome(baseUrl: officeApiBase, sessionToken: token, onSignOut: onSignOut, voiceRecorder: _recorder, apiFactory: _engine);
-    return LoopScreen(api: _engine(officeApiBase, token), speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, everything: everything);
+    final api = _engine(officeApiBase, token);
+    return LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, everything: everything, record: recordDoorFor(api));
   }
 }

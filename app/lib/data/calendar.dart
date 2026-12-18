@@ -13,7 +13,7 @@ abstract class CalendarApi {
 enum CalendarKind { reminder, job, invoiceDue, billDue }
 
 class CalendarEntry {
-  const CalendarEntry({required this.kind, required this.day, required this.title, this.time, this.label, this.isLate = false, this.amountMinor});
+  const CalendarEntry({required this.kind, required this.day, required this.title, this.time, this.label, this.isLate = false, this.amountMinor, this.refKind, this.refId});
   final CalendarKind kind;
   final String day;
 
@@ -23,6 +23,10 @@ class CalendarEntry {
   final String? label;
   final bool isLate;
   final int? amountMinor;
+
+  /// The record it is about (a document, a job, a reminder), as the engine names it.
+  final String? refKind;
+  final int? refId;
 }
 
 CalendarKind? _kind(Object? v) => switch (v) {
@@ -52,6 +56,8 @@ List<CalendarEntry>? parseCalendar(int status, Object? body) {
       label: m['label'] is String ? m['label'] as String : null,
       isLate: m['late'] == true,
       amountMinor: m['amountMinor'] is int ? m['amountMinor'] as int : null,
+      refKind: _map(m['ref'])?['kind'] is String ? _map(m['ref'])!['kind'] as String : null,
+      refId: _map(m['ref'])?['id'] is int ? _map(m['ref'])!['id'] as int : null,
     ));
   }
   return out;

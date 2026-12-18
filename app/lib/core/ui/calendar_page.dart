@@ -22,6 +22,14 @@ String kindWords(CalendarKind k) => switch (k) {
       CalendarKind.billDue => 'You owe',
     };
 
+/// What the button on an entry's card says: where it goes.
+String openWords(CalendarEntry e) => switch (e.kind) {
+      CalendarKind.reminder => 'Open in To do',
+      CalendarKind.job => 'Open the job',
+      CalendarKind.invoiceDue => 'Open the invoice',
+      CalendarKind.billDue => 'Open the bill',
+    };
+
 class CalendarPage extends StatefulWidget {
   const CalendarPage({super.key, required this.api, this.now, this.embedded = false, this.onOpen});
   final CalendarApi api;
@@ -92,7 +100,7 @@ class _CalendarPageState extends State<CalendarPage> {
           if (e.amountMinor != null) Ruled('Amount', randWords(e.amountMinor!), strong: true),
           if (e.isLate) const Ruled('State', 'Late'),
           const SizedBox(height: 8),
-          if (widget.onOpen != null) DrillAction(e.kind == CalendarKind.reminder ? 'Open in To do' : 'Open in Everything', onTap: () {
+          if (widget.onOpen != null) DrillAction(openWords(e), onTap: () {
             Navigator.of(context).maybePop();
             widget.onOpen!(e);
           }) else const DrillStory('The calendar only shows.'),

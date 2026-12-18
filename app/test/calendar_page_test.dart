@@ -29,7 +29,7 @@ void main() {
       'result': <String, Object?>{
         'entries': [
           <String, Object?>{'kind': 'reminder', 'day': '2026-12-18', 'time': '08:00', 'title': 'Call', 'late': false},
-          <String, Object?>{'kind': 'bill_due', 'day': '2026-12-14', 'title': 'Floornet', 'late': true, 'amountMinor': 345000},
+          <String, Object?>{'kind': 'bill_due', 'day': '2026-12-14', 'title': 'Floornet', 'late': true, 'amountMinor': 345000, 'ref': <String, Object?>{'kind': 'document', 'id': 14}},
           <String, Object?>{'kind': 'mystery', 'day': '2026-12-14', 'title': 'x'},
         ],
       },
@@ -37,6 +37,9 @@ void main() {
     expect(e.length, 2);
     expect(e[0].time, '08:00');
     expect(e[1].isLate, isTrue);
+    expect(e[1].refKind, 'document');
+    expect(e[1].refId, 14);
+    expect(e[0].refKind, isNull);
     expect(randWords(345000), 'R 3 450,00');
     expect(parseCalendar(500, <String, Object?>{'status': 'ok'}), isNull);
     expect(parseCalendar(200, 'no'), isNull);
@@ -109,7 +112,7 @@ void main() {
     await t.tap(find.text('Floornet: bill 881'));
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
-    expect(find.textContaining('Open in Everything'), findsOneWidget);
+    expect(find.textContaining('Open the bill'), findsOneWidget);
     expect(find.textContaining('open it where it lives'), findsNothing);
   });
 }
