@@ -48,6 +48,7 @@ on:
           - journey-run
           - extract-model-run
           - web-preview
+          - live-apk
           - web-preview-empty
           - capture-proof
         default: rehearsal
@@ -1369,6 +1370,88 @@ jobs:
             sleep 3
           done
           [ "$RC" = "0" ] && [ "$RC2" = "0" ]
+
+      - name: Live app on staging, login and sample business (mode live-apk, staging only)
+        if: env.MODE == 'live-apk'
+        run: |
+          # The LIVE app (lib/live_main.dart) as an Android APK, pointed at STAGING and already signed in to the staging sample business "staging-preview" (fake data only), so the engine app can be tried on a phone before any real business is moved. Never production.
+          # The login is a 7-day token for that staging business, baked into this staging APK only; the production builds carry none. A few timed reminders are put in so the phone alerts can be tried.
+          set +e
+          BASE="https://${SLUG}.websitehub.co.za"
+          B=staging-preview
+          A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
+          curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d '{"google_email":"staging-preview-owner@example.com","role":"owner"}' "$BASE/debug/create-membership" -o /dev/null -w 'membership %{http_code}\n'
+          curl -s --max-time 120 "${A[@]}" "$BASE/admin/engine/status" -o /tmp/status.out
+          MODE0=$(python3 -c "import json; print(json.load(open('/tmp/status.out')).get('mode'))" 2>/dev/null)
+          echo "mode before: $MODE0"
+          if [ "$MODE0" != "engine" ]; then
+            curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d "{\"confirm\":\"$B\"}" "$BASE/admin/engine/provision-sample" -o /dev/null -w 'provision %{http_code}\n'
+          fi
+          TOKEN=$(EMAIL="staging-preview-owner@example.com" BIZ="$B" python3 - <<'PY'
+          import os, json, hmac, hashlib, base64, time
+          b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
+          body = {"email": os.environ["EMAIL"], "exp": int(time.time() * 1000) + 7 * 24 * 3600 * 1000, "b": os.environ["BIZ"]}
+          p = b(json.dumps(body, separators=(",", ":")).encode())
+          s = b(hmac.new(os.environ["STAGING_SESSION_SECRET"].encode(), p.encode(), hashlib.sha256).digest())
+          print(p + "." + s)
+          PY
+          )
+          echo "::add-mask::$TOKEN"
+          echo "LIVE_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          ME=$(curl -s --max-time 60 -H "Authorization: Bearer $TOKEN" "$BASE/auth/me" | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('signedIn'), d.get('mode'), d.get('role'))")
+          echo "auth/me with the token: $ME"
+          case "$ME" in "True engine owner") ;; *) echo "::error::the staging login does not open an engine business as owner: $ME"; exit 1;; esac
+          # Timed reminders to try the phone alerts on (the business's day is SAST): tomorrow at 08:00 and 14:00, and one for today a little after the run (it may already be past by the time the app is installed; add your own by voice or in the To do page)
+          python3 - "$BASE" "$TOKEN" <<'PY'
+          import sys, json, datetime, urllib.request
+          base, token = sys.argv[1], sys.argv[2]
+          now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)
+          tomorrow = (now + datetime.timedelta(days=1)).date().isoformat()
+          soon = now + datetime.timedelta(minutes=25)
+          items = [
+              {"text": "Call the accountant about expenses", "dueOn": tomorrow, "dueTime": "08:00"},
+              {"text": "Order trims for the shopfront job", "dueOn": tomorrow, "dueTime": "14:00"},
+              {"text": "Phone alert test", "dueOn": soon.date().isoformat(), "dueTime": soon.strftime("%H:%M")},
+              {"text": "Buy dog food"},
+          ]
+          req = urllib.request.Request(base + "/engine/reminders", data=json.dumps({"items": items}).encode(), headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"}, method="POST")
+          try:
+              print("reminders seeded:", urllib.request.urlopen(req, timeout=60).read()[:300])
+          except Exception as e:
+              print("::warning::the sample reminders were not added:", e)
+          PY
+
+      - uses: actions/setup-java@v4
+        if: env.MODE == 'live-apk'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        if: env.MODE == 'live-apk'
+        with:
+          channel: stable
+
+      - name: Live app on staging, build the APK (mode live-apk)
+        if: env.MODE == 'live-apk'
+        run: |
+          bash tools/build/android_scaffold.sh the_office_live_staging
+          cd app
+          flutter pub get
+          flutter build apk --release --android-skip-build-dependency-validation -t lib/live_main.dart --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$LIVE_TOKEN"
+          mkdir -p /tmp/livepages
+          cp $(find build/app/outputs -name "*.apk" | head -1) /tmp/livepages/office-live-staging.apk
+          printf '<!doctype html><meta name=viewport content="width=device-width"><title>Office Live (staging)</title><body style="font-family:sans-serif;padding:2em"><h2>Office Live (staging)</h2><p>Fake data only. Signed in for 7 days.</p><p><a href="office-live-staging.apk">Download the APK</a></p>' > /tmp/livepages/index.html
+
+      - name: Live app on staging, publish the APK (mode live-apk)
+        if: env.MODE == 'live-apk'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          set +e
+          wrangler pages project create the-office-staging-live --production-branch main 2>&1 | tail -2
+          wrangler pages deploy /tmp/livepages --project-name=the-office-staging-live --branch main 2>&1 | tail -6
+          echo "The staging live app: https://the-office-staging-live.pages.dev"
 
       - name: Staging web view, login and sample business (mode web-preview, staging only)
         if: env.MODE == 'web-preview'

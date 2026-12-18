@@ -29,7 +29,10 @@ class _LiveAppState extends State<LiveApp> {
 
   static AuthController _defaultController() {
     final api = HttpAuthApi(officeApiBase);
-    return AuthController(store: const SecureSessionStore(), api: api, flow: GoogleSignInFlow(officeApiBase, api));
+    // A STAGING build (staging.yml, mode live-apk) carries a 7-day login for the staging sample business; every other build leaves it unset and signs in with Google.
+    const staging = String.fromEnvironment('STAGING_SESSION_TOKEN');
+    final SessionStore store = staging.isEmpty ? const SecureSessionStore() : MemorySessionStore(staging);
+    return AuthController(store: store, api: api, flow: GoogleSignInFlow(officeApiBase, api));
   }
 
   @override
