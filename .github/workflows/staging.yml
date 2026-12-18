@@ -1435,6 +1435,8 @@ jobs:
       - name: Live app on staging, build the APK (mode live-apk)
         if: env.MODE == 'live-apk'
         run: |
+          # Android lint crashes in a plugin on the current Flutter (tools/build/skip_lint_vital.gradle), the same bypass tools/build/build_apk.sh uses
+          mkdir -p "$HOME/.gradle/init.d" && cp tools/build/skip_lint_vital.gradle "$HOME/.gradle/init.d/"
           bash tools/build/android_scaffold.sh the_office_live_staging
           cd app
           flutter pub get
