@@ -90,6 +90,14 @@ def main():
         R("R7", "What do I need to do?", lambda c, d, new: c == 200 and cap(d) == "reminders.find" and len(new) == 0, "reminder.add"),
         R("R8", "What do I need to do?", lambda c, d, new: c == 200 and cap(d) == "reminders.find" and len(new) == 0, "reminders.find"),
         R("R9", "Remind me to buy bread", one_new, "reminders.find"),
+        R("R10", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R11", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R12", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R13", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R14", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R15", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R16", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
+        R("R17", "Remind me to call the bank at 9pm", one_new, "reminder.add"),
     ]
     for it in items:
         before = {r["id"] for r in open_list()}
@@ -102,7 +110,7 @@ def main():
         for r in new: made.add(r["id"])
         try: ok = bool(it["fn"](code, d, new))
         except Exception: ok = False
-        results.append({"id": it["id"], "set": it["set"], "text": it["text"], "scope": it["scope"], "http": code, "status": d.get("status"), "error": d.get("error"), "message": (d.get("message") or "")[:140], "understood": cap(d), "new": [{"text": r.get("text"), "dueOn": r.get("dueOn"), "about": r.get("about")} for r in new], "passed": ok})
+        results.append({"id": it["id"], "set": it["set"], "text": it["text"], "scope": it["scope"], "http": code, "status": d.get("status"), "error": d.get("error"), "modelReply": str(((d.get("debug") or {}).get("modelReply")) or "")[:700], "message": (d.get("message") or "")[:140], "understood": cap(d), "new": [{"text": r.get("text"), "dueOn": r.get("dueOn"), "about": r.get("about")} for r in new], "passed": ok})
     for rid in sorted(made): call("drop", "POST", "/engine/reminders/drop", {"reminderId": rid, "reason": "model run cleanup"})
     pend = call("pending-end", "GET", "/actions/pending")[1].get("pending") or []
     st1 = call("status-end", "GET", "/admin/engine/status", None, False, True)[1]
