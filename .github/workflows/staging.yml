@@ -1403,7 +1403,7 @@ jobs:
           case "$ME" in "True engine owner") ;; *) echo "::error::the staging login does not open an engine business as owner: $ME"; exit 1;; esac
           # Timed reminders to try the phone alerts on (the business's day is SAST): tomorrow at 08:00 and 14:00, and one for today a little after the run (it may already be past by the time the app is installed; add your own by voice or in the To do page)
           python3 - "$BASE" "$TOKEN" <<'PY'
-          import sys, json, datetime, urllib.request
+          import sys, json, datetime, urllib.request, urllib.error
           base, token = sys.argv[1], sys.argv[2]
           now = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)
           tomorrow = (now + datetime.timedelta(days=1)).date().isoformat()
@@ -1414,9 +1414,11 @@ jobs:
               {"text": "Phone alert test", "dueOn": soon.date().isoformat(), "dueTime": soon.strftime("%H:%M")},
               {"text": "Buy dog food"},
           ]
-          req = urllib.request.Request(base + "/engine/reminders", data=json.dumps({"items": items}).encode(), headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"}, method="POST")
+          req = urllib.request.Request(base + "/engine/reminders", data=json.dumps({"items": items}).encode(), headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "curl/8.5.0"}, method="POST")
           try:
               print("reminders seeded:", urllib.request.urlopen(req, timeout=60).read()[:300])
+          except urllib.error.HTTPError as e:
+              print("::warning::the sample reminders were not added:", e, e.read()[:300])
           except Exception as e:
               print("::warning::the sample reminders were not added:", e)
           PY
