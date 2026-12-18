@@ -26,6 +26,7 @@ dependencies:
   animations: ^2.2.0
   workmanager: ^0.10.0   # 0.9.3 registered a plugin class its Android module did not build (Android build check)
   flutter_local_notifications: ^19.5.0
+  device_calendar_plus: 0.11.0   # writes a timed reminder into the phone's calendar (lib/data/phone_calendar_android.dart); pinned exactly because its update/delete calls changed between 0.3 and 0.10
   timezone: ^0.10.0   # the business's own clock for phone alerts (lib/data/phone_alerts_android.dart); already pulled in by flutter_local_notifications
 
 dev_dependencies:

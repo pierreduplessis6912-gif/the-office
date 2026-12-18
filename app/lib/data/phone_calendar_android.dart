@@ -1,0 +1,66 @@
+// The Android part of the phone calendar (see phone_calendar.dart): events written with device_calendar_plus into the phone's default calendar. Proven by the Android build check in CI (it must compile and package); whether a given phone shows them is for a person to try.
+import 'dart:convert';
+import 'dart:io' show Platform;
+
+import 'package:device_calendar_plus/device_calendar_plus.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'phone_alerts.dart';
+import 'phone_calendar.dart';
+
+PhoneCalendar createPhoneCalendar() => Platform.isAndroid ? AndroidPhoneCalendar() : const NoPhoneCalendar();
+
+class AndroidPhoneCalendar implements PhoneCalendar {
+  static const String _storeKey = 'phone_calendar_events';
+  static const Duration _length = Duration(minutes: 30);
+  final FlutterSecureStorage _store = const FlutterSecureStorage();
+  bool _asked = false;
+
+  Future<List<MirroredEvent>> _written() async {
+    try {
+      final raw = await _store.read(key: _storeKey);
+      if (raw == null) return <MirroredEvent>[];
+      final list = jsonDecode(raw);
+      return <MirroredEvent>[if (list is List) for (final v in list) if (MirroredEvent.fromJson(v) != null) MirroredEvent.fromJson(v)!];
+    } catch (_) {
+      return <MirroredEvent>[];
+    }
+  }
+
+  Future<void> _remember(List<MirroredEvent> events) => _store.write(key: _storeKey, value: jsonEncode(<Object?>[for (final e in events) e.toJson()]));
+
+  @override
+  Future<void> reconcile(List<PlannedAlert> planned) async {
+    try {
+      final written = await _written();
+      final change = diffMirror(written, planned);
+      if (change.remove.isEmpty && change.add.isEmpty) return;
+      final plugin = DeviceCalendar.instance;
+      if (!_asked) {
+        _asked = true;
+        final status = await plugin.requestPermissions();
+        if (status != CalendarPermissionStatus.granted) return;
+      }
+      final kept = <MirroredEvent>[...written];
+      for (final old in change.remove) {
+        try {
+          await plugin.deleteEvent(instanceId: old.eventId);
+        } catch (_) {
+          // already gone (the person deleted it): nothing to remove
+        }
+        kept.removeWhere((k) => k.reminderId == old.reminderId);
+      }
+      for (final a in change.add) {
+        try {
+          final id = await plugin.createEvent(title: a.title, startDate: a.wall, endDate: a.wall.add(_length));
+          kept.add(MirroredEvent(reminderId: a.reminderId, eventId: '$id', key: mirrorKey(a)));
+        } catch (_) {
+          // this one could not be written; the next read tries again
+        }
+      }
+      await _remember(kept);
+    } catch (_) {
+      // a phone that cannot simply gets no events
+    }
+  }
+}
