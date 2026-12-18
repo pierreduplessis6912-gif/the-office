@@ -53,6 +53,7 @@
 - An item on the needs-attention list that is about ONE invoice, bill, quotation or job offers a reminder about it: "Chase Mokoena about the invoice", tomorrow at 09:00. The engine writes the offer (attention.ts), so the wording and the day are in one tested place.
 - **An offer is not a record.** Nothing is written until the person taps "Remind me tomorrow at 09:00"; the tap is the ordinary add-a-reminder act (direct, attributed, undoable on the To do page). It is not offered where reminders are not available, or while an open reminder is already about that record.
 - Not offered for items that are not about one record (a stock level, an unmatched message) or whose reminder would be about nothing the person can open.
+- On the same page an item about an invoice, bill or job also has "Open the invoice / bill / job", which opens that record (Rooms step 1b, 2026-12-19), the same door the calendar uses.
 - The gallery shows it (scenario 5, with the To do list now scenario 6). The page moved to shared UI (`lib/core/ui/items_page.dart`) so the gallery can use it without breaking app-structure R4; it takes the family's name and an `embedded` flag instead of the orb feature's ember kind.
 
 ## Known limits

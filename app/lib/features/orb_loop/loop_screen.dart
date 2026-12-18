@@ -115,6 +115,13 @@ class _LoopScreenState extends State<LoopScreen> {
     page == null ? _everything() : _open(page);
   }
 
+  /// An attention item's button: the page of the record it is about when there is one, otherwise Everything.
+  void _openItem(AttentionEntry i) {
+    final kind = i.refKind, id = i.refId;
+    final page = kind == null || id == null ? null : widget.record?.call(kind, id);
+    page == null ? _everything() : _open(page);
+  }
+
   void _everything() => _open(Builder(builder: widget.everything));
 
   /// A reminder the engine offered for an item: added at once (direct, undoable on the To do page), then the count and the phone's alerts are read again.
@@ -134,7 +141,7 @@ class _LoopScreenState extends State<LoopScreen> {
       if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi, phoneNote: widget.phoneCalendar == null ? null : () => widget.phoneCalendar!.note));
     } else {
       final api = widget.api;
-      _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: _everything, onRemind: api is RemindersApi ? _remind : null));
+      _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: _everything, onRemind: api is RemindersApi ? _remind : null, onOpen: _openItem));
     }
   }
 

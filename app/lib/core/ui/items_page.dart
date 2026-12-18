@@ -9,8 +9,11 @@ import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
 
+/// What the button on an item says: where it goes.
+String _openWords(AttentionEntry i) => i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill') ? 'Open the bill' : 'Open the invoice');
+
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.onRemind, this.embedded = false});
+  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.onRemind, this.onOpen, this.embedded = false});
 
   /// What the family is called (Money, Jobs, Inbox).
   final String name;
@@ -19,6 +22,9 @@ class ItemsPage extends StatefulWidget {
   final bool embedded;
   final List<AttentionEntry> items;
   final VoidCallback onEverything;
+
+  /// Opens the record an item is about (its invoice, bill or job). Null where there is nowhere to go (the gallery): no button is shown.
+  final void Function(AttentionEntry item)? onOpen;
 
   /// Adds the reminder the engine offered for an item; true when it was recorded. Null where reminders are not available (no button is shown).
   final Future<bool> Function(ReminderOffer offer)? onRemind;
@@ -69,6 +75,7 @@ class _ItemsPageState extends State<ItemsPage> {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i.title, style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
                       if (i.detail.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(i.detail, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet, height: 1.35))),
+                      if (widget.onOpen != null && (i.refKind == 'document' || i.refKind == 'job') && i.refId != null) DrillAction(_openWords(i), onTap: () => widget.onOpen!(i)),
                       if (i.offer != null && widget.onRemind != null)
                         _set.contains(i.offer!.text)
                             ? Padding(padding: const EdgeInsets.only(top: 6), child: Text('Reminder set for tomorrow at ${i.offer!.dueTime}.', key: const Key('reminder-set'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)))

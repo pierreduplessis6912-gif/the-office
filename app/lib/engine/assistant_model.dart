@@ -1063,10 +1063,10 @@ List<BankAccountEntry>? parseBankAccounts(int status, Object? body) {
 
 /// One thing the engine says needs attention (GET /engine/attention). The words and the order are the engine's; the app only shows them. An item without a kind or a title is left out.
 class AttentionEntry {
-  final String kind, title, detail;
-  final int? amountMinor;
-  final ReminderOffer? offer;   // a reminder the engine offers about this item: only an offer until tapped (data/reminder_offer.dart)
-  const AttentionEntry({required this.kind, required this.title, required this.detail, this.amountMinor, this.offer});
+  final String kind, title, detail;   final int? amountMinor, refId;
+  final String? refKind;   // the record it is about (a document or a job)
+  final ReminderOffer? offer;   // a reminder the engine offers: only an offer until tapped (data/reminder_offer.dart)
+  const AttentionEntry({required this.kind, required this.title, required this.detail, this.amountMinor, this.offer, this.refKind, this.refId});
 }
 
 /// The attention list, or null when the answer cannot be read. `truncated` says the engine held back some items.
@@ -1081,7 +1081,7 @@ class AttentionEntry {
     final kind = m == null ? null : _text(m['kind']);
     final title = m == null ? null : _text(m['title']);
     if (m == null || kind == null || title == null) continue;
-    rows.add(AttentionEntry(kind: kind, title: title, detail: _text(m['detail']) ?? '', amountMinor: _int(m['amountMinor']), offer: parseReminderOffer(m['suggestion'])));
+    rows.add(AttentionEntry(kind: kind, title: title, detail: _text(m['detail']) ?? '', amountMinor: _int(m['amountMinor']), offer: parseReminderOffer(m['suggestion']), refKind: _text(_map(m['ref'])?['kind']), refId: _int(_map(m['ref'])?['id'])));
   }
   // the engine's own count (it may be more than the rows it sent); never less than the rows
   final said = _int(r['count']);
