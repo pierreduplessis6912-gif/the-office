@@ -16,6 +16,7 @@ class AndroidPhoneAlerts implements PhoneAlerts {
   final FlutterLocalNotificationsPlugin _notes = FlutterLocalNotificationsPlugin();
   bool _ready = false;
   bool _asked = false;
+  bool _askedExact = false;
 
   Future<void> _init() async {
     if (_ready) return;
@@ -38,7 +39,12 @@ class AndroidPhoneAlerts implements PhoneAlerts {
         _asked = true;
         await android?.requestNotificationsPermission();
       }
-      final exact = (await android?.canScheduleExactNotifications()) ?? false;
+      var exact = (await android?.canScheduleExactNotifications()) ?? false;
+      if (!exact && !_askedExact) {
+        // Android 12+ can leave exact alarms off for an app; without them the phone may hold a reminder back until the app is opened. Asked once per run; the person turns it on in the page that opens.
+        _askedExact = true;
+        exact = (await android?.requestExactAlarmsPermission()) ?? false;
+      }
       final zone = tz.getLocation('Africa/Johannesburg');
       for (final a in planned) {
         await _notes.zonedSchedule(

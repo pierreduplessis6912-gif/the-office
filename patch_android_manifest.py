@@ -24,6 +24,7 @@ PERMISSIONS = [
     "android.permission.WRITE_CALENDAR",
     "android.permission.POST_NOTIFICATIONS",   # the daily summary notification (Android 13 and later ask the person)
     "android.permission.SCHEDULE_EXACT_ALARM",   # a reminder with a time rings on the minute (the person can switch exact alarms off in Android settings; the alert then comes a little late)
+    "android.permission.USE_EXACT_ALARM",   # granted at install for an app whose job is reminders: without it Android 14 leaves exact alarms OFF, and a reminder only came when the app was opened
     "android.permission.RECEIVE_BOOT_COMPLETED",   # phone alerts survive a restart of the phone
     "android.permission.VIBRATE",
 ]

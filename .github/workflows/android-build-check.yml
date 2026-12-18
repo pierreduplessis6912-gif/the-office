@@ -57,5 +57,6 @@ jobs:
           cd app
           grep -q "android.permission.POST_NOTIFICATIONS" android/app/src/main/AndroidManifest.xml
           grep -q "android.permission.SCHEDULE_EXACT_ALARM" android/app/src/main/AndroidManifest.xml
+          grep -q "android.permission.USE_EXACT_ALARM" android/app/src/main/AndroidManifest.xml
           grep -q "ScheduledNotificationReceiver" android/app/src/main/AndroidManifest.xml
           find build -name "*.apk" | grep . && ls -l $(find build -name "*.apk")
