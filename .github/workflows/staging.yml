@@ -1423,6 +1423,20 @@ jobs:
               print("::warning::the sample reminders were not added:", e)
           PY
 
+      - name: Live app on staging, look at what the app asks for (mode live-apk)
+        if: env.MODE == 'live-apk'
+        run: |
+          # The calendar and the reminder list, asked for exactly as the app asks, so a screen that cannot load shows its real answer here instead of a guess.
+          set +e
+          BASE="https://${SLUG}.websitehub.co.za"
+          TODAY=$(python3 -c "import datetime; d=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=2)).date(); print(d)")
+          MON=$(python3 -c "import datetime; d=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=2)).date(); print(d-datetime.timedelta(days=d.weekday()))")
+          SUN=$(python3 -c "import datetime; print(datetime.date.fromisoformat('$MON')+datetime.timedelta(days=6))")
+          echo "calendar $MON to $SUN (today $TODAY):"
+          curl -s --max-time 60 -A "curl/8.5.0" -H "Authorization: Bearer $LIVE_TOKEN" -w '\nHTTP %{http_code}\n' "$BASE/engine/calendar?from=$MON&to=$SUN&asOf=$TODAY" | head -c 3000; echo
+          echo "reminders:"
+          curl -s --max-time 60 -A "curl/8.5.0" -H "Authorization: Bearer $LIVE_TOKEN" -w '\nHTTP %{http_code}\n' "$BASE/engine/reminders?asOf=$TODAY" | head -c 1500; echo
+
       - uses: actions/setup-java@v4
         if: env.MODE == 'live-apk'
         with:
