@@ -11,12 +11,13 @@ import '../data/import_preview.dart' show Importer;
 import '../data/orb_asker.dart' show Converser;
 import '../data/glossary.dart' show GlossaryWriter;
 import '../data/calendar.dart' show CalendarApi;
+import '../data/count_plan.dart' show CountApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -281,6 +282,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   Future<EngineResponse> saveWord(String term, String meaning) => _post('/engine/glossary', <String, Object?>{'term': term.trim(), 'meaning': meaning.trim()});
 
   // Reminders (docs/decisions/reminders.md): recorded at once, never held.
+  @override
+  Future<EngineResponse> countPlan({int? limit}) => _get('/engine/stock/count-plan${limit == null ? '' : '?limit=$limit'}');
+
   @override
   Future<EngineResponse> calendar({required String from, required String to, String? asOf}) => _get('/engine/calendar?from=$from&to=$to${asOf == null ? '' : '&asOf=$asOf'}');
 

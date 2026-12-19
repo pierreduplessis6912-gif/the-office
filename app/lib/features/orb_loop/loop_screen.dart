@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
 import '../../core/ui/calendar_page.dart';
+import '../../core/ui/count_page.dart';
 import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
+import '../../data/count_plan.dart';
 import '../../data/orb_asker.dart';
 import '../../data/phone_alerts.dart';
 import '../../data/phone_calendar.dart';
@@ -14,6 +16,7 @@ import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
+import '../../slice_model.dart' show parseProposal;
 import 'answer_screen.dart';
 import 'approvals_page.dart';
 import 'embers.dart';
@@ -102,6 +105,22 @@ class _LoopScreenState extends State<LoopScreen> {
     if (mounted) _c.refresh();
   }
 
+  /// The daily count: what to count today; a place's count goes as ONE held stock count, the engine works out the differences.
+  void _count() {
+    final api = widget.api;
+    if (api is CountApi) {
+      _open(CountPage(api: api as CountApi, onSend: (place, lines) async {
+        final r = await widget.api.propose('stock.count', <String, Object?>{'locationId': place, 'countedOn': _today(), 'lines': lines}, 'Counted from the Count page');
+        return parseProposal(r.status, r.body).held;
+      }));
+    }
+  }
+
+  String _today() {
+    final d = DateTime.now();
+    return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  }
+
   void _calendar() {
     final api = widget.api;
     if (api is CalendarApi) _open(CalendarPage(api: api as CalendarApi, onOpen: _openEntry));
@@ -148,7 +167,7 @@ class _LoopScreenState extends State<LoopScreen> {
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, onCalendar: widget.api is CalendarApi ? _calendar : null);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, onCalendar: widget.api is CalendarApi ? _calendar : null, onCount: widget.api is CountApi ? _count : null);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);
