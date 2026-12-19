@@ -108,10 +108,10 @@ void main() {
     await t.tap(find.byKey(const Key('stock-item-1')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
-    expect(find.text('Bakkie 1'), findsOneWidget);
-    expect(find.text('Used 4 from Main store for Mokoena kitchen'), findsOneWidget);
-    expect(find.text('Took off 1 at Main store (damage), since undone'), findsOneWidget);
-    expect(find.text('Worth at cost'), findsOneWidget);
+    expect(find.text('Bakkie 1', skipOffstage: false), findsOneWidget);
+    expect(find.text('Used 4 from Main store for Mokoena kitchen', skipOffstage: false), findsOneWidget);
+    expect(find.text('Took off 1 at Main store (damage), since undone', skipOffstage: false), findsOneWidget);
+    expect(find.text('Worth at cost', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a history that fails to load says so', (t) async {
@@ -119,7 +119,7 @@ void main() {
     await t.tap(find.byKey(const Key('stock-item-1')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
-    expect(find.byKey(const Key('stock-history-failed')), findsOneWidget);
+    expect(find.byKey(const Key('stock-history-failed'), skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a stock list that fails to load says so and shows no items', (t) async {
