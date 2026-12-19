@@ -652,13 +652,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Increment 5 (2026-11-11): write-downs, valuation as at a date, roll-forward (BUILT; no schema change) and what is deliberately NOT built](docs/decisions/inventory.md) (new)
 - [Increment 6 (2026-12-19): the daily count plan. DECISIONS (written before the build, Pierre: "Do the counts first")](docs/decisions/inventory.md) (new)
 
-### [inventory-standards](docs/decisions/inventory-standards.md): Stock to international standards, for every trade (5 sections, listed 2026-12-19)
+### [inventory-standards](docs/decisions/inventory-standards.md): Stock to international standards, for every trade (6 sections, listed 2026-12-19)
 
 - [1. The principle](docs/decisions/inventory-standards.md) (new)
 - [2. The standards map](docs/decisions/inventory-standards.md) (new)
 - [3. Rules every gap closure follows](docs/decisions/inventory-standards.md) (new)
 - [4. The order the gaps close](docs/decisions/inventory-standards.md) (new)
 - [5. Decided by Pierre (2026-12-19)](docs/decisions/inventory-standards.md) (new)
+- [6. Step 1 built (2026-12-19): the Stock room in the app](docs/decisions/inventory-standards.md) (new)
 
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 
