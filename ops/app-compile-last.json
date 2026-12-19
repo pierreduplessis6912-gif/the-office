@@ -1,23 +1,18 @@
 {
- "commit": "66b68bc",
- "when": "2026-12-19T08:58:10.631686+00:00",
+ "commit": "c2fd4b5",
+ "when": "2026-12-19T09:02:44.855800+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/count_page_test.dart: a plan that cannot be read says so; an empty plan says nothing needs counting (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Nothing needs counting today.\": []>",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::782 tests passed, 1 failed."
+  "\ud83c\udf89 784 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
