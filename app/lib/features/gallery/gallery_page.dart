@@ -17,6 +17,7 @@ import '../../core/ui/proof_line.dart';
 import '../../core/ui/room_row.dart';
 import 'gallery_calendar.dart';
 import 'gallery_count.dart';
+import 'gallery_stock.dart';
 import 'gallery_drills.dart';
 import 'gallery_reminders.dart';
 
@@ -67,6 +68,7 @@ class _GalleryPageState extends State<GalleryPage> {
           _section('Reminders', const ReminderSamples()),
           _section('Calendar', const CalendarSamples()),
           _section('Daily count', const CountSamples()),
+          _section('Stock room', const StockSamples()),
           _section('Orb', Wrap(alignment: WrapAlignment.spaceEvenly, crossAxisAlignment: WrapCrossAlignment.end, spacing: 12, runSpacing: 12, children: [
             for (final s in OrbState.values) Column(children: [OrbView(state: s, size: 110, onTap: () => _said('Orb: ${s.name}')), Text(s.name, style: const TextStyle(fontSize: 12))]),
           ])),

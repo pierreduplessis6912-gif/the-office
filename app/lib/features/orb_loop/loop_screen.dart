@@ -5,6 +5,7 @@ import '../../core/motion.dart';
 import '../../core/office_theme.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
+import '../../core/ui/stock_page.dart';
 import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
 import '../../data/count_plan.dart';
@@ -12,6 +13,7 @@ import '../../data/orb_asker.dart';
 import '../../data/phone_alerts.dart';
 import '../../data/phone_calendar.dart';
 import '../../data/reminders.dart';
+import '../../data/stock.dart';
 import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
@@ -116,6 +118,12 @@ class _LoopScreenState extends State<LoopScreen> {
     }
   }
 
+  /// The stock room: every item, what is held and where, and what happened to it.
+  void _stock() {
+    final api = widget.api;
+    if (api is StockApi) _open(StockPage(api: api as StockApi, onCount: api is CountApi ? _count : null));
+  }
+
   String _today() {
     final d = DateTime.now();
     return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -167,7 +175,7 @@ class _LoopScreenState extends State<LoopScreen> {
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, onCalendar: widget.api is CalendarApi ? _calendar : null, onCount: widget.api is CountApi ? _count : null);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, onCalendar: widget.api is CalendarApi ? _calendar : null, onCount: widget.api is CountApi ? _count : null, onStock: widget.api is StockApi ? _stock : null);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);

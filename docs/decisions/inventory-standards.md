@@ -38,3 +38,6 @@ Stock is built for any trade that holds materials (flooring, blinds, plumbing, e
 1. **The order in section 4 is right.**
 2. **Every new piece is checked against building, plumbing and painting** before it is built (painting brings paint by the litre, mixed colours and batches, which tests units of measure and lots early).
 3. **Still open:** whether the Stock room (step 1) starts next; it needs his "Go".
+
+## 6. Step 1 built (2026-12-19): the Stock room in the app
+The orb app has a Stock link beside Count. The page lists every active item with what is on hand, what is promised and whether the engine says it is low (with a "Low only" filter and a find box for longer lists), and the total at cost when the person may see money. An item opens to what is available, its reorder level, where it is held, its average cost and value (money roles only) and every movement of it, newest first, in plain words ("Used 4 from Main store for Mokoena kitchen", with undone ones marked). It reads `GET /engine/items?active=true` and `GET /engine/stock/ledger`; no figure is worked out in the app. Tested by `app/test/core/stock_page_test.dart` and shown in the gallery as "Stock room". Not yet: valuation as at a date, write-downs and receiving stock in this room, which come as their own pieces on Pierre's word. Not yet seen on a phone; checked by the app compile check only.
