@@ -10,6 +10,7 @@ import { quotationSummary } from "./quotations";
 import { onOrderEntries, orderLineItems, receiptLineSource, stockedByReceiptLine } from "./purchasing";
 import { lineNetMinor } from "./money";
 import { isEffective } from "./ledger";
+import { listVsOrder } from "./supplier-prices";
 import { convertCost, convertQuantity, readUnitCard, readUnitInput, resolveUnit, unitsOf, type Entered, type UnitDef } from "./units";
 
 export const LOCATION_KINDS = ["warehouse", "vehicle", "site", "in_transit"] as const;
@@ -307,6 +308,12 @@ export function checkDeliveryInput(v: unknown): Checked<DeliveryInput> {
   return { ok: true, value: out };
 }
 /** The lines of a delivery that can go into stock: those whose order line names an item, up to what the receipt line brought in less what is already stocked (or the quantities the person named). */
+/** At goods received: advice when the price on the receipt line is above what the supplier lists for it (never a block). */
+async function aboveListOf(env: Env, orderId: number, itemId: number, unit: string | null, unitPriceMinor: number): Promise<{ aboveList?: { listedCostMinor: number; vsListPercent: number } }> {
+  const o = await one<{ party_id: number }>(env, "SELECT party_id FROM eng_document WHERE id = ?", orderId);
+  const lv = o ? await listVsOrder(env, o.party_id, itemId, unit, unitPriceMinor) : null;
+  return lv && lv.aboveList ? { aboveList: { listedCostMinor: lv.listedCostMinor, vsListPercent: lv.vsListPercent } } : {};
+}
 export async function planDelivery(env: Env, input: DeliveryInput) {
   await requireLocation(env, input.locationId);
   const d = await one<{ id: number; kind: string; issued_on: string }>(env, "SELECT id, kind, issued_on FROM eng_document WHERE id = ?", input.receiptId);
@@ -316,7 +323,7 @@ export async function planDelivery(env: Env, input: DeliveryInput) {
   const rows = await many<{ line_no: number; quantity_milli: number; unit_price_minor: number; unit: string | null }>(env, "SELECT line_no, quantity_milli, unit_price_minor, unit FROM eng_document_line WHERE document_id = ? ORDER BY line_no", d.id);
   const stockedBy = await stockedByReceiptLine(env, d.id);
   if (input.lines) for (const l of input.lines) if (!rows.some((r) => r.line_no === l.lineNo)) throw new EngineError("invalid_input", `That goods receipt has no line ${l.lineNo}.`);
-  const lines: Array<{ lineNo: number; itemId: number; itemName: string; quantityMilli: number; unitCostMinor: number; valueMinor: number; entered?: Entered }> = [];
+  const lines: Array<{ lineNo: number; itemId: number; itemName: string; quantityMilli: number; unitCostMinor: number; valueMinor: number; entered?: Entered; aboveList?: { listedCostMinor: number; vsListPercent: number } }> = [];
   let namedAnyItem = false;
   for (const r of rows) {
     const named = input.lines?.find((l) => l.lineNo === r.line_no);
@@ -339,7 +346,7 @@ export async function planDelivery(env: Env, input: DeliveryInput) {
       const k = convertCost(r.unit_price_minor, u.factorMicro);
       stockQty = c.value.stockMilli; entered = { unit: u.unitName, quantityMilli: qty1, factorMicro: u.factorMicro, roundingMicro: c.value.roundingMicro, unitCostMinor: r.unit_price_minor, costRoundingMicro: k.costRoundingMicro };
     }
-    lines.push({ lineNo: r.line_no, itemId: item.id, itemName: item.name, quantityMilli: stockQty, unitCostMinor: entered ? convertCost(r.unit_price_minor, entered.factorMicro).stockCostMinor : r.unit_price_minor, valueMinor: valueOf(qty1, r.unit_price_minor), ...(entered ? { entered } : {}) });
+    lines.push({ lineNo: r.line_no, itemId: item.id, itemName: item.name, quantityMilli: stockQty, unitCostMinor: entered ? convertCost(r.unit_price_minor, entered.factorMicro).stockCostMinor : r.unit_price_minor, valueMinor: valueOf(qty1, r.unit_price_minor), ...(entered ? { entered } : {}), ...(await aboveListOf(env, src.orderId, item.id, r.unit, r.unit_price_minor)) });
   }
   if (lines.length === 0) throw new EngineError("invalid_state", namedAnyItem ? "Everything on that goods receipt that names an item has already been put into stock: nothing is left to put in." : "No line of that goods receipt names an item on its order, so nothing can be put into stock this way.");
   return { lines };

@@ -661,7 +661,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [5. Decided by Pierre (2026-12-19)](docs/decisions/inventory-standards.md) (new)
 - [6. Step 1 built (2026-12-19): the Stock room in the app](docs/decisions/inventory-standards.md) (new)
 
-### [inventory-units](docs/decisions/inventory-units.md): Units of measure and conversions (10 sections, listed 2026-12-19)
+### [inventory-units](docs/decisions/inventory-units.md): Units of measure and conversions (11 sections, listed 2026-12-19)
 
 - [1. What exists today](docs/decisions/inventory-units.md) (new)
 - [2. DECISIONS (design; each is approved before it is built)](docs/decisions/inventory-units.md) (new)
@@ -671,7 +671,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [6. Step 2 built](docs/decisions/inventory-units.md) (new)
 - [7. Part two built: orders, invoices and the price list](docs/decisions/inventory-units.md) (new)
 
-### [supplier-prices](docs/decisions/supplier-prices.md): Supplier price lists and how they steer stock and ordering (10 sections, listed 2026-12-19)
+### [supplier-prices](docs/decisions/supplier-prices.md): Supplier price lists and how they steer stock and ordering (11 sections, listed 2026-12-19)
 
 - [1. What exists today](docs/decisions/supplier-prices.md) (new)
 - [2. DECISIONS (each is approved before it is built)](docs/decisions/supplier-prices.md) (new)
@@ -683,6 +683,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [8. Piece A built (2026-12-19)](docs/decisions/supplier-prices.md) (new)
 - [9. Piece B built (2026-12-20)](docs/decisions/supplier-prices.md) (new)
 - [10. Piece C direction from Pierre (2026-12-20)](docs/decisions/supplier-prices.md) (new)
+- [11. Delivery and bill compared with the list (2026-12-20)](docs/decisions/supplier-prices.md) (new)
 
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 

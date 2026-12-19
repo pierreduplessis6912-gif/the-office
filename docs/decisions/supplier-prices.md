@@ -57,3 +57,6 @@ The listed price now steers ordering, and never switches a supplier by itself. E
 
 ## 10. Piece C direction from Pierre (2026-12-20)
 Quoting with listed cost and margin, in-house only, is a substantial piece that needs its own approval. Pierre wants this feature to pop: tactile, spoken-word driven, fidget-toy like. To be designed with him before anything is built.
+
+## 11. Delivery and bill compared with the list (2026-12-20)
+Closes the flag left open in piece B. At goods received, each line of the plan the approver sees says when the price on it is above the supplier's list (`aboveList`: the listed cost and the percent over). A supplier bill recorded against an order carries the same advice on each line, kept on the recorded bill (`billMatch` on its record). It is advice only: it is not a variance, never makes a bill unpayable and never stops stock being received, because the existing match against the order is the control and the person decides. Working default, changeable on his word: if he wants an above-list bill to need acceptance like a price variance, that is one line. A bill with no order has no item to compare, so it carries no advice. Still open: an order line starting at the listed price.

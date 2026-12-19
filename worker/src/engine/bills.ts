@@ -9,13 +9,15 @@ import { EngineError } from "./errors";
 import { documentTotals, isEffective, outstandingForDocument } from "./ledger";
 import { documentTotals as sumLines, type Totals } from "./money";
 import { partyProfile } from "./parties";
-import { orderProgress, orderSummary } from "./purchasing";
+import { orderLineItems, orderProgress, orderSummary } from "./purchasing";
+import { listVsOrder } from "./supplier-prices";
 import { checkDate } from "./quotations";
 
 export type MatchStatus = "matched" | "variance" | "no_order";
 export interface BillLineInput { orderLineNo?: number; description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; taxBp: number }
 export interface BillInput { supplierId: number; invoicedOn: string; dueOn?: string; currency: string; supplierInvoiceNumber: string; orderId?: number; category: string; taxInvoiceHeld: boolean; capital?: boolean; varianceAccepted?: boolean; lines: BillLineInput[] }
-export interface MatchLine { lineNo: number; orderLineNo: number | null; quantityMilli: number; variances: string[] }
+/** `aboveList` is advice, not a variance: the supplier billed more than its own list for that item (it never stops a bill being paid; the person decides). */
+export interface MatchLine { lineNo: number; orderLineNo: number | null; quantityMilli: number; variances: string[]; aboveList?: { listedCostMinor: number; vsListPercent: number } }
 export interface Match { status: MatchStatus; lines: MatchLine[] }
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -126,6 +128,7 @@ export async function planBill(env: Env, input: BillInput) {
     const progress = await orderProgress(env, input.orderId);
     const billed = await billedSoFar(env, input.orderId);
     const running = new Map<number, number>();
+    const itemOfLine = await orderLineItems(env, input.orderId);
     for (const [i, l] of input.lines.entries()) {
       if (l.orderLineNo === undefined) { matchLines[i].variances.push("not_on_order"); continue; }
       const p = progress.find((x) => x.lineNo === l.orderLineNo);
@@ -135,6 +138,8 @@ export async function planBill(env: Env, input: BillInput) {
       const total = (billed.get(l.orderLineNo) ?? 0) + (running.get(l.orderLineNo) ?? 0) + l.quantityMilli;
       running.set(l.orderLineNo, (running.get(l.orderLineNo) ?? 0) + l.quantityMilli);
       if (total > p.receivedMilli) matchLines[i].variances.push("quantity");
+      const itemId = itemOfLine.get(l.orderLineNo);
+      if (itemId !== undefined) { const lv = await listVsOrder(env, input.supplierId, itemId, l.unit ?? p.unit, l.unitPriceMinor); if (lv && lv.aboveList) matchLines[i].aboveList = { listedCostMinor: lv.listedCostMinor, vsListPercent: lv.vsListPercent }; }
     }
     status = matchLines.some((m) => m.variances.length > 0) ? "variance" : "matched";
   }
