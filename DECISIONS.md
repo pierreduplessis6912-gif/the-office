@@ -661,6 +661,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [5. Decided by Pierre (2026-12-19)](docs/decisions/inventory-standards.md) (new)
 - [6. Step 1 built (2026-12-19): the Stock room in the app](docs/decisions/inventory-standards.md) (new)
 
+### [inventory-units](docs/decisions/inventory-units.md): Units of measure and conversions (5 sections, listed 2026-12-19)
+
+- [1. What exists today](docs/decisions/inventory-units.md) (new)
+- [2. DECISIONS (design; each is approved before it is built)](docs/decisions/inventory-units.md) (new)
+- [3. Checked against other trades (Pierre: building, plumbing, painting)](docs/decisions/inventory-units.md) (new)
+- [4. How it is built and proved](docs/decisions/inventory-units.md) (new)
+- [5. For Pierre](docs/decisions/inventory-units.md) (new)
+
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 
 - [Why this next](docs/decisions/jobs-and-scheduling.md) (new)

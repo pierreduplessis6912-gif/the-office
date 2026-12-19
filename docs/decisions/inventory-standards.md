@@ -28,7 +28,7 @@ Stock is built for any trade that holds materials (flooring, blinds, plumbing, e
 
 ## 4. The order the gaps close
 1. **Make what exists tangible** in the app (the Stock room); no engine change.
-2. **Units of measure with Recommendation 20 codes, conversions and offcuts.**
+2. **Units of measure with Recommendation 20 codes and conversions** (design in `inventory-units.md`); offcuts move to step 5 with lots, because a per-roll balance is a lot problem.
 3. **Barcode validation as GTIN**, then scanning on the phone.
 4. **Kits and assembly** (a product made of parts, issued as parts).
 5. **Lots and serials with traceability**, then landed cost and price variance, then FIFO and specific identification only if the business or its accountant needs them.

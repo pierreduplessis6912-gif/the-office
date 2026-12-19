@@ -1,0 +1,42 @@
+> **Status:** unaudited. **Verified:** not yet. **Owns:** none.
+
+> **Status:** design (2026-12-19), written before any build, on Pierre's "lets move on" after the standards map. **Verified:** unit codes confirmed against published UN/ECE Recommendation 20 code lists (metre MTR, square metre MTK, cubic metre MTQ, litre LTR, kilogram KGM, one C62, piece H87, hour HUR, tonne TNE, millilitre MLT, gram GRM). **Owns:** how an item's unit of measure, its alternative units and conversions work. `inventory-standards.md` owns which standard governs it and the order; `inventory.md` owns the ledger invariants this must not break.
+
+# Units of measure and conversions
+
+## 1. What exists today
+An item has one free-text `unit` ("sheet", "m", "box") and optional named packs (`{name, unitsMilli, barcode}`: how many of the item's unit a pack holds). All quantities are whole thousandths of that one unit; the ledger, reservations, counts and valuation all use it. Nothing says what "m" means, and a roll bought by length cannot be sold by area.
+
+## 2. DECISIONS (design; each is approved before it is built)
+1. **One stock unit per item, never changed.** The ledger keeps storing thousandths of the item's stock unit. A conversion happens once, at the edge, and nothing inside the engine ever sees another unit. This is what keeps every existing invariant, test and report valid.
+2. **A standard code on the stock unit.** `unitCode` holds a UN/ECE Recommendation 20 code (MTR, MTK, LTR, KGM, C62 and so on). The existing free-text `unit` stays as the label the owner reads. An item without a code behaves exactly as today.
+3. **Alternative units are listed on the item card** (additive; the card is already optional JSON): each has a Recommendation 20 code, a name the owner reads, and a **factor**: how many stock units one of it holds, written in millionths so a roll width such as 3.66 m is exact. Packs become a special case of the same list.
+4. **Conversion may cross kinds, per item.** A factor is the item's own fact, so it can link length to area (roll width), volume to mass (a cubic metre of sand weighs so many tonnes) or a container to its contents (a 20 L tin). The engine does not know physics; it multiplies by the factor the owner set.
+5. **Money is carried as total value, never per-unit rounding.** A receipt in tins gives a total value for the tins; the engine stores the quantity in stock units and the same total value, so a conversion can never move a cent. Cost per stock unit stays a derived figure.
+6. **Inexact conversions are refused, not rounded.** If entered quantity times factor is not a whole thousandth of the stock unit, the request is refused and says the nearest valid quantity. Stock is never silently adjusted by a rounding rule.
+7. **Where it is accepted.** Receive, issue, adjust, count lines, reservations and transfers may name a unit (`unitCode`) and a quantity in it; the engine converts and records both what was entered and what it became on the event, so a line reads back as the owner said it ("10 rolls" and the 366.0 m² they are). Piece 2 does the same for purchase-order and invoice lines and the price list. Reads always report the stock unit, plus the alternative units on the item card for display.
+8. **Offcuts are not a units problem.** A per-roll remaining balance and offcut pieces need to know which roll a piece came from; that is lot identity (step 5 of the order). Until then an owner who wants offcuts keeps them as their own item. The standards-map order is corrected accordingly: step 2 is units and conversions; offcuts arrive with lots.
+9. **Coverage rates are not conversions.** "One litre covers 10 m²" is an estimating figure for quotes, not a stock conversion, and stays out of stock.
+
+## 3. Checked against other trades (Pierre: building, plumbing, painting)
+| Trade | Case | Handled by |
+|---|---|---|
+| Flooring | roll bought by length, sold by area (width 3.66 m) | stock unit MTK; alternative unit MTR factor 3.66 |
+| Building | sand bought by the tonne, sold by the cubic metre; bricks by the pallet | per-item cross-kind factor; pack of 500 |
+| Plumbing | pipe bought in 6 m lengths, cut and sold by the metre; fittings each | stock unit MTR; alternative unit "6 m length" factor 6; fittings C62 |
+| Painting | paint in 5 L and 20 L tins, used by the litre | stock unit LTR; alternative units 5 and 20 |
+| Blinds | fabric by the metre of a given width; chain, brackets each | as flooring; kits (step 4) later |
+Not covered, on purpose: colour batches and offcut origin (lots, step 5) and coverage rates (quotes).
+
+## 4. How it is built and proved
+1. This note approved by Pierre.
+2. Pure conversion functions first (exactness, refusal of inexact, cross-kind factors, total value preserved), then the stock capabilities that accept a unit, with a deliberate breakage for every rule above.
+3. The standard code list is a small table of the codes the engine accepts, each taken from the published list, never typed from memory; a code outside it is refused with the list.
+4. Additive only: fields on the item card and on the event; no existing row changes; an item without units behaves exactly as today.
+5. App: the Stock room shows the unit codes; entering stock in another unit comes with the receiving piece.
+6. Staging proof run on a real business before it is called done.
+
+## 5. For Pierre
+1. Is "inexact is refused" right, or should the engine round and record the rounding? (Recommended: refused.)
+2. Is it right that offcuts wait for lots, with offcut-as-own-item as the interim?
+3. Go to build step 2 (pure conversions, then the stock capabilities), with purchase and sales lines as a second, separately approved piece?
