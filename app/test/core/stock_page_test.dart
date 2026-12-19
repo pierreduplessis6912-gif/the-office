@@ -20,7 +20,7 @@ class _HistoryFails extends SampleStock {
 }
 
 Future<void> _show(WidgetTester t, StockApi api) async {
-  t.view.physicalSize = const Size(1080, 2600);
+  t.view.physicalSize = const Size(1080, 9000);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
   await t.pumpWidget(MaterialApp(theme: officeTheme(), home: StockPage(api: api)));
