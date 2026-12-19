@@ -20,3 +20,18 @@ C3. Later: a usual margin per item or trade that the dial can snap to; the suppl
 ## 4. Open
 - What the office does when a line has no listed cost: shows the price alone, marked "no cost listed".
 - Whether a usual margin is set per item, per trade, or learned from past quotes (C3).
+
+## 5. Alternative scenarios on a finished quote (Pierre, 2026-12-20)
+Once a quote is done (his example: laminate from Azura), the quote is frozen as a snapshot. He then says "do the same but use stick-down vinyl from FINFloor" and a scenario is built from the same job (same measurements, same rooms) with the main product swapped, and the two are shown side by side: lines, cost, price, profit, margin.
+- **The system knows what each product needs.** Laminate needs underlay and no adhesive; stick-down vinyl needs adhesive and no underlay. Swapping the main product swaps its companions too; nothing is left over from the first scenario and nothing is missed.
+- **Where that knowledge lives:** a product system, recorded once per main product: the companion items it needs and the rule for each (per square metre of the main product with a coverage and wastage allowance, per length for trims, one per job). A product with no recorded companions is flagged "no companions recorded" rather than assumed to need none.
+- **The snapshot is the existing quote.** A scenario is a draft variant that is never sent to the customer; accepting one makes it the quote and supersedes the first, through the existing revision path.
+- **Same rules as the rest:** cost and margin in-house only; nothing is a recorded fact until a person approves it; the listed supplier cost is used, so the comparison is only as good as the lists behind it.
+
+## 6. Build order, revised
+C1. Cost, profit and margin per quote line (section 3).
+C2. Product systems: the companion items and rules per main product, taught by saying it and approved once.
+C3. Scenarios: the freeze, "do the same but with X", the side-by-side read.
+C4. The app: the margin dial, the spoken nudge, the side-by-side that feels like a fidget toy; designed and shown to Pierre before it is wired.
+Later: a usual margin the dial can snap to; the supplier's recommended retail as a reference.
+
