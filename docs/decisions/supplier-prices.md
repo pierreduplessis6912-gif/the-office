@@ -1,0 +1,26 @@
+> **Status:** unaudited. **Verified:** not yet. **Owns:** none.
+
+# Supplier price lists, and how they steer stock and ordering
+
+Pierre asked for this on 2026-12-19, ahead of barcode checking and scanning (kept as a future feature). Nothing in this note is built yet; each numbered decision is approved before it is built.
+
+## 1. What exists today
+- What a supplier charges is known only AFTER the fact: the cost on a delivery. The price-rise measure compares those delivery costs and suggests when one has gone up.
+- An item has one preferred supplier, a reorder level and quantity. A purchase order line carries a price the person typed.
+- There is no record of what a supplier QUOTED or LISTED, no date it applies from, no supplier code per supplier (the item card holds one supplier code only), and nothing that reads a list.
+
+## 2. DECISIONS (each is approved before it is built)
+1. **A supplier price is its own record: supplier, item, price per a unit of the item, the supplier's own code for it, the date it applies from, and where it came from (a list, a quote, a typed correction).** History is kept; the latest one applying today is the price in force. Nothing is overwritten. Several suppliers may price the same item.
+2. **A list arrives as rows, however it got here.** Excel or CSV is read directly. A PDF, a photo of a printed list or a message is read by the conversational layer into the SAME rows; the engine never trusts the reading, it shows the rows back as a preview first. One mechanism, four doors (the same shape as the item import and its preview).
+3. **One approval per list.** The preview groups the rows: changed (old price, new price, percent), new, unchanged, and not matched. Large jumps are marked. Rows that do not match an item are held back and listed, never guessed; the rest of the list can be approved. Matching is by the supplier's code for the item (learned once, then remembered), else the item's SKU or barcode, else a person says which item it is. Nothing is recorded as a fact until the person approves.
+4. **Trades, not retail: a handful of trusted suppliers, so the preferred supplier is NOT overridden by "cheapest".** New prices never switch supplier on their own. They (a) set the price a new order line starts at for that supplier, (b) are shown beside the preferred supplier's price when another trusted supplier is cheaper by more than a margin Pierre sets (a suggestion, never an action), (c) show how the preferred supplier's price has moved over time.
+5. **Reorder and orders use the price in force.** A reorder suggestion carries the preferred supplier's listed price and the value of the order. A purchase order line starts at the listed price (the person may change it); a line priced differently from the list is marked, and a delivery invoiced above the list price is flagged to be matched, not silently accepted.
+6. **A list is a snapshot with a date.** A price applies from the date on the list, not from the day it was read; a price list older than a period Pierre sets is marked as possibly out of date. A quote for one job (valid for a few days) is held apart from the standing list.
+7. **Money and units follow step 2:** a price is per a named unit of the item (a roll, a litre), compared in the stock unit when two suppliers sell in different units, with the rounding shown.
+8. **What it will not do:** no automatic switching of supplier, no automatic ordering, no price change without an approval, no reading of a document the person has not looked at.
+
+## 3. How it is built and proved (planned)
+Additive events and tables only, nothing existing changes. Read first (a preview of a list; the price in force; a comparison across suppliers), then the held approval that records a list. Proof: the same pattern as the other stock suites (a capability suite over the real routes, deliberate breakages for each rule above), checked against flooring, building, plumbing and painting lists.
+
+## 4. For Pierre
+Three things to settle before building: (1) which two or three of your own suppliers' lists we build and prove it on, so the test is a real list and not an invented one; (2) the margin that makes another supplier worth flagging (a percent), and how many days old a list may be; (3) whether the first piece reads Excel/CSV only, with PDF, photo and message reading added next as the conversational side.

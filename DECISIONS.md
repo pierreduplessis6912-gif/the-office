@@ -671,6 +671,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [6. Step 2 built](docs/decisions/inventory-units.md) (new)
 - [7. Part two built: orders, invoices and the price list](docs/decisions/inventory-units.md) (new)
 
+### [supplier-prices](docs/decisions/supplier-prices.md): Supplier price lists and how they steer stock and ordering (4 sections, listed 2026-12-19)
+
+- [1. What exists today](docs/decisions/supplier-prices.md) (new)
+- [2. DECISIONS (each is approved before it is built)](docs/decisions/supplier-prices.md) (new)
+- [3. How it is built and proved (planned)](docs/decisions/supplier-prices.md) (new)
+- [4. For Pierre](docs/decisions/supplier-prices.md) (new)
+
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 
 - [Why this next](docs/decisions/jobs-and-scheduling.md) (new)
