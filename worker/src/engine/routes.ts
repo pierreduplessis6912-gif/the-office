@@ -293,6 +293,10 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const num = (k: string) => { const x = url.searchParams.get(k); return x === null ? {} : { [k]: /^\d+$/.test(x) ? Number(x) : x }; };
     return answer(await invokeRead(env, member, "supplier_prices.find", { ...num("supplierId"), ...num("itemId"), ...(url.searchParams.get("asOf") !== null ? { asOf: url.searchParams.get("asOf") } : {}), ...(url.searchParams.get("history") === "true" ? { history: true } : {}) }));
   }
+  if (request.method === "GET" && path === "/engine/supplier-prices/compare") {
+    const iid = url.searchParams.get("itemId"), asOf = url.searchParams.get("asOf");
+    return answer(await invokeRead(env, member, "supplier_prices.compare", { ...(iid !== null ? { itemId: /^\d+$/.test(iid) ? Number(iid) : iid } : {}), ...(asOf !== null ? { asOf } : {}) }));
+  }
   if (request.method === "POST" && path === "/engine/supplier-prices/preview") {
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });

@@ -1223,7 +1223,7 @@ export const itemRevise = stockContract<ItemRevision>("item.revise", "Changing a
 export const locationCreate = stockContract<LocationInput>("location.create", "Adding a stock location", "stock.manage", checkLocationInput, (e, v) => planLocation(e, v), async (e, v, c) => { const r = await facts.createLocation(e, v, ctxOf(c, "location.create")); return { locationId: r.locationId, eventId: r.eventId }; });
 import { withUnits } from "./stock-units";
 import { priceInUnit } from "./units";
-import { checkPreviewInput, checkSupplierPriceInput, inForce, planSupplierPrices, previewSupplierPrices, supplierPriceHistory, type SupplierPriceInput } from "./supplier-prices";
+import { checkPreviewInput, checkSupplierPriceInput, comparePrices, priceReorder, inForce, planSupplierPrices, previewSupplierPrices, supplierPriceHistory, type SupplierPriceInput } from "./supplier-prices";
 export const stockReceive = withUnits(stockContract<ReceiveInput>("stock.receive", "Putting goods into stock", "stock.manage", checkReceiveInput, (e, v) => planReceive(e, v), async (e, v, c) => { const r = await facts.receiveStock(e, v, ctxOf(c, "stock.receive")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli", cost: "unitCostMinor" });
 export const stockIssue = withUnits(stockContract<IssueInput>("stock.issue", "Issuing stock", "stock.move", checkIssueInput, (e, v) => planIssue(e, v), async (e, v, c) => { const r = await facts.issueStock(e, v, ctxOf(c, "stock.issue")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli" });
 export const stockTransfer = withUnits(stockContract<TransferInput>("stock.transfer", "Moving stock between locations", "stock.move", checkTransferInput, (e, v) => planTransfer(e, v), async (e, v, c) => { const r = await facts.transferStock(e, v, ctxOf(c, "stock.transfer")); return { outMoveId: r.outMoveId, inMoveId: r.inMoveId }; }), { qty: "quantityMilli" });
@@ -1336,9 +1336,9 @@ export const stockCountPlanRead: ReadCapability<{ on?: string; locationId?: numb
 export const stockReorderRead: ReadCapability<Record<string, never>> = {
   id: "stock.reorder_suggestions", label: "Stock to reorder", permissions: ["stock.read"],
   validate(params) { if (!isObj(params)) return { ok: false, reason: "the request must be an object" }; const s = Object.keys(params)[0]; return s ? { ok: false, reason: `${s} is not a field of this request` } : { ok: true, value: {} }; },
-  async run(env) {
+  async run(env, viewer) {
     const list = await reorderSuggestions(env);
-    return { suggestions: list, count: list.length, notes: ["Available stock is what is on hand less what is reserved. Stock still on order is added before deciding: for items named on purchase-order lines, what was ordered (or, once the rest is cancelled, what arrived) less what has been put into stock. Orders that do not name an item are not seen, so check them before ordering."], derivedBy: "stock.reorderSuggestions" };
+    return { suggestions: showValue(viewer) ? await priceReorder(env, list) : list, count: list.length, notes: ["Available stock is what is on hand less what is reserved. Stock still on order is added before deciding: for items named on purchase-order lines, what was ordered (or, once the rest is cancelled, what arrived) less what has been put into stock. Orders that do not name an item are not seen, so check them before ordering."], derivedBy: "stock.reorderSuggestions" };
   },
 };
 
@@ -2087,6 +2087,18 @@ export const supplierPricesPreview: ReadCapability<{ supplierId: number; rows: i
   validate(params) { return checkPreviewInput(params); },
   async run(env, _viewer, v) { return { ...(await previewSupplierPrices(env, v)), derivedBy: "supplier-prices.previewSupplierPrices" }; },
 };
+export const supplierPricesCompare: ReadCapability<{ itemId: number; asOf?: string }> = {
+  id: "supplier_prices.compare", label: "Comparing what suppliers charge for an item", permissions: ["stock.manage"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["itemId", "asOf"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (!whole(params.itemId)) return { ok: false, reason: "itemId must be a record number" };
+    const out: { itemId: number; asOf?: string } = { itemId: params.itemId as number };
+    if (params.asOf !== undefined) { const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
+    return { ok: true, value: out };
+  },
+  async run(env, _viewer, v) { return { measure: "supplier_price_comparison", ...(await comparePrices(env, v.itemId, v.asOf)), derivedBy: "supplier-prices.comparePrices" }; },
+};
 export const supplierPricesFind: ReadCapability<{ supplierId?: number; itemId?: number; asOf?: string; history?: boolean }> = {
   id: "supplier_prices.find", label: "What suppliers charge", permissions: ["stock.manage"],
   validate(params) {
@@ -2106,7 +2118,7 @@ export const supplierPricesFind: ReadCapability<{ supplierId?: number; itemId?: 
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [supplierPricesPreview, supplierPricesFind, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

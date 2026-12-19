@@ -145,3 +145,53 @@ export async function previewSupplierPrices(env: Env, input: { supplierId: numbe
   const count = (s: PreviewStatus) => out.filter((x) => x.status === s).length;
   return { supplierId: input.supplierId, supplierName: sup.name, measure: "supplier_price_preview", rows: out, summary: { new: count("new"), changed: count("changed"), unchanged: count("unchanged"), unmatched: count("unmatched"), invalid: count("invalid"), bigJumps: out.filter((x) => x.bigJump).length }, bigJumpPercent: BIG_JUMP_PERCENT };
 }
+
+// ---- piece B: the price steers ordering (docs/decisions/supplier-prices.md) ----------------------------------------------------------------------------------------------------------------------------
+/** Another trusted supplier is only worth a mention when it is cheaper than the preferred one by at least this percent. It is a suggestion; nothing ever switches supplier on its own. */
+export const CHEAPER_MARGIN_PERCENT = 5;
+const divRound = (n: bigint, d: bigint): bigint => (2n * n + d) / (2n * d);
+const factorFor = (item: ItemProfile, unit: string): number | null => { const u = resolveUnit(item, unit); return u === null ? null : u === "stock" ? 1_000_000 : u.factorMicro; };
+/** A cost per unit expressed per ONE stock unit, in thousandths of a cent (so two suppliers who sell in different units compare exactly, with no rounding to whole cents). */
+export function perStockMilliMinor(costMinor: number, factorMicro: number): number { return Number(divRound(BigInt(costMinor) * 1_000_000_000n, BigInt(factorMicro))); }
+
+export interface ComparedPrice { supplierId: number; supplierName: string | null; unit: string; costMinor: number; retailMinor: number | null; costPerStockMilliMinor: number; effectiveFrom: string; preferred: boolean; percentVsPreferred: number | null; cheaperByMargin: boolean }
+export async function comparePrices(env: Env, itemId: number, asOf?: string) {
+  const item = await itemProfile(env, itemId);
+  if (!item) throw new EngineError("not_found", "There is no such item.");
+  const rows: ComparedPrice[] = [];
+  for (const p of inForce(await supplierPriceHistory(env, { itemId }), asOf)) {
+    if (p.costMinor === null) continue;
+    const f = factorFor(item, p.unit); if (f === null) continue;
+    rows.push({ supplierId: p.supplierId, supplierName: (await partyProfile(env, p.supplierId))?.name ?? null, unit: p.unit, costMinor: p.costMinor, retailMinor: p.retailMinor, costPerStockMilliMinor: perStockMilliMinor(p.costMinor, f), effectiveFrom: p.effectiveFrom, preferred: p.supplierId === item.preferredSupplierId, percentVsPreferred: null, cheaperByMargin: false });
+  }
+  // each supplier is compared on its cheapest unit; the preferred supplier is the yardstick
+  const best = new Map<number, ComparedPrice>(); for (const r of rows) { const b = best.get(r.supplierId); if (!b || r.costPerStockMilliMinor < b.costPerStockMilliMinor) best.set(r.supplierId, r); }
+  const pref = item.preferredSupplierId !== null ? best.get(item.preferredSupplierId) : undefined;
+  for (const r of rows) if (pref && r.supplierId !== pref.supplierId && pref.costPerStockMilliMinor > 0) { r.percentVsPreferred = Math.round(((r.costPerStockMilliMinor - pref.costPerStockMilliMinor) * 1000) / pref.costPerStockMilliMinor) / 10; r.cheaperByMargin = r.percentVsPreferred <= -CHEAPER_MARGIN_PERCENT; }
+  rows.sort((a, b) => a.costPerStockMilliMinor - b.costPerStockMilliMinor || a.supplierId - b.supplierId);
+  return { itemId, itemName: item.name, stockUnit: item.unit, preferredSupplierId: item.preferredSupplierId, marginPercent: CHEAPER_MARGIN_PERCENT, prices: rows, ...(pref ? {} : { note: item.preferredSupplierId === null ? "This item has no preferred supplier." : "The preferred supplier has no listed cost for this item yet." }) };
+}
+
+/** A reorder suggestion with the preferred supplier's listed price, what the order would cost at it, and any other supplier cheaper by the margin. */
+export async function priceReorder<T extends { itemId: number; suggestedQtyMilli: number; preferredSupplierId: number | null }>(env: Env, list: T[]) {
+  const out = [];
+  for (const s of list) {
+    const cmp = await comparePrices(env, s.itemId);
+    const pref = cmp.prices.filter((p) => p.preferred).sort((a, b) => a.costPerStockMilliMinor - b.costPerStockMilliMinor)[0];
+    const orderValueMinor = pref ? Number(divRound(BigInt(pref.costPerStockMilliMinor) * BigInt(s.suggestedQtyMilli), 1_000_000n)) : null;   // thousandths of a cent per stock unit x thousandths of stock units
+    const cheaper = cmp.prices.filter((p) => p.cheaperByMargin).map((p) => ({ supplierId: p.supplierId, supplierName: p.supplierName, unit: p.unit, costMinor: p.costMinor, percentCheaper: -(p.percentVsPreferred ?? 0) }));
+    out.push({ ...s, listed: pref ? { supplierId: pref.supplierId, unit: pref.unit, costMinor: pref.costMinor, effectiveFrom: pref.effectiveFrom } : null, orderValueMinor, ...(cheaper.length ? { cheaperElsewhere: cheaper } : {}) });
+  }
+  return out;
+}
+
+/** How a price typed on an order line compares with what the supplier has listed for that item and unit (null when nothing is listed). */
+export async function listVsOrder(env: Env, supplierId: number, itemId: number, unit: string | null, unitPriceMinor: number): Promise<{ listedCostMinor: number; vsListPercent: number; aboveList: boolean } | null> {
+  const item = await itemProfile(env, itemId); if (!item) return null;
+  const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === null) return null;
+  const name = u === "stock" ? item.unit : u.unitName;
+  const hit = inForce(await supplierPriceHistory(env, { supplierId, itemId })).find((p) => p.unit.toLowerCase() === name.toLowerCase() && p.costMinor !== null);
+  if (!hit || !hit.costMinor) return null;
+  const pct = Math.round(((unitPriceMinor - hit.costMinor) * 1000) / hit.costMinor) / 10;
+  return { listedCostMinor: hit.costMinor, vsListPercent: pct, aboveList: unitPriceMinor > hit.costMinor };
+}
