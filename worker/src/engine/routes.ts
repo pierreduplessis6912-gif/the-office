@@ -289,6 +289,15 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const q = (k: string) => url.searchParams.get(k);
     return answer(await invokeRead(env, member, "stock.rollforward", { ...(q("from") !== null ? { from: q("from") } : {}), ...(q("to") !== null ? { to: q("to") } : {}) }));
   }
+  if (request.method === "GET" && path === "/engine/supplier-prices") {
+    const num = (k: string) => { const x = url.searchParams.get(k); return x === null ? {} : { [k]: /^\d+$/.test(x) ? Number(x) : x }; };
+    return answer(await invokeRead(env, member, "supplier_prices.find", { ...num("supplierId"), ...num("itemId"), ...(url.searchParams.get("asOf") !== null ? { asOf: url.searchParams.get("asOf") } : {}), ...(url.searchParams.get("history") === "true" ? { history: true } : {}) }));
+  }
+  if (request.method === "POST" && path === "/engine/supplier-prices/preview") {
+    const b = await request.json().catch(() => null);
+    if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    return answer(await invokeRead(env, member, "supplier_prices.preview", b));
+  }
   if (request.method === "GET" && path === "/engine/prices") {
     const q = (k: string) => url.searchParams.get(k);
     const iid = q("itemId");

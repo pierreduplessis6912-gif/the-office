@@ -27,6 +27,7 @@ import { planBill, planBillVoid, planSupplierPayment, type BillInput, type Payme
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
 import { checkDate } from "./quotations";
+import { planSupplierPrices, type SupplierPriceInput } from "./supplier-prices";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
@@ -794,6 +795,15 @@ export async function setItemPrice(env: Env, input: PriceInput, ctx: Ctx): Promi
   return inTransaction(env, async (tx) => {
     await planPrice(tx, input);
     return { eventId: await appendEvent(tx, "item.priced", ctx, { itemId: input.itemId, unitPriceMinor: input.unitPriceMinor, currency: input.currency, effectiveFrom: input.effectiveFrom, ...(input.note ? { note: input.note } : {}) }, input.note ?? null) };
+  });
+}
+// SUPPLIER PRICES: one supplier.priced event per row of an approved list, all in one transaction (docs/decisions/supplier-prices.md). An event only; the price in force is derived (supplier-prices.ts).
+export async function importSupplierPrices(env: Env, input: SupplierPriceInput, ctx: Ctx): Promise<{ recorded: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const plan = await planSupplierPrices(tx, input);
+    let last = 0;
+    for (const r of plan.rows) last = await appendEvent(tx, "supplier.priced", ctx, { supplierId: input.supplierId, itemId: r.itemId, unit: r.unitName, factorMicro: r.factorMicro, ...(r.costMinor !== undefined ? { costMinor: r.costMinor } : {}), ...(r.retailMinor !== undefined ? { retailMinor: r.retailMinor } : {}), currency: input.currency, effectiveFrom: input.effectiveFrom, source: input.source, ...(input.listName ? { listName: input.listName } : {}), ...(r.supplierCode ? { supplierCode: r.supplierCode } : {}), ...(r.note ? { note: r.note } : {}) }, input.listName ?? null);
+    return { recorded: plan.rows.length, eventId: last };
   });
 }
 // A customer RETURN: stock comes back at the ORIGINAL cost of the issue it reverses (an adjust_in movement with the reason customer return), tied to that issue by a stock.returned event.
