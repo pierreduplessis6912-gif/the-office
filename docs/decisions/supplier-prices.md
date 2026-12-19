@@ -32,3 +32,18 @@ Additive events and tables only, nothing existing changes. Read first (a preview
 A. Supplier prices as records: a list read into rows, previewed (changed, new, unchanged, unmatched, large jumps), one approval, history and the price in force. Excel/CSV rows first, the PDF reading feeding the same preview.
 B. Steering: reorder and order lines start at the listed price, deliveries above list are flagged, other-supplier comparison.
 C. Quoting: the listed cost behind quote lines and their margin, in-house only.
+
+## 6. Checked against a real list (FINFloor, July 2026, 11 pages)
+What the first real list showed, and what it changes:
+- **Two prices per product: a recommended RETAIL price and a NETT price.** Nett is what the business pays; retail is the supplier's recommended selling price. A supplier price record therefore carries both (kind: cost, recommended sell). Cost drives ordering and the margin behind a quote; the recommended sell price is shown to the office as a reference when quoting.
+- **Priced per square metre but bought by the box** (2.292 m² a box, and so on for each range). That is exactly the units work: the item is stocked in m², a box is one of its units, the list price is per m².
+- **One price covers a whole range of colours** (six colours, one price). A product line is the range; colour is not priced separately. Whether an item in the stock list is the range or each colour is Pierre's call (section 7).
+- **Other bases on the same list:** per linear metre, per length (2.8 m profiles), per roll, per tin or bottle, per kg, per litre, and a 12-pack. Every one needs its unit named; none is assumed.
+- **No supplier product codes on the list.** Matching is by name, confirmed once by a person and then remembered, never guessed.
+- **It carries its own date and says it replaces the previous list** (effective 01/07/2026), so the effective date is read from the list; prices are ex VAT; some are subject to exchange-rate changes.
+- **Not prices, so kept out of the price record:** delivery zones and surcharges by weight (a later landed-cost step), finishing and treatment add-ons, deposits and returns terms.
+- **Plain text from the PDF is not enough:** reading the text alone loses which price belongs to which product. The reading must use the page layout (the table rows), and the preview must show product, basis and price side by side for a person to check.
+
+## 7. Questions raised by the real list
+1. Is a stock item the range (one item, "AGT Natura Line", with the colours as a note) or each colour (six items at one price)? Pricing is per range, stock is physically per colour.
+2. Is the nett price what is actually paid, or does an account discount apply on top?
