@@ -1,23 +1,18 @@
 {
- "commit": "81f732d",
- "when": "2026-12-19T16:24:51.945623+00:00",
+ "commit": "230717d",
+ "when": "2026-12-19T16:29:27.302239+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: home: the orb, the five embers (lit where something waits), and Everything (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"The rest of the app\": []>",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::796 tests passed, 1 failed."
+  "\ud83c\udf89 797 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
