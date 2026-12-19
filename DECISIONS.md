@@ -658,7 +658,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [2. The standards map](docs/decisions/inventory-standards.md) (new)
 - [3. Rules every gap closure follows](docs/decisions/inventory-standards.md) (new)
 - [4. The order the gaps close](docs/decisions/inventory-standards.md) (new)
-- [5. Decisions for Pierre](docs/decisions/inventory-standards.md) (new)
+- [5. Decided by Pierre (2026-12-19)](docs/decisions/inventory-standards.md) (new)
 
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 

@@ -5,7 +5,7 @@
 # Stock to international standards, for every trade
 
 ## 1. The principle
-Stock is built for any trade that holds materials (flooring, blinds, plumbing, electrical, building, joinery, and others). Flooring and blinds are the first test case and never the design: every new piece is checked against at least two other trades before it is built. Each area below names the standard it follows, so a gap is measured against something outside this repo.
+Stock is built for any trade that holds materials (flooring, blinds, plumbing, electrical, building, joinery, and others). Flooring and blinds are the first test case and never the design: every new piece is checked against building, plumbing and painting before it is built. Each area below names the standard it follows, so a gap is measured against something outside this repo.
 
 ## 2. The standards map
 | Area | Standard followed | What it means for the engine | Status |
@@ -34,7 +34,7 @@ Stock is built for any trade that holds materials (flooring, blinds, plumbing, e
 5. **Lots and serials with traceability**, then landed cost and price variance, then FIFO and specific identification only if the business or its accountant needs them.
 6. **Control and reach:** reorder suggestion to purchase order in one step, van refill from job use, overdue-count alerts, supplier returns, drop-ship and consignment, bins and pick lists.
 
-## 5. Decisions for Pierre
-1. Is this order right, or should lots come before kits?
-2. Which two other trades should every new piece be checked against first (plumbing and electrical are the default)?
-3. Is the Stock room (step 1) next, before any engine work?
+## 5. Decided by Pierre (2026-12-19)
+1. **The order in section 4 is right.**
+2. **Every new piece is checked against building, plumbing and painting** before it is built (painting brings paint by the litre, mixed colours and batches, which tests units of measure and lots early).
+3. **Still open:** whether the Stock room (step 1) starts next; it needs his "Go".
