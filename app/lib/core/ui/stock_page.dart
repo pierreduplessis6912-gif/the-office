@@ -89,7 +89,7 @@ class _StockPageState extends State<StockPage> {
         ]),
         if (shown.isEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('Nothing matches.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
         for (final i in shown) _row(i),
-        if (widget.onCount != null) DrillAction("Count today's items", onTap: widget.onCount),
+        if (widget.onCount != null) DrillAction("Count today's items", onTap: widget.onCount!),
       ],
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
