@@ -1221,10 +1221,11 @@ const stockContract = <P extends object>(id: string, label: string, perm: "stock
 export const itemCreate = stockContract<ItemInput>("item.create", "Adding a stock item", "stock.manage", checkItemInput, (e, v) => planItem(e, v), async (e, v, c) => { const r = await facts.createItem(e, v, ctxOf(c, "item.create")); return { itemId: r.itemId, eventId: r.eventId }; });
 export const itemRevise = stockContract<ItemRevision>("item.revise", "Changing a stock item", "stock.manage", checkItemRevision, (e, v) => planItemRevision(e, v), async (e, v, c) => { const r = await facts.reviseItem(e, v, ctxOf(c, "item.revise")); return { eventId: r.eventId }; });
 export const locationCreate = stockContract<LocationInput>("location.create", "Adding a stock location", "stock.manage", checkLocationInput, (e, v) => planLocation(e, v), async (e, v, c) => { const r = await facts.createLocation(e, v, ctxOf(c, "location.create")); return { locationId: r.locationId, eventId: r.eventId }; });
-export const stockReceive = stockContract<ReceiveInput>("stock.receive", "Putting goods into stock", "stock.manage", checkReceiveInput, (e, v) => planReceive(e, v), async (e, v, c) => { const r = await facts.receiveStock(e, v, ctxOf(c, "stock.receive")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; });
-export const stockIssue = stockContract<IssueInput>("stock.issue", "Issuing stock", "stock.move", checkIssueInput, (e, v) => planIssue(e, v), async (e, v, c) => { const r = await facts.issueStock(e, v, ctxOf(c, "stock.issue")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; });
-export const stockTransfer = stockContract<TransferInput>("stock.transfer", "Moving stock between locations", "stock.move", checkTransferInput, (e, v) => planTransfer(e, v), async (e, v, c) => { const r = await facts.transferStock(e, v, ctxOf(c, "stock.transfer")); return { outMoveId: r.outMoveId, inMoveId: r.inMoveId }; });
-export const stockAdjust = stockContract<AdjustInput>("stock.adjust", "Adjusting stock", "stock.manage", checkAdjustInput, (e, v) => planAdjust(e, v), async (e, v, c) => { const r = await facts.adjustStock(e, v, ctxOf(c, "stock.adjust")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; });
+import { withUnits } from "./stock-units";
+export const stockReceive = withUnits(stockContract<ReceiveInput>("stock.receive", "Putting goods into stock", "stock.manage", checkReceiveInput, (e, v) => planReceive(e, v), async (e, v, c) => { const r = await facts.receiveStock(e, v, ctxOf(c, "stock.receive")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli", cost: "unitCostMinor" });
+export const stockIssue = withUnits(stockContract<IssueInput>("stock.issue", "Issuing stock", "stock.move", checkIssueInput, (e, v) => planIssue(e, v), async (e, v, c) => { const r = await facts.issueStock(e, v, ctxOf(c, "stock.issue")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli" });
+export const stockTransfer = withUnits(stockContract<TransferInput>("stock.transfer", "Moving stock between locations", "stock.move", checkTransferInput, (e, v) => planTransfer(e, v), async (e, v, c) => { const r = await facts.transferStock(e, v, ctxOf(c, "stock.transfer")); return { outMoveId: r.outMoveId, inMoveId: r.inMoveId }; }), { qty: "quantityMilli" });
+export const stockAdjust = withUnits(stockContract<AdjustInput>("stock.adjust", "Adjusting stock", "stock.manage", checkAdjustInput, (e, v) => planAdjust(e, v), async (e, v, c) => { const r = await facts.adjustStock(e, v, ctxOf(c, "stock.adjust")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli", cost: "unitCostMinor" });
 export const stockReverse = stockContract<StockReverseInput>("stock.reverse", "Reversing a stock movement", "stock.manage", checkStockReverse, (e, v) => planReverse(e, v), async (e, v, c) => { const r = await facts.reverseStockMove(e, v, ctxOf(c, "stock.reverse")); return { moveId: r.moveId, eventId: r.eventId }; });
 
 const showValue = (viewer: { perms: ReadonlySet<string> | Set<string> }) => viewer.perms?.has("stock.value") === true;
@@ -1280,10 +1281,10 @@ export const stockLedgerRead: ReadCapability<{ itemId: number; from?: string; to
 };
 
 // ---- stock control: counts, reservations and reorder suggestions (docs/decisions/inventory.md, increment 2) -----------------------------------------------------------------------------------------------------
-export const stockReserve = stockContract<ReserveInput>("stock.reserve", "Holding stock", "stock.move", checkReserveInput, (e, v) => planReserve(e, v), async (e, v, c) => { const r = await facts.reserveStock(e, v, ctxOf(c, "stock.reserve")); return { reservationId: r.reservationId, eventId: r.eventId }; });
+export const stockReserve = withUnits(stockContract<ReserveInput>("stock.reserve", "Holding stock", "stock.move", checkReserveInput, (e, v) => planReserve(e, v), async (e, v, c) => { const r = await facts.reserveStock(e, v, ctxOf(c, "stock.reserve")); return { reservationId: r.reservationId, eventId: r.eventId }; }), { qty: "quantityMilli" });
 export const stockRelease = stockContract<ReleaseInput>("stock.release", "Releasing held stock", "stock.move", checkReleaseInput, (e, v) => planRelease(e, v), async (e, v, c) => { const r = await facts.releaseReservation(e, v, ctxOf(c, "stock.release")); return { eventId: r.eventId }; });
 // A count is valid only for the book it was made against: the variance is worked out and stamped on the proposal, and worked out again at approval; if it differs, the approval is refused as stale.
-export const stockCount: CapabilityContract<CountInput> = {
+const stockCountBase: CapabilityContract<CountInput> = {
   id: "stock.count", heldType: "engine.stock.count", label: "Counting stock", requires: [], permissions: ["stock.move"], version: 1, recordsExecution: true,
   validate: (payload) => checkCountInput(payload),
   async stamp(env, value) { const plan = await planCount(env, value); return { ...value, variances: plan.variances }; },
@@ -1293,6 +1294,7 @@ export const stockCount: CapabilityContract<CountInput> = {
   },
   async execute(env, v, c) { const { variances: _shown, ...input } = v; const r = await facts.countStock(env, input, ctxOf(c, "stock.count")); return { countEventId: r.countEventId, moveIds: r.moveIds }; },
 };
+export const stockCount = withUnits(stockCountBase, { lines: "lines", qty: "countedMilli", cost: "unitCostMinor" });
 export const stockReservationsFind: ReadCapability<{ itemId?: number; status?: string }> = {
   id: "stock.reservations", label: "Stock held for quotations and jobs", permissions: ["stock.read"],
   validate(params) {

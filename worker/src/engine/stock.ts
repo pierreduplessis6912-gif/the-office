@@ -10,6 +10,7 @@ import { quotationSummary } from "./quotations";
 import { onOrderByItem, orderLineItems, receiptLineSource } from "./purchasing";
 import { lineNetMinor } from "./money";
 import { isEffective } from "./ledger";
+import { readUnitCard, readUnitInput, type Entered, type UnitDef } from "./units";
 
 export const LOCATION_KINDS = ["warehouse", "vehicle", "site", "in_transit"] as const;
 export const ADJUST_REASONS = ["damage", "loss", "theft", "found", "correction", "write_off"] as const;
@@ -44,9 +45,9 @@ const qty = (v: unknown, label: string): Checked<number> => (whole(v, 1, MAX_QTY
 
 /** The rest of an item's stock card: how it is described, grouped, scanned and bought. Every field is optional text kept as the owner typed it; pack sizes say how many of the item's unit one named pack holds (a box of 10 m2). */
 export interface Pack { name: string; unitsMilli: number; barcode?: string }
-export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; packs: Pack[] }
+export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
 export const CARD_TEXT_FIELDS = { description: 500, category: 60, brand: 60, barcode: 40, supplierCode: 60, origin: 60 } as const;
-const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "packs"];
+const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "packs", "unitCode", "units"];
 const MAX_PACKS = 6;
 const cardText = (v: unknown, label: string, max: number, clearable: boolean): Checked<string | null> => {
   if (v === null && clearable) return { ok: true, value: null };
@@ -75,9 +76,9 @@ function readCard(v: Record<string, unknown>, out: Partial<{ [K in keyof ItemCar
     }
     out.packs = packs;
   }
-  return null;
+  return readUnitCard(v, out as { unitCode?: string | null; units?: UnitDef[] }, clearable, typeof v.unit === "string" ? v.unit : undefined);
 }
-export interface ItemInput extends Partial<Omit<ItemCard, "packs">> { sku: string; name: string; unit: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number; packs?: Pack[] }
+export interface ItemInput extends Partial<Omit<ItemCard, "packs" | "units">> { sku: string; name: string; unit: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number; packs?: Pack[]; units?: UnitDef[] }
 export function checkItemInput(v: unknown): Checked<ItemInput> {
   if (!isObj(v)) return { ok: false, reason: "the item must be an object" };
   const s = strayOf(v, ["sku", "name", "unit", "reorderLevelMilli", "reorderQtyMilli", "preferredSupplierId", ...CARD_KEYS]); if (s) return { ok: false, reason: `${s} is not a field of an item` };
@@ -112,13 +113,14 @@ export function checkLocationInput(v: unknown): Checked<LocationInput> {
   if (typeof v.kind !== "string" || !(LOCATION_KINDS as readonly string[]).includes(v.kind)) return { ok: false, reason: `kind must be one of ${LOCATION_KINDS.join(", ")}` };
   return { ok: true, value: { name: name.value, kind: v.kind } };
 }
-export interface ReceiveInput { valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number } }
+export interface ReceiveInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number } }
 export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
   if (!isObj(v)) return { ok: false, reason: "the receipt must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "receivedOn", "unitCostMinor", "receipt", "valueMinor"]); if (s) return { ok: false, reason: `${s} is not a field of a stock receipt` };
+  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "receivedOn", "unitCostMinor", "receipt", "valueMinor", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a stock receipt` };
+  const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.receivedOn, "receivedOn"); if (!d.ok) return d;
-  const out: ReceiveInput = { itemId: v.itemId, locationId: v.locationId, quantityMilli: q.value, receivedOn: d.value };
+  const out: ReceiveInput = { itemId: v.itemId, locationId: v.locationId, quantityMilli: q.value, receivedOn: d.value, ...un.value };
   if (v.unitCostMinor !== undefined) { if (!whole(v.unitCostMinor, 0, MAX_COST)) return { ok: false, reason: "unitCostMinor must be a whole number of cents, 0 or more" }; out.unitCostMinor = v.unitCostMinor; }
   if (v.receipt !== undefined) {
     if (!isObj(v.receipt) || strayOf(v.receipt, ["documentId", "lineNo"]) || !whole(v.receipt.documentId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.receipt.lineNo, 1, 100000)) return { ok: false, reason: "receipt must be {documentId, lineNo}: the goods receipt and the line the stock arrived on" };
@@ -129,14 +131,15 @@ export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
   if (!out.receipt && out.unitCostMinor === undefined) return { ok: false, reason: "give the cost of each unit (unitCostMinor), or the goods receipt line the stock arrived on" };
   return { ok: true, value: out };
 }
-export interface IssueInput { valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; issuedOn: string; reason: string; jobRef?: string; jobId?: number; documentId?: number; lineNo?: number; reservationId?: number }
+export interface IssueInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; issuedOn: string; reason: string; jobRef?: string; jobId?: number; documentId?: number; lineNo?: number; reservationId?: number }
 export function checkIssueInput(v: unknown): Checked<IssueInput> {
   if (!isObj(v)) return { ok: false, reason: "the issue must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "issuedOn", "reason", "jobRef", "jobId", "documentId", "lineNo", "valueMinor", "reservationId"]); if (s) return { ok: false, reason: `${s} is not a field of a stock issue` };
+  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "issuedOn", "reason", "jobRef", "jobId", "documentId", "lineNo", "valueMinor", "reservationId", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a stock issue` };
+  const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.issuedOn, "issuedOn"); if (!d.ok) return d;
   if (typeof v.reason !== "string" || !(ISSUE_REASONS as readonly string[]).includes(v.reason)) return { ok: false, reason: `reason must be one of ${ISSUE_REASONS.join(", ")}` };
-  const out: IssueInput = { itemId: v.itemId, locationId: v.locationId, quantityMilli: q.value, issuedOn: d.value, reason: v.reason };
+  const out: IssueInput = { itemId: v.itemId, locationId: v.locationId, quantityMilli: q.value, issuedOn: d.value, reason: v.reason, ...un.value };
   if (v.jobRef !== undefined) { const j = text(v.jobRef, "jobRef", 60); if (!j.ok) return j; out.jobRef = j.value; }
   if (v.jobId !== undefined) { if (!whole(v.jobId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = v.jobId; }
   if (v.reason === "job" && out.jobRef === undefined && out.jobId === undefined) return { ok: false, reason: "an issue for a job names the job (jobId, or its jobRef)" };
@@ -147,24 +150,26 @@ export function checkIssueInput(v: unknown): Checked<IssueInput> {
   if (v.documentId !== undefined) { if (!whole(v.documentId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.lineNo, 1, 100000)) return { ok: false, reason: "documentId and lineNo must be record and line numbers" }; out.documentId = v.documentId; out.lineNo = v.lineNo as number; }
   return { ok: true, value: out };
 }
-export interface TransferInput { itemId: number; fromLocationId: number; toLocationId: number; quantityMilli: number; movedOn: string }
+export interface TransferInput { inUnit?: string; entered?: Entered; itemId: number; fromLocationId: number; toLocationId: number; quantityMilli: number; movedOn: string }
 export function checkTransferInput(v: unknown): Checked<TransferInput> {
   if (!isObj(v)) return { ok: false, reason: "the transfer must be an object" };
-  const s = strayOf(v, ["itemId", "fromLocationId", "toLocationId", "quantityMilli", "movedOn"]); if (s) return { ok: false, reason: `${s} is not a field of a transfer` };
+  const s = strayOf(v, ["itemId", "fromLocationId", "toLocationId", "quantityMilli", "movedOn", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a transfer` };
+  const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.fromLocationId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.toLocationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId, fromLocationId and toLocationId must be record numbers" };
   if (v.fromLocationId === v.toLocationId) return { ok: false, reason: "a transfer must go to a different location" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.movedOn, "movedOn"); if (!d.ok) return d;
-  return { ok: true, value: { itemId: v.itemId, fromLocationId: v.fromLocationId, toLocationId: v.toLocationId, quantityMilli: q.value, movedOn: d.value } };
+  return { ok: true, value: { itemId: v.itemId, fromLocationId: v.fromLocationId, toLocationId: v.toLocationId, quantityMilli: q.value, movedOn: d.value, ...un.value } };
 }
-export interface AdjustInput { valueMinor?: number; itemId: number; locationId: number; direction: "in" | "out"; quantityMilli: number; adjustedOn: string; reason: string; note?: string; unitCostMinor?: number }
+export interface AdjustInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; direction: "in" | "out"; quantityMilli: number; adjustedOn: string; reason: string; note?: string; unitCostMinor?: number }
 export function checkAdjustInput(v: unknown): Checked<AdjustInput> {
   if (!isObj(v)) return { ok: false, reason: "the adjustment must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "direction", "quantityMilli", "adjustedOn", "reason", "note", "unitCostMinor", "valueMinor"]); if (s) return { ok: false, reason: `${s} is not a field of an adjustment` };
+  const s = strayOf(v, ["itemId", "locationId", "direction", "quantityMilli", "adjustedOn", "reason", "note", "unitCostMinor", "valueMinor", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of an adjustment` };
+  const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   if (v.direction !== "in" && v.direction !== "out") return { ok: false, reason: "direction must be in or out" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.adjustedOn, "adjustedOn"); if (!d.ok) return d;
   if (typeof v.reason !== "string" || !(ADJUST_REASONS as readonly string[]).includes(v.reason)) return { ok: false, reason: `reason must be one of ${ADJUST_REASONS.join(", ")} (an adjustment is always explained)` };
-  const out: AdjustInput = { itemId: v.itemId, locationId: v.locationId, direction: v.direction, quantityMilli: q.value, adjustedOn: d.value, reason: v.reason };
+  const out: AdjustInput = { itemId: v.itemId, locationId: v.locationId, direction: v.direction, quantityMilli: q.value, adjustedOn: d.value, reason: v.reason, ...un.value };
   if (v.note !== undefined) { const n = text(v.note, "note", 200); if (!n.ok) return n; out.note = n.value; }
   if (v.valueMinor !== undefined) { if (!whole(v.valueMinor, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "valueMinor must be the value the engine worked out" }; out.valueMinor = v.valueMinor; }
   if (v.unitCostMinor !== undefined) { if (!whole(v.unitCostMinor, 0, MAX_COST)) return { ok: false, reason: "unitCostMinor must be a whole number of cents, 0 or more" }; if (v.direction === "out") return { ok: false, reason: "stock going out leaves at its average cost: do not give a cost" }; out.unitCostMinor = v.unitCostMinor; }
@@ -179,13 +184,14 @@ export function checkReverseInput(v: unknown): Checked<StockReverseInput> {
   return { ok: true, value: { moveId: v.moveId, reason: r.value, reversedOn: d.value } };
 }
 
-export interface ReserveInput { itemId: number; quantityMilli: number; reservedOn: string; locationId?: number; forDocumentId?: number; forRef?: string; jobId?: number; note?: string }
+export interface ReserveInput { inUnit?: string; entered?: Entered; itemId: number; quantityMilli: number; reservedOn: string; locationId?: number; forDocumentId?: number; forRef?: string; jobId?: number; note?: string }
 export function checkReserveInput(v: unknown): Checked<ReserveInput> {
   if (!isObj(v)) return { ok: false, reason: "the reservation must be an object" };
-  const s = strayOf(v, ["itemId", "quantityMilli", "reservedOn", "locationId", "forDocumentId", "forRef", "jobId", "note"]); if (s) return { ok: false, reason: `${s} is not a field of a reservation` };
+  const s = strayOf(v, ["itemId", "quantityMilli", "reservedOn", "locationId", "forDocumentId", "forRef", "jobId", "note", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a reservation` };
+  const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId must be a record number" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.reservedOn, "reservedOn"); if (!d.ok) return d;
-  const out: ReserveInput = { itemId: v.itemId, quantityMilli: q.value, reservedOn: d.value };
+  const out: ReserveInput = { itemId: v.itemId, quantityMilli: q.value, reservedOn: d.value, ...un.value };
   if (v.locationId !== undefined) { if (!whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "locationId must be a record number" }; out.locationId = v.locationId; }
   if (v.forDocumentId !== undefined) { if (!whole(v.forDocumentId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "forDocumentId must be a record number" }; out.forDocumentId = v.forDocumentId; }
   if (v.forRef !== undefined) { const r = text(v.forRef, "forRef", 60); if (!r.ok) return r; out.forRef = r.value; }
@@ -202,7 +208,7 @@ export function checkReleaseInput(v: unknown): Checked<ReleaseInput> {
   const r = text(v.reason, "reason", 200); if (!r.ok) return r; const d = checkDate(v.releasedOn, "releasedOn"); if (!d.ok) return d;
   return { ok: true, value: { reservationId: v.reservationId, reason: r.value, releasedOn: d.value } };
 }
-export interface CountLine { itemId: number; countedMilli: number; unitCostMinor?: number }
+export interface CountLine { inUnit?: string; entered?: Entered; itemId: number; countedMilli: number; unitCostMinor?: number }
 export interface CountInput { locationId: number; countedOn: string; complete?: boolean; note?: string; lines: CountLine[]; variances?: unknown }
 export function checkCountInput(v: unknown): Checked<CountInput> {
   if (!isObj(v)) return { ok: false, reason: "the count must be an object" };
@@ -216,10 +222,11 @@ export function checkCountInput(v: unknown): Checked<CountInput> {
   for (const [i, l] of v.lines.entries()) {
     const at = `line ${i + 1}`;
     if (!isObj(l)) return { ok: false, reason: `${at} must be an object` };
-    const st = strayOf(l, ["itemId", "countedMilli", "unitCostMinor"]); if (st) return { ok: false, reason: `${at}: ${st} is not a field of a count line` };
+    const st = strayOf(l, ["itemId", "countedMilli", "unitCostMinor", "inUnit", "entered"]); if (st) return { ok: false, reason: `${at}: ${st} is not a field of a count line` };
+    const lun = readUnitInput(l, `${at}: `); if (!lun.ok) return lun;
     if (!whole(l.itemId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: `${at}: itemId must be a record number` };
     if (!whole(l.countedMilli, 0, MAX_QTY)) return { ok: false, reason: `${at}: countedMilli must be a whole number of thousandths, 0 or more` };
-    const cl: CountLine = { itemId: l.itemId, countedMilli: l.countedMilli };
+    const cl: CountLine = { itemId: l.itemId, countedMilli: l.countedMilli, ...lun.value };
     if (l.unitCostMinor !== undefined) { if (!whole(l.unitCostMinor, 0, MAX_COST)) return { ok: false, reason: `${at}: unitCostMinor must be a whole number of cents, 0 or more` }; cl.unitCostMinor = l.unitCostMinor; }
     lines.push(cl);
   }
@@ -516,6 +523,8 @@ export async function rollforward(env: Env, from: string, to: string): Promise<R
 // ---- reading (derived) -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export interface ItemProfile { id: number; sku: string; name: string; unit: string; reorderLevelMilli: number | null; reorderQtyMilli: number | null; preferredSupplierId: number | null; active: boolean; eventId: number; card: ItemCard }
 function applyCard(card: ItemCard, e: Record<string, unknown>) {
+  if (e.unitCode === null || typeof e.unitCode === "string") card.unitCode = e.unitCode;
+  if (Array.isArray(e.units)) card.units = e.units.filter((x): x is UnitDef => isObj(x) && typeof x.name === "string" && typeof x.factorMicro === "number").map((x) => ({ name: x.name, factorMicro: x.factorMicro, ...(typeof x.code === "string" ? { code: x.code } : {}) }));
   for (const k of Object.keys(CARD_TEXT_FIELDS) as Array<keyof typeof CARD_TEXT_FIELDS>) { const x = e[k]; if (x === null || typeof x === "string") card[k] = x; }
   if (Array.isArray(e.packs)) card.packs = e.packs.filter((x): x is Pack => isObj(x) && typeof x.name === "string" && typeof x.unitsMilli === "number").map((x) => ({ name: x.name, unitsMilli: x.unitsMilli, ...(typeof x.barcode === "string" ? { barcode: x.barcode } : {}) }));
 }
@@ -525,7 +534,7 @@ export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile
   if (!row) return null;
   const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
   const c = parse(created?.payload_json ?? "{}");
-  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [] } };
+  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
   applyCard(p.card, c);
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'item.revised' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)) {
     const r = parse(e.payload_json);
@@ -565,12 +574,13 @@ export async function stockReport(env: Env, f: { itemId?: number; locationId?: n
   }
   return out;
 }
-export interface LedgerRow { id: number; eventId: number; kind: string; quantityMilli: number; valueMinor: number; direction: "in" | "out"; locationId: number; locationName: string; occurredOn: string; sourceDocumentId: number | null; sourceLineNo: number | null; reason: string | null; jobRef: string | null; jobId: number | null; pairId: number | null; reversesMoveId: number | null; reversedByMoveId: number | null }
+export interface LedgerRow { entered: Entered | null; id: number; eventId: number; kind: string; quantityMilli: number; valueMinor: number; direction: "in" | "out"; locationId: number; locationName: string; occurredOn: string; sourceDocumentId: number | null; sourceLineNo: number | null; reason: string | null; jobRef: string | null; jobId: number | null; pairId: number | null; reversesMoveId: number | null; reversedByMoveId: number | null }
+function enteredOf(j: string | null): Entered | null { if (!j) return null; try { const v = readUnitInput({ entered: JSON.parse(j) }); return v.ok && v.value.entered ? v.value.entered : null; } catch { return null; } }
 export async function stockLedger(env: Env, itemId: number, f: { from?: string; to?: string } = {}): Promise<LedgerRow[]> {
-  const rows = await many<{ id: number; event_id: number; kind: string; quantity_milli: number; value_minor: number; location_id: number; location_name: string; occurred_on: string; source_document_id: number | null; source_line_no: number | null; reason: string | null; job_ref: string | null; pair_id: number | null; reverses_move_id: number | null; job_id: number | null }>(env, "SELECT m.id, m.event_id, m.kind, m.quantity_milli, m.value_minor, m.location_id, l.name AS location_name, m.occurred_on, m.source_document_id, m.source_line_no, m.reason, m.job_ref, m.pair_id, m.reverses_move_id, (SELECT json_extract(ev.payload_json, '$.jobId') FROM eng_event ev WHERE ev.id = m.event_id) AS job_id FROM eng_stock_move m JOIN eng_location l ON l.id = m.location_id WHERE m.item_id = ? ORDER BY m.id", itemId);
+  const rows = await many<{ id: number; event_id: number; kind: string; quantity_milli: number; value_minor: number; location_id: number; location_name: string; occurred_on: string; source_document_id: number | null; source_line_no: number | null; reason: string | null; job_ref: string | null; pair_id: number | null; reverses_move_id: number | null; job_id: number | null; entered_json: string | null }>(env, "SELECT m.id, m.event_id, m.kind, m.quantity_milli, m.value_minor, m.location_id, l.name AS location_name, m.occurred_on, m.source_document_id, m.source_line_no, m.reason, m.job_ref, m.pair_id, m.reverses_move_id, (SELECT json_extract(ev.payload_json, '$.jobId') FROM eng_event ev WHERE ev.id = m.event_id) AS job_id, (SELECT json_extract(ev.payload_json, '$.entered') FROM eng_event ev WHERE ev.id = m.event_id) AS entered_json FROM eng_stock_move m JOIN eng_location l ON l.id = m.location_id WHERE m.item_id = ? ORDER BY m.id", itemId);
   const reversedBy = new Map<number, number>();
   for (const r of rows) if (r.reverses_move_id !== null) reversedBy.set(r.reverses_move_id, r.id);
-  return rows.filter((r) => (f.from === undefined || r.occurred_on >= f.from) && (f.to === undefined || r.occurred_on <= f.to)).map((r) => ({ id: r.id, eventId: r.event_id, kind: r.kind, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, direction: (IN_KINDS as readonly string[]).includes(r.kind) ? "in" as const : "out" as const, locationId: r.location_id, locationName: r.location_name, occurredOn: r.occurred_on, sourceDocumentId: r.source_document_id, sourceLineNo: r.source_line_no, reason: r.reason, jobRef: r.job_ref, jobId: typeof r.job_id === "number" ? r.job_id : null, pairId: r.pair_id, reversesMoveId: r.reverses_move_id, reversedByMoveId: reversedBy.get(r.id) ?? null }));
+  return rows.filter((r) => (f.from === undefined || r.occurred_on >= f.from) && (f.to === undefined || r.occurred_on <= f.to)).map((r) => ({ id: r.id, eventId: r.event_id, kind: r.kind, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, direction: (IN_KINDS as readonly string[]).includes(r.kind) ? "in" as const : "out" as const, locationId: r.location_id, locationName: r.location_name, occurredOn: r.occurred_on, sourceDocumentId: r.source_document_id, sourceLineNo: r.source_line_no, reason: r.reason, jobRef: r.job_ref, jobId: typeof r.job_id === "number" ? r.job_id : null, pairId: r.pair_id, reversesMoveId: r.reverses_move_id, reversedByMoveId: reversedBy.get(r.id) ?? null, entered: enteredOf(r.entered_json) }));
 }
 
 // ---- planning (reads that decide whether a write may happen) ---------------------------------------------------------------------------------------------------------------------------------------
@@ -610,7 +620,8 @@ export async function planItem(env: Env, input: { sku: string; preferredSupplier
   if (input.preferredSupplierId !== undefined) { const p = await partyProfile(env, input.preferredSupplierId); if (!p) throw new EngineError("not_found", "There is no such supplier."); if (!p.roles.includes("supplier")) throw new EngineError("invalid_state", `${p.name} is not a supplier.`); }
 }
 export async function planItemRevision(env: Env, input: ItemRevision) {
-  await requireItem(env, input.itemId, false);
+  const current = await requireItem(env, input.itemId, false);
+  if (input.units?.some((u) => u.name.toLowerCase() === current.unit.toLowerCase())) throw new EngineError("invalid_input", `${input.units.find((u) => u.name.toLowerCase() === current.unit.toLowerCase())!.name} is the stock unit itself: list only the other units.`);
   if (input.barcode !== undefined || input.packs !== undefined) {
     const now = await itemProfile(env, input.itemId);
     const merged = { barcode: input.barcode !== undefined ? input.barcode : now?.card.barcode, packs: input.packs !== undefined ? input.packs : now?.card.packs };
