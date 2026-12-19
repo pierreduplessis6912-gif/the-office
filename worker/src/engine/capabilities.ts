@@ -37,6 +37,7 @@ import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginRepor
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { goodsUnbilled } from "./bills";
 import { allReservations, checkCountInput, checkReleaseInput, checkReserveInput, planCount, planRelease, planReserve, reorderSuggestions, reservationDocument, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
+import { countPlan, MAX_PLAN_SIZE } from "./stock-count-plan";
 import { ADJUST_REASONS, allItemIds, allLocations, checkAdjustInput, checkIssueInput, checkItemInput, checkItemRevision, checkLocationInput, checkReceiveInput, checkReverseInput as checkStockReverse, checkTransferInput, itemProfile, planAdjust, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, stockLedger, stockReport, type AdjustInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { history as recordHistory } from "./records";
 import { allBills, checkBillInput, planBill, planBillVoid, planSupplierPayment, type BillInput } from "./bills";
@@ -1311,6 +1312,23 @@ export const stockReservationsFind: ReadCapability<{ itemId?: number; status?: s
     return { reservations: rows, count: list.length, truncated: list.length > 200, derivedBy: "stock.allReservations" };
   },
 };
+export const stockCountPlanRead: ReadCapability<{ on?: string; locationId?: number; limit?: number }> = {
+  id: "stock.count_plan", label: "What to count today", permissions: ["stock.read"],
+  validate(params) {
+    if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(params, ["on", "locationId", "limit"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const out: { on?: string; locationId?: number; limit?: number } = {};
+    if (params.on !== undefined) { const d = checkDate(params.on, "on"); if (!d.ok) return d; out.on = d.value; }
+    if (params.locationId !== undefined) { if (!whole(params.locationId)) return { ok: false, reason: "locationId must be a record number" }; out.locationId = params.locationId; }
+    if (params.limit !== undefined) { if (!whole(params.limit) || params.limit < 1 || params.limit > MAX_PLAN_SIZE) return { ok: false, reason: `limit must be a whole number from 1 to ${MAX_PLAN_SIZE}` }; out.limit = params.limit; }
+    return { ok: true, value: out };
+  },
+  async run(env, _viewer, v) {
+    if (v.locationId !== undefined && !(await allLocations(env)).some((l) => l.id === v.locationId)) throw new EngineError("not_found", "There is no such location.");
+    const plan = await countPlan(env, { on: v.on ?? businessToday(), ...(v.locationId !== undefined ? { locationId: v.locationId } : {}), ...(v.limit !== undefined ? { limit: v.limit } : {}) });
+    return { on: plan.on, items: plan.rows, count: plan.rows.length, dueTotal: plan.dueTotal, countedToday: plan.countedToday, size: plan.size, notes: ["This is a list to count, not a count: nothing is recorded. The quantity the books expect is left out on purpose, so the count is honest; the difference is worked out when the count is proposed. Items are in value classes A, B and C from the books, each counted at its own interval, and an item whose last count found a difference comes back sooner."], derivedBy: "stock-count-plan.countPlan" };
+  },
+};
 export const stockReorderRead: ReadCapability<Record<string, never>> = {
   id: "stock.reorder_suggestions", label: "Stock to reorder", permissions: ["stock.read"],
   validate(params) { if (!isObj(params)) return { ok: false, reason: "the request must be an object" }; const s = Object.keys(params)[0]; return s ? { ok: false, reason: `${s} is not a field of this request` } : { ok: true, value: {} }; },
@@ -2052,7 +2070,7 @@ export const inboxFile: ReadCapability<{ messageId: number; file?: number }> = {
   },
 };
 
-export const READS: readonly ReadCapability<any>[] = [calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

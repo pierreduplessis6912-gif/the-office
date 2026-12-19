@@ -650,6 +650,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Increment 4 (2026-11-11): the sales link (BUILT; no schema change)](docs/decisions/inventory.md) (new)
 - [Real-platform proof (2026-11-11)](docs/decisions/inventory.md) (new)
 - [Increment 5 (2026-11-11): write-downs, valuation as at a date, roll-forward (BUILT; no schema change) and what is deliberately NOT built](docs/decisions/inventory.md) (new)
+- [Increment 6 (2026-12-19): the daily count plan. DECISIONS (written before the build, Pierre: "Do the counts first")](docs/decisions/inventory.md) (new)
 
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 
