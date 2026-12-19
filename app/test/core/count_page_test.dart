@@ -137,9 +137,12 @@ void main() {
     expect(find.byKey(const Key('count-sent-1')), findsOneWidget);
   });
 
-  testWidgets('a plan that cannot be read says so; an empty plan says nothing needs counting', (t) async {
+  testWidgets('a plan that cannot be read says so', (t) async {
     await _show(t, _Api(const EngineResponse(500, <String, Object?>{'status': 'error'})), (p, l) async => true);
     expect(find.textContaining('I could not load today'), findsOneWidget);
+  });
+
+  testWidgets('an empty plan says nothing needs counting', (t) async {
     await _show(t, _Api(const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'items': <Object?>[], 'dueTotal': 0, 'countedToday': 0}})), (p, l) async => true);
     expect(find.text('Nothing needs counting today.'), findsOneWidget);
   });
