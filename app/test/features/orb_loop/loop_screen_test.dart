@@ -120,6 +120,8 @@ void main() {
     expect(find.bySemanticsLabel('Inbox'), findsOneWidget);
     await t.tap(find.textContaining('Everything'));
     await t.pumpAndSettle();
+    await t.tap(find.text('Everything else'));
+    await t.pumpAndSettle();
     expect(find.text('The rest of the app'), findsOneWidget);
     h.dispose();
   });
