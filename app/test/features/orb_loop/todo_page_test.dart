@@ -85,4 +85,20 @@ void main() {
     expect(aboutItem('job:x'), isNull);
     expect(aboutItem(null), isNull);
   });
+
+  testWidgets('the calendar is one tap from To do, and absent where there is none', (t) async {
+    t.view.physicalSize = const Size(1080, 4000);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    var opened = 0;
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: TodoPage(api: SampleReminders(), now: () => DateTime(2026, 12, 17), onCalendar: () => opened++)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    await t.tap(find.textContaining('Open the calendar'));
+    expect(opened, 1);
+    await t.pumpWidget(host(SampleReminders()));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 900));
+    expect(find.textContaining('Open the calendar'), findsNothing);
+  });
 }

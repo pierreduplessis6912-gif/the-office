@@ -22,7 +22,7 @@ Map<String, Object?>? aboutItem(String? about) {
 String _iso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class TodoPage extends StatefulWidget {
-  const TodoPage({super.key, required this.api, this.about, this.title = 'To do', this.crumb = const <String>['Home', 'To do'], this.now, this.embedded = false, this.phoneNote});
+  const TodoPage({super.key, required this.api, this.about, this.title = 'To do', this.crumb = const <String>['Home', 'To do'], this.now, this.embedded = false, this.phoneNote, this.onCalendar});
   final RemindersApi api;
 
   /// Only this record's or page's own reminders ("kind:id" or "page:key"); null lists everything.
@@ -36,6 +36,9 @@ class TodoPage extends StatefulWidget {
 
   /// What the phone's calendar last did for these reminders, in plain words (for the page's foot); null where there is no phone calendar.
   final String? Function()? phoneNote;
+
+  /// Opens the calendar, where the dates of everything live. Null where there is none (the recorded demo, the gallery): no link is shown.
+  final VoidCallback? onCalendar;
 
   @override
   State<TodoPage> createState() => _TodoPageState();
@@ -248,6 +251,7 @@ class _TodoPageState extends State<TodoPage> {
       ],
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
+    if (widget.onCalendar != null) body.add(DrillAction('Open the calendar', onTap: widget.onCalendar!));
     final note = widget.phoneNote?.call();
     if (note != null) body.add(Padding(padding: const EdgeInsets.only(top: 18), child: Text('Phone calendar: $note', key: const Key('phone-note'), style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))));
     return Scaffold(

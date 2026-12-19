@@ -7,15 +7,13 @@ import '../../core/ui/orb_view.dart';
 import 'embers.dart';
 
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.embers, required this.canSpeak, required this.onOrb, required this.onEmber, required this.onEverything, required this.onType, this.onCalendar, this.onCount, this.onStock});
+  const HomeView({super.key, required this.embers, required this.canSpeak, required this.onOrb, required this.onEmber, required this.onEverything, required this.onType});
   final List<EmberCount> embers;
   final bool canSpeak;
   final VoidCallback onOrb;
   final void Function(EmberKind kind) onEmber;
   final VoidCallback onEverything;
 
-  /// Opens the look-only calendar; null where the engine cannot say (the recorded demo), and the way in is then not shown.
-  final VoidCallback? onCalendar, onCount, onStock;
   final void Function(String sentence) onType;
 
   @override
@@ -73,11 +71,8 @@ class _HomeViewState extends State<HomeView> {
             for (final e in widget.embers) Expanded(child: Center(child: Ember(label: e.label, count: e.count, onTap: () => widget.onEmber(e.kind)))),
           ]),
           const SizedBox(height: 8),
-          Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            if (widget.canSpeak) TextButton(onPressed: () => setState(() => _typing = !_typing), child: Text(_typing ? 'Talk instead' : 'Type instead', style: const TextStyle(color: OfficeColors.quiet))),
-            if (widget.onCalendar != null) TextButton(onPressed: widget.onCalendar, child: const Text('Calendar', style: TextStyle(color: OfficeColors.quiet))),
-            if (widget.onStock != null) TextButton(onPressed: widget.onStock, child: const Text('Stock', style: TextStyle(color: OfficeColors.quiet))),
-            if (widget.onCount != null) TextButton(onPressed: widget.onCount, child: const Text('Count', style: TextStyle(color: OfficeColors.quiet))),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            if (widget.canSpeak) IconButton(tooltip: _typing ? 'Talk instead' : 'Type instead', icon: Icon(_typing ? Icons.mic_none : Icons.keyboard_outlined, color: OfficeColors.quiet), onPressed: () => setState(() => _typing = !_typing)) else const SizedBox(width: 48),
             TextButton(onPressed: widget.onEverything, child: const Text('Everything  →', style: TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600))),
           ]),
         ]),

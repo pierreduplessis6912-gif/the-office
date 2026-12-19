@@ -5,6 +5,7 @@ import '../../core/motion.dart';
 import '../../core/office_theme.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
+import '../../core/ui/rooms_page.dart';
 import '../../core/ui/stock_page.dart';
 import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
@@ -149,6 +150,16 @@ class _LoopScreenState extends State<LoopScreen> {
     page == null ? _everything() : _open(page);
   }
 
+  /// Everything: the rooms (Stock, the Calendar) and, last, the full older list.
+  void _rooms() {
+    final api = widget.api;
+    _open(RoomsPage(rooms: [
+      if (api is StockApi) RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
+      if (api is CalendarApi) RoomEntry('Calendar', _calendar),
+      RoomEntry('Everything else', _everything),
+    ]));
+  }
+
   void _everything() => _open(Builder(builder: widget.everything));
 
   /// A reminder the engine offered for an item: added at once (direct, undoable on the To do page), then the count and the phone's alerts are read again.
@@ -165,7 +176,7 @@ class _LoopScreenState extends State<LoopScreen> {
       _open(ApprovalsPage(api: widget.api));
     } else if (kind == EmberKind.todo) {
       final api = widget.api;
-      if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi, phoneNote: widget.phoneCalendar == null ? null : () => widget.phoneCalendar!.note));
+      if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi, phoneNote: widget.phoneCalendar == null ? null : () => widget.phoneCalendar!.note, onCalendar: api is CalendarApi ? _calendar : null));
     } else {
       final api = widget.api;
       _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: _everything, onRemind: api is RemindersApi ? _remind : null, onOpen: _openItem));
@@ -175,7 +186,7 @@ class _LoopScreenState extends State<LoopScreen> {
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, onCalendar: widget.api is CalendarApi ? _calendar : null, onCount: widget.api is CountApi ? _count : null, onStock: widget.api is StockApi ? _stock : null);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _rooms, onType: _c.type);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);
