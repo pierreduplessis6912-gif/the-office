@@ -35,3 +35,6 @@ C3. Scenarios: the freeze, "do the same but with X", the side-by-side read.
 C4. The app: the margin dial, the spoken nudge, the side-by-side that feels like a fidget toy; designed and shown to Pierre before it is wired.
 Later: a usual margin the dial can snap to; the supplier's recommended retail as a reference.
 
+## 7. C1 built (2026-12-20)
+`quotes.cost` (read only, derived, nothing stored, no schema change; `POST /engine/quotes/cost`; needs `quotation.read` and `stock.value`). Each quote line that names a stock item is costed at the preferred supplier's listed cost in force, in the line's own unit (a roll, a box, a metre), worked exactly and rounded once. It returns per line the cost, profit and margin (part of the price kept); for the quote the totals of the costed lines, with the uncosted part stated separately so the margin is never mistaken for the whole quote. Lines with no item, no preferred supplier, an unknown unit or no listed cost say why and carry no margin. With `marginPercent` (or per line) it also returns the price that keeps that margin, which is what a dial or a spoken "make it 30 percent" will ask for. A cheaper supplier who is not the preferred one never changes the cost.
+
