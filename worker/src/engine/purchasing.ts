@@ -73,11 +73,18 @@ export async function orderLineItems(env: Env, orderId: number): Promise<Map<num
   return out;
 }
 /** What has been put into stock from this order's goods receipts, by ORDER line: a receipt's own line numbers run 1, 2, 3 in the order the goods were listed, and the goods.received event says which order line each was. */
+/** What has gone into stock from each line of a goods receipt, in the unit of the LINE (what was entered when the line was in a unit other than the item's own, else the stock quantity), less what was reversed. */
+export async function stockedByReceiptLine(env: Env, receiptId: number): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  const add = (rows: Array<{ source_line_no: number; q: number | null }>, sign: number) => { for (const m of rows) out.set(m.source_line_no, (out.get(m.source_line_no) ?? 0) + sign * Number(m.q ?? 0)); };
+  add(await many<{ source_line_no: number; q: number | null }>(env, "SELECT m.source_line_no, SUM(COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), m.quantity_milli)) AS q FROM eng_stock_move m JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'receive' AND m.source_document_id = ? GROUP BY m.source_line_no", receiptId), 1);
+  add(await many<{ source_line_no: number; q: number | null }>(env, "SELECT r.source_line_no, SUM(COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), i.quantity_milli)) AS q FROM eng_stock_move r JOIN eng_stock_move i ON i.id = r.reverses_move_id JOIN eng_event e ON e.id = i.event_id WHERE r.kind = 'reversal_out' AND r.source_document_id = ? GROUP BY r.source_line_no", receiptId), -1);
+  return out;
+}
 async function stockedByOrderLine(env: Env, orderId: number): Promise<Map<number, number>> {
   const out = new Map<number, number>();
   for (const r of await receiptsOf(env, orderId)) {
-    const moves = await many<{ source_line_no: number; q: number }>(env, "SELECT source_line_no, SUM(CASE WHEN kind = 'receive' THEN quantity_milli ELSE -quantity_milli END) AS q FROM eng_stock_move WHERE source_document_id = ? AND kind IN ('receive', 'reversal_out') GROUP BY source_line_no", r.documentId);
-    for (const m of moves) { const orderLine = r.lines[m.source_line_no - 1]?.lineNo; if (orderLine !== undefined) out.set(orderLine, (out.get(orderLine) ?? 0) + Number(m.q)); }
+    for (const [lineNo, q] of await stockedByReceiptLine(env, r.documentId)) { const orderLine = r.lines[lineNo - 1]?.lineNo; if (orderLine !== undefined) out.set(orderLine, (out.get(orderLine) ?? 0) + q); }
   }
   return out;
 }
@@ -92,12 +99,12 @@ export async function receiptLineSource(env: Env, receiptId: number, lineNo: num
   return { orderId: info.orderId, orderLineNo, itemId: (await orderLineItems(env, info.orderId)).get(orderLineNo) ?? null };
 }
 /** Stock still to come, by item: for every order not cancelled, what was ordered (or, once the rest is cancelled, what arrived) less what has been put into stock. Goods that have arrived but are not yet in stock still count: they are not on the shelf. */
-export async function onOrderByItem(env: Env): Promise<Map<number, number>> {
-  const out = new Map<number, number>();
+export async function onOrderEntries(env: Env): Promise<Array<{ itemId: number; unit: string | null; expectedMilli: number }>> {
+  const out: Array<{ itemId: number; unit: string | null; expectedMilli: number }> = [];
   for (const { id } of await many<{ id: number }>(env, "SELECT id FROM eng_document WHERE kind = 'purchase_order' ORDER BY id")) {
     if (!(await isEffective(env, "document", id))) continue;
     const s = await orderSummary(env, id); if (!s) continue;
-    for (const l of await orderProgress(env, id)) { if (l.itemId === null) continue; const expected = (s.cancelled ? l.receivedMilli : l.orderedMilli) - l.stockedMilli; if (expected > 0) out.set(l.itemId, (out.get(l.itemId) ?? 0) + expected); }
+    for (const l of await orderProgress(env, id)) { if (l.itemId === null) continue; const expected = (s.cancelled ? l.receivedMilli : l.orderedMilli) - l.stockedMilli; if (expected > 0) out.push({ itemId: l.itemId, unit: l.unit, expectedMilli: expected }); }
   }
   return out;
 }

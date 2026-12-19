@@ -1222,6 +1222,7 @@ export const itemCreate = stockContract<ItemInput>("item.create", "Adding a stoc
 export const itemRevise = stockContract<ItemRevision>("item.revise", "Changing a stock item", "stock.manage", checkItemRevision, (e, v) => planItemRevision(e, v), async (e, v, c) => { const r = await facts.reviseItem(e, v, ctxOf(c, "item.revise")); return { eventId: r.eventId }; });
 export const locationCreate = stockContract<LocationInput>("location.create", "Adding a stock location", "stock.manage", checkLocationInput, (e, v) => planLocation(e, v), async (e, v, c) => { const r = await facts.createLocation(e, v, ctxOf(c, "location.create")); return { locationId: r.locationId, eventId: r.eventId }; });
 import { withUnits } from "./stock-units";
+import { priceInUnit } from "./units";
 export const stockReceive = withUnits(stockContract<ReceiveInput>("stock.receive", "Putting goods into stock", "stock.manage", checkReceiveInput, (e, v) => planReceive(e, v), async (e, v, c) => { const r = await facts.receiveStock(e, v, ctxOf(c, "stock.receive")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli", cost: "unitCostMinor" });
 export const stockIssue = withUnits(stockContract<IssueInput>("stock.issue", "Issuing stock", "stock.move", checkIssueInput, (e, v) => planIssue(e, v), async (e, v, c) => { const r = await facts.issueStock(e, v, ctxOf(c, "stock.issue")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli" });
 export const stockTransfer = withUnits(stockContract<TransferInput>("stock.transfer", "Moving stock between locations", "stock.move", checkTransferInput, (e, v) => planTransfer(e, v), async (e, v, c) => { const r = await facts.transferStock(e, v, ctxOf(c, "stock.transfer")); return { outMoveId: r.outMoveId, inMoveId: r.inMoveId }; }), { qty: "quantityMilli" });
@@ -1382,7 +1383,7 @@ export const pricesFind: ReadCapability<{ itemId?: number; asOf?: string }> = {
       const it = await itemProfile(env, id); if (!it) continue;
       const hist = await priceHistory(env, id), latest = priceInForce(hist), at = v.asOf === undefined ? null : priceInForce(hist, v.asOf);
       const explained = await recordHistory(env, hist.map((h) => h.eventId));
-      rows.push({ itemId: id, sku: it.sku, name: it.name, unit: it.unit, currency: latest ? latest.currency : null, latestPriceMinor: latest ? latest.unitPriceMinor : null, effectiveFrom: latest ? latest.effectiveFrom : null, priceAsOfMinor: at ? at.unitPriceMinor : null, history: hist.map((h) => ({ ...h, explained: explained.find((e) => e.eventId === h.eventId) ?? null })) });
+      rows.push({ itemId: id, sku: it.sku, name: it.name, unit: it.unit, currency: latest ? latest.currency : null, latestPriceMinor: latest ? latest.unitPriceMinor : null, effectiveFrom: latest ? latest.effectiveFrom : null, priceAsOfMinor: at ? at.unitPriceMinor : null, perUnit: latest ? it.card.units.map((u) => ({ unit: u.name, ...(u.code ? { code: u.code } : {}), ...priceInUnit(latest.unitPriceMinor, u.factorMicro) })) : [], history: hist.map((h) => ({ ...h, explained: explained.find((e) => e.eventId === h.eventId) ?? null })) });
     }
     return { prices: rows, derivedBy: "stock.priceInForce" };
   },

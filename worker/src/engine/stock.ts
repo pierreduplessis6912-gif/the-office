@@ -7,10 +7,10 @@ import { EngineError } from "./errors";
 import { checkDate } from "./quotations";
 import { partyProfile } from "./parties";
 import { quotationSummary } from "./quotations";
-import { onOrderByItem, orderLineItems, receiptLineSource } from "./purchasing";
+import { onOrderEntries, orderLineItems, receiptLineSource, stockedByReceiptLine } from "./purchasing";
 import { lineNetMinor } from "./money";
 import { isEffective } from "./ledger";
-import { readUnitCard, readUnitInput, type Entered, type UnitDef } from "./units";
+import { convertCost, convertQuantity, readUnitCard, readUnitInput, resolveUnit, unitsOf, type Entered, type UnitDef } from "./units";
 
 export const LOCATION_KINDS = ["warehouse", "vehicle", "site", "in_transit"] as const;
 export const ADJUST_REASONS = ["damage", "loss", "theft", "found", "correction", "write_off"] as const;
@@ -281,12 +281,12 @@ export function checkLineItems(v: unknown, lineCount: number): Checked<OrderLine
   if (new Set(out.map((x) => x.lineNo)).size !== out.length) return { ok: false, reason: "the same order line is named twice in lineItems" };
   return { ok: true, value: out };
 }
-/** Every named item must exist and be active, and its unit must be the unit of the line it is named on. */
+/** Every named item must exist and be active, and the unit of the line it is named on must be one of the item's own units (its stock unit or one of its other units). */
 export async function planLineItems(env: Env, items: OrderLineItem[], lines: Array<{ unit: string | null }>) {
   for (const e of items) {
     const item = await requireItem(env, e.itemId);
     const u = lines[e.lineNo - 1]?.unit ?? null;
-    if (u !== null && u !== item.unit) throw new EngineError("invalid_input", `Line ${e.lineNo} is in ${u} but ${item.name} is stocked in ${item.unit}.`);
+    if (u !== null && resolveUnit(item, u) === null) throw new EngineError("invalid_input", `Line ${e.lineNo} is in ${u} but ${item.name} is stocked in ${item.unit}${item.card.units.length ? ` (its other units: ${unitsOf(item).split(", ").slice(1).join(", ")})` : ""}.`);
   }
 }
 export interface DeliveryInput { receiptId: number; locationId: number; receivedOn: string; lines?: Array<{ lineNo: number; quantityMilli: number }>; plan?: unknown }
@@ -313,9 +313,10 @@ export async function planDelivery(env: Env, input: DeliveryInput) {
   if (!d) throw new EngineError("not_found", "There is no such goods receipt.");
   if (d.kind !== "goods_receipt") throw new EngineError("invalid_state", "That document is not a goods receipt.");
   if (input.receivedOn < d.issued_on) throw new EngineError("invalid_input", `Stock cannot be received before the goods arrived (${d.issued_on}).`);
-  const rows = await many<{ line_no: number; quantity_milli: number; unit_price_minor: number }>(env, "SELECT line_no, quantity_milli, unit_price_minor FROM eng_document_line WHERE document_id = ? ORDER BY line_no", d.id);
+  const rows = await many<{ line_no: number; quantity_milli: number; unit_price_minor: number; unit: string | null }>(env, "SELECT line_no, quantity_milli, unit_price_minor, unit FROM eng_document_line WHERE document_id = ? ORDER BY line_no", d.id);
+  const stockedBy = await stockedByReceiptLine(env, d.id);
   if (input.lines) for (const l of input.lines) if (!rows.some((r) => r.line_no === l.lineNo)) throw new EngineError("invalid_input", `That goods receipt has no line ${l.lineNo}.`);
-  const lines: Array<{ lineNo: number; itemId: number; itemName: string; quantityMilli: number; unitCostMinor: number; valueMinor: number }> = [];
+  const lines: Array<{ lineNo: number; itemId: number; itemName: string; quantityMilli: number; unitCostMinor: number; valueMinor: number; entered?: Entered }> = [];
   let namedAnyItem = false;
   for (const r of rows) {
     const named = input.lines?.find((l) => l.lineNo === r.line_no);
@@ -324,12 +325,21 @@ export async function planDelivery(env: Env, input: DeliveryInput) {
     if (!src || src.itemId === null) { if (named) throw new EngineError("invalid_state", `Line ${r.line_no} of that goods receipt names no item on its order, so it cannot be put into stock this way: receive it as a chosen item instead.`); continue; }
     namedAnyItem = true;
     const item = await requireItem(env, src.itemId);
-    const stocked = await one<{ q: number | null }>(env, "SELECT SUM(CASE WHEN kind = 'receive' THEN quantity_milli ELSE -quantity_milli END) AS q FROM eng_stock_move WHERE source_document_id = ? AND source_line_no = ? AND kind IN ('receive', 'reversal_out')", d.id, r.line_no);
-    const left = r.quantity_milli - Number(stocked?.q ?? 0);
+    const stocked = stockedBy.get(r.line_no) ?? 0;
+    const left = r.quantity_milli - stocked;
     const qty1 = named ? named.quantityMilli : left;
-    if (named && qty1 > left) throw new EngineError("invalid_state", `Line ${r.line_no} (${item.name}) brought in ${milli(r.quantity_milli)} and ${milli(Number(stocked?.q ?? 0))} has already been put into stock, so only ${milli(left)} can be.`);
+    if (named && qty1 > left) throw new EngineError("invalid_state", `Line ${r.line_no} (${item.name}) brought in ${milli(r.quantity_milli)} and ${milli(stocked)} has already been put into stock, so only ${milli(left)} can be.`);
     if (qty1 <= 0) continue;
-    lines.push({ lineNo: r.line_no, itemId: item.id, itemName: item.name, quantityMilli: qty1, unitCostMinor: r.unit_price_minor, valueMinor: valueOf(qty1, r.unit_price_minor) });
+    // the line may be in another unit of the item (a roll, a tin): the money is the line's (quantity x price in ITS unit), the stock quantity is converted once, with the rounding recorded
+    const u = r.unit === null ? "stock" : resolveUnit(item, r.unit);
+    if (u === null) throw new EngineError("invalid_input", `Line ${r.line_no} is in ${r.unit}, which is not a unit of ${item.name} (${unitsOf(item)}).`);
+    let stockQty = qty1, entered: Entered | undefined;
+    if (u !== "stock") {
+      const c = convertQuantity(qty1, u.factorMicro); if (!c.ok) throw new EngineError("invalid_input", `Line ${r.line_no} (${item.name}): ${c.reason}.`);
+      const k = convertCost(r.unit_price_minor, u.factorMicro);
+      stockQty = c.value.stockMilli; entered = { unit: u.unitName, quantityMilli: qty1, factorMicro: u.factorMicro, roundingMicro: c.value.roundingMicro, unitCostMinor: r.unit_price_minor, costRoundingMicro: k.costRoundingMicro };
+    }
+    lines.push({ lineNo: r.line_no, itemId: item.id, itemName: item.name, quantityMilli: stockQty, unitCostMinor: entered ? convertCost(r.unit_price_minor, entered.factorMicro).stockCostMinor : r.unit_price_minor, valueMinor: valueOf(qty1, r.unit_price_minor), ...(entered ? { entered } : {}) });
   }
   if (lines.length === 0) throw new EngineError("invalid_state", namedAnyItem ? "Everything on that goods receipt that names an item has already been put into stock: nothing is left to put in." : "No line of that goods receipt names an item on its order, so nothing can be put into stock this way.");
   return { lines };
@@ -363,8 +373,9 @@ export async function planPrice(env: Env, input: PriceInput) { await requireItem
 /** What has been issued against an invoice line, net of issues that were reversed. */
 export async function issuedAgainst(env: Env, documentId: number, lineNo: number): Promise<number> {
   // two plain queries added in code: a real Durable Object's SQLite allows only a few terms in a compound SELECT, so the engine never uses UNION
-  const out = await one<{ q: number | null }>(env, "SELECT SUM(quantity_milli) AS q FROM eng_stock_move WHERE kind = 'issue' AND source_document_id = ? AND source_line_no = ?", documentId, lineNo);
-  const back = await one<{ q: number | null }>(env, "SELECT SUM(r.quantity_milli) AS q FROM eng_stock_move r JOIN eng_stock_move i ON i.id = r.reverses_move_id WHERE r.kind = 'reversal_in' AND i.kind = 'issue' AND i.source_document_id = ? AND i.source_line_no = ?", documentId, lineNo);
+  // counted in the unit of the invoice LINE: what was entered when the issue was made in another unit of the item (a roll), else the stock quantity
+  const out = await one<{ q: number | null }>(env, "SELECT SUM(COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), m.quantity_milli)) AS q FROM eng_stock_move m JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'issue' AND m.source_document_id = ? AND m.source_line_no = ?", documentId, lineNo);
+  const back = await one<{ q: number | null }>(env, "SELECT SUM(COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), i.quantity_milli)) AS q FROM eng_stock_move r JOIN eng_stock_move i ON i.id = r.reverses_move_id JOIN eng_event e ON e.id = i.event_id WHERE r.kind = 'reversal_in' AND i.kind = 'issue' AND i.source_document_id = ? AND i.source_line_no = ?", documentId, lineNo);
   return Number(out?.q ?? 0) - Number(back?.q ?? 0);
 }
 async function returnedOf(env: Env, issueMoveId: number): Promise<{ quantityMilli: number; valueMinor: number }> {
@@ -409,11 +420,13 @@ export async function fulfilment(env: Env, f: { customerId?: number } = {}): Pro
     if (f.customerId !== undefined && d.party_id !== f.customerId) continue;
     const named = await orderLineItems(env, d.id); if (named.size === 0 || !(await isEffective(env, "document", d.id))) continue;
     const cust = await partyProfile(env, d.party_id);
-    for (const l of await many<{ line_no: number; description: string; quantity_milli: number }>(env, "SELECT line_no, description, quantity_milli FROM eng_document_line WHERE document_id = ? ORDER BY line_no", d.id)) {
+    for (const l of await many<{ line_no: number; description: string; quantity_milli: number; unit: string | null }>(env, "SELECT line_no, description, quantity_milli, unit FROM eng_document_line WHERE document_id = ? ORDER BY line_no", d.id)) {
       const itemId = named.get(l.line_no); if (itemId === undefined) continue;
       const issued = await issuedAgainst(env, d.id, l.line_no), un = l.quantity_milli - issued; if (un <= 0) continue;
       const item = await itemProfile(env, itemId), avail = (await onHand(env, itemId)).quantityMilli - (await reservedFor(env, itemId));
-      out.push({ invoiceId: d.id, invoiceNumber: d.number, customerId: d.party_id, customerName: cust ? cust.name : null, lineNo: l.line_no, description: l.description, itemId, itemName: item ? item.name : null, invoicedMilli: l.quantity_milli, issuedMilli: issued, unfulfilledMilli: un, availableMilli: avail, shortMilli: Math.max(0, un - Math.max(0, avail)) });
+      const lineU = item && l.unit !== null ? resolveUnit(item, l.unit) : "stock", conv = lineU !== null && lineU !== "stock" ? convertQuantity(un, lineU.factorMicro) : null;
+      const unInStock = conv ? (conv.ok ? conv.value.stockMilli : un) : un;
+      out.push({ invoiceId: d.id, invoiceNumber: d.number, customerId: d.party_id, customerName: cust ? cust.name : null, lineNo: l.line_no, description: l.description, itemId, itemName: item ? item.name : null, invoicedMilli: l.quantity_milli, issuedMilli: issued, unfulfilledMilli: un, availableMilli: avail, shortMilli: Math.max(0, unInStock - Math.max(0, avail)) });
     }
   }
   return out;
@@ -649,7 +662,7 @@ export async function planReceive(env: Env, input: ReceiveInput) {
     if (d.kind !== "goods_receipt") throw new EngineError("invalid_state", "That document is not a goods receipt.");
     const line = await one<{ quantity_milli: number; unit: string | null; unit_price_minor: number }>(env, "SELECT quantity_milli, unit, unit_price_minor FROM eng_document_line WHERE document_id = ? AND line_no = ?", d.id, input.receipt.lineNo);
     if (!line) throw new EngineError("invalid_input", `That goods receipt has no line ${input.receipt.lineNo}.`);
-    if (line.unit !== null && line.unit !== item.unit) throw new EngineError("invalid_input", `That line is in ${line.unit} but ${item.name} is stocked in ${item.unit}.`);
+    if (line.unit !== null && resolveUnit(item, line.unit) !== "stock") throw new EngineError("invalid_input", `That line is in ${line.unit} but ${item.name} is stocked in ${item.unit}${resolveUnit(item, line.unit) !== null ? ": put the delivery into stock as a delivery, which converts the unit" : ""}.`);
     if (input.receivedOn < d.issued_on) throw new EngineError("invalid_input", `Stock cannot be received before the goods arrived (${d.issued_on}).`);
     const stocked = await one<{ q: number | null }>(env, "SELECT SUM(CASE WHEN kind = 'receive' THEN quantity_milli ELSE -quantity_milli END) AS q FROM eng_stock_move WHERE source_document_id = ? AND source_line_no = ? AND kind IN ('receive', 'reversal_out')", d.id, input.receipt.lineNo);
     const left = line.quantity_milli - Number(stocked?.q ?? 0);
@@ -680,14 +693,20 @@ export async function planIssue(env: Env, input: IssueInput) {
     const d = await one<{ kind: string }>(env, "SELECT kind FROM eng_document WHERE id = ?", input.documentId);
     if (!d) throw new EngineError("not_found", "There is no such document to issue the stock for.");
     if (d.kind !== "invoice") throw new EngineError("invalid_state", "Stock is issued for an invoice line (or a job), not for that kind of document.");
-    const dl = await one<{ quantity_milli: number }>(env, "SELECT quantity_milli FROM eng_document_line WHERE document_id = ? AND line_no = ?", input.documentId, input.lineNo);
+    const dl = await one<{ quantity_milli: number; unit: string | null }>(env, "SELECT quantity_milli, unit FROM eng_document_line WHERE document_id = ? AND line_no = ?", input.documentId, input.lineNo);
     if (!dl) throw new EngineError("invalid_input", `That invoice has no line ${input.lineNo}.`);
     // a line that NAMES its item is held to it: stock issued against it is that item and never more than was invoiced (a line that names none keeps the old, unchecked behaviour)
     const forItem = (await orderLineItems(env, input.documentId)).get(input.lineNo!);
     if (forItem !== undefined) {
       if (forItem !== input.itemId) { const named = await itemProfile(env, forItem); throw new EngineError("invalid_input", `That invoice line is for ${named ? named.name : "another item"}, so stock cannot be issued against it as ${item.name}.`); }
+      // the line counts in ITS unit: a line in rolls is issued in rolls (so the record says how many rolls went), a line in the item's own unit as before
+      const lu = dl.unit === null ? "stock" : resolveUnit(item, dl.unit);
+      if (lu === null) throw new EngineError("invalid_input", `That invoice line is in ${dl.unit}, which is not a unit of ${item.name} (${unitsOf(item)}).`);
+      if (lu !== "stock" && (!input.entered || input.entered.unit.toLowerCase() !== lu.unitName.toLowerCase())) throw new EngineError("invalid_input", `That invoice line is in ${lu.unitName}: issue it in ${lu.unitName} (inUnit), so what is issued can be counted against the line.`);
+      if (lu === "stock" && input.entered) throw new EngineError("invalid_input", `That invoice line is in ${item.unit}: issue it in ${item.unit}, so what is issued can be counted against the line.`);
+      const inLine = input.entered ? input.entered.quantityMilli : input.quantityMilli;
       const issued = await issuedAgainst(env, input.documentId, input.lineNo!), left = dl.quantity_milli - issued;
-      if (input.quantityMilli > left) throw new EngineError("invalid_state", `That invoice line was invoiced for ${milli(dl.quantity_milli)} and ${milli(issued)} has already been issued, so only ${milli(Math.max(0, left))} is left to issue.`);
+      if (inLine > left) throw new EngineError("invalid_state", `That invoice line was invoiced for ${milli(dl.quantity_milli)} and ${milli(issued)} has already been issued, so only ${milli(Math.max(0, left))} is left to issue.`);
     }
   }
   const total = await onHand(env, input.itemId);
@@ -771,6 +790,16 @@ export async function planCount(env: Env, input: CountInput) {
     variances.push({ itemId, sku: item.sku, name: item.name, unit: item.unit, bookMilli: book, countedMilli: line.countedMilli, differenceMilli: diff, valueMinor: value });
   }
   return { variances, moves };
+}
+/** Stock still to come, by item, in the item's own (stock) unit: an order line in another unit of the item is converted (rounded half up). */
+export async function onOrderByItem(env: Env): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  for (const e of await onOrderEntries(env)) {
+    let q = e.expectedMilli;
+    if (e.unit !== null) { const item = await itemProfile(env, e.itemId); const u = item ? resolveUnit(item, e.unit) : "stock"; if (u !== null && u !== "stock") { const c = convertQuantity(q, u.factorMicro); q = c.ok ? c.value.stockMilli : 0; } }
+    if (q > 0) out.set(e.itemId, (out.get(e.itemId) ?? 0) + q);
+  }
+  return out;
 }
 export interface ReorderSuggestion { itemId: number; sku: string; name: string; unit: string; onHandMilli: number; reservedMilli: number; availableMilli: number; onOrderMilli: number; positionMilli: number; reorderLevelMilli: number; suggestedQtyMilli: number; shortfallMilli: number; preferredSupplierId: number | null; preferredSupplierName: string | null }
 export async function reorderSuggestions(env: Env): Promise<ReorderSuggestion[]> {

@@ -80,3 +80,20 @@ export function readUnitInput(v: Record<string, unknown>, at = ""): Checked<{ in
   if (out.inUnit !== undefined && out.entered !== undefined) return { ok: false, reason: `${at}name a unit (inUnit) or give the engine's record of one (entered), not both` };
   return { ok: true, value: out };
 }
+
+/** Which unit of an item a name or code means: "stock" for the item's own unit (by label or code), the unit's size, or null when the item has no such unit. A code shared by two of the item's units means neither (it is not a guess). */
+export function resolveUnit(item: { unit: string; card: { unitCode: string | null; units: UnitDef[] } }, name: string): { factorMicro: number; unitName: string } | "stock" | null {
+  const want = name.trim().toLowerCase();
+  if (want === item.unit.toLowerCase() || (item.card.unitCode !== null && want === item.card.unitCode.toLowerCase())) return "stock";
+  const byName = item.card.units.find((u) => u.name.toLowerCase() === want);
+  if (byName) return { factorMicro: byName.factorMicro, unitName: byName.name };
+  const byCode = item.card.units.filter((u) => u.code !== undefined && u.code.toLowerCase() === want);
+  return byCode.length === 1 ? { factorMicro: byCode[0].factorMicro, unitName: byCode[0].name } : null;
+}
+export const unitsOf = (item: { unit: string; card: { units: UnitDef[] } }): string => [item.unit, ...item.card.units.map((u) => u.name)].join(", ");
+
+/** A price per stock unit as a price per [factorMicro] stock units (what one roll costs when a metre does), whole cents, half up. The rounding is shown beside it: priceRoundingMicro = price x factor - result x 1,000,000. Derived each time it is asked for, never stored, so the price list stays one figure per item. */
+export function priceInUnit(pricePerStockMinor: number, factorMicro: number): { priceMinor: number; priceRoundingMicro: number } {
+  const n = BigInt(pricePerStockMinor) * BigInt(factorMicro), p = divRound(n, 1_000_000n);
+  return { priceMinor: Number(p), priceRoundingMicro: Number(n - p * 1_000_000n) };
+}

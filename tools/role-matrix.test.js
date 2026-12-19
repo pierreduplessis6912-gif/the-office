@@ -1108,6 +1108,8 @@ async function expect(role, method, path, want) {
   await require('./capability-stock-control.test.js')({ check, bundleTo, srcDir });
   await require('./capability-stock-count-plan.test.js')({ check, bundleTo, srcDir });
   await require('./capability-stock-units.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-units-purchasing.test.js')({ check, bundleTo, srcDir });
+  await require('./capability-stock-units-sales.test.js')({ check, bundleTo, srcDir });
   await require('./capability-stock-procurement.test.js')({ check, bundleTo, srcDir });
   await require('./capability-stock-sales.test.js')({ check, bundleTo, srcDir });
   await require('./capability-stock-valuation.test.js')({ check, bundleTo, srcDir });

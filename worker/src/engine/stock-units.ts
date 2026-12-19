@@ -3,7 +3,7 @@ import type { Env } from "../types";
 import type { CapabilityContract } from "../capability-contract";
 import { EngineError } from "./errors";
 import { itemProfile } from "./stock";
-import { convertCost, convertQuantity, type Entered } from "./units";
+import { convertCost, convertQuantity, resolveUnit, unitsOf, type Entered } from "./units";
 
 /** Where a request keeps its quantity and cost: on the request itself, or on each of its lines. */
 export type UnitKeys = { qty: string; cost?: string } | { lines: string; qty: string; cost?: string };
@@ -14,11 +14,9 @@ const milliText = (m: number) => `${Math.floor(m / 1000)}${m % 1000 ? "." + Stri
 async function factorOf(env: Env, itemId: unknown, unit: string): Promise<{ factorMicro: number; unitName: string } | "stock"> {
   const item = typeof itemId === "number" ? await itemProfile(env, itemId) : null;
   if (!item) throw new EngineError("not_found", "There is no such item.");
-  const want = unit.toLowerCase();
-  if (want === item.unit.toLowerCase() || (item.card.unitCode !== null && want === item.card.unitCode.toLowerCase())) return "stock";
-  const hit = item.card.units.find((u) => u.name.toLowerCase() === want || (u.code !== undefined && u.code.toLowerCase() === want && item.card.units.filter((x) => x.code === u.code).length === 1));
-  if (!hit) throw new EngineError("invalid_input", `${item.name} has no unit called ${unit}. Its units: ${[item.unit, ...item.card.units.map((u) => u.name)].join(", ")}.`);
-  return { factorMicro: hit.factorMicro, unitName: hit.name };
+  const hit = resolveUnit(item, unit);
+  if (hit === null) throw new EngineError("invalid_input", `${item.name} has no unit called ${unit}. Its units: ${unitsOf(item)}.`);
+  return hit;
 }
 
 async function convertOne(env: Env, holder: Rec, itemId: unknown, keys: { qty: string; cost?: string }, at: string): Promise<Rec> {

@@ -781,7 +781,7 @@ export async function receiveDelivery(env: Env, input: DeliveryInput, ctx: Ctx):
     const plan = await planDelivery(tx, input);
     const moveIds: number[] = [], eventIds: number[] = [];
     for (const l of plan.lines) {
-      const eventId = await appendEvent(tx, "stock.received", ctx, { itemId: l.itemId, locationId: input.locationId, quantityMilli: l.quantityMilli, valueMinor: l.valueMinor, occurredOn: input.receivedOn, receipt: { documentId: input.receiptId, lineNo: l.lineNo } });
+      const eventId = await appendEvent(tx, "stock.received", ctx, { itemId: l.itemId, locationId: input.locationId, quantityMilli: l.quantityMilli, valueMinor: l.valueMinor, occurredOn: input.receivedOn, receipt: { documentId: input.receiptId, lineNo: l.lineNo }, ...(l.entered ? { entered: l.entered } : {}) });
       eventIds.push(eventId);
       moveIds.push(await insertMove(tx, { itemId: l.itemId, locationId: input.locationId, kind: "receive", quantityMilli: l.quantityMilli, valueMinor: l.valueMinor, occurredOn: input.receivedOn, sourceDocumentId: input.receiptId, sourceLineNo: l.lineNo, reason: "goods receipt", eventId }, ctx));
     }
