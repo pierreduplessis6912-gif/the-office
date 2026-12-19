@@ -22,5 +22,13 @@ Pierre asked for this on 2026-12-19, ahead of barcode checking and scanning (kep
 ## 3. How it is built and proved (planned)
 Additive events and tables only, nothing existing changes. Read first (a preview of a list; the price in force; a comparison across suppliers), then the held approval that records a list. Proof: the same pattern as the other stock suites (a capability suite over the real routes, deliberate breakages for each rule above), checked against flooring, building, plumbing and painting lists.
 
-## 4. For Pierre
-Three things to settle before building: (1) which two or three of your own suppliers' lists we build and prove it on, so the test is a real list and not an invented one; (2) the margin that makes another supplier worth flagging (a percent), and how many days old a list may be; (3) whether the first piece reads Excel/CSV only, with PDF, photo and message reading added next as the conversational side.
+## 4. Decided by Pierre (2026-12-19)
+- He has a couple of suppliers to prove it on; Excel and PDF first (PDF is read into rows by the conversational side, the engine takes rows either way; photo and message reading come after).
+- Prices stay current until the supplier raises them: a supplier price has NO expiry. Decision 6's "marked out of date" is dropped; a price applies from its date until a later one replaces it.
+- Supplier prices also feed QUOTING, in-house only: the cost behind a quote line (and so its margin) is the preferred supplier's listed price in force, shown to the office and never on anything the customer sees.
+- Still to set: the percent by which another supplier must be cheaper to be worth a flag (until told, 5%, changeable).
+
+## 5. Build order (each piece approved on its own)
+A. Supplier prices as records: a list read into rows, previewed (changed, new, unchanged, unmatched, large jumps), one approval, history and the price in force. Excel/CSV rows first, the PDF reading feeding the same preview.
+B. Steering: reorder and order lines start at the listed price, deliveries above list are flagged, other-supplier comparison.
+C. Quoting: the listed cost behind quote lines and their margin, in-house only.
