@@ -152,6 +152,10 @@ function catalogue(): Entry[] {
     speechEntry("reports.job_profit"),
     speechEntry("reports.change"),
     speechEntry("reports.monthly"),
+    // ---- the quote the person is looking at (docs/decisions/quote-cost.md section 19): read it, reprice it (held), set an option's margin (instant working copy) ----
+    speechEntry("quotes.compare"),
+    speechEntry("quotation.reprice"),
+    speechEntry("quotes.option_margin"),
     speechEntry("reports.margin"),
     speechEntry("reports.margin_history"),
     speechEntry("reports.margin_suggestions"),
@@ -276,7 +280,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   if (s.scope) {
     // the page fills the record, the model never does; off a page this entry can work from, the person is asked to open one rather than guessed for
     const param = scope ? (s.scope as Record<string, string | undefined>)[scope.kind] : undefined;
-    if (!scope || !param) return refusedAs("needs_page", "Open the invoice or the job you mean, and ask again from there.");
+    if (!scope || !param) return refusedAs("needs_page", "Open the invoice, job or quotation you mean, and ask again from there.");
     params[param] = scope.id;
   }
   for (const [name, slot] of Object.entries(s.slots)) {
@@ -439,7 +443,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
       }
     }
   }
-  const ctx = { env, member, today, names, said, text, lines: billLines, reminders: reminderItems };
+  const ctx = { env, member, today, names, said, text, lines: billLines, reminders: reminderItems, ...(scope ? { scope } : {}) };
   if (s.direct) {
     try {
       const done = await s.direct(values, ctx);

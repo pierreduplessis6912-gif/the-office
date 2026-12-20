@@ -2,7 +2,7 @@
 // The swap: the quote's lines that name the swapped-out product and the companions of its system come off; the new product is built from ITS system (product-systems.ts) for the same quantity, costed at the preferred supplier's list (quote-cost.ts), and priced at the SAME MARGIN as the part it replaced. Every other line carries over unchanged.
 import type { Env } from "../types";
 import { EngineError } from "./errors";
-import { buildSystem, systemOf } from "./product-systems";
+import { buildSystem, systemOf, type CompanionRule } from "./product-systems";
 import { isIsoDay, quoteCost, type QuoteCostLine } from "./quote-cost";
 import { allQuotations, quotationLineItems, quotationLines } from "./quotations";
 import { itemProfile } from "./stock";
@@ -43,7 +43,7 @@ export async function liveScenarios(env: Env, quotationId: number): Promise<Scen
 
 export interface MarginInput { scenarioId: number; marginPercent: number }
 /** A margin is the part of the price kept: from 0 up to (not including) 100, in tenths of a percent. */
-const marginOk = (m: unknown): m is number => typeof m === "number" && Number.isFinite(m) && m >= 0 && m < 100 && Math.abs(m * 10 - Math.round(m * 10)) < 1e-9;
+export const marginOk = (m: unknown): m is number => typeof m === "number" && Number.isFinite(m) && m >= 0 && m < 100 && Math.abs(m * 10 - Math.round(m * 10)) < 1e-9;
 export function checkMarginInput(v: unknown): { ok: true; value: MarginInput } | { ok: false; reason: string } {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
   const stray = Object.keys(v).find((k) => !["scenarioId", "marginPercent"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
@@ -84,8 +84,12 @@ export async function planScenario(env: Env, input: ScenarioInput): Promise<{ na
   return { name: input.name ?? to.name };
 }
 
-export interface OptionLine { taxBp?: number; source: "original" | "carried" | "new"; role?: "main" | "companion"; lineNo?: number; description: string; itemId: number | null; quantityMilli: number; unit: string | null; unitPriceMinor: number | null; netMinor: number | null; costMinor: number | null; why?: string }
-const lineOf = (l: QuoteCostLine, source: "original" | "carried", taxBp?: number): OptionLine => ({ ...(taxBp !== undefined ? { taxBp } : {}), source, lineNo: l.lineNo, description: l.description, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, netMinor: l.netMinor, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? {} : l.why ? { why: l.why } : {}) });
+export interface OptionLine { taxBp?: number; source: "original" | "carried" | "new"; role?: "main" | "companion"; lineNo?: number; description: string; itemId: number | null; quantityMilli: number; unit: string | null; unitPriceMinor: number | null; netMinor: number | null; costMinor: number | null; why?: string; reason?: string }
+/** Why a line of the quote as written is on it, in plain words (the orb reads this back; it is the engine's statement, not a model's). */
+const originalReason = (l: QuoteCostLine): string => l.itemId === null ? "On the quote as written. It names no stock item, so it is not costed, and a swap cannot tell what it belongs with." : l.costed ? `On the quote as written; costed at ${l.supplierName ?? "the preferred supplier"}'s list.` : `On the quote as written; ${l.why ?? "it has no listed cost"}.`;
+/** A companion rule in words: how much of it a job needs. */
+const ruleWords = (r: CompanionRule | undefined, unit: string, main: string): string => !r ? "it is part of that system" : r.kind === "coverage" ? `one ${unit} covers ${r.coverageMilli / 1000} of ${main}` : r.kind === "per_main" ? `${r.perMainMilli / 1000} ${unit} for each unit of ${main}` : `${r.quantityMilli / 1000} ${unit} for the job`;
+const lineOf = (l: QuoteCostLine, source: "original" | "carried", taxBp?: number, reason?: string): OptionLine => ({ ...(taxBp !== undefined ? { taxBp } : {}), source, ...((reason ?? (source === "original" ? originalReason(l) : undefined)) ? { reason: reason ?? originalReason(l) } : {}), lineNo: l.lineNo, description: l.description, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, netMinor: l.netMinor, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? {} : l.why ? { why: l.why } : {}) });
 function totalsOf(lines: OptionLine[]) {
   const priced = lines.filter((l) => l.netMinor !== null), costed = priced.filter((l) => l.costMinor !== null);
   const net = priced.reduce((a, l) => a + (l.netMinor ?? 0), 0), cNet = costed.reduce((a, l) => a + (l.netMinor ?? 0), 0), cost = costed.reduce((a, l) => a + (l.costMinor ?? 0), 0);
@@ -118,11 +122,15 @@ async function deriveOption(env: Env, quotationId: number, sc: Scenario, preview
   const u = sc.unit === null ? "stock" : resolveUnit(to, sc.unit);
   const qty = u === "stock" || u === null ? Number(stockMilli) : Number(ceilDiv(stockMilli * 1_000_000n, BigInt(u.factorMicro)));
   const built = await buildSystem(env, { itemId: sc.toItemId, quantityMilli: Math.max(qty, 1), ...(sc.unit !== null ? { unit: sc.unit } : {}), ...(marginPercent !== null ? { marginPercent } : {}), asOf: sc.listsAsOf });
-  const fresh: OptionLine[] = built.lines.map((l) => ({ taxBp, source: "new", role: l.role, description: l.itemName, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.wanted?.unitPriceMinor ?? null, netMinor: l.wanted?.netMinor ?? null, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? (l.wanted ? {} : {}) : l.costWhy ? { why: l.costWhy } : {}) }));
-  const lines = [...kept.map((l) => lineOf(l, "carried", qlines[l.lineNo - 1]?.taxBp)), ...fresh], totals = totalsOf(lines);
+  const fresh: OptionLine[] = built.lines.map((l) => ({ taxBp, source: "new", role: l.role, reason: l.role === "main" ? `The product swapped in for ${from.name}${l.why ? `: ${l.why}` : ""}.` : `${to.name}'s system calls for it (${ruleWords(l.rule, l.unit, to.name)}).`, description: l.itemName, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.wanted?.unitPriceMinor ?? null, netMinor: l.wanted?.netMinor ?? null, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? (l.wanted ? {} : {}) : l.costWhy ? { why: l.costWhy } : {}) }));
+  const carriedReason = (l: QuoteCostLine): string => l.itemId === null ? `Carried over unchanged. It names no stock item, so the swap cannot tell whether it belongs with ${from.name}; it stays as quoted.` : `Carried over unchanged: it is not part of ${from.name}'s system, so the swap leaves it alone.`;
+  const lines = [...kept.map((l) => lineOf(l, "carried", qlines[l.lineNo - 1]?.taxBp, carriedReason(l))), ...fresh], totals = totalsOf(lines);
   const swapped = removed.length;
+  const compOf = new Map((fromSys?.companions ?? []).map((c) => [c.itemId, c]));
+  const removedWhy = removed.map((l) => ({ description: l.description, itemId: l.itemId, reason: l.itemId === sc.fromItemId ? `Swapped out for ${to.name}.` : `A companion of ${from.name}'s system (${ruleWords(compOf.get(l.itemId as number)?.rule, compOf.get(l.itemId as number)?.unit ?? "unit", from.name)}), so it comes off with it.` }));
+  const story = `${from.name} was swapped for ${to.name}${sc.by ? ` by ${sc.by}` : ""} on ${sc.listsAsOf}, priced from the supplier lists in force that day; ${chosen !== null ? `priced at the margin chosen, ${marginPercent}%.` : marginPercent !== null ? `priced at ${marginPercent}%, the margin the part it replaced kept.` : "it is not priced: there was no margin to carry."}`;
   return {
-    scenario: sc, lines, totals, baseTotals, taxBp, marginPercent, carriedMarginPercent: carriedMargin, marginChosen: chosen !== null, ...(marginNote ? { marginNote } : {}), systemRecorded: built.systemRecorded, removedLines: swapped,
+    scenario: sc, lines, totals, baseTotals, taxBp, marginPercent, carriedMarginPercent: carriedMargin, marginChosen: chosen !== null, ...(marginNote ? { marginNote } : {}), systemRecorded: built.systemRecorded, removedLines: swapped, removed: removedWhy, story,
     vsOriginal: { netMinor: totals.netMinor - baseTotals.netMinor, netPercent: baseTotals.netMinor > 0 ? Math.round(((totals.netMinor - baseTotals.netMinor) * 1000) / baseTotals.netMinor) / 10 : null, profitMinor: totals.profitMinor - baseTotals.profitMinor, costMinor: totals.costMinor - baseTotals.costMinor },
     ...(built.systemRecorded ? {} : { note: `No system is recorded for ${to.name}: only the product itself is listed, and nothing is assumed about what goes with it.` }),
   };

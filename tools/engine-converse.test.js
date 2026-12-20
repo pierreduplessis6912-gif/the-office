@@ -60,7 +60,7 @@ module.exports = kit.guard('engine converse', async ({ check }) => {
   check(body(r).reads.length === 1 && body(r).reads[0].capability === 'reports.margin' && body(r).reads[0].result.reason === 'not_tied_to_a_job', 'from an invoice page the margin read is for THAT invoice: ' + JSON.stringify(body(r).reads).slice(0, 160));
   seen.length = 0;
   r = await ask('margin here', [tool('reports.margin'), answer('Looked at it.')]);
-  check(body(r).reads.length === 0 && seen.some((x) => x.includes('Open the invoice or the job')), 'with no page the read says to open one, and the model is told');
+  check(body(r).reads.length === 0 && seen.some((x) => x.includes('Open the invoice, job or quotation')), 'with no page the read says to open one, and the model is told');
   r = await ask('margin here', [tool('reports.price_change'), answer('Looked.')], { scope: { kind: 'invoice', id: 1 } });
   check(body(r).reads.length === 1, 'a read that needs no page works from a page too');
 

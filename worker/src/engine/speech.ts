@@ -22,6 +22,9 @@ import { allAssets } from "./assets";
 import { allProfiles } from "./parties";
 import { allJobs } from "./jobs";
 import { declareTryIts } from "./tryit";
+import { compareQuote, liveScenarios, marginOk } from "./quote-scenarios";
+import { quoteCost } from "./quote-cost";
+import { setScenarioMargin } from "./facts";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
@@ -46,7 +49,7 @@ export type Slot =
   | { kind: "range"; optional?: true }
   | { kind: "reminders" };                                                            // one or several things the person says they need to do: [{what, about?, onJob?, when?}], at most ten; the words must be the person's own, a name and a day are checked by the engine                                               // a month or a financial year, worked out from the books' own year end
 
-export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; reminders?: ReminderItem[] }
+export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; reminders?: ReminderItem[]; scope?: { kind: string; id: number } }
 /** A reminder as the runner worked it out: the person's words, a day the sentence itself said, and the record or page it is about (the page the person is on, unless they named someone else). */
 export interface ReminderItem { text: string; dueOn: string | null; dueTime: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
 export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
@@ -87,7 +90,7 @@ export interface Speech {
   /** a read gets the date as asOf when true */
   asOf?: true;
   /** the page the person is on fills in the record this entry is about ("this invoice", "this job"): which page kinds it works from, and the parameter each fills. The model supplies no word for it, so it can never name a record; with no matching page the person is asked to open one. The page is a starting point, never a fence: an entry without this is asked from anywhere. */
-  scope?: Partial<Record<"invoice" | "job", "documentId" | "jobId">>;
+  scope?: Partial<Record<"invoice" | "job" | "quotation", "documentId" | "jobId" | "quotationId">>;
   /** a WRITE: builds the engine's payload from the validated words; the contract checks it again. Absent for a read. */
   /** what a member needs, when not simply the capability's own: used by entries that are not a read or a held write (memory, drafts) */
   permissions?: readonly string[];
@@ -419,6 +422,41 @@ export const SPEECH: readonly Speech[] = [
       if (to < from) return askInstead("invalid_input", "The last day is before the first day. Please say both days again.");
       return { partyId: who.one.id, from, to, ...(v.note !== undefined ? { note: v.note } : {}) };
     } } },
+  // THE QUOTE THE PERSON IS LOOKING AT (docs/decisions/quote-cost.md section 19). Nothing here is special to the orb: the page tells the engine it is a quotation, and these entries say what can be asked or done about one.
+  { id: "quotes.compare", describes: "The quote the person is looking at, with its what-if options beside it, and why every line is on it (\"why is there adhesive on this?\", \"where did that line come from?\", \"what is the margin on this quote?\", \"how is the vinyl option different?\", \"what came off when we swapped?\", \"how did that option come about?\"). Every line carries its own reason, every option its story and what was taken off. Only when they are on a quotation.", arguments: {}, slots: {}, asOf: true, scope: { quotation: "quotationId" } },
+  { id: "quotation.reprice", describes: "Price the quote the person is looking at at a margin they say, so every line with a listed cost keeps that margin (\"make this quote 30 percent\", \"price this at a 35% margin\", \"add five points\", \"take it down 3\"). It is only proposed; a person approves it. Give the margin they asked for, or the points to add or take off. Only when they are on a quotation. For one of its what-if options use quotes.option_margin.",
+    arguments: { margin: "the margin they asked for, as a number of percent (30 for thirty percent); only if they said one", by: "the number of points to add or take off, only if they said \"add\", \"up\", \"down\" or \"take off\" some points", direction: "up or down, only with by" },
+    permissions: ["quotation.manage"], scope: { quotation: "quotationId" },
+    slots: { margin: { kind: "quantity", allowZero: true, optional: true }, by: { kind: "quantity", optional: true }, direction: { kind: "enum", param: "direction", values: ["up", "down"], optional: true } },
+    write: { build: async (v, { env, scope }) => {
+      if (!scope) return askInstead("needs_page", "Open the quotation you mean, and ask again from there.");
+      let m: number;
+      if (v.margin !== undefined) m = (v.margin as number) / 1000;
+      else if (v.by !== undefined && v.direction !== undefined) {
+        const now = (await quoteCost(env, { quotationId: scope.id })).totals.marginPercent;
+        if (now === null) return askInstead("invalid", "No line on this quote has a listed cost, so there is no margin to move. Say the margin you want instead.");
+        m = Math.round((now + (v.direction === "up" ? 1 : -1) * (v.by as number) / 1000) * 10) / 10;
+      } else return askInstead("invalid", "Say the margin you want, for example \"make this quote 30 percent\".");
+      if (!marginOk(m)) return askInstead("invalid", "A margin is a percentage from 0 up to, not including, 100, in tenths of a percent.");
+      return { quotationId: scope.id, marginPercent: m };
+    } } },
+  { id: "quotes.option_margin", gate: "quotes.compare", describes: "Set the margin of one of the what-if options on the quote the person is looking at (\"make the vinyl option 30 percent\", \"put the laminate option at 35\", \"add 2 points to the option\"). It changes only that working copy, at once; nothing on the books and nothing sent to a customer changes. Name the product the option swaps in only if the quote has more than one option. Only when they are on a quotation. For the quote itself use quotation.reprice.",
+    arguments: { margin: "the margin they asked for, as a number of percent (30 for thirty percent)", option: "the product the option swaps in, only if the person named one" },
+    permissions: ["quotation.manage"], scope: { quotation: "quotationId" },
+    slots: { margin: { kind: "quantity", allowZero: true }, option: { kind: "item", optional: true } },
+    direct: async (v, { env, member, names, scope }) => {
+      if (!scope) return askInstead("needs_page", "Open the quotation you mean, and ask again from there.");
+      const m = (v.margin as number) / 1000;
+      if (!marginOk(m)) return askInstead("invalid", "A margin is a percentage from 0 up to, not including, 100, in tenths of a percent.");
+      const live = await liveScenarios(env, scope.id);
+      if (live.length === 0) return askInstead("not_found", "This quote has no what-if options yet. Try a different product on it first.");
+      let target = live.length === 1 && v.option === undefined ? live[0] : undefined;
+      if (v.option !== undefined) { target = live.find((x) => x.toItemId === v.option); if (!target) return askInstead("not_found", `None of this quote's options swaps in ${names.option}. They are: ${live.map((x) => x.name).join(", ")}.`); }
+      if (!target) return askInstead("invalid", `Which option? ${live.map((x) => x.name).join(" or ")}.`);
+      await setScenarioMargin(env, { scenarioId: target.id, marginPercent: m }, { actorEmail: member.email, contract: "interpret.option_margin", contractVersion: 1 });
+      const after = ((await compareQuote(env, { quotationId: scope.id })).options as Array<{ scenarioId: number | null; label: string; totals?: { netMinor: number; costMinor: number; profitMinor: number }; vsOriginal?: { netMinor: number; profitMinor: number } }>).find((o) => o.scenarioId === target!.id);
+      return { status: "ok", result: { message: `${target.name} is now priced at ${m}%. This is a working copy: nothing on the books or sent to a customer changed.`, option: target.name, marginPercent: m, ...(after?.totals ? { netMinor: after.totals.netMinor, costMinor: after.totals.costMinor, profitMinor: after.totals.profitMinor } : {}), ...(after?.vsOriginal ? { vsOriginalNetMinor: after.vsOriginal.netMinor, vsOriginalProfitMinor: after.vsOriginal.profitMinor } : {}) } };
+    } },
   { id: "reports.margin", describes: "The margin on the sale the person is looking at (\"what was the margin on this?\", \"how much did we make on this job?\"): income, what the materials cost, and with labour when time was logged. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.margin_history", describes: "How the sale the person is looking at compares with the business's own earlier finished jobs of the same product (\"is that normal for us?\", \"how does this compare with other jobs?\"). Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "setup.status", describes: "What is left to set up in the business: its details, its first customers and suppliers, its products, its bank account (\"what is left to set up?\", \"what should I do next to get started?\", \"am I set up?\").", arguments: {}, slots: {} },

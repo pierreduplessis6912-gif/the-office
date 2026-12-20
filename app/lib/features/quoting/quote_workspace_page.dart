@@ -5,15 +5,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../accessibility.dart' show reducedMotion;
+import '../../core/page_scope.dart';
+import '../../data/orb_asker.dart';
 import '../../data/quote_compare.dart';
-import '../../data/speech_input.dart';
 import '../../data/stock.dart' show StockApi, StockItem, parseStock;
+import '../../core/orb_answer.dart';
 import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show parseProposal;
 import '../../engine/record_page.dart' show RecordPage;
 import 'compare_parts.dart';
-import 'compare_voice.dart';
 import 'margin_dial.dart';
 import 'option_sheet.dart';
 import 'reprice_panel.dart';
@@ -29,8 +29,7 @@ class QuoteWorkspacePage extends StatefulWidget {
   final EngineApi api;
   final int quotationId;
   final String title;
-  final SpeechInput? speech;
-  const QuoteWorkspacePage({super.key, required this.api, required this.quotationId, required this.title, this.speech});
+  const QuoteWorkspacePage({super.key, required this.api, required this.quotationId, required this.title});
 
   @override
   State<QuoteWorkspacePage> createState() => _QuoteWorkspacePageState();
@@ -93,25 +92,6 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
     }
     if (!mounted || mine != _seq || found == null) return;
     setState(() => _preview = found);
-  }
-
-  /// A spoken margin: the dial glides to it, then it is recorded and priced by the engine like a dial let go.
-  void _glideTo(CompareOption option, double target) {
-    _timer?.cancel();
-    final from = _dial ?? option.priceMarginPercent ?? option.carriedMarginPercent ?? 30;
-    void done() { setState(() => _dial = target); _letGo(option, target); }
-    if (reducedMotion(context) || from == target) return done();
-    var step = 0;
-    _timer = Timer.periodic(const Duration(milliseconds: 16), (t) {
-      step++;
-      if (!mounted || step >= 14) {
-        t.cancel();
-        if (mounted) done();
-        return;
-      }
-      final k = step / 14;
-      setState(() => _dial = from + (target - from) * (1 - (1 - k) * (1 - k)));
-    });
   }
 
   Future<void> _letGo(CompareOption option, double v) async {
@@ -323,16 +303,6 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
             ),
           ),
         ),
-        if (picked != null && picked.unavailable.isEmpty) Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: CompareVoice(
-            speech: widget.speech,
-            enabled: !_making && !_sent,
-            current: () => _dial ?? picked.priceMarginPercent ?? picked.carriedMarginPercent ?? 30,
-            quoted: picked.carriedMarginPercent,
-            onMargin: (m) => _glideTo(picked, m),
-          ),
-        ),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: compareFigure('Quoted: ${original.label}', original)),
@@ -363,6 +333,13 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
     ]);
   }
 
+  /// The one orb asks about this page (the engine reads the quote it is on); whatever the answer did, the page reads the quote again so it never shows an old figure.
+  Future<OrbAnswer?> _ask(String sentence, String? previous) async {
+    final answer = await OrbAsker.forPage(widget.api, 'quotation', widget.quotationId).ask(sentence, previous);
+    if (mounted) unawaited(_load());
+    return answer;
+  }
+
   @override
   Widget build(BuildContext context) {
     final view = _view;
@@ -374,7 +351,7 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
     } else {
       body = _body(view);
     }
-    return Scaffold(
+    return PageTag(kind: 'quotation', id: widget.quotationId, label: 'Quote: ${widget.title}', ask: _ask, child: Scaffold(
       backgroundColor: _paper,
       appBar: AppBar(
         backgroundColor: _paper,
@@ -384,6 +361,6 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
         actions: [IconButton(key: const Key('compare-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load)],
       ),
       body: SafeArea(child: body),
-    );
+    ));
   }
 }

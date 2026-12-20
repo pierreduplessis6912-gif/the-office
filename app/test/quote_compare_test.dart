@@ -3,21 +3,12 @@
 // Recorded client, no network.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/core/page_scope.dart';
 import 'package:the_office/data/quote_compare.dart';
-import 'package:the_office/data/speech_input.dart';
 import 'package:the_office/data/stock.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/features/quoting/quote_workspace_page.dart';
-
-class _Said implements SpeechInput {
-  final String? words;
-  _Said(this.words);
-  @override
-  Future<String?> listen() async => words;
-  @override
-  Future<void> stop() async {}
-}
 
 class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi {
   final EngineResponse answer;
@@ -32,7 +23,17 @@ class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi 
   int repricedLines = 3;
   EngineResponse? repriceRefusal;
   @override
-  Future<EngineResponse> quoteCompare(int quotationId) async => answer;
+  Future<EngineResponse> quoteCompare(int quotationId) async {
+    reads++;
+    return answer;
+  }
+  int reads = 0;
+  final List<Map<String, Object?>?> scopes = <Map<String, Object?>?>[];
+  @override
+  Future<EngineResponse> interpret(String text, {Map<String, Object?>? scope, String? previous}) async {
+    scopes.add(scope);
+    return const EngineResponse(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'quotes.compare', 'interpreter': 'model'}, 'result': <String, Object?>{}});
+  }
   @override
   Future<EngineResponse> addQuoteOption({required int quotationId, required int fromItemId, required int toItemId, String? unit, String? name}) async {
     made.add('$fromItemId>$toItemId');
@@ -118,11 +119,11 @@ final Map<String, Object?> _vinyl = <String, Object?>{
   'vsOriginal': <String, Object?>{'netMinor': 188451, 'profitMinor': 70132},
 };
 
-Future<void> _open(WidgetTester tester, EngineApi api, {SpeechInput? speech}) async {
+Future<void> _open(WidgetTester tester, EngineApi api) async {
   tester.view.physicalSize = const Size(800, 3200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: QuoteWorkspacePage(key: UniqueKey(), speech: speech, api: api, quotationId: 3, title: 'Mokoena')));
+  await tester.pumpWidget(MaterialApp(home: QuoteWorkspacePage(key: UniqueKey(), api: api, quotationId: 3, title: 'Mokoena')));
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
 }
@@ -251,34 +252,24 @@ void main() {
     expect(api.margins.length, 1);
   });
 
-  testWidgets('saying a margin moves the dial to it and asks the engine to record and price it', (tester) async {
+  testWidgets('the quote page tells the one orb it is a quotation, and reads the quote again after the orb answers', (tester) async {
+    final registry = PageScopeRegistry();
     final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
-    await _open(tester, api, speech: _Said('make it 30 percent'));
-    await tester.tap(find.byKey(const Key('compare-mic')));
+    tester.view.physicalSize = const Size(800, 3200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(PageScopeHost(registry: registry, child: MaterialApp(home: QuoteWorkspacePage(key: UniqueKey(), api: api, quotationId: 3, title: 'Mokoena'))));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 600));
+    expect(registry.current?.kind, 'quotation');
+    expect(registry.current?.id, 3);
+    final before = api.reads;
+    await registry.current!.ask!('why is there adhesive on this?', null);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(api.margins, <double>[30]);
-    expect(find.textContaining('make it 30 percent'), findsOneWidget);
-  });
-
-  testWidgets('words with no margin in them change nothing and say so', (tester) async {
-    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
-    await _open(tester, api, speech: _Said('hello there'));
-    await tester.tap(find.byKey(const Key('compare-mic')));
-    await tester.pump(const Duration(milliseconds: 100));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(api.margins, isEmpty);
-    expect(find.textContaining('did not catch'), findsOneWidget);
-  });
-
-  testWidgets('when nothing is heard the page says so', (tester) async {
-    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
-    await _open(tester, api, speech: _Said(null));
-    await tester.tap(find.byKey(const Key('compare-mic')));
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(api.margins, isEmpty);
-    expect(find.textContaining('could not hear'), findsOneWidget);
+    expect(api.scopes.single, <String, Object?>{'kind': 'quotation', 'id': 3});
+    expect(api.reads, before + 1);
+    expect(find.byKey(const Key('compare-mic')), findsNothing);
   });
 
   Finder inPanel(String key) => find.descendant(of: find.byKey(const Key('reprice-panel')), matching: find.byKey(Key(key)));
