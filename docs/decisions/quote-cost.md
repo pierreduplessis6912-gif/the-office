@@ -38,3 +38,14 @@ Later: a usual margin the dial can snap to; the supplier's recommended retail as
 ## 7. C1 built (2026-12-20)
 `quotes.cost` (read only, derived, nothing stored, no schema change; `POST /engine/quotes/cost`; needs `quotation.read` and `stock.value`). Each quote line that names a stock item is costed at the preferred supplier's listed cost in force, in the line's own unit (a roll, a box, a metre), worked exactly and rounded once. It returns per line the cost, profit and margin (part of the price kept); for the quote the totals of the costed lines, with the uncosted part stated separately so the margin is never mistaken for the whole quote. Lines with no item, no preferred supplier, an unknown unit or no listed cost say why and carry no margin. With `marginPercent` (or per line) it also returns the price that keeps that margin, which is what a dial or a spoken "make it 30 percent" will ask for. A cheaper supplier who is not the preferred one never changes the cost.
 
+## 8. C2 design: product systems (decided with Pierre 2026-12-20)
+**What it is.** A product system is what one main product needs around it, recorded once per main item: its wastage allowance and its companions, each with a rule. Event-only (`item.system`, the latest per item stands), held for one approval, taught by saying it ("laminate needs underlay, no adhesive"), no schema change.
+**Rules for a companion (the first three; more only when a real job needs them):**
+- per main unit: a quantity for each unit of the main product (underlay: 1 m2 for every m2 of laminate).
+- coverage: one companion unit covers a stated amount of the main product (a tub of adhesive covers 20 m2), so the quantity is main quantity divided by coverage.
+- per job: a fixed quantity (a tube of sealant).
+Trims and skirting need a perimeter, which is a measurement the quote does not yet carry; for now they are a per job quantity or typed.
+**Decided by Pierre:** companion quantities round UP to whole units (you buy whole tubs and rolls), so cost and price use what would actually be bought. Wastage lives on the product (laminate 10%, sheet vinyl 15%), added to the main quantity before companions are worked out.
+**Explicit "none".** A product is either "no system recorded" (the office says so and assumes nothing) or has a system, and a system may list no companions on purpose. Laminate has underlay and no adhesive; stick-down vinyl has adhesive and no underlay. Swapping the main product swaps its companions with it, and nothing from the old product is left behind.
+**What C2 delivers.** Record a system; read a system; and a read that, given a main item and an area, returns the full list of lines it would take (main with wastage, then each companion rounded up) with each line's listed cost and margin from C1. C3 builds the freeze and the side-by-side on top of exactly that.
+
