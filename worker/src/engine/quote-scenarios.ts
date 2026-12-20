@@ -128,15 +128,43 @@ async function deriveOption(env: Env, quotationId: number, sc: Scenario, preview
   };
 }
 
-export interface CompareInput { quotationId: number; asOf?: string; preview?: MarginInput }
+/** The quote repriced (what-if, nothing recorded): each line with a listed cost is priced to keep the margin; every other line stays as it is. The original is costed at the lists in force today. */
+async function deriveReprice(env: Env, quotationId: number, marginPercent: number, asOf: string) {
+  const base = await quoteCost(env, { quotationId, asOf }), wanted = await quoteCost(env, { quotationId, asOf, marginPercent });
+  const qlines = await quotationLines(env, quotationId);
+  const baseLines = base.lines.map((l) => lineOf(l, "original", qlines[l.lineNo - 1]?.taxBp)), baseTotals = totalsOf(baseLines);
+  const lines: OptionLine[] = wanted.lines.map((l) => { const o = lineOf(l, "original", qlines[l.lineNo - 1]?.taxBp); return l.wanted ? { ...o, unitPriceMinor: l.wanted.unitPriceMinor, netMinor: l.wanted.netMinor } : o; });
+  const totals = totalsOf(lines), repricedLines = wanted.lines.filter((l) => l.wanted).length;
+  return {
+    marginPercent, lines, totals, repricedLines, leftAsIs: lines.length - repricedLines,
+    vsOriginal: { netMinor: totals.netMinor - baseTotals.netMinor, netPercent: baseTotals.netMinor > 0 ? Math.round(((totals.netMinor - baseTotals.netMinor) * 1000) / baseTotals.netMinor) / 10 : null, profitMinor: totals.profitMinor - baseTotals.profitMinor },
+    ...(repricedLines === 0 ? { note: "No line on this quote has a listed cost, so there is nothing to price at a margin." } : { note: "Only lines with a listed cost are repriced; the rest stay as they are." }),
+  };
+}
+
+/** What applying a margin to the quote means: the lines of the revision it would make (the quote's own lines, repriced), with their stock links kept. Refused when no line can be priced. */
+export async function repriceRevision(env: Env, quotationId: number, marginPercent: number): Promise<{ quotationId: number; lines: Array<{ description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; taxBp: number }>; lineItems: Array<{ lineNo: number; itemId: number }> }> {
+  if (!marginOk(marginPercent)) throw new EngineError("invalid_input", "marginPercent must be from 0 up to (not including) 100, in tenths of a percent.");
+  const d = await deriveReprice(env, quotationId, marginPercent, new Date().toISOString().slice(0, 10));
+  if (d.repricedLines === 0) throw new EngineError("invalid_state", "No line on this quote has a listed cost, so there is nothing to price at that margin.");
+  return {
+    quotationId,
+    lines: d.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor as number, taxBp: l.taxBp as number })),
+    lineItems: (await quotationLineItems(env, quotationId)).map((x) => ({ lineNo: x.lineNo, itemId: x.itemId })),
+  };
+}
+
+export interface CompareInput { quotationId: number; asOf?: string; preview?: MarginInput; reprice?: { marginPercent: number } }
 export function checkCompareInput(v: unknown): { ok: true; value: CompareInput } | { ok: false; reason: string } {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => !["quotationId", "asOf", "preview"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  const stray = Object.keys(v).find((k) => !["quotationId", "asOf", "preview", "reprice"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   const e = rec(v.quotationId, "quotationId"); if (e) return { ok: false, reason: e };
   let preview: MarginInput | undefined;
   if (v.preview !== undefined) { const p = checkMarginInput(v.preview); if (!p.ok) return { ok: false, reason: `preview: ${p.reason}` }; preview = p.value; }
+  let reprice: { marginPercent: number } | undefined;
+  if (v.reprice !== undefined) { const r = v.reprice; if (!isObj(r) || Object.keys(r).some((k) => k !== "marginPercent") || !marginOk(r.marginPercent)) return { ok: false, reason: "reprice must be {marginPercent}, from 0 up to (not including) 100, in tenths of a percent" }; reprice = { marginPercent: r.marginPercent }; }
   if (v.asOf !== undefined && !isIsoDay(v.asOf)) return { ok: false, reason: "asOf must be a real date (YYYY-MM-DD)" };
-  return { ok: true, value: { quotationId: v.quotationId as number, ...(v.asOf !== undefined ? { asOf: v.asOf as string } : {}), ...(preview ? { preview } : {}) } };
+  return { ok: true, value: { quotationId: v.quotationId as number, ...(v.asOf !== undefined ? { asOf: v.asOf as string } : {}), ...(preview ? { preview } : {}), ...(reprice ? { reprice } : {}) } };
 }
 
 /** The side-by-side: the original quote and each live scenario (at most three options), each with its lines, totals and its difference from the original. */
@@ -152,7 +180,8 @@ export async function compareQuote(env: Env, input: CompareInput) {
     const { scenario, baseTotals: _b, ...rest } = d;
     options.push({ id: options.length, scenarioId: sc.id, label: sc.name, swap: { fromItemId: sc.fromItemId, toItemId: sc.toItemId, unit: sc.unit }, listsAsOf: sc.listsAsOf, by: scenario.by, ...rest });
   }
-  return { measure: "quote_compare", quotationId: input.quotationId, options, note: "Costs and margins cover the lines that have a listed cost; lines with none (labour, for one) are the same in every option unless the swap changes them." };
+  const repriced = input.reprice ? await deriveReprice(env, input.quotationId, input.reprice.marginPercent, input.asOf ?? new Date().toISOString().slice(0, 10)) : undefined;
+  return { measure: "quote_compare", quotationId: input.quotationId, options, ...(repriced ? { repriced } : {}), note: "Costs and margins cover the lines that have a listed cost; lines with none (labour, for one) are the same in every option unless the swap changes them." };
 }
 export type { Totals };
 

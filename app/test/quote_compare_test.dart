@@ -28,6 +28,9 @@ class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi 
   final List<int> dropped = <int>[];
   final List<double> margins = <double>[];
   final List<double> previews = <double>[];
+  final List<double> reprices = <double>[];
+  int repricedLines = 3;
+  EngineResponse? repriceRefusal;
   @override
   Future<EngineResponse> quoteCompare(int quotationId) async => answer;
   @override
@@ -44,6 +47,27 @@ class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi 
   Future<EngineResponse> setQuoteMargin({required int scenarioId, required double marginPercent}) async {
     margins.add(marginPercent);
     return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{}});
+  }
+  @override
+  Future<EngineResponse> previewQuoteReprice({required int quotationId, required double marginPercent}) async {
+    reprices.add(marginPercent);
+    if (repriceRefusal != null) return repriceRefusal!;
+    return EngineResponse(200, <String, Object?>{
+      'status': 'ok',
+      'result': <String, Object?>{
+        'quotationId': quotationId,
+        'options': <Object?>[_original],
+        'repriced': <String, Object?>{
+          'marginPercent': marginPercent,
+          'lines': <Object?>[],
+          'totals': _totals(1000000, 520000, marginPercent, 0),
+          'vsOriginal': <String, Object?>{'netMinor': 14000, 'profitMinor': -6000},
+          'repricedLines': repricedLines,
+          'leftAsIs': 1,
+          'note': 'Only lines with a listed cost are repriced; the rest stay as they are.',
+        },
+      },
+    });
   }
   @override
   Future<EngineResponse> dropQuoteOption(int scenarioId) async {
@@ -255,5 +279,78 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.margins, isEmpty);
     expect(find.textContaining('could not hear'), findsOneWidget);
+  });
+
+  Finder inPanel(String key) => find.descendant(of: find.byKey(const Key('reprice-panel')), matching: find.byKey(Key(key)));
+
+  testWidgets('the dial on the quote is closed until asked, then starts at the margin the quote is at', (tester) async {
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[_original])));
+    expect(find.byKey(const Key('reprice-panel')), findsNothing);
+    await tester.tap(find.byKey(const Key('reprice-open')));
+    await tester.pump();
+    expect(find.byKey(const Key('reprice-panel')), findsOneWidget);
+    expect(tester.widget<Text>(inPanel('margin-value')).data, '48.7');
+  });
+
+  testWidgets('turning the dial on the quote asks the engine what the quote would be and records nothing', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original]));
+    await _open(tester, api);
+    await tester.tap(find.byKey(const Key('reprice-open')));
+    await tester.pump();
+    await tester.tap(inPanel('margin-plus'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.reprices.length, 1);
+    expect(api.reprices.first, closeTo(49.7, 0.001));
+    expect(tester.widget<Text>(find.byKey(const Key('reprice-figure'))).data, 'R10,000.00');
+    expect(tester.widget<Text>(find.byKey(const Key('reprice-delta'))).data, '+R140.00 on the quote, profit \u2212R60.00');
+    expect(api.sentCaps, isEmpty);
+    expect(api.margins, isEmpty);
+  });
+
+  testWidgets('applying the margin sends the held proposal quotation.reprice and says it is waiting for approval', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original]));
+    await _open(tester, api);
+    await tester.tap(find.byKey(const Key('reprice-open')));
+    await tester.pump();
+    await tester.tap(inPanel('margin-plus'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.ensureVisible(find.byKey(const Key('reprice-apply')));
+    await tester.tap(find.byKey(const Key('reprice-apply')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.sentCaps, <String>['quotation.reprice']);
+    expect((api.lastPayload as Map)['quotationId'], 3);
+    expect(((api.lastPayload as Map)['marginPercent'] as num).toDouble(), closeTo(49.7, 0.001));
+    expect(find.byKey(const Key('reprice-sent')), findsOneWidget);
+  });
+
+  testWidgets('when no line could be repriced the margin cannot be applied', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original]))..repricedLines = 0;
+    await _open(tester, api);
+    await tester.tap(find.byKey(const Key('reprice-open')));
+    await tester.pump();
+    await tester.tap(inPanel('margin-plus'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.ensureVisible(find.byKey(const Key('reprice-apply')));
+    expect(tester.widget<FilledButton>(find.byKey(const Key('reprice-apply'))).onPressed, isNull);
+  });
+
+  testWidgets('a quote with no listed cost says there is no margin to set, and the engine refusing is shown', (tester) async {
+    final bare = <String, Object?>{..._original, 'totals': _totals(450000, 0, null, 1)};
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[bare])));
+    await tester.tap(find.byKey(const Key('reprice-open')));
+    await tester.pump();
+    expect(find.byKey(const Key('reprice-none')), findsOneWidget);
+    final refused = _CompareApi(fixtures, _answer(<Object?>[_original]))..repriceRefusal = const EngineResponse(422, <String, Object?>{'error': 'invalid_input', 'message': 'That margin is not allowed.'});
+    await _open(tester, refused);
+    await tester.tap(find.byKey(const Key('reprice-open')));
+    await tester.pump();
+    await tester.tap(inPanel('margin-plus'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('That margin is not allowed.'), findsOneWidget);
   });
 }

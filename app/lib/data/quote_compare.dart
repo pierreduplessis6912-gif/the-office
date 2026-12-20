@@ -18,6 +18,9 @@ abstract class QuoteCompareApi {
 
   /// POST /engine/quotes/scenarios/drop: put an option away.
   Future<EngineResponse> dropQuoteOption(int scenarioId);
+
+  /// POST /engine/quotes/compare with a reprice: the quote's own lines priced at the margin asked (lines with a listed cost; the rest stay as they are). NOTHING is recorded.
+  Future<EngineResponse> previewQuoteReprice({required int quotationId, required double marginPercent});
 }
 
 class CompareLine {
@@ -156,4 +159,43 @@ QuoteCompareView? parseQuoteCompare(int status, Object? body) {
 String refusalWords(Object? body, String fallback) {
   if (body is Map && body['message'] is String && (body['message'] as String).isNotEmpty) return body['message'] as String;
   return fallback;
+}
+
+/// The quote priced at a margin, as the engine worked it out (a what-if; nothing recorded).
+class RepricedQuote {
+  final double marginPercent;
+  final int netMinor;
+  final int costMinor;
+  final int profitMinor;
+  final int vsNetMinor;
+  final int vsProfitMinor;
+  final int repricedLines;
+  final int leftAsIs;
+  final String note;
+  const RepricedQuote({required this.marginPercent, required this.netMinor, required this.costMinor, required this.profitMinor, required this.vsNetMinor, required this.vsProfitMinor, required this.repricedLines, required this.leftAsIs, required this.note});
+  bool get canBeApplied => repricedLines > 0;
+}
+
+/// The `repriced` figure of a compare answer. Null when the engine refused or the answer is not the expected shape.
+RepricedQuote? parseRepriced(int status, Object? body) {
+  if (status != 200 || body is! Map || body['status'] != 'ok') return null;
+  final result = body['result'];
+  final r = result is Map ? result['repriced'] : null;
+  if (r is! Map) return null;
+  final totals = r['totals'] is Map ? r['totals'] as Map : const <Object?, Object?>{};
+  final vs = r['vsOriginal'] is Map ? r['vsOriginal'] as Map : const <Object?, Object?>{};
+  final m = r['marginPercent'];
+  final net = _int(totals['netMinor']);
+  if (m is! num || net == null) return null;
+  return RepricedQuote(
+    marginPercent: m.toDouble(),
+    netMinor: net,
+    costMinor: _int(totals['costMinor']) ?? 0,
+    profitMinor: _int(totals['profitMinor']) ?? 0,
+    vsNetMinor: _int(vs['netMinor']) ?? 0,
+    vsProfitMinor: _int(vs['profitMinor']) ?? 0,
+    repricedLines: _int(r['repricedLines']) ?? 0,
+    leftAsIs: _int(r['leftAsIs']) ?? 0,
+    note: r['note'] is String ? r['note'] as String : '',
+  );
 }

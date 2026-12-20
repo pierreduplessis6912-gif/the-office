@@ -16,6 +16,7 @@ import 'compare_parts.dart';
 import 'compare_voice.dart';
 import 'margin_dial.dart';
 import 'option_sheet.dart';
+import 'reprice_panel.dart';
 import 'workspace_parts.dart';
 
 const Color _ink = Color(0xFF2A2620);
@@ -283,6 +284,7 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
       ]),
       const SizedBox(height: 12),
       QuoteSection(original: original, onCustomerCopy: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: widget.quotationId)))),
+      RepricePanel(key: ValueKey<int>(widget.quotationId), api: widget.api, quotationId: widget.quotationId, original: original),
       const SizedBox(height: 18),
       const Text('Options', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
       const SizedBox(height: 8),

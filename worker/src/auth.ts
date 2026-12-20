@@ -588,6 +588,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.quotation.create": ["can_manage_invoices", "can_make_quotes"],
   "engine.quotation.revise": ["can_manage_invoices", "can_make_quotes"],
   "engine.quotation.take_option": ["can_manage_invoices", "can_make_quotes"],
+  "engine.quotation.reprice": ["can_manage_invoices", "can_make_quotes"],
   "engine.quotation.accept": ["can_manage_invoices", "can_make_quotes"],
   invoice: ["can_manage_invoices"],
   quotation: ["can_make_quotes"],
