@@ -44,3 +44,32 @@ Widget compareLine(CompareLine line) {
   );
 }
 
+
+String signedRand(int minor) => (minor > 0 ? '+' : minor < 0 ? '\u2212' : '') + randFromMinor(minor.abs());
+
+/// What an option does against the original (the engine's own differences), its notes, and its lines.
+class OptionDetail extends StatelessWidget {
+  final CompareOption option;
+  const OptionDetail({super.key, required this.option});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 10),
+      Text(
+        '${signedRand(option.vsNetMinor)} on the quote, profit ${signedRand(option.vsProfitMinor)} against the original',
+        key: const Key('compare-delta'),
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: option.vsNetMinor >= 0 ? const Color(0xFF1F6B3A) : const Color(0xFF9A3412)),
+      ),
+      if (option.marginNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(option.marginNote, style: const TextStyle(fontSize: 12.5, color: Color(0xFF9A4A12)))),
+      if (option.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(option.note, style: const TextStyle(fontSize: 12.5, color: compareSoft))),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(color: compareCard, borderRadius: BorderRadius.circular(16), border: Border.all(color: compareEdge, width: 1.5)),
+        child: Column(children: [for (final l in option.lines) compareLine(l)]),
+      ),
+    ]);
+  }
+}

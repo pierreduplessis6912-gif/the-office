@@ -671,7 +671,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [6. Step 2 built](docs/decisions/inventory-units.md) (new)
 - [7. Part two built: orders, invoices and the price list](docs/decisions/inventory-units.md) (new)
 
-### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (16 sections, listed 2026-12-20)
+### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (17 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)
 - [2. Decided by Pierre (2026-12-20)](docs/decisions/quote-cost.md) (new)
 - [3. Proposed build (each piece approved on its own)](docs/decisions/quote-cost.md) (new)
@@ -688,6 +688,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [14. C4a built: the margin on an option (2026-12-20)](docs/decisions/quote-cost.md) (new)
 - [15. C4 step 2: the margin dial and making options from the app (2026-12-20)](docs/decisions/quote-cost.md) (new)
 - [16. C4 step 3: the spoken margin (2026-12-20)](docs/decisions/quote-cost.md) (new)
+- [17. The quote workspace, piece 1 (2026-12-20)](docs/decisions/quote-cost.md) (new)
 
 ### [supplier-prices](docs/decisions/supplier-prices.md): Supplier price lists and how they steer stock and ordering (11 sections, listed 2026-12-19)
 

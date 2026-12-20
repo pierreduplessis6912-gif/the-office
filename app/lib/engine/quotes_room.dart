@@ -7,7 +7,7 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'record_page.dart';
 import 'quotation_form.dart';
-import '../features/quoting/quote_compare_page.dart';
+import '../features/quoting/quote_workspace_page.dart';
 import '../data/quote_compare.dart' show QuoteCompareApi;
 
 class QuotesRoom extends StatefulWidget {
@@ -56,10 +56,16 @@ class _QuotesRoomState extends State<QuotesRoom> {
     return status;
   }
 
+  /// A quotation opens as the quote workspace (the quote, its options, the dial) when the engine can compare; otherwise as the plain record.
+  void _open(AssistantQuote q, String title) {
+    final page = widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
   Widget _row(AssistantQuote q) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
     final title = q.number == null ? q.customer : '${q.customer} · #${q.number}';
-    return openable(context, widget.api, q.id, Card(
+    return InkWell(onTap: () => _open(q, title), child: Card(
       key: Key('quote-row-${q.id}'),
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -74,12 +80,6 @@ class _QuotesRoomState extends State<QuotesRoom> {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(q.grossMinor)),
             if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
-            if (widget.api is QuoteCompareApi)
-              TextButton(
-                key: Key('quote-compare-${q.id}'),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QuoteComparePage(api: widget.api, quotationId: q.id, title: title))),
-                child: const Text('Compare'),
-              ),
           ]),
         ]),
       ),

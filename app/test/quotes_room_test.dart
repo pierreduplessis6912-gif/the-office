@@ -57,6 +57,13 @@ void main() {
     expect(find.text('R500.00'), findsOneWidget);
   });
 
+  testWidgets('a row has no Compare button on the list: the quotation is opened and worked inside', (tester) async {
+    await _open(tester, _QuotesApi(fixtures, _ok(<Object?>[_row(1, 4, 'Mokoena', '2026-11-01', '2026-11-30', 230000, 'open')])));
+    expect(find.byKey(const Key('quote-compare-1')), findsNothing);
+    expect(find.text('Compare'), findsNothing);
+    expect(find.byKey(const Key('quote-row-1')), findsOneWidget);
+  });
+
   testWidgets('an empty list and an unreadable answer each say so, and refresh reads again', (tester) async {
     final empty = _QuotesApi(fixtures, _ok(<Object?>[]));
     await _open(tester, empty);

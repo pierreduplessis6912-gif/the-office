@@ -1,4 +1,4 @@
-// The side-by-side (lib/engine/quote_compare_page.dart) and its parser (parseQuoteCompare). Pinned: the original and one option show the engine's own figures (price, cost, what it keeps, the difference);
+// The quote workspace (lib/features/quoting/quote_workspace_page.dart) and its parser (parseQuoteCompare). Pinned: the original and one option show the engine's own figures (price, cost, what it keeps, the difference);
 // an option that cannot be shown says why; an option with an unpriced line cannot be taken; taking one sends a held proposal (quotation.take_option) and says it is waiting for approval; an unreadable answer says so.
 // Recorded client, no network.
 import 'package:flutter/material.dart';
@@ -8,7 +8,7 @@ import 'package:the_office/data/speech_input.dart';
 import 'package:the_office/data/stock.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
-import 'package:the_office/features/quoting/quote_compare_page.dart';
+import 'package:the_office/features/quoting/quote_workspace_page.dart';
 
 class _Said implements SpeechInput {
   final String? words;
@@ -98,7 +98,7 @@ Future<void> _open(WidgetTester tester, EngineApi api, {SpeechInput? speech}) as
   tester.view.physicalSize = const Size(800, 3200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: QuoteComparePage(key: UniqueKey(), speech: speech, api: api, quotationId: 3, title: 'Mokoena')));
+  await tester.pumpWidget(MaterialApp(home: QuoteWorkspacePage(key: UniqueKey(), speech: speech, api: api, quotationId: 3, title: 'Mokoena')));
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
 }
@@ -125,6 +125,23 @@ void main() {
     expect(find.byKey(const Key('compare-delta')), findsOneWidget);
     expect(find.byKey(const Key('compare-take')), findsOneWidget);
     expect(find.text('In-house only'), findsOneWidget);
+  });
+
+  testWidgets('the quote itself is on the page: its price, its cost and margin, each line with its own cost, and a way to the customer copy', (tester) async {
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl])));
+    expect(find.byKey(const Key('workspace-quote')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('workspace-price'))).data, 'R9,860.00');
+    expect(find.text('cost R5,060.00 \u00B7 keeps R4,800.00 \u00B7 48.7%'), findsOneWidget);
+    expect(find.byKey(const Key('workspace-customer-copy')), findsOneWidget);
+    expect(find.text('Quote'), findsOneWidget);
+  });
+
+  testWidgets('a line with no listed cost shows its price only', (tester) async {
+    final bare = <String, Object?>{..._original, 'lines': <Object?>[_line('Fitting labour', 450000, null, 'original')], 'totals': _totals(450000, 0, null, 1)};
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[bare])));
+    expect(find.text('Fitting labour'), findsOneWidget);
+    expect(find.textContaining('keeps'), findsNothing);
+    expect(find.text('before tax'), findsOneWidget);
   });
 
   testWidgets('taking the option sends a held proposal and says it is waiting for approval', (tester) async {

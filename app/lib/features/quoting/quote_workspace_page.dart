@@ -1,5 +1,5 @@
-// The side-by-side of a quotation and its what-if options, in the app's warm daylight look. It only READS what the engine worked out (POST /engine/quotes/compare) and shows it: the original beside up to two options, each with its price, cost,
-// what it keeps and the difference from the original. Cost and margin are IN-HOUSE only: this page is for the member, never a customer. Taking an option is a held proposal (quotation.take_option) the person approves; nothing here
+// The quote workspace: a quotation as the owner works it, in the app's warm daylight look. The quote itself on top (price, cost, what it keeps, every line), then its what-if options beside the original, each with its price, cost, what it keeps and
+// the difference from the original. It only READS what the engine worked out (POST /engine/quotes/compare) and shows it. Cost and margin are IN-HOUSE only: this page is for the member, never a customer. Taking an option is a held proposal (quotation.take_option) the person approves; nothing here
 // records anything by itself and nothing is computed here (a figure arrives whole and is only formatted).
 import 'dart:async';
 
@@ -10,11 +10,13 @@ import '../../data/quote_compare.dart';
 import '../../data/speech_input.dart';
 import '../../data/stock.dart' show StockApi, StockItem, parseStock;
 import '../../engine/engine_api.dart';
-import '../../slice_model.dart' show parseProposal, randFromMinor;
+import '../../slice_model.dart' show parseProposal;
+import '../../engine/record_page.dart' show RecordPage;
 import 'compare_parts.dart';
 import 'compare_voice.dart';
 import 'margin_dial.dart';
 import 'option_sheet.dart';
+import 'workspace_parts.dart';
 
 const Color _ink = Color(0xFF2A2620);
 const Color _soft = Color(0xFF6B6256);
@@ -22,20 +24,18 @@ const Color _paper = Color(0xFFF7F1E6);
 const Color _card = Color(0xFFFFFFFF);
 const Color _edge = Color(0xFFE3D6BE);
 
-String _signed(int minor) => (minor > 0 ? '+' : minor < 0 ? '\u2212' : '') + randFromMinor(minor.abs());
-
-class QuoteComparePage extends StatefulWidget {
+class QuoteWorkspacePage extends StatefulWidget {
   final EngineApi api;
   final int quotationId;
   final String title;
   final SpeechInput? speech;
-  const QuoteComparePage({super.key, required this.api, required this.quotationId, required this.title, this.speech});
+  const QuoteWorkspacePage({super.key, required this.api, required this.quotationId, required this.title, this.speech});
 
   @override
-  State<QuoteComparePage> createState() => _QuoteComparePageState();
+  State<QuoteWorkspacePage> createState() => _QuoteWorkspacePageState();
 }
 
-class _QuoteComparePageState extends State<QuoteComparePage> {
+class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
   QuoteCompareView? _view;
   bool _loading = true;
   bool _failed = false;
@@ -282,6 +282,10 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
         ),
       ]),
       const SizedBox(height: 12),
+      QuoteSection(original: original, onCustomerCopy: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: widget.quotationId)))),
+      const SizedBox(height: 18),
+      const Text('Options', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _ink)),
+      const SizedBox(height: 8),
       if (_problem != null && others.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('compare-problem'), style: const TextStyle(color: Color(0xFF9A3412)))),
       if (others.isEmpty) ...[
         const Padding(
@@ -336,21 +340,7 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
               : compareFigure(option.label, option, strong: true)),
         ]),
         if (option.unavailable.isEmpty) ...[
-          const SizedBox(height: 10),
-          Text(
-            '${_signed(option.vsNetMinor)} on the quote, profit ${_signed(option.vsProfitMinor)} against the original',
-            key: const Key('compare-delta'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: option.vsNetMinor >= 0 ? const Color(0xFF1F6B3A) : const Color(0xFF9A3412)),
-          ),
-          if (option.marginNote.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(option.marginNote, style: const TextStyle(fontSize: 12.5, color: Color(0xFF9A4A12)))),
-          if (option.note.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(option.note, style: const TextStyle(fontSize: 12.5, color: _soft))),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _edge, width: 1.5)),
-            child: Column(children: [for (final l in option.lines) compareLine(l)]),
-          ),
+          OptionDetail(option: option),
           const SizedBox(height: 14),
           if (_sent)
             const Text('Sent for your approval. It is waiting in Pending; nothing changes until you approve it.', key: Key('compare-sent'), style: TextStyle(fontWeight: FontWeight.w600, color: _ink))
@@ -388,7 +378,7 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
         backgroundColor: _paper,
         foregroundColor: _ink,
         elevation: 0,
-        title: const Text('Compare options'),
+        title: const Text('Quote'),
         actions: [IconButton(key: const Key('compare-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load)],
       ),
       body: SafeArea(child: body),
