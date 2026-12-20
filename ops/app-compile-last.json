@@ -1,18 +1,18 @@
 {
- "commit": "f9c46cf",
- "when": "2026-12-20T14:56:58.880987+00:00",
+ "commit": "498bc05",
+ "when": "2026-12-20T15:04:08.230831+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "success",
  "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 814 tests passed."
+  "\ud83c\udf89 815 tests passed."
  ],
  "build": "success"
 }
