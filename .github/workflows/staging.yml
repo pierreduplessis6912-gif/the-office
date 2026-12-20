@@ -40,6 +40,7 @@ on:
           - reminders-model-run
           - orb-model-run
           - converse-model-run
+          - quote-orb-run
           - pack-model-run
           - attention-model-run
           - review-model-run
@@ -1111,7 +1112,7 @@ jobs:
           python3 -c "import json,sys; sys.exit(0 if json.load(open('$RESULTS/reminders-model-run.json'))['passed'] else 1)"
 
       - name: Orb model run (mode orb-model-run, a fresh staging business only)
-        if: env.MODE == 'orb-model-run' || env.MODE == 'converse-model-run'
+        if: env.MODE == 'orb-model-run' || env.MODE == 'converse-model-run' || env.MODE == 'quote-orb-run'
         run: |
           # The REAL model run for the orb's business reads (docs/decisions/orb-conversational-bi.md ("Real-model run: the pass rule"), pass rule written before the run), judged by tools/orb-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
@@ -1131,11 +1132,11 @@ jobs:
           PY
           export OWNER_C=$(EMAIL="staging-orbmodel-owner-${RUN}@example.com" python3 "$RESULTS/mkcookie.py")
           echo "::add-mask::$OWNER_C"
-          SCRIPT=tools/orb-model-run.py; [ "$MODE" = "converse-model-run" ] && SCRIPT=tools/converse-model-run.py
+          SCRIPT=tools/orb-model-run.py; [ "$MODE" = "converse-model-run" ] && SCRIPT=tools/converse-model-run.py; [ "$MODE" = "quote-orb-run" ] && SCRIPT=tools/quote-orb-model-run.py
           PYTHONDONTWRITEBYTECODE=1 python3 "$SCRIPT" > "$RESULTS/orb-model-run.json"
           cat "$RESULTS/orb-model-run.json" | head -c 6000
           mkdir -p ops
-          OPSF=staging-orb-model-run-last.json; [ -n "$MODELS" ] && OPSF=staging-orb-model-compare-last.json; [ "$MODE" = "converse-model-run" ] && OPSF=staging-converse-model-run-last.json
+          OPSF=staging-orb-model-run-last.json; [ -n "$MODELS" ] && OPSF=staging-orb-model-compare-last.json; [ "$MODE" = "converse-model-run" ] && OPSF=staging-converse-model-run-last.json; [ "$MODE" = "quote-orb-run" ] && OPSF=staging-quote-orb-run-last.json
           cp "$RESULTS/orb-model-run.json" "ops/$OPSF"
           git config user.name "staging-workflow"
           git config user.email "noreply@github.com"
