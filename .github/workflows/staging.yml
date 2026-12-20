@@ -1425,6 +1425,62 @@ jobs:
               print("::warning::the sample reminders were not added:", e)
           PY
 
+      - name: Live app on staging, sample flooring stock and a quote with an option (mode live-apk, staging only)
+        if: env.MODE == 'live-apk'
+        run: |
+          # The sample business starts with no stock and no quotations, so the quote side-by-side has nothing to open on. This adds, ONCE (it looks first and does nothing if the laminate is already there): two suppliers, a laminate, a stick-down vinyl, their companions and prices, one flooring quote, and one ready-made option (the vinyl) on it. Fake data on the staging sample business only; it goes through the same proposals and confirms the app uses. A failure here only warns: the app build goes on.
+          python3 - "https://${SLUG}.websitehub.co.za" "$LIVE_TOKEN" <<'PY'
+          import sys, json, urllib.request, urllib.error
+          base, token = sys.argv[1], sys.argv[2]
+          def call(method, path, payload=None):
+              req = urllib.request.Request(base + path, data=None if payload is None else json.dumps(payload).encode(), method=method, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json", "User-Agent": "curl/8.5.0"})
+              try:
+                  return json.loads(urllib.request.urlopen(req, timeout=60).read() or b"{}")
+              except urllib.error.HTTPError as e:
+                  raise RuntimeError("%s %s -> %s %s" % (method, path, e.code, e.read()[:300]))
+          def rows(body):
+              r = body.get("result") if isinstance(body, dict) else None
+              if isinstance(r, list): return r
+              if isinstance(r, dict):
+                  for v in r.values():
+                      if isinstance(v, list): return v
+              return []
+          def do(cap, payload):
+              held = call("POST", "/engine/proposals", {"capability": cap, "payload": payload, "transcript": "(staging sample) " + cap})
+              if held.get("status") != "held": raise RuntimeError("%s was not held: %s" % (cap, json.dumps(held)[:300]))
+              call("POST", "/actions/%s/confirm" % held["actionId"], {})
+          try:
+              if any(i.get("sku") == "LAM-1" for i in rows(call("GET", "/engine/items?active=true"))):
+                  print("sample flooring stock already there: nothing added")
+                  raise SystemExit(0)
+              customers = [x for x in rows(call("GET", "/engine/parties")) if "customer" in json.dumps(x.get("roles", x.get("role", "")))]
+              customer = (customers[0] if customers else {"id": 1})["id"]
+              do("party.create", {"kind": "organisation", "name": "FINFloor", "roles": ["supplier"]})
+              do("party.create", {"kind": "organisation", "name": "Azura", "roles": ["supplier"]})
+              sup = {x["name"]: x["id"] for x in rows(call("GET", "/engine/parties")) if x.get("name") in ("FINFloor", "Azura")}
+              az, ff = sup["Azura"], sup["FINFloor"]
+              do("item.create", {"sku": "LAM-1", "name": "Azura laminate", "unit": "m2", "units": [{"name": "Box", "factorMicro": 2400000}], "preferredSupplierId": az})
+              do("item.create", {"sku": "UND-1", "name": "Underlay", "unit": "m2", "units": [{"name": "Roll", "factorMicro": 15000000}], "preferredSupplierId": ff})
+              do("item.create", {"sku": "VIN-1", "name": "Stick-down vinyl", "unit": "m2", "units": [{"name": "Box", "factorMicro": 2292000}], "preferredSupplierId": ff})
+              do("item.create", {"sku": "ADH-1", "name": "Adhesive", "unit": "tub", "preferredSupplierId": ff})
+              do("item.create", {"sku": "SEA-1", "name": "Sealant", "unit": "tube", "preferredSupplierId": ff})
+              do("item.create", {"sku": "BUD-1", "name": "Budget laminate", "unit": "m2", "units": [{"name": "Box", "factorMicro": 2000000}], "preferredSupplierId": ff})
+              it = {i["sku"]: i["id"] for i in rows(call("GET", "/engine/items?active=true"))}
+              do("supplier_prices.import", {"supplierId": az, "effectiveFrom": "2026-07-01", "rows": [{"itemId": it["LAM-1"], "unit": "Box", "costMinor": 48000}]})
+              do("supplier_prices.import", {"supplierId": ff, "effectiveFrom": "2026-07-01", "rows": [{"itemId": it["UND-1"], "unit": "Roll", "costMinor": 30000}, {"itemId": it["VIN-1"], "unit": "Box", "costMinor": 55000}, {"itemId": it["ADH-1"], "costMinor": 35000}, {"itemId": it["SEA-1"], "costMinor": 6000}, {"itemId": it["BUD-1"], "unit": "Box", "costMinor": 30000}]})
+              do("item.system.set", {"itemId": it["LAM-1"], "wastagePercent": 10, "companions": [{"itemId": it["UND-1"], "unit": "Roll", "rule": {"kind": "coverage", "coverageMilli": 15000}}, {"itemId": it["SEA-1"], "rule": {"kind": "per_job", "quantityMilli": 1000}}]})
+              do("item.system.set", {"itemId": it["VIN-1"], "wastagePercent": 5, "companions": [{"itemId": it["ADH-1"], "rule": {"kind": "coverage", "coverageMilli": 20000}}]})
+              ql = lambda d, q, p, u: {"description": d, "quantityMilli": q, "unit": u, "unitPriceMinor": p, "taxBp": 1500}
+              do("quotation.create", {"partyId": customer, "issuedOn": "2026-12-10", "currency": "ZAR", "lines": [ql("Laminate", 22000, 32000, "m2"), ql("Underlay", 2000, 45000, "Roll"), ql("Sealant", 1000, 12000, "tube"), ql("Fitting labour", 20000, 9000, "m2")], "lineItems": [{"lineNo": 1, "itemId": it["LAM-1"]}, {"lineNo": 2, "itemId": it["UND-1"]}, {"lineNo": 3, "itemId": it["SEA-1"]}]})
+              q = rows(call("GET", "/engine/quotations?status=any"))[-1]["id"]
+              print("sample option:", json.dumps(call("POST", "/engine/quotes/scenarios", {"quotationId": q, "fromItemId": it["LAM-1"], "toItemId": it["VIN-1"]}))[:200])
+              print("sample flooring stock and quote %s added" % q)
+          except SystemExit:
+              pass
+          except Exception as e:
+              print("::warning::the sample flooring data was not fully added:", e)
+          PY
+
       - name: Live app on staging, look at what the app asks for (mode live-apk)
         if: env.MODE == 'live-apk'
         run: |
