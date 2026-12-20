@@ -1457,11 +1457,12 @@ jobs:
                   raise SystemExit(0)
               customers = [x for x in rows(call("GET", "/engine/parties")) if "customer" in json.dumps(x.get("roles", x.get("role", "")))]
               customer = (customers[0] if customers else {"id": 1})["id"]
-              do("party.create", {"kind": "organisation", "name": "FINFloor", "roles": ["supplier"]})
-              do("party.create", {"kind": "organisation", "name": "Azura", "roles": ["supplier"]})
-              found = rows(call("GET", "/engine/parties"))
-              print("sample parties:", json.dumps(found)[:300])
-              sup = {x["name"]: x["id"] for x in found if x.get("name") in ("FINFloor", "Azura")}
+              known = {x.get("name"): x["id"] for x in rows(call("GET", "/engine/parties"))}
+              print("sample parties before:", json.dumps(known)[:300])
+              for nm in ("FINFloor", "Azura"):
+                  if nm not in known: do("party.create", {"kind": "organisation", "name": nm, "roles": ["supplier"]})
+              sup = {x.get("name"): x["id"] for x in rows(call("GET", "/engine/parties"))}
+              print("sample parties after:", json.dumps(sup)[:300])
               az, ff = sup["Azura"], sup["FINFloor"]
               do("item.create", {"sku": "LAM-1", "name": "Azura laminate", "unit": "m2", "units": [{"name": "Box", "factorMicro": 2400000}], "preferredSupplierId": az})
               do("item.create", {"sku": "UND-1", "name": "Underlay", "unit": "m2", "units": [{"name": "Roll", "factorMicro": 15000000}], "preferredSupplierId": ff})
