@@ -14,7 +14,9 @@ import '../../data/orb_asker.dart';
 import '../../data/phone_alerts.dart';
 import '../../data/phone_calendar.dart';
 import '../../data/reminders.dart';
+import '../../data/quote_compare.dart' show QuoteCompareApi;
 import '../../data/stock.dart';
+import '../quoting/quotes_page.dart';
 import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
@@ -125,6 +127,8 @@ class _LoopScreenState extends State<LoopScreen> {
     if (api is StockApi) _open(StockPage(api: api as StockApi, onCount: api is CountApi ? _count : null));
   }
 
+  void _quotes() => _open(QuotesPage(api: widget.api));
+
   String _today() {
     final d = DateTime.now();
     return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -150,11 +154,12 @@ class _LoopScreenState extends State<LoopScreen> {
     page == null ? _everything() : _open(page);
   }
 
-  /// Everything: the rooms (Stock, the Calendar) and, last, the full older list.
+  /// Everything: the rooms (Stock, Quotations, the Calendar) and, last, the full older list.
   void _rooms() {
     final api = widget.api;
     _open(RoomsPage(rooms: [
       if (api is StockApi) RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
+      if (api is QuoteCompareApi) RoomEntry('Quotations', _quotes, note: 'Quotes, options, margins'),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),
       RoomEntry('Everything else', _everything),
     ]));
