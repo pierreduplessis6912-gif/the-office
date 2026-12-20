@@ -1,18 +1,26 @@
 {
- "commit": "b870c6a",
- "when": "2026-12-20T10:04:34.580029+00:00",
+ "commit": "b152c93",
+ "when": "2026-12-20T10:37:23.803266+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: the original and the option show the engine figures and the difference (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'compare-take'>]: []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: taking the option sends a held proposal and says it is waiting for approval (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: an option with an unpriced line cannot be taken (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: putting an option away asks the engine to drop it (failed)"
+ ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
   "::endgroup::",
   "",
-  "\ud83c\udf89 805 tests passed."
+  "::error::803 tests passed, 4 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
