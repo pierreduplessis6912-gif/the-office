@@ -24,7 +24,7 @@ import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } f
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
 import { planAdjust, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
-import { liveScenarios, planScenario, scenarioById, type ScenarioInput } from "./quote-scenarios";
+import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
@@ -822,6 +822,12 @@ export async function addScenario(env: Env, input: ScenarioInput, ctx: Ctx): Pro
     const plan = await planScenario(tx, input);
     const scenarioId = await appendEvent(tx, "scenario.added", ctx, { quotationId: input.quotationId, fromItemId: input.fromItemId, toItemId: input.toItemId, ...(input.unit !== undefined ? { unit: input.unit } : {}), name: plan.name, listsAsOf: new Date().toISOString().slice(0, 10) });
     return { scenarioId };
+  });
+}
+export async function setScenarioMargin(env: Env, input: MarginInput, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const plan = await planMargin(tx, input);
+    return { eventId: await appendEvent(tx, "scenario.margin_set", ctx, { scenarioId: input.scenarioId, quotationId: plan.quotationId, marginPercent: input.marginPercent }) };
   });
 }
 export async function dropScenario(env: Env, scenarioId: number, ctx: Ctx): Promise<{ eventId: number }> {

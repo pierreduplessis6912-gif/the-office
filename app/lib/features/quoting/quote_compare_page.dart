@@ -1,12 +1,17 @@
 // The side-by-side of a quotation and its what-if options, in the app's warm daylight look. It only READS what the engine worked out (POST /engine/quotes/compare) and shows it: the original beside up to two options, each with its price, cost,
 // what it keeps and the difference from the original. Cost and margin are IN-HOUSE only: this page is for the member, never a customer. Taking an option is a held proposal (quotation.take_option) the person approves; nothing here
 // records anything by itself and nothing is computed here (a figure arrives whole and is only formatted).
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/quote_compare.dart';
-import '../data/stock.dart' show StockApi, StockItem, parseStock, qtyText;
-import '../slice_model.dart' show parseProposal, randFromMinor;
-import 'engine_api.dart';
+import '../../data/quote_compare.dart';
+import '../../data/stock.dart' show StockApi, StockItem, parseStock;
+import '../../engine/engine_api.dart';
+import '../../slice_model.dart' show parseProposal, randFromMinor;
+import 'compare_parts.dart';
+import 'margin_dial.dart';
+import 'option_sheet.dart';
 
 const Color _ink = Color(0xFF2A2620);
 const Color _soft = Color(0xFF6B6256);
@@ -35,6 +40,10 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
   bool _sent = false;
   String? _problem;
   bool _making = false;
+  double? _dial; // the margin the person is turning to (their own input)
+  CompareOption? _preview; // the engine's figures for it, not recorded
+  Timer? _timer;
+  int _seq = 0;
 
   @override
   void initState() {
@@ -42,8 +51,76 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _resetDial() {
+    _timer?.cancel();
+    _seq++;
+    _dial = null;
+    _preview = null;
+  }
+
+  void _turned(CompareOption option, double v) {
+    setState(() => _dial = v);
+    _timer?.cancel();
+    final mine = ++_seq;
+    _timer = Timer(const Duration(milliseconds: 160), () => _runPreview(option, v, mine));
+  }
+
+  Future<void> _runPreview(CompareOption option, double v, int mine) async {
+    final api = widget.api;
+    if (api is! QuoteCompareApi) return;
+    CompareOption? found;
+    try {
+      final r = await (api as QuoteCompareApi).previewQuoteMargin(quotationId: widget.quotationId, scenarioId: option.scenarioId, marginPercent: v);
+      final view = parseQuoteCompare(r.status, r.body);
+      if (view != null) {
+        for (final o in view.options) {
+          if (o.scenarioId == option.scenarioId) found = o;
+        }
+      }
+    } catch (_) {
+      found = null;
+    }
+    if (!mounted || mine != _seq || found == null) return;
+    setState(() => _preview = found);
+  }
+
+  Future<void> _letGo(CompareOption option, double v) async {
+    _timer?.cancel();
+    _seq++;
+    final api = widget.api;
+    if (api is! QuoteCompareApi) return;
+    setState(() {
+      _making = true;
+      _problem = null;
+      _sent = false;
+    });
+    String? problem;
+    try {
+      final r = await (api as QuoteCompareApi).setQuoteMargin(scenarioId: option.scenarioId, marginPercent: v);
+      if (r.status != 200) problem = refusalWords(r.body, 'That margin could not be set. Try again.');
+    } catch (_) {
+      problem = 'That margin could not be set. Try again.';
+    }
+    if (!mounted) return;
+    final keep = _picked;
+    await _load();
+    if (!mounted) return;
+    setState(() {
+      _making = false;
+      _problem = problem;
+      _picked = keep;
+    });
+  }
+
   Future<void> _load() async {
     setState(() {
+      _resetDial();
       _loading = true;
       _failed = false;
     });
@@ -106,11 +183,11 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
     }
     if (!mounted) return;
     setState(() => _making = false);
-    final swap = await showModalBottomSheet<_Swap>(
+    final swap = await showModalBottomSheet<OptionSwap>(
       context: context,
       isScrollControlled: true,
       backgroundColor: _paper,
-      builder: (_) => _OptionSheet(lines: view.options.first.lines.where((l) => l.itemId != null).toList(), items: items),
+      builder: (_) => OptionSheet(lines: view.options.first.lines.where((l) => l.itemId != null).toList(), items: items),
     );
     if (swap == null || !mounted) return;
     setState(() => _making = true);
@@ -167,44 +244,11 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
     );
   }
 
-  Widget _figure(String label, CompareOption o, {bool strong = false}) {
-    final margin = o.marginPercent == null ? '' : ' \u00B7 ${o.marginPercent!.toStringAsFixed(1)}%';
-    return Container(
-      key: Key('compare-card-${o.scenarioId}'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: strong ? const Color(0xFFFFF8E8) : _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: strong ? _ink : _edge, width: 1.5)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _soft)),
-        const SizedBox(height: 2),
-        Text(randFromMinor(o.netMinor), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: _ink)),
-        Text('cost ${randFromMinor(o.costMinor)}', style: const TextStyle(fontSize: 12.5, color: _ink)),
-        Text('keeps ${randFromMinor(o.profitMinor)}$margin', style: const TextStyle(fontSize: 12.5, color: _ink)),
-      ]),
-    );
-  }
-
-  Widget _lineRow(CompareLine line) {
-    final qty = line.unit.isEmpty ? qtyText(line.quantityMilli) : '${qtyText(line.quantityMilli)} ${line.unit}';
-    final tag = line.source == 'new' ? 'new' : line.source == 'carried' ? 'carried over' : '';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(line.description, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink)),
-            Text(tag.isEmpty ? qty : '$qty \u00B7 $tag', style: const TextStyle(fontSize: 12, color: _soft)),
-            if (line.why.isNotEmpty) Text(line.why, style: const TextStyle(fontSize: 12, color: Color(0xFF9A4A12))),
-          ]),
-        ),
-        Text(line.netMinor == null ? 'no price' : randFromMinor(line.netMinor!), style: const TextStyle(fontSize: 13, color: _ink)),
-      ]),
-    );
-  }
-
   Widget _body(QuoteCompareView view) {
     final original = view.options.first;
     final others = view.options.skip(1).toList();
-    final option = others.isEmpty ? null : others[_picked.clamp(0, others.length - 1)];
+    final picked = others.isEmpty ? null : others[_picked.clamp(0, others.length - 1)];
+    final option = (picked != null && _preview != null && _preview!.scenarioId == picked.scenarioId) ? _preview : picked;
     return ListView(padding: const EdgeInsets.all(16), children: [
       Row(children: [
         Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: _ink))),
@@ -231,19 +275,32 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
               label: Text(others[i].label),
               selected: i == _picked,
               onSelected: (_) => setState(() {
+                _resetDial();
                 _picked = i;
                 _sent = false;
                 _problem = null;
               }),
             ),
         ]),
+        if (picked != null && picked.unavailable.isEmpty) Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Center(
+            child: MarginDial(
+              value: _dial ?? picked.priceMarginPercent ?? picked.carriedMarginPercent ?? 30,
+              marker: picked.carriedMarginPercent,
+              enabled: !_making && !_sent,
+              onChanged: (v) => _turned(picked, v),
+              onEnd: (v) => _letGo(picked, v),
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: _figure('Quoted: ${original.label}', original)),
+          Expanded(child: compareFigure('Quoted: ${original.label}', original)),
           const SizedBox(width: 10),
           Expanded(child: option!.unavailable.isNotEmpty
               ? Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _edge, width: 1.5)), child: Text('${option.label} cannot be shown: ${option.unavailable}', key: const Key('compare-unavailable'), style: const TextStyle(color: _soft)))
-              : _figure(option.label, option, strong: true)),
+              : compareFigure(option.label, option, strong: true)),
         ]),
         if (option.unavailable.isEmpty) ...[
           const SizedBox(height: 10),
@@ -259,7 +316,7 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _edge, width: 1.5)),
-            child: Column(children: [for (final l in option.lines) _lineRow(l)]),
+            child: Column(children: [for (final l in option.lines) compareLine(l)]),
           ),
           const SizedBox(height: 14),
           if (_sent)
@@ -302,74 +359,6 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
         actions: [IconButton(key: const Key('compare-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load)],
       ),
       body: SafeArea(child: body),
-    );
-  }
-}
-
-class _Swap {
-  final int fromItemId;
-  final int toItemId;
-  const _Swap(this.fromItemId, this.toItemId);
-}
-
-/// Two choices: which product on the quotation to swap out, then which product to try instead. The engine checks the rest (same unit, active, not already tried).
-class _OptionSheet extends StatefulWidget {
-  final List<CompareLine> lines;
-  final List<StockItem> items;
-  const _OptionSheet({required this.lines, required this.items});
-
-  @override
-  State<_OptionSheet> createState() => _OptionSheetState();
-}
-
-class _OptionSheetState extends State<_OptionSheet> {
-  int? _from;
-  String _search = '';
-
-  @override
-  void initState() {
-    super.initState();
-    final ids = widget.lines.map((l) => l.itemId).toSet();
-    if (ids.length == 1) _from = ids.first;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final seen = <int>{};
-    final swappable = widget.lines.where((l) => seen.add(l.itemId!)).toList();
-    final q = _search.trim().toLowerCase();
-    final candidates = widget.items.where((i) => i.id != _from && (q.isEmpty || i.name.toLowerCase().contains(q) || i.sku.toLowerCase().contains(q))).toList();
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
-          child: ListView(padding: const EdgeInsets.all(16), shrinkWrap: true, children: [
-            const Text('Try a different product', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: _ink)),
-            const SizedBox(height: 10),
-            const Text('Swap out', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _soft)),
-            if (swappable.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No line on this quotation is for a stock product, so there is nothing to swap.', key: Key('compare-sheet-empty'), style: TextStyle(color: _soft))),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final l in swappable)
-                ChoiceChip(key: Key('compare-from-${l.itemId}'), label: Text(l.description), selected: _from == l.itemId, onSelected: (_) => setState(() => _from = l.itemId)),
-            ]),
-            if (_from != null) ...[
-              const SizedBox(height: 14),
-              const Text('Use instead', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _soft)),
-              TextField(key: const Key('compare-search'), decoration: const InputDecoration(hintText: 'Search products'), onChanged: (v) => setState(() => _search = v)),
-              if (candidates.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('No other products found.', style: TextStyle(color: _soft))),
-              for (final i in candidates)
-                ListTile(
-                  key: Key('compare-to-${i.id}'),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(i.name, style: const TextStyle(fontWeight: FontWeight.w600, color: _ink)),
-                  subtitle: Text(i.unit.isEmpty ? i.sku : '${i.sku.isEmpty ? '' : '${i.sku} \u00B7 '}per ${i.unit}', style: const TextStyle(color: _soft)),
-                  onTap: () => Navigator.of(context).pop(_Swap(_from!, i.id)),
-                ),
-            ],
-          ]),
-        ),
-      ),
     );
   }
 }

@@ -9,8 +9,8 @@ import { interpretSentence, isModelName, validScope } from "./interpret";
 import { converse, cleanHistory } from "./converse";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
-import { addScenario, dropScenario, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
-import { checkScenarioInput } from "./quote-scenarios";
+import { addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
+import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
 import { EngineError } from "./errors";
 import { saveTerm } from "./glossary";
 import { permissionsFor } from "./permissions";
@@ -309,11 +309,16 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return answer(await invokeRead(env, member, "quotes.compare", b));
   }
   // Scenarios on a finished quote (quote-scenarios.ts): a working copy that changes nothing on the books, so adding and dropping are the member's own acts, recorded at once and attributed, never held.
-  if (request.method === "POST" && (path === "/engine/quotes/scenarios" || path === "/engine/quotes/scenarios/drop")) {
+  if (request.method === "POST" && (path === "/engine/quotes/scenarios" || path === "/engine/quotes/scenarios/drop" || path === "/engine/quotes/scenarios/margin")) {
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object" || Array.isArray(b)) return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const ctx = { actorEmail: member.email, contract: "quote.scenarios.http", contractVersion: 1 };
     try {
+      if (path.endsWith("/margin")) {
+        const m = checkMarginInput(b);
+        if (!m.ok) return Response.json({ error: "invalid_input", message: m.reason }, { status: 422 });
+        return Response.json({ status: "ok", result: await setScenarioMargin(env, m.value, ctx) });
+      }
       if (path.endsWith("/drop")) {
         const id = (b as Record<string, unknown>).scenarioId;
         if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) return Response.json({ error: "invalid_input", message: "scenarioId must be a record number" }, { status: 422 });

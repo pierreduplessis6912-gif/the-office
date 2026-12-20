@@ -7,7 +7,7 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'record_page.dart';
 import 'quotation_form.dart';
-import 'quote_compare_page.dart';
+import '../features/quoting/quote_compare_page.dart';
 import '../data/quote_compare.dart' show QuoteCompareApi;
 
 class QuotesRoom extends StatefulWidget {

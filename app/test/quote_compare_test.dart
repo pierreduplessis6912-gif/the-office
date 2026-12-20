@@ -7,7 +7,7 @@ import 'package:the_office/data/quote_compare.dart';
 import 'package:the_office/data/stock.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
-import 'package:the_office/engine/quote_compare_page.dart';
+import 'package:the_office/features/quoting/quote_compare_page.dart';
 
 class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi {
   final EngineResponse answer;
@@ -16,11 +16,23 @@ class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi 
   _CompareApi(Map<String, EngineResponse> fixtures, this.answer) : super(fixtures);
   final List<String> made = <String>[];
   final List<int> dropped = <int>[];
+  final List<double> margins = <double>[];
+  final List<double> previews = <double>[];
   @override
   Future<EngineResponse> quoteCompare(int quotationId) async => answer;
   @override
   Future<EngineResponse> addQuoteOption({required int quotationId, required int fromItemId, required int toItemId, String? unit, String? name}) async {
     made.add('$fromItemId>$toItemId');
+    return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{}});
+  }
+  @override
+  Future<EngineResponse> previewQuoteMargin({required int quotationId, required int scenarioId, required double marginPercent}) async {
+    previews.add(marginPercent);
+    return answer;
+  }
+  @override
+  Future<EngineResponse> setQuoteMargin({required int scenarioId, required double marginPercent}) async {
+    margins.add(marginPercent);
     return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{}});
   }
   @override
@@ -64,6 +76,9 @@ final Map<String, Object?> _vinyl = <String, Object?>{
   'id': 1,
   'scenarioId': 11,
   'label': 'Stick-down vinyl',
+  'marginPercent': 37.2,
+  'carriedMarginPercent': 37.2,
+  'marginChosen': false,
   'lines': <Object?>[_line('Stick-down vinyl', 1174451, 624319, 'new')],
   'totals': _totals(1174451, 624319, 46.8, 0),
   'vsOriginal': <String, Object?>{'netMinor': 188451, 'profitMinor': 70132},
@@ -153,5 +168,32 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.dropped, <int>[11]);
+  });
+
+  testWidgets('the dial shows the margin the option is at and the plus button asks the engine to set one point more', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api);
+    expect(find.byKey(const Key('margin-dial')), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('margin-value'))).data, '37.2');
+    await tester.tap(find.byKey(const Key('margin-plus')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.margins.length, 1);
+    expect(api.margins.first, closeTo(38.2, 0.001));
+  });
+
+  testWidgets('while the dial is being turned the engine is asked to preview, and nothing is recorded until it is let go', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api);
+    final center = tester.getCenter(find.byKey(const Key('margin-dial')));
+    final gesture = await tester.startGesture(center + const Offset(0, 100));
+    await gesture.moveTo(center + const Offset(-100, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.previews, isNotEmpty);
+    expect(api.margins, isEmpty);
+    await gesture.up();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.margins.length, 1);
   });
 }

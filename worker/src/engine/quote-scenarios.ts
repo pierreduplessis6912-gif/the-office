@@ -13,7 +13,7 @@ const ceilDiv = (n: bigint, d: bigint): bigint => (n + d - 1n) / d;
 export const MAX_LIVE_SCENARIOS = 2;   // the original plus two alternatives fit one screen
 
 export interface ScenarioInput { quotationId: number; fromItemId: number; toItemId: number; unit?: string; name?: string }
-export interface Scenario { id: number; quotationId: number; fromItemId: number; toItemId: number; unit: string | null; name: string; listsAsOf: string; by: string | null }
+export interface Scenario { id: number; quotationId: number; fromItemId: number; toItemId: number; unit: string | null; name: string; listsAsOf: string; by: string | null; marginPercent?: number | null }
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const rec = (v: unknown, label: string): string | null => (typeof v === "number" && Number.isSafeInteger(v) && v >= 1 ? null : `${label} must be a record number`);
 
@@ -36,11 +36,32 @@ export async function liveScenarios(env: Env, quotationId: number): Promise<Scen
   const added = await many<{ id: number; payload_json: string; actor_email: string | null }>(env, "SELECT id, payload_json, actor_email FROM eng_event WHERE type = 'scenario.added' AND json_extract(payload_json, '$.quotationId') = ? ORDER BY id", quotationId);
   if (!added.length) return [];
   const dropped = new Set((await many<{ s: number }>(env, "SELECT json_extract(payload_json, '$.scenarioId') AS s FROM eng_event WHERE type IN ('scenario.dropped', 'scenario.taken') AND json_extract(payload_json, '$.quotationId') = ?", quotationId)).map((r) => Number(r.s)));
-  return added.filter((e) => !dropped.has(e.id)).map(point);
+  const set = new Map<number, number>();
+  for (const m of await many<{ s: number; m: number }>(env, "SELECT json_extract(payload_json, '$.scenarioId') AS s, json_extract(payload_json, '$.marginPercent') AS m FROM eng_event WHERE type = 'scenario.margin_set' AND json_extract(payload_json, '$.quotationId') = ? ORDER BY id", quotationId)) set.set(Number(m.s), Number(m.m));   // the latest wins
+  return added.filter((e) => !dropped.has(e.id)).map((e) => ({ ...point(e), marginPercent: set.has(e.id) ? (set.get(e.id) as number) : null }));
+}
+
+export interface MarginInput { scenarioId: number; marginPercent: number }
+/** A margin is the part of the price kept: from 0 up to (not including) 100, in tenths of a percent. */
+const marginOk = (m: unknown): m is number => typeof m === "number" && Number.isFinite(m) && m >= 0 && m < 100 && Math.abs(m * 10 - Math.round(m * 10)) < 1e-9;
+export function checkMarginInput(v: unknown): { ok: true; value: MarginInput } | { ok: false; reason: string } {
+  if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
+  const stray = Object.keys(v).find((k) => !["scenarioId", "marginPercent"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  const e = rec(v.scenarioId, "scenarioId"); if (e) return { ok: false, reason: e };
+  if (!marginOk(v.marginPercent)) return { ok: false, reason: "marginPercent must be from 0 up to (not including) 100, in tenths of a percent" };
+  return { ok: true, value: { scenarioId: v.scenarioId as number, marginPercent: v.marginPercent } };
+}
+/** Checked against the real records: the option is still live (not dropped, not taken). */
+export async function planMargin(env: Env, input: MarginInput): Promise<{ quotationId: number }> {
+  const sc = await scenarioById(env, input.scenarioId);
+  if (!sc || !(await liveScenarios(env, sc.quotationId)).some((x) => x.id === input.scenarioId)) throw new EngineError("not_found", "There is no such option.");
+  return { quotationId: sc.quotationId };
 }
 export async function scenarioById(env: Env, id: number): Promise<Scenario | null> {
   const e = (await many<{ id: number; payload_json: string; actor_email: string | null }>(env, "SELECT id, payload_json, actor_email FROM eng_event WHERE type = 'scenario.added' AND id = ?", id))[0];
-  return e ? point(e) : null;
+  if (!e) return null;
+  const m = (await many<{ m: number }>(env, "SELECT json_extract(payload_json, '$.marginPercent') AS m FROM eng_event WHERE type = 'scenario.margin_set' AND json_extract(payload_json, '$.scenarioId') = ? ORDER BY id DESC LIMIT 1", id))[0];
+  return { ...point(e), marginPercent: m ? Number(m.m) : null };
 }
 
 /** Checked against the real records: the quote is open or accepted and has a line for the swapped-out product; the new product is a different, active item measured the same way; room for another option; not already asked. */
@@ -72,7 +93,7 @@ function totalsOf(lines: OptionLine[]) {
 }
 type Totals = ReturnType<typeof totalsOf>;
 
-async function deriveOption(env: Env, quotationId: number, sc: Scenario) {
+async function deriveOption(env: Env, quotationId: number, sc: Scenario, preview?: number) {
   const base = await quoteCost(env, { quotationId, asOf: sc.listsAsOf });
   const qlines = await quotationLines(env, quotationId);
   const baseLines = base.lines.map((l) => lineOf(l, "original", qlines[l.lineNo - 1]?.taxBp)), baseTotals = totalsOf(baseLines);
@@ -91,6 +112,9 @@ async function deriveOption(env: Env, quotationId: number, sc: Scenario) {
   let marginPercent: number | null = null, marginNote: string | null = null;
   if (cr.length === 0 || crNet <= 0) marginNote = "The part being replaced had no listed cost, so there is no margin to carry: the new lines are not priced.";
   else { const bp = Math.round(((crNet - crCost) * 10000) / crNet); if (bp >= 10000) marginNote = "The part being replaced had no cost, so there is no margin to carry: the new lines are not priced."; else if (bp < 0) { marginPercent = 0; marginNote = "The part being replaced was priced below its cost: the new lines are priced at cost."; } else marginPercent = bp / 100; }
+  const carriedMargin = marginPercent;
+  const chosen = preview !== undefined ? preview : (sc.marginPercent ?? null);   // the dial (or a spoken margin) beats the carried one; a preview is not recorded
+  if (chosen !== null) { marginPercent = chosen; marginNote = null; }
   const u = sc.unit === null ? "stock" : resolveUnit(to, sc.unit);
   const qty = u === "stock" || u === null ? Number(stockMilli) : Number(ceilDiv(stockMilli * 1_000_000n, BigInt(u.factorMicro)));
   const built = await buildSystem(env, { itemId: sc.toItemId, quantityMilli: Math.max(qty, 1), ...(sc.unit !== null ? { unit: sc.unit } : {}), ...(marginPercent !== null ? { marginPercent } : {}), asOf: sc.listsAsOf });
@@ -98,19 +122,21 @@ async function deriveOption(env: Env, quotationId: number, sc: Scenario) {
   const lines = [...kept.map((l) => lineOf(l, "carried", qlines[l.lineNo - 1]?.taxBp)), ...fresh], totals = totalsOf(lines);
   const swapped = removed.length;
   return {
-    scenario: sc, lines, totals, baseTotals, taxBp, marginPercent, ...(marginNote ? { marginNote } : {}), systemRecorded: built.systemRecorded, removedLines: swapped,
+    scenario: sc, lines, totals, baseTotals, taxBp, marginPercent, carriedMarginPercent: carriedMargin, marginChosen: chosen !== null, ...(marginNote ? { marginNote } : {}), systemRecorded: built.systemRecorded, removedLines: swapped,
     vsOriginal: { netMinor: totals.netMinor - baseTotals.netMinor, netPercent: baseTotals.netMinor > 0 ? Math.round(((totals.netMinor - baseTotals.netMinor) * 1000) / baseTotals.netMinor) / 10 : null, profitMinor: totals.profitMinor - baseTotals.profitMinor, costMinor: totals.costMinor - baseTotals.costMinor },
     ...(built.systemRecorded ? {} : { note: `No system is recorded for ${to.name}: only the product itself is listed, and nothing is assumed about what goes with it.` }),
   };
 }
 
-export interface CompareInput { quotationId: number; asOf?: string }
+export interface CompareInput { quotationId: number; asOf?: string; preview?: MarginInput }
 export function checkCompareInput(v: unknown): { ok: true; value: CompareInput } | { ok: false; reason: string } {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => !["quotationId", "asOf"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  const stray = Object.keys(v).find((k) => !["quotationId", "asOf", "preview"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   const e = rec(v.quotationId, "quotationId"); if (e) return { ok: false, reason: e };
+  let preview: MarginInput | undefined;
+  if (v.preview !== undefined) { const p = checkMarginInput(v.preview); if (!p.ok) return { ok: false, reason: `preview: ${p.reason}` }; preview = p.value; }
   if (v.asOf !== undefined && !isIsoDay(v.asOf)) return { ok: false, reason: "asOf must be a real date (YYYY-MM-DD)" };
-  return { ok: true, value: { quotationId: v.quotationId as number, ...(v.asOf !== undefined ? { asOf: v.asOf as string } : {}) } };
+  return { ok: true, value: { quotationId: v.quotationId as number, ...(v.asOf !== undefined ? { asOf: v.asOf as string } : {}), ...(preview ? { preview } : {}) } };
 }
 
 /** The side-by-side: the original quote and each live scenario (at most three options), each with its lines, totals and its difference from the original. */
@@ -121,7 +147,7 @@ export async function compareQuote(env: Env, input: CompareInput) {
   const oq = await quotationLines(env, input.quotationId), origLines = orig.lines.map((l) => lineOf(l, "original", oq[l.lineNo - 1]?.taxBp));
   const options: unknown[] = [{ id: 0, scenarioId: null, label: "Original", lines: origLines, totals: totalsOf(origLines) }];
   for (const sc of await liveScenarios(env, input.quotationId)) {
-    const d = await deriveOption(env, input.quotationId, sc);
+    const d = await deriveOption(env, input.quotationId, sc, input.preview && input.preview.scenarioId === sc.id ? input.preview.marginPercent : undefined);
     if ("unavailable" in d) { options.push({ id: options.length, scenarioId: sc.id, label: sc.name, unavailable: d.unavailable }); continue; }
     const { scenario, baseTotals: _b, ...rest } = d;
     options.push({ id: options.length, scenarioId: sc.id, label: sc.name, swap: { fromItemId: sc.fromItemId, toItemId: sc.toItemId, unit: sc.unit }, listsAsOf: sc.listsAsOf, by: scenario.by, ...rest });

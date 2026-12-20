@@ -10,6 +10,12 @@ abstract class QuoteCompareApi {
   /// POST /engine/quotes/scenarios: make a what-if option (swap one product for another). A working copy, recorded at once and attributed; it changes nothing on the books.
   Future<EngineResponse> addQuoteOption({required int quotationId, required int fromItemId, required int toItemId, String? unit, String? name});
 
+  /// POST /engine/quotes/compare with a preview: the same answer, with one option priced at the margin asked and NOTHING recorded (the dial while it is being dragged).
+  Future<EngineResponse> previewQuoteMargin({required int quotationId, required int scenarioId, required double marginPercent});
+
+  /// POST /engine/quotes/scenarios/margin: record the margin an option is priced at (the dial let go, or a spoken margin). A working copy, recorded at once.
+  Future<EngineResponse> setQuoteMargin({required int scenarioId, required double marginPercent});
+
   /// POST /engine/quotes/scenarios/drop: put an option away.
   Future<EngineResponse> dropQuoteOption(int scenarioId);
 }
@@ -36,6 +42,9 @@ class CompareOption {
   final int profitMinor;
   final double? marginPercent;
   final int unpricedLines;
+  final double? priceMarginPercent; // the margin the option is priced at (null when it could not be worked out)
+  final double? carriedMarginPercent; // the margin it carried from the part it replaces
+  final bool marginChosen; // set by the dial or said aloud
   final int vsNetMinor; // difference from the original, as the engine worked it out
   final int vsProfitMinor;
   final String note;
@@ -50,6 +59,9 @@ class CompareOption {
     required this.profitMinor,
     required this.marginPercent,
     required this.unpricedLines,
+    required this.priceMarginPercent,
+    required this.carriedMarginPercent,
+    required this.marginChosen,
     required this.vsNetMinor,
     required this.vsProfitMinor,
     required this.note,
@@ -113,6 +125,9 @@ CompareOption? _option(Object? v) {
     profitMinor: _int(totals['profitMinor']) ?? 0,
     marginPercent: margin is num ? margin.toDouble() : null,
     unpricedLines: _int(totals['unpricedLines']) ?? 0,
+    priceMarginPercent: v['marginPercent'] is num ? (v['marginPercent'] as num).toDouble() : null,
+    carriedMarginPercent: v['carriedMarginPercent'] is num ? (v['carriedMarginPercent'] as num).toDouble() : null,
+    marginChosen: v['marginChosen'] == true,
     vsNetMinor: _int(vs['netMinor']) ?? 0,
     vsProfitMinor: _int(vs['profitMinor']) ?? 0,
     note: v['note'] is String ? v['note'] as String : '',

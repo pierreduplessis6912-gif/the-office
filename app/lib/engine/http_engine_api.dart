@@ -218,6 +218,13 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
       _post('/engine/quotes/scenarios', <String, Object?>{'quotationId': quotationId, 'fromItemId': fromItemId, 'toItemId': toItemId, if (unit != null) 'unit': unit, if (name != null) 'name': name});
 
   @override
+  Future<EngineResponse> previewQuoteMargin({required int quotationId, required int scenarioId, required double marginPercent}) =>
+      _postSent('/engine/quotes/compare', <String, Object?>{'quotationId': quotationId, 'preview': <String, Object?>{'scenarioId': scenarioId, 'marginPercent': marginPercent}});
+
+  @override
+  Future<EngineResponse> setQuoteMargin({required int scenarioId, required double marginPercent}) => _post('/engine/quotes/scenarios/margin', <String, Object?>{'scenarioId': scenarioId, 'marginPercent': marginPercent});
+
+  @override
   Future<EngineResponse> dropQuoteOption(int scenarioId) => _post('/engine/quotes/scenarios/drop', <String, Object?>{'scenarioId': scenarioId});
 
   @override

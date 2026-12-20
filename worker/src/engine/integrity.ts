@@ -133,6 +133,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "stock.released": { creates: null, note: "what remains of a reservation is given back" },
   "scenario.added": { creates: null, note: "a what-if on a finished quote: which product is swapped for which, and the day whose supplier lists apply; a working copy, recorded at once, never on the books (quote-scenarios.ts)" },
   "scenario.taken": { creates: null, note: "an option was taken as the revision of its quote: which option, which quotation, and the revision it made (quote-scenarios.ts)" },
+  "scenario.margin_set": { creates: null, note: "the margin an option is priced at was set (the dial, or said aloud); the latest one counts, and it is a working copy that changes nothing on the books (quote-scenarios.ts)" },
   "scenario.dropped": { creates: null, note: "a scenario is no longer wanted (quote-scenarios.ts)" },
   "item.system": { creates: null, note: "what one main product needs around it: its wastage allowance and its companions with their rules, the latest per item standing: an event only (product-systems.ts)" },
   "supplier.priced": { creates: null, note: "a supplier's cost and recommended selling price for an item, in a unit of the item, from an effective date: an event only, the price in force is derived (supplier-prices.ts)" },
