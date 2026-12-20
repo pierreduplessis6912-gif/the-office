@@ -45,7 +45,7 @@ final Map<String, Object?> _vinyl = <String, Object?>{
 };
 
 Future<void> _open(WidgetTester tester, EngineApi api) async {
-  await tester.pumpWidget(MaterialApp(home: QuoteComparePage(api: api, quotationId: 3, title: 'Mokoena')));
+  await tester.pumpWidget(MaterialApp(home: QuoteComparePage(key: UniqueKey(), api: api, quotationId: 3, title: 'Mokoena')));
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
 }
