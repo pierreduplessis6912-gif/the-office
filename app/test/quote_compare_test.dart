@@ -10,14 +10,14 @@ import 'package:the_office/engine/quote_compare_page.dart';
 
 class _CompareApi extends FixtureEngineApi implements QuoteCompareApi {
   final EngineResponse answer;
-  final List<String> proposed = <String>[];
+  final List<String> sentCaps = <String>[];
   Object? lastPayload;
   _CompareApi(Map<String, EngineResponse> fixtures, this.answer) : super(fixtures);
   @override
   Future<EngineResponse> quoteCompare(int quotationId) async => answer;
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
-    proposed.add(capability);
+    sentCaps.add(capability);
     lastPayload = payload;
     return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'summary': 'Take the option'});
   }
@@ -80,7 +80,7 @@ void main() {
     await tester.tap(find.byKey(const Key('compare-take')));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
-    expect(api.proposed, <String>['quotation.take_option']);
+    expect(api.sentCaps, <String>['quotation.take_option']);
     expect((api.lastPayload as Map)['scenarioId'], 11);
     expect(find.byKey(const Key('compare-sent')), findsOneWidget);
   });
