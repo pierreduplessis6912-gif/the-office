@@ -131,6 +131,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "stock.counted": { creates: null, note: "a stocktake of one location: records every line counted, including those with no difference. The adjustments for the lines that differ are created by their own stock.adjusted events, which point back at this one" },
   "stock.reserved": { creates: null, note: "stock is held for a quotation, an invoice or a job: an event only, nothing moves (stock.ts derives what is reserved and what remains)" },
   "stock.released": { creates: null, note: "what remains of a reservation is given back" },
+  "item.system": { creates: null, note: "what one main product needs around it: its wastage allowance and its companions with their rules, the latest per item standing: an event only (product-systems.ts)" },
   "supplier.priced": { creates: null, note: "a supplier's cost and recommended selling price for an item, in a unit of the item, from an effective date: an event only, the price in force is derived (supplier-prices.ts)" },
   "item.priced": { creates: null, note: "a selling price is set for an item from an effective date: an event only, the price list is derived (stock.ts)" },
   "stock.returned": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in that returns issued goods at the original cost of the issue it reverses" },

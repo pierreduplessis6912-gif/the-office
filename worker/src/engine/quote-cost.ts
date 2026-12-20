@@ -17,6 +17,26 @@ const WHY: Record<NoCostReason, string> = {
   no_preferred_supplier: "the item has no preferred supplier",
   no_listed_cost: "the preferred supplier has no listed cost for it",
 };
+/** The cost of `quantityMilli` of an item in one of its units, at the PREFERRED supplier's listed cost in force; or why it cannot be costed. Shared by a quote's lines and a product system's lines. */
+export async function costOfLine(env: Env, itemId: number, unit: string | null, quantityMilli: number, cache: Map<number, Awaited<ReturnType<typeof comparePrices>> | null>): Promise<
+  { ok: true; costMinor: number; perLineUnitMilli: bigint; supplierId: number; supplierName: string | null } | { ok: false; reason: NoCostReason }> {
+  const item = await itemProfile(env, itemId); if (!item) return { ok: false, reason: "item_missing" };
+  const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === null) return { ok: false, reason: "unit_unknown" };
+  if (item.preferredSupplierId === null) return { ok: false, reason: "no_preferred_supplier" };
+  if (!cache.has(itemId)) cache.set(itemId, await comparePrices(env, itemId));
+  const pref = cache.get(itemId)!.prices.find((p) => p.supplierId === item.preferredSupplierId && p.preferred);
+  if (!pref) return { ok: false, reason: "no_listed_cost" };
+  const factor = BigInt(u === "stock" ? 1_000_000 : u.factorMicro);
+  const perLineUnitMilli = BigInt(pref.costPerStockMilliMinor) * factor;                    // thousandths of a cent per ONE line unit, scaled by 1e6
+  return { ok: true, costMinor: Number(halfUp(perLineUnitMilli * BigInt(quantityMilli), 1_000_000_000_000n)), perLineUnitMilli, supplierId: pref.supplierId, supplierName: pref.supplierName };
+}
+/** The price per unit that keeps a wanted margin (cost per unit / (1 - margin), whole cents), and the net of the quantity at it. */
+export function wantedFor(perLineUnitMilli: bigint, quantityMilli: number, marginPercent: number): { unitPriceMinor: number; netMinor: number } {
+  const bp = BigInt(Math.round(marginPercent * 100));
+  const unitPriceMinor = Number(halfUp(perLineUnitMilli * 10_000n, (10_000n - bp) * 1_000_000_000n));
+  return { unitPriceMinor, netMinor: lineNetMinor(quantityMilli, unitPriceMinor) };
+}
+
 export interface WantedMargin { marginPercent: number; unitPriceMinor: number; netMinor: number; profitMinor: number }
 export interface QuoteCostLine {
   lineNo: number; description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; netMinor: number; itemId: number | null;
@@ -60,23 +80,15 @@ export async function quoteCost(env: Env, input: QuoteCostInput) {
     const row: QuoteCostLine = { lineNo, description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, netMinor, itemId, costed: false };
     const no = (r: NoCostReason) => { row.why = WHY[r]; out.push(row); };
     if (itemId === null) { no("no_item"); continue; }
-    const item = await itemProfile(env, itemId); if (!item) { no("item_missing"); continue; }
-    const u = l.unit === null ? "stock" : resolveUnit(item, l.unit); if (u === null) { no("unit_unknown"); continue; }
-    if (item.preferredSupplierId === null) { no("no_preferred_supplier"); continue; }
-    if (!cache.has(itemId)) cache.set(itemId, await comparePrices(env, itemId));
-    const pref = cache.get(itemId)!.prices.find((p) => p.supplierId === item.preferredSupplierId && p.preferred);
-    if (!pref) { no("no_listed_cost"); continue; }
-    const factor = BigInt(u === "stock" ? 1_000_000 : u.factorMicro);
-    const perLineUnitMilli = BigInt(pref.costPerStockMilliMinor) * factor;                    // thousandths of a cent per ONE line unit, scaled by 1e6
-    const costMinor = Number(halfUp(perLineUnitMilli * BigInt(l.quantityMilli), 1_000_000_000_000n));
-    row.costed = true; row.supplierId = pref.supplierId; row.supplierName = pref.supplierName; row.costMinor = costMinor; row.profitMinor = netMinor - costMinor;
+    const c = await costOfLine(env, itemId, l.unit, l.quantityMilli, cache);
+    if (!c.ok) { no(c.reason); continue; }
+    const { costMinor, perLineUnitMilli } = c;
+    row.costed = true; row.supplierId = c.supplierId; row.supplierName = c.supplierName; row.costMinor = costMinor; row.profitMinor = netMinor - costMinor;
     row.marginPercent = netMinor > 0 ? Math.round(((netMinor - costMinor) * 1000) / netMinor) / 10 : null;
     const want = input.lines?.find((x) => x.lineNo === lineNo)?.marginPercent ?? input.marginPercent;
     if (want !== undefined) {
-      const bp = BigInt(Math.round(want * 100));
-      const unitPriceMinor = Number(halfUp(perLineUnitMilli * 10_000n, (10_000n - bp) * 1_000_000_000n));   // cost per unit / (1 - margin), in whole cents
-      const wNet = lineNetMinor(l.quantityMilli, unitPriceMinor);
-      row.wanted = { marginPercent: want, unitPriceMinor, netMinor: wNet, profitMinor: wNet - costMinor };
+      const w = wantedFor(perLineUnitMilli, l.quantityMilli, want);
+      row.wanted = { marginPercent: want, unitPriceMinor: w.unitPriceMinor, netMinor: w.netMinor, profitMinor: w.netMinor - costMinor };
     }
     out.push(row);
   }

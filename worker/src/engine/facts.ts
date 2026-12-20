@@ -23,6 +23,7 @@ import { planPrice, planReturn, type PriceInput, type ReturnInput } from "./stoc
 import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
 import { planAdjust, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
+import { planSystem, type SystemInput } from "./product-systems";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
@@ -804,6 +805,14 @@ export async function importSupplierPrices(env: Env, input: SupplierPriceInput, 
     let last = 0;
     for (const r of plan.rows) last = await appendEvent(tx, "supplier.priced", ctx, { supplierId: input.supplierId, itemId: r.itemId, unit: r.unitName, factorMicro: r.factorMicro, ...(r.costMinor !== undefined ? { costMinor: r.costMinor } : {}), ...(r.retailMinor !== undefined ? { retailMinor: r.retailMinor } : {}), currency: input.currency, effectiveFrom: input.effectiveFrom, source: input.source, ...(input.listName ? { listName: input.listName } : {}), ...(r.supplierCode ? { supplierCode: r.supplierCode } : {}), ...(r.note ? { note: r.note } : {}) }, input.listName ?? null);
     return { recorded: plan.rows.length, eventId: last };
+  });
+}
+// A PRODUCT SYSTEM (docs/decisions/quote-cost.md, C2): what one main product needs around it. One event; the latest per item stands.
+export async function recordItemSystem(env: Env, input: SystemInput, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const plan = await planSystem(tx, input);
+    const eventId = await appendEvent(tx, "item.system", ctx, { itemId: input.itemId, wastageBp: plan.wastageBp, companions: plan.companions });
+    return { eventId };
   });
 }
 // A customer RETURN: stock comes back at the ORIGINAL cost of the issue it reverses (an adjust_in movement with the reason customer return), tied to that issue by a stock.returned event.
