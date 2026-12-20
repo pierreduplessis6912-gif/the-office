@@ -85,6 +85,9 @@ final Map<String, Object?> _vinyl = <String, Object?>{
 };
 
 Future<void> _open(WidgetTester tester, EngineApi api) async {
+  tester.view.physicalSize = const Size(800, 3200);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: QuoteComparePage(key: UniqueKey(), api: api, quotationId: 3, title: 'Mokoena')));
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
