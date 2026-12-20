@@ -4,17 +4,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/data/quote_compare.dart';
+import 'package:the_office/data/stock.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/quote_compare_page.dart';
 
-class _CompareApi extends FixtureEngineApi implements QuoteCompareApi {
+class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi {
   final EngineResponse answer;
   final List<String> sentCaps = <String>[];
   Object? lastPayload;
   _CompareApi(Map<String, EngineResponse> fixtures, this.answer) : super(fixtures);
+  final List<String> made = <String>[];
+  final List<int> dropped = <int>[];
   @override
   Future<EngineResponse> quoteCompare(int quotationId) async => answer;
+  @override
+  Future<EngineResponse> addQuoteOption({required int quotationId, required int fromItemId, required int toItemId, String? unit, String? name}) async {
+    made.add('$fromItemId>$toItemId');
+    return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{}});
+  }
+  @override
+  Future<EngineResponse> dropQuoteOption(int scenarioId) async {
+    dropped.add(scenarioId);
+    return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{}});
+  }
+  @override
+  Future<EngineResponse> stockItems() async => const EngineResponse(200, <String, Object?>{
+        'status': 'ok',
+        'result': <String, Object?>{
+          'items': <Object?>[
+            <String, Object?>{'id': 5, 'sku': 'AZ-1', 'name': 'Azura laminate', 'unit': 'm2', 'quantityMilli': 1000},
+            <String, Object?>{'id': 6, 'sku': 'FF-1', 'name': 'Stick-down vinyl', 'unit': 'm2', 'quantityMilli': 2000},
+          ],
+        },
+      });
+  @override
+  Future<EngineResponse> stockLedger(int itemId) async => const EngineResponse(404, <String, Object?>{});
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
     sentCaps.add(capability);
@@ -24,7 +49,7 @@ class _CompareApi extends FixtureEngineApi implements QuoteCompareApi {
 }
 
 Map<String, Object?> _line(String d, int net, int? cost, String source) =>
-    <String, Object?>{'description': d, 'quantityMilli': 22000, 'unit': 'm2', 'netMinor': net, 'costMinor': cost, 'source': source};
+    <String, Object?>{'description': d, 'quantityMilli': 22000, 'unit': 'm2', 'netMinor': net, 'costMinor': cost, 'source': source, 'itemId': 5};
 
 Map<String, Object?> _totals(int net, int cost, double? margin, int unpriced) =>
     <String, Object?>{'netMinor': net, 'costMinor': cost, 'profitMinor': net - cost, 'marginPercent': margin, 'unpricedLines': unpriced};
@@ -104,5 +129,29 @@ void main() {
   testWidgets('an unreadable answer says so', (tester) async {
     await _open(tester, _CompareApi(fixtures, const EngineResponse(500, <String, Object?>{'error': 'x'})));
     expect(find.byKey(const Key('compare-error')), findsOneWidget);
+  });
+
+  testWidgets('making an option: pick the product to swap out, then the one to try, and the engine is asked', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original]));
+    await _open(tester, api);
+    await tester.tap(find.byKey(const Key('compare-make')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byKey(const Key('compare-to-6')), findsOneWidget);
+    expect(find.byKey(const Key('compare-to-5')), findsNothing);
+    await tester.tap(find.byKey(const Key('compare-to-6')));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(api.made, <String>['5>6']);
+  });
+
+  testWidgets('putting an option away asks the engine to drop it', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api);
+    await tester.ensureVisible(find.byKey(const Key('compare-drop')));
+    await tester.tap(find.byKey(const Key('compare-drop')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.dropped, <int>[11]);
   });
 }

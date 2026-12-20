@@ -6,6 +6,12 @@ import '../engine/engine_api.dart';
 abstract class QuoteCompareApi {
   /// POST /engine/quotes/compare {quotationId}: the original and each live option, with lines and totals.
   Future<EngineResponse> quoteCompare(int quotationId);
+
+  /// POST /engine/quotes/scenarios: make a what-if option (swap one product for another). A working copy, recorded at once and attributed; it changes nothing on the books.
+  Future<EngineResponse> addQuoteOption({required int quotationId, required int fromItemId, required int toItemId, String? unit, String? name});
+
+  /// POST /engine/quotes/scenarios/drop: put an option away.
+  Future<EngineResponse> dropQuoteOption(int scenarioId);
 }
 
 class CompareLine {
@@ -16,7 +22,8 @@ class CompareLine {
   final int? costMinor;
   final String source; // original, carried or new
   final String why;
-  const CompareLine({required this.description, required this.quantityMilli, required this.unit, required this.netMinor, required this.costMinor, required this.source, required this.why});
+  final int? itemId; // the stock item the line is for, when it has one
+  const CompareLine({this.itemId, required this.description, required this.quantityMilli, required this.unit, required this.netMinor, required this.costMinor, required this.source, required this.why});
 }
 
 class CompareOption {
@@ -74,6 +81,7 @@ CompareLine? _line(Object? v) {
     costMinor: _int(v['costMinor']),
     source: v['source'] is String ? v['source'] as String : '',
     why: v['why'] is String ? v['why'] as String : '',
+    itemId: _int(v['itemId']),
   );
 }
 
@@ -127,4 +135,10 @@ QuoteCompareView? parseQuoteCompare(int status, Object? body) {
   }
   if (options.isEmpty) return null;
   return QuoteCompareView(quotationId: quotationId, options: options, note: result['note'] is String ? result['note'] as String : '');
+}
+
+/// The words to show when the engine refused a request (its own message), or a plain fallback.
+String refusalWords(Object? body, String fallback) {
+  if (body is Map && body['message'] is String && (body['message'] as String).isNotEmpty) return body['message'] as String;
+  return fallback;
 }
