@@ -4,10 +4,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/data/quote_compare.dart';
+import 'package:the_office/data/speech_input.dart';
 import 'package:the_office/data/stock.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/features/quoting/quote_compare_page.dart';
+
+class _Said implements SpeechInput {
+  final String? words;
+  _Said(this.words);
+  @override
+  Future<String?> listen() async => words;
+  @override
+  Future<void> stop() async {}
+}
 
 class _CompareApi extends FixtureEngineApi implements QuoteCompareApi, StockApi {
   final EngineResponse answer;
@@ -84,11 +94,11 @@ final Map<String, Object?> _vinyl = <String, Object?>{
   'vsOriginal': <String, Object?>{'netMinor': 188451, 'profitMinor': 70132},
 };
 
-Future<void> _open(WidgetTester tester, EngineApi api) async {
+Future<void> _open(WidgetTester tester, EngineApi api, {SpeechInput? speech}) async {
   tester.view.physicalSize = const Size(800, 3200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: QuoteComparePage(key: UniqueKey(), api: api, quotationId: 3, title: 'Mokoena')));
+  await tester.pumpWidget(MaterialApp(home: QuoteComparePage(key: UniqueKey(), speech: speech, api: api, quotationId: 3, title: 'Mokoena')));
   await tester.pump(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 100));
 }
@@ -198,5 +208,35 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.margins.length, 1);
+  });
+
+  testWidgets('saying a margin moves the dial to it and asks the engine to record and price it', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api, speech: _Said('make it 30 percent'));
+    await tester.tap(find.byKey(const Key('compare-mic')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.margins, <double>[30]);
+    expect(find.textContaining('make it 30 percent'), findsOneWidget);
+  });
+
+  testWidgets('words with no margin in them change nothing and say so', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api, speech: _Said('hello there'));
+    await tester.tap(find.byKey(const Key('compare-mic')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.margins, isEmpty);
+    expect(find.textContaining('did not catch'), findsOneWidget);
+  });
+
+  testWidgets('when nothing is heard the page says so', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api, speech: _Said(null));
+    await tester.tap(find.byKey(const Key('compare-mic')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.margins, isEmpty);
+    expect(find.textContaining('could not hear'), findsOneWidget);
   });
 }

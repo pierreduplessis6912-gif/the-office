@@ -5,11 +5,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../accessibility.dart' show reducedMotion;
 import '../../data/quote_compare.dart';
+import '../../data/speech_input.dart';
 import '../../data/stock.dart' show StockApi, StockItem, parseStock;
 import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show parseProposal, randFromMinor;
 import 'compare_parts.dart';
+import 'compare_voice.dart';
 import 'margin_dial.dart';
 import 'option_sheet.dart';
 
@@ -25,7 +28,8 @@ class QuoteComparePage extends StatefulWidget {
   final EngineApi api;
   final int quotationId;
   final String title;
-  const QuoteComparePage({super.key, required this.api, required this.quotationId, required this.title});
+  final SpeechInput? speech;
+  const QuoteComparePage({super.key, required this.api, required this.quotationId, required this.title, this.speech});
 
   @override
   State<QuoteComparePage> createState() => _QuoteComparePageState();
@@ -90,6 +94,25 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
     setState(() => _preview = found);
   }
 
+  /// A spoken margin: the dial glides to it, then it is recorded and priced by the engine like a dial let go.
+  void _glideTo(CompareOption option, double target) {
+    _timer?.cancel();
+    final from = _dial ?? option.priceMarginPercent ?? option.carriedMarginPercent ?? 30;
+    void done() { setState(() => _dial = target); _letGo(option, target); }
+    if (reducedMotion(context) || from == target) return done();
+    var step = 0;
+    _timer = Timer.periodic(const Duration(milliseconds: 16), (t) {
+      step++;
+      if (!mounted || step >= 14) {
+        t.cancel();
+        if (mounted) done();
+        return;
+      }
+      final k = step / 14;
+      setState(() => _dial = from + (target - from) * (1 - (1 - k) * (1 - k)));
+    });
+  }
+
   Future<void> _letGo(CompareOption option, double v) async {
     _timer?.cancel();
     _seq++;
@@ -120,7 +143,6 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
 
   Future<void> _load() async {
     setState(() {
-      _resetDial();
       _loading = true;
       _failed = false;
     });
@@ -136,6 +158,7 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
     }
     if (!mounted) return;
     setState(() {
+      _resetDial();
       _view = view;
       _failed = view == null;
       _loading = false;
@@ -294,6 +317,16 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
             ),
           ),
         ),
+        if (picked != null && picked.unavailable.isEmpty) Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: CompareVoice(
+            speech: widget.speech,
+            enabled: !_making && !_sent,
+            current: () => _dial ?? picked.priceMarginPercent ?? picked.carriedMarginPercent ?? 30,
+            quoted: picked.carriedMarginPercent,
+            onMargin: (m) => _glideTo(picked, m),
+          ),
+        ),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: compareFigure('Quoted: ${original.label}', original)),
@@ -342,7 +375,7 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
   Widget build(BuildContext context) {
     final view = _view;
     Widget body;
-    if (_loading) {
+    if (_loading && view == null) {
       body = const Padding(padding: EdgeInsets.all(16), child: Text('Reading\u2026', style: TextStyle(color: _soft)));
     } else if (_failed || view == null) {
       body = const Padding(padding: EdgeInsets.all(16), child: Text('The comparison could not be read. Try again.', key: Key('compare-error')));
