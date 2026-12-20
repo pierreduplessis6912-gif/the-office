@@ -1448,7 +1448,9 @@ jobs:
           def do(cap, payload):
               held = call("POST", "/engine/proposals", {"capability": cap, "payload": payload, "transcript": "(staging sample) " + cap})
               if held.get("status") != "held": raise RuntimeError("%s was not held: %s" % (cap, json.dumps(held)[:300]))
-              call("POST", "/actions/%s/confirm" % held["actionId"], {})
+              done = call("POST", "/actions/%s/confirm" % held["actionId"], {})
+              print("sample %s -> %s" % (cap, json.dumps(done)[:160]))
+              if isinstance(done, dict) and (done.get("error") or done.get("status") in ("error", "refused", "failed")): raise RuntimeError("%s was refused: %s" % (cap, json.dumps(done)[:300]))
           try:
               if any(i.get("sku") == "LAM-1" for i in rows(call("GET", "/engine/items?active=true"))):
                   print("sample flooring stock already there: nothing added")
@@ -1457,7 +1459,9 @@ jobs:
               customer = (customers[0] if customers else {"id": 1})["id"]
               do("party.create", {"kind": "organisation", "name": "FINFloor", "roles": ["supplier"]})
               do("party.create", {"kind": "organisation", "name": "Azura", "roles": ["supplier"]})
-              sup = {x["name"]: x["id"] for x in rows(call("GET", "/engine/parties")) if x.get("name") in ("FINFloor", "Azura")}
+              found = rows(call("GET", "/engine/parties"))
+              print("sample parties:", json.dumps(found)[:300])
+              sup = {x["name"]: x["id"] for x in found if x.get("name") in ("FINFloor", "Azura")}
               az, ff = sup["Azura"], sup["FINFloor"]
               do("item.create", {"sku": "LAM-1", "name": "Azura laminate", "unit": "m2", "units": [{"name": "Box", "factorMicro": 2400000}], "preferredSupplierId": az})
               do("item.create", {"sku": "UND-1", "name": "Underlay", "unit": "m2", "units": [{"name": "Roll", "factorMicro": 15000000}], "preferredSupplierId": ff})
