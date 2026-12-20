@@ -50,7 +50,7 @@ class _QuoteComparePageState extends State<QuoteComparePage> {
     final api = widget.api;
     try {
       if (api is QuoteCompareApi) {
-        final r = await api.quoteCompare(widget.quotationId);
+        final r = await (api as QuoteCompareApi).quoteCompare(widget.quotationId);
         view = parseQuoteCompare(r.status, r.body);
       }
     } catch (_) {
