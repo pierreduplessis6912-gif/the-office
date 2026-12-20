@@ -14,9 +14,7 @@ import '../../data/orb_asker.dart';
 import '../../data/phone_alerts.dart';
 import '../../data/phone_calendar.dart';
 import '../../data/reminders.dart';
-import '../../data/quote_compare.dart' show QuoteCompareApi;
 import '../../data/stock.dart';
-import '../quoting/quotes_page.dart';
 import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
@@ -31,11 +29,14 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar, this.record});
+  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar, this.record, this.quotes});
   final EngineApi api;
 
   /// The rest of the app, until its rooms are rebuilt: opened from "Everything".
   final WidgetBuilder everything;
+
+  /// The Quotations room, handed in by the app (a feature may not import another feature). Null: the room is not offered.
+  final Widget Function(EngineApi api)? quotes;
 
   /// The page for one record (kind, id), or null when there is none; given by the app's joining file. Without it, a calendar entry's button goes to Everything.
   final Widget? Function(String kind, int id)? record;
@@ -127,7 +128,7 @@ class _LoopScreenState extends State<LoopScreen> {
     if (api is StockApi) _open(StockPage(api: api as StockApi, onCount: api is CountApi ? _count : null));
   }
 
-  void _quotes() => _open(QuotesPage(api: widget.api));
+  void _quotes() => _open(widget.quotes!(widget.api));
 
   String _today() {
     final d = DateTime.now();
@@ -159,7 +160,7 @@ class _LoopScreenState extends State<LoopScreen> {
     final api = widget.api;
     _open(RoomsPage(rooms: [
       if (api is StockApi) RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
-      if (api is QuoteCompareApi) RoomEntry('Quotations', _quotes, note: 'Quotes, options, margins'),
+      if (widget.quotes != null) RoomEntry('Quotations', _quotes, note: 'Quotes, options, margins'),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),
       RoomEntry('Everything else', _everything),
     ]));
