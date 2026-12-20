@@ -39,6 +39,7 @@ const HINTS: Record<string, string> = {
   "party.create": "payload {kind: person | organisation, name, roles: ['customer', 'supplier' and/or 'worker'], contact?: {email?, phone?, address?, vatNumber?, hourlyRateMinor? (a worker's own hourly cost in whole cents; shown only to viewers who may see costs), paymentTermsDays? (whole days 0 to 365, as text; a customer's default: an invoice issued with no due date of its own falls due that many days after issue)}}: a new customer or supplier.",
   "party.edit": "payload {partyId, name?, addRoles?, removeRoles?, contact?: {email?, phone?, address?, vatNumber?, paymentTermsDays? (null clears one)}}: change a customer or supplier.",
   "quotation.create": "payload {partyId, issuedOn, currency, validUntil?, reference?, lines: [{description, quantityMilli (1000 = one), unit?, unitPriceMinor, taxBp (required)}]}: a quotation for a customer.",
+  "quotation.take_option": "payload {scenarioId}: take a what-if option as the quotation: the option's lines become a new revision of the quote, which replaces the original (held for approval; refused when any line has no price, or the quote has been accepted).",
   "quotation.revise": "payload {quotationId, lines?, validUntil?, reference?, issuedOn?}: a new revision of the current quotation.",
   "quotation.accept": "payload {quotationId}: the customer accepted the current quotation.",
   "credit_note.issue": "payload {invoiceId, reason, issuedOn, lines: [{invoiceLineNo, quantityMilli, unitPriceMinor}]}: credit an invoice (the tax rate comes from the invoice line).",

@@ -35,7 +35,7 @@ const point = (e: { id: number; payload_json: string; actor_email?: string | nul
 export async function liveScenarios(env: Env, quotationId: number): Promise<Scenario[]> {
   const added = await many<{ id: number; payload_json: string; actor_email: string | null }>(env, "SELECT id, payload_json, actor_email FROM eng_event WHERE type = 'scenario.added' AND json_extract(payload_json, '$.quotationId') = ? ORDER BY id", quotationId);
   if (!added.length) return [];
-  const dropped = new Set((await many<{ s: number }>(env, "SELECT json_extract(payload_json, '$.scenarioId') AS s FROM eng_event WHERE type = 'scenario.dropped' AND json_extract(payload_json, '$.quotationId') = ?", quotationId)).map((r) => Number(r.s)));
+  const dropped = new Set((await many<{ s: number }>(env, "SELECT json_extract(payload_json, '$.scenarioId') AS s FROM eng_event WHERE type IN ('scenario.dropped', 'scenario.taken') AND json_extract(payload_json, '$.quotationId') = ?", quotationId)).map((r) => Number(r.s)));
   return added.filter((e) => !dropped.has(e.id)).map(point);
 }
 export async function scenarioById(env: Env, id: number): Promise<Scenario | null> {
@@ -63,8 +63,8 @@ export async function planScenario(env: Env, input: ScenarioInput): Promise<{ na
   return { name: input.name ?? to.name };
 }
 
-export interface OptionLine { source: "original" | "carried" | "new"; role?: "main" | "companion"; lineNo?: number; description: string; itemId: number | null; quantityMilli: number; unit: string | null; unitPriceMinor: number | null; netMinor: number | null; costMinor: number | null; why?: string }
-const lineOf = (l: QuoteCostLine, source: "original" | "carried"): OptionLine => ({ source, lineNo: l.lineNo, description: l.description, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, netMinor: l.netMinor, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? {} : l.why ? { why: l.why } : {}) });
+export interface OptionLine { taxBp?: number; source: "original" | "carried" | "new"; role?: "main" | "companion"; lineNo?: number; description: string; itemId: number | null; quantityMilli: number; unit: string | null; unitPriceMinor: number | null; netMinor: number | null; costMinor: number | null; why?: string }
+const lineOf = (l: QuoteCostLine, source: "original" | "carried", taxBp?: number): OptionLine => ({ ...(taxBp !== undefined ? { taxBp } : {}), source, lineNo: l.lineNo, description: l.description, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, netMinor: l.netMinor, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? {} : l.why ? { why: l.why } : {}) });
 function totalsOf(lines: OptionLine[]) {
   const priced = lines.filter((l) => l.netMinor !== null), costed = priced.filter((l) => l.costMinor !== null);
   const net = priced.reduce((a, l) => a + (l.netMinor ?? 0), 0), cNet = costed.reduce((a, l) => a + (l.netMinor ?? 0), 0), cost = costed.reduce((a, l) => a + (l.costMinor ?? 0), 0);
@@ -74,14 +74,15 @@ type Totals = ReturnType<typeof totalsOf>;
 
 async function deriveOption(env: Env, quotationId: number, sc: Scenario) {
   const base = await quoteCost(env, { quotationId, asOf: sc.listsAsOf });
-  const baseLines = base.lines.map((l) => lineOf(l, "original")), baseTotals = totalsOf(baseLines);
+  const qlines = await quotationLines(env, quotationId);
+  const baseLines = base.lines.map((l) => lineOf(l, "original", qlines[l.lineNo - 1]?.taxBp)), baseTotals = totalsOf(baseLines);
   const from = await itemProfile(env, sc.fromItemId), to = await itemProfile(env, sc.toItemId);
   if (!from || !to) return { scenario: sc, unavailable: "a product in this option no longer exists", baseTotals };
   const fromSys = await systemOf(env, sc.fromItemId);
   const swapOut = new Set<number>([sc.fromItemId, ...(fromSys?.companions.map((c) => c.itemId) ?? [])]);
   const removed = base.lines.filter((l) => l.itemId !== null && swapOut.has(l.itemId)), kept = base.lines.filter((l) => !(l.itemId !== null && swapOut.has(l.itemId)));
   // the quantity to cover: the swapped-out product's lines, in its own unit
-  const qlines = await quotationLines(env, quotationId), mains = base.lines.filter((l) => l.itemId === sc.fromItemId);
+  const mains = base.lines.filter((l) => l.itemId === sc.fromItemId);
   let stockMilli = 0n;
   for (const m of mains) { const u = m.unit === null ? "stock" : resolveUnit(from, m.unit); stockMilli += u === "stock" || u === null ? BigInt(m.quantityMilli) : ceilDiv(BigInt(m.quantityMilli) * BigInt(u.factorMicro), 1_000_000n); }
   const taxBp = qlines[(mains[0]?.lineNo ?? 1) - 1]?.taxBp ?? 0;
@@ -93,8 +94,8 @@ async function deriveOption(env: Env, quotationId: number, sc: Scenario) {
   const u = sc.unit === null ? "stock" : resolveUnit(to, sc.unit);
   const qty = u === "stock" || u === null ? Number(stockMilli) : Number(ceilDiv(stockMilli * 1_000_000n, BigInt(u.factorMicro)));
   const built = await buildSystem(env, { itemId: sc.toItemId, quantityMilli: Math.max(qty, 1), ...(sc.unit !== null ? { unit: sc.unit } : {}), ...(marginPercent !== null ? { marginPercent } : {}), asOf: sc.listsAsOf });
-  const fresh: OptionLine[] = built.lines.map((l) => ({ source: "new", role: l.role, description: l.itemName, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.wanted?.unitPriceMinor ?? null, netMinor: l.wanted?.netMinor ?? null, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? (l.wanted ? {} : {}) : l.costWhy ? { why: l.costWhy } : {}) }));
-  const lines = [...kept.map((l) => lineOf(l, "carried")), ...fresh], totals = totalsOf(lines);
+  const fresh: OptionLine[] = built.lines.map((l) => ({ taxBp, source: "new", role: l.role, description: l.itemName, itemId: l.itemId, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.wanted?.unitPriceMinor ?? null, netMinor: l.wanted?.netMinor ?? null, costMinor: l.costed ? (l.costMinor ?? null) : null, ...(l.costed ? (l.wanted ? {} : {}) : l.costWhy ? { why: l.costWhy } : {}) }));
+  const lines = [...kept.map((l) => lineOf(l, "carried", qlines[l.lineNo - 1]?.taxBp)), ...fresh], totals = totalsOf(lines);
   const swapped = removed.length;
   return {
     scenario: sc, lines, totals, baseTotals, taxBp, marginPercent, ...(marginNote ? { marginNote } : {}), systemRecorded: built.systemRecorded, removedLines: swapped,
@@ -117,7 +118,7 @@ export async function compareQuote(env: Env, input: CompareInput) {
   const q = (await allQuotations(env)).find((x) => x.id === input.quotationId);
   if (!q) throw new EngineError("not_found", "There is no such quotation.");
   const orig = await quoteCost(env, { quotationId: input.quotationId, asOf: input.asOf ?? new Date().toISOString().slice(0, 10) });   // the original is costed at the lists in force today, as an option is at the day it was made
-  const origLines = orig.lines.map((l) => lineOf(l, "original"));
+  const oq = await quotationLines(env, input.quotationId), origLines = orig.lines.map((l) => lineOf(l, "original", oq[l.lineNo - 1]?.taxBp));
   const options: unknown[] = [{ id: 0, scenarioId: null, label: "Original", lines: origLines, totals: totalsOf(origLines) }];
   for (const sc of await liveScenarios(env, input.quotationId)) {
     const d = await deriveOption(env, input.quotationId, sc);
@@ -128,3 +129,18 @@ export async function compareQuote(env: Env, input: CompareInput) {
   return { measure: "quote_compare", quotationId: input.quotationId, options, note: "Costs and margins cover the lines that have a listed cost; lines with none (labour, for one) are the same in every option unless the swap changes them." };
 }
 export type { Totals };
+
+/** What taking an option means: the lines of the revision it would make of the quote, exactly as the option shows them. Refused when the option cannot be priced in full. */
+export async function optionRevision(env: Env, scenarioId: number): Promise<{ quotationId: number; lines: Array<{ description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; taxBp: number }>; lineItems: Array<{ lineNo: number; itemId: number }> }> {
+  const sc = await scenarioById(env, scenarioId);
+  if (!sc || !(await liveScenarios(env, sc.quotationId)).some((x) => x.id === scenarioId)) throw new EngineError("not_found", "There is no such option.");
+  const d = await deriveOption(env, sc.quotationId, sc);
+  if ("unavailable" in d) throw new EngineError("invalid_state", `This option cannot be taken: ${d.unavailable}.`);
+  const unpriced = d.lines.filter((l) => l.unitPriceMinor === null || l.netMinor === null || l.taxBp === undefined);
+  if (unpriced.length) throw new EngineError("invalid_state", `${unpriced.length} line${unpriced.length === 1 ? "" : "s"} in this option ${unpriced.length === 1 ? "has" : "have"} no price (${unpriced.map((l) => l.description).join(", ")}), so it cannot be taken as a quotation yet.`);
+  return {
+    quotationId: sc.quotationId,
+    lines: d.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor as number, taxBp: l.taxBp as number })),
+    lineItems: d.lines.flatMap((l, i) => (l.itemId === null ? [] : [{ lineNo: i + 1, itemId: l.itemId }])),
+  };
+}

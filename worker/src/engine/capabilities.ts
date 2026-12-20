@@ -34,7 +34,7 @@ import { tryIts } from "./tryit";
 import { MAX_IMPORT_ROWS, previewImport, type PartyRow } from "./import";
 import { agedPayables, agedReceivables, customerSales, jobProfit, marginFor, marginHistory, marginSuggestions, priceChange, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
-import { checkCompareInput, compareQuote, type CompareInput } from "./quote-scenarios";
+import { checkCompareInput, compareQuote, optionRevision, type CompareInput } from "./quote-scenarios";
 import { allSystems, buildSystem, checkBuildInput, checkSystemInput, describeSystem, planSystem, systemOf, type BuildInput, type SystemInput } from "./product-systems";
 import { checkQuoteCostInput, quoteCost, type QuoteCostInput } from "./quote-cost";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
@@ -419,6 +419,43 @@ export const quotationRevise: CapabilityContract<QuotationRevise> = {
   },
   async execute(env, v, c) {
     const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems, validUntil: v.validUntil, reference: v.reference, issuedOn: v.issuedOn }, ctxOf(c, "quotation.revise"));
+    return { documentId: r.documentId, number: r.number, eventId: r.eventId };
+  },
+};
+
+interface TakeOption { scenarioId: number; quotationId?: number; lines?: QuoteLine[]; lineItems?: OrderLineItem[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number }; basedOn?: { quotationVersion: number } }
+export const quotationTakeOption: CapabilityContract<TakeOption> = {
+  id: "quotation.take_option", heldType: "engine.quotation.take_option", label: "Taking a what-if option as the quotation", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
+  validate(payload) {
+    if (!isObj(payload)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(payload, ["scenarioId", "quotationId", "lines", "lineItems", "totals", "basedOn"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (!whole(payload.scenarioId)) return { ok: false, reason: "scenarioId must be a record number" };
+    const out: TakeOption = { scenarioId: payload.scenarioId };
+    if (payload.quotationId !== undefined) { if (!whole(payload.quotationId)) return { ok: false, reason: "quotationId must be a record number" }; out.quotationId = payload.quotationId; }
+    if (payload.lines !== undefined) { const l = checkLines(payload.lines); if (!l.ok) return l; out.lines = l.value; }
+    if (payload.lineItems !== undefined) { if (out.lines === undefined) return { ok: false, reason: "lineItems goes with lines" }; const li = checkLineItems(payload.lineItems, out.lines.length); if (!li.ok) return li; out.lineItems = li.value; }
+    if (payload.totals !== undefined) { const t = payload.totals; if (!isObj(t) || !whole(t.netMinor, 0) || !whole(t.taxMinor, 0) || !whole(t.grossMinor, 0)) return { ok: false, reason: "totals must be the engine's worked-out totals" }; out.totals = { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor }; }
+    if (payload.basedOn !== undefined) { if (!isObj(payload.basedOn) || stray(payload.basedOn, ["quotationVersion"]) || !whole(payload.basedOn.quotationVersion, 0)) return { ok: false, reason: "basedOn must name the version it was proposed against" }; out.basedOn = { quotationVersion: payload.basedOn.quotationVersion as number }; }
+    return { ok: true, value: out };
+  },
+  async stamp(env, value) {
+    const rev = await optionRevision(env, value.scenarioId);
+    await planQuotationRevision(env, { quotationId: rev.quotationId, lines: rev.lines });   // refuses a quotation that is replaced, accepted or unchanged BEFORE anything is held
+    return { scenarioId: value.scenarioId, quotationId: rev.quotationId, lines: rev.lines, lineItems: rev.lineItems, totals: totalsOf(rev.lines), basedOn: { quotationVersion: await versionOf(env, { kind: "document", id: rev.quotationId }) } };
+  },
+  async check(env, value) {
+    if (value.quotationId === undefined || !value.lines) throw new EngineError("invalid_input", "This option has not been resolved into lines yet.");
+    const rev = await optionRevision(env, value.scenarioId);
+    if (rev.quotationId !== value.quotationId) throw new EngineError("stale", "That option belongs to a different quotation, so it needs to be proposed again.");
+    if (value.basedOn && (await versionOf(env, { kind: "document", id: value.quotationId })) !== value.basedOn.quotationVersion) throw new EngineError("stale", "That quotation changed after this was proposed, so it needs to be proposed again.");
+    if (JSON.stringify(rev.lines) !== JSON.stringify(value.lines)) throw new EngineError("stale", "The option no longer works out to the lines shown, so it needs to be proposed again.");
+    if (value.lineItems) await planLineItems(env, value.lineItems, value.lines);
+    await planQuotationRevision(env, { quotationId: value.quotationId, lines: value.lines });
+    if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(totalsOf(value.lines))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
+  },
+  async execute(env, v, c) {
+    const r = await facts.reviseQuotation(env, { quotationId: v.quotationId as number, lines: v.lines, lineItems: v.lineItems }, ctxOf(c, "quotation.take_option"));
+    await facts.markScenarioTaken(env, { scenarioId: v.scenarioId, quotationId: v.quotationId as number, documentId: r.documentId }, ctxOf(c, "quotation.take_option"));
     return { documentId: r.documentId, number: r.number, eventId: r.eventId };
   },
 };
@@ -2253,5 +2290,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([openingBalances, itemSystemSet, supplierPricesImport, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([openingBalances, itemSystemSet, quotationTakeOption, supplierPricesImport, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

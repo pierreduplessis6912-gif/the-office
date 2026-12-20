@@ -5,7 +5,7 @@ module.exports = kit.guard('quote scenarios', async ({ check }) => {
   const eng = kit.loadEngine();
   check(Boolean(eng && eng.permissions && eng.capabilities), 'the engine exposes permissions and capabilities');
   if (!eng || !eng.permissions) return;
-  const AV = [...kit.ALL_CAPABILITIES, 'party.create', 'item.create', 'quotation.create', 'quotations.find', 'supplier_prices.import', 'item.system.set', 'quotes.compare', 'quotes.cost'];
+  const AV = [...kit.ALL_CAPABILITIES, 'party.create', 'item.create', 'quotation.create', 'quotations.find', 'supplier_prices.import', 'item.system.set', 'quotes.compare', 'quotes.cost', 'quotation.take_option', 'quotation.accept', 'quotation.revise'];
   const ENV = { BUSINESS_ID: 'eng-a' };
   const run = (spec) => kit.route({ env: ENV, seed: kit.seedReceivables(AV), ...spec });
   const body = (res) => (res.result && res.result.body) || {};
@@ -98,6 +98,45 @@ module.exports = kit.guard('quote scenarios', async ({ check }) => {
   r = await cmp(s4.steps, Q2); const on = (body(r).result.options || [])[1] || {};
   check(on.marginPercent === null && /no listed cost/.test(on.marginNote || '') && L(on, 3).unitPriceMinor === null && L(on, 3).netMinor === null && L(on, 3).costMinor > 0, 'with no cost behind the part being replaced there is no margin to carry: the new lines show their cost and no price, and the option says why');
   check(on.totals.unpricedLines === 2, 'the unpriced lines are counted, so a total is never mistaken for a full price');
+
+  // C3b: taking an option makes it the quotation, held for approval, through the ordinary revision
+  const n1 = s1.steps.filter((x) => x.path === '/engine/proposals').length;
+  const take = (before, scenarioId, role = 'accountant') => run({ before, method: 'POST', path: '/engine/proposals', role, body: { capability: 'quotation.take_option', payload: { scenarioId }, transcript: 't' } });
+  r = await take(s1.steps, o1.scenarioId);
+  const held = JSON.parse(((((r.writes || {}).pending_actions || {}).added || [])[0] || { payload: '{}' }).payload);
+  check(status(r) === 200 && body(r).status === 'held' && added(r, 'eng_document') === 0, 'taking an option is held for approval, and nothing is revised until it is approved');
+  check(held.quotationId === Q1 && held.lines.length === 3 && held.totals.netMinor === 1174451 && held.totals.taxMinor === 176168 && held.basedOn && held.basedOn.quotationVersion >= 0, `the approver sees the lines the option works out to and the totals: R11,744.51 before VAT (${JSON.stringify(held.totals)})`);
+  check(held.lineItems.length === 2 && held.lineItems.some((x) => x.itemId === 3) && held.lineItems.some((x) => x.itemId === 4) && held.lines.some((x) => x.description === 'Fitting labour'), 'the products keep their stock links on the new lines, and labour is carried');
+  const t1 = seq(); t1.steps.push(...s1.steps); t1.setN(n1); t1.do('quotation.take_option', { scenarioId: o1.scenarioId });
+  const qs = ((body(await run({ before: t1.steps, method: 'GET', path: '/engine/quotations?status=any', role: 'accountant' })).result || {}).quotations || []);
+  const oldQ = qs.find((x) => x.id === Q1) || {}, newQ = qs.find((x) => x.id !== Q1 && x.id !== Q2) || {};
+  check(oldQ.status === 'superseded' && newQ.id > 0 && newQ.status === 'open', `the original is superseded and a new open revision stands in its place (${oldQ.status}, ${newQ.status})`);
+  r = await cmp(t1.steps, newQ.id); check(status(r) === 200 && body(r).result.options.length === 1 && Math.round(body(r).result.options[0].totals.netMinor) === 1174451, 'the new quotation is the vinyl job: R11,744.51 before VAT');
+  r = await cmp(t1.steps, Q1); check(body(r).result.options.length === 1, 'the option that was taken no longer shows beside the old quote');
+  r = await add(t1.steps, { quotationId: Q1, fromItemId: 1, toItemId: 6 }); check(status(r) >= 400 && /replaced by a later revision/.test(JSON.stringify(body(r))), 'an option cannot be made on a quote that has been replaced');
+  // an option that has an unpriced line cannot be taken
+  r = await take(s4.steps, on.scenarioId); check(status(r) >= 400 && status(r) < 500 && /no price/.test(JSON.stringify(body(r))), 'an option with lines that have no price cannot be taken as a quotation');
+  // the quote changed after the proposal: approving is refused and nothing is revised
+  const t2 = seq(); t2.steps.push(...s1.steps); t2.setN(n1);
+  t2.steps.push({ method: 'POST', path: '/engine/proposals', role: 'accountant', body: { capability: 'quotation.take_option', payload: { scenarioId: o1.scenarioId }, transcript: 't' } });
+  t2.steps.push({ method: 'POST', path: '/engine/proposals', role: 'accountant', body: { capability: 'quotation.revise', payload: { quotationId: Q1, validUntil: '2027-01-31' }, transcript: 't' } }, { method: 'POST', path: `/actions/${n1 + 2}/confirm`, role: 'accountant', body: {} });
+  r = await run({ before: t2.steps, method: 'POST', path: `/actions/${n1 + 1}/confirm`, role: 'accountant', body: {} });
+  check(status(r) >= 400 && status(r) < 500, `approving an option after its quote has changed is refused (${status(r)})`);
+  const qs2 = ((body(await run({ before: t2.steps, method: 'GET', path: '/engine/quotations?status=any', role: 'accountant' })).result || {}).quotations || []);
+  check(qs2.length === 3, 'and nothing was revised from the stale option: only the other revision exists');
+  // the option works out differently after it was proposed (the vinyl system was re-recorded): approving is refused
+  const t3 = seq(); t3.steps.push(...s1.steps); t3.setN(n1);
+  t3.steps.push({ method: 'POST', path: '/engine/proposals', role: 'accountant', body: { capability: 'quotation.take_option', payload: { scenarioId: o1.scenarioId }, transcript: 't' } });
+  t3.steps.push({ method: 'POST', path: '/engine/proposals', role: 'accountant', body: { capability: 'item.system.set', payload: { itemId: 3, wastagePercent: 20, companions: [] }, transcript: 't' } }, { method: 'POST', path: `/actions/${n1 + 2}/confirm`, role: 'accountant', body: {} });
+  r = await run({ before: t3.steps, method: 'POST', path: `/actions/${n1 + 1}/confirm`, role: 'accountant', body: {} });
+  check(status(r) >= 400 && status(r) < 500, `an option that no longer works out to the lines the approver saw is refused (${status(r)})`);
+  const qs3 = ((body(await run({ before: t3.steps, method: 'GET', path: '/engine/quotations?status=any', role: 'accountant' })).result || {}).quotations || []);
+  check(qs3.length === 2, 'and nothing was revised from it');
+  // an accepted quote cannot be revised, so its option cannot be taken
+  const ac = seq(); ac.steps.push(...s1.steps); ac.setN(n1); ac.do('quotation.accept', { quotationId: Q1 });
+  r = await take(ac.steps, o1.scenarioId); check(status(r) >= 400 && status(r) < 500, 'an accepted quotation cannot be replaced by an option');
+  r = await take(s1.steps, 99999); check(status(r) === 404 || (status(r) >= 400 && status(r) < 500), 'an option that does not exist cannot be taken');
+  r = await take(s1.steps, o1.scenarioId, 'installer'); check(status(r) === 403, 'field staff cannot take an option');
 
   // refusals
   const bad = async (payload, why, rx, role = 'accountant') => { const q = await add(w.steps, payload, role); check(status(q) >= 400 && status(q) < 500 && rx.test(JSON.stringify(body(q))), why); };

@@ -831,6 +831,10 @@ export async function dropScenario(env: Env, scenarioId: number, ctx: Ctx): Prom
     return { eventId: await appendEvent(tx, "scenario.dropped", ctx, { scenarioId, quotationId: sc.quotationId }) };
   });
 }
+// Taking a scenario: the revision it makes is the ordinary quotation revision (reviseQuotation); this records which option it came from, so the new revision traces to what was compared.
+export async function markScenarioTaken(env: Env, input: { scenarioId: number; quotationId: number; documentId: number }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "scenario.taken", ctx, { scenarioId: input.scenarioId, quotationId: input.quotationId, documentId: input.documentId }) }));
+}
 // A customer RETURN: stock comes back at the ORIGINAL cost of the issue it reverses (an adjust_in movement with the reason customer return), tied to that issue by a stock.returned event.
 export async function returnStock(env: Env, input: ReturnInput, ctx: Ctx): Promise<{ moveId: number; valueMinor: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
