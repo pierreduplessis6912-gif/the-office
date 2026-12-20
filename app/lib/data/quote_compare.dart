@@ -1,0 +1,130 @@
+// The side-by-side of a quotation and its what-if options (GET-like read: POST /engine/quotes/compare). The app only READS what the engine worked out: every price, cost, profit and margin arrives finished and is only formatted here.
+// Nothing is computed in the app. Every reader is defensive: it never throws and returns null (or leaves a field out) when the answer is not the expected shape.
+import '../engine/engine_api.dart';
+
+/// An engine that can compare a quotation with its options (the real one over HTTP; the recorded demo does not).
+abstract class QuoteCompareApi {
+  /// POST /engine/quotes/compare {quotationId}: the original and each live option, with lines and totals.
+  Future<EngineResponse> quoteCompare(int quotationId);
+}
+
+class CompareLine {
+  final String description;
+  final int quantityMilli;
+  final String unit;
+  final int? netMinor;
+  final int? costMinor;
+  final String source; // original, carried or new
+  final String why;
+  const CompareLine({required this.description, required this.quantityMilli, required this.unit, required this.netMinor, required this.costMinor, required this.source, required this.why});
+}
+
+class CompareOption {
+  final int scenarioId; // 0 for the original
+  final String label;
+  final String unavailable; // empty when the option can be shown
+  final List<CompareLine> lines;
+  final int netMinor;
+  final int costMinor;
+  final int profitMinor;
+  final double? marginPercent;
+  final int unpricedLines;
+  final int vsNetMinor; // difference from the original, as the engine worked it out
+  final int vsProfitMinor;
+  final String note;
+  final String marginNote;
+  const CompareOption({
+    required this.scenarioId,
+    required this.label,
+    required this.unavailable,
+    required this.lines,
+    required this.netMinor,
+    required this.costMinor,
+    required this.profitMinor,
+    required this.marginPercent,
+    required this.unpricedLines,
+    required this.vsNetMinor,
+    required this.vsProfitMinor,
+    required this.note,
+    required this.marginNote,
+  });
+  bool get isOriginal => scenarioId == 0;
+  bool get canBeTaken => !isOriginal && unavailable.isEmpty && unpricedLines == 0;
+}
+
+class QuoteCompareView {
+  final int quotationId;
+  final List<CompareOption> options;
+  final String note;
+  const QuoteCompareView({required this.quotationId, required this.options, required this.note});
+}
+
+int? _int(Object? v) => v is int ? v : (v is num && v == v.roundToDouble() ? v.toInt() : null);
+
+CompareLine? _line(Object? v) {
+  if (v is! Map) return null;
+  final description = v['description'];
+  final qty = _int(v['quantityMilli']);
+  if (description is! String || qty == null) return null;
+  return CompareLine(
+    description: description,
+    quantityMilli: qty,
+    unit: v['unit'] is String ? v['unit'] as String : '',
+    netMinor: _int(v['netMinor']),
+    costMinor: _int(v['costMinor']),
+    source: v['source'] is String ? v['source'] as String : '',
+    why: v['why'] is String ? v['why'] as String : '',
+  );
+}
+
+CompareOption? _option(Object? v) {
+  if (v is! Map) return null;
+  final label = v['label'];
+  if (label is! String) return null;
+  final scenarioId = v['scenarioId'] == null ? 0 : _int(v['scenarioId']);
+  if (scenarioId == null) return null;
+  final unavailable = v['unavailable'] is String ? v['unavailable'] as String : '';
+  final lines = <CompareLine>[];
+  final rawLines = v['lines'];
+  if (rawLines is List) {
+    for (final l in rawLines) {
+      final line = _line(l);
+      if (line != null) lines.add(line);
+    }
+  }
+  final totals = v['totals'] is Map ? v['totals'] as Map : const <Object?, Object?>{};
+  final vs = v['vsOriginal'] is Map ? v['vsOriginal'] as Map : const <Object?, Object?>{};
+  final margin = totals['marginPercent'];
+  return CompareOption(
+    scenarioId: scenarioId,
+    label: label,
+    unavailable: unavailable,
+    lines: lines,
+    netMinor: _int(totals['netMinor']) ?? 0,
+    costMinor: _int(totals['costMinor']) ?? 0,
+    profitMinor: _int(totals['profitMinor']) ?? 0,
+    marginPercent: margin is num ? margin.toDouble() : null,
+    unpricedLines: _int(totals['unpricedLines']) ?? 0,
+    vsNetMinor: _int(vs['netMinor']) ?? 0,
+    vsProfitMinor: _int(vs['profitMinor']) ?? 0,
+    note: v['note'] is String ? v['note'] as String : '',
+    marginNote: v['marginNote'] is String ? v['marginNote'] as String : '',
+  );
+}
+
+/// The compare answer as options, original first. Null when the engine refused or the answer is not the expected shape.
+QuoteCompareView? parseQuoteCompare(int status, Object? body) {
+  if (status != 200 || body is! Map || body['status'] != 'ok') return null;
+  final result = body['result'];
+  if (result is! Map) return null;
+  final quotationId = _int(result['quotationId']);
+  final raw = result['options'];
+  if (quotationId == null || raw is! List) return null;
+  final options = <CompareOption>[];
+  for (final o in raw) {
+    final option = _option(o);
+    if (option != null) options.add(option);
+  }
+  if (options.isEmpty) return null;
+  return QuoteCompareView(quotationId: quotationId, options: options, note: result['note'] is String ? result['note'] as String : '');
+}

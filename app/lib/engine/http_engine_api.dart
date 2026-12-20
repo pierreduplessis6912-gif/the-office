@@ -13,12 +13,13 @@ import '../data/glossary.dart' show GlossaryWriter;
 import '../data/calendar.dart' show CalendarApi;
 import '../data/count_plan.dart' show CountApi;
 import '../data/stock.dart' show StockApi;
+import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -208,6 +209,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   @override
   Future<EngineResponse> quotations() => _get('/engine/quotations');
+
+  @override
+  Future<EngineResponse> quoteCompare(int quotationId) => quotationId < 1 ? Future<EngineResponse>.value(_notFound) : _postSent('/engine/quotes/compare', <String, Object?>{'quotationId': quotationId});
 
   @override
   Future<EngineResponse> attention() => _get('/engine/attention');

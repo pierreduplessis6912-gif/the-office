@@ -7,6 +7,8 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'record_page.dart';
 import 'quotation_form.dart';
+import 'quote_compare_page.dart';
+import '../data/quote_compare.dart' show QuoteCompareApi;
 
 class QuotesRoom extends StatefulWidget {
   final EngineApi api;
@@ -72,6 +74,12 @@ class _QuotesRoomState extends State<QuotesRoom> {
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(q.grossMinor)),
             if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
+            if (widget.api is QuoteCompareApi)
+              TextButton(
+                key: Key('quote-compare-${q.id}'),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QuoteComparePage(api: widget.api, quotationId: q.id, title: title))),
+                child: const Text('Compare'),
+              ),
           ]),
         ]),
       ),

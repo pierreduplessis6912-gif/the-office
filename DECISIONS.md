@@ -671,7 +671,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [6. Step 2 built](docs/decisions/inventory-units.md) (new)
 - [7. Part two built: orders, invoices and the price list](docs/decisions/inventory-units.md) (new)
 
-### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (12 sections, listed 2026-12-20)
+### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (13 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)
 - [2. Decided by Pierre (2026-12-20)](docs/decisions/quote-cost.md) (new)
 - [3. Proposed build (each piece approved on its own)](docs/decisions/quote-cost.md) (new)
@@ -684,6 +684,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [10. C3 design: scenarios and the side-by-side (decided with Pierre 2026-12-20)](docs/decisions/quote-cost.md) (new)
 - [11. C3a built (2026-12-20)](docs/decisions/quote-cost.md) (new)
 - [12. C3b built (2026-12-20)](docs/decisions/quote-cost.md) (new)
+- [13. C4 step 1: the side-by-side screen (2026-12-20)](docs/decisions/quote-cost.md) (new)
 
 ### [supplier-prices](docs/decisions/supplier-prices.md): Supplier price lists and how they steer stock and ordering (11 sections, listed 2026-12-19)
 

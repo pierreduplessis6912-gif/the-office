@@ -1,0 +1,108 @@
+// The side-by-side (lib/engine/quote_compare_page.dart) and its parser (parseQuoteCompare). Pinned: the original and one option show the engine's own figures (price, cost, what it keeps, the difference);
+// an option that cannot be shown says why; an option with an unpriced line cannot be taken; taking one sends a held proposal (quotation.take_option) and says it is waiting for approval; an unreadable answer says so.
+// Recorded client, no network.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/data/quote_compare.dart';
+import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/engine/engine_fixtures.dart';
+import 'package:the_office/engine/quote_compare_page.dart';
+
+class _CompareApi extends FixtureEngineApi implements QuoteCompareApi {
+  final EngineResponse answer;
+  final List<String> proposed = <String>[];
+  Object? lastPayload;
+  _CompareApi(Map<String, EngineResponse> fixtures, this.answer) : super(fixtures);
+  @override
+  Future<EngineResponse> quoteCompare(int quotationId) async => answer;
+  @override
+  Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
+    proposed.add(capability);
+    lastPayload = payload;
+    return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'summary': 'Take the option'});
+  }
+}
+
+Map<String, Object?> _line(String d, int net, int? cost, String source) =>
+    <String, Object?>{'description': d, 'quantityMilli': 22000, 'unit': 'm2', 'netMinor': net, 'costMinor': cost, 'source': source};
+
+Map<String, Object?> _totals(int net, int cost, double? margin, int unpriced) =>
+    <String, Object?>{'netMinor': net, 'costMinor': cost, 'profitMinor': net - cost, 'marginPercent': margin, 'unpricedLines': unpriced};
+
+EngineResponse _answer(List<Object?> options) => EngineResponse(200, <String, Object?>{
+      'status': 'ok',
+      'result': <String, Object?>{'quotationId': 3, 'options': options, 'note': 'Costs cover the lines that have a listed cost.'},
+    });
+
+final Map<String, Object?> _original = <String, Object?>{'id': 0, 'scenarioId': null, 'label': 'Azura laminate', 'lines': <Object?>[_line('Azura laminate', 986000, 506000, 'original')], 'totals': _totals(986000, 506000, 48.7, 0)};
+final Map<String, Object?> _vinyl = <String, Object?>{
+  'id': 1,
+  'scenarioId': 11,
+  'label': 'Stick-down vinyl',
+  'lines': <Object?>[_line('Stick-down vinyl', 1174451, 624319, 'new')],
+  'totals': _totals(1174451, 624319, 46.8, 0),
+  'vsOriginal': <String, Object?>{'netMinor': 188451, 'profitMinor': 70132},
+};
+
+Future<void> _open(WidgetTester tester, EngineApi api) async {
+  await tester.pumpWidget(MaterialApp(home: QuoteComparePage(api: api, quotationId: 3, title: 'Mokoena')));
+  await tester.pump(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 100));
+}
+
+void main() {
+  final fixtures = engineResponsesFrom(engineFixtureJson);
+
+  test('the parser reads the original first and says null for an unreadable answer', () {
+    final view = parseQuoteCompare(200, _answer(<Object?>[_original, _vinyl]).body);
+    expect(view!.options.map((o) => o.scenarioId).toList(), <int>[0, 11]);
+    expect(view.options.last.vsNetMinor, 188451);
+    expect(view.options.last.canBeTaken, isTrue);
+    expect(view.options.first.canBeTaken, isFalse);
+    expect(parseQuoteCompare(500, <String, Object?>{'error': 'x'}), isNull);
+    expect(parseQuoteCompare(200, 'nonsense'), isNull);
+    expect(parseQuoteCompare(200, _answer(<Object?>[]).body), isNull);
+  });
+
+  testWidgets('the original and the option show the engine figures and the difference', (tester) async {
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl])));
+    expect(find.byKey(const Key('compare-card-0')), findsOneWidget);
+    expect(find.byKey(const Key('compare-card-11')), findsOneWidget);
+    expect(find.textContaining('9'), findsWidgets);
+    expect(find.byKey(const Key('compare-delta')), findsOneWidget);
+    expect(find.byKey(const Key('compare-take')), findsOneWidget);
+    expect(find.text('In-house only'), findsOneWidget);
+  });
+
+  testWidgets('taking the option sends a held proposal and says it is waiting for approval', (tester) async {
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
+    await _open(tester, api);
+    await tester.tap(find.byKey(const Key('compare-take')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(api.proposed, <String>['quotation.take_option']);
+    expect((api.lastPayload as Map)['scenarioId'], 11);
+    expect(find.byKey(const Key('compare-sent')), findsOneWidget);
+  });
+
+  testWidgets('an option with an unpriced line cannot be taken', (tester) async {
+    final unpriced = <String, Object?>{..._vinyl, 'totals': _totals(1174451, 624319, 46.8, 2)};
+    final api = _CompareApi(fixtures, _answer(<Object?>[_original, unpriced]));
+    await _open(tester, api);
+    final button = tester.widget<FilledButton>(find.byKey(const Key('compare-take')));
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('an option that cannot be shown says why, and with no options the page says so', (tester) async {
+    final gone = <String, Object?>{'id': 1, 'scenarioId': 12, 'label': 'Old option', 'unavailable': 'a product in this option no longer exists'};
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[_original, gone])));
+    expect(find.byKey(const Key('compare-unavailable')), findsOneWidget);
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[_original])));
+    expect(find.byKey(const Key('compare-none')), findsOneWidget);
+  });
+
+  testWidgets('an unreadable answer says so', (tester) async {
+    await _open(tester, _CompareApi(fixtures, const EngineResponse(500, <String, Object?>{'error': 'x'})));
+    expect(find.byKey(const Key('compare-error')), findsOneWidget);
+  });
+}
