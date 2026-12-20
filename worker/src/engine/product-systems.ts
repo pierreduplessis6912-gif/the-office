@@ -1,7 +1,7 @@
 // Product systems (docs/decisions/quote-cost.md, piece C2): what ONE main product needs around it, recorded once per main item: a wastage allowance and its companions, each with a rule. EVENT-ONLY (`item.system`, the latest per item stands; no schema change). A product with no system recorded is said so and nothing is assumed; a system may list no companions on purpose (laminate needs underlay and no adhesive; stick-down vinyl needs adhesive and no underlay). Companion quantities round UP to whole units (you buy whole tubs and rolls); wastage is added to the main quantity BEFORE the companions are worked out. The build is a derived read with each line's listed cost from quote-cost.ts.
 import type { Env } from "../types";
 import { EngineError } from "./errors";
-import { costOfLine, wantedFor, type NoCostReason } from "./quote-cost";
+import { costOfLine, isIsoDay, wantedFor, type NoCostReason } from "./quote-cost";
 import { itemProfile, type ItemProfile } from "./stock";
 import { resolveUnit, unitsOf } from "./units";
 
@@ -86,13 +86,14 @@ export async function describeSystem(env: Env, s: ProductSystem) {
   return { itemId: s.itemId, itemName: await name(s.itemId), wastagePercent: s.wastageBp / 100, companions: await Promise.all(s.companions.map(async (c) => ({ ...c, itemName: await name(c.itemId) }))), recorded: true as const };
 }
 
-export interface BuildInput { itemId: number; quantityMilli: number; unit?: string; marginPercent?: number }
+export interface BuildInput { itemId: number; quantityMilli: number; unit?: string; marginPercent?: number; asOf?: string }
 export function checkBuildInput(v: unknown): { ok: true; value: BuildInput } | { ok: false; reason: string } {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => !["itemId", "quantityMilli", "unit", "marginPercent"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  const stray = Object.keys(v).find((k) => !["itemId", "quantityMilli", "unit", "marginPercent", "asOf"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   if (!wholeIn(v.itemId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId must be a record number" };
   if (!wholeIn(v.quantityMilli, 1, MAX_MILLI)) return { ok: false, reason: "quantityMilli must be a whole number of thousandths, 1 or more" };
   const out: BuildInput = { itemId: v.itemId, quantityMilli: v.quantityMilli };
+  if (v.asOf !== undefined) { if (!isIsoDay(v.asOf)) return { ok: false, reason: "asOf must be a real date (YYYY-MM-DD)" }; out.asOf = v.asOf; }
   if (v.unit !== undefined) { if (typeof v.unit !== "string" || v.unit.trim() === "" || v.unit.length > 20) return { ok: false, reason: "unit must be a unit name of at most 20 characters" }; out.unit = v.unit.trim(); }
   if (v.marginPercent !== undefined) { const m = v.marginPercent; if (typeof m !== "number" || !Number.isFinite(m) || m < 0 || m >= 100 || Math.round(m * 100) !== m * 100) return { ok: false, reason: "marginPercent must be a percent from 0 up to (not including) 100, with at most 2 decimals" }; out.marginPercent = m; }
   return { ok: true, value: out };
@@ -120,7 +121,7 @@ export async function buildSystem(env: Env, input: BuildInput) {
   const cache: Parameters<typeof costOfLine>[4] = new Map();
   const perUnit = new Map<number, bigint>();
   const addLine = async (l: Omit<BuildLine, "costed">, itemId: number, unitName: string, qty: number) => {
-    const c = await costOfLine(env, itemId, unitName, qty, cache);
+    const c = await costOfLine(env, itemId, unitName, qty, cache, input.asOf);
     const line: BuildLine = { ...l, costed: c.ok };
     if (c.ok) { line.supplierId = c.supplierId; line.supplierName = c.supplierName; line.costMinor = c.costMinor; perUnit.set(lines.length, c.perLineUnitMilli); } else line.costWhy = COST_WHY[c.reason];
     lines.push(line);

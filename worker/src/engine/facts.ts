@@ -24,6 +24,7 @@ import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } f
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
 import { planAdjust, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
+import { liveScenarios, planScenario, scenarioById, type ScenarioInput } from "./quote-scenarios";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
@@ -813,6 +814,21 @@ export async function recordItemSystem(env: Env, input: SystemInput, ctx: Ctx): 
     const plan = await planSystem(tx, input);
     const eventId = await appendEvent(tx, "item.system", ctx, { itemId: input.itemId, wastageBp: plan.wastageBp, companions: plan.companions });
     return { eventId };
+  });
+}
+// A SCENARIO on a finished quote (docs/decisions/quote-cost.md, C3): a working copy, recorded at once and attributed, never held; it changes nothing on the books. Only what was asked is kept (the quote, the swap, the day whose supplier lists apply); the figures are derived when read.
+export async function addScenario(env: Env, input: ScenarioInput, ctx: Ctx): Promise<{ scenarioId: number }> {
+  return inTransaction(env, async (tx) => {
+    const plan = await planScenario(tx, input);
+    const scenarioId = await appendEvent(tx, "scenario.added", ctx, { quotationId: input.quotationId, fromItemId: input.fromItemId, toItemId: input.toItemId, ...(input.unit !== undefined ? { unit: input.unit } : {}), name: plan.name, listsAsOf: new Date().toISOString().slice(0, 10) });
+    return { scenarioId };
+  });
+}
+export async function dropScenario(env: Env, scenarioId: number, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const sc = await scenarioById(tx, scenarioId);
+    if (!sc || !(await liveScenarios(tx, sc.quotationId)).some((x) => x.id === scenarioId)) throw new EngineError("not_found", "There is no such option to drop.");
+    return { eventId: await appendEvent(tx, "scenario.dropped", ctx, { scenarioId, quotationId: sc.quotationId }) };
   });
 }
 // A customer RETURN: stock comes back at the ORIGINAL cost of the issue it reverses (an adjust_in movement with the reason customer return), tied to that issue by a stock.returned event.

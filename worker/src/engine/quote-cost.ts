@@ -7,6 +7,7 @@ import { itemProfile } from "./stock";
 import { comparePrices } from "./supplier-prices";
 import { resolveUnit } from "./units";
 
+export const isIsoDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 const halfUp = (n: bigint, d: bigint): bigint => (2n * n + d) / (2n * d);
 
 export type NoCostReason = "no_item" | "item_missing" | "unit_unknown" | "no_preferred_supplier" | "no_listed_cost";
@@ -18,12 +19,12 @@ const WHY: Record<NoCostReason, string> = {
   no_listed_cost: "the preferred supplier has no listed cost for it",
 };
 /** The cost of `quantityMilli` of an item in one of its units, at the PREFERRED supplier's listed cost in force; or why it cannot be costed. Shared by a quote's lines and a product system's lines. */
-export async function costOfLine(env: Env, itemId: number, unit: string | null, quantityMilli: number, cache: Map<number, Awaited<ReturnType<typeof comparePrices>> | null>): Promise<
+export async function costOfLine(env: Env, itemId: number, unit: string | null, quantityMilli: number, cache: Map<number, Awaited<ReturnType<typeof comparePrices>> | null>, asOf?: string): Promise<
   { ok: true; costMinor: number; perLineUnitMilli: bigint; supplierId: number; supplierName: string | null } | { ok: false; reason: NoCostReason }> {
   const item = await itemProfile(env, itemId); if (!item) return { ok: false, reason: "item_missing" };
   const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === null) return { ok: false, reason: "unit_unknown" };
   if (item.preferredSupplierId === null) return { ok: false, reason: "no_preferred_supplier" };
-  if (!cache.has(itemId)) cache.set(itemId, await comparePrices(env, itemId));
+  if (!cache.has(itemId)) cache.set(itemId, await comparePrices(env, itemId, asOf));
   const pref = cache.get(itemId)!.prices.find((p) => p.supplierId === item.preferredSupplierId && p.preferred);
   if (!pref) return { ok: false, reason: "no_listed_cost" };
   const factor = BigInt(u === "stock" ? 1_000_000 : u.factorMicro);
@@ -42,15 +43,16 @@ export interface QuoteCostLine {
   lineNo: number; description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; netMinor: number; itemId: number | null;
   costed: boolean; why?: string; supplierId?: number; supplierName?: string | null; costMinor?: number; profitMinor?: number; marginPercent?: number | null; wanted?: WantedMargin;
 }
-export interface QuoteCostInput { quotationId: number; marginPercent?: number; lines?: Array<{ lineNo: number; marginPercent: number }> }
+export interface QuoteCostInput { quotationId: number; asOf?: string; marginPercent?: number; lines?: Array<{ lineNo: number; marginPercent: number }> }
 
 export function checkQuoteCostInput(v: unknown): { ok: true; value: QuoteCostInput } | { ok: false; reason: string } {
   if (typeof v !== "object" || v === null || Array.isArray(v)) return { ok: false, reason: "the request must be an object" };
   const o = v as Record<string, unknown>;
-  const stray = Object.keys(o).find((k) => !["quotationId", "marginPercent", "lines"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
+  const stray = Object.keys(o).find((k) => !["quotationId", "asOf", "marginPercent", "lines"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   if (!Number.isInteger(o.quotationId) || (o.quotationId as number) < 1) return { ok: false, reason: "quotationId must be a record number" };
   const pct = (x: unknown, label: string): string | null => (typeof x === "number" && Number.isFinite(x) && x >= 0 && x < 100 && Math.round(x * 100) === x * 100 ? null : `${label} must be a percent from 0 up to (not including) 100, with at most 2 decimals`);
   const out: QuoteCostInput = { quotationId: o.quotationId as number };
+  if (o.asOf !== undefined) { if (!isIsoDay(o.asOf)) return { ok: false, reason: "asOf must be a real date (YYYY-MM-DD)" }; out.asOf = o.asOf; }
   if (o.marginPercent !== undefined) { const e = pct(o.marginPercent, "marginPercent"); if (e) return { ok: false, reason: e }; out.marginPercent = o.marginPercent as number; }
   if (o.lines !== undefined) {
     if (!Array.isArray(o.lines) || o.lines.length > 200) return { ok: false, reason: "lines must be a list of at most 200 {lineNo, marginPercent}" };
@@ -80,7 +82,7 @@ export async function quoteCost(env: Env, input: QuoteCostInput) {
     const row: QuoteCostLine = { lineNo, description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, netMinor, itemId, costed: false };
     const no = (r: NoCostReason) => { row.why = WHY[r]; out.push(row); };
     if (itemId === null) { no("no_item"); continue; }
-    const c = await costOfLine(env, itemId, l.unit, l.quantityMilli, cache);
+    const c = await costOfLine(env, itemId, l.unit, l.quantityMilli, cache, input.asOf);
     if (!c.ok) { no(c.reason); continue; }
     const { costMinor, perLineUnitMilli } = c;
     row.costed = true; row.supplierId = c.supplierId; row.supplierName = c.supplierName; row.costMinor = costMinor; row.profitMinor = netMinor - costMinor;

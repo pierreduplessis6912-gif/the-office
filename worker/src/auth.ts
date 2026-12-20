@@ -906,6 +906,8 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/ledger\/(trial-balance|account|profit-and-loss|balance-sheet|suspense|reconciliation|bank-suggestions|bank-reconciliation|bank-accounts|cash-flow|cash-flow-indirect|years)$/, anyOf: ["can_know_profit", "can_manage_settings"] },
   { method: "GET", path: /^\/engine\/item-systems$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/item-systems\/build$/, anyOf: ["can_make_quotes"] },
+  { method: "POST", path: /^\/engine\/quotes\/compare$/, anyOf: ["can_make_quotes"] },
+  { method: "POST", path: /^\/engine\/quotes\/scenarios(\/drop)?$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/cost$/, anyOf: ["can_make_quotes"] },
   { method: "GET", path: /^\/engine\/supplier-prices$/, anyOf: ["can_manage_invoices"] },
   { method: "GET", path: /^\/engine\/supplier-prices\/compare$/, anyOf: ["can_manage_invoices"] },
