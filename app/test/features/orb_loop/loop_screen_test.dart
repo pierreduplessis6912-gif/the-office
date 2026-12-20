@@ -128,7 +128,11 @@ void main() {
 
   testWidgets('Everything offers Quotations as a room when the app hands one in, and opens it', (t) async {
     phone(t);
-    await t.pumpWidget(MaterialApp(home: LoopScreen(api: FakeApi(), everything: (_) => const Scaffold(body: Text('The rest of the app')), quotes: (_) => const Scaffold(body: Text('The quotes room')))));
+    await t.pumpWidget(MaterialApp(
+      theme: officeTheme(),
+      builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(disableAnimations: true), child: w!),
+      home: LoopScreen(api: FakeApi(), everything: (_) => const Scaffold(body: Text('The rest of the app')), quotes: (_) => const Scaffold(body: Text('The quotes room'))),
+    ));
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Everything'));
     await t.pumpAndSettle();
