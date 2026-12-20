@@ -156,6 +156,7 @@ function catalogue(): Entry[] {
     speechEntry("quotes.compare"),
     speechEntry("quotation.reprice"),
     speechEntry("quotes.option_margin"),
+    speechEntry("quotation.link_lines"),
     speechEntry("reports.margin"),
     speechEntry("reports.margin_history"),
     speechEntry("reports.margin_suggestions"),

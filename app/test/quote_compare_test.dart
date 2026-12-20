@@ -272,6 +272,38 @@ void main() {
     expect(find.byKey(const Key('compare-mic')), findsNothing);
   });
 
+  testWidgets('lines with no product are listed with the engine\'s suggestions, and a tap proposes the link (held, nothing recorded here)', (tester) async {
+    final res = EngineResponse(200, <String, Object?>{
+      'status': 'ok',
+      'result': <String, Object?>{
+        'quotationId': 3,
+        'options': <Object?>[_original],
+        'note': '',
+        'unlinked': <Object?>[
+          <String, Object?>{'lineNo': 2, 'description': 'Adhesive', 'unit': 'tub', 'candidates': <Object?>[<String, Object?>{'itemId': 4, 'name': 'Adhesive', 'sku': 'ADH-1'}]},
+          <String, Object?>{'lineNo': 4, 'description': 'Fitting labour', 'unit': 'm2', 'candidates': <Object?>[]},
+        ],
+      },
+    });
+    final api = _CompareApi(fixtures, res);
+    await _open(tester, api);
+    expect(find.byKey(const Key('link-panel')), findsOneWidget);
+    expect(find.byKey(const Key('link-line-2')), findsOneWidget);
+    expect(find.byKey(const Key('link-line-4')), findsOneWidget);
+    expect(find.byKey(const Key('link-4-0')), findsNothing);
+    await tester.tap(find.byKey(const Key('link-2-4')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(api.sentCaps, contains('quotation.link_lines'));
+    expect((api.lastPayload as Map)['links'], <Object?>[<String, Object?>{'lineNo': 2, 'itemId': 4}]);
+    expect((api.lastPayload as Map)['quotationId'], 3);
+  });
+
+  testWidgets('a quote whose lines all name a product shows no link panel', (tester) async {
+    await _open(tester, _CompareApi(fixtures, _answer(<Object?>[_original])));
+    expect(find.byKey(const Key('link-panel')), findsNothing);
+  });
+
   Finder inPanel(String key) => find.descendant(of: find.byKey(const Key('reprice-panel')), matching: find.byKey(Key(key)));
 
   testWidgets('the dial on the quote is closed until asked, then starts at the margin the quote is at', (tester) async {

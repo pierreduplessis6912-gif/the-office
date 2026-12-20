@@ -4,8 +4,8 @@ import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { buildSystem, systemOf, type CompanionRule } from "./product-systems";
 import { isIsoDay, quoteCost, type QuoteCostLine } from "./quote-cost";
-import { allQuotations, quotationLineItems, quotationLines } from "./quotations";
-import { itemProfile } from "./stock";
+import { allQuotations, quotationLineItems, quotationLines, type QuoteLine } from "./quotations";
+import { allItemIds, itemProfile, planLineItems } from "./stock";
 import { resolveUnit } from "./units";
 
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
@@ -162,6 +162,37 @@ export async function repriceRevision(env: Env, quotationId: number, marginPerce
   };
 }
 
+const WORD = (t: string): string[] => t.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3);
+const STEM = (w: string): string => (w.length > 4 && w.endsWith("s") ? w.slice(0, -1) : w);
+
+/** The lines of a quote that name no stock item, each with the items its words point at (at most three, best first). The engine never links one by itself: it only says which it thinks, and a person confirms. */
+export async function unlinkedLines(env: Env, quotationId: number): Promise<Array<{ lineNo: number; description: string; unit: string | null; candidates: Array<{ itemId: number; name: string; sku: string }> }>> {
+  const lines = await quotationLines(env, quotationId), named = new Set((await quotationLineItems(env, quotationId)).map((x) => x.lineNo));
+  const items = (await Promise.all((await allItemIds(env)).map((id) => itemProfile(env, id)))).filter((p): p is NonNullable<typeof p> => p !== null && p.active);
+  return lines.flatMap((l, i) => {
+    if (named.has(i + 1)) return [];
+    const words = new Set(WORD(l.description).map(STEM));
+    const scored = items.map((p) => ({ p, hits: WORD(`${p.name} ${p.sku}`).map(STEM).filter((w) => words.has(w)).length }))
+      .filter((x) => x.hits > 0 && (l.unit === null || resolveUnit(x.p, l.unit) !== null))
+      .sort((a, b) => b.hits - a.hits || a.p.id - b.p.id).slice(0, 3);
+    return [{ lineNo: i + 1, description: l.description, unit: l.unit, candidates: scored.map((x) => ({ itemId: x.p.id, name: x.p.name, sku: x.p.sku })) }];
+  });
+}
+
+/** What linking lines means: the quote's own lines, unchanged, with the new links added to the ones it already has. Each link must name a line that has none and an active item whose units fit the line. */
+export async function linkRevision(env: Env, quotationId: number, links: Array<{ lineNo: number; itemId: number }>): Promise<{ quotationId: number; lines: QuoteLine[]; lineItems: Array<{ lineNo: number; itemId: number }> }> {
+  if (!Array.isArray(links) || links.length === 0) throw new EngineError("invalid_input", "Say which line is which product.");
+  const lines = await quotationLines(env, quotationId), have = await quotationLineItems(env, quotationId);
+  if (lines.length === 0) throw new EngineError("not_found", "There is no such quotation.");
+  for (const k of links) {
+    if (!Number.isSafeInteger(k.lineNo) || k.lineNo < 1 || k.lineNo > lines.length) throw new EngineError("invalid_input", `This quote has ${lines.length} line(s); there is no line ${k.lineNo}.`);
+    if (have.some((x) => x.lineNo === k.lineNo)) throw new EngineError("invalid_state", `Line ${k.lineNo} (${lines[k.lineNo - 1]!.description}) already names a product.`);
+  }
+  if (new Set(links.map((k) => k.lineNo)).size !== links.length) throw new EngineError("invalid_input", "The same line is named twice.");
+  await planLineItems(env, links, lines);
+  return { quotationId, lines, lineItems: [...have, ...links.map((k) => ({ lineNo: k.lineNo, itemId: k.itemId }))].sort((a, b) => a.lineNo - b.lineNo) };
+}
+
 export interface CompareInput { quotationId: number; asOf?: string; preview?: MarginInput; reprice?: { marginPercent: number } }
 export function checkCompareInput(v: unknown): { ok: true; value: CompareInput } | { ok: false; reason: string } {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
@@ -189,7 +220,7 @@ export async function compareQuote(env: Env, input: CompareInput) {
     options.push({ id: options.length, scenarioId: sc.id, label: sc.name, swap: { fromItemId: sc.fromItemId, toItemId: sc.toItemId, unit: sc.unit }, listsAsOf: sc.listsAsOf, by: scenario.by, ...rest });
   }
   const repriced = input.reprice ? await deriveReprice(env, input.quotationId, input.reprice.marginPercent, input.asOf ?? new Date().toISOString().slice(0, 10)) : undefined;
-  return { measure: "quote_compare", quotationId: input.quotationId, options, ...(repriced ? { repriced } : {}), note: "Costs and margins cover the lines that have a listed cost; lines with none (labour, for one) are the same in every option unless the swap changes them." };
+  return { measure: "quote_compare", quotationId: input.quotationId, options, unlinked: await unlinkedLines(env, input.quotationId), ...(repriced ? { repriced } : {}), note: "Costs and margins cover the lines that have a listed cost; lines with none (labour, for one) are the same in every option unless the swap changes them." };
 }
 export type { Totals };
 

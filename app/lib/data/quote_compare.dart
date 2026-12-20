@@ -74,11 +74,47 @@ class CompareOption {
   bool get canBeTaken => !isOriginal && unavailable.isEmpty && unpricedLines == 0;
 }
 
+/// One product the engine thinks an unlinked line might be (its words point at it); a person decides.
+class LinkCandidate {
+  final int itemId;
+  final String name;
+  const LinkCandidate({required this.itemId, required this.name});
+}
+
+/// A quote line that names no stock item, so it cannot be costed and a swap cannot tell what it belongs with.
+class UnlinkedLine {
+  final int lineNo;
+  final String description;
+  final List<LinkCandidate> candidates;
+  const UnlinkedLine({required this.lineNo, required this.description, required this.candidates});
+}
+
 class QuoteCompareView {
   final int quotationId;
   final List<CompareOption> options;
   final String note;
-  const QuoteCompareView({required this.quotationId, required this.options, required this.note});
+  final List<UnlinkedLine> unlinked;
+  const QuoteCompareView({required this.quotationId, required this.options, required this.note, this.unlinked = const <UnlinkedLine>[]});
+}
+
+List<UnlinkedLine> _unlinked(Object? raw) {
+  if (raw is! List) return const <UnlinkedLine>[];
+  final out = <UnlinkedLine>[];
+  for (final e in raw) {
+    if (e is! Map) continue;
+    final no = _int(e['lineNo']);
+    final d = e['description'];
+    if (no == null || d is! String) continue;
+    final cands = <LinkCandidate>[];
+    final rc = e['candidates'];
+    if (rc is List) {
+      for (final c in rc) {
+        if (c is Map && _int(c['itemId']) != null && c['name'] is String) cands.add(LinkCandidate(itemId: _int(c['itemId'])!, name: c['name'] as String));
+      }
+    }
+    out.add(UnlinkedLine(lineNo: no, description: d, candidates: cands));
+  }
+  return out;
 }
 
 int? _int(Object? v) => v is int ? v : (v is num && v == v.roundToDouble() ? v.toInt() : null);
@@ -152,7 +188,7 @@ QuoteCompareView? parseQuoteCompare(int status, Object? body) {
     if (option != null) options.add(option);
   }
   if (options.isEmpty) return null;
-  return QuoteCompareView(quotationId: quotationId, options: options, note: result['note'] is String ? result['note'] as String : '');
+  return QuoteCompareView(quotationId: quotationId, options: options, note: result['note'] is String ? result['note'] as String : '', unlinked: _unlinked(result['unlinked']));
 }
 
 /// The words to show when the engine refused a request (its own message), or a plain fallback.

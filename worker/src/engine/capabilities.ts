@@ -34,7 +34,7 @@ import { tryIts } from "./tryit";
 import { MAX_IMPORT_ROWS, previewImport, type PartyRow } from "./import";
 import { agedPayables, agedReceivables, customerSales, jobProfit, marginFor, marginHistory, marginSuggestions, priceChange, MEASURES, monthRange, monthlyTrend, periodChange } from "./measures";
 import { stockForJob, checkPriceInput, checkReturnInput, fulfilment, marginReport, planPrice, planReturn, priceHistory, priceInForce, type PriceInput, type ReturnInput } from "./stock";
-import { checkCompareInput, compareQuote, optionRevision, repriceRevision, type CompareInput } from "./quote-scenarios";
+import { checkCompareInput, compareQuote, linkRevision, optionRevision, repriceRevision, type CompareInput } from "./quote-scenarios";
 import { allSystems, buildSystem, checkBuildInput, checkSystemInput, describeSystem, planSystem, systemOf, type BuildInput, type SystemInput } from "./product-systems";
 import { checkQuoteCostInput, quoteCost, type QuoteCostInput } from "./quote-cost";
 import { checkDeliveryInput, checkLineItems, planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
@@ -491,6 +491,42 @@ export const quotationReprice: CapabilityContract<QuoteReprice> = {
   },
   async execute(env, v, c) {
     const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems }, ctxOf(c, "quotation.reprice"));
+    return { documentId: r.documentId, number: r.number, eventId: r.eventId };
+  },
+};
+
+interface LinkLines { quotationId: number; links: Array<{ lineNo: number; itemId: number }>; lines?: QuoteLine[]; lineItems?: OrderLineItem[]; basedOn?: { quotationVersion: number } }
+export const quotationLinkLines: CapabilityContract<LinkLines> = {
+  id: "quotation.link_lines", heldType: "engine.quotation.link_lines", label: "Saying which product a quotation line is", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
+  validate(payload) {
+    if (!isObj(payload)) return { ok: false, reason: "the request must be an object" };
+    const s = stray(payload, ["quotationId", "links", "lines", "lineItems", "basedOn"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (!whole(payload.quotationId)) return { ok: false, reason: "quotationId must be a record number" };
+    const l = payload.links;
+    if (!Array.isArray(l) || l.length === 0 || l.length > 20) return { ok: false, reason: "links must be a list of {lineNo, itemId}, one to twenty" };
+    const links: Array<{ lineNo: number; itemId: number }> = [];
+    for (const [i, e] of l.entries()) { if (!isObj(e) || stray(e, ["lineNo", "itemId"]) || !whole(e.lineNo) || !whole(e.itemId)) return { ok: false, reason: `links entry ${i + 1} must be {lineNo, itemId}, record numbers` }; links.push({ lineNo: e.lineNo as number, itemId: e.itemId as number }); }
+    if (new Set(links.map((k) => k.lineNo)).size !== links.length) return { ok: false, reason: "the same line is named twice" };
+    const out: LinkLines = { quotationId: payload.quotationId as number, links };
+    if (payload.lines !== undefined) { const c = checkLines(payload.lines); if (!c.ok) return c; out.lines = c.value; }
+    if (payload.lineItems !== undefined) { if (out.lines === undefined) return { ok: false, reason: "lineItems goes with lines" }; const li = checkLineItems(payload.lineItems, out.lines.length); if (!li.ok) return li; out.lineItems = li.value; }
+    if (payload.basedOn !== undefined) { if (!isObj(payload.basedOn) || stray(payload.basedOn, ["quotationVersion"]) || !whole(payload.basedOn.quotationVersion, 0)) return { ok: false, reason: "basedOn must name the version it was proposed against" }; out.basedOn = { quotationVersion: payload.basedOn.quotationVersion as number }; }
+    return { ok: true, value: out };
+  },
+  async stamp(env, value) {
+    const rev = await linkRevision(env, value.quotationId, value.links);
+    await planQuotationRevision(env, { quotationId: rev.quotationId, lines: rev.lines, namingChanged: true });   // refuses a quotation that is replaced or accepted BEFORE anything is held
+    return { quotationId: rev.quotationId, links: value.links, lines: rev.lines, lineItems: rev.lineItems, basedOn: { quotationVersion: await versionOf(env, { kind: "document", id: rev.quotationId }) } };
+  },
+  async check(env, value) {
+    if (!value.lines || !value.lineItems) throw new EngineError("invalid_input", "These links have not been resolved into lines yet.");
+    if (value.basedOn && (await versionOf(env, { kind: "document", id: value.quotationId })) !== value.basedOn.quotationVersion) throw new EngineError("stale", "That quotation changed after this was proposed, so it needs to be proposed again.");
+    const rev = await linkRevision(env, value.quotationId, value.links);
+    if (JSON.stringify(rev.lines) !== JSON.stringify(value.lines) || JSON.stringify(rev.lineItems) !== JSON.stringify(value.lineItems)) throw new EngineError("stale", "The quotation no longer works out to what was shown, so it needs to be proposed again.");
+    await planQuotationRevision(env, { quotationId: value.quotationId, lines: value.lines, namingChanged: true });
+  },
+  async execute(env, v, c) {
+    const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems }, ctxOf(c, "quotation.link_lines"));
     return { documentId: r.documentId, number: r.number, eventId: r.eventId };
   },
 };
@@ -2325,5 +2361,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([openingBalances, itemSystemSet, quotationTakeOption, quotationReprice, supplierPricesImport, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([openingBalances, itemSystemSet, quotationTakeOption, quotationReprice, quotationLinkLines, supplierPricesImport, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

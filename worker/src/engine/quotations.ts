@@ -90,7 +90,7 @@ async function requireQuotation(env: Env, id: number): Promise<QuotationSummary>
 }
 
 // What a revision would record, or why it cannot be made: the one place the rules live (the fact layer and the contract both call it).
-export async function planQuotationRevision(env: Env, input: { quotationId: number; lines?: unknown; validUntil?: string | null; reference?: string | null; issuedOn?: string }) {
+export async function planQuotationRevision(env: Env, input: { quotationId: number; lines?: unknown; validUntil?: string | null; reference?: string | null; issuedOn?: string; namingChanged?: boolean }) {
   const old = await requireQuotation(env, input.quotationId);
   if (old.status === "superseded") throw new EngineError("invalid_state", "That quotation has already been replaced; revise the current one.");
   if (old.status === "accepted") throw new EngineError("invalid_state", "That quotation has been accepted and is final; make a new quotation instead.");
@@ -102,7 +102,7 @@ export async function planQuotationRevision(env: Env, input: { quotationId: numb
   const reference = input.reference === undefined ? old.reference : input.reference === null ? null : (() => { const c = checkReference(input.reference); if (!c.ok) throw new EngineError("invalid_input", c.reason); return c.value; })();
   if (validUntil !== null && validUntil < issuedOn) throw new EngineError("invalid_input", "validUntil cannot be before the issue date.");
   const same = JSON.stringify([lines, validUntil, reference, issuedOn]) === JSON.stringify([await quotationLines(env, old.id), old.validUntil, old.reference, old.issuedOn]);
-  if (same) throw new EngineError("invalid_input", "That would change nothing.");
+  if (same && !input.namingChanged) throw new EngineError("invalid_input", "That would change nothing.");   // naming a line's product is a change to the quote even when no line's words or price move
   return { old, direction: doc.direction, lines, validUntil, reference, issuedOn };
 }
 

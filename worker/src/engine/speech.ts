@@ -22,7 +22,7 @@ import { allAssets } from "./assets";
 import { allProfiles } from "./parties";
 import { allJobs } from "./jobs";
 import { declareTryIts } from "./tryit";
-import { compareQuote, liveScenarios, marginOk } from "./quote-scenarios";
+import { compareQuote, liveScenarios, marginOk, unlinkedLines } from "./quote-scenarios";
 import { quoteCost } from "./quote-cost";
 import { setScenarioMargin } from "./facts";
 
@@ -457,6 +457,20 @@ export const SPEECH: readonly Speech[] = [
       const after = ((await compareQuote(env, { quotationId: scope.id })).options as Array<{ scenarioId: number | null; label: string; totals?: { netMinor: number; costMinor: number; profitMinor: number }; vsOriginal?: { netMinor: number; profitMinor: number } }>).find((o) => o.scenarioId === target!.id);
       return { status: "ok", result: { message: `${target.name} is now priced at ${m}%. This is a working copy: nothing on the books or sent to a customer changed.`, option: target.name, marginPercent: m, ...(after?.totals ? { netMinor: after.totals.netMinor, costMinor: after.totals.costMinor, profitMinor: after.totals.profitMinor } : {}), ...(after?.vsOriginal ? { vsOriginalNetMinor: after.vsOriginal.netMinor, vsOriginalProfitMinor: after.vsOriginal.profitMinor } : {}) } };
     } },
+  { id: "quotation.link_lines", gate: "quotes.compare", describes: "Say which product a line on the quote the person is looking at is (\"the adhesive line is the Adhesive we stock\", \"link the sealant line to SEA-1\", \"that labour line is Fitting labour\"). Only for a line that names no stock item. It is only proposed; a person approves it. It changes no word and no price on the quote; it lets the quote cost the line and a swap drop it with the right product.",
+    arguments: { line: "the words of the line on the quote, as the person said them (\"adhesive\")", item: "the product they say it is" },
+    permissions: ["quotation.manage"], scope: { quotation: "quotationId" },
+    slots: { line: { kind: "text", param: "line", max: 80, inSentence: true }, item: { kind: "item" } },
+    write: { build: async (v, { env, scope, names }) => {
+      if (!scope) return askInstead("needs_page", "Open the quotation you mean, and ask again from there.");
+      const words = String(v.line ?? "").toLowerCase().trim();
+      const open = await unlinkedLines(env, scope.id);
+      if (open.length === 0) return askInstead("invalid", "Every line on this quote already names a product.");
+      const hit = open.filter((l) => words.length > 0 && (l.description.toLowerCase().includes(words) || words.includes(l.description.toLowerCase())));
+      if (hit.length === 0) return askInstead("not_found", `No line without a product matches "${words}". The ones without a product are: ${open.map((l) => l.description).join(", ")}.`);
+      if (hit.length > 1) return askInstead("invalid", `Which line? ${hit.map((l) => l.description).join(" or ")}.`);
+      return { quotationId: scope.id, links: [{ lineNo: hit[0]!.lineNo, itemId: v.item as number }] };
+    } } },
   { id: "reports.margin", describes: "The margin on the sale the person is looking at (\"what was the margin on this?\", \"how much did we make on this job?\"): income, what the materials cost, and with labour when time was logged. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.margin_history", describes: "How the sale the person is looking at compares with the business's own earlier finished jobs of the same product (\"is that normal for us?\", \"how does this compare with other jobs?\"). Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "setup.status", describes: "What is left to set up in the business: its details, its first customers and suppliers, its products, its bank account (\"what is left to set up?\", \"what should I do next to get started?\", \"am I set up?\").", arguments: {}, slots: {} },

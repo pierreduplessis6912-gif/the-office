@@ -385,7 +385,9 @@ export async function recordDocument(env: Env, input: DocumentInput, ctx: Ctx): 
 export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; validUntil?: string | null; reference?: string | null; issuedOn?: string }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const quotationId = id(input.quotationId, "quotation");
   return inTransaction(env, async (tx) => {
-    const plan = await planQuotationRevision(tx, { ...input, quotationId });
+    const naming = (x: Array<{ lineNo: number; itemId: number }>) => JSON.stringify([...x].sort((a, b) => a.lineNo - b.lineNo).map((e) => [e.lineNo, e.itemId]));
+    const namingChanged = input.lines !== undefined && input.lineItems !== undefined && naming(input.lineItems) !== naming(await quotationLineItems(tx, quotationId));
+    const plan = await planQuotationRevision(tx, { ...input, quotationId, namingChanged });
     // item naming: new lines carry only what the revision says they name (the old line numbers may not mean the same lines now); lines left alone carry the old naming forward
     const lineItems: OrderLineItem[] = input.lines !== undefined ? (input.lineItems ?? []) : await quotationLineItems(tx, quotationId);
     if (input.lineItems && input.lines) await planLineItems(tx, input.lineItems, input.lines.map((l) => ({ unit: l.unit ?? null })));
