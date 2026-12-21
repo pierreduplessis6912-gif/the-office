@@ -1,21 +1,18 @@
 {
- "commit": "bcdfb47",
- "when": "2026-12-21T16:27:05.194554+00:00",
+ "commit": "e5d9f92",
+ "when": "2026-12-21T16:31:30.401529+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart (failed)",
-  "Failed to load \"/home/runner/work/the-office/the-office/app/test/quote_compare_test.dart\":"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::799 tests passed, 1 failed."
+  "\ud83c\udf89 820 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
