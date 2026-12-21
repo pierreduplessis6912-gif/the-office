@@ -58,7 +58,16 @@ module.exports = kit.guard('lots', async ({ check }) => {
   const af = await done(b, 'stock.adjust', { itemId: 1, locationId: 1, direction: 'in', quantityMilli: 1000, adjustedOn: '2026-12-05', reason: 'found', lot: { code: 'B' } });
   check((await stock(af.steps)).find((x) => x.itemId === 1).valueMinor === 300000 + 20000, 'a found litre of lot B comes in at lot B cost unless a cost is given');
   const cn = await done(b, 'stock.count', { locationId: 1, countedOn: '2026-12-05', complete: false, lines: [{ itemId: 1, countedMilli: 5000 }] });
-  check((await stock(cn.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'a stock count of a lot-tracked item changes nothing (counts have no lot yet)');
+  check((await stock(cn.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'a count of a lot-tracked item that does not say which lots changes nothing');
+  const cl = await done(b, 'stock.count', { locationId: 1, countedOn: '2026-12-05', lines: [{ itemId: 1, unitCostMinor: 15000, lots: [{ lot: { code: 'A', expiresOn: '2027-06-30' }, countedMilli: 9000 }, { lot: { code: 'B' }, countedMilli: 10000 }, { lot: { code: 'C' }, countedMilli: 2000 }] }] });
+  const clRow = (await stock(cl.steps)).find((x) => x.itemId === 1);
+  check(clRow.quantityMilli === 21000 && clRow.valueMinor === 300000 - 10000 + 30000, 'a count by lot: 1 L short of lot A leaves at A cost, 2 L found as new lot C come in at the cost given');
+  check(clRow.lots.find((x) => x.lot === 'A').quantityMilli === 9000 && clRow.lots.find((x) => x.lot === 'B').quantityMilli === 10000 && clRow.lots.find((x) => x.lot === 'C').quantityMilli === 2000, 'and each lot holds what was counted');
+  const cz = await done(b, 'stock.count', { locationId: 1, countedOn: '2026-12-05', lines: [{ itemId: 1, lots: [{ lot: { code: 'A', expiresOn: '2027-06-30' }, countedMilli: 10000 }] }] });
+  const czRow = (await stock(cz.steps)).find((x) => x.itemId === 1);
+  check(czRow.quantityMilli === 10000 && czRow.valueMinor === 100000, 'a lot here that is not listed is counted as zero (lot B goes, at its own cost)');
+  const cx = await done(b, 'stock.count', { locationId: 1, countedOn: '2026-12-05', lines: [{ itemId: 1, lots: [{ lot: { code: 'C' }, countedMilli: 1000 }, { lot: { code: 'A', expiresOn: '2027-06-30' }, countedMilli: 10000 }, { lot: { code: 'B' }, countedMilli: 10000 }] }] });
+  check((await stock(cx.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'finding a new lot with no cost given changes nothing');
 
   // RE-LOT / OFFCUT: some of lot A becomes lot A-OFF at the same place, with the cost it carried; the item as a whole does not change
   const rl = (extra) => ({ itemId: 1, locationId: 1, fromLot: 'A', toLot: { code: 'A-OFF' }, quantityMilli: 2000, relottedOn: '2026-12-07', ...extra });
