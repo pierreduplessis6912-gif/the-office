@@ -647,12 +647,12 @@ export async function recordSupplierPayment(env: Env, input: PaymentInput, ctx: 
 
 // STOCK (stock.ts): items, locations and one immutable movement ledger. Every write is one transaction: the event, then the row that carries it. Cost is stamped here, once, and never changes. The same plan functions that the contracts check with
 // decide here, so the fact layer cannot be used to record what the door would refuse.
-async function insertMove(tx: Env, m: { itemId: number; locationId: number; kind: string; quantityMilli: number; valueMinor: number; occurredOn: string; sourceDocumentId?: number | null; sourceLineNo?: number | null; reason?: string | null; jobRef?: string | null; pairId?: number | null; reversesMoveId?: number | null; eventId: number }, ctx: Ctx): Promise<number> {
+async function insertMove(tx: Env, m: { landedMinor?: number; itemId: number; locationId: number; kind: string; quantityMilli: number; valueMinor: number; occurredOn: string; sourceDocumentId?: number | null; sourceLineNo?: number | null; reason?: string | null; jobRef?: string | null; pairId?: number | null; reversesMoveId?: number | null; eventId: number }, ctx: Ctx): Promise<number> {
   const row = await one<{ id: number }>(tx, "INSERT INTO eng_stock_move (item_id, location_id, kind, quantity_milli, value_minor, occurred_on, source_document_id, source_line_no, reason, job_ref, pair_id, reverses_move_id, event_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", m.itemId, m.locationId, m.kind, m.quantityMilli, m.valueMinor, m.occurredOn, m.sourceDocumentId ?? null, m.sourceLineNo ?? null, m.reason ?? null, m.jobRef ?? null, m.pairId ?? null, m.reversesMoveId ?? null, m.eventId);
   const moveId = Number(row!.id);
   if (m.reversesMoveId) await writeContra(tx, "stock_move", m.reversesMoveId, m.eventId, m.occurredOn);   // a reversal turns round the entry the original wrote (a transfer wrote none)
   else {
-    const lines = stockMoveLines(m.kind, m.reason ?? null, m.sourceDocumentId != null, m.valueMinor);
+    const lines = stockMoveLines(m.kind, m.reason ?? null, m.sourceDocumentId != null, m.valueMinor, m.landedMinor ?? 0);
     if (lines && m.valueMinor > 0) {
       await ensureChart(tx, ctx);
       await writeEntry(tx, { date: m.occurredOn, sourceKind: "stock_move", sourceId: moveId, memo: `Stock ${m.kind.replace("_", " ")}`, eventId: m.eventId, lines });
@@ -712,8 +712,8 @@ export async function createLocation(env: Env, input: LocationInput, ctx: Ctx): 
 export async function receiveStock(env: Env, input: ReceiveInput, ctx: Ctx): Promise<{ moveId: number; valueMinor: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     const plan = await planReceive(tx, input);
-    const eventId = await appendEvent(tx, "stock.received", ctx, { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.receivedOn, ...(input.entered ? { entered: input.entered } : {}), ...(plan.source ? { receipt: plan.source } : { unitCostMinor: plan.unitCostMinor }) });
-    const moveId = await insertMove(tx, { itemId: input.itemId, locationId: input.locationId, kind: "receive", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.receivedOn, sourceDocumentId: plan.source?.documentId, sourceLineNo: plan.source?.lineNo, reason: plan.source ? "goods receipt" : "received", eventId }, ctx);
+    const eventId = await appendEvent(tx, "stock.received", ctx, { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.receivedOn, ...(input.entered ? { entered: input.entered } : {}), ...(plan.landedMinor ? { landedMinor: plan.landedMinor, landedKind: input.landedKind } : {}), ...(plan.source ? { receipt: plan.source } : { unitCostMinor: plan.unitCostMinor }) });
+    const moveId = await insertMove(tx, { itemId: input.itemId, locationId: input.locationId, kind: "receive", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.receivedOn, sourceDocumentId: plan.source?.documentId, sourceLineNo: plan.source?.lineNo, reason: plan.source ? "goods receipt" : "received", landedMinor: plan.landedMinor, eventId }, ctx);
     return { moveId, valueMinor: plan.valueMinor, eventId };
   });
 }

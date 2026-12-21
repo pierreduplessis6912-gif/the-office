@@ -120,10 +120,11 @@ export function checkLocationInput(v: unknown): Checked<LocationInput> {
   if (typeof v.kind !== "string" || !(LOCATION_KINDS as readonly string[]).includes(v.kind)) return { ok: false, reason: `kind must be one of ${LOCATION_KINDS.join(", ")}` };
   return { ok: true, value: { name: name.value, kind: v.kind } };
 }
-export interface ReceiveInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number } }
+export interface ReceiveInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number }; landedMinor?: number; landedKind?: string }
+export const LANDED_KINDS = ["freight", "duty", "clearing", "insurance", "other"] as const;
 export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
   if (!isObj(v)) return { ok: false, reason: "the receipt must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "receivedOn", "unitCostMinor", "receipt", "valueMinor", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a stock receipt` };
+  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "receivedOn", "unitCostMinor", "receipt", "valueMinor", "inUnit", "entered", "landedMinor", "landedKind"]); if (s) return { ok: false, reason: `${s} is not a field of a stock receipt` };
   const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.receivedOn, "receivedOn"); if (!d.ok) return d;
@@ -134,6 +135,11 @@ export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
     out.receipt = { documentId: v.receipt.documentId, lineNo: v.receipt.lineNo };
   }
   if (v.valueMinor !== undefined) { if (!whole(v.valueMinor, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "valueMinor must be the value the engine worked out" }; out.valueMinor = v.valueMinor; }
+  if (v.landedMinor !== undefined || v.landedKind !== undefined) {
+    if (!whole(v.landedMinor, 1, MAX_COST)) return { ok: false, reason: "landedMinor must be the whole cents of freight, duty or the like that came with these goods, more than 0" };
+    if (typeof v.landedKind !== "string" || !(LANDED_KINDS as readonly string[]).includes(v.landedKind)) return { ok: false, reason: `landedKind must say what the extra cost is: ${LANDED_KINDS.join(", ")}` };
+    out.landedMinor = v.landedMinor; out.landedKind = v.landedKind;
+  }
   if (out.receipt && out.unitCostMinor !== undefined) return { ok: false, reason: "a receipt from a goods receipt takes its cost from that line: do not also give a cost" };
   if (!out.receipt && out.unitCostMinor === undefined) return { ok: false, reason: "give the cost of each unit (unitCostMinor), or the goods receipt line the stock arrived on" };
   return { ok: true, value: out };
@@ -685,7 +691,7 @@ export async function planReceive(env: Env, input: ReceiveInput) {
     if (src && src.itemId !== null && src.itemId !== item.id) { const named = await itemProfile(env, src.itemId); throw new EngineError("invalid_input", `That line is for ${named ? named.name : "another item"}, so it cannot be put into stock as ${item.name}.`); }
     unitCost = line.unit_price_minor; source = input.receipt;
   }
-  return { item, location: loc, unitCostMinor: unitCost, valueMinor: valueOf(input.quantityMilli, unitCost), source };
+  return { item, location: loc, unitCostMinor: unitCost, landedMinor: input.landedMinor ?? 0, valueMinor: valueOf(input.quantityMilli, unitCost) + (input.landedMinor ?? 0), source };
 }
 export async function planIssue(env: Env, input: IssueInput) {
   const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);

@@ -117,9 +117,11 @@ export async function grniAvailable(env: Env, orderId: number): Promise<number> 
 // ---- the posting rules (stock). Every stock fact is ONE move, so the rule is by the move's kind. Value is the move's own stamped value (the engine's moving average cost), never recomputed.
 // receive: Dr inventory, Cr goods received not invoiced (from a goods receipt); a receipt with no document behind it cannot be placed, so it goes to suspense, which a report lists.
 // issue: Dr cost of sales, Cr inventory. A customer return puts the cost back. Any other adjustment, a count variance or a write-down goes through stock adjustments. A transfer posts nothing (the inventory total is unchanged).
-export function stockMoveLines(kind: string, reason: string | null, hasSource: boolean, valueMinor: number): PostLine[] | null {
+export function stockMoveLines(kind: string, reason: string | null, hasSource: boolean, valueMinor: number, landedMinor = 0): PostLine[] | null {
   switch (kind) {
-    case "receive": return [{ role: "inventory", debitMinor: valueMinor }, { role: hasSource ? "goods_received_not_invoiced" : "suspense", creditMinor: valueMinor }];
+    case "receive": return landedMinor > 0
+      ? [{ role: "inventory", debitMinor: valueMinor }, { role: hasSource ? "goods_received_not_invoiced" : "suspense", creditMinor: valueMinor - landedMinor }, { role: "suspense", creditMinor: landedMinor }]   // the freight or duty has no bill behind it yet: suspense lists it until it is journalled to where it belongs
+      : [{ role: "inventory", debitMinor: valueMinor }, { role: hasSource ? "goods_received_not_invoiced" : "suspense", creditMinor: valueMinor }];
     case "issue": return [{ role: "cost_of_sales", debitMinor: valueMinor }, { role: "inventory", creditMinor: valueMinor }];
     case "adjust_in": return [{ role: "inventory", debitMinor: valueMinor }, { role: reason === "customer return" ? "cost_of_sales" : "stock_adjustments", creditMinor: valueMinor }];
     case "adjust_out": return [{ role: "stock_adjustments", debitMinor: valueMinor }, { role: "inventory", creditMinor: valueMinor }];
