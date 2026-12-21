@@ -23,6 +23,15 @@ export async function costOfLine(env: Env, itemId: number, unit: string | null, 
   { ok: true; costMinor: number; perLineUnitMilli: bigint; supplierId: number; supplierName: string | null } | { ok: false; reason: NoCostReason }> {
   const item = await itemProfile(env, itemId); if (!item) return { ok: false, reason: "item_missing" };
   const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === null) return { ok: false, reason: "unit_unknown" };
+  if (item.card.components.length > 0) {   // a KIT costs the sum of its parts, each at its own preferred supplier's listed cost; one part with no cost means the kit has none
+    let per = 0n;
+    for (const c of item.card.components) {
+      const part = await costOfLine(env, c.itemId, null, 1000, cache, asOf); if (!part.ok) return part;
+      per += (part.perLineUnitMilli * BigInt(c.quantityMilli)) / 1000n;
+    }
+    const perKit = u === "stock" ? per : (per * BigInt(u.factorMicro)) / 1_000_000n;
+    return { ok: true, costMinor: Number(halfUp(perKit * BigInt(quantityMilli), 1_000_000_000_000n)), perLineUnitMilli: perKit, supplierId: 0, supplierName: "the parts' suppliers" };
+  }
   if (item.preferredSupplierId === null) return { ok: false, reason: "no_preferred_supplier" };
   if (!cache.has(itemId)) cache.set(itemId, await comparePrices(env, itemId, asOf));
   const pref = cache.get(itemId)!.prices.find((p) => p.supplierId === item.preferredSupplierId && p.preferred);

@@ -43,6 +43,19 @@ module.exports = kit.guard('kits', async ({ check }) => {
   check(row(sa, 1).quantityMilli === 10000 && row(sa, 2).quantityMilli === 5000, 'a kit with a short part issues nothing at all');
   const clr = seq(); clr.steps.push(...k.steps); clr.setN(7); clr.do('item.revise', { itemId: 4, components: [] }); clr.do('stock.issue', { itemId: 4, locationId: 1, quantityMilli: 1000, issuedOn: '2026-12-02', reason: 'job', jobRef: 'x' });
   check(row(await stock(clr.steps), 1).quantityMilli === 10000, 'with its parts cleared it is an ordinary item again (and has none on hand to issue)');
+  // THE COST OF A KIT ON A QUOTE: the sum of its parts at their preferred supplier's listed cost
+  const AVQ = [...AV, 'party.create', 'quotation.create', 'quotes.cost', 'quotations.find', 'supplier_prices.import'];
+  const runQ = (spec) => kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: kit.seedReceivables(AVQ), ...spec });
+  const q = seq();
+  q.do('party.create', { kind: 'organisation', name: 'Supplier', roles: ['supplier'], contact: { vatNumber: '4111111111' } });
+  q.do('item.create', { sku: 'BRD', name: 'Board', unit: 'sheet', preferredSupplierId: 2 }); q.do('item.create', { sku: 'SCR', name: 'Screws', unit: 'box', preferredSupplierId: 2 });
+  q.do('supplier_prices.import', { supplierId: 2, effectiveFrom: '2026-07-01', rows: [{ itemId: 1, unit: 'sheet', costMinor: 10000 }, { itemId: 2, unit: 'box', costMinor: 5000 }] });
+  q.do('item.create', { sku: 'SHELF', name: 'Shelf kit', unit: 'kit', components: parts });   // item 3
+  q.do('quotation.create', { partyId: 1, issuedOn: '2026-12-10', currency: 'ZAR', lines: [{ description: 'Shelf kit', quantityMilli: 3000, unit: 'kit', unitPriceMinor: 40000, taxBp: 1500 }], lineItems: [{ lineNo: 1, itemId: 3 }] });
+  const QID = ((body(await runQ({ before: q.steps, method: 'GET', path: '/engine/quotations?status=any', role: 'accountant' })).result || {}).quotations || []).slice(-1)[0]?.id;
+  const qc = body(await runQ({ before: q.steps, method: 'POST', path: '/engine/quotes/cost', role: 'accountant', body: { quotationId: QID } })).result || {};
+  const ln = (qc.lines || [])[0] || {};
+  check(ln.costed === true && ln.costMinor === 75000, 'three kits (two boards at R100.00 and a box of screws at R50.00 each) cost R750.00 on a quote: ' + JSON.stringify(ln).slice(0, 200));
 });
 
 if (require.main === module) kit.standalone(module.exports);
