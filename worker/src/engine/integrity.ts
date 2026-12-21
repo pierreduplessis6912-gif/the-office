@@ -126,6 +126,8 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "stock.issued": { creates: "stock_move", note: "one eng_stock_move of kind issue, with the weighted average cost stamped at that moment" },
   "stock.transferred_out": { creates: "stock_move", note: "one eng_stock_move of kind transfer_out (the first leg of a transfer; it moves quantity, not value)" },
   "stock.transferred_in": { creates: "stock_move", note: "one eng_stock_move of kind transfer_in, paired with its transfer_out" },
+  "stock.relotted_out": { creates: "stock_move", note: "one eng_stock_move of kind adjust_out with the reason relot (the lot some stock came out of to become another lot): no change to the item, nothing posted" },
+  "stock.relotted_in": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in with the reason relot, paired with its relotted_out (the lot it became), the same value" },
   "stock.adjusted": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in or adjust_out, always with a reason" },
   "stock.move_reversed": { creates: "stock_move", note: "one eng_stock_move of kind reversal_in or reversal_out that mirrors the movement it reverses" },
   "stock.counted": { creates: null, note: "a stocktake of one location: records every line counted, including those with no difference. The adjustments for the lines that differ are created by their own stock.adjusted events, which point back at this one" },
@@ -434,7 +436,7 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
   }
 
   // stock: every item, location and movement carries an event of the right kind that says what the row says; and the invariants of the ledger (docs/decisions/inventory.md section 5)
-  const stockEventFor: Record<string, string[]> = { receive: ["stock.received"], issue: ["stock.issued"], transfer_out: ["stock.transferred_out"], transfer_in: ["stock.transferred_in"], adjust_in: ["stock.adjusted", "stock.returned", "stock.written_down"], adjust_out: ["stock.adjusted", "stock.written_down"], reversal_in: ["stock.move_reversed"], reversal_out: ["stock.move_reversed"] };
+  const stockEventFor: Record<string, string[]> = { receive: ["stock.received"], issue: ["stock.issued"], transfer_out: ["stock.transferred_out"], transfer_in: ["stock.transferred_in"], adjust_in: ["stock.adjusted", "stock.returned", "stock.written_down", "stock.relotted_in"], adjust_out: ["stock.adjusted", "stock.written_down", "stock.relotted_out"], reversal_in: ["stock.move_reversed"], reversal_out: ["stock.move_reversed"] };
   for (const it of await many<{ id: number; sku: string; name: string; unit: string; event_id: number }>(env, "SELECT id, sku, name, unit, event_id FROM eng_item")) {
     const ev = wrongEvent("item", it.id, it.event_id, ["item.created"]);
     if (ev && (!ev.payload || !same([ev.payload.sku, ev.payload.name, ev.payload.unit], [it.sku, it.name, it.unit]))) problems.push({ code: "fact_changed", detail: `item ${it.id} no longer matches what was recorded` });

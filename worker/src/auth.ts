@@ -528,6 +528,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.stock.receive": ["can_manage_invoices"],
   "engine.stock.issue": ["can_manage_invoices"],
   "engine.stock.transfer": ["can_manage_invoices"],
+  "engine.stock.relot": ["can_manage_invoices"],
   "engine.stock.adjust": ["can_manage_invoices"],
   "engine.stock.reverse": ["can_manage_invoices"],
   "engine.stock.reserve": ["can_manage_invoices"],

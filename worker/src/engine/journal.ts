@@ -118,6 +118,7 @@ export async function grniAvailable(env: Env, orderId: number): Promise<number> 
 // receive: Dr inventory, Cr goods received not invoiced (from a goods receipt); a receipt with no document behind it cannot be placed, so it goes to suspense, which a report lists.
 // issue: Dr cost of sales, Cr inventory. A customer return puts the cost back. Any other adjustment, a count variance or a write-down goes through stock adjustments. A transfer posts nothing (the inventory total is unchanged).
 export function stockMoveLines(kind: string, reason: string | null, hasSource: boolean, valueMinor: number, landedMinor = 0): PostLine[] | null {
+  if (reason === "relot") return null;   // some of one lot becoming another changes nothing the books hold
   switch (kind) {
     case "receive": return landedMinor > 0
       ? [{ role: "inventory", debitMinor: valueMinor }, { role: hasSource ? "goods_received_not_invoiced" : "suspense", creditMinor: valueMinor - landedMinor }, { role: "suspense", creditMinor: landedMinor }]   // the freight or duty has no bill behind it yet: suspense lists it until it is journalled to where it belongs
@@ -307,8 +308,8 @@ export async function verifyJournal(env: Env, report: (code: string, detail: str
     if (m.currency !== currency) { warn("unposted_foreign_currency", `movement ${m.id} is in ${m.currency}, not ${currency}, so it is not in the journal`); continue; }
     if (!(await one(env, "SELECT 1 AS ok FROM eng_journal_entry WHERE source_kind = 'movement' AND source_id = ? AND reverses_entry_id IS NULL", m.id))) report("journal_missing", `movement ${m.id} has no journal entry`);
   }
-  for (const m of await many<{ id: number; kind: string; value_minor: number; reverses_move_id: number | null }>(env, "SELECT id, kind, value_minor, reverses_move_id FROM eng_stock_move WHERE event_id > ? ORDER BY id", after)) {
-    if (m.kind === "transfer_in" || m.kind === "transfer_out") continue;
+  for (const m of await many<{ id: number; kind: string; value_minor: number; reverses_move_id: number | null; reason: string | null }>(env, "SELECT id, kind, value_minor, reverses_move_id, reason FROM eng_stock_move WHERE event_id > ? ORDER BY id", after)) {
+    if (m.kind === "transfer_in" || m.kind === "transfer_out" || m.reason === "relot") continue;   // a re-lot posts nothing
     if (m.reverses_move_id !== null) {
       const hadEntry = await one(env, "SELECT 1 AS ok FROM eng_journal_entry WHERE source_kind = 'stock_move' AND source_id = ? AND reverses_entry_id IS NULL", m.reverses_move_id);
       if (hadEntry && !(await one(env, "SELECT 1 AS ok FROM eng_journal_entry WHERE source_kind = 'stock_move' AND source_id = ? AND reverses_entry_id IS NOT NULL", m.reverses_move_id))) report("journal_missing", `stock move ${m.id} reverses move ${m.reverses_move_id} but no contra entry was written`);

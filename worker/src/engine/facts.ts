@@ -23,7 +23,7 @@ import { checkWriteDownInput, planWriteDown, type WriteDownInput } from "./stock
 import { planPrice, planReturn, type PriceInput, type ReturnInput } from "./stock";
 import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
-import { planAdjust, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
+import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
@@ -750,6 +750,18 @@ export async function transferStock(env: Env, input: TransferInput, ctx: Ctx): P
     const inEvent = await appendEvent(tx, "stock.transferred_in", ctx, { itemId: input.itemId, locationId: input.toLocationId, fromLocationId: input.fromLocationId, quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, ...(input.entered ? { entered: input.entered } : {}), outMoveId, ...(tlot ? { lot: tlot.code } : {}) });
     const inMoveId = await insertMove(tx, { ...(tlot ? { lot: tlot } : {}), itemId: input.itemId, locationId: input.toLocationId, kind: "transfer_in", quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, reason: "transfer", pairId: outMoveId, eventId: inEvent }, ctx);
     return { outMoveId, inMoveId };
+  });
+}
+export async function relotStock(env: Env, input: RelotInput, ctx: Ctx): Promise<{ outMoveId: number; inMoveId: number; valueMinor: number; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const plan = await planRelot(tx, input);
+    const why = input.note ?? "re-lot";
+    const base = { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.relottedOn, ...(input.note ? { note: input.note } : {}) };
+    const outEvent = await appendEvent(tx, "stock.relotted_out", ctx, { ...base, lot: plan.from.code, toLot: input.toLot.code }, why);
+    const outMoveId = await insertMove(tx, { lot: plan.from, itemId: input.itemId, locationId: input.locationId, kind: "adjust_out", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.relottedOn, reason: "relot", eventId: outEvent }, ctx);
+    const inEvent = await appendEvent(tx, "stock.relotted_in", ctx, { ...base, lot: input.toLot, fromLot: plan.from.code, outMoveId }, why);
+    const inMoveId = await insertMove(tx, { lot: input.toLot, itemId: input.itemId, locationId: input.locationId, kind: "adjust_in", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.relottedOn, reason: "relot", pairId: outMoveId, eventId: inEvent }, ctx);
+    return { outMoveId, inMoveId, valueMinor: plan.valueMinor, eventId: outEvent };
   });
 }
 export async function adjustStock(env: Env, input: AdjustInput, ctx: Ctx): Promise<{ moveId: number; valueMinor: number; eventId: number }> {

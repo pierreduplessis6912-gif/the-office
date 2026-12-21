@@ -6,7 +6,7 @@ const kit = require('./engine-kit.js');
 module.exports = kit.guard('lots', async ({ check }) => {
   const eng = kit.loadEngine();
   if (!eng || !eng.permissions || !eng.stock) { check(false, 'the engine exposes the stock module'); return; }
-  const AV = [...kit.ALL_CAPABILITIES, 'item.create', 'item.revise', 'location.create', 'stock.receive', 'stock.issue', 'stock.reverse', 'stock.adjust', 'stock.transfer', 'stock.count', 'stock.on_hand'];
+  const AV = [...kit.ALL_CAPABILITIES, 'item.create', 'item.revise', 'location.create', 'stock.receive', 'stock.issue', 'stock.reverse', 'stock.adjust', 'stock.transfer', 'stock.count', 'stock.relot', 'stock.on_hand'];
   const run = (spec) => kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: kit.seedReceivables(AV), ...spec });
   const body = (res) => (res.result && res.result.body) || {};
   const seq = () => { let n = 0; const steps = []; const api = { steps, setN(k) { n = k; }, count() { return n; },
@@ -59,6 +59,19 @@ module.exports = kit.guard('lots', async ({ check }) => {
   check((await stock(af.steps)).find((x) => x.itemId === 1).valueMinor === 300000 + 20000, 'a found litre of lot B comes in at lot B cost unless a cost is given');
   const cn = await done(b, 'stock.count', { locationId: 1, countedOn: '2026-12-05', complete: false, lines: [{ itemId: 1, countedMilli: 5000 }] });
   check((await stock(cn.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'a stock count of a lot-tracked item changes nothing (counts have no lot yet)');
+
+  // RE-LOT / OFFCUT: some of lot A becomes lot A-OFF at the same place, with the cost it carried; the item as a whole does not change
+  const rl = (extra) => ({ itemId: 1, locationId: 1, fromLot: 'A', toLot: { code: 'A-OFF' }, quantityMilli: 2000, relottedOn: '2026-12-07', ...extra });
+  check(await ok(b, 'stock.relot', rl({})), 'a re-lot of part of a lot is accepted (control)');
+  check(!(await ok(b, 'stock.relot', rl({ fromLot: 'Z' }))) && !(await ok(b, 'stock.relot', rl({ quantityMilli: 11000 }))) && !(await ok(b, 'stock.relot', rl({ toLot: { code: 'a', expiresOn: '2027-06-30' } }))), 'a lot that does not exist, more than it holds, and into itself are refused');
+  const ro = await done(b, 'stock.relot', rl({}));
+  const roRow = (await stock(ro.steps)).find((x) => x.itemId === 1);
+  check(roRow.quantityMilli === 20000 && roRow.valueMinor === 300000, 'the item holds the same quantity and value after a re-lot');
+  check(roRow.lots.find((x) => x.lot === 'A').quantityMilli === 8000 && roRow.lots.find((x) => x.lot === 'A').valueMinor === 80000 && roRow.lots.find((x) => x.lot === 'A-OFF').quantityMilli === 2000 && roRow.lots.find((x) => x.lot === 'A-OFF').valueMinor === 20000, 'the offcut carries its share of the cost (2 L of R100.00 a litre)');
+  check(roRow.lots.find((x) => x.lot === 'A-OFF').expiresOn === null, 'the new lot has the expiry it was given');
+  const og = await done(ro, 'stock.issue', { itemId: 1, locationId: 1, quantityMilli: 1000, issuedOn: '2026-12-08', reason: 'job', jobRef: 'x', lot: 'A-OFF' });
+  check((await stock(og.steps)).find((x) => x.itemId === 1).valueMinor === 300000 - 10000, 'issuing from the offcut costs it at the offcut cost');
+  check(!(await ok(ro, 'stock.reverse', { moveId: 4, reversedOn: '2026-12-08', reason: 'oops' })) , 'a re-lot is not reversed, it is re-lotted back');
   check(!(await ok(b, 'item.revise', { itemId: 1, tracksLots: false })), 'tracking cannot be switched off while stock is on hand');
   check(await ok(w, 'item.revise', { itemId: 2, tracksLots: true }), 'tracking can be switched on while none is on hand');
 });

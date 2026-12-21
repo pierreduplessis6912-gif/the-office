@@ -844,9 +844,35 @@ export async function planAdjust(env: Env, input: AdjustInput) {
   if (unit === undefined) { const base = mine ?? total; const avg = averageCostMinor(base.quantityMilli, base.valueMinor); if (avg === null) throw new EngineError("invalid_input", `${item.name}${input.lot ? ` lot ${input.lot.code}` : ""} has no stock to take a cost from: give the cost of each unit.`); unit = avg; }
   return { item, location: loc, valueMinor: valueOf(input.quantityMilli, unit), ...(input.lot ? { lot: input.lot } : {}) };
 }
+/** RE-LOT: some of one lot becomes (part of) another lot of the same item at the same place, with the cost it carried. An OFFCUT is exactly this: what is left of a cut roll becomes a lot of its own. Nothing is bought, sold or lost, so the item's quantity and value do not change and nothing is posted to the books. */
+export interface RelotInput { itemId: number; locationId: number; fromLot: string; toLot: LotInput; quantityMilli: number; relottedOn: string; note?: string; valueMinor?: number }
+export function checkRelotInput(v: unknown): Checked<RelotInput> {
+  if (!isObj(v)) return { ok: false, reason: "the re-lot must be an object" };
+  const s = strayOf(v, ["itemId", "locationId", "fromLot", "toLot", "quantityMilli", "relottedOn", "note", "valueMinor"]); if (s) return { ok: false, reason: `${s} is not a field of a re-lot` };
+  if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
+  const f = readLotCode(v.fromLot); if (!f.ok) return f; const t = readLot(v.toLot); if (!t.ok) return t;
+  if (f.value.toLowerCase() === t.value.code.toLowerCase()) return { ok: false, reason: "a lot cannot be re-lotted into itself" };
+  const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.relottedOn, "relottedOn"); if (!d.ok) return d;
+  const out: RelotInput = { itemId: v.itemId, locationId: v.locationId, fromLot: f.value, toLot: t.value, quantityMilli: q.value, relottedOn: d.value };
+  if (v.note !== undefined) { const n = text(v.note, "note", 200); if (!n.ok) return n; out.note = n.value; }
+  if (v.valueMinor !== undefined) { if (!whole(v.valueMinor, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "valueMinor must be the value the engine worked out" }; out.valueMinor = v.valueMinor; }
+  return { ok: true, value: out };
+}
+export async function planRelot(env: Env, input: RelotInput) {
+  const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);
+  if (!item.card.tracksLots) throw new EngineError("invalid_input", `${item.name} is not tracked by lot, so there is nothing to re-lot.`);
+  const lots = await lotBalances(env, input.itemId);
+  const from = lots.find((x) => x.lot.toLowerCase() === input.fromLot.toLowerCase());
+  const here = (await lotBalances(env, input.itemId, input.locationId)).find((x) => x.lot.toLowerCase() === input.fromLot.toLowerCase());
+  if (!from || !here || here.quantityMilli < input.quantityMilli) throw new EngineError("invalid_state", `Lot ${input.fromLot} has ${milli(here?.quantityMilli ?? 0)} ${item.unit} of ${item.name} at that location, so ${milli(input.quantityMilli)} cannot be re-lotted.`);
+  const to = lots.find((x) => x.lot.toLowerCase() === input.toLot.code.toLowerCase());
+  if (to && (to.expiresOn ?? null) !== (input.toLot.expiresOn ?? null)) throw new EngineError("invalid_state", `Lot ${to.lot} already expires ${to.expiresOn ?? "never"}: a lot has one expiry.`);
+  return { item, location: loc, valueMinor: outValue(from, input.quantityMilli), from: { code: from.lot, expiresOn: from.expiresOn ?? undefined } as LotInput };
+}
 export async function planReverse(env: Env, input: StockReverseInput) {
-  const m = await one<{ id: number; item_id: number; location_id: number; kind: string; quantity_milli: number; value_minor: number; occurred_on: string }>(env, "SELECT id, item_id, location_id, kind, quantity_milli, value_minor, occurred_on FROM eng_stock_move WHERE id = ?", input.moveId);
+  const m = await one<{ id: number; item_id: number; location_id: number; kind: string; quantity_milli: number; value_minor: number; occurred_on: string; reason: string | null }>(env, "SELECT id, item_id, location_id, kind, quantity_milli, value_minor, occurred_on, reason FROM eng_stock_move WHERE id = ?", input.moveId);
   if (!m) throw new EngineError("not_found", "There is no such stock movement.");
+  if (m.reason === "relot") throw new EngineError("invalid_state", "A re-lot is corrected by re-lotting back, not reversed.");
   if (!["receive", "issue", "adjust_in", "adjust_out"].includes(m.kind)) throw new EngineError("invalid_state", m.kind.startsWith("transfer") ? "A transfer is corrected by transferring back, not reversed." : "That movement is itself a reversal, so it cannot be reversed again.");
   if (await one(env, "SELECT id FROM eng_stock_move WHERE reverses_move_id = ?", m.id)) throw new EngineError("invalid_state", "That movement has already been reversed.");
   if (input.reversedOn < m.occurred_on) throw new EngineError("invalid_input", `A reversal cannot be dated before the movement (${m.occurred_on}).`);

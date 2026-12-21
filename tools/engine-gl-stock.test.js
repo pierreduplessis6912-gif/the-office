@@ -69,6 +69,12 @@ module.exports = kit.guard('engine general ledger (G2b: stock)', async ({ check 
   await facts.reverseStockMove(t2.w.env, { moveId: trf.outMoveId, reason: 'x', reversedOn: '2026-11-09' }, CTX).catch(() => null);
   check(t2.w.count('eng_journal_entry') === 1 && (await verifyIntegrity(t2.w.env)).ok === true, 'a transfer (and the reversal of one) writes no entry, and the integrity check is clean');
 
+  const t3 = await world(); await facts.reviseItem(t3.w.env, { itemId: t3.item, tracksLots: true }, CTX);
+  await facts.receiveStock(t3.w.env, { itemId: t3.item, locationId: t3.l1, quantityMilli: 10000, receivedOn: '2026-11-06', unitCostMinor: 5000, lot: { code: 'R1' } }, CTX);
+  const before3 = t3.w.count('eng_journal_entry');
+  await facts.relotStock(t3.w.env, { itemId: t3.item, locationId: t3.l1, fromLot: 'R1', toLot: { code: 'R1-OFF' }, quantityMilli: 2000, relottedOn: '2026-11-08' }, CTX);
+  check(t3.w.count('eng_journal_entry') === before3 && (await verifyIntegrity(t3.w.env)).ok === true && (await bal(t3, 'inventory')) === 50000, 'a re-lot writes no entry, leaves the inventory account at the value of the stock, and the integrity check is clean');
+
   // ---- an order: goods received into stock, then billed -----------------------------------------------------------------------------------------------------------------------------------------
   const orderWorld = async (lineQty = 10000, price = 5000) => {
     const o = await world();
