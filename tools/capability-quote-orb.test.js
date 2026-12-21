@@ -5,7 +5,7 @@ module.exports = kit.guard('quote orb', async ({ check }) => {
   const eng = kit.loadEngine();
   check(Boolean(eng && eng.permissions && eng.capabilities), 'the engine exposes permissions and capabilities');
   if (!eng || !eng.permissions) return;
-  const AV = [...kit.ALL_CAPABILITIES, 'party.create', 'item.create', 'quotation.create', 'quotations.find', 'supplier_prices.import', 'item.system.set', 'quotes.compare', 'items.find', 'quotes.cost', 'quotation.reprice', 'quotes.option_margin', 'quotation.accept', 'quotation.revise'];
+  const AV = [...kit.ALL_CAPABILITIES, 'party.create', 'item.create', 'quotation.create', 'quotations.find', 'supplier_prices.import', 'item.system.set', 'quotes.compare', 'item.revise', 'items.find', 'quotes.cost', 'quotation.reprice', 'quotes.option_margin', 'quotation.accept', 'quotation.revise'];
   const ENV = { BUSINESS_ID: 'eng-a', ENGINE_REHEARSAL: '1' };
   const run = (spec) => kit.route({ env: ENV, seed: kit.seedReceivables(AV), ...spec });
   const body = (res) => (res.result && res.result.body) || {};
@@ -75,6 +75,11 @@ module.exports = kit.guard('quote orb', async ({ check }) => {
   check(/Azura laminate was swapped for Stick-down vinyl.* priced at 37.22%, the margin the part it replaced kept/.test(opt.story || ''), `the option tells its own story (${opt.story})`);
   const ch = seq(); ch.steps.push(...sc.steps); ch.act('/engine/quotes/scenarios/margin', { scenarioId: opt.scenarioId, marginPercent: 41.5 });
   r = await cmp(ch.steps, Q1); check(/priced at the margin chosen, 41.5%/.test(((res(r).options || [])[1] || {}).story || ''), 'and says when the margin was chosen rather than carried');
+
+  // ---- what the owner normally makes on the product swapped in rides along as a second marker for the dial (never applied)
+  const us = seq(); us.steps.push(...sc.steps); us.setN(sc.steps.filter((x) => x.method === 'POST' && x.path === '/engine/proposals').length); us.do('item.revise', { itemId: 3, usualMarginPercent: 41.5 });
+  r = await cmp(us.steps, Q1); check(((res(r).options || [])[1] || {}).usualMarginPercent === 41.5 && ((res(r).options || [])[1] || {}).marginPercent === opt.marginPercent && (res(r).options || [])[0].usualMarginPercent === undefined, 'the option carries the usual margin of its product, beside the margin it is priced at');
+  r = await cmp(sc.steps, Q1); check(((res(r).options || [])[1] || {}).usualMarginPercent === null, 'a product with no usual margin says null');
 
   // ---- from the quotation page the orb reads the quote (the page fills the record; the model never names one)
   r = await ask(sc.steps, 'ZQ-WHY why is there adhesive on this?', QS);

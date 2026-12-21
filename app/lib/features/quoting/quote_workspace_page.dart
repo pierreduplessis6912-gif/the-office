@@ -299,12 +299,19 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
             child: MarginDial(
               value: _dial ?? picked.priceMarginPercent ?? picked.carriedMarginPercent ?? 30,
               marker: picked.carriedMarginPercent,
+              usual: picked.usualMarginPercent,
               enabled: !_making && !_sent,
               onChanged: (v) => _turned(picked, v),
               onEnd: (v) => _letGo(picked, v),
             ),
           ),
         ),
+        if (picked != null && picked.unavailable.isEmpty && picked.usualMarginPercent != null && !_sent)
+          Center(child: TextButton(
+            key: const Key('compare-usual'),
+            onPressed: _making ? null : () { _turned(picked, picked.usualMarginPercent!); _letGo(picked, picked.usualMarginPercent!); },
+            child: Text('Try your usual ${picked.usualMarginPercent!.toStringAsFixed(1)}%'),
+          )),
         const SizedBox(height: 12),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: compareFigure('Quoted: ${original.label}', original)),

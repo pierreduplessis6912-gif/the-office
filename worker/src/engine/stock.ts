@@ -46,9 +46,9 @@ const qty = (v: unknown, label: string): Checked<number> => (whole(v, 1, MAX_QTY
 
 /** The rest of an item's stock card: how it is described, grouped, scanned and bought. Every field is optional text kept as the owner typed it; pack sizes say how many of the item's unit one named pack holds (a box of 10 m2). */
 export interface Pack { name: string; unitsMilli: number; barcode?: string }
-export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
+export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; usualMarginPercent: number | null; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
 export const CARD_TEXT_FIELDS = { description: 500, category: 60, brand: 60, barcode: 40, supplierCode: 60, origin: 60 } as const;
-const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "packs", "unitCode", "units"];
+const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "usualMarginPercent", "packs", "unitCode", "units"];
 const MAX_PACKS = 6;
 const cardText = (v: unknown, label: string, max: number, clearable: boolean): Checked<string | null> => {
   if (v === null && clearable) return { ok: true, value: null };
@@ -61,6 +61,12 @@ function readCard(v: Record<string, unknown>, out: Partial<{ [K in keyof ItemCar
     if (v[k] === undefined) continue;
     const t = cardText(v[k], k, max, clearable); if (!t.ok) return t.reason;
     (out as Record<string, unknown>)[k] = t.value;
+  }
+  if (v.usualMarginPercent !== undefined) {
+    // what the owner normally makes on this product, as a margin (the part of the price kept), in tenths of a percent; it marks the dial and is never applied by itself
+    if (v.usualMarginPercent === null && clearable) out.usualMarginPercent = null;
+    else if (typeof v.usualMarginPercent !== "number" || !Number.isFinite(v.usualMarginPercent) || v.usualMarginPercent < 0 || v.usualMarginPercent >= 100 || Math.abs(v.usualMarginPercent * 10 - Math.round(v.usualMarginPercent * 10)) > 1e-9) return `usualMarginPercent must be a margin from 0 up to, not including, 100, in tenths of a percent${clearable ? ", or null to clear it" : ""}`;
+    else out.usualMarginPercent = Math.round(v.usualMarginPercent * 10) / 10;
   }
   if (v.packs !== undefined) {
     if (!Array.isArray(v.packs) || v.packs.length > MAX_PACKS || (!clearable && v.packs.length === 0)) return `packs must be a list of 1 to ${MAX_PACKS} packs${clearable ? " (an empty list clears them)" : ""}`;
@@ -546,6 +552,7 @@ function applyCard(card: ItemCard, e: Record<string, unknown>) {
   if (e.unitCode === null || typeof e.unitCode === "string") card.unitCode = e.unitCode;
   if (Array.isArray(e.units)) card.units = e.units.filter((x): x is UnitDef => isObj(x) && typeof x.name === "string" && typeof x.factorMicro === "number").map((x) => ({ name: x.name, factorMicro: x.factorMicro, ...(typeof x.code === "string" ? { code: x.code } : {}) }));
   for (const k of Object.keys(CARD_TEXT_FIELDS) as Array<keyof typeof CARD_TEXT_FIELDS>) { const x = e[k]; if (x === null || typeof x === "string") card[k] = x; }
+  if (e.usualMarginPercent === null || typeof e.usualMarginPercent === "number") card.usualMarginPercent = e.usualMarginPercent;
   if (Array.isArray(e.packs)) card.packs = e.packs.filter((x): x is Pack => isObj(x) && typeof x.name === "string" && typeof x.unitsMilli === "number").map((x) => ({ name: x.name, unitsMilli: x.unitsMilli, ...(typeof x.barcode === "string" ? { barcode: x.barcode } : {}) }));
 }
 /** An item as it is NOW: the row it was created as, with its creating event's attributes, then every item.revised event in order. */
@@ -554,7 +561,7 @@ export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile
   if (!row) return null;
   const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
   const c = parse(created?.payload_json ?? "{}");
-  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
+  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { usualMarginPercent: null, description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
   applyCard(p.card, c);
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'item.revised' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)) {
     const r = parse(e.payload_json);

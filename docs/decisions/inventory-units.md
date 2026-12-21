@@ -47,3 +47,7 @@ A purchase order line or an invoice line may be in any unit the item has, not on
 
 ## 8. Scanning a code (2026-12-21)
 `items.find` takes a `barcode`: the code is matched whole (never in part, spaces round it ignored, case ignored) against the item's own barcode and each pack's. A hit says what was scanned (`scanned`: the item itself, or a named pack with how many of the item's unit it holds, so a scanned box is "the Box, 2.6 of the unit"). A code is unique across items already (section 6), so a scan never finds two. This is the engine side only: the camera or scanner door in the app comes with the scanner decision, and a code with no match is simply an empty answer, never a guess. Tests: `engine-item-card.test.js` (7 checks), three breakages "scan: ..." all caught.
+
+## 9. The usual margin of a product (2026-12-21)
+An item card may carry `usualMarginPercent`: what the owner normally makes on the product, a margin from 0 up to, not including, 100, in tenths of a percent (null clears it). It is a note, not a price: nothing is ever priced by it. `quotes.compare` hands it back on each option, from the product swapped in, beside the margin the option is priced at, and the dial shows it as a second marker with a "try your usual" button that only previews (what-if, then apply, as before).
+

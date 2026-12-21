@@ -671,6 +671,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [6. Step 2 built](docs/decisions/inventory-units.md) (new)
 - [7. Part two built: orders, invoices and the price list](docs/decisions/inventory-units.md) (new)
 - [8. Scanning a code (2026-12-21)](docs/decisions/inventory-units.md) (new)
+- [9. The usual margin of a product (2026-12-21)](docs/decisions/inventory-units.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)

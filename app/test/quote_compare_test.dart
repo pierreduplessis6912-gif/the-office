@@ -131,6 +131,13 @@ Future<void> _open(WidgetTester tester, EngineApi api) async {
 void main() {
   final fixtures = engineResponsesFrom(engineFixtureJson);
 
+  test('the usual margin of the product swapped in is read when present and null when not', () {
+    final withUsual = parseQuoteCompare(200, _answer(<Object?>[_original, <String, Object?>{..._vinyl, 'usualMarginPercent': 41.5}]).body);
+    expect(withUsual.options[1].usualMarginPercent, 41.5);
+    final without = parseQuoteCompare(200, _answer(<Object?>[_original, _vinyl]).body);
+    expect(without.options[1].usualMarginPercent, isNull);
+  });
+
   test('the parser reads the original first and says null for an unreadable answer', () {
     final view = parseQuoteCompare(200, _answer(<Object?>[_original, _vinyl]).body);
     expect(view!.options.map((o) => o.scenarioId).toList(), <int>[0, 11]);

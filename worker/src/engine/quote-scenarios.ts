@@ -217,7 +217,8 @@ export async function compareQuote(env: Env, input: CompareInput) {
     const d = await deriveOption(env, input.quotationId, sc, input.preview && input.preview.scenarioId === sc.id ? input.preview.marginPercent : undefined);
     if ("unavailable" in d) { options.push({ id: options.length, scenarioId: sc.id, label: sc.name, unavailable: d.unavailable }); continue; }
     const { scenario, baseTotals: _b, ...rest } = d;
-    options.push({ id: options.length, scenarioId: sc.id, label: sc.name, swap: { fromItemId: sc.fromItemId, toItemId: sc.toItemId, unit: sc.unit }, listsAsOf: sc.listsAsOf, by: scenario.by, ...rest });
+    const usual = (await itemProfile(env, sc.toItemId))?.card.usualMarginPercent ?? null;   // what the owner normally makes on the product swapped in: a second marker on the dial, never applied
+    options.push({ id: options.length, scenarioId: sc.id, label: sc.name, usualMarginPercent: usual, swap: { fromItemId: sc.fromItemId, toItemId: sc.toItemId, unit: sc.unit }, listsAsOf: sc.listsAsOf, by: scenario.by, ...rest });
   }
   const repriced = input.reprice ? await deriveReprice(env, input.quotationId, input.reprice.marginPercent, input.asOf ?? new Date().toISOString().slice(0, 10)) : undefined;
   return { measure: "quote_compare", quotationId: input.quotationId, options, unlinked: await unlinkedLines(env, input.quotationId), ...(repriced ? { repriced } : {}), note: "Costs and margins cover the lines that have a listed cost; lines with none (labour, for one) are the same in every option unless the swap changes them." };

@@ -54,6 +54,15 @@ module.exports = kit.guard('engine item card', async ({ check }) => {
   const ia = items.find((x) => x.id === a);
   check(ia && ia.brand === 'Floorline Pro' && Array.isArray(ia.packs) && ia.origin === 'South Africa', 'the items list carries the card too');
 
+  // USUAL MARGIN: what the owner normally makes on a product (a margin, in tenths of a percent); it is only a marker on the quote dial
+  check(chk({ ...base, usualMarginPercent: 35.5 }).ok && chk({ ...base, usualMarginPercent: 0 }).ok, 'a usual margin of 35.5 or 0 percent is accepted');
+  check(!chk({ ...base, usualMarginPercent: 100 }).ok && !chk({ ...base, usualMarginPercent: -1 }).ok && !chk({ ...base, usualMarginPercent: 35.55 }).ok && !chk({ ...base, usualMarginPercent: '35' }).ok && !chk({ ...base, usualMarginPercent: null }).ok, '100 or more, below 0, finer than a tenth, text, and null on a new item are refused');
+  check(rev({ itemId: 1, usualMarginPercent: null }).ok && rev({ itemId: 1, usualMarginPercent: 40 }).ok, 'a revision sets or clears it');
+  await facts.reviseItem(w.env, { itemId: a, usualMarginPercent: 41.5 }, CTX);
+  check((await row(a)).card.usualMarginPercent === 41.5 && (await row(b)).card.usualMarginPercent === null, 'it reads back on that item only');
+  await facts.reviseItem(w.env, { itemId: a, usualMarginPercent: null }, CTX);
+  check((await row(a)).card.usualMarginPercent === null, 'and clears');
+
   // SCANNING: a code, matched whole, finds the item, and a pack's code also says which pack was scanned
   const find = async (params) => capabilities.READS.find((q) => q.id === 'items.find').run(w.env, { caps: ['stock.read'], perms: new Set() }, params);
   await facts.reviseItem(w.env, { itemId: a, packs: [{ name: 'Box', unitsMilli: 2600, barcode: '6001234567899' }, { name: 'Pallet', unitsMilli: 90000 }] }, CTX);

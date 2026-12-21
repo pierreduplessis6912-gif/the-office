@@ -47,6 +47,7 @@ class CompareOption {
   final int unpricedLines;
   final double? priceMarginPercent; // the margin the option is priced at (null when it could not be worked out)
   final double? carriedMarginPercent; // the margin it carried from the part it replaces
+  final double? usualMarginPercent; // what the owner normally makes on the product swapped in: a second marker, never applied by itself
   final bool marginChosen; // set by the dial or said aloud
   final int vsNetMinor; // difference from the original, as the engine worked it out
   final int vsProfitMinor;
@@ -64,6 +65,7 @@ class CompareOption {
     required this.unpricedLines,
     required this.priceMarginPercent,
     required this.carriedMarginPercent,
+    this.usualMarginPercent,
     required this.marginChosen,
     required this.vsNetMinor,
     required this.vsProfitMinor,
@@ -166,6 +168,7 @@ CompareOption? _option(Object? v) {
     unpricedLines: _int(totals['unpricedLines']) ?? 0,
     priceMarginPercent: v['marginPercent'] is num ? (v['marginPercent'] as num).toDouble() : null,
     carriedMarginPercent: v['carriedMarginPercent'] is num ? (v['carriedMarginPercent'] as num).toDouble() : null,
+    usualMarginPercent: v['usualMarginPercent'] is num ? (v['usualMarginPercent'] as num).toDouble() : null,
     marginChosen: v['marginChosen'] == true,
     vsNetMinor: _int(vs['netMinor']) ?? 0,
     vsProfitMinor: _int(vs['profitMinor']) ?? 0,

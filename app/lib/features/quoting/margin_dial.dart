@@ -12,10 +12,11 @@ const double _sweepDeg = 270;
 class MarginDial extends StatelessWidget {
   final double value;
   final double? marker; // the margin as quoted
+  final double? usual; // the margin normally made on this product: a second, softer marker to snap to
   final bool enabled;
   final ValueChanged<double> onChanged; // while turning
   final ValueChanged<double> onEnd; // when let go, or a step button is tapped
-  const MarginDial({super.key, required this.value, required this.marker, required this.enabled, required this.onChanged, required this.onEnd});
+  const MarginDial({super.key, required this.value, required this.marker, this.usual, required this.enabled, required this.onChanged, required this.onEnd});
 
   double _from(Offset local, Size size) {
     final c = Offset(size.width / 2, size.height / 2);
@@ -60,7 +61,7 @@ class MarginDial extends StatelessWidget {
             _turn(d.localPosition, size);
           },
           child: Stack(alignment: Alignment.center, children: [
-            CustomPaint(size: size, painter: _DialPainter(value: value, marker: marker, enabled: enabled)),
+            CustomPaint(size: size, painter: _DialPainter(value: value, marker: marker, usual: usual, enabled: enabled)),
             Column(mainAxisSize: MainAxisSize.min, children: [
               Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                 Text(value.toStringAsFixed(1), key: const Key('margin-value'), style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w700, color: Color(0xFF2A2620))),
@@ -96,8 +97,9 @@ class MarginDial extends StatelessWidget {
 class _DialPainter extends CustomPainter {
   final double value;
   final double? marker;
+  final double? usual;
   final bool enabled;
-  _DialPainter({required this.value, required this.marker, required this.enabled});
+  _DialPainter({required this.value, required this.marker, this.usual, required this.enabled});
 
   Offset _at(Offset c, double r, double v) {
     final a = (_startDeg + v.clamp(0, dialMax) / dialMax * _sweepDeg) * math.pi / 180;
@@ -117,6 +119,9 @@ class _DialPainter extends CustomPainter {
     for (var p = 0; p <= 60; p += 5) {
       canvas.drawLine(_at(c, r - 18, p.toDouble()), _at(c, r - 10, p.toDouble()), tick);
     }
+    if (usual != null) {
+      canvas.drawLine(_at(c, r + 14, usual!), _at(c, r + 24, usual!), Paint()..color = const Color(0xFFD2542A)..strokeWidth = 4..strokeCap = StrokeCap.round);
+    }
     if (marker != null) {
       canvas.drawLine(_at(c, r + 14, marker!), _at(c, r + 24, marker!), Paint()..color = const Color(0xFF2A2620)..strokeWidth = 2.5..strokeCap = StrokeCap.round);
     }
@@ -127,5 +132,5 @@ class _DialPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_DialPainter old) => old.value != value || old.marker != marker || old.enabled != enabled;
+  bool shouldRepaint(_DialPainter old) => old.value != value || old.marker != marker || old.usual != usual || old.enabled != enabled;
 }
