@@ -670,6 +670,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [5. Decided by Pierre (2026-12-19)](docs/decisions/inventory-units.md) (new)
 - [6. Step 2 built](docs/decisions/inventory-units.md) (new)
 - [7. Part two built: orders, invoices and the price list](docs/decisions/inventory-units.md) (new)
+- [8. Scanning a code (2026-12-21)](docs/decisions/inventory-units.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)
@@ -706,6 +707,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [9. Piece B built (2026-12-20)](docs/decisions/supplier-prices.md) (new)
 - [10. Piece C direction from Pierre (2026-12-20)](docs/decisions/supplier-prices.md) (new)
 - [11. Delivery and bill compared with the list (2026-12-20)](docs/decisions/supplier-prices.md) (new)
+- [12. An order line starts at the listed price (2026-12-21)](docs/decisions/supplier-prices.md) (new)
 
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
 

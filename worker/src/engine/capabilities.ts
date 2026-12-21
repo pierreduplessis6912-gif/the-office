@@ -1133,12 +1133,29 @@ export const expensesFind: ReadCapability<{ from?: string; to?: string; category
 };
 
 // ---- purchase orders and goods received (docs/decisions/purchase-orders.md) ---------------------------------------------------------------------------------------------------------------------------
-interface OrderCreatePayload { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
+/** Lines that asked to start at the supplier's list get that price: the supplier's listed cost in force for the line's product and unit. Never guessed: no product named, or no listed cost, is refused with a plain message. */
+async function priceFromList(env: Env, v: OrderCreatePayload): Promise<{ lines: QuoteLine[]; listed: Array<{ lineNo: number; costMinor: number; unit: string; effectiveFrom: string }> }> {
+  const wanted = v.listedPrice ?? [], listed: Array<{ lineNo: number; costMinor: number; unit: string; effectiveFrom: string }> = [];
+  const lines = [...v.lines];
+  for (const n of wanted) {
+    const named = (v.lineItems ?? []).find((x) => x.lineNo === n);
+    if (!named) throw new EngineError("invalid_input", `Line ${n} (${lines[n - 1]!.description}) names no stock item, so there is no list price to start from. Say a price.`);
+    await planLineItems(env, [named], v.lines);   // the item exists and its units fit the line
+    const hit = await listedCostFor(env, v.supplierId, named.itemId, lines[n - 1]!.unit);
+    if (!hit) throw new EngineError("invalid_input", `This supplier has no listed price for ${lines[n - 1]!.description}${lines[n - 1]!.unit ? ` by the ${lines[n - 1]!.unit}` : ""}. Say a price.`);
+    if (hit.currency !== v.currency) throw new EngineError("invalid_input", `The listed price for ${lines[n - 1]!.description} is in ${hit.currency}, not ${v.currency}. Say a price.`);
+    lines[n - 1] = { ...lines[n - 1]!, unitPriceMinor: hit.costMinor };
+    listed.push({ lineNo: n, costMinor: hit.costMinor, unit: hit.unit, effectiveFrom: hit.effectiveFrom });
+  }
+  return { lines, listed };
+}
+
+interface OrderCreatePayload { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; listedPrice?: number[]; listed?: Array<{ lineNo: number; costMinor: number; unit: string; effectiveFrom: string }>; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
 export const purchaseOrderCreate: CapabilityContract<OrderCreatePayload> = {
   id: "purchase_order.create", heldType: "engine.purchase_order.create", label: "Placing a purchase order", requires: [], permissions: ["purchase.manage"], version: 1, recordsExecution: true,
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the order must be an object" };
-    const s = stray(payload, ["supplierId", "orderedOn", "currency", "expectedOn", "reference", "lines", "lineItems", "totals"]);
+    const s = stray(payload, ["supplierId", "orderedOn", "currency", "expectedOn", "reference", "lines", "lineItems", "totals", "listedPrice", "listed"]);
     if (s) return { ok: false, reason: `${s} is not a field of an order` };
     if (!whole(payload.supplierId)) return { ok: false, reason: "supplierId must be a record number" };
     const on = checkDate(payload.orderedOn, "orderedOn"); if (!on.ok) return on;
@@ -1146,13 +1163,31 @@ export const purchaseOrderCreate: CapabilityContract<OrderCreatePayload> = {
     const out: OrderCreatePayload = { supplierId: payload.supplierId, orderedOn: on.value, currency: payload.currency, lines: [] };
     if (payload.expectedOn !== undefined) { const e = checkDate(payload.expectedOn, "expectedOn"); if (!e.ok) return e; if (e.value < on.value) return { ok: false, reason: "expectedOn cannot be before the order date" }; out.expectedOn = e.value; }
     if (payload.reference !== undefined) { const r = checkReference(payload.reference); if (!r.ok) return r; out.reference = r.value; }
-    const lines = checkLines(payload.lines); if (!lines.ok) return lines; out.lines = lines.value;
+    // A line may leave its price out and say "start at the supplier's list" (listedPrice: its line numbers); the engine fills it in when it is proposed, from the list in force, and shows what it took.
+    let raw = payload.lines;
+    if (payload.listedPrice !== undefined) {
+      const lp = payload.listedPrice;
+      if (!Array.isArray(lp) || lp.length === 0 || lp.length > 100 || lp.some((n) => !whole(n, 1) || (n as number) > 100) || new Set(lp).size !== lp.length) return { ok: false, reason: "listedPrice must be a list of line numbers, each once" };
+      if (!Array.isArray(raw)) return { ok: false, reason: "a purchase order needs lines" };
+      for (const n of lp as number[]) { const l = raw[n - 1]; if (!isObj(l)) return { ok: false, reason: `listedPrice names line ${n}, which the order does not have` }; if ("unitPriceMinor" in l && payload.listed === undefined) return { ok: false, reason: `line ${n} asks for the listed price and also gives one: say one or the other` }; }
+      if (payload.listed === undefined) raw = raw.map((l, i) => ((lp as number[]).includes(i + 1) ? { ...(l as object), unitPriceMinor: 0 } : l));
+      out.listedPrice = [...(lp as number[])].sort((a, b) => a - b);
+    }
+    const lines = checkLines(raw); if (!lines.ok) return lines; out.lines = lines.value;
     if (payload.lineItems !== undefined) { const li = checkLineItems(payload.lineItems, lines.value.length); if (!li.ok) return li; out.lineItems = li.value; }
+    if (payload.listed !== undefined) { const L = payload.listed; if (!Array.isArray(L) || L.some((e) => !isObj(e) || stray(e, ["lineNo", "costMinor", "unit", "effectiveFrom"]) || !whole(e.lineNo, 1) || !whole(e.costMinor, 1) || typeof e.unit !== "string" || typeof e.effectiveFrom !== "string")) return { ok: false, reason: "listed must be the engine's own record of the listed prices taken" }; out.listed = L as OrderCreatePayload["listed"]; }
     if (payload.totals !== undefined) { const t = payload.totals; if (!isObj(t) || !whole(t.netMinor, 0) || !whole(t.taxMinor, 0) || !whole(t.grossMinor, 0)) return { ok: false, reason: "totals must be the engine's worked-out totals" }; out.totals = { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor }; }
     return { ok: true, value: out };
   },
-  async stamp(_env, value) { return { ...value, totals: totalsOf(value.lines) }; },
+  async stamp(env, value) {
+    const priced = await priceFromList(env, value);
+    return { ...value, lines: priced.lines, ...(priced.listed.length ? { listed: priced.listed } : {}), totals: totalsOf(priced.lines) };
+  },
   async check(env, value) {
+    if (value.listedPrice) {
+      const priced = await priceFromList(env, { ...value, lines: value.lines.map((l, i) => (value.listedPrice!.includes(i + 1) ? { ...l, unitPriceMinor: 0 } : l)) });
+      if (JSON.stringify(priced.lines) !== JSON.stringify(value.lines)) throw new EngineError("stale", "The supplier's price list changed after this was proposed, so it needs to be proposed again.");
+    }
     await planOrder(env, value);
     if (value.lineItems) await planLineItems(env, value.lineItems, value.lines);
     if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(totalsOf(value.lines))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
@@ -1334,7 +1369,7 @@ export const itemRevise = stockContract<ItemRevision>("item.revise", "Changing a
 export const locationCreate = stockContract<LocationInput>("location.create", "Adding a stock location", "stock.manage", checkLocationInput, (e, v) => planLocation(e, v), async (e, v, c) => { const r = await facts.createLocation(e, v, ctxOf(c, "location.create")); return { locationId: r.locationId, eventId: r.eventId }; });
 import { withUnits } from "./stock-units";
 import { priceInUnit } from "./units";
-import { checkPreviewInput, checkSupplierPriceInput, comparePrices, priceReorder, inForce, planSupplierPrices, previewSupplierPrices, supplierPriceHistory, type SupplierPriceInput } from "./supplier-prices";
+import { checkPreviewInput, checkSupplierPriceInput, comparePrices, priceReorder, inForce, planSupplierPrices, previewSupplierPrices, supplierPriceHistory, listedCostFor, type SupplierPriceInput } from "./supplier-prices";
 export const stockReceive = withUnits(stockContract<ReceiveInput>("stock.receive", "Putting goods into stock", "stock.manage", checkReceiveInput, (e, v) => planReceive(e, v), async (e, v, c) => { const r = await facts.receiveStock(e, v, ctxOf(c, "stock.receive")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli", cost: "unitCostMinor" });
 export const stockIssue = withUnits(stockContract<IssueInput>("stock.issue", "Issuing stock", "stock.move", checkIssueInput, (e, v) => planIssue(e, v), async (e, v, c) => { const r = await facts.issueStock(e, v, ctxOf(c, "stock.issue")); return { moveId: r.moveId, valueMinor: r.valueMinor, eventId: r.eventId }; }), { qty: "quantityMilli" });
 export const stockTransfer = withUnits(stockContract<TransferInput>("stock.transfer", "Moving stock between locations", "stock.move", checkTransferInput, (e, v) => planTransfer(e, v), async (e, v, c) => { const r = await facts.transferStock(e, v, ctxOf(c, "stock.transfer")); return { outMoveId: r.outMoveId, inMoveId: r.inMoveId }; }), { qty: "quantityMilli" });
@@ -1342,20 +1377,28 @@ export const stockAdjust = withUnits(stockContract<AdjustInput>("stock.adjust", 
 export const stockReverse = stockContract<StockReverseInput>("stock.reverse", "Reversing a stock movement", "stock.manage", checkStockReverse, (e, v) => planReverse(e, v), async (e, v, c) => { const r = await facts.reverseStockMove(e, v, ctxOf(c, "stock.reverse")); return { moveId: r.moveId, eventId: r.eventId }; });
 
 const showValue = (viewer: { perms: ReadonlySet<string> | Set<string> }) => viewer.perms?.has("stock.value") === true;
-export const itemsFind: ReadCapability<{ name?: string; sku?: string; active?: boolean; belowReorder?: boolean }> = {
+/** What a scanned code is on an item: the item itself, or one of its packs (a box, a roll), which says what was scanned. The code is matched whole, never in part. */
+function scanOf(card: { barcode: string | null; packs: Array<{ name: string; unitsMilli: number; barcode?: string }> }, code: string): { is: "item" } | { is: "pack"; pack: string; unitsMilli: number } | null {
+  const c = code.trim().toLowerCase();
+  if (card.barcode !== null && card.barcode.toLowerCase() === c) return { is: "item" };
+  const k = card.packs.find((x) => typeof x.barcode === "string" && x.barcode.toLowerCase() === c);
+  return k ? { is: "pack", pack: k.name, unitsMilli: k.unitsMilli } : null;
+}
+
+export const itemsFind: ReadCapability<{ name?: string; sku?: string; barcode?: string; active?: boolean; belowReorder?: boolean }> = {
   id: "items.find", label: "Finding stock items", permissions: ["stock.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["name", "sku", "active", "belowReorder"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { name?: string; sku?: string; active?: boolean; belowReorder?: boolean } = {};
-    for (const k of ["name", "sku"] as const) if (params[k] !== undefined) { if (typeof params[k] !== "string" || !(params[k] as string).trim() || (params[k] as string).length > 120) return { ok: false, reason: `${k} must be 1 to 120 characters` }; out[k] = (params[k] as string).trim(); }
+    const s = stray(params, ["name", "sku", "barcode", "active", "belowReorder"]); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    const out: { name?: string; sku?: string; barcode?: string; active?: boolean; belowReorder?: boolean } = {};
+    for (const k of ["name", "sku", "barcode"] as const) if (params[k] !== undefined) { if (typeof params[k] !== "string" || !(params[k] as string).trim() || (params[k] as string).length > 120) return { ok: false, reason: `${k} must be 1 to 120 characters` }; out[k] = (params[k] as string).trim(); }
     for (const k of ["active", "belowReorder"] as const) if (params[k] !== undefined) { if (typeof params[k] !== "boolean") return { ok: false, reason: `${k} must be true or false` }; out[k] = params[k] as boolean; }
     return { ok: true, value: out };
   },
   async run(env, viewer, v) {
-    const rows = (await stockReport(env)).filter((r) => (v.name === undefined || r.name.toLowerCase().includes(v.name.toLowerCase())) && (v.sku === undefined || r.sku.toLowerCase() === v.sku.toLowerCase()) && (v.active === undefined || r.active === v.active) && (v.belowReorder === undefined || r.belowReorder === v.belowReorder));
+    const rows = (await stockReport(env)).filter((r) => (v.name === undefined || r.name.toLowerCase().includes(v.name.toLowerCase())) && (v.sku === undefined || r.sku.toLowerCase() === v.sku.toLowerCase()) && (v.barcode === undefined || scanOf(r.card, v.barcode) !== null) && (v.active === undefined || r.active === v.active) && (v.belowReorder === undefined || r.belowReorder === v.belowReorder));
     const money = showValue(viewer);
-    return { items: rows.slice(0, 200).map((r) => ({ ref: { kind: "item", id: r.itemId }, id: r.itemId, sku: r.sku, name: r.name, unit: r.unit, active: r.active, quantityMilli: r.quantityMilli, reservedMilli: r.reservedMilli, availableMilli: r.availableMilli, reorderLevelMilli: r.reorderLevelMilli, reorderQtyMilli: r.reorderQtyMilli, preferredSupplierId: r.preferredSupplierId, ...r.card, belowReorder: r.belowReorder, valueMinor: money ? r.valueMinor : null, averageCostMinor: money ? r.averageCostMinor : null, locations: r.locations })), count: rows.length, truncated: rows.length > 200, derivedBy: "stock.stockReport" };
+    return { items: rows.slice(0, 200).map((r) => ({ ref: { kind: "item", id: r.itemId }, id: r.itemId, sku: r.sku, name: r.name, unit: r.unit, active: r.active, quantityMilli: r.quantityMilli, reservedMilli: r.reservedMilli, availableMilli: r.availableMilli, reorderLevelMilli: r.reorderLevelMilli, reorderQtyMilli: r.reorderQtyMilli, preferredSupplierId: r.preferredSupplierId, ...r.card, ...(v.barcode !== undefined ? { scanned: scanOf(r.card, v.barcode) } : {}), belowReorder: r.belowReorder, valueMinor: money ? r.valueMinor : null, averageCostMinor: money ? r.averageCostMinor : null, locations: r.locations })), count: rows.length, truncated: rows.length > 200, derivedBy: "stock.stockReport" };
   },
 };
 export const stockOnHand: ReadCapability<{ itemId?: number; locationId?: number }> = {

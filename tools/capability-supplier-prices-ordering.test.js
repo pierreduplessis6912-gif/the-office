@@ -76,6 +76,41 @@ module.exports = kit.guard('supplier prices steer ordering', async ({ check }) =
   const pl2 = (((body(await run({ before: o2.steps, ...get(`/engine/records/document/${l2.id}`) })).result || {}).collections || {}).progress || []);
   check(pl2[0] && pl2[0].vsListPercent === 0 && pl2[0].aboveList === false, 'a line at the listed price is not flagged');
   check(pl2[0].itemId === 1, 'the order line still belongs to its item');
+
+  // an order line that starts at the listed price (the rest of piece B): the engine fills the price in from the list in force and shows what it took
+  const pol = (lines, lineItems, listedPrice, supplierId = 2) => ({ supplierId, orderedOn: '2026-12-02', currency: 'ZAR', lines, lineItems, ...(listedPrice ? { listedPrice } : {}) });
+  const noPrice = (description, quantityMilli, unit) => ({ description, quantityMilli, unit, taxBp: 1500 });
+  const heldOf = (res) => JSON.parse(((((res.writes || {}).pending_actions || {}).added || [])[0] || { payload: '{}' }).payload || '{}');
+  const propose = (before, payload, role = 'accountant') => run({ before, ...post('/engine/proposals', { capability: 'purchase_order.create', payload, transcript: 't' }, role) });
+  const refused = (res) => status(res) >= 400 || body(res).error || body(res).status === 'refused';
+  r = await propose(base.steps, pol([noPrice('Underlay roll', 10000, 'Roll'), line('Paint', 5000, 20000, 'L')], [{ lineNo: 1, itemId: 1 }, { lineNo: 2, itemId: 2 }], [1]));
+  const hp = heldOf(r);
+  check(status(r) === 200 && body(r).status === 'held' && hp.lines && hp.lines[0].unitPriceMinor === 90000 && hp.lines[1].unitPriceMinor === 20000, `a line that asks for the list starts at R900.00 a roll and the other keeps its own price (${JSON.stringify((hp.lines || []).map((l) => l.unitPriceMinor))})`);
+  check(JSON.stringify(hp.listed) === JSON.stringify([{ lineNo: 1, costMinor: 90000, unit: 'Roll', effectiveFrom: '2026-07-01' }]), `the approver is shown what was taken and from when (${JSON.stringify(hp.listed)})`);
+  check(hp.totals && hp.totals.netMinor === 10 * 90000 + 5 * 20000, `the totals are worked from the price taken (${JSON.stringify(hp.totals)})`);
+  const lo = ext(base); lo.do('purchase_order.create', pol([noPrice('Underlay roll', 10000, 'Roll'), line('Paint', 5000, 20000, 'L')], [{ lineNo: 1, itemId: 1 }, { lineNo: 2, itemId: 2 }], [1]));
+  const lord = ((body(await run({ before: lo.steps, ...get('/engine/purchase-orders?status=any') })).result || {}).orders || [])[0] || {};
+  const lov = (((body(await run({ before: lo.steps, ...get(`/engine/records/document/${lord.id}`) })).result || {}).collections || {}).progress || []);
+  check(lov[0] && lov[0].unitPriceMinor === 90000 && lov[0].aboveList === false, 'once approved the order carries that price, and it is not above the list');
+  r = await propose(up.steps, pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [1]));
+  check(heldOf(r).lines && heldOf(r).lines[0].unitPriceMinor === 96000, 'after the supplier raised its price, a new order starts at the new price');
+  r = await propose(base.steps, pol([noPrice('Thin underlay', 4000, null)], [{ lineNo: 1, itemId: 3 }], [1], 2)); check(heldOf(r).lines && heldOf(r).lines[0].unitPriceMinor === 1000, 'a line with no unit starts at the list per stock unit');
+  r = await propose(base.steps, pol([noPrice('Underlay metre', 40000, null)], [{ lineNo: 1, itemId: 1 }], [1], 3)); check(heldOf(r).lines && heldOf(r).lines[0].unitPriceMinor === 2750, 'another supplier\'s list is used for an order to that supplier');
+  r = await propose(base.steps, pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [1], 3)); check(refused(r), 'a supplier that lists the item only by the metre has no price for a roll: refused, never converted');
+  r = await propose(base.steps, pol([noPrice('Paint', 5000, 'L')], [{ lineNo: 1, itemId: 2 }], [1])); check(refused(r) && /no listed price/.test(JSON.stringify(body(r))), 'an item the supplier has no listed price for is refused with a plain message');
+  r = await propose(base.steps, pol([noPrice('Underlay roll', 10000, 'Roll')], undefined, [1])); check(refused(r) && /names no stock item/.test(JSON.stringify(body(r))), 'a line that names no stock item has no list to start from');
+  r = await propose(base.steps, pol([{ ...line('Underlay roll', 10000, 99000, 'Roll') }], [{ lineNo: 1, itemId: 1 }], [1])); check(refused(r), 'a line cannot give a price and ask for the list too');
+  r = await propose(base.steps, pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [2])); check(refused(r), 'asking for the list on a line the order does not have is refused');
+  r = await propose(base.steps, pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [1, 1])); check(refused(r), 'the same line twice is refused');
+  r = await propose(base.steps, pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [1]), 'installer'); check(refused(r) || body(r).status !== 'held', 'field staff cannot place an order');
+  r = await propose(base.steps, { ...pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [1]), listed: [{ lineNo: 1, costMinor: 1, unit: 'Roll', effectiveFrom: '2026-07-01' }] });
+  check(status(r) !== 200 || body(r).status !== 'held' || heldOf(r).lines[0].unitPriceMinor === 90000, 'a person cannot supply their own record of the list price: the engine takes it itself');
+  const usd = ext(base); usd.do('supplier_prices.import', { supplierId: 4, effectiveFrom: '2026-07-02', currency: 'USD', rows: [{ itemId: 1, unit: 'm', costMinor: 1500 }] });
+  r = await propose(usd.steps, pol([noPrice('Underlay metre', 40000, null)], [{ lineNo: 1, itemId: 1 }], [1], 4)); check(refused(r) && /USD/.test(JSON.stringify(body(r))), 'a list in another currency is not taken as the price of a rand order');
+  // the list moves between the proposal and the approval: the approver is not asked to approve a price that is no longer the list
+  const st = ext(base); const stId = st.prop('purchase_order.create', pol([noPrice('Underlay roll', 10000, 'Roll')], [{ lineNo: 1, itemId: 1 }], [1]));
+  st.do('supplier_prices.import', { supplierId: 2, effectiveFrom: '2026-12-01', rows: [{ itemId: 1, unit: 'Roll', costMinor: 96000 }] });
+  r = await run({ before: st.steps, ...post(`/actions/${stId}/confirm`, {}) }); check(status(r) >= 400 || body(r).error, `a list that changed after the proposal makes it stale (${status(r)})`);
 });
 
 if (require.main === module) kit.standalone(module.exports);

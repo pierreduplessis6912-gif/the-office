@@ -53,6 +53,23 @@ module.exports = kit.guard('engine item card', async ({ check }) => {
   const items = (await capabilities.READS.find((q) => q.id === 'items.find').run(w.env, { caps: ['stock.read'], perms: new Set() }, {})).items;
   const ia = items.find((x) => x.id === a);
   check(ia && ia.brand === 'Floorline Pro' && Array.isArray(ia.packs) && ia.origin === 'South Africa', 'the items list carries the card too');
+
+  // SCANNING: a code, matched whole, finds the item, and a pack's code also says which pack was scanned
+  const find = async (params) => capabilities.READS.find((q) => q.id === 'items.find').run(w.env, { caps: ['stock.read'], perms: new Set() }, params);
+  await facts.reviseItem(w.env, { itemId: a, packs: [{ name: 'Box', unitsMilli: 2600, barcode: '6001234567899' }, { name: 'Pallet', unitsMilli: 90000 }] }, CTX);
+  let sc = await find({ barcode: '6001234567890' });
+  check(sc.items.length === 1 && sc.items[0].id === a && sc.items[0].scanned && sc.items[0].scanned.is === 'item', 'scanning an item\'s own code finds that item');
+  sc = await find({ barcode: '6001234567899' });
+  check(sc.items.length === 1 && sc.items[0].id === a && sc.items[0].scanned.is === 'pack' && sc.items[0].scanned.pack === 'Box' && sc.items[0].scanned.unitsMilli === 2600, 'scanning a box\'s code finds the item and says it was the Box (2.6 of the unit)');
+  sc = await find({ barcode: '600123456789' });
+  check(sc.items.length === 0, 'a code is matched whole, never in part');
+  sc = await find({ barcode: '6001234567891' });
+  check(sc.items.length === 1 && sc.items[0].id === b, 'another item\'s code finds the other item');
+  sc = await find({ barcode: ' 6001234567890 ' });
+  check(sc.items.length === 1 && sc.items[0].id === a, 'stray spaces round a scanned code do not matter');
+  sc = await find({});
+  check(sc.items.every((x) => x.scanned === undefined), 'a plain list says nothing about scanning');
+  check(capabilities.READS.find((q) => q.id === 'items.find').validate({ barcode: '' }).ok === false && capabilities.READS.find((q) => q.id === 'items.find').validate({ barcode: 5 }).ok === false, 'an empty or non-text code is refused');
 });
 
 if (require.main === module) kit.standalone(module.exports);

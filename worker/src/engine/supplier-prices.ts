@@ -186,12 +186,17 @@ export async function priceReorder<T extends { itemId: number; suggestedQtyMilli
 }
 
 /** How a price typed on an order line compares with what the supplier has listed for that item and unit (null when nothing is listed). */
-export async function listVsOrder(env: Env, supplierId: number, itemId: number, unit: string | null, unitPriceMinor: number): Promise<{ listedCostMinor: number; vsListPercent: number; aboveList: boolean } | null> {
+/** The supplier's listed cost for an item in one unit (the stock unit when none is named), as in force today; null when the supplier has no listed cost for it. */
+export async function listedCostFor(env: Env, supplierId: number, itemId: number, unit: string | null): Promise<{ costMinor: number; unit: string; effectiveFrom: string; currency: string } | null> {
   const item = await itemProfile(env, itemId); if (!item) return null;
   const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === null) return null;
   const name = u === "stock" ? item.unit : u.unitName;
   const hit = inForce(await supplierPriceHistory(env, { supplierId, itemId })).find((p) => p.unit.toLowerCase() === name.toLowerCase() && p.costMinor !== null);
-  if (!hit || !hit.costMinor) return null;
+  return hit && hit.costMinor ? { costMinor: hit.costMinor, unit: name, effectiveFrom: hit.effectiveFrom, currency: hit.currency } : null;
+}
+
+export async function listVsOrder(env: Env, supplierId: number, itemId: number, unit: string | null, unitPriceMinor: number): Promise<{ listedCostMinor: number; vsListPercent: number; aboveList: boolean } | null> {
+  const hit = await listedCostFor(env, supplierId, itemId, unit); if (!hit) return null;
   const pct = Math.round(((unitPriceMinor - hit.costMinor) * 1000) / hit.costMinor) / 10;
   return { listedCostMinor: hit.costMinor, vsListPercent: pct, aboveList: unitPriceMinor > hit.costMinor };
 }
