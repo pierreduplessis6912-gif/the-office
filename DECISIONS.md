@@ -674,6 +674,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [9. The usual margin of a product (2026-12-21)](docs/decisions/inventory-units.md) (new)
 - [10. Landed cost (2026-12-21)](docs/decisions/inventory-units.md) (new)
 - [11. Kits (2026-12-21)](docs/decisions/inventory-units.md) (new)
+- [12. Lots (2026-12-21)](docs/decisions/inventory-units.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)

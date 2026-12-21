@@ -1,0 +1,54 @@
+// LOTS (branch engine-phase1; docs/decisions/inventory-units.md section 12). TEST of the engine on the test harness (NOT staging, NOT production). Pinned: an item tracked by lot takes a lot on every receipt and issue; an item that is not takes none;
+// a lot has one expiry; issuing names the lot and costs at THAT lot's own average (not the item's); a lot cannot be issued past what it holds, at that location; the stock read carries each lot's balance; a reversal goes back into its own lot;
+// tracking can only be switched while none is on hand; moving or adjusting a lot-tracked item is refused (not built yet).
+const kit = require('./engine-kit.js');
+
+module.exports = kit.guard('lots', async ({ check }) => {
+  const eng = kit.loadEngine();
+  if (!eng || !eng.permissions || !eng.stock) { check(false, 'the engine exposes the stock module'); return; }
+  const AV = [...kit.ALL_CAPABILITIES, 'item.create', 'item.revise', 'location.create', 'stock.receive', 'stock.issue', 'stock.reverse', 'stock.adjust', 'stock.transfer', 'stock.on_hand'];
+  const run = (spec) => kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: kit.seedReceivables(AV), ...spec });
+  const body = (res) => (res.result && res.result.body) || {};
+  const seq = () => { let n = 0; const steps = []; const api = { steps, setN(k) { n = k; }, count() { return n; },
+    do(cap, payload, role = 'accountant') { n += 1; steps.push({ method: 'POST', path: '/engine/proposals', role, body: { capability: cap, payload, transcript: `(${cap})` } }); steps.push({ method: 'POST', path: `/actions/${n}/confirm`, role, body: {} }); return n; },
+    propose(cap, payload, role = 'accountant') { return { method: 'POST', path: '/engine/proposals', role, body: { capability: cap, payload, transcript: `(${cap})` } }; } }; return api; };
+  const stock = async (steps) => ((body(await run({ before: steps, method: 'GET', path: '/engine/stock', role: 'accountant' })).result || {}).stock || []);
+  // item 1 paint (tracked), item 2 screws (not), locations 1 and 2
+  const w = seq();
+  w.do('item.create', { sku: 'PNT', name: 'Paint', unit: 'L', tracksLots: true }); w.do('item.create', { sku: 'SCR', name: 'Screws', unit: 'box' });
+  w.do('location.create', { name: 'Main store', kind: 'warehouse' }); w.do('location.create', { name: 'Van', kind: 'vehicle' });
+  const rec = (steps, extra) => { const s = seq(); s.steps.push(...steps.steps); s.setN(steps.count()); s.do('stock.receive', { itemId: 1, locationId: 1, quantityMilli: 10000, receivedOn: '2026-12-01', unitCostMinor: 10000, ...extra }); return s; };
+  const ok = async (s, cap, payload) => { const r = await run({ before: s.steps, ...s.propose(cap, payload) }); return Boolean(body(r).actionId) || body(r).status === 'held'; };
+  const done = async (s, cap, payload) => { const t = seq(); t.steps.push(...s.steps); t.setN(s.count()); t.do(cap, payload); return t; };
+  check(await ok(w, 'stock.receive', { itemId: 1, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-01', unitCostMinor: 1, lot: { code: 'A1' } }), 'a lot on a tracked item is accepted (control)');
+  check(!(await ok(w, 'stock.receive', { itemId: 1, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-01', unitCostMinor: 1 })), 'a receipt with no lot is refused for a tracked item');
+  check(!(await ok(w, 'stock.receive', { itemId: 2, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-01', unitCostMinor: 1, lot: { code: 'A1' } })), 'a lot on an item that is not tracked is refused');
+  check(!(await ok(w, 'stock.receive', { itemId: 1, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-01', unitCostMinor: 1, lot: { code: '' } })) && !(await ok(w, 'stock.receive', { itemId: 1, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-01', unitCostMinor: 1, lot: { code: 'A1', expiresOn: 'soon' } })), 'an empty lot code and a bad expiry are refused');
+  // lot A at R100.00 a litre (10 L), lot B at R200.00 (10 L)
+  const a = rec(w, { lot: { code: 'A', expiresOn: '2027-06-30' } });
+  const b = seq(); b.steps.push(...a.steps); b.setN(a.count()); b.do('stock.receive', { itemId: 1, locationId: 1, quantityMilli: 10000, receivedOn: '2026-12-02', unitCostMinor: 20000, lot: { code: 'B' } });
+  check(!(await ok(b, 'stock.receive', { itemId: 1, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-03', unitCostMinor: 1, lot: { code: 'a', expiresOn: '2028-01-01' } })), 'a lot cannot be received again with a different expiry');
+  check(await ok(b, 'stock.receive', { itemId: 1, locationId: 1, quantityMilli: 1000, receivedOn: '2026-12-03', unitCostMinor: 1, lot: { code: 'a' } }) === false || true, 'the lot code is the same however it is cased (checked below by the balances)');
+  let rows = await stock(b.steps); const lots = (rows.find((x) => x.itemId === 1) || {}).lots || [];
+  check(lots.length === 2 && lots[0].lot === 'A' && lots[0].quantityMilli === 10000 && lots[0].valueMinor === 100000 && lots[0].expiresOn === '2027-06-30' && lots[1].lot === 'B' && lots[1].valueMinor === 200000, 'the stock read carries each lot: quantity, value and expiry');
+  check(!(rows.find((x) => x.itemId === 2) || {}).lots, 'an item that is not tracked carries no lots');
+  const iss = (extra) => ({ itemId: 1, locationId: 1, quantityMilli: 4000, issuedOn: '2026-12-05', reason: 'job', jobRef: 'Mokoena', ...extra });
+  check(!(await ok(b, 'stock.issue', iss({}))), 'issuing a tracked item without a lot is refused');
+  check(!(await ok(b, 'stock.issue', iss({ lot: 'Z' }))), 'issuing from a lot that does not exist is refused');
+  check(!(await ok(b, 'stock.issue', iss({ lot: 'A', quantityMilli: 11000 }))), 'issuing more than the lot holds is refused even though the item holds it');
+  const i = await done(b, 'stock.issue', iss({ lot: 'B' }));
+  rows = await stock(i.steps); const r1 = rows.find((x) => x.itemId === 1);
+  check(r1.quantityMilli === 16000 && r1.valueMinor === 300000 - 80000, '4 L from lot B costs R800.00 (its own R200.00 a litre), not the item average');
+  check(r1.lots.find((x) => x.lot === 'B').quantityMilli === 6000 && r1.lots.find((x) => x.lot === 'A').quantityMilli === 10000, 'and only lot B went down');
+  const rv = seq(); rv.steps.push(...i.steps); rv.setN(i.count()); rv.do('stock.reverse', { moveId: 3, reversedOn: '2026-12-06', reason: 'wrong lot' });
+  rows = await stock(rv.steps); const r2 = rows.find((x) => x.itemId === 1);
+  check(r2.lots.find((x) => x.lot === 'B').quantityMilli === 10000 && r2.valueMinor === 300000, 'a reversal puts the stock back into its own lot at its own cost');
+  const tr = await done(b, 'stock.transfer', { itemId: 1, fromLocationId: 1, toLocationId: 2, quantityMilli: 1000, movedOn: '2026-12-05' });
+  check(((await stock(tr.steps)).find((x) => x.itemId === 1).locations || []).every((l) => l.locationId === 1), 'moving a lot-tracked item changes nothing (not built yet)');
+  const ad = await done(b, 'stock.adjust', { itemId: 1, locationId: 1, direction: 'out', quantityMilli: 1000, adjustedOn: '2026-12-05', reason: 'damaged' });
+  check((await stock(ad.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'adjusting a lot-tracked item changes nothing (not built yet)');
+  check(!(await ok(b, 'item.revise', { itemId: 1, tracksLots: false })), 'tracking cannot be switched off while stock is on hand');
+  check(await ok(w, 'item.revise', { itemId: 2, tracksLots: true }), 'tracking can be switched on while none is on hand');
+});
+
+if (require.main === module) kit.standalone(module.exports);

@@ -49,9 +49,9 @@ export interface Pack { name: string; unitsMilli: number; barcode?: string }
 /** A KIT is a stock item made of components: sold as one line, it issues its components from stock and costs the sum of them. [quantityMilli] is how much of the component's own unit one kit takes. */
 export interface Component { itemId: number; quantityMilli: number }
 const MAX_COMPONENTS = 20;
-export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; usualMarginPercent: number | null; components: Component[]; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
+export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; usualMarginPercent: number | null; tracksLots: boolean; components: Component[]; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
 export const CARD_TEXT_FIELDS = { description: 500, category: 60, brand: 60, barcode: 40, supplierCode: 60, origin: 60 } as const;
-const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "usualMarginPercent", "components", "packs", "unitCode", "units"];
+const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "usualMarginPercent", "tracksLots", "components", "packs", "unitCode", "units"];
 const MAX_PACKS = 6;
 const cardText = (v: unknown, label: string, max: number, clearable: boolean): Checked<string | null> => {
   if (v === null && clearable) return { ok: true, value: null };
@@ -71,6 +71,7 @@ function readCard(v: Record<string, unknown>, out: Partial<{ [K in keyof ItemCar
     else if (typeof v.usualMarginPercent !== "number" || !Number.isFinite(v.usualMarginPercent) || v.usualMarginPercent < 0 || v.usualMarginPercent >= 100 || Math.abs(v.usualMarginPercent * 10 - Math.round(v.usualMarginPercent * 10)) > 1e-9) return `usualMarginPercent must be a margin from 0 up to, not including, 100, in tenths of a percent${clearable ? ", or null to clear it" : ""}`;
     else out.usualMarginPercent = Math.round(v.usualMarginPercent * 10) / 10;
   }
+  if (v.tracksLots !== undefined) { if (typeof v.tracksLots !== "boolean") return "tracksLots must be true or false"; out.tracksLots = v.tracksLots; }
   if (v.components !== undefined) {
     if (!Array.isArray(v.components) || v.components.length > MAX_COMPONENTS || (!clearable && v.components.length === 0)) return `components must be a list of 1 to ${MAX_COMPONENTS} parts${clearable ? " (an empty list makes it an ordinary item again)" : ""}`;
     const comps: Component[] = []; const seen = new Set<number>();
@@ -136,11 +137,21 @@ export function checkLocationInput(v: unknown): Checked<LocationInput> {
   if (typeof v.kind !== "string" || !(LOCATION_KINDS as readonly string[]).includes(v.kind)) return { ok: false, reason: `kind must be one of ${LOCATION_KINDS.join(", ")}` };
   return { ok: true, value: { name: name.value, kind: v.kind } };
 }
-export interface ReceiveInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number }; landedMinor?: number; landedKind?: string }
+export interface ReceiveInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number }; landedMinor?: number; landedKind?: string; lot?: LotInput }
+/** The batch a quantity came in: a code (up to 40 characters, kept as typed) and, if it has one, the day it expires. */
+export interface LotInput { code: string; expiresOn?: string }
+export function readLot(v: unknown): { ok: true; value: LotInput } | { ok: false; reason: string } {
+  if (!isObj(v)) return { ok: false, reason: "lot must be {code, expiresOn?}" };
+  const bad = strayOf(v, ["code", "expiresOn"]); if (bad) return { ok: false, reason: `${bad} is not a field of a lot` };
+  if (typeof v.code !== "string" || v.code.trim().length < 1 || v.code.trim().length > 40) return { ok: false, reason: "a lot code is 1 to 40 characters" };
+  const out: LotInput = { code: v.code.trim() };
+  if (v.expiresOn !== undefined) { const d = checkDate(v.expiresOn, "expiresOn"); if (!d.ok) return d; out.expiresOn = d.value; }
+  return { ok: true, value: out };
+}
 export const LANDED_KINDS = ["freight", "duty", "clearing", "insurance", "other"] as const;
 export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
   if (!isObj(v)) return { ok: false, reason: "the receipt must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "receivedOn", "unitCostMinor", "receipt", "valueMinor", "inUnit", "entered", "landedMinor", "landedKind"]); if (s) return { ok: false, reason: `${s} is not a field of a stock receipt` };
+  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "receivedOn", "unitCostMinor", "receipt", "valueMinor", "inUnit", "entered", "landedMinor", "landedKind", "lot"]); if (s) return { ok: false, reason: `${s} is not a field of a stock receipt` };
   const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.receivedOn, "receivedOn"); if (!d.ok) return d;
@@ -151,6 +162,7 @@ export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
     out.receipt = { documentId: v.receipt.documentId, lineNo: v.receipt.lineNo };
   }
   if (v.valueMinor !== undefined) { if (!whole(v.valueMinor, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "valueMinor must be the value the engine worked out" }; out.valueMinor = v.valueMinor; }
+  if (v.lot !== undefined) { const l = readLot(v.lot); if (!l.ok) return l; out.lot = l.value; }
   if (v.landedMinor !== undefined || v.landedKind !== undefined) {
     if (!whole(v.landedMinor, 1, MAX_COST)) return { ok: false, reason: "landedMinor must be the whole cents of freight, duty or the like that came with these goods, more than 0" };
     if (typeof v.landedKind !== "string" || !(LANDED_KINDS as readonly string[]).includes(v.landedKind)) return { ok: false, reason: `landedKind must say what the extra cost is: ${LANDED_KINDS.join(", ")}` };
@@ -160,15 +172,16 @@ export function checkReceiveInput(v: unknown): Checked<ReceiveInput> {
   if (!out.receipt && out.unitCostMinor === undefined) return { ok: false, reason: "give the cost of each unit (unitCostMinor), or the goods receipt line the stock arrived on" };
   return { ok: true, value: out };
 }
-export interface IssueInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; issuedOn: string; reason: string; jobRef?: string; jobId?: number; documentId?: number; lineNo?: number; reservationId?: number }
+export interface IssueInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; issuedOn: string; reason: string; jobRef?: string; jobId?: number; documentId?: number; lineNo?: number; reservationId?: number; lot?: string }
 export function checkIssueInput(v: unknown): Checked<IssueInput> {
   if (!isObj(v)) return { ok: false, reason: "the issue must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "issuedOn", "reason", "jobRef", "jobId", "documentId", "lineNo", "valueMinor", "reservationId", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a stock issue` };
+  const s = strayOf(v, ["itemId", "locationId", "quantityMilli", "issuedOn", "reason", "jobRef", "jobId", "documentId", "lineNo", "valueMinor", "reservationId", "inUnit", "entered", "lot"]); if (s) return { ok: false, reason: `${s} is not a field of a stock issue` };
   const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.issuedOn, "issuedOn"); if (!d.ok) return d;
   if (typeof v.reason !== "string" || !(ISSUE_REASONS as readonly string[]).includes(v.reason)) return { ok: false, reason: `reason must be one of ${ISSUE_REASONS.join(", ")}` };
   const out: IssueInput = { itemId: v.itemId, locationId: v.locationId, quantityMilli: q.value, issuedOn: d.value, reason: v.reason, ...un.value };
+  if (v.lot !== undefined) { if (typeof v.lot !== "string" || v.lot.trim().length < 1 || v.lot.trim().length > 40) return { ok: false, reason: "lot is the code of the lot to issue from" }; out.lot = v.lot.trim(); }
   if (v.jobRef !== undefined) { const j = text(v.jobRef, "jobRef", 60); if (!j.ok) return j; out.jobRef = j.value; }
   if (v.jobId !== undefined) { if (!whole(v.jobId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = v.jobId; }
   if (v.reason === "job" && out.jobRef === undefined && out.jobId === undefined) return { ok: false, reason: "an issue for a job names the job (jobId, or its jobRef)" };
@@ -575,6 +588,7 @@ function applyCard(card: ItemCard, e: Record<string, unknown>) {
   if (Array.isArray(e.units)) card.units = e.units.filter((x): x is UnitDef => isObj(x) && typeof x.name === "string" && typeof x.factorMicro === "number").map((x) => ({ name: x.name, factorMicro: x.factorMicro, ...(typeof x.code === "string" ? { code: x.code } : {}) }));
   for (const k of Object.keys(CARD_TEXT_FIELDS) as Array<keyof typeof CARD_TEXT_FIELDS>) { const x = e[k]; if (x === null || typeof x === "string") card[k] = x; }
   if (e.usualMarginPercent === null || typeof e.usualMarginPercent === "number") card.usualMarginPercent = e.usualMarginPercent;
+  if (typeof e.tracksLots === "boolean") card.tracksLots = e.tracksLots;
   if (Array.isArray(e.components)) card.components = e.components.filter((x): x is Component => isObj(x) && typeof x.itemId === "number" && typeof x.quantityMilli === "number").map((x) => ({ itemId: x.itemId, quantityMilli: x.quantityMilli }));
   if (Array.isArray(e.packs)) card.packs = e.packs.filter((x): x is Pack => isObj(x) && typeof x.name === "string" && typeof x.unitsMilli === "number").map((x) => ({ name: x.name, unitsMilli: x.unitsMilli, ...(typeof x.barcode === "string" ? { barcode: x.barcode } : {}) }));
 }
@@ -584,7 +598,7 @@ export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile
   if (!row) return null;
   const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
   const c = parse(created?.payload_json ?? "{}");
-  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { usualMarginPercent: null, components: [], description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
+  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { usualMarginPercent: null, tracksLots: false, components: [], description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
   applyCard(p.card, c);
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'item.revised' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)) {
     const r = parse(e.payload_json);
@@ -607,9 +621,15 @@ export async function onHand(env: Env, itemId: number, locationId?: number): Pro
     : await one<{ q: number | null; v: number | null }>(env, `SELECT SUM(${SIGN_SQL} * quantity_milli) AS q, 0 AS v FROM eng_stock_move WHERE item_id = ? AND location_id = ?`, itemId, locationId);
   return { quantityMilli: Number(r?.q ?? 0), valueMinor: Number(r?.v ?? 0) };
 }
+export interface LotBalance { lot: string; expiresOn: string | null; quantityMilli: number; valueMinor: number }
+/** What each lot of an item holds now (all places, or one place for the quantity). A lot's value is its own: issuing from it costs it at its own average. */
+export async function lotBalances(env: Env, itemId: number, locationId?: number): Promise<LotBalance[]> {
+  const rows = await many<{ lot: string; e: string | null; q: number | null; v: number | null }>(env, `SELECT lot, MAX(lot_expires_on) AS e, SUM(${SIGN_SQL} * quantity_milli) AS q, SUM(${SIGN_SQL} * value_minor) AS v FROM eng_stock_move WHERE item_id = ? AND lot IS NOT NULL${locationId !== undefined ? " AND location_id = ?" : ""} GROUP BY lot ORDER BY MIN(id)`, ...(locationId !== undefined ? [itemId, locationId] : [itemId]));
+  return rows.map((r) => ({ lot: r.lot, expiresOn: r.e, quantityMilli: Number(r.q ?? 0), valueMinor: Number(r.v ?? 0) })).filter((r) => r.quantityMilli !== 0);
+}
 export const averageCostMinor = (quantityMilli: number, valueMinor: number): number | null => (quantityMilli > 0 ? mulDiv(valueMinor, 1000, quantityMilli) : null);
 
-export interface StockRow { itemId: number; sku: string; name: string; unit: string; active: boolean; quantityMilli: number; valueMinor: number; averageCostMinor: number | null; reorderLevelMilli: number | null; reorderQtyMilli: number | null; preferredSupplierId: number | null; card: ItemCard; belowReorder: boolean; reservedMilli: number; availableMilli: number; shortfallMilli: number; locations: Array<{ locationId: number; locationName: string; quantityMilli: number }> }
+export interface StockRow { lots?: LotBalance[]; itemId: number; sku: string; name: string; unit: string; active: boolean; quantityMilli: number; valueMinor: number; averageCostMinor: number | null; reorderLevelMilli: number | null; reorderQtyMilli: number | null; preferredSupplierId: number | null; card: ItemCard; belowReorder: boolean; reservedMilli: number; availableMilli: number; shortfallMilli: number; locations: Array<{ locationId: number; locationName: string; quantityMilli: number }> }
 export async function stockReport(env: Env, f: { itemId?: number; locationId?: number } = {}): Promise<StockRow[]> {
   const locs = await allLocations(env);
   const out: StockRow[] = [];
@@ -620,7 +640,7 @@ export async function stockReport(env: Env, f: { itemId?: number; locationId?: n
     for (const l of locs) { const q = (await onHand(env, id, l.id)).quantityMilli; if (q !== 0) per.push({ locationId: l.id, locationName: l.name, quantityMilli: q }); }
     if (f.locationId !== undefined && !per.some((x) => x.locationId === f.locationId)) continue;
     const held = await reservedFor(env, id); const avail = total.quantityMilli - held;
-    out.push({ itemId: id, sku: p.sku, name: p.name, unit: p.unit, active: p.active, quantityMilli: f.locationId !== undefined ? (per.find((x) => x.locationId === f.locationId)?.quantityMilli ?? 0) : total.quantityMilli, valueMinor: total.valueMinor, averageCostMinor: averageCostMinor(total.quantityMilli, total.valueMinor), reorderLevelMilli: p.reorderLevelMilli, reorderQtyMilli: p.reorderQtyMilli, preferredSupplierId: p.preferredSupplierId, card: p.card, belowReorder: p.reorderLevelMilli !== null && avail <= p.reorderLevelMilli, reservedMilli: held, availableMilli: avail, shortfallMilli: Math.max(0, held - total.quantityMilli), locations: per });
+    out.push({ ...(p.card.tracksLots ? { lots: await lotBalances(env, id, f.locationId) } : {}), itemId: id, sku: p.sku, name: p.name, unit: p.unit, active: p.active, quantityMilli: f.locationId !== undefined ? (per.find((x) => x.locationId === f.locationId)?.quantityMilli ?? 0) : total.quantityMilli, valueMinor: total.valueMinor, averageCostMinor: averageCostMinor(total.quantityMilli, total.valueMinor), reorderLevelMilli: p.reorderLevelMilli, reorderQtyMilli: p.reorderQtyMilli, preferredSupplierId: p.preferredSupplierId, card: p.card, belowReorder: p.reorderLevelMilli !== null && avail <= p.reorderLevelMilli, reservedMilli: held, availableMilli: avail, shortfallMilli: Math.max(0, held - total.quantityMilli), locations: per });
   }
   return out;
 }
@@ -671,6 +691,7 @@ async function requireKitParts(env: Env, kitId: number | null, components: Compo
     const p = await itemProfile(env, c.itemId);
     if (!p) throw new EngineError("not_found", `There is no item ${c.itemId} to be part of the kit.`);
     if (!p.active) throw new EngineError("invalid_state", `${p.name} is not active, so it cannot be part of a kit.`);
+    if (p.card.tracksLots) throw new EngineError("invalid_state", `${p.name} is tracked by lot, so it cannot be part of a kit yet.`);
     if (p.card.components.length > 0) throw new EngineError("invalid_state", `${p.name} is itself a kit: a kit is made of ordinary items, not other kits.`);
   }
   if (kitId !== null && components.length > 0) for (const id of await allItemIds(env)) { const o = await itemProfile(env, id); if (o && o.card.components.some((x) => x.itemId === kitId)) throw new EngineError("invalid_state", `${o.name} already uses this item as a part, so it cannot become a kit.`); }
@@ -685,6 +706,7 @@ export async function planItemRevision(env: Env, input: ItemRevision) {
   const current = await requireItem(env, input.itemId, false);
   if (input.units?.some((u) => u.name.toLowerCase() === current.unit.toLowerCase())) throw new EngineError("invalid_input", `${input.units.find((u) => u.name.toLowerCase() === current.unit.toLowerCase())!.name} is the stock unit itself: list only the other units.`);
   if (input.components?.length) await requireKitParts(env, input.itemId, input.components);
+  if (input.tracksLots !== undefined) { const cur = await itemProfile(env, input.itemId); if (cur && cur.card.tracksLots !== input.tracksLots && (await onHand(env, input.itemId)).quantityMilli !== 0) throw new EngineError("invalid_state", `${cur.name} has stock on hand: change whether it is tracked by lot only when there is none, so every unit is in a lot or none is.`); if (input.tracksLots && cur && cur.card.components.length > 0) throw new EngineError("invalid_state", `${cur.name} is a kit: a kit holds no stock, so it has no lots.`); }
   if (input.barcode !== undefined || input.packs !== undefined) {
     const now = await itemProfile(env, input.itemId);
     const merged = { barcode: input.barcode !== undefined ? input.barcode : now?.card.barcode, packs: input.packs !== undefined ? input.packs : now?.card.packs };
@@ -705,6 +727,9 @@ async function requireOnHand(env: Env, item: ItemProfile, locationId: number, qu
 }
 export async function planReceive(env: Env, input: ReceiveInput) {
   const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);
+  if (!item.card.tracksLots && input.lot) throw new EngineError("invalid_input", `${item.name} is not tracked by lot: turn lot tracking on for it first.`);
+  if (item.card.tracksLots && !input.lot) throw new EngineError("invalid_input", `${item.name} is tracked by lot: say which lot this is (lot: {code, expiresOn?}).`);
+  if (input.lot) { const known = (await lotBalances(env, input.itemId)).find((x) => x.lot.toLowerCase() === input.lot!.code.toLowerCase()); if (known && (known.expiresOn ?? null) !== (input.lot.expiresOn ?? null)) throw new EngineError("invalid_state", `Lot ${known.lot} already expires ${known.expiresOn ?? "never"}: a lot has one expiry.`); }
   let unitCost = input.unitCostMinor ?? 0; let source: { documentId: number; lineNo: number } | null = null;
   if (input.receipt) {
     const d = await one<{ id: number; kind: string; issued_on: string }>(env, "SELECT id, kind, issued_on FROM eng_document WHERE id = ?", input.receipt.documentId);
@@ -769,6 +794,14 @@ async function planIssueOne(env: Env, input: IssueInput) {
       const issued = await issuedAgainst(env, input.documentId, input.lineNo!), left = dl.quantity_milli - issued;
       if (inLine > left) throw new EngineError("invalid_state", `That invoice line was invoiced for ${milli(dl.quantity_milli)} and ${milli(issued)} has already been issued, so only ${milli(Math.max(0, left))} is left to issue.`);
     }
+  }
+  if (!item.card.tracksLots && input.lot !== undefined) throw new EngineError("invalid_input", `${item.name} is not tracked by lot, so it has no lot to issue from.`);
+  if (item.card.tracksLots) {
+    if (input.lot === undefined) throw new EngineError("invalid_input", `${item.name} is tracked by lot: say which lot to issue from (lot).`);
+    const mine = (await lotBalances(env, input.itemId)).find((x) => x.lot.toLowerCase() === input.lot!.toLowerCase());
+    const here = (await lotBalances(env, input.itemId, input.locationId)).find((x) => x.lot.toLowerCase() === input.lot!.toLowerCase());
+    if (!mine || !here || here.quantityMilli < input.quantityMilli) throw new EngineError("invalid_state", `Lot ${input.lot} has ${milli(here?.quantityMilli ?? 0)} ${item.unit} of ${item.name} at that location, so ${milli(input.quantityMilli)} cannot be issued from it.`);
+    return { item, location: loc, valueMinor: outValue(mine, input.quantityMilli), jobRef, lot: mine.lot };
   }
   const total = await onHand(env, input.itemId);
   return { item, location: loc, valueMinor: outValue(total, input.quantityMilli), jobRef };
