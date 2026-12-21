@@ -661,7 +661,7 @@ async function insertMove(tx: Env, m: { landedMinor?: number; itemId: number; lo
   return moveId;
 }
 /** The stock-card fields of an item input, exactly as given, for its event. */
-const cardOf = (i: ItemInput) => ({ ...(i.usualMarginPercent !== undefined ? { usualMarginPercent: i.usualMarginPercent } : {}), ...(i.description !== undefined ? { description: i.description } : {}), ...(i.category !== undefined ? { category: i.category } : {}), ...(i.brand !== undefined ? { brand: i.brand } : {}), ...(i.barcode !== undefined ? { barcode: i.barcode } : {}), ...(i.supplierCode !== undefined ? { supplierCode: i.supplierCode } : {}), ...(i.origin !== undefined ? { origin: i.origin } : {}), ...(i.packs !== undefined ? { packs: i.packs } : {}), ...(i.unitCode !== undefined ? { unitCode: i.unitCode } : {}), ...(i.units !== undefined ? { units: i.units } : {}) });
+const cardOf = (i: ItemInput) => ({ ...(i.components !== undefined ? { components: i.components } : {}), ...(i.usualMarginPercent !== undefined ? { usualMarginPercent: i.usualMarginPercent } : {}), ...(i.description !== undefined ? { description: i.description } : {}), ...(i.category !== undefined ? { category: i.category } : {}), ...(i.brand !== undefined ? { brand: i.brand } : {}), ...(i.barcode !== undefined ? { barcode: i.barcode } : {}), ...(i.supplierCode !== undefined ? { supplierCode: i.supplierCode } : {}), ...(i.origin !== undefined ? { origin: i.origin } : {}), ...(i.packs !== undefined ? { packs: i.packs } : {}), ...(i.unitCode !== undefined ? { unitCode: i.unitCode } : {}), ...(i.units !== undefined ? { units: i.units } : {}) });
 export async function createItem(env: Env, input: ItemInput, ctx: Ctx): Promise<{ itemId: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     await planItem(tx, input);
@@ -720,6 +720,15 @@ export async function receiveStock(env: Env, input: ReceiveInput, ctx: Ctx): Pro
 export async function issueStock(env: Env, input: IssueInput, ctx: Ctx): Promise<{ moveId: number; valueMinor: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     const plan = await planIssue(tx, input);
+    if ("parts" in plan && Array.isArray(plan.parts)) {   // a kit: each part comes out of stock as an issue of its own, and each event says which kit it was for
+      let first: { moveId: number; eventId: number } | null = null;
+      for (const x of plan.parts as Array<{ input: IssueInput; plan: { valueMinor: number; jobRef?: string } }>) {
+        const ev = await appendEvent(tx, "stock.issued", ctx, { itemId: x.input.itemId, locationId: x.input.locationId, quantityMilli: x.input.quantityMilli, valueMinor: x.plan.valueMinor, occurredOn: x.input.issuedOn, reason: x.input.reason, kitItemId: input.itemId, kitQuantityMilli: input.quantityMilli, ...(x.plan.jobRef ? { jobRef: x.plan.jobRef } : {}), ...(x.input.jobId !== undefined ? { jobId: x.input.jobId } : {}) });
+        const mv = await insertMove(tx, { itemId: x.input.itemId, locationId: x.input.locationId, kind: "issue", quantityMilli: x.input.quantityMilli, valueMinor: x.plan.valueMinor, occurredOn: x.input.issuedOn, reason: x.input.reason, jobRef: x.plan.jobRef, eventId: ev }, ctx);
+        first = first ?? { moveId: mv, eventId: ev };
+      }
+      return { moveId: first!.moveId, valueMinor: plan.valueMinor, eventId: first!.eventId };
+    }
     const eventId = await appendEvent(tx, "stock.issued", ctx, { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, reason: input.reason, ...(input.entered ? { entered: input.entered } : {}), ...(plan.jobRef ? { jobRef: plan.jobRef } : {}), ...(input.jobId !== undefined ? { jobId: input.jobId } : {}), ...(input.documentId !== undefined ? { documentId: input.documentId, lineNo: input.lineNo } : {}), ...(input.reservationId !== undefined ? { reservationId: input.reservationId } : {}) });
     const moveId = await insertMove(tx, { itemId: input.itemId, locationId: input.locationId, kind: "issue", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, sourceDocumentId: input.documentId, sourceLineNo: input.lineNo, reason: input.reason, jobRef: plan.jobRef, eventId }, ctx);
     return { moveId, valueMinor: plan.valueMinor, eventId };

@@ -46,9 +46,12 @@ const qty = (v: unknown, label: string): Checked<number> => (whole(v, 1, MAX_QTY
 
 /** The rest of an item's stock card: how it is described, grouped, scanned and bought. Every field is optional text kept as the owner typed it; pack sizes say how many of the item's unit one named pack holds (a box of 10 m2). */
 export interface Pack { name: string; unitsMilli: number; barcode?: string }
-export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; usualMarginPercent: number | null; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
+/** A KIT is a stock item made of components: sold as one line, it issues its components from stock and costs the sum of them. [quantityMilli] is how much of the component's own unit one kit takes. */
+export interface Component { itemId: number; quantityMilli: number }
+const MAX_COMPONENTS = 20;
+export interface ItemCard { description: string | null; category: string | null; brand: string | null; barcode: string | null; supplierCode: string | null; origin: string | null; usualMarginPercent: number | null; components: Component[]; packs: Pack[]; unitCode: string | null; units: UnitDef[] }
 export const CARD_TEXT_FIELDS = { description: 500, category: 60, brand: 60, barcode: 40, supplierCode: 60, origin: 60 } as const;
-const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "usualMarginPercent", "packs", "unitCode", "units"];
+const CARD_KEYS = [...Object.keys(CARD_TEXT_FIELDS), "usualMarginPercent", "components", "packs", "unitCode", "units"];
 const MAX_PACKS = 6;
 const cardText = (v: unknown, label: string, max: number, clearable: boolean): Checked<string | null> => {
   if (v === null && clearable) return { ok: true, value: null };
@@ -68,6 +71,19 @@ function readCard(v: Record<string, unknown>, out: Partial<{ [K in keyof ItemCar
     else if (typeof v.usualMarginPercent !== "number" || !Number.isFinite(v.usualMarginPercent) || v.usualMarginPercent < 0 || v.usualMarginPercent >= 100 || Math.abs(v.usualMarginPercent * 10 - Math.round(v.usualMarginPercent * 10)) > 1e-9) return `usualMarginPercent must be a margin from 0 up to, not including, 100, in tenths of a percent${clearable ? ", or null to clear it" : ""}`;
     else out.usualMarginPercent = Math.round(v.usualMarginPercent * 10) / 10;
   }
+  if (v.components !== undefined) {
+    if (!Array.isArray(v.components) || v.components.length > MAX_COMPONENTS || (!clearable && v.components.length === 0)) return `components must be a list of 1 to ${MAX_COMPONENTS} parts${clearable ? " (an empty list makes it an ordinary item again)" : ""}`;
+    const comps: Component[] = []; const seen = new Set<number>();
+    for (const x of v.components) {
+      if (!isObj(x)) return "each component must be an object {itemId, quantityMilli}";
+      const bad = strayOf(x, ["itemId", "quantityMilli"]); if (bad) return `${bad} is not a field of a component`;
+      if (!whole(x.itemId, 1, Number.MAX_SAFE_INTEGER)) return "a component's itemId must be a record number";
+      if (!whole(x.quantityMilli, 1, MAX_QTY)) return "a component's quantityMilli must be a whole number of thousandths, at least 1 (how much one kit takes)";
+      if (seen.has(x.itemId)) return "a part is listed twice: give one line with the total"; seen.add(x.itemId);
+      comps.push({ itemId: x.itemId, quantityMilli: x.quantityMilli });
+    }
+    out.components = comps;
+  }
   if (v.packs !== undefined) {
     if (!Array.isArray(v.packs) || v.packs.length > MAX_PACKS || (!clearable && v.packs.length === 0)) return `packs must be a list of 1 to ${MAX_PACKS} packs${clearable ? " (an empty list clears them)" : ""}`;
     const packs: Pack[] = []; const seen = new Set<string>();
@@ -85,7 +101,7 @@ function readCard(v: Record<string, unknown>, out: Partial<{ [K in keyof ItemCar
   }
   return readUnitCard(v, out as { unitCode?: string | null; units?: UnitDef[] }, clearable, typeof v.unit === "string" ? v.unit : undefined);
 }
-export interface ItemInput extends Partial<Omit<ItemCard, "packs" | "units">> { sku: string; name: string; unit: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number; packs?: Pack[]; units?: UnitDef[] }
+export interface ItemInput extends Partial<Omit<ItemCard, "packs" | "units" | "components">> { components?: Component[]; sku: string; name: string; unit: string; reorderLevelMilli?: number; reorderQtyMilli?: number; preferredSupplierId?: number; packs?: Pack[]; units?: UnitDef[] }
 export function checkItemInput(v: unknown): Checked<ItemInput> {
   if (!isObj(v)) return { ok: false, reason: "the item must be an object" };
   const s = strayOf(v, ["sku", "name", "unit", "reorderLevelMilli", "reorderQtyMilli", "preferredSupplierId", ...CARD_KEYS]); if (s) return { ok: false, reason: `${s} is not a field of an item` };
@@ -559,6 +575,7 @@ function applyCard(card: ItemCard, e: Record<string, unknown>) {
   if (Array.isArray(e.units)) card.units = e.units.filter((x): x is UnitDef => isObj(x) && typeof x.name === "string" && typeof x.factorMicro === "number").map((x) => ({ name: x.name, factorMicro: x.factorMicro, ...(typeof x.code === "string" ? { code: x.code } : {}) }));
   for (const k of Object.keys(CARD_TEXT_FIELDS) as Array<keyof typeof CARD_TEXT_FIELDS>) { const x = e[k]; if (x === null || typeof x === "string") card[k] = x; }
   if (e.usualMarginPercent === null || typeof e.usualMarginPercent === "number") card.usualMarginPercent = e.usualMarginPercent;
+  if (Array.isArray(e.components)) card.components = e.components.filter((x): x is Component => isObj(x) && typeof x.itemId === "number" && typeof x.quantityMilli === "number").map((x) => ({ itemId: x.itemId, quantityMilli: x.quantityMilli }));
   if (Array.isArray(e.packs)) card.packs = e.packs.filter((x): x is Pack => isObj(x) && typeof x.name === "string" && typeof x.unitsMilli === "number").map((x) => ({ name: x.name, unitsMilli: x.unitsMilli, ...(typeof x.barcode === "string" ? { barcode: x.barcode } : {}) }));
 }
 /** An item as it is NOW: the row it was created as, with its creating event's attributes, then every item.revised event in order. */
@@ -567,7 +584,7 @@ export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile
   if (!row) return null;
   const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
   const c = parse(created?.payload_json ?? "{}");
-  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { usualMarginPercent: null, description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
+  const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { usualMarginPercent: null, components: [], description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
   applyCard(p.card, c);
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'item.revised' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)) {
     const r = parse(e.payload_json);
@@ -647,14 +664,27 @@ async function requireFreeBarcodes(env: Env, codes: string[], exceptItemId: numb
   }
 }
 const codesOf = (c: { barcode?: string | null; packs?: Pack[] }) => [c.barcode, ...(c.packs ?? []).map((k) => k.barcode)].filter((x): x is string => typeof x === "string");
-export async function planItem(env: Env, input: { sku: string; preferredSupplierId?: number; barcode?: string | null; packs?: Pack[] }) {
+/** A kit's parts must exist, be active, be ordinary stock items (a kit inside a kit is refused) and not be the kit itself; an item that is already a part of a kit cannot become a kit. */
+async function requireKitParts(env: Env, kitId: number | null, components: Component[]) {
+  for (const c of components) {
+    if (c.itemId === kitId) throw new EngineError("invalid_input", "A kit cannot be made of itself.");
+    const p = await itemProfile(env, c.itemId);
+    if (!p) throw new EngineError("not_found", `There is no item ${c.itemId} to be part of the kit.`);
+    if (!p.active) throw new EngineError("invalid_state", `${p.name} is not active, so it cannot be part of a kit.`);
+    if (p.card.components.length > 0) throw new EngineError("invalid_state", `${p.name} is itself a kit: a kit is made of ordinary items, not other kits.`);
+  }
+  if (kitId !== null && components.length > 0) for (const id of await allItemIds(env)) { const o = await itemProfile(env, id); if (o && o.card.components.some((x) => x.itemId === kitId)) throw new EngineError("invalid_state", `${o.name} already uses this item as a part, so it cannot become a kit.`); }
+}
+export async function planItem(env: Env, input: { components?: Component[]; sku: string; preferredSupplierId?: number; barcode?: string | null; packs?: Pack[] }) {
   await requireFreeBarcodes(env, codesOf(input), null);
+  if (input.components?.length) await requireKitParts(env, null, input.components);
   if (await one(env, "SELECT id FROM eng_item WHERE sku = ?", input.sku)) throw new EngineError("duplicate", `There is already an item with the code ${input.sku}.`);
   if (input.preferredSupplierId !== undefined) { const p = await partyProfile(env, input.preferredSupplierId); if (!p) throw new EngineError("not_found", "There is no such supplier."); if (!p.roles.includes("supplier")) throw new EngineError("invalid_state", `${p.name} is not a supplier.`); }
 }
 export async function planItemRevision(env: Env, input: ItemRevision) {
   const current = await requireItem(env, input.itemId, false);
   if (input.units?.some((u) => u.name.toLowerCase() === current.unit.toLowerCase())) throw new EngineError("invalid_input", `${input.units.find((u) => u.name.toLowerCase() === current.unit.toLowerCase())!.name} is the stock unit itself: list only the other units.`);
+  if (input.components?.length) await requireKitParts(env, input.itemId, input.components);
   if (input.barcode !== undefined || input.packs !== undefined) {
     const now = await itemProfile(env, input.itemId);
     const merged = { barcode: input.barcode !== undefined ? input.barcode : now?.card.barcode, packs: input.packs !== undefined ? input.packs : now?.card.packs };
@@ -693,7 +723,18 @@ export async function planReceive(env: Env, input: ReceiveInput) {
   }
   return { item, location: loc, unitCostMinor: unitCost, landedMinor: input.landedMinor ?? 0, valueMinor: valueOf(input.quantityMilli, unitCost) + (input.landedMinor ?? 0), source };
 }
-export async function planIssue(env: Env, input: IssueInput) {
+/** What issuing a KIT does: each part is issued as an ordinary issue of its own, quantity times what one kit takes, so every check an issue has (on hand, reserved, job) is made for every part. */
+export const kitPartIssues = (item: ItemProfile, input: IssueInput): IssueInput[] => item.card.components.map((c) => ({ itemId: c.itemId, locationId: input.locationId, quantityMilli: mulDiv(c.quantityMilli, input.quantityMilli, 1000), issuedOn: input.issuedOn, reason: input.reason, ...(input.jobRef !== undefined ? { jobRef: input.jobRef } : {}), ...(input.jobId !== undefined ? { jobId: input.jobId } : {}) }));
+export async function planIssue(env: Env, input: IssueInput): Promise<{ item: ItemProfile; location: unknown; jobRef?: string | undefined; valueMinor: number; unitCostMinor?: number; parts?: Array<{ input: IssueInput; plan: { valueMinor: number; jobRef?: string } }> }> {
+  const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);
+  if (item.card.components.length > 0) {
+    if (input.entered || input.reservationId !== undefined || input.documentId !== undefined) throw new EngineError("invalid_input", `${item.name} is a kit: issue it in ${item.unit} against a job, and its parts come out of stock one by one.`);
+    const parts = []; for (const p of kitPartIssues(item, input)) parts.push({ input: p, plan: await planIssueOne(env, p) });
+    return { item, location: loc, jobRef: parts[0]?.plan.jobRef, unitCostMinor: 0, valueMinor: parts.reduce((a, x) => a + x.plan.valueMinor, 0), parts };
+  }
+  return planIssueOne(env, input);
+}
+async function planIssueOne(env: Env, input: IssueInput) {
   const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);
   let jobRef = input.jobRef;
   if (input.jobId !== undefined) { const name = await jobNameOf(env, input.jobId); if (name === null) throw new EngineError("not_found", "There is no such job."); jobRef = jobRef ?? name; }
