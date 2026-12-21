@@ -6,7 +6,7 @@ const kit = require('./engine-kit.js');
 module.exports = kit.guard('lots', async ({ check }) => {
   const eng = kit.loadEngine();
   if (!eng || !eng.permissions || !eng.stock) { check(false, 'the engine exposes the stock module'); return; }
-  const AV = [...kit.ALL_CAPABILITIES, 'item.create', 'item.revise', 'location.create', 'stock.receive', 'stock.issue', 'stock.reverse', 'stock.adjust', 'stock.transfer', 'stock.on_hand'];
+  const AV = [...kit.ALL_CAPABILITIES, 'item.create', 'item.revise', 'location.create', 'stock.receive', 'stock.issue', 'stock.reverse', 'stock.adjust', 'stock.transfer', 'stock.count', 'stock.on_hand'];
   const run = (spec) => kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: kit.seedReceivables(AV), ...spec });
   const body = (res) => (res.result && res.result.body) || {};
   const seq = () => { let n = 0; const steps = []; const api = { steps, setN(k) { n = k; }, count() { return n; },
@@ -43,10 +43,22 @@ module.exports = kit.guard('lots', async ({ check }) => {
   const rv = seq(); rv.steps.push(...i.steps); rv.setN(i.count()); rv.do('stock.reverse', { moveId: 3, reversedOn: '2026-12-06', reason: 'wrong lot' });
   rows = await stock(rv.steps); const r2 = rows.find((x) => x.itemId === 1);
   check(r2.lots.find((x) => x.lot === 'B').quantityMilli === 10000 && r2.valueMinor === 300000, 'a reversal puts the stock back into its own lot at its own cost');
-  const tr = await done(b, 'stock.transfer', { itemId: 1, fromLocationId: 1, toLocationId: 2, quantityMilli: 1000, movedOn: '2026-12-05' });
-  check(((await stock(tr.steps)).find((x) => x.itemId === 1).locations || []).every((l) => l.locationId === 1), 'moving a lot-tracked item changes nothing (not built yet)');
-  const ad = await done(b, 'stock.adjust', { itemId: 1, locationId: 1, direction: 'out', quantityMilli: 1000, adjustedOn: '2026-12-05', reason: 'damaged' });
-  check((await stock(ad.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'adjusting a lot-tracked item changes nothing (not built yet)');
+  check(!(await ok(b, 'stock.transfer', { itemId: 1, fromLocationId: 1, toLocationId: 2, quantityMilli: 1000, movedOn: '2026-12-05' })), 'moving a tracked item without a lot is refused');
+  check(!(await ok(b, 'stock.transfer', { itemId: 1, fromLocationId: 1, toLocationId: 2, quantityMilli: 11000, movedOn: '2026-12-05', lot: 'A' })), 'moving more than the lot holds is refused');
+  const tr = await done(b, 'stock.transfer', { itemId: 1, fromLocationId: 1, toLocationId: 2, quantityMilli: 3000, movedOn: '2026-12-05', lot: 'A' });
+  const trRow = (await stock(tr.steps)).find((x) => x.itemId === 1);
+  check(trRow.lots.find((x) => x.lot === 'A').quantityMilli === 10000 && trRow.valueMinor === 300000, 'a transfer keeps the lot and the value');
+  const van = (await stock((await done(tr, 'stock.issue', { itemId: 1, locationId: 2, quantityMilli: 3000, issuedOn: '2026-12-06', reason: 'job', jobRef: 'x', lot: 'A' })).steps)).find((x) => x.itemId === 1);
+  check(van.lots.find((x) => x.lot === 'A').quantityMilli === 7000 && van.valueMinor === 300000 - 30000, 'the lot can then be issued at the new place, at its own cost');
+  check(!(await ok(tr, 'stock.issue', { itemId: 1, locationId: 2, quantityMilli: 4000, issuedOn: '2026-12-06', reason: 'job', jobRef: 'x', lot: 'A' })), 'and no more than what went there');
+  check(!(await ok(b, 'stock.adjust', { itemId: 1, locationId: 1, direction: 'out', quantityMilli: 1000, adjustedOn: '2026-12-05', reason: 'damage' })), 'an adjustment of a tracked item without a lot is refused');
+  const ad = await done(b, 'stock.adjust', { itemId: 1, locationId: 1, direction: 'out', quantityMilli: 1000, adjustedOn: '2026-12-05', reason: 'damage', lot: { code: 'B' } });
+  const adRow = (await stock(ad.steps)).find((x) => x.itemId === 1);
+  check(adRow.lots.find((x) => x.lot === 'B').quantityMilli === 9000 && adRow.valueMinor === 300000 - 20000, 'writing off 1 L of lot B takes R200.00, its own cost');
+  const af = await done(b, 'stock.adjust', { itemId: 1, locationId: 1, direction: 'in', quantityMilli: 1000, adjustedOn: '2026-12-05', reason: 'found', lot: { code: 'B' } });
+  check((await stock(af.steps)).find((x) => x.itemId === 1).valueMinor === 300000 + 20000, 'a found litre of lot B comes in at lot B cost unless a cost is given');
+  const cn = await done(b, 'stock.count', { locationId: 1, countedOn: '2026-12-05', complete: false, lines: [{ itemId: 1, countedMilli: 5000 }] });
+  check((await stock(cn.steps)).find((x) => x.itemId === 1).quantityMilli === 20000, 'a stock count of a lot-tracked item changes nothing (counts have no lot yet)');
   check(!(await ok(b, 'item.revise', { itemId: 1, tracksLots: false })), 'tracking cannot be switched off while stock is on hand');
   check(await ok(w, 'item.revise', { itemId: 2, tracksLots: true }), 'tracking can be switched on while none is on hand');
 });

@@ -140,6 +140,10 @@ export function checkLocationInput(v: unknown): Checked<LocationInput> {
 export interface ReceiveInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; quantityMilli: number; receivedOn: string; unitCostMinor?: number; receipt?: { documentId: number; lineNo: number }; landedMinor?: number; landedKind?: string; lot?: LotInput }
 /** The batch a quantity came in: a code (up to 40 characters, kept as typed) and, if it has one, the day it expires. */
 export interface LotInput { code: string; expiresOn?: string }
+export function readLotCode(v: unknown): { ok: true; value: string } | { ok: false; reason: string } {
+  if (typeof v !== "string" || v.trim().length < 1 || v.trim().length > 40) return { ok: false, reason: "lot is the code of the lot, 1 to 40 characters" };
+  return { ok: true, value: v.trim() };
+}
 export function readLot(v: unknown): { ok: true; value: LotInput } | { ok: false; reason: string } {
   if (!isObj(v)) return { ok: false, reason: "lot must be {code, expiresOn?}" };
   const bad = strayOf(v, ["code", "expiresOn"]); if (bad) return { ok: false, reason: `${bad} is not a field of a lot` };
@@ -192,26 +196,28 @@ export function checkIssueInput(v: unknown): Checked<IssueInput> {
   if (v.documentId !== undefined) { if (!whole(v.documentId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.lineNo, 1, 100000)) return { ok: false, reason: "documentId and lineNo must be record and line numbers" }; out.documentId = v.documentId; out.lineNo = v.lineNo as number; }
   return { ok: true, value: out };
 }
-export interface TransferInput { inUnit?: string; entered?: Entered; itemId: number; fromLocationId: number; toLocationId: number; quantityMilli: number; movedOn: string }
+export interface TransferInput { inUnit?: string; entered?: Entered; itemId: number; fromLocationId: number; toLocationId: number; quantityMilli: number; movedOn: string; lot?: string }
 export function checkTransferInput(v: unknown): Checked<TransferInput> {
   if (!isObj(v)) return { ok: false, reason: "the transfer must be an object" };
-  const s = strayOf(v, ["itemId", "fromLocationId", "toLocationId", "quantityMilli", "movedOn", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of a transfer` };
+  const s = strayOf(v, ["itemId", "fromLocationId", "toLocationId", "quantityMilli", "movedOn", "inUnit", "entered", "lot"]); if (s) return { ok: false, reason: `${s} is not a field of a transfer` };
   const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.fromLocationId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.toLocationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId, fromLocationId and toLocationId must be record numbers" };
   if (v.fromLocationId === v.toLocationId) return { ok: false, reason: "a transfer must go to a different location" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.movedOn, "movedOn"); if (!d.ok) return d;
-  return { ok: true, value: { itemId: v.itemId, fromLocationId: v.fromLocationId, toLocationId: v.toLocationId, quantityMilli: q.value, movedOn: d.value, ...un.value } };
+  const lotCode = v.lot === undefined ? undefined : readLotCode(v.lot); if (lotCode && !lotCode.ok) return lotCode;
+  return { ok: true, value: { itemId: v.itemId, fromLocationId: v.fromLocationId, toLocationId: v.toLocationId, quantityMilli: q.value, movedOn: d.value, ...(lotCode ? { lot: lotCode.value } : {}), ...un.value } };
 }
-export interface AdjustInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; direction: "in" | "out"; quantityMilli: number; adjustedOn: string; reason: string; note?: string; unitCostMinor?: number }
+export interface AdjustInput { inUnit?: string; entered?: Entered; valueMinor?: number; itemId: number; locationId: number; direction: "in" | "out"; quantityMilli: number; adjustedOn: string; reason: string; note?: string; unitCostMinor?: number; lot?: LotInput }
 export function checkAdjustInput(v: unknown): Checked<AdjustInput> {
   if (!isObj(v)) return { ok: false, reason: "the adjustment must be an object" };
-  const s = strayOf(v, ["itemId", "locationId", "direction", "quantityMilli", "adjustedOn", "reason", "note", "unitCostMinor", "valueMinor", "inUnit", "entered"]); if (s) return { ok: false, reason: `${s} is not a field of an adjustment` };
+  const s = strayOf(v, ["itemId", "locationId", "direction", "quantityMilli", "adjustedOn", "reason", "note", "unitCostMinor", "valueMinor", "inUnit", "entered", "lot"]); if (s) return { ok: false, reason: `${s} is not a field of an adjustment` };
   const un = readUnitInput(v); if (!un.ok) return un;
   if (!whole(v.itemId, 1, Number.MAX_SAFE_INTEGER) || !whole(v.locationId, 1, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "itemId and locationId must be record numbers" };
   if (v.direction !== "in" && v.direction !== "out") return { ok: false, reason: "direction must be in or out" };
   const q = qty(v.quantityMilli, "quantityMilli"); if (!q.ok) return q; const d = checkDate(v.adjustedOn, "adjustedOn"); if (!d.ok) return d;
   if (typeof v.reason !== "string" || !(ADJUST_REASONS as readonly string[]).includes(v.reason)) return { ok: false, reason: `reason must be one of ${ADJUST_REASONS.join(", ")} (an adjustment is always explained)` };
   const out: AdjustInput = { itemId: v.itemId, locationId: v.locationId, direction: v.direction, quantityMilli: q.value, adjustedOn: d.value, reason: v.reason, ...un.value };
+  if (v.lot !== undefined) { const l = readLot(v.lot); if (!l.ok) return l; out.lot = l.value; }
   if (v.note !== undefined) { const n = text(v.note, "note", 200); if (!n.ok) return n; out.note = n.value; }
   if (v.valueMinor !== undefined) { if (!whole(v.valueMinor, 0, Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "valueMinor must be the value the engine worked out" }; out.valueMinor = v.valueMinor; }
   if (v.unitCostMinor !== undefined) { if (!whole(v.unitCostMinor, 0, MAX_COST)) return { ok: false, reason: "unitCostMinor must be a whole number of cents, 0 or more" }; if (v.direction === "out") return { ok: false, reason: "stock going out leaves at its average cost: do not give a cost" }; out.unitCostMinor = v.unitCostMinor; }
@@ -809,15 +815,34 @@ async function planIssueOne(env: Env, input: IssueInput) {
 export async function planTransfer(env: Env, input: TransferInput) {
   const item = await requireItem(env, input.itemId); const from = await requireLocation(env, input.fromLocationId); const to = await requireLocation(env, input.toLocationId);
   await requireOnHand(env, item, input.fromLocationId, input.quantityMilli, "moved");
-  return { item, from, to };
+  if (!item.card.tracksLots && input.lot !== undefined) throw new EngineError("invalid_input", `${item.name} is not tracked by lot, so it has no lot to move.`);
+  if (item.card.tracksLots) {
+    if (input.lot === undefined) throw new EngineError("invalid_input", `${item.name} is tracked by lot: say which lot to move (lot).`);
+    const here = (await lotBalances(env, input.itemId, input.fromLocationId)).find((x) => x.lot.toLowerCase() === input.lot!.toLowerCase());
+    if (!here || here.quantityMilli < input.quantityMilli) throw new EngineError("invalid_state", `Lot ${input.lot} has ${milli(here?.quantityMilli ?? 0)} ${item.unit} of ${item.name} at that location, so ${milli(input.quantityMilli)} cannot be moved.`);
+    return { item, from, to, lot: { code: here.lot, expiresOn: here.expiresOn ?? undefined } };
+  }
+  return { item, from, to } as { item: ItemProfile; from: unknown; to: unknown; lot?: { code: string; expiresOn?: string } };
 }
 export async function planAdjust(env: Env, input: AdjustInput) {
   const item = await requireItem(env, input.itemId); const loc = await requireLocation(env, input.locationId);
+  if (!item.card.tracksLots && input.lot) throw new EngineError("invalid_input", `${item.name} is not tracked by lot, so it has no lot to adjust.`);
+  if (item.card.tracksLots && !input.lot) throw new EngineError("invalid_input", `${item.name} is tracked by lot: say which lot this adjustment is in (lot: {code, expiresOn?}).`);
   const total = await onHand(env, input.itemId);
-  if (input.direction === "out") { await requireOnHand(env, item, input.locationId, input.quantityMilli, "written off"); return { item, location: loc, valueMinor: outValue(total, input.quantityMilli) }; }
+  const lots = item.card.tracksLots ? await lotBalances(env, input.itemId) : [];
+  const mine = input.lot ? lots.find((x) => x.lot.toLowerCase() === input.lot!.code.toLowerCase()) : undefined;
+  if (input.direction === "out") {
+    if (input.lot) {
+      const here = (await lotBalances(env, input.itemId, input.locationId)).find((x) => x.lot.toLowerCase() === input.lot!.code.toLowerCase());
+      if (!mine || !here || here.quantityMilli < input.quantityMilli) throw new EngineError("invalid_state", `Lot ${input.lot.code} has ${milli(here?.quantityMilli ?? 0)} ${item.unit} of ${item.name} at that location, so ${milli(input.quantityMilli)} cannot be written off.`);
+      return { item, location: loc, valueMinor: outValue(mine, input.quantityMilli), lot: { code: mine.lot, expiresOn: mine.expiresOn ?? undefined } };
+    }
+    await requireOnHand(env, item, input.locationId, input.quantityMilli, "written off"); return { item, location: loc, valueMinor: outValue(total, input.quantityMilli) };
+  }
+  if (input.lot && mine && (mine.expiresOn ?? null) !== (input.lot.expiresOn ?? null)) throw new EngineError("invalid_state", `Lot ${mine.lot} already expires ${mine.expiresOn ?? "never"}: a lot has one expiry.`);
   let unit = input.unitCostMinor;
-  if (unit === undefined) { const avg = averageCostMinor(total.quantityMilli, total.valueMinor); if (avg === null) throw new EngineError("invalid_input", `${item.name} has no stock to take a cost from: give the cost of each unit.`); unit = avg; }
-  return { item, location: loc, valueMinor: valueOf(input.quantityMilli, unit) };
+  if (unit === undefined) { const base = mine ?? total; const avg = averageCostMinor(base.quantityMilli, base.valueMinor); if (avg === null) throw new EngineError("invalid_input", `${item.name}${input.lot ? ` lot ${input.lot.code}` : ""} has no stock to take a cost from: give the cost of each unit.`); unit = avg; }
+  return { item, location: loc, valueMinor: valueOf(input.quantityMilli, unit), ...(input.lot ? { lot: input.lot } : {}) };
 }
 export async function planReverse(env: Env, input: StockReverseInput) {
   const m = await one<{ id: number; item_id: number; location_id: number; kind: string; quantity_milli: number; value_minor: number; occurred_on: string }>(env, "SELECT id, item_id, location_id, kind, quantity_milli, value_minor, occurred_on FROM eng_stock_move WHERE id = ?", input.moveId);

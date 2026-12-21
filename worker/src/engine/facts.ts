@@ -649,12 +649,11 @@ export async function recordSupplierPayment(env: Env, input: PaymentInput, ctx: 
 // STOCK (stock.ts): items, locations and one immutable movement ledger. Every write is one transaction: the event, then the row that carries it. Cost is stamped here, once, and never changes. The same plan functions that the contracts check with
 // decide here, so the fact layer cannot be used to record what the door would refuse.
 async function insertMove(tx: Env, m: { lot?: { code: string; expiresOn?: string }; landedMinor?: number; itemId: number; locationId: number; kind: string; quantityMilli: number; valueMinor: number; occurredOn: string; sourceDocumentId?: number | null; sourceLineNo?: number | null; reason?: string | null; jobRef?: string | null; pairId?: number | null; reversesMoveId?: number | null; eventId: number }, ctx: Ctx): Promise<number> {
-  // LOTS: an item tracked by lot has every receipt and issue in a lot (a reversal goes back into the lot it came out of); every other kind of move is refused for it until lots are carried through them
+  // LOTS: an item tracked by lot has every movement in a lot (a reversal goes back into the lot it came out of); a stock count has no lot yet, so it is refused
   const tracked = (await itemProfile(tx, m.itemId))?.card.tracksLots === true;
   let lot: { code: string; expiresOn: string | null } | null = m.lot ? { code: m.lot.code, expiresOn: m.lot.expiresOn ?? null } : null;
   if (m.reversesMoveId) { const o = await one<{ lot: string | null; e: string | null }>(tx, "SELECT lot, lot_expires_on AS e FROM eng_stock_move WHERE id = ?", m.reversesMoveId); lot = o?.lot ? { code: o.lot, expiresOn: o.e } : null; }
-  else if (tracked && !["receive", "issue"].includes(m.kind)) throw new EngineError("invalid_state", "An item tracked by lot can only be received and issued for now: moving, counting or adjusting it by lot is not built yet.");
-  if (tracked && !lot) throw new EngineError("invalid_state", "An item tracked by lot needs a lot on every receipt and issue.");
+  if (tracked && !lot) throw new EngineError("invalid_state", "An item tracked by lot needs a lot on every movement (a stock count has none yet, so it cannot count a lot-tracked item).");
   if (!tracked && lot && !m.reversesMoveId) throw new EngineError("invalid_state", "That item is not tracked by lot.");
   const row = await one<{ id: number }>(tx, "INSERT INTO eng_stock_move (item_id, location_id, kind, quantity_milli, value_minor, occurred_on, source_document_id, source_line_no, reason, job_ref, pair_id, reverses_move_id, event_id, lot, lot_expires_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id", m.itemId, m.locationId, m.kind, m.quantityMilli, m.valueMinor, m.occurredOn, m.sourceDocumentId ?? null, m.sourceLineNo ?? null, m.reason ?? null, m.jobRef ?? null, m.pairId ?? null, m.reversesMoveId ?? null, m.eventId, lot?.code ?? null, lot?.expiresOn ?? null);
   const moveId = Number(row!.id);
@@ -745,19 +744,19 @@ export async function issueStock(env: Env, input: IssueInput, ctx: Ctx): Promise
 }
 export async function transferStock(env: Env, input: TransferInput, ctx: Ctx): Promise<{ outMoveId: number; inMoveId: number }> {
   return inTransaction(env, async (tx) => {
-    await planTransfer(tx, input);
-    const outEvent = await appendEvent(tx, "stock.transferred_out", ctx, { itemId: input.itemId, locationId: input.fromLocationId, toLocationId: input.toLocationId, quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, ...(input.entered ? { entered: input.entered } : {}) });
-    const outMoveId = await insertMove(tx, { itemId: input.itemId, locationId: input.fromLocationId, kind: "transfer_out", quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, reason: "transfer", eventId: outEvent }, ctx);
-    const inEvent = await appendEvent(tx, "stock.transferred_in", ctx, { itemId: input.itemId, locationId: input.toLocationId, fromLocationId: input.fromLocationId, quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, ...(input.entered ? { entered: input.entered } : {}), outMoveId });
-    const inMoveId = await insertMove(tx, { itemId: input.itemId, locationId: input.toLocationId, kind: "transfer_in", quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, reason: "transfer", pairId: outMoveId, eventId: inEvent }, ctx);
+    const tplan = await planTransfer(tx, input); const tlot = tplan.lot;
+    const outEvent = await appendEvent(tx, "stock.transferred_out", ctx, { itemId: input.itemId, locationId: input.fromLocationId, toLocationId: input.toLocationId, quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, ...(tlot ? { lot: tlot.code } : {}), ...(input.entered ? { entered: input.entered } : {}) });
+    const outMoveId = await insertMove(tx, { ...(tlot ? { lot: tlot } : {}), itemId: input.itemId, locationId: input.fromLocationId, kind: "transfer_out", quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, reason: "transfer", eventId: outEvent }, ctx);
+    const inEvent = await appendEvent(tx, "stock.transferred_in", ctx, { itemId: input.itemId, locationId: input.toLocationId, fromLocationId: input.fromLocationId, quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, ...(input.entered ? { entered: input.entered } : {}), outMoveId, ...(tlot ? { lot: tlot.code } : {}) });
+    const inMoveId = await insertMove(tx, { ...(tlot ? { lot: tlot } : {}), itemId: input.itemId, locationId: input.toLocationId, kind: "transfer_in", quantityMilli: input.quantityMilli, valueMinor: 0, occurredOn: input.movedOn, reason: "transfer", pairId: outMoveId, eventId: inEvent }, ctx);
     return { outMoveId, inMoveId };
   });
 }
 export async function adjustStock(env: Env, input: AdjustInput, ctx: Ctx): Promise<{ moveId: number; valueMinor: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     const plan = await planAdjust(tx, input);
-    const eventId = await appendEvent(tx, "stock.adjusted", ctx, { itemId: input.itemId, locationId: input.locationId, direction: input.direction, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.adjustedOn, reason: input.reason, ...(input.entered ? { entered: input.entered } : {}), ...(input.note ? { note: input.note } : {}) }, input.note ?? input.reason);
-    const moveId = await insertMove(tx, { itemId: input.itemId, locationId: input.locationId, kind: input.direction === "in" ? "adjust_in" : "adjust_out", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.adjustedOn, reason: input.reason, eventId }, ctx);
+    const eventId = await appendEvent(tx, "stock.adjusted", ctx, { itemId: input.itemId, locationId: input.locationId, direction: input.direction, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.adjustedOn, reason: input.reason, ...(input.entered ? { entered: input.entered } : {}), ...(input.note ? { note: input.note } : {}), ...(plan.lot ? { lot: plan.lot.code } : {}) }, input.note ?? input.reason);
+    const moveId = await insertMove(tx, { ...(plan.lot ? { lot: plan.lot } : {}), itemId: input.itemId, locationId: input.locationId, kind: input.direction === "in" ? "adjust_in" : "adjust_out", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.adjustedOn, reason: input.reason, eventId }, ctx);
     return { moveId, valueMinor: plan.valueMinor, eventId };
   });
 }
