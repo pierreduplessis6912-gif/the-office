@@ -1,18 +1,20 @@
 {
- "commit": "f6c9147",
- "when": "2026-12-22T21:36:53.882456+00:00",
+ "commit": "4a85e3e",
+ "when": "2026-12-22T22:48:53.820510+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/papers_test.dart: the papers page starts empty, lists a paper once kept, and opens where it belongs (failed)"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 839 tests passed."
+  "::error::843 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
