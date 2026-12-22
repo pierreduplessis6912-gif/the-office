@@ -2,6 +2,7 @@
 // /engine/stock/ledger?itemId, /engine/stock/reservations?itemId) and formats what comes back. A movement that came from a goods receipt opens that document.
 import 'package:flutter/material.dart';
 
+import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
@@ -19,7 +20,10 @@ class ItemPage extends StatefulWidget {
   State<ItemPage> createState() => _ItemPageState();
 }
 
-class _ItemPageState extends State<ItemPage> {
+class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
+  @override
+  void reload() => _load();
+
   Map<String, Object?>? _item;
   List<Map<String, Object?>> _moves = <Map<String, Object?>>[];
   List<Map<String, Object?>> _held = <Map<String, Object?>>[];

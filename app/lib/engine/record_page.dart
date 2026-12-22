@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
+import '../core/records_changed.dart';
+import '../core/ui/approval_here.dart';
 import '../data/orb_asker.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
@@ -31,7 +33,10 @@ class RecordPage extends StatefulWidget {
   State<RecordPage> createState() => _RecordPageState();
 }
 
-class _RecordPageState extends State<RecordPage> {
+class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage> {
+  @override
+  void reload() => _load();
+
   SliceRecord? _record;
   bool _loading = true;
 
@@ -144,7 +149,7 @@ class _RecordPageState extends State<RecordPage> {
     return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
   }
 
-  /// What can be done from here. Each is only a PROPOSAL: it waits under "To approve" until the person approves it, like every other change.
+  /// What can be done from here. Each is only a PROPOSAL: it is offered for approval on the spot, like every other change.
   List<Widget> _actionButtons(SliceRecord r) {
     final kind = _field(r, 'kind');
     final status = _field(r, 'status');
@@ -168,16 +173,9 @@ class _RecordPageState extends State<RecordPage> {
   }
 
   Future<void> _send(String capability, Map<String, Object?> payload, String said) async {
-    String note;
-    try {
-      final response = await widget.api.propose(capability, payload, said);
-      final b = response.body;
-      note = response.status == 200 && b is Map && b['status'] == 'held' ? 'Sent for approval. Find it under To approve.' : (b is Map && b['message'] is String ? b['message'] as String : 'The Office could not take that.');
-    } catch (_) {
-      note = 'The Office could not take that. Try again.';
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(note)));
+    final sent = await sendAndDecide(context, widget.api, capability, payload, said, failed: 'The Office could not take that. Try again.');
+    if (!mounted || sent.said == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(sent.said!)));
   }
 
   Future<void> _receiveGoods(SliceRecord r) async {
@@ -242,7 +240,7 @@ class _RecordPageState extends State<RecordPage> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-            FilledButton(key: const Key('receive-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+            FilledButton(key: const Key('receive-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
           ],
         ),
       ),

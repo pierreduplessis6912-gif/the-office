@@ -682,6 +682,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. Names and money](docs/decisions/approval-cards.md) (new)
 - [4. The app](docs/decisions/approval-cards.md) (new)
 - [5. Proof](docs/decisions/approval-cards.md) (new)
+- [6. Approve on the spot (2026-12-22)](docs/decisions/approval-cards.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)

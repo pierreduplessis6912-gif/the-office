@@ -1,6 +1,7 @@
 // One stock item: how much is held and where, what is promised, its reorder level, what it is worth when the person may see money, and every movement of it, newest first, in plain words. Engine figures only.
 import 'package:flutter/material.dart';
 
+import '../records_changed.dart';
 import '../../data/stock.dart';
 import '../../slice_model.dart' show randFromMinor;
 import '../office_theme.dart';
@@ -17,7 +18,10 @@ class StockItemPage extends StatefulWidget {
   State<StockItemPage> createState() => _StockItemPageState();
 }
 
-class _StockItemPageState extends State<StockItemPage> {
+class _StockItemPageState extends State<StockItemPage> with ReloadOnChange<StockItemPage> {
+  @override
+  void reload() => _load();
+
   StockHistory? _history;
   bool _loading = true;
 

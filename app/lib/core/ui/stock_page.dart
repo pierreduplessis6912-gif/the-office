@@ -1,6 +1,7 @@
 // The stock room: every item with what is on hand, what is promised and whether it is low, as the engine reports it. Tapping an item opens where it is and every movement of it. The page shows engine figures and works out nothing; it only changes stock by asking for a count elsewhere (the Count page).
 import 'package:flutter/material.dart';
 
+import '../records_changed.dart';
 import '../../data/stock.dart';
 import '../office_theme.dart';
 import 'crumb.dart';
@@ -22,7 +23,10 @@ class StockPage extends StatefulWidget {
   State<StockPage> createState() => _StockPageState();
 }
 
-class _StockPageState extends State<StockPage> {
+class _StockPageState extends State<StockPage> with ReloadOnChange<StockPage> {
+  @override
+  void reload() => _load();
+
   StockView? _view;
   bool _loading = true, _lowOnly = false;
   String _find = '';

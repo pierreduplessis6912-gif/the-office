@@ -2,7 +2,7 @@
 // so what arrives can go into stock and what is still on order counts towards a reorder. The engine works the totals out and refuses a supplier that is not one; its own reason is shown. Currency is rand.
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseProposal;
+import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'line_editor.dart';
@@ -101,22 +101,14 @@ class _PurchaseOrderFormState extends State<PurchaseOrderForm> {
       _sending = true;
       _problem = null;
     });
-    String? problem;
-    bool held = false;
-    try {
-      final r = await widget.api.propose('purchase_order.create', payload, 'Added from the Raise an order form');
-      final p = parseProposal(r.status, r.body);
-      held = p.held;
-      if (!held) problem = p.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, 'purchase_order.create', payload, 'Added from the Raise an order form');
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = problem;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
+    if (sent.settled) widget.onClose();
   }
 
   @override
@@ -124,8 +116,8 @@ class _PurchaseOrderFormState extends State<PurchaseOrderForm> {
     if (_sent) {
       return SafeArea(
         child: ListView(padding: const EdgeInsets.all(12), children: [
-          const Text('Sent for approval', key: Key('order-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under To approve, where you will see the totals the engine worked out. Nothing is ordered until you approve it.')),
+          const Text('Sent', key: Key('order-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see the totals the engine worked out. Nothing is ordered until you approve it.')),
           FilledButton(key: const Key('order-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
@@ -159,7 +151,7 @@ class _PurchaseOrderFormState extends State<PurchaseOrderForm> {
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('order-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
         Row(children: [
-          FilledButton(key: const Key('order-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send for approval')),
+          FilledButton(key: const Key('order-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
           const SizedBox(width: 8),
           TextButton(key: const Key('order-form-cancel'), onPressed: widget.onClose, child: const Text('Cancel')),
         ]),

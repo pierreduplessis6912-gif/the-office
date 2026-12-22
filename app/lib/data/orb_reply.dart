@@ -11,7 +11,7 @@ OrbAnswer? parseOrbReply(int status, Object? body) {
   final a = _read(status, body);
   final u = _map(_map(body)?['understood']);
   final cap = u == null ? null : u['capability'];
-  return a == null || cap is! String ? a : OrbAnswer(a.title, a.views, a.notes, capability: cap);
+  return a == null || cap is! String ? a : a.copyWith(capability: cap);
 }
 
 OrbAnswer? _read(int status, Object? body) {
@@ -21,7 +21,8 @@ OrbAnswer? _read(int status, Object? body) {
   if (status == 422 && b['error'] == 'not_understood') return OrbAnswer('Not understood', const <AnswerView>[], <String>['${b['message'] ?? 'I did not understand that. Nothing was done.'}']);
   if (status == 200 && b['status'] == 'held') {
     final m = b['message'];
-    return OrbAnswer('Waiting for your approval', const <AnswerView>[], <String>[m is String && m.trim().isNotEmpty ? m.trim() : 'This is waiting for your approval.', 'Nothing is recorded until you approve it.'], footer: 'Approve it where your approvals wait, and it is recorded.');
+    final id = b['actionId'];
+    return OrbAnswer('Waiting for your approval', held: <int>[if (id is int) id], const <AnswerView>[], <String>[m is String && m.trim().isNotEmpty ? m.trim() : 'This is waiting for your approval.', 'Nothing is recorded until you approve it.'], footer: 'Approve it where your approvals wait, and it is recorded.');
   }
   if (status != 200 || b['status'] != 'ok') return null;
   final understood = _map(b['understood']);
@@ -75,9 +76,12 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     cap = c;
   }
   notes.addAll(drawn);
+  final beside = List<String>.of(notes);
+  final ids = <int>[];
   final held = b['held'];
   for (final h in held is List ? held : const <Object?>[]) {
     final m = _map(h);
+    if (m != null && m['actionId'] is int) ids.add(m['actionId'] as int);
     if (m != null && m['message'] is String) notes.add('Waiting for your approval, nothing is done yet: ${m['message']}');
   }
   final learnt = b['learnt'];
@@ -95,5 +99,5 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       : waiting
           ? 'Nothing is done until you approve it.'
           : 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('Answer', views, notes, capability: cap, footer: footer);
+  return OrbAnswer('Answer', views, notes, capability: cap, footer: footer, held: ids, beside: beside);
 }

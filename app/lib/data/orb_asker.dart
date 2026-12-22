@@ -1,6 +1,7 @@
 // The orb's way of asking a page's question (docs/decisions/orb-conversational-bi.md, "The conversational layer"): the sentence goes to the quick interpreter first (POST /engine/interpret, the page as its scope); only when that does not understand it, and the engine can converse, it goes to the conversational layer (POST /engine/converse) with the last few turns of this page's conversation, which the app holds and the engine never stores. Pinned by app/test/orb_asker_test.dart.
 import '../core/orb_answer.dart';
 import '../engine/engine_api.dart';
+import 'approvable.dart';
 import 'orb_reply.dart';
 
 /// An engine that can hold a conversation (the real one over HTTP; the recorded demo cannot, and the orb then says it did not understand).
@@ -53,6 +54,7 @@ class OrbAsker {
       answer = parseOrbReply(r.status, body);
     }
     if (answer != null) lastNote = null;
+    if (answer != null && answer.held.isNotEmpty) answer = answer.copyWith(approvals: <Approvable>[for (final id in answer.held) Approvable(api, id)]);
     if (answer != null && answer.title != 'Not understood' && answer.title != 'Try again') {
       final said = answer.notes.isNotEmpty ? answer.notes.first : answer.title;
       _history

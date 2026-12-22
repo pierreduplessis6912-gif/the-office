@@ -97,7 +97,7 @@ class _CountPageState extends State<CountPage> {
       if (ok) {
         _sent.add(place);
       } else {
-        _problem[place] = 'I could not send that count. Nothing has changed.';
+        _problem[place] = 'That count was not recorded. Nothing has changed.';
       }
     });
   }
@@ -132,7 +132,7 @@ class _CountPageState extends State<CountPage> {
       Padding(padding: const EdgeInsets.only(top: 18, bottom: 2), child: Text(items.first.locationName, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: OfficeColors.quiet, fontWeight: FontWeight.w600))),
       for (final i in items) _row(i, locked),
       if (_sent.contains(place))
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text('Sent for approval. Whoever approves will see any differences.', key: Key('count-sent-$place'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)))
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text('This count has been sent.', key: Key('count-sent-$place'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)))
       else
         DrillAction(_sending.contains(place) ? 'Sending it' : 'Send this count', onTap: () => _sending.contains(place) ? null : _send(place, items)),
       if (_problem[place] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_problem[place]!, key: Key('count-problem-$place'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),

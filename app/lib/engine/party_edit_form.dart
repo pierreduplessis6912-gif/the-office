@@ -3,7 +3,7 @@
 // decides no business rule (it only refuses an empty name, a change of nothing, and a payment term that is not whole days, so nothing useless is sent).
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseProposal;
+import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -78,22 +78,14 @@ class _PartyEditFormState extends State<PartyEditForm> {
       _sending = true;
       _problem = null;
     });
-    String? problem;
-    bool held = false;
-    try {
-      final r = await widget.api.propose('party.edit', payload, 'Changed from the Change customer or supplier form');
-      final parsed = parseProposal(r.status, r.body);
-      held = parsed.held;
-      if (!held) problem = parsed.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, 'party.edit', payload, 'Changed from the Change customer or supplier form');
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = problem;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
+    if (sent.settled) widget.onClose();
   }
 
   @override
@@ -101,8 +93,8 @@ class _PartyEditFormState extends State<PartyEditForm> {
     if (_sent) {
       return SafeArea(
         child: ListView(padding: const EdgeInsets.all(12), children: [
-          const Text('Sent for approval', key: Key('party-edit-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting in Pending. Nothing changes until you approve it.')),
+          const Text('Sent', key: Key('party-edit-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing changes until you approve it.')),
           FilledButton(key: const Key('party-edit-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
@@ -119,7 +111,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
         if (widget.party.isCustomer) TextField(key: const Key('party-edit-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days')),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-edit-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
-        FilledButton(key: const Key('party-edit-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send for approval')),
+        FilledButton(key: const Key('party-edit-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
         TextButton(key: const Key('party-edit-cancel'), onPressed: widget.onClose, child: const Text('Cancel')),
       ]),
     );

@@ -12,7 +12,10 @@ class PageInfo {
   /// What the orb offers to answer here, and how. None means the orb only names the page.
   final List<OrbQuestion> questions;
   final OrbAsk? ask;
-  const PageInfo(this.kind, this.id, this.label, {this.questions = const <OrbQuestion>[], this.ask});
+
+  /// True while a decision is on the screen: the orb steps aside so it never covers Approve.
+  final bool quiet;
+  const PageInfo(this.kind, this.id, this.label, {this.questions = const <OrbQuestion>[], this.ask, this.quiet = false});
 }
 
 /// The tags of the pages open now, oldest first; the last is the one on top.
@@ -76,8 +79,9 @@ class PageTag extends StatefulWidget {
   final String label;
   final List<OrbQuestion> questions;
   final OrbAsk? ask;
+  final bool quiet;
   final Widget child;
-  const PageTag({super.key, required this.kind, this.id, required this.label, this.questions = const <OrbQuestion>[], this.ask, required this.child});
+  const PageTag({super.key, required this.kind, this.id, required this.label, this.questions = const <OrbQuestion>[], this.ask, this.quiet = false, required this.child});
 
   @override
   State<PageTag> createState() => _PageTagState();
@@ -87,7 +91,7 @@ class _PageTagState extends State<PageTag> {
   PageScopeRegistry? _registry;
   Object? _token;
 
-  PageInfo get _info => PageInfo(widget.kind, widget.id, widget.label, questions: widget.questions, ask: widget.ask);
+  PageInfo get _info => PageInfo(widget.kind, widget.id, widget.label, questions: widget.questions, ask: widget.ask, quiet: widget.quiet);
 
   @override
   void didChangeDependencies() {

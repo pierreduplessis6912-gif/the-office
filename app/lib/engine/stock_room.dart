@@ -2,6 +2,7 @@
 // the person may see money. It only READS; stock is changed through held proposals the person approves. Nothing here computes a quantity or a figure.
 import 'package:flutter/material.dart';
 
+import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -17,7 +18,10 @@ class StockRoom extends StatefulWidget {
   State<StockRoom> createState() => _StockRoomState();
 }
 
-class _StockRoomState extends State<StockRoom> {
+class _StockRoomState extends State<StockRoom> with ReloadOnChange<StockRoom> {
+  @override
+  void reload() => _load();
+
   List<AssistantStockRow> _rows = <AssistantStockRow>[];
   bool _loading = true;
   bool _failed = false;

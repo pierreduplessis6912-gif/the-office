@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
+import '../../core/ui/approval_here.dart';
 import '../../core/ui/chip_group.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/figure.dart';
@@ -40,6 +41,8 @@ class _AnswerScreenState extends State<AnswerScreen> {
     final views = a.views;
     final v = views.isEmpty ? null : views[_view.clamp(0, views.length - 1)];
     final wordsOnly = views.isEmpty;
+    final deciding = a.approvals.isNotEmpty;
+    final notes = deciding ? a.beside : a.notes;
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(26, 20, 26, 32), children: [
         Row(children: [
@@ -48,7 +51,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
           Expanded(child: Text(a.title, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
         ]),
         const SizedBox(height: 22),
-        if (wordsOnly && a.notes.isNotEmpty) DrillStory(a.notes.first),
+        if (wordsOnly && notes.isNotEmpty) DrillStory(notes.first),
         if (views.length > 1)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -60,10 +63,11 @@ class _AnswerScreenState extends State<AnswerScreen> {
           for (final row in v.rows)
             Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: row.sources.isEmpty ? null : () => _proof(c, row))),
         ],
-        for (final n in (wordsOnly ? a.notes.skip(1) : a.notes))
+        for (final n in (wordsOnly ? notes.skip(1) : notes))
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(n, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
+        for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 12), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
         const SizedBox(height: 16),
-        Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
+        if (!deciding) Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
         const SizedBox(height: 12),
         DrillAction('Ask something else', onTap: widget.onAgain),
         DrillAction('Done', onTap: widget.onDone),

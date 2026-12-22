@@ -16,10 +16,11 @@ import '../data/stock.dart' show StockApi;
 import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
+import '../data/approvable.dart' show PendingOne;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -167,6 +168,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   @override
   Future<EngineResponse> pending() => _get('/actions/pending');
+
+  @override
+  Future<EngineResponse> pendingOne(int actionId) => _get('/actions/pending?id=$actionId');
 
   @override
   Future<EngineResponse> expenses() => _get('/engine/expenses');

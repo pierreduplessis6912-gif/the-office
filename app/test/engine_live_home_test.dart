@@ -75,7 +75,7 @@ void main() {
   testWidgets('the third room lists what is waiting for approval', (tester) async {
     await tester.pumpWidget(app());
     await tester.pump(const Duration(milliseconds: 100));
-    await tester.tap(find.descendant(of: find.byKey(const Key('live-tabs')), matching: find.text('To approve')));
+    await tester.tap(find.descendant(of: find.byKey(const Key('live-tabs')), matching: find.text('Approve')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('pending-refresh')), findsOneWidget);

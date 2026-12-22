@@ -5,13 +5,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../core/records_changed.dart';
 import '../../core/page_scope.dart';
 import '../../data/orb_asker.dart';
 import '../../data/quote_compare.dart';
 import '../../data/stock.dart' show StockApi, StockItem, parseStock;
 import '../../core/orb_answer.dart';
 import '../../engine/engine_api.dart';
-import '../../slice_model.dart' show parseProposal;
+import '../../core/ui/approval_here.dart';
 import '../../engine/record_page.dart' show RecordPage;
 import 'compare_parts.dart';
 import 'link_panel.dart';
@@ -36,7 +37,10 @@ class QuoteWorkspacePage extends StatefulWidget {
   State<QuoteWorkspacePage> createState() => _QuoteWorkspacePageState();
 }
 
-class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
+class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> with ReloadOnChange<QuoteWorkspacePage> {
+  @override
+  void reload() => _load();
+
   QuoteCompareView? _view;
   bool _loading = true;
   bool _failed = false;
@@ -153,21 +157,12 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
       _sending = true;
       _problem = null;
     });
-    String? problem;
-    bool held = false;
-    try {
-      final r = await widget.api.propose('quotation.take_option', <String, Object?>{'scenarioId': option.scenarioId}, 'Taken from the side-by-side: ${option.label}');
-      final p = parseProposal(r.status, r.body);
-      held = p.held;
-      if (!held) problem = p.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, 'quotation.take_option', <String, Object?>{'scenarioId': option.scenarioId}, 'Taken from the side-by-side: ${option.label}');
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = problem;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
   }
 
@@ -324,7 +319,7 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> {
           OptionDetail(option: option),
           const SizedBox(height: 14),
           if (_sent)
-            const Text('Sent for your approval. It is waiting in Pending; nothing changes until you approve it.', key: Key('compare-sent'), style: TextStyle(fontWeight: FontWeight.w600, color: _ink))
+            const Text('Sent for your approval. It is waiting under Approve; nothing changes until you approve it.', key: Key('compare-sent'), style: TextStyle(fontWeight: FontWeight.w600, color: _ink))
           else ...[
             if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('compare-problem'), style: const TextStyle(color: Color(0xFF9A3412)))),
             FilledButton(

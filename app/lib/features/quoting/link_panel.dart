@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/quote_compare.dart';
 import '../../engine/engine_api.dart';
-import '../../slice_model.dart' show parseProposal;
+import '../../core/ui/approval_here.dart';
 import 'compare_parts.dart';
 
 class LinkPanel extends StatefulWidget {
@@ -27,21 +27,12 @@ class _LinkPanelState extends State<LinkPanel> {
       _sending = line.lineNo;
       _problem = null;
     });
-    String? problem;
-    bool held = false;
-    try {
-      final r = await widget.api.propose('quotation.link_lines', <String, Object?>{'quotationId': widget.quotationId, 'links': <Object?>[<String, Object?>{'lineNo': line.lineNo, 'itemId': c.itemId}]}, '${line.description} is ${c.name}');
-      final p = parseProposal(r.status, r.body);
-      held = p.held;
-      if (!held) problem = p.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, 'quotation.link_lines', <String, Object?>{'quotationId': widget.quotationId, 'links': <Object?>[<String, Object?>{'lineNo': line.lineNo, 'itemId': c.itemId}]}, '${line.description} is ${c.name}');
     if (!mounted) return;
     setState(() {
       _sending = null;
-      if (held) _sent.add(line.lineNo);
-      _problem = problem;
+      if (sent.waiting || (sent.settled && !sent.approved)) _sent.add(line.lineNo);
+      _problem = sent.problem;
     });
   }
 

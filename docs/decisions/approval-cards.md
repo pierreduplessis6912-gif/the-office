@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-22 (against `worker/src/engine/held-card.ts` and `tools/capability-held-cards.test.js`; not staged, not seen on a phone). **Owns:** `worker/src/engine/held-card.ts`, `app/lib/data/held_card.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-22 (against `worker/src/engine/held-card.ts` and `tools/capability-held-cards.test.js`; not staged, not seen on a phone). **Owns:** `worker/src/engine/held-card.ts`, `app/lib/data/held_card.dart`, `app/lib/data/approvable.dart`, `app/lib/core/ui/approval_here.dart`.
 
 # Approval cards: the engine says what is being approved
 
@@ -16,3 +16,11 @@ The app draws the card as sent and adds no words. A card that cannot be read who
 
 ## 5. Proof
 `capability-held-cards.test.js` draws payloads the other suites really produced (`tools/fixtures/held-payloads.json`, a few written by hand) and checks that every value is on the card; every action the engine can hold must have a title and a sample. A new capability fails the suite until it has both.
+
+## 6. Approve on the spot (2026-12-22)
+Pierre: having to leave what you are busy with, find the approvals page and come back "is a major trip up". Now every change is offered for approval where it was asked for; the approvals list is only for what was left for later or belongs to someone else.
+- **One way for all of it** (`sendAndDecide`): send, read that one card (`GET /actions/pending?id=N`), show it over the page with Approve, "Change it" (a form keeps what was typed; what was sent is declined) or "Decline", and "Decide later". No screen words this for itself.
+- **Something said** to the main orb or the small orb shows the card in the answer.
+- **Nothing is weaker:** the change is still held first and recorded only by the tap; the engine checks it again at that moment, a refusal keeps the card open and says why, and a change that moves money still asks for the fresh sign-in. A member who may not approve it is not given the card and is told where it waits.
+- **The page follows:** quotations, records, jobs and stock read themselves again when something is recorded while they are open.
+- The place is called "Approve" everywhere (it was also "Pending" and "To approve").

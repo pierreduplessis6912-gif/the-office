@@ -2,7 +2,7 @@
 // The engine checks the payload as it checks a sentence and its own reason is shown when it refuses. The app only trims text, turns a typed rand amount into cents (money_input.dart) and refuses what is plainly empty.
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseProposal;
+import '../core/ui/approval_here.dart';
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -33,22 +33,14 @@ class _FormShellState extends State<_FormShell> {
       _sending = true;
       _problem = null;
     });
-    String? problem;
-    var held = false;
-    try {
-      final r = await widget.api.propose(widget.capability, built.payload!, 'Added from the ${widget.title} form');
-      final p = parseProposal(r.status, r.body);
-      held = p.held;
-      if (!held) problem = p.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, widget.capability, built.payload!, 'Added from the ${widget.title} form');
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = problem;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
+    if (sent.settled) Navigator.of(context).pop(true);
   }
 
   @override
@@ -59,14 +51,14 @@ class _FormShellState extends State<_FormShell> {
       body: SafeArea(
         child: _sent
             ? ListView(padding: const EdgeInsets.all(12), children: [
-                Text('Sent for approval', key: Key('$p-sent'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting in Pending. Nothing is recorded until you approve it.')),
+                Text('Sent', key: Key('$p-sent'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is recorded until you approve it.')),
                 FilledButton(key: Key('$p-done'), onPressed: () => Navigator.of(context).pop(true), child: const Text('Done')),
               ])
             : ListView(padding: const EdgeInsets.all(12), children: [
                 ...widget.fields(() => setState(() => _problem = null)),
                 if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: Key('$p-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
-                Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(key: Key('$p-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send for approval'))),
+                Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(key: Key('$p-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue'))),
               ]),
       ),
     );

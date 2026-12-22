@@ -3,7 +3,8 @@
 // customers, what each owes and the bank accounts, and refuses what is plainly empty.
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseProposal, parseReceivables, SliceReadKind, randFromMinor;
+import '../core/ui/approval_here.dart';
+import '../slice_model.dart' show parseReceivables, SliceReadKind, randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -124,22 +125,14 @@ class _PaymentFormState extends State<PaymentForm> {
       _sending = true;
       _problem = null;
     });
-    String? problem;
-    bool held = false;
-    try {
-      final r = await widget.api.propose('payment.record', payload, 'Added from the Record a payment form');
-      final p = parseProposal(r.status, r.body);
-      held = p.held;
-      if (!held) problem = p.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, 'payment.record', payload, 'Added from the Record a payment form');
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = problem;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
+    if (sent.settled) widget.onClose();
   }
 
   @override
@@ -147,8 +140,8 @@ class _PaymentFormState extends State<PaymentForm> {
     if (_sent) {
       return SafeArea(
         child: ListView(padding: const EdgeInsets.all(12), children: [
-          const Text('Sent for approval', key: Key('payment-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting in Pending, where you will see which invoices it settles. Nothing is recorded until you approve it.')),
+          const Text('Sent', key: Key('payment-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see which invoices it settles. Nothing is recorded until you approve it.')),
           FilledButton(key: const Key('payment-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
@@ -197,7 +190,7 @@ class _PaymentFormState extends State<PaymentForm> {
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('payment-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
         Row(children: [
-          FilledButton(key: const Key('payment-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send for approval')),
+          FilledButton(key: const Key('payment-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
           const SizedBox(width: 8),
           TextButton(key: const Key('payment-form-cancel'), onPressed: _sending ? null : widget.onClose, child: const Text('Cancel')),
         ]),

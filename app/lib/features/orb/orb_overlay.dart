@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
+import '../../core/ui/approval_here.dart';
 import '../../core/unprompted.dart';
 import '../../accessibility.dart' show reducedMotion;
 
@@ -36,7 +37,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
         listenable: Listenable.merge(<Listenable>[_registry, _redraw, _hub]),
         builder: (context, _) {
           final page = _registry.current;
-          return Stack(textDirection: TextDirection.ltr, children: [if (page != null) _orb(page)]);
+          return Stack(textDirection: TextDirection.ltr, children: [if (page != null && !page.quiet) _orb(page)]);
         },
       ));
 
@@ -171,9 +172,10 @@ class _OrbOverlayState extends State<OrbOverlay> {
         Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: officeFigure(size: 22))),
         for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
       ],
-      for (final n in a.notes)
+      for (final n in a.approvals.isEmpty ? a.notes : a.beside)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
-      Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
+      for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
+      if (a.approvals.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
     ]);
   }
 

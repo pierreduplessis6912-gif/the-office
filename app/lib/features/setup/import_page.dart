@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'dart:convert';
 
+import '../../core/ui/approval_here.dart';
 import '../../data/import_preview.dart';
 import '../../engine/engine_api.dart';
 
@@ -82,21 +83,12 @@ class _ImportPageState extends State<ImportPage> {
     if (p == null || p.accepted == 0 || _busy) return;
     final k = _kinds[_kind];
     setState(() => _busy = true);
-    String said;
-    try {
-      final payload = <String, Object?>{if (k.$3 != null) 'role': k.$3, 'rows': p.acceptedRows};
-      final r = await widget.api.propose(k.$4, payload, 'Import of ${p.accepted} ${k.$1} (from the app)');
-      final b = r.body;
-      said = r.status == 200 && b is Map && b['status'] == 'held'
-          ? 'Waiting for your approval: add ${p.accepted} ${k.$1}. Nothing is recorded until you approve it.'
-          : (b is Map && b['message'] is String ? b['message'] as String : 'That could not be proposed. Nothing was changed.');
-    } catch (_) {
-      said = 'That could not be proposed. Nothing was changed.';
-    }
+    final payload = <String, Object?>{if (k.$3 != null) 'role': k.$3, 'rows': p.acceptedRows};
+    final sent = await sendAndDecide(context, widget.api, k.$4, payload, 'Import of ${p.accepted} ${k.$1} (from the app)', keepsInput: true, failed: 'That could not be proposed. Nothing was changed.');
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _said = said;
+      _said = sent.said;
     });
   }
 

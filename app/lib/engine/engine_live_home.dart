@@ -302,7 +302,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
         destinations: [
           const NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), label: 'What is owed'),
           const NavigationDestination(icon: Icon(Icons.chat_bubble_outline), label: 'Assistant'),
-          const NavigationDestination(icon: Icon(Icons.fact_check_outlined), label: 'To approve'),
+          const NavigationDestination(icon: Icon(Icons.fact_check_outlined), label: 'Approve'),
           NavigationDestination(icon: Badge(key: const Key('more-badge'), isLabelVisible: _attention > 0, label: Text('$_attention'), child: const Icon(Icons.more_horiz)), label: 'More'),
         ],
       ),

@@ -2,7 +2,8 @@
 // approval and checks every rule when it is approved); the app turns what was chosen or typed into the engine's payload and shows the engine's own reason on a refusal.
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseProposal, randFromMinor;
+import '../core/ui/approval_here.dart';
+import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
 
@@ -17,17 +18,9 @@ String jobActionLabel(JobAction a) => switch (a) {
       JobAction.tie => 'Tie money to it',
     };
 
-/// Sends one proposal and says what happened. Returns the sentence to show.
-Future<String> sendJobProposal(EngineApi api, String capability, Map<String, Object?> payload) async {
-  try {
-    final r = await api.propose(capability, payload, 'Added from the Jobs screen');
-    final p = parseProposal(r.status, r.body);
-    if (p.held) return 'Sent for approval.';
-    return p.message ?? 'That could not be sent. Try again.';
-  } catch (_) {
-    return 'That could not be sent. Try again.';
-  }
-}
+/// Sends one change, offers it for approval on the spot and returns the sentence to show.
+Future<String?> sendJobProposal(BuildContext context, EngineApi api, String capability, Map<String, Object?> payload) async =>
+    context.mounted ? (await sendAndDecide(context, api, capability, payload, 'Added from the Jobs screen')).said : null;
 
 Future<String?> _ask(BuildContext context, String title, String label, {String? initial, String hint = ''}) {
   final c = TextEditingController(text: initial ?? '');
@@ -38,7 +31,7 @@ Future<String?> _ask(BuildContext context, String title, String label, {String? 
       content: TextField(key: const Key('job-action-text'), controller: c, autofocus: true, decoration: InputDecoration(labelText: label, hintText: hint)),
       actions: [
         TextButton(key: const Key('job-action-cancel'), onPressed: () => Navigator.of(ctx).pop(), child: const Text('Back')),
-        FilledButton(key: const Key('job-action-ok'), onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Send for approval')),
+        FilledButton(key: const Key('job-action-ok'), onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Continue')),
       ],
     ),
   );
@@ -85,32 +78,32 @@ Future<List<MapEntry<int, String>>> tieOptions(EngineApi api, JobEntry job) asyn
 Future<String?> runJobAction(BuildContext context, EngineApi api, JobEntry job, JobAction action) async {
   switch (action) {
     case JobAction.done:
-      return sendJobProposal(api, 'job.complete', <String, Object?>{'jobId': job.id});
+      return sendJobProposal(context, api, 'job.complete', <String, Object?>{'jobId': job.id});
     case JobAction.snag:
       final note = await _ask(context, 'Note a snag', 'What is still to put right?');
       if (note == null) return null;
       if (note.isEmpty) return 'Say what the snag is.';
-      return sendJobProposal(api, 'job.snag_raise', <String, Object?>{'jobId': job.id, 'note': note});
+      return sendJobProposal(context, api, 'job.snag_raise', <String, Object?>{'jobId': job.id, 'note': note});
     case JobAction.closeSnag:
       if (job.openSnagList.isEmpty) return 'This job has no open snag.';
       final id = await _choose(context, 'Close which snag?', [for (final s in job.openSnagList) MapEntry(s.id, s.note)]);
       if (id == null) return null;
-      return sendJobProposal(api, 'job.snag_close', <String, Object?>{'jobId': job.id, 'snagId': id});
+      return sendJobProposal(context, api, 'job.snag_close', <String, Object?>{'jobId': job.id, 'snagId': id});
     case JobAction.move:
       final date = await _ask(context, 'Move the date', 'New date (YYYY-MM-DD, empty for no date)', initial: job.scheduledOn);
       if (date == null) return null;
       if (date.isNotEmpty && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) return 'The date must look like 2026-11-20, or be left empty.';
-      return sendJobProposal(api, 'job.schedule', <String, Object?>{'jobId': job.id, 'scheduledOn': date.isEmpty ? null : date});
+      return sendJobProposal(context, api, 'job.schedule', <String, Object?>{'jobId': job.id, 'scheduledOn': date.isEmpty ? null : date});
     case JobAction.cancel:
       final why = await _ask(context, 'Cancel the job', 'Why?');
       if (why == null) return null;
       if (why.isEmpty) return 'A job needs a reason to be cancelled.';
-      return sendJobProposal(api, 'job.cancel', <String, Object?>{'jobId': job.id, 'reason': why});
+      return sendJobProposal(context, api, 'job.cancel', <String, Object?>{'jobId': job.id, 'reason': why});
     case JobAction.tie:
       final options = await tieOptions(api, job);
       if (!context.mounted) return null;
       final id = await _choose(context, 'Tie which one?', options);
       if (id == null) return null;
-      return sendJobProposal(api, 'job.link', <String, Object?>{'jobId': job.id, 'documentId': id});
+      return sendJobProposal(context, api, 'job.link', <String, Object?>{'jobId': job.id, 'documentId': id});
   }
 }

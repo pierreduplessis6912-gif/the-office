@@ -236,7 +236,7 @@ class _StationeryRoomState extends State<StationeryRoom> {
       if (p.held && p.actionId != null) {
         final c = await widget.api.confirm(p.actionId!);
         final confirmed = c.body is Map && (c.body as Map)['status'] == 'confirmed';
-        if (!confirmed) problem = (c.body is Map && (c.body as Map)['message'] is String) ? (c.body as Map)['message'] as String : 'That was sent but not approved. Look in Pending.';
+        if (!confirmed) problem = (c.body is Map && (c.body as Map)['message'] is String) ? (c.body as Map)['message'] as String : 'That was sent but not approved. Look under Approve on Home.';
       } else {
         problem = p.message ?? 'That could not be saved. Try again.';
       }

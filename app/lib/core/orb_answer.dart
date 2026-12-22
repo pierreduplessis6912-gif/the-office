@@ -1,4 +1,6 @@
 // What the small orb shows for a page: the questions it offers there, and the answer to one, drawn as figures each with the records behind it (docs/decisions/orb-conversational-bi.md, "The answer contract"). Plain data: no network, no widgets. Every figure here came from the engine's result; nothing is worked out in the app.
+import '../data/approvable.dart';
+
 class OrbQuestion {
   final String id;
   final String label;
@@ -35,7 +37,19 @@ class OrbAnswer {
   final String? capability;
   /// The line under the answer when it must say something other than "facts from your records, nothing recorded" (a conversation's words, a word added to the glossary, a change waiting for approval).
   final String? footer;
-  const OrbAnswer(this.title, this.views, this.notes, {this.capability, this.footer});
+
+  /// The numbers of the changes this answer holds for approval.
+  final List<int> held;
+
+  /// The words that still belong beside the approval cards once those are drawn ([notes] also says in words what waits, for a place that draws no card).
+  final List<String> beside;
+
+  /// The held changes, ready to be decided right here; put in by the asker, which knows the engine.
+  final List<Approvable> approvals;
+  const OrbAnswer(this.title, this.views, this.notes, {this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+
+  OrbAnswer copyWith({String? capability, List<Approvable>? approvals}) =>
+      OrbAnswer(title, views, notes, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

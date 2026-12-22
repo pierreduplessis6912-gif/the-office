@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
+import '../../core/ui/approval_here.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
 import '../../core/ui/rooms_page.dart';
@@ -19,7 +20,6 @@ import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
-import '../../slice_model.dart' show parseProposal;
 import 'answer_screen.dart';
 import 'approvals_page.dart';
 import 'embers.dart';
@@ -116,8 +116,8 @@ class _LoopScreenState extends State<LoopScreen> {
     final api = widget.api;
     if (api is CountApi) {
       _open(CountPage(api: api as CountApi, onSend: (place, lines) async {
-        final r = await widget.api.propose('stock.count', <String, Object?>{'locationId': place, 'countedOn': _today(), 'lines': lines}, 'Counted from the Count page');
-        return parseProposal(r.status, r.body).held;
+        final sent = await sendForm(context, widget.api, 'stock.count', <String, Object?>{'locationId': place, 'countedOn': _today(), 'lines': lines}, 'Counted from the Count page');
+        return sent.waiting || sent.settled;
       }));
     }
   }

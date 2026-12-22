@@ -2,6 +2,7 @@
 // someone or cancelled through a held proposal the person approves. "Overdue" is the engine's own flag; the groups are only where a row is shown, nothing here changes a date.
 import 'package:flutter/material.dart';
 
+import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -18,7 +19,10 @@ class JobsRoom extends StatefulWidget {
   State<JobsRoom> createState() => _JobsRoomState();
 }
 
-class _JobsRoomState extends State<JobsRoom> {
+class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
+  @override
+  void reload() => _load();
+
   List<JobEntry> _rows = <JobEntry>[];
   bool _loading = true;
   bool _failed = false;

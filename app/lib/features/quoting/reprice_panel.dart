@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/quote_compare.dart';
 import '../../engine/engine_api.dart';
-import '../../slice_model.dart' show parseProposal, randFromMinor;
+import '../../core/ui/approval_here.dart';
+import '../../slice_model.dart' show randFromMinor;
 import 'compare_parts.dart';
 import 'margin_dial.dart';
 
@@ -81,21 +82,12 @@ class _RepricePanelState extends State<RepricePanel> {
       _sending = true;
       _problem = null;
     });
-    String? problem;
-    bool held = false;
-    try {
-      final r = await widget.api.propose('quotation.reprice', <String, Object?>{'quotationId': widget.quotationId, 'marginPercent': shown.marginPercent}, 'Priced the quote at ${shown.marginPercent.toStringAsFixed(1)} percent margin');
-      final p = parseProposal(r.status, r.body);
-      held = p.held;
-      if (!held) problem = p.message ?? 'That could not be sent. Try again.';
-    } catch (_) {
-      problem = 'That could not be sent. Try again.';
-    }
+    final sent = await sendForm(context, widget.api, 'quotation.reprice', <String, Object?>{'quotationId': widget.quotationId, 'marginPercent': shown.marginPercent}, 'Priced the quote at ${shown.marginPercent.toStringAsFixed(1)} percent margin');
     if (!mounted) return;
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = problem;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
   }
 
@@ -137,7 +129,7 @@ class _RepricePanelState extends State<RepricePanel> {
           Padding(padding: const EdgeInsets.only(top: 4), child: Text('${shown.repricedLines} ${shown.repricedLines == 1 ? 'line' : 'lines'} repriced, ${shown.leftAsIs} left as ${shown.leftAsIs == 1 ? 'it is' : 'they are'}. ${shown.note}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: compareSoft))),
           const SizedBox(height: 10),
           if (_sent)
-            const Text('Sent for your approval. It is waiting in Pending; the quote changes only when you approve it.', key: Key('reprice-sent'), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: compareInk))
+            const Text('Sent for your approval. It is waiting under Approve; the quote changes only when you approve it.', key: Key('reprice-sent'), textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w600, color: compareInk))
           else
             FilledButton(
               key: const Key('reprice-apply'),

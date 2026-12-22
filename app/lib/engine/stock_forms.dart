@@ -1,8 +1,8 @@
-// The ways to change stock by hand, each only a PROPOSAL that waits under To approve: a new stock item (ItemForm), a new location (showNewLocationDialog), stock issued out (showIssueDialog) and stock moved between locations
+// The ways to change stock by hand, each only a PROPOSAL that waits for Approve: a new stock item (ItemForm), a new location (showNewLocationDialog), stock issued out (showIssueDialog) and stock moved between locations
 // (showMoveDialog). They turn what was typed into the engine's own shapes and refuse what is plainly empty or unclear; the engine checks the rest (there is enough on hand, the job is named) and its reason is shown.
 import 'package:flutter/material.dart';
 
-import '../slice_model.dart' show parseProposal;
+import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'item_card_fields.dart';
@@ -14,17 +14,13 @@ String _today(DateTime Function()? clock) {
   return '${d.year.toString().padLeft(4, '0')}-${two(d.month)}-${two(d.day)}';
 }
 
-Future<String> _propose(EngineApi api, String capability, Map<String, Object?> payload, String said) async {
-  try {
-    final r = await api.propose(capability, payload, said);
-    final p = parseProposal(r.status, r.body);
-    return p.held ? 'Sent for approval. Find it under To approve.' : (p.message ?? 'The Office could not take that.');
-  } catch (_) {
-    return 'The Office could not take that. Try again.';
-  }
-}
-
 void _say(BuildContext context, String text) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+/// Sends one change, offers it for approval on the spot, and says what became of it.
+Future<void> _send(BuildContext context, EngineApi api, String capability, Map<String, Object?> payload, String said) async {
+  final sent = await sendAndDecide(context, api, capability, payload, said);
+  if (context.mounted && sent.said != null) _say(context, sent.said!);
+}
 
 /// A new stock item: its code, name and unit, and (optionally) when to reorder, how much, and from whom.
 class ItemForm extends StatefulWidget {
@@ -100,7 +96,7 @@ class _ItemFormState extends State<ItemForm> {
       _sending = true;
       _problem = null;
     });
-    final said = await _propose(widget.api, 'item.create', <String, Object?>{
+    final sent = await sendForm(context, widget.api, 'item.create', <String, Object?>{
       'sku': sku,
       'name': name,
       'unit': unit,
@@ -110,12 +106,12 @@ class _ItemFormState extends State<ItemForm> {
       ...card,
     }, 'Added from the New stock item form');
     if (!mounted) return;
-    final held = said.startsWith('Sent');
     setState(() {
       _sending = false;
-      _sent = held;
-      _problem = held ? null : said;
+      _sent = sent.waiting;
+      _problem = sent.problem;
     });
+    if (sent.settled) widget.onClose();
   }
 
   @override
@@ -123,8 +119,8 @@ class _ItemFormState extends State<ItemForm> {
     if (_sent) {
       return SafeArea(
         child: ListView(padding: const EdgeInsets.all(12), children: [
-          const Text('Sent for approval', key: Key('item-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under To approve. The item appears in Stock once you approve it.')),
+          const Text('Sent', key: Key('item-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. The item appears in Stock once you approve it.')),
           FilledButton(key: const Key('item-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
@@ -153,7 +149,7 @@ class _ItemFormState extends State<ItemForm> {
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
         Row(children: [
-          FilledButton(key: const Key('item-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'Sending…' : 'Send for approval')),
+          FilledButton(key: const Key('item-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
           const SizedBox(width: 8),
           TextButton(key: const Key('item-form-cancel'), onPressed: widget.onClose, child: const Text('Cancel')),
         ]),
@@ -188,7 +184,7 @@ Future<void> showNewLocationDialog(BuildContext context, EngineApi api) async {
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(key: const Key('location-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+          FilledButton(key: const Key('location-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
         ],
       ),
     ),
@@ -197,7 +193,7 @@ Future<void> showNewLocationDialog(BuildContext context, EngineApi api) async {
   final typed = name.text.trim();
   if (ok != true || !context.mounted) return;
   if (typed.isEmpty) return _say(context, 'Give the location a name.');
-  _say(context, await _propose(api, 'location.create', <String, Object?>{'name': typed, 'kind': kind}, 'Added from the New stock location dialog'));
+  await _send(context, api, 'location.create', <String, Object?>{'name': typed, 'kind': kind}, 'Added from the New stock location dialog');
 }
 
 class StockSpot {
@@ -247,7 +243,7 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(key: const Key('issue-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+          FilledButton(key: const Key('issue-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
         ],
       ),
     ),
@@ -257,7 +253,7 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
   if (ok != true || !context.mounted) return;
   if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
   if (reason == 'job' && jobRef.isEmpty) return _say(context, 'Name the job it is for.');
-  _say(context, await _propose(api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': reason, if (reason == 'job') 'jobRef': jobRef}, 'Issue $itemName'));
+  await _send(context, api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': reason, if (reason == 'job') 'jobRef': jobRef}, 'Issue $itemName');
 }
 
 /// Stock moved from one location to another (no change in value).
@@ -294,7 +290,7 @@ Future<void> showMoveDialog(BuildContext context, EngineApi api, {required int i
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(key: const Key('move-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+          FilledButton(key: const Key('move-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
         ],
       ),
     ),
@@ -303,7 +299,7 @@ Future<void> showMoveDialog(BuildContext context, EngineApi api, {required int i
   if (ok != true || !context.mounted) return;
   if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
   if (from == to) return _say(context, 'Choose a different place to move it to.');
-  _say(context, await _propose(api, 'stock.transfer', <String, Object?>{'itemId': itemId, 'fromLocationId': from, 'toLocationId': to, 'quantityMilli': milli, 'movedOn': _today(clock)}, 'Move $itemName'));
+  await _send(context, api, 'stock.transfer', <String, Object?>{'itemId': itemId, 'fromLocationId': from, 'toLocationId': to, 'quantityMilli': milli, 'movedOn': _today(clock)}, 'Move $itemName');
 }
 
 /// Stock issued to a job, or held for it, tied to the job's RECORD. Issuing draws on what is already held for the job when there is enough. Only proposes.
@@ -366,7 +362,7 @@ Future<void> showJobStockDialog(BuildContext context, EngineApi api, {required J
           ),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-            FilledButton(key: const Key('jobstock-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+            FilledButton(key: const Key('jobstock-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
           ],
         );
       },
@@ -382,9 +378,9 @@ Future<void> showJobStockDialog(BuildContext context, EngineApi api, {required J
     for (final h in job.stockHeld) {
       if (h.itemId == itemId && h.remainingMilli >= milli) reservation = h.id;
     }
-    _say(context, await _propose(api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': 'job', 'jobId': job.id, if (reservation != null) 'reservationId': reservation}, 'Issue $name to ${job.description}'));
+    await _send(context, api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': 'job', 'jobId': job.id, if (reservation != null) 'reservationId': reservation}, 'Issue $name to ${job.description}');
   } else {
-    _say(context, await _propose(api, 'stock.reserve', <String, Object?>{'itemId': itemId, 'quantityMilli': milli, 'reservedOn': _today(clock), 'jobId': job.id}, 'Hold $name for ${job.description}'));
+    await _send(context, api, 'stock.reserve', <String, Object?>{'itemId': itemId, 'quantityMilli': milli, 'reservedOn': _today(clock), 'jobId': job.id}, 'Hold $name for ${job.description}');
   }
 }
 
@@ -419,7 +415,7 @@ Future<void> showWriteDownDialog(BuildContext context, EngineApi api, {required 
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-          FilledButton(key: const Key('writedown-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+          FilledButton(key: const Key('writedown-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
         ],
       ),
     ),
@@ -429,7 +425,7 @@ Future<void> showWriteDownDialog(BuildContext context, EngineApi api, {required 
   if (ok != true || !context.mounted) return;
   if (minor == null || minor < 1) return _say(context, 'Type the amount in rand, for example 450.00.');
   if (why.length < 10 || why.length > 200) return _say(context, 'Say what shows it, in 10 to 200 characters.');
-  _say(context, await _propose(api, 'stock.write_down', <String, Object?>{'itemId': itemId, 'amountMinor': minor, 'reason': reason, 'evidence': why, 'writtenDownOn': _today(clock)}, 'Write down $itemName'));
+  await _send(context, api, 'stock.write_down', <String, Object?>{'itemId': itemId, 'amountMinor': minor, 'reason': reason, 'evidence': why, 'writtenDownOn': _today(clock)}, 'Write down $itemName');
 }
 
 /// 90 minutes as "1.5 h", 45 as "45 min", 120 as "2 h".
@@ -481,7 +477,7 @@ Future<void> showLogTimeDialog(BuildContext context, EngineApi api, {required Jo
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
-        FilledButton(key: const Key('time-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Send for approval')),
+        FilledButton(key: const Key('time-send'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Continue')),
       ],
     ),
   );
@@ -493,10 +489,10 @@ Future<void> showLogTimeDialog(BuildContext context, EngineApi api, {required Jo
   if (h == null || h <= 0 || h > 24) return _say(context, 'Type the hours as a number up to 24, for example 2.5.');
   if (rateText.isNotEmpty && r == null) return _say(context, 'Type what an hour costs you in rand, for example 120.00.');
   if (r == null && who == null) return _say(context, staff.isEmpty ? 'Type what an hour costs you in rand, for example 120.00.' : 'Type what an hour costs you in rand, for example 120.00, or choose who did the work.');
-  _say(context, await _propose(api, 'job.log_time', <String, Object?>{'jobId': job.id, 'workedOn': _today(clock), 'minutes': (h * 60).round(), if (r != null) 'rateMinor': r, if (who != null) 'workerId': who!.id, if (what.isNotEmpty) 'note': what}, 'Log time on ${job.description}'));
+  await _send(context, api, 'job.log_time', <String, Object?>{'jobId': job.id, 'workedOn': _today(clock), 'minutes': (h * 60).round(), if (r != null) 'rateMinor': r, if (who != null) 'workerId': who!.id, if (what.isNotEmpty) 'note': what}, 'Log time on ${job.description}');
 }
 
 /// Takes back a time entry logged by mistake. Only proposes.
 Future<void> voidTimeEntry(BuildContext context, EngineApi api, {required JobEntry job, required int timeId}) async {
-  _say(context, await _propose(api, 'job.time_void', <String, Object?>{'jobId': job.id, 'timeId': timeId}, 'Remove time logged on ${job.description}'));
+  await _send(context, api, 'job.time_void', <String, Object?>{'jobId': job.id, 'timeId': timeId}, 'Remove time logged on ${job.description}');
 }

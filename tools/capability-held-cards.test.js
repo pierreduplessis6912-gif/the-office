@@ -84,6 +84,13 @@ module.exports = kit.guard('approval cards', async ({ check }) => {
   check(!blind.includes('Mokoena') && blind.includes('Customer: #1'), 'a name the person may not see stays a number');
   check(!blind.includes('900.00') && blind.includes('Value: Not shown to you'), 'a stock value the person may not see is said to be hidden, not left out');
 
+  // just one of them (approving on the spot): the same row, and only that row; one that is not waiting, or not this member's to approve, is not given
+  const oneOf = async (id, role = 'owner') => { const r = await kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: world([['engine.purchase_order.create', PO], ['engine.stock.release', { reservationId: 9, reason: 'lapsed' }]]), method: 'GET', path: `/actions/pending?id=${id}`, role }); return ((r.result || {}).body || {}).pending || []; };
+  const just = await oneOf(1);
+  check(just.length === 1 && just[0].id === 1 && text(just[0]).endsWith('Total: R9,821.00'), 'one waiting action can be read by itself, with its whole card');
+  check((await oneOf(99)).length === 0 && (await oneOf('1%20OR%201')).length === 0, 'a number that is not waiting gives nothing');
+  check((await oneOf(1, 'installer')).length === 0, 'an action this member may not approve is not given by its number either');
+
   const odd = await cards([['engine.payment.record', 'not json'], ['log_visit', { client: 'Mokoena' }], ['engine.something.new', { brandNewField: 'keep me', deep: { innerThing: 7 } }]]);
   check(odd.length === 3 && odd[0].card === undefined, 'a payload that cannot be read gets no card rather than a half one');
   check(odd[1].card === undefined, 'an action of the earlier system is left as it was');

@@ -233,7 +233,7 @@ void actionTests() {
     await _pick(tester, 1, JobAction.done);
     expect(api.proposed.last['capability'], 'job.complete');
     expect(api.proposed.last['payload'], <String, Object?>{'jobId': 1});
-    expect(find.text('Sent for approval.'), findsOneWidget);
+    expect(find.text('Sent. It is waiting under Approve.'), findsOneWidget);
   });
 
   testWidgets('note a snag sends the note and an empty one is not sent', (tester) async {

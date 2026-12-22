@@ -103,7 +103,7 @@ void main() {
     ]);
     expect(find.byKey(const Key('count-sent-1')), findsOneWidget);
     expect(find.byKey(const Key('count-sent-2')), findsNothing);
-    expect(find.textContaining('Sent for approval'), findsOneWidget);
+    expect(find.text('This count has been sent.'), findsOneWidget);
   });
 
   testWidgets('a bad entry or an empty place sends nothing and says why', (t) async {
@@ -129,7 +129,7 @@ void main() {
     await t.tap(find.text('Send this count  →').first);
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
-    expect(find.text('I could not send that count. Nothing has changed.'), findsOneWidget);
+    expect(find.text('That count was not recorded. Nothing has changed.'), findsOneWidget);
     ok = true;
     await t.tap(find.text('Send this count  →').first);
     await t.pump();
