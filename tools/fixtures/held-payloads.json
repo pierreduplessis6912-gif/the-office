@@ -70,6 +70,9 @@
 "engine.expense.void": [
   {"expenseId":3,"reason":"Entered against the wrong supplier","voidedOn":"2026-10-20"}
 ],
+"engine.delivery.arrive": [
+{"orderId": 3, "receivedOn": "2026-11-05", "locationId": 1, "deliveryNote": "DN-77", "note": "Driver signed for it", "photos": [], "lines": [{"lineNo": 1, "arrivedMilli": 10000, "badMilli": 1000, "fate": "kept", "note": "corner crushed"}, {"lineNo": 2, "arrivedMilli": 3000, "badMilli": 0, "fate": "", "note": ""}], "plan": [{"lineNo": 1, "description": "Laminate", "unit": "box", "expectedMilli": 10000, "arrivedMilli": 10000, "badMilli": 1000, "goodMilli": 9000, "stock": "in"}, {"lineNo": 2, "description": "Glue", "unit": "tub", "expectedMilli": 5000, "arrivedMilli": 3000, "badMilli": 0, "goodMilli": 3000, "stock": "not_stock"}], "basedOn": {"orderVersion": 16}}
+],
 "engine.goods.receive": [
   {"orderId":3,"receivedOn":"2026-10-03","lines":[{"lineNo":1,"quantityMilli":10000},{"lineNo":2,"quantityMilli":5000}],"basedOn":{"orderVersion":16}},
   {"orderId":3,"receivedOn":"2026-11-05","lines":[{"lineNo":1,"quantityMilli":4000}],"deliveryNote":"DN-5521","basedOn":{"orderVersion":9}}

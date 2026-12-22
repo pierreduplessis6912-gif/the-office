@@ -11,6 +11,7 @@ import { interpretAnswer } from "./engine/routes";
 import { addMessage, matchMessage } from "./engine/facts";
 import { invokeRead, type Member } from "./engine/operations";
 import { EngineError } from "./engine/errors";
+import { permissionsFor } from "./engine/permissions";
 
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -125,7 +126,7 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   const idempotencyKey = typeof rawKey === "string" && rawKey.length > 0 && rawKey.length <= 100 ? rawKey : null;
   const rawIntent = form.get("intent");
   const intent = typeof rawIntent === "string" ? rawIntent.trim() : "";
-  if (intent && intent !== "expense" && intent !== "supplier_bill" && !(intent === "inbox" && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
+  if (intent && intent !== "expense" && intent !== "supplier_bill" && !((intent === "inbox" || intent === "evidence") && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
   const target = inboxTarget(form);
   if (!target) return refuse(422, "invalid_payload", "The customer and job must be whole numbers, and a job needs its customer, so nothing was done.");
   const rawCaption = form.get("caption");
@@ -141,10 +142,13 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
 
   const bytes = await file.arrayBuffer();
   const ext = isPdf ? "pdf" : file.type.includes("png") ? "png" : "jpg";
-  const key = `engine-captures/${kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  const key = `engine-captures/${intent === "evidence" ? "evidence" : kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
   await env.OFFICE_VAULT.put(key, bytes);
   const captureId = await logCapture(env, `[${kind} — not yet read]`, kind, key);
   if (captureId === null) return await finish(500, { error: "capture_failed", message: `The ${kind} could not be kept, so nothing was done. Please try again.` });
+
+  // Evidence for a delivery (docs/decisions/deliveries.md): kept as it is and looked at by people. No model reads it, and nothing is done with it until a person puts it on a card.
+  if (intent === "evidence") return await finish(200, { status: "kept", captureId, message: "Your photo was kept." });
 
   let description: string | null = null;
   if (isImage) {
@@ -167,6 +171,16 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   const r = await interpretSentence(env, { ...member, captureId }, caption, today);
   const answer = interpretAnswer(r, rehearsal);
   return await finish(answer.status, { ...answer.body, description, captureId });
+}
+
+/** GET /engine/evidence?photoId=N: a photo kept for a delivery, for a member who may see orders. Only photos kept as evidence are ever given; any other number answers as one that does not exist. */
+export async function engineEvidencePhoto(env: Env, member: Member, url: URL): Promise<Response> {
+  const none = refuse(404, "not_found", "There is no such photo."), id = Number(url.searchParams.get("photoId"));
+  if (!permissionsFor(member.caps).has("purchase.read") || !Number.isInteger(id) || id < 1) return none;
+  const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>();
+  const stored = row?.r2_key?.startsWith("engine-captures/evidence/") ? await env.OFFICE_VAULT.get(row.r2_key) : null;
+  if (!stored) return none;
+  return new Response(stored.body, { headers: { "Content-Type": row!.r2_key!.endsWith(".png") ? "image/png" : "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }
 
 /** GET /engine/inbox/file?messageId=N: the voice note or photo kept with a message, for a member who may see that message (the engine decides: `inbox.file`). A hidden message and a missing one answer the same. Nothing is changed. */

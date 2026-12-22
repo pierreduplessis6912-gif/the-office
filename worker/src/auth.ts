@@ -545,7 +545,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.purchase_order.create": ["can_manage_invoices"],
   "engine.purchase_order.cancel": ["can_manage_invoices"],
   // field staff may PROPOSE a receipt (the legacy materials capability), but approving one needs a money role: the person on site says what arrived, a manager approves it
-  "engine.goods.receive": ["can_manage_invoices"],
+  "engine.goods.receive": ["can_manage_invoices"], "engine.delivery.arrive": ["can_manage_invoices"],
   "engine.business.profile.set": ["can_manage_settings"],
   "engine.business.brand.set": ["can_manage_settings"],
   "engine.tax_lock.set": ["can_manage_settings"],
@@ -889,6 +889,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "POST", path: /^\/engine\/drafts$/, anyOf: ["can_manage_invoices"] },
   { method: "GET", path: /^\/engine\/drafts\/\d+$/, anyOf: ["can_manage_invoices"] },
   { method: "PUT", path: /^\/engine\/drafts\/\d+$/, anyOf: ["can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/evidence$/, anyOf: ["can_manage_invoices", "can_know_materials"] },   // a photo kept with a delivery: whoever may see orders (purchase.read, checked again when it runs)
   { method: "GET", path: /^\/engine\/receivables$/, anyOf: ["can_know_debtors"] },
   // Finding customers and suppliers (the engine's parties.find): the same people who may read receivables; the contract checks its own engine permission (party.read) again.
   { method: "GET", path: /^\/engine\/parties$/, anyOf: ["can_know_debtors"] },

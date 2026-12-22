@@ -156,7 +156,7 @@ Future<ApprovalChoice> showApproval(BuildContext context, Approvable approvable,
 
 /// What became of something sent from a form or a page.
 class Sent {
-  const Sent({this.problem, this.waiting = false, this.settled = false, this.approved = false, this.said});
+  const Sent({this.problem, this.waiting = false, this.settled = false, this.approved = false, this.said, this.refused});
 
   /// The engine's reason (or ours) when it was not taken.
   final String? problem;
@@ -170,6 +170,9 @@ class Sent {
 
   /// The one line to show, or null when the person chose to change it.
   final String? said;
+
+  /// The engine's code for why it was not taken (for example not_permitted).
+  final String? refused;
 }
 
 /// Sends a proposal and offers it for approval on the spot. With [keepsInput] the page still holds what was typed, so "no" is "Change it" and nothing is lost.
@@ -179,7 +182,7 @@ Future<Sent> sendAndDecide(BuildContext context, EngineApi api, String capabilit
     final r = await api.propose(capability, payload, said);
     final p = parseProposal(r.status, r.body);
     final actionId = p.actionId;
-    if (!p.held || actionId == null) return Sent(problem: p.message ?? failed, said: p.message ?? failed);
+    if (!p.held || actionId == null) return Sent(problem: p.message ?? failed, said: p.message ?? failed, refused: p.error);
     id = actionId;
   } catch (_) {
     return Sent(problem: failed, said: failed);

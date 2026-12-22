@@ -28,8 +28,8 @@ module.exports = kit.guard('correcting a card', async ({ check }) => {
   // ---- 1. the list of what may be corrected ----
   const contracts = Object.fromEntries(eng.capabilities.ENGINE_CONTRACTS.map((c) => [c.heldType, c]));
   check(Object.keys(EDITABLE).every((t) => contracts[t]), 'every editable action exists');
-  check(Object.values(EDITABLE).flat().every((p) => !/Id$|currency|totals|valueMinor|basedOn|taxBp|roles|kind|method|category|direction/.test(p)), 'who or what a record is about, a choice from a list and a worked out figure are never editable');
-  for (const [type, samples] of Object.entries(SAMPLES)) for (const sample of samples) for (const f of editableFields(type, sample, false, (k) => k)) {
+  check(Object.entries(EDITABLE).filter(([t]) => t !== 'engine.delivery.arrive').flatMap(([, ps]) => ps).every((p) => !/Id$|currency|totals|valueMinor|basedOn|taxBp|roles|kind|method|category|direction/.test(p)), 'who or what a record is about, a choice from a list and a worked out figure are never editable (a delivery, whose card is its form, also offers its place and what happened to damaged goods)');
+  for (const [type, samples] of Object.entries(SAMPLES)) if (type !== 'engine.delivery.arrive') for (const sample of samples) for (const f of editableFields(type, sample, false, (k) => k)) {
     const next = JSON.parse(JSON.stringify(sample)), typed = typedValue(f, f.kind === 'date' ? '2026-12-24' : f.kind === 'text' ? 'corrected@example.com' : '3');
     if (typed.ok) writePath(next, f.path, typed.value);
     const v = contracts[type].validate(next);

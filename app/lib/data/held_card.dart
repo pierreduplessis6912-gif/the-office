@@ -14,7 +14,10 @@ class CardField {
   final String label;
   final String kind;
   final String value;
-  const CardField({required this.path, required this.label, required this.kind, required this.value});
+
+  /// The answers of a choice (kind 'choice'): what is sent, and the words for it.
+  final List<MapEntry<String, String>> options;
+  const CardField({required this.path, required this.label, required this.kind, required this.value, this.options = const <MapEntry<String, String>>[]});
 }
 
 class HeldCard {
@@ -23,7 +26,10 @@ class HeldCard {
 
   /// Which reading of the action this is; given back with a correction or an approval, so nobody approves something other than what they saw.
   final String? seen;
-  const HeldCard(this.title, this.lines, {this.seen});
+
+  /// The photos kept with it, on a card that can carry them; null on every other card.
+  final List<int>? photos;
+  const HeldCard(this.title, this.lines, {this.seen, this.photos});
 }
 
 /// Null when there is no card or any part of it cannot be read: half a card would hide something from the person approving.
@@ -38,14 +44,18 @@ HeldCard? parseHeldCard(Object? v) {
     lines.add(HeldLine(l['label'] as String, l['value'] as String, edit: _fields(l['edit'])));
   }
   final seen = v['seen'];
-  return HeldCard(title, lines, seen: seen is String && seen.isNotEmpty ? seen : null);
+  return HeldCard(title, lines, seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null);
 }
 
 List<CardField> _fields(Object? v) => <CardField>[
       if (v is List)
         for (final f in v)
           if (f is Map && f['path'] is String && f['label'] is String && f['kind'] is String && f['value'] is String)
-            CardField(path: f['path'] as String, label: f['label'] as String, kind: f['kind'] as String, value: f['value'] as String),
+            CardField(path: f['path'] as String, label: f['label'] as String, kind: f['kind'] as String, value: f['value'] as String, options: <MapEntry<String, String>>[
+              if (f['options'] is List)
+                for (final o in f['options'] as List)
+                  if (o is Map && o['value'] is String && o['label'] is String) MapEntry<String, String>(o['value'] as String, o['label'] as String),
+            ]),
     ];
 
 /// The app's own title for a held action, used only when the engine sent no card.

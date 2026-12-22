@@ -17,6 +17,7 @@ import { messageEventIds } from "./inbox";
 import { expenseEventIds, expenseInfo, inputTaxOf } from "./expenses";
 import { issuedAgainst } from "./stock";
 import { orderLineItems as namedLineItems } from "./purchasing";
+import { deliveryStory } from "./deliveries";
 import { billEventIds, billInfo, billInputTax } from "./bills";
 import { listVsOrder } from "./supplier-prices";
 import { cancellationOf, orderEventIds, orderProgress, orderSummary, receiptInfo } from "./purchasing";
@@ -58,7 +59,7 @@ const VERSION_QUERIES: Record<"party" | "document" | "movement", readonly string
     "SELECT MAX(id) AS v FROM eng_event WHERE type = 'party.revised' AND json_extract(payload_json, '$.partyId') = ?",
   ],
   document: [
-    "SELECT MAX(id) AS v FROM eng_event WHERE type IN ('goods.received', 'purchase_order.cancelled') AND json_extract(payload_json, '$.orderId') = ?",
+    "SELECT MAX(id) AS v FROM eng_event WHERE type IN ('goods.received', 'delivery.arrived', 'purchase_order.cancelled') AND json_extract(payload_json, '$.orderId') = ?",
     "SELECT MAX(id) AS v FROM eng_event WHERE type = 'purchase_order.cancelled' AND json_extract(payload_json, '$.documentId') = ?",
     "SELECT MAX(id) AS v FROM eng_event WHERE type IN ('credit.allocated', 'credit.refunded', 'credit_note.voided') AND json_extract(payload_json, '$.creditNoteId') = ?",
     "SELECT MAX(id) AS v FROM eng_event WHERE type IN ('credit.allocated', 'debit_note.issued') AND json_extract(payload_json, '$.invoiceId') = ?",
@@ -135,6 +136,7 @@ export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef
     const bi = d.kind === "supplier_invoice" ? await billInfo(env, d.id) : null;          // a bill's own story (the order it bills, its match, whether it may be paid)
     const bt = bi ? await billInputTax(env, d.id) : null;
     const gr = d.kind === "goods_receipt" ? await receiptInfo(env, d.id) : null;
+    const dv = po ? await deliveryStory(env, d.id) : gr ? await deliveryStory(env, gr.orderId, d.id) : null;   // what was damaged or wrong when it came, and the photos
     const xi = d.kind === "expense" ? await expenseInfo(env, d.id) : null;           // the expense's own story (how it was paid, its category, its input tax)
     const xt = xi ? await inputTaxOf(env, d.id) : null;
     const pt = !qs && !xi && !po && !gr && !bi ? await documentParticulars(env, d.id) : null;                     // what a tax document still lacks (flags only)
@@ -166,12 +168,13 @@ export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef
       collections: {
         lines: lines.map((l) => ({ lineNo: l.line_no, description: l.description, quantityMilli: l.quantity_milli, unit: l.unit, unitPriceMinor: l.unit_price_minor, taxBp: l.tax_bp })),
         ...(bi && bt ? { billMatch: bi.lines.map((m) => ({ lineNo: m.lineNo, orderLineNo: m.orderLineNo, variances: m.variances, ...(m.aboveList ? { aboveList: m.aboveList } : {}) })) } : {}),
+        ...(dv && dv.problems.length ? { problems: dv.problems } : {}), ...(dv && dv.photos.length ? { photos: dv.photos } : {}),
         allocations: effAllocs.map((a) => ({ id: a.id, movementId: a.movement_id, amountMinor: a.amount_minor, effective: a.effective })),
         ...(d.kind === "invoice" && (await namedLineItems(env, d.id)).size > 0 ? { fulfilment: await (async () => { const named = await namedLineItems(env, d.id); const rows = []; for (const l of lines) { const issued = await issuedAgainst(env, d.id, l.line_no); const inv = l.quantity_milli; rows.push({ lineNo: l.line_no, description: l.description, itemId: named.get(l.line_no) ?? null, invoicedMilli: inv, issuedMilli: issued, unfulfilledMilli: named.has(l.line_no) ? Math.max(0, inv - issued) : null }); } return rows; })() } : {}), ...(bi ? { match: bi.lines.map((m) => ({ lineNo: m.lineNo, orderLineNo: m.orderLineNo, quantityMilli: m.quantityMilli, variances: m.variances })) } : {}), ...(po ? { progress: await Promise.all((await orderProgress(env, d.id)).map(async (l) => ({ lineNo: l.lineNo, description: l.description, unit: l.unit, orderedMilli: l.orderedMilli, receivedMilli: l.receivedMilli, remainingMilli: l.remainingMilli, itemId: l.itemId, stockedMilli: l.stockedMilli, unitPriceMinor: l.unitPriceMinor, ...(l.itemId !== null ? (await listVsOrder(env, d.party_id, l.itemId, l.unit, l.unitPriceMinor)) ?? {} : {}) }))) } : {}),
       },
       relations: [...(bi && bi.orderId !== null ? [{ role: "bills_order", ref: { kind: "document" as const, id: bi.orderId }, label: "Bills order" }] : []), ...(po ? po.receipts.map((rid) => ({ role: "receipt", ref: { kind: "document" as const, id: rid }, label: "Goods receipt" })) : []), ...(gr ? [{ role: "receives", ref: { kind: "document" as const, id: gr.orderId }, label: "Goods against order" }] : []), ...(dl ? [{ role: "debits", ref: { kind: "document" as const, id: dl.invoiceId }, label: "Debits invoice" }] : []), ...debits.map((x) => ({ role: "debit_note", ref: { kind: "document" as const, id: x.documentId }, label: "Debit note" })), ...(cl ? [{ role: "credits", ref: { kind: "document" as const, id: cl.invoiceId }, label: "Credits invoice" }] : []), ...credits.map((c) => ({ role: "credit_note", ref: { kind: "document" as const, id: c.documentId }, label: "Credit note" })), ...(qs ? [...(qs.supersededBy ? [{ role: "superseded_by", ref: { kind: "document" as const, id: qs.supersededBy }, label: "Replaced by" }] : []), ...(qs.supersedes ? [{ role: "revises", ref: { kind: "document" as const, id: qs.supersedes }, label: "Revises" }] : [])] : []), { role: d.direction === "sell" ? "customer" : "supplier", ref: { kind: "party", id: d.party_id }, label: party ? party.name : "Party" }, ...effAllocs.filter((a) => a.effective).map((a) => ({ role: "payment", ref: { kind: "movement" as const, id: a.movement_id }, label: `Payment ${a.movement_id}` }))],
       actions: cl || xi || po || gr ? [] : qs ? (qs.status === "open" ? [...(may(viewer, "quotation.revise", "quotation.manage") ? [{ capability: "quotation.revise", label: "Revise this quotation", valid: true, reason: null }] : []), ...(may(viewer, "quotation.accept", "quotation.manage") ? [{ capability: "quotation.accept", label: "Record that it was accepted", valid: true, reason: null }] : [])] : []) : settled && effective && may(viewer, "payment.record", "payment.record") ? [{ capability: "payment.record", label: "Record a payment", valid: outstanding > 0, reason: outstanding > 0 ? null : "nothing is outstanding" }] : [],
-      history: await history(env, [d.event_id, ...(await shareEventIds(env, d.id)), ...(await memoryEventIds(env, { kind: "document", id: d.id })), ...allocs.map((a) => a.event_id), ...reversals.map((r) => r.event_id), ...(qs ? await quotationEventIds(env, d.id) : []), ...(xi ? await expenseEventIds(env, d.id) : []), ...(po ? await orderEventIds(env, d.id) : []), ...(bi ? await billEventIds(env, d.id) : []), ...(gr ? [gr.eventId] : []), ...(cl ? [cl.eventId, ...(await creditStoryIds(env, d.id))] : []), ...credits.map((c) => c.eventId), ...(dl ? [dl.eventId] : []), ...(!qs && !cl && !dl ? await appliedToInvoiceIds(env, d.id) : [])]), exports: EXPORTS,
+      history: await history(env, [d.event_id, ...(await shareEventIds(env, d.id)), ...(await memoryEventIds(env, { kind: "document", id: d.id })), ...allocs.map((a) => a.event_id), ...reversals.map((r) => r.event_id), ...(qs ? await quotationEventIds(env, d.id) : []), ...(xi ? await expenseEventIds(env, d.id) : []), ...(po ? await orderEventIds(env, d.id) : []), ...(bi ? await billEventIds(env, d.id) : []), ...(gr ? [gr.eventId] : []), ...(dv ? dv.eventIds : []), ...(cl ? [cl.eventId, ...(await creditStoryIds(env, d.id))] : []), ...credits.map((c) => c.eventId), ...(dl ? [dl.eventId] : []), ...(!qs && !cl && !dl ? await appliedToInvoiceIds(env, d.id) : [])]), exports: EXPORTS,
     };
   }
 

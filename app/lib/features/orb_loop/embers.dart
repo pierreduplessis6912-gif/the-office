@@ -11,7 +11,7 @@ const Map<EmberKind, String> emberNames = <EmberKind, String>{
   EmberKind.inbox: 'Inbox',
 };
 
-const Set<String> _moneyKinds = <String>{'invoice_late', 'bill_overdue', 'bill_due_soon', 'quote_expired'};
+const Set<String> _moneyKinds = <String>{'invoice_late', 'bill_overdue', 'bill_due_soon', 'quote_expired', 'delivery_problem'};
 const Set<String> _jobKinds = <String>{'job_overdue', 'job_snag', 'capacity_clash'};
 const Set<String> _inboxKinds = <String>{'message', 'message_unmatched', 'case_open'};
 

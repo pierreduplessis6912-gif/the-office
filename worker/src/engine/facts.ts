@@ -18,6 +18,7 @@ import { applyRevision, checkContact, checkName, checkRoles, partyProfile } from
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, type ReceiptLineInput } from "./purchasing";
+import { planArrival, type ArrivalInput } from "./deliveries";
 import { itemProfile } from "./stock";
 import { checkWriteDownInput, planWriteDown, type WriteDownInput } from "./stock";
 import { planPrice, planReturn, type PriceInput, type ReturnInput } from "./stock";
@@ -827,6 +828,21 @@ export async function receiveDelivery(env: Env, input: DeliveryInput, ctx: Ctx):
       moveIds.push(await insertMove(tx, { itemId: l.itemId, locationId: input.locationId, kind: "receive", quantityMilli: l.quantityMilli, valueMinor: l.valueMinor, occurredOn: input.receivedOn, sourceDocumentId: input.receiptId, sourceLineNo: l.lineNo, reason: "goods receipt", ...(l.landedMinor ? { landedMinor: l.landedMinor } : {}), eventId }, ctx));
     }
     return { moveIds, eventIds };
+  });
+}
+
+/** A DELIVERY ARRIVED (deliveries.ts): the good goods are received on the order and put into stock, and what was damaged or wrong is kept with why, what happened to it and the photos. One unit: all of it or none of it. */
+export async function recordArrival(env: Env, input: ArrivalInput, ctx: Ctx): Promise<{ receiptId: number | null; moveIds: number[]; eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const p = await planArrival(tx, input), good = p.plan.filter((l) => l.goodMilli > 0), says = new Map(p.lines.map((l) => [l.lineNo, l]));
+    let receiptId: number | null = null, moveIds: number[] = [];
+    if (good.length > 0) {   // when nothing that came was any good there is no goods receipt: the order simply still waits
+      receiptId = (await receiveGoods(tx, { orderId: input.orderId, receivedOn: input.receivedOn, lines: good.map((l) => ({ lineNo: l.lineNo, quantityMilli: l.goodMilli })), deliveryNote: input.deliveryNote || null, note: input.note || null }, ctx)).documentId;
+      const stock = good.map((l, i) => ({ lineNo: i + 1, quantityMilli: l.goodMilli, into: l.stock === "in" })).filter((l) => l.into).map(({ lineNo, quantityMilli }) => ({ lineNo, quantityMilli }));   // a receipt numbers its own lines 1, 2, 3
+      if (stock.length > 0 && p.locationId !== null) moveIds = (await receiveDelivery(tx, { receiptId, locationId: p.locationId, receivedOn: input.receivedOn, lines: stock }, ctx)).moveIds;
+    }
+    const eventId = await appendEvent(tx, "delivery.arrived", ctx, { orderId: input.orderId, receiptId, receivedOn: input.receivedOn, deliveryNote: input.deliveryNote, note: input.note, photos: input.photos, lines: p.plan.map((l) => ({ ...l, fate: says.get(l.lineNo)?.fate ?? "", note: says.get(l.lineNo)?.note ?? "" })) });
+    return { receiptId, moveIds, eventId };
   });
 }
 

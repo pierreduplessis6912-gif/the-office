@@ -712,13 +712,13 @@ export async function jobNameOf(env: Env, jobId: number): Promise<string | null>
   if (!r) return null;
   return (typeof r.ref === "string" && r.ref.trim() ? r.ref : typeof r.descr === "string" && r.descr.trim() ? r.descr : `Job ${jobId}`).slice(0, 60);
 }
-async function requireItem(env: Env, itemId: number, mustBeActive = true): Promise<ItemProfile> {
+export async function requireItem(env: Env, itemId: number, mustBeActive = true): Promise<ItemProfile> {
   const p = await itemProfile(env, itemId);
   if (!p) throw new EngineError("not_found", "There is no such item.");
   if (mustBeActive && !p.active) throw new EngineError("invalid_state", `${p.name} is no longer active, so stock cannot be moved for it.`);
   return p;
 }
-async function requireLocation(env: Env, locationId: number) {
+export async function requireLocation(env: Env, locationId: number) {
   const l = await one<{ id: number; name: string; kind: string }>(env, "SELECT id, name, kind FROM eng_location WHERE id = ?", locationId);
   if (!l) throw new EngineError("not_found", "There is no such location.");
   return l;

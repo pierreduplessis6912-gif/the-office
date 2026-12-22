@@ -7,8 +7,10 @@ import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
 import 'package:the_office/core/records_changed.dart';
 import 'package:the_office/core/ui/approval_here.dart';
+import 'package:the_office/core/ui/evidence_photos.dart';
 import 'package:the_office/data/approvable.dart';
 import 'package:the_office/data/orb_asker.dart';
+import 'package:the_office/engine/assistant_panel.dart' show EngineCaptureFile;
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/party_form.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
@@ -102,11 +104,78 @@ class _Editable extends _Api implements HeldEdits {
   }
 
   @override
+  Future<List<int>?> evidencePhoto(int photoId) async => null;
+
+  @override
   Future<EngineResponse> confirmSeen(int actionId, String seen) async {
     if (seen != 'r$reading') return const EngineResponse(409, <String, Object?>{'error': 'stale', 'message': 'This was changed after you opened it.'});
     approved.add(actionId);
     return const EngineResponse(200, <String, Object?>{'status': 'confirmed'});
   }
+}
+
+/// A delivery card: a line with a choice, and photos.
+class _Delivery extends _Api implements HeldEdits {
+  final List<Map<String, String>> sent = <Map<String, String>>[];
+  final List<int> photos = <int>[];
+  String? intent;
+  String fate = '';
+
+  EngineResponse _now(int id) => EngineResponse(200, <String, Object?>{
+        'pending': <Object?>[
+          <String, Object?>{
+            'id': id,
+            'type': 'engine.delivery.arrive',
+            'payload': '{}',
+            'card': <String, Object?>{
+              'title': 'A delivery arrived',
+              'seen': 's${sent.length}',
+              'photos': photos,
+              'lines': <Object?>[
+                <String, Object?>{
+                  'label': 'Laminate',
+                  'value': fate == '' ? '10 box arrived' : '10 box arrived, 1 damaged',
+                  'edit': <Object?>[
+                    <String, Object?>{'path': 'lines.0.badMilli', 'label': 'Damaged or wrong', 'kind': 'quantity', 'value': '0'},
+                    <String, Object?>{
+                      'path': 'lines.0.fate',
+                      'label': 'What happened to those',
+                      'kind': 'choice',
+                      'value': fate,
+                      'options': <Object?>[<String, Object?>{'value': '', 'label': 'Nothing was wrong'}, <String, Object?>{'value': 'sent_back', 'label': 'Sent back'}, <String, Object?>{'value': 'kept', 'label': 'Kept, to claim'}],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        ],
+      });
+
+  @override
+  Future<EngineResponse> pendingOne(int actionId) async => _now(actionId);
+
+  @override
+  Future<EngineResponse> editHeld(int actionId, String seen, Map<String, String> changes) async {
+    sent.add(changes);
+    fate = changes['lines.0.fate'] ?? fate;
+    final add = int.tryParse(changes['photos.add'] ?? ''), off = int.tryParse(changes['photos.remove'] ?? '');
+    if (add != null) photos.add(add);
+    if (off != null) photos.remove(off);
+    return _now(actionId);
+  }
+
+  @override
+  Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, int? jobId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+    this.intent = intent;
+    return const EngineResponse(200, <String, Object?>{'status': 'kept', 'captureId': 31});
+  }
+
+  @override
+  Future<List<int>?> evidencePhoto(int photoId) async => null;
+
+  @override
+  Future<EngineResponse> confirmSeen(int actionId, String seen) => confirm(actionId);
 }
 
 Future<void> _settle(WidgetTester t) async {
@@ -328,6 +397,39 @@ void main() {
     expect(api.approved, isEmpty);
     expect(find.text('This was changed after you opened it.'), findsOneWidget);
     expect(find.text('Dlamini and Sons'), findsOneWidget);
+    await t.tap(find.byKey(const Key('here-approve')));
+    await _settle(t);
+    expect(api.approved, <int>[7]);
+  });
+
+  testWidgets('a delivery card asks what was damaged and what happened to it, and takes photos', (t) async {
+    final api = _Delivery();
+    final before = pickEvidence;
+    addTearDown(() => pickEvidence = before);
+    pickEvidence = (camera) async => const EngineCaptureFile(bytes: <int>[1, 2, 3]);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => sendAndDecide(c, api, 'delivery.arrive', const <String, Object?>{}, 'x'), child: const Text('go'))))));
+    await t.tap(find.text('go'));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('line-0')));
+    await _settle(t);
+    expect(find.byKey(const Key('photo-take')), findsNothing);
+    await t.enterText(find.byKey(const Key('edit-lines.0.badMilli')), '1');
+    await t.tap(find.byKey(const Key('edit-lines.0.fate-kept')));
+    await t.pump();
+    await t.ensureVisible(find.byKey(const Key('edit-save')));
+    await t.tap(find.byKey(const Key('edit-save')));
+    await _settle(t);
+    expect(api.sent.single, <String, String>{'lines.0.badMilli': '1', 'lines.0.fate': 'kept'});
+    expect(find.text('10 box arrived, 1 damaged'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('photo-take')));
+    await t.tap(find.byKey(const Key('photo-take')));
+    await _settle(t);
+    expect(api.intent, 'evidence');
+    expect(api.sent.last, <String, String>{'photos.add': '31'});
+    expect(find.byKey(const Key('photo-31')), findsOneWidget);
+    await t.tap(find.byKey(const Key('photo-remove-31')));
+    await _settle(t);
+    expect(find.byKey(const Key('photo-31')), findsNothing);
     await t.tap(find.byKey(const Key('here-approve')));
     await _settle(t);
     expect(api.approved, <int>[7]);

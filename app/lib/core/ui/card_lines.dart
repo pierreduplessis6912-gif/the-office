@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../data/approvable.dart';
 import '../../data/held_card.dart';
+import '../../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../office_theme.dart';
 import 'drill_sheet.dart';
+import 'evidence_photos.dart';
 
 class CardLines extends StatefulWidget {
   const CardLines({super.key, required this.card, required this.approvable, required this.onCard, required this.onOpen, this.enabled = true});
@@ -28,6 +30,8 @@ class _CardLinesState extends State<CardLines> {
   Map<String, TextEditingController> _typed = <String, TextEditingController>{};
   bool _saving = false;
   String? _problem;
+  bool _sending = false;
+  String? _photoProblem;
 
   @override
   void dispose() {
@@ -87,7 +91,45 @@ class _CardLinesState extends State<CardLines> {
     _typed[f.path]?.text = '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
   }
 
+  /// Puts a photo on the card or takes one off. Approve waits for it, as for any other correction.
+  Future<void> _photo(Future<CardEdit> Function() change) async {
+    if (_sending || _saving) return;
+    setState(() {
+      _sending = true;
+      _photoProblem = null;
+    });
+    widget.onOpen(true);
+    final out = await change();
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _photoProblem = out.problem;
+    });
+    widget.onOpen(_open != null);
+    final now = out.card;
+    if (now != null) widget.onCard(now);
+  }
+
+  Future<CardEdit> _add(EngineCaptureFile f) => widget.approvable.addPhoto(widget.card, f.bytes, filename: f.filename, contentType: f.contentType);
+
+  Widget _choice(CardField f) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(f.label, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
+          Wrap(spacing: 8, children: [
+            for (final o in f.options)
+              ChoiceChip(
+                key: Key('edit-${f.path}-${o.key}'),
+                label: Text(o.value),
+                selected: _typed[f.path]!.text == o.key,
+                onSelected: _saving ? null : (_) => setState(() => _typed[f.path]!.text = o.key),
+              ),
+          ]),
+        ]),
+      );
+
   Widget _field(CardField f) {
+    if (f.kind == 'choice') return _choice(f);
     final number = f.kind == 'money' || f.kind == 'quantity' || f.kind == 'number';
     // the small orb sits above the pages, where there is nothing to open a calendar on: there the date is typed
     final calendar = f.kind == 'date' && Navigator.maybeOf(context) != null;
@@ -128,6 +170,8 @@ class _CardLinesState extends State<CardLines> {
   Widget build(BuildContext context) {
     final can = widget.enabled && widget.approvable.canEdit(widget.card);
     final lines = widget.card.lines;
+    final photos = widget.card.photos;
+    final engine = widget.approvable.api;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (var i = 0; i < lines.length; i++)
         if (i == _open)
@@ -138,7 +182,7 @@ class _CardLinesState extends State<CardLines> {
             hint: 'Correct this',
             child: InkWell(
               key: Key('line-$i'),
-              onTap: () => _show(i),
+              onTap: _sending ? null : () => _show(i),
               child: Row(children: [
                 Expanded(child: Ruled(lines[i].label, lines[i].value, strong: lines[i].label == 'Total')),
                 const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.edit_outlined, size: 16, color: OfficeColors.quiet)),
@@ -147,6 +191,15 @@ class _CardLinesState extends State<CardLines> {
           )
         else
           Ruled(lines[i].label, lines[i].value, strong: lines[i].label == 'Total'),
+      if (photos != null && engine is HeldEdits)
+        EvidencePhotos(
+          photos: photos,
+          engine: engine as HeldEdits,
+          busy: _sending,
+          problem: _photoProblem,
+          onAdd: can && _open == null ? (f) => _photo(() => _add(f)) : null,
+          onRemove: can && _open == null ? (id) => _photo(() => widget.approvable.edit(widget.card, <String, String>{'photos.remove': '$id'})) : null,
+        ),
     ]);
   }
 }

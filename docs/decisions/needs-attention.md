@@ -17,6 +17,7 @@ One list, worked out fresh on every read, of what the business should look at no
 5. `bill_due_soon`: a bill falling due within 7 days.
 6. `quote_expired`: an open quotation whose valid-until date has passed.
 7. `stock_low`: stock whose position is below its reorder level (the existing reorder read).
+   - `delivery_problem` (2026-12-22): goods that arrived damaged or wrong and that the order still waits for ([deliveries.md](deliveries.md)).
 
 Inside a kind: earliest date first, then the larger amount.
 

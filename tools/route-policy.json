@@ -492,6 +492,18 @@
   "class": "owner only"
  },
  {
+  "route": "GET /engine/evidence",
+  "pattern": "/engine/evidence",
+  "how": "exact path",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "any member"
+ },
+ {
   "route": "GET /engine/inbox/file",
   "pattern": "/engine/inbox/file",
   "how": "exact path",

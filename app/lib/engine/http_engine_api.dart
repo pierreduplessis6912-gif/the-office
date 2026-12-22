@@ -145,7 +145,7 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   }
 
   static const Set<String> _imageKinds = <String>{'photo', 'document'};
-  static const Set<String> _intents = <String>{'expense', 'supplier_bill', 'inbox'};
+  static const Set<String> _intents = <String>{'expense', 'supplier_bill', 'inbox', 'evidence'};
 
   @override
   Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, int? jobId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
@@ -284,6 +284,12 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   @override
   Future<EngineResponse> confirm(int actionId) => _confirm(actionId, const <String, Object?>{});
+
+  @override
+  Future<List<int>?> evidencePhoto(int photoId) async {
+    final r = await client.get(Uri.parse('$baseUrl/engine/evidence?photoId=$photoId'), headers: _headers()).timeout(timeout);
+    return r.statusCode == 200 ? r.bodyBytes : null;
+  }
 
   @override
   Future<EngineResponse> confirmSeen(int actionId, String seen) => _confirm(actionId, <String, Object?>{'seen': seen});

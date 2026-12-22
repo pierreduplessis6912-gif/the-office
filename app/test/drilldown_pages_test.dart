@@ -177,7 +177,7 @@ void main() {
     expect(find.byKey(const Key('job-hold-stock')), findsOneWidget);
   });
 
-  testWidgets('an open purchase order offers Receive goods, and what is typed goes for approval as a proposal', (tester) async {
+  testWidgets('an open purchase order takes a delivery in one tap: the card asks the rest', (tester) async {
     final po = _ok(<String, Object?>{
       'ref': <String, Object?>{'kind': 'document', 'id': 3},
       'version': 1,
@@ -200,16 +200,15 @@ void main() {
     expect(find.textContaining('still to come 100'), findsOneWidget);
     await tester.tap(find.byKey(const Key('action-receive-goods')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.enterText(find.byKey(const Key('receive-line-1')), '80');
-    await tester.tap(find.byKey(const Key('receive-send')));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(api.sentForApproval.length, 1);
-    expect(api.sentForApproval.first.first, 'goods.receive');
+    expect(api.sentForApproval.first.first, 'delivery.arrive');
     final payload = api.sentForApproval.first.last as Map<String, Object?>;
     expect(payload['orderId'], 3);
-    expect((payload['lines'] as List).first, <String, Object?>{'lineNo': 1, 'quantityMilli': 80000});
+    expect(payload.containsKey('lines'), isFalse);
+    expect(find.byKey(const Key('receive-send')), findsNothing);
   });
 
   testWidgets('a received purchase order offers no Receive goods; a goods receipt offers Put into stock', (tester) async {

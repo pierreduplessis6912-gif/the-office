@@ -13,6 +13,9 @@ abstract class PendingOne {
 abstract class HeldEdits {
   Future<EngineResponse> editHeld(int actionId, String seen, Map<String, String> changes);
   Future<EngineResponse> confirmSeen(int actionId, String seen);
+
+  /// A photo kept with a delivery; null when there is none to show.
+  Future<List<int>?> evidencePhoto(int photoId);
 }
 
 /// What became of a correction: the card as it now stands, or why nothing was changed.
@@ -60,6 +63,20 @@ class Approvable {
       return CardEdit(problem: said is String && said.isNotEmpty ? said : 'That could not be changed. Try again.');
     } catch (_) {
       return const CardEdit(problem: 'The Office could not be reached. Nothing was changed.');
+    }
+  }
+
+  /// Keeps a photo and puts it on the card.
+  Future<CardEdit> addPhoto(HeldCard card, List<int> bytes, {required String filename, required String contentType}) async {
+    try {
+      final r = await api.captureImage(bytes, kind: 'photo', intent: 'evidence', idempotencyKey: 'evidence-$actionId-${DateTime.now().microsecondsSinceEpoch}', filename: filename, contentType: contentType);
+      final body = r.body;
+      final id = r.status == 200 && body is Map ? body['captureId'] : null;
+      if (id is int) return edit(card, <String, String>{'photos.add': '$id'});
+      final said = body is Map ? body['message'] : null;
+      return CardEdit(problem: said is String && said.isNotEmpty ? said : 'The photo could not be sent. Try again.');
+    } catch (_) {
+      return const CardEdit(problem: 'The photo could not be sent. Try again.');
     }
   }
 

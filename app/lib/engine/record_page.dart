@@ -6,6 +6,8 @@ import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/approval_here.dart';
+import '../core/ui/evidence_photos.dart';
+import '../data/approvable.dart' show HeldEdits;
 import '../data/orb_asker.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
@@ -97,6 +99,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       final unit = row['unit'] is String ? ' ${row['unit']}' : '';
       return '${row['description'] ?? ''} · ordered ${_cell('orderedMilli', row['orderedMilli'], currency)}$unit · arrived ${_cell('receivedMilli', row['receivedMilli'], currency)} · in stock ${_cell('stockedMilli', row['stockedMilli'], currency)} · still to come ${_cell('remainingMilli', row['remainingMilli'], currency)}';
     }
+    if (collection == 'problems') return '${row['what']}, ${row['now']} (${row['on']})${row['note'] == '' ? '' : ': ${row['note']}'}';
     final parts = <String>[];
     for (final e in row.entries) {
       final text = _cell(e.key, e.value, currency);
@@ -155,7 +158,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     final status = _field(r, 'status');
     final out = <Widget>[];
     if (kind == 'purchase_order' && status != 'received' && status != 'cancelled' && status != 'closed') {
-      out.add(OutlinedButton.icon(key: const Key('action-receive-goods'), onPressed: () => _receiveGoods(r), icon: const Icon(Icons.local_shipping_outlined), label: const Text('Receive goods')));
+      out.add(OutlinedButton.icon(key: const Key('action-receive-goods'), onPressed: () => _receiveGoods(r), icon: const Icon(Icons.local_shipping_outlined), label: const Text('A delivery arrived')));
     }
     if (kind == 'goods_receipt') {
       out.add(OutlinedButton.icon(key: const Key('action-into-stock'), onPressed: () => _intoStock(r), icon: const Icon(Icons.inventory_2_outlined), label: const Text('Put into stock')));
@@ -172,10 +175,19 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     ];
   }
 
-  Future<void> _send(String capability, Map<String, Object?> payload, String said) async {
-    final sent = await sendAndDecide(context, widget.api, capability, payload, said, failed: 'The Office could not take that. Try again.');
+  Future<void> _send(String capability, Map<String, Object?> payload, String said) async => _tell(await sendAndDecide(context, widget.api, capability, payload, said, failed: 'The Office could not take that. Try again.'));
+
+  void _tell(Sent sent) {
     if (!mounted || sent.said == null) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(sent.said!)));
+  }
+
+  /// One card for the whole delivery (docs/decisions/deliveries.md). False when this person may only say what came and not put stock away: then the earlier way is used, and a manager approves it.
+  Future<bool> _oneCard(SliceRecord r, [List<Map<String, Object?>>? lines]) async {
+    final sent = await sendAndDecide(context, widget.api, 'delivery.arrive', <String, Object?>{'orderId': r.ref.id, 'receivedOn': _today(), if (lines != null) 'lines': lines}, 'A delivery arrived on ${r.title}', failed: 'The Office could not take that. Try again.');
+    if (const <String>{'not_permitted', 'unknown_capability', 'capability_unavailable'}.contains(sent.refused)) return false;
+    _tell(sent);
+    return true;
   }
 
   Future<void> _receiveGoods(SliceRecord r) async {
@@ -198,6 +210,9 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       if (id is! int) return const <PackSize>[];
       return picks.firstWhere((x) => x.id == id, orElse: () => const StockPick(0, '', '')).packs;
     }
+    // the card itself asks what came, unless goods are counted in packs here: then the count is typed first
+    if (!open.any((p) => packsFor(p).isNotEmpty) && await _oneCard(r)) return;
+    if (!mounted) return;
     final chosen = <int, PackSize?>{};
     final ok = await showDialog<bool>(
       context: context,
@@ -255,6 +270,9 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       lines.add(<String, Object?>{'lineNo': p['lineNo'], 'quantityMilli': milli});
     }
     if (lines.isEmpty) return;
+    final came = <Object?, Object?>{for (final l in lines) l['lineNo']: l['quantityMilli']};
+    if (!mounted || await _oneCard(r, <Map<String, Object?>>[for (final p in open) <String, Object?>{'lineNo': p['lineNo'], 'arrivedMilli': came[p['lineNo']] ?? 0}])) return;
+    if (!mounted) return;
     await _send('goods.receive', <String, Object?>{'orderId': r.ref.id, 'receivedOn': _today(), 'lines': lines}, 'Receive goods on ${r.title}');
   }
 
@@ -321,7 +339,10 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
         for (final e in r.collections.entries)
           if (e.value.isNotEmpty) ...[
             _heading(_label(e.key).toUpperCase()),
-            for (final row in e.value)
+            if (e.key == 'photos' && widget.api is HeldEdits)
+              EvidencePhotos(engine: widget.api as HeldEdits, photos: [for (final row in e.value) if (row['photoId'] is int) row['photoId'] as int])
+            else
+             for (final row in e.value)
               Builder(builder: (context) {
                 final ref = _rowRef(row);
                 final text = Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(_rowText(e.key, row, currency)));

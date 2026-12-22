@@ -8,6 +8,7 @@ import { allQuotations } from "./quotations";
 import { outstandingForParty } from "./ledger";
 import { allProfiles } from "./parties";
 import { reorderSuggestions } from "./stock";
+import { openProblems } from "./deliveries";
 import type { ViewerContext } from "./records";
 import { findMessages } from "./inbox";
 import { dueReminders, findReminders } from "./reminders";
@@ -17,7 +18,7 @@ import { capacityFor, addDays as addIsoDays } from "./capacity";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_expired" | "stock_low" | "delivery_problem" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
 // R5 (docs/decisions/reminders.md, "Suggestions"): an item that is about one invoice, bill or job offers a reminder about it, tomorrow at 09:00. It is only an OFFER: nothing is recorded until the person taps it, and the tap is the ordinary add-a-reminder act (direct, attributed, undoable). Not offered while that record already has an open reminder.
 export interface ReminderSuggestion { text: string; about: { kind: "document" | "job"; id: number }; dueOn: string; dueTime: string }
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null; suggestion?: ReminderSuggestion }
@@ -37,7 +38,7 @@ const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 const rand = (minor: number): string => `R${(minor / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, " ")}`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -97,6 +98,12 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
   if (may("assets.find", "job.read")) {
     for (const a of (await allAssets(env, { status: "active", limit: 100 }, today)).assets.filter((x) => x.serviceState === "overdue" || x.serviceState === "due_soon")) {
       out.push({ kind: "asset_service_due", title: `${a.name} ${a.serviceState === "overdue" ? "is overdue for a service" : "is due for a service soon"}`, detail: a.serviceState === "overdue" ? `Service was due ${a.nextServiceDue}, ${Math.abs(a.daysToService ?? 0)} days ago.` : `Service is due ${a.nextServiceDue}.`, ref: { kind: "asset", id: a.id }, dueOn: a.nextServiceDue, amountMinor: null });
+    }
+  }
+
+  if (may("purchase_orders.find", "purchase.read")) {
+    for (const p of await openProblems(env)) {
+      out.push({ kind: "delivery_problem", title: `${p.supplierName ?? "The supplier"} still has to put right ${p.quantityMilli / 1000}${p.unit ? ` ${p.unit}` : ""} of ${p.description}`, detail: `Arrived damaged or wrong on ${p.receivedOn}, ${p.fate === "kept" ? "kept to claim" : "sent back"}${p.note ? `: ${p.note}` : ""}. Order${p.orderNumber === null ? "" : ` #${p.orderNumber}`} still waits for it.`, ref: { kind: "document", id: p.orderId }, dueOn: null, amountMinor: null });
     }
   }
 

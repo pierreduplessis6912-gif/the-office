@@ -6,11 +6,13 @@ import { permissionsFor, type EnginePermission } from "./permissions";
 import { bankAccounts } from "./bank-accounts";
 import { readDraft } from "./drafts";
 import { editableFields, type CardField } from "./card-edit";
+import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
 import { seenMark } from "./seen";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
 export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
-export interface HeldCard { title: string; lines: CardLine[] }
+/** [photos]: the kept photos on a delivery, which can take more. */
+export interface HeldCard { title: string; lines: CardLine[]; photos?: number[] }
 type Obj = Record<string, unknown>;
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -21,7 +23,7 @@ export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineI
 /** Per action: a field that is not drawn because another field of the same payload says the same thing more fully. */
 export const SHOWN_BY: Record<string, Record<string, string>> = {
   "engine.stock.count": { lines: "variances" },
-  "engine.stock.receive_delivery": { lines: "plan" },
+  "engine.stock.receive_delivery": { lines: "plan" }, "engine.delivery.arrive": { lines: "plan" },
   "engine.quotation.link_lines": { lines: "links" },
 };
 
@@ -34,7 +36,7 @@ export const TITLES: Record<string, string> = {
   "engine.year_end.set": "Set where the financial year ends", "engine.bank_account.add": "Add a bank account", "engine.bank.transfer": "Move money between your accounts", "engine.year.close": "Close the financial year", "engine.year.reopen": "Reopen a closed year",
   "engine.journal.post": "Post a journal", "engine.opening.balances": "Set the opening balances", "engine.journal.reverse": "Reverse a journal", "engine.credit.apply": "Use a credit on an invoice", "engine.refund.record": "Refund credit",
   "engine.credit_note.void": "Cancel a credit note", "engine.debit_note.issue": "Issue a debit note", "engine.allocation.remove": "Take a payment off an invoice", "engine.refund.void": "Cancel a refund", "engine.payment.allocate": "Put a payment on an invoice",
-  "engine.payment.refund": "Refund an overpayment", "engine.expense.record": "Record an expense", "engine.expense.void": "Cancel an expense", "engine.purchase_order.create": "Order from a supplier", "engine.goods.receive": "Record a delivery",
+  "engine.payment.refund": "Refund an overpayment", "engine.expense.record": "Record an expense", "engine.expense.void": "Cancel an expense", "engine.purchase_order.create": "Order from a supplier", "engine.goods.receive": "Record a delivery", "engine.delivery.arrive": "A delivery arrived",
   "engine.purchase_order.cancel": "Cancel an order", "engine.supplier_invoice.record": "Record a supplier bill", "engine.supplier_invoice.void": "Cancel a supplier bill", "engine.supplier_payment.record": "Pay a supplier",
   "engine.stock.count": "Record a stock count", "engine.stock.receive_delivery": "Put a delivery into stock", "engine.stock.write_down": "Write stock down", "engine.job.create": "Make a job", "engine.job.schedule": "Schedule a job",
   "engine.job.assign": "Put someone on a job", "engine.job.cancel": "Cancel a job", "engine.job.complete": "Mark a job done", "engine.job.snag_raise": "Note a snag", "engine.job.log_time": "Log time on a job", "engine.job.time_void": "Remove logged time",
@@ -60,6 +62,7 @@ const LABELS: Record<string, string> = {
   method: "Paid by", allocate: "Pays", taxInvoiceHeld: "Tax invoice held", amountsIncludeTax: "Amounts include VAT", supplierInvoiceNumber: "Their invoice number", receiptRef: "Receipt", vatNumber: "VAT number", vatRegistered: "VAT registered", legalName: "Business name",
   sku: "Code", unitCode: "Standard unit code", paymentTermsDays: "Payment term", serviceEveryDays: "Service every", marginPercent: "Margin", usualMarginPercent: "Usual margin", wastagePercent: "Wastage", siteAddress: "Site", description: "What", addRoles: "Now also", removeRoles: "No longer", roles: "Role",
   tracksLots: "Kept in lots", tracksSerials: "Has serial numbers", fromLot: "From lot", toLot: "To lot", complete: "Counted everything here", varianceAccepted: "Difference accepted", evidence: "What shows it", identifier: "Registration or serial number", creditNote: "Credit note", capital: "Bought to keep (an asset)",
+  arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
   replacement: "Change to", direction: "Change", carriedFromMinor: "Worth before", carriedToMinor: "Worth after", shareMinor: "Down by", moveId: "Movement", issueMoveId: "Taken out", allocationId: "Payment", timeId: "Time logged", bookMilli: "The books say", stage: "Now", companions: "Goes with", listName: "List", supplierCode: "Their code", packs: "Pack sizes", minutes: "Time", inUnit: "Counted in",
 };
 const words = (key: string): string => {
@@ -279,6 +282,15 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
       return { title, lines };
     } catch { return { title, lines: [...lines, { label: "Details", value: "Could not be loaded. Open the draft invoice to check it before approving." }] }; }
   }
+  if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
+    // the card is also the form: what may still be said about it is on it, empty or not
+    const a = payload as unknown as Required<ArrivalInput>;
+    lines.push({ label: "Order", value: (await names.document(a.orderId)) ?? `#${a.orderId}` }, { label: "Date", value: dateWords(a.receivedOn), at: "receivedOn" });
+    a.plan.forEach((p, i) => lines.push({ label: p.description, value: arrivalWords(p, a.lines[i]), at: `lines.${i}` }));
+    if (a.locationId !== null) lines.push({ label: "Goes into", value: (await names.place(a.locationId)) ?? `#${a.locationId}`, at: "locationId" });
+    lines.push({ label: "Delivery note number", value: a.deliveryNote || "None", at: "deliveryNote" }, { label: "Note", value: a.note || "None", at: "note" });
+    return { title, lines, photos: a.photos };
+  }
   lines.push(...await linesOf(names, payload, where));
   return { title, lines };
 }
@@ -294,9 +306,9 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
       const payload = typeof row.payload === "string" ? JSON.parse(row.payload) as unknown : row.payload;
       if (!isObj(payload)) { out.push(r); continue; }
       const type = row.type, card = await heldCard(env, type, payload, (p) => perms.has(p));
-      const fields = editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf);
+      const fields = await fillChoices(env, editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf));
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
-      out.push({ ...row, card: { title: card.title, lines, ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
+      out.push({ ...row, card: { title: card.title, lines, ...(card.photos ? { photos: card.photos } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;

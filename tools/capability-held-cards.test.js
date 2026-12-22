@@ -16,7 +16,7 @@ function facts(type, payload, engine) {
     else if (typeof v === 'number' && key.endsWith('Milli')) out.push([key, String(v / 1000)]);
     else if (typeof v === 'number' && key === 'factorMicro') out.push([key, String(v / 1e6)]);
     else if (typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v)) out.push([key, v.slice(0, 4)]);
-    else if (typeof v === 'string' && !['direction', 'method', 'allocate'].includes(key)) out.push([key, v.replace(/_/g, ' ')]);
+    else if (typeof v === 'string' && !['direction', 'method', 'allocate', 'stock'].includes(key)) out.push([key, v.replace(/_/g, ' ')]);
   };
   walk(payload, '', '');
   return out;

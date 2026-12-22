@@ -1,8 +1,9 @@
 // What may be corrected ON an approval card, and what was typed turned into the value the engine keeps (docs/decisions/approval-cards.md, section 7). Every editable field is listed here on purpose: a field that is not listed cannot be changed
-// on the card. Never listed: who or what a record is about (a different customer is a different request), a choice from a list, and anything The Office works out itself. This file only reads and converts; held-edit.ts records.
+// on the card. Never listed: who or what a record is about (a different customer is a different request) and anything The Office works out itself. This file only reads and converts; held-edit.ts records.
 type Obj = Record<string, unknown>;
-export type EditKind = "text" | "date" | "money" | "quantity" | "number";
-export interface CardField { path: string; label: string; kind: EditKind; value: string }
+export type EditKind = "text" | "date" | "money" | "quantity" | "number" | "choice";
+/** [options] are the answers a choice allows; an [optional] text may be left empty. */
+export interface CardField { path: string; label: string; kind: EditKind; value: string; options?: Array<{ value: string; label: string }>; optional?: boolean }
 
 const PRICED = ["lines.*.description", "lines.*.quantityMilli", "lines.*.unitPriceMinor"];
 const CONTACT = ["contact.phone", "contact.email", "contact.address", "contact.paymentTermsDays"];
@@ -17,6 +18,7 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.supplier_invoice.record": ["supplierInvoiceNumber", "invoicedOn", "dueOn", ...PRICED], "engine.supplier_invoice.void": ["reason", "voidedOn"],
   "engine.purchase_order.create": ["orderedOn", "expectedOn", "reference", ...PRICED], "engine.purchase_order.cancel": ["reason", "cancelledOn"],
   "engine.goods.receive": ["receivedOn", "deliveryNote", "note", "lines.*.quantityMilli"], "engine.stock.receive_delivery": ["receivedOn"],
+  "engine.delivery.arrive": ["receivedOn", "locationId", "deliveryNote", "note", "lines.*.arrivedMilli", "lines.*.badMilli", "lines.*.fate", "lines.*.note"],
   "engine.stock.receive": ["receivedOn", "quantityMilli", "unitCostMinor", "landedMinor"], "engine.stock.issue": ["issuedOn", "quantityMilli"], "engine.stock.transfer": ["movedOn", "quantityMilli"],
   "engine.stock.adjust": ["adjustedOn", "quantityMilli", "note"], "engine.stock.reserve": ["reservedOn", "quantityMilli", "forRef", "note"], "engine.stock.release": ["reason", "releasedOn"], "engine.stock.return": ["returnedOn", "quantityMilli", "note"],
   "engine.stock.reverse": ["reason", "reversedOn"], "engine.stock.write_down": ["amountMinor", "evidence", "writtenDownOn"],
@@ -28,6 +30,8 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.timeoff.record": ["from", "to", "note"], "engine.timeoff.cancel": ["reason"],
   "engine.bank_account.add": ["name"], "engine.bank.transfer": ["amountMinor", "date", "note"], "engine.business.profile.set": ["legalName", "address", "vatNumber", "companyRegistrationNumber"],
 };
+/** A choice from a short list (deliveries.ts fills in the answers), and words that may be left empty: only on a delivery, whose card is also its form. */
+const DELIVERY = "engine.delivery.arrive", CHOICES = ["locationId", "fate"], MAY_BE_EMPTY = ["deliveryNote", "note"];
 /** Left out when a stock value is hidden from the person looking: what they may not see they may not change either. */
 const COSTS = ["unitCostMinor", "landedMinor", "amountMinor"];
 
@@ -54,11 +58,11 @@ const shown = (kind: EditKind, v: unknown): string => (kind === "money" ? (Numbe
 export function editableFields(type: string, payload: Obj, hideCost: boolean, label: (key: string) => string): CardField[] {
   const out: CardField[] = [];
   for (const path of (EDITABLE[type] ?? []).flatMap((p) => spread(payload, p))) {
-    const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), kind = kindOf(key, v);
+    const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), choice = type === DELIVERY && CHOICES.includes(key), kind = choice ? "choice" : kindOf(key, v);
     if (kind === null || (hideCost && COSTS.includes(key))) continue;
     // a quantity typed in another unit (3 rolls), or one that is really a list of serial numbers, is held as several figures that must agree
     if ((key === "quantityMilli" || key === "unitCostMinor") && !path.includes(".") && (payload.entered !== undefined || payload.serials !== undefined)) continue;
-    out.push({ path, label: label(key), kind, value: shown(kind, v) });
+    out.push({ path, label: label(key), kind, value: v === null ? "" : shown(kind, v), ...(type === DELIVERY && MAY_BE_EMPTY.includes(key) ? { optional: true } : {}) });
   }
   return out;
 }
@@ -81,7 +85,8 @@ function numberOf(raw: string, kind: "money" | "quantity"): number | null {
 export function typedValue(field: CardField, raw: unknown): Typed {
   if (typeof raw !== "string" || raw.length > 2000) return { ok: false, reason: `${field.label} must be text.` };
   const s = raw.trim();
-  if (!s) return { ok: false, reason: `${field.label} cannot be left empty.` };
+  if (field.kind === "choice") return field.options?.some((o) => o.value === s) ? { ok: true, value: field.path.endsWith("Id") ? Number(s) : s } : { ok: false, reason: `${field.label}: choose one of the answers.` };
+  if (!s) return field.optional ? { ok: true, value: "" } : { ok: false, reason: `${field.label} cannot be left empty.` };
   if (field.kind === "text") return { ok: true, value: s };
   if (field.kind === "date") return DATE.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s ? { ok: true, value: s } : { ok: false, reason: `${field.label} must be a calendar date.` };
   if (field.kind === "number") return /^\d{1,6}$/.test(s) ? { ok: true, value: Number(s) } : { ok: false, reason: `${field.label} must be a whole number.` };

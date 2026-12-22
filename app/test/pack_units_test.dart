@@ -130,7 +130,7 @@ void main() {
     expect(find.text('= 39 m2'), findsOneWidget);
     await tester.tap(find.byKey(const Key('receive-send')));
     await _settle(tester);
-    expect(api.sent.single.first, 'goods.receive');
-    expect(((api.sent.single.last as Map<String, Object?>)['lines'] as List).single, <String, Object?>{'lineNo': 1, 'quantityMilli': 39000});
+    expect(api.sent.single.first, 'delivery.arrive');
+    expect(((api.sent.single.last as Map<String, Object?>)['lines'] as List).single, <String, Object?>{'lineNo': 1, 'arrivedMilli': 39000});
   });
 }

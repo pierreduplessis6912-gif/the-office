@@ -4,6 +4,7 @@ import type { Env } from "../types";
 import { contractForHeldType, isAvailable, memberMayUse, replaceHeld } from "../capability-contract";
 import { withEngineAvailability } from "./availability";
 import { editableFields, readPath, typedValue, writePath, type CardField } from "./card-edit";
+import { fillChoices } from "./deliveries";
 import { EngineError } from "./errors";
 import { docLinesOf, type ExpenseInput } from "./expenses";
 import { recordCorrection } from "./facts";
@@ -60,9 +61,14 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
   let before: unknown; try { before = JSON.parse(action.payload); } catch { before = null; }
   if (!isObj(before)) return no(422, "invalid_payload", "That could not be read, so nothing was changed.");
   const can = permissionsFor(member.caps);
-  const fields = new Map<string, CardField>(editableFields(action.type, before, action.type.startsWith("engine.stock.") && !can.has("stock.value"), labelOf).map((f) => [f.path, f]));
+  const fields = new Map<string, CardField>((await fillChoices(scoped, editableFields(action.type, before, action.type.startsWith("engine.stock.") && !can.has("stock.value"), labelOf))).map((f) => [f.path, f]));
   const next = JSON.parse(action.payload) as Obj, changed: Array<{ path: string; from: unknown; to: unknown }> = [];
   for (const c of request.changes) {
+    // a photo already kept (POST /engine/capture/photo, intent evidence) is added to a delivery, or taken off it; planArrival checks that it is one
+    if (action.type === "engine.delivery.arrive" && isObj(c) && (c.path === "photos.add" || c.path === "photos.remove")) {
+      const id = Number(c.value), had = next.photos as number[], now = c.path === "photos.add" ? [...had.filter((p) => p !== id), id] : had.filter((p) => p !== id);
+      changed.push({ path: "photos", from: had, to: now }); next.photos = now; continue;
+    }
     const field = isObj(c) && typeof c.path === "string" ? fields.get(c.path) : undefined;
     if (!field) return no(422, "invalid_payload", "That part cannot be changed on the card.");
     const typed = typedValue(field, (c as Obj).value); if (!typed.ok) return no(422, "invalid_payload", typed.reason);
@@ -82,7 +88,7 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     let value = checked.value;
     if (contract.stamp) value = await contract.stamp(scoped, value);
     if (contract.check) await contract.check(scoped, value);
-    const kept = changed.find((c) => { const now = readPath(value, c.path); return typeof c.to === "string" ? typeof now !== "string" : now !== c.to; });
+    const kept = changed.find((c) => { const now = readPath(value, c.path); return typeof c.to === "string" ? typeof now !== "string" : typeof c.to === "number" && now !== c.to; });
     if (kept) return no(422, "invalid_payload", `${fields.get(kept.path)!.label} is worked out by The Office here, so it cannot be typed over.`);
     const payload = JSON.stringify(value);
     const ctx = { actorEmail: member.email, proposalId: action.id, contract: contract.id, contractVersion: contract.version ?? 1 };
