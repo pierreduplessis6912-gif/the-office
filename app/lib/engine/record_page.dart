@@ -7,8 +7,10 @@ import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/approval_here.dart';
 import '../core/ui/evidence_photos.dart';
+import '../core/ui/paper_button.dart';
 import '../data/approvable.dart' show HeldEdits;
 import '../data/orb_asker.dart';
+import '../data/papers.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
@@ -168,10 +170,13 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
         out.add(OutlinedButton.icon(key: const Key('action-accept-quote'), onPressed: () => _send('quotation.accept', <String, Object?>{'quotationId': r.ref.id}, 'Accept quotation ${r.title}'), icon: const Icon(Icons.check_circle_outline), label: Text(a.label)));
       }
     }
-    if (out.isEmpty) return const <Widget>[];
+    // a delivery note or the supplier's bill, photographed here, belongs to this order
+    final papers = kind == 'purchase_order' && status != 'cancelled' && widget.api is PapersApi;
+    if (out.isEmpty && !papers) return const <Widget>[];
     return <Widget>[
       _heading('DO SOMETHING'),
-      Wrap(spacing: 8, runSpacing: 8, children: out),
+      if (out.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: out),
+      if (papers) PaperButton(api: widget.api, place: 'order:${r.ref.id}'),
     ];
   }
 

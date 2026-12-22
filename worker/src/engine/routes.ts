@@ -147,6 +147,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     for (const k of ["from", "to", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);
     return answer(await invokeRead(env, member, "calendar.find", p));
   }
+  if (request.method === "GET" && path === "/engine/papers") return answer(await invokeRead(env, member, "papers.find", {}));   // the papers photographed (papers.ts)
   if (request.method === "GET" && path === "/engine/reminders") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
     if (sp.get("status")) p.status = sp.get("status");

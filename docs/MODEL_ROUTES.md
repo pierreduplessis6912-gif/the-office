@@ -45,6 +45,7 @@ Pierre agreed that **the person's own sentences** may go to Moonshot. He has not
 | `classify.topic` | ai.ts classifyBusinessTopic | the standing topic of a conversation | **records** (history) |
 | `memory.answer` | ai.ts answerFromMemory | answers from remembered facts | **records** (stored facts) |
 | `vision.describe` | ai.ts describeImage | describes a photo | **records** (a photo) |
+| `paper.read` | engine/paper-read.ts readPaper | what a photographed slip, bill or delivery note shows, as plain fields | **records** (a photo) |
 | `debug.rewrite` | debug.ts /debug/rewrite-thinking-test | an admin diagnostic on invented text | default |
 | `converse.reply` | converse.ts tryConverse | the in-Worker reply to a message nothing understood (earlier turns include the Office's own answers) | **records** (history) |
 | `converse.chat` | engine/converse.ts | the orb's conversational layer: a model calls the declared reads and puts the answer into words (results of the reads, earlier turns) | **records** (reads, history) |

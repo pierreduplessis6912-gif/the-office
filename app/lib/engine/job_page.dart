@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
+import '../core/ui/paper_button.dart';
+import '../data/papers.dart';
 import '../data/orb_asker.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -79,6 +81,7 @@ class JobPage extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'document', id: d.id))),
               ),
           ],
+          if (api is PapersApi) ...[_heading('PAPERS'), PaperShelf(api: api, jobId: j.id)],
           _heading('TIME WORKED'),
           OutlinedButton.icon(key: const Key('job-log-time'), onPressed: () => showLogTimeDialog(context, api, job: j), icon: const Icon(Icons.timer_outlined), label: const Text('Log time')),
           if (j.time.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No time has been logged on this job.', key: Key('job-no-time'))),

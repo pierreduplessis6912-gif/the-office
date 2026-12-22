@@ -143,6 +143,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "stock.returned": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in that returns issued goods at the original cost of the issue it reverses" },
   "stock.written_down": { creates: "stock_move", note: "one eng_stock_move of kind adjust_out or adjust_in: the two halves of a write-down (the stock out at its carrying value and back in at the lower one). The second says by how much, why and on what evidence" },
   "delivery.arrived": { creates: null, note: "a delivery against an order (deliveries.ts): what came on each line, how much was damaged or wrong and what happened to it, the notes and the photos; the goods receipt and the stock movements are created by their own events beside it" },
+  "paper.recorded": { creates: null, note: "a photographed paper was approved (papers.ts): what it is, who it is from, its photos, and the document, order or job it belongs to; the expense, bill, delivery, supplier and job link are created by their own events beside it" },
   "proposal.edited": { creates: null, note: "a waiting action was corrected on its approval card before anyone approved it (held-edit.ts): which fields, what stood there and what stands there now; it approves nothing" },
   "operation.executed": { creates: null, note: "the record that an approved proposal executed; it creates no fact" },
 };

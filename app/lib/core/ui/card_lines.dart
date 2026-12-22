@@ -112,6 +112,22 @@ class _CardLinesState extends State<CardLines> {
 
   Future<CardEdit> _add(EngineCaptureFile f) => widget.approvable.addPhoto(widget.card, f.bytes, filename: f.filename, contentType: f.contentType);
 
+  /// More answers than fit as chips: a list that opens. (The small orb sits above the pages, where nothing can open: there they stay chips.)
+  Widget _longChoice(CardField f) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: DropdownButtonFormField<String>(
+          key: Key('edit-${f.path}'),
+          isExpanded: true,
+          value: f.options.any((o) => o.key == _typed[f.path]!.text) ? _typed[f.path]!.text : null,
+          hint: const Text('Choose one'),
+          decoration: InputDecoration(labelText: f.label, isDense: true),
+          items: <DropdownMenuItem<String>>[
+            for (final o in f.options) DropdownMenuItem<String>(value: o.key, child: Text(o.value, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: _saving ? null : (v) => setState(() => _typed[f.path]!.text = v ?? _typed[f.path]!.text),
+        ),
+      );
+
   Widget _choice(CardField f) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -129,7 +145,7 @@ class _CardLinesState extends State<CardLines> {
       );
 
   Widget _field(CardField f) {
-    if (f.kind == 'choice') return _choice(f);
+    if (f.kind == 'choice') return f.options.length > 6 && Navigator.maybeOf(context) != null ? _longChoice(f) : _choice(f);
     final number = f.kind == 'money' || f.kind == 'quantity' || f.kind == 'number';
     // the small orb sits above the pages, where there is nothing to open a calendar on: there the date is typed
     final calendar = f.kind == 'date' && Navigator.maybeOf(context) != null;
@@ -172,7 +188,9 @@ class _CardLinesState extends State<CardLines> {
     final lines = widget.card.lines;
     final photos = widget.card.photos;
     final engine = widget.approvable.api;
+    final paper = widget.card.paper;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (paper != null && engine is HeldEdits) PaperPicture(id: paper, engine: engine as HeldEdits),
       for (var i = 0; i < lines.length; i++)
         if (i == _open)
           _editor(lines[i])

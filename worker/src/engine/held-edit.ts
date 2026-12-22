@@ -1,16 +1,16 @@
 // Correcting a waiting action ON its approval card (docs/decisions/approval-cards.md, section 7). The action keeps its number and stays waiting: nothing is approved here. What was typed goes through exactly the checks a new request goes
 // through (validate, stamp, check), so every total, value and match is worked out again; the correction itself is kept as an event with what stood there before.
 import type { Env } from "../types";
-import { contractForHeldType, isAvailable, memberMayUse, replaceHeld } from "../capability-contract";
+import { contractForHeldType, isAvailable, memberMayDo, memberMayUse, replaceHeld } from "../capability-contract";
 import { withEngineAvailability } from "./availability";
-import { editableFields, readPath, typedValue, writePath, type CardField } from "./card-edit";
-import { fillChoices } from "./deliveries";
+import { readPath, typedValue, writePath, type CardField } from "./card-edit";
 import { EngineError } from "./errors";
 import { docLinesOf, type ExpenseInput } from "./expenses";
 import { recordCorrection } from "./facts";
-import { labelOf, withCards } from "./held-card";
+import { fieldsFor, withCards } from "./held-card";
 import { outstandingForDocument } from "./ledger";
 import { documentTotals } from "./money";
+import { followPaper, PAPER, type PaperInput } from "./papers";
 import { permissionsFor } from "./permissions";
 import { CHANGED_SINCE, seenMark } from "./seen";
 
@@ -30,6 +30,7 @@ async function follow(env: Env, type: string, before: Obj, p: Obj, paths: readon
     }
     p.allocations = out;
   }
+  if (type === PAPER) followPaper(p as unknown as PaperInput, paths);
   // what was paid is what the slip comes to
   if (type === "engine.expense.record" && hit("amountMinor")) p.amountPaidMinor = documentTotals(docLinesOf(p as unknown as ExpenseInput)).grossMinor;
   // a price typed by hand is no longer the supplier's listed price
@@ -61,12 +62,14 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
   let before: unknown; try { before = JSON.parse(action.payload); } catch { before = null; }
   if (!isObj(before)) return no(422, "invalid_payload", "That could not be read, so nothing was changed.");
   const can = permissionsFor(member.caps);
-  const fields = new Map<string, CardField>((await fillChoices(scoped, editableFields(action.type, before, action.type.startsWith("engine.stock.") && !can.has("stock.value"), labelOf))).map((f) => [f.path, f]));
+  const fields = new Map<string, CardField>((await fieldsFor(scoped, action.type, before, can)).map((f) => [f.path, f]));
   const next = JSON.parse(action.payload) as Obj, changed: Array<{ path: string; from: unknown; to: unknown }> = [];
   for (const c of request.changes) {
     // a photo already kept (POST /engine/capture/photo, intent evidence) is added to a delivery, or taken off it; planArrival checks that it is one
-    if (action.type === "engine.delivery.arrive" && isObj(c) && (c.path === "photos.add" || c.path === "photos.remove")) {
-      const id = Number(c.value), had = next.photos as number[], now = c.path === "photos.add" ? [...had.filter((p) => p !== id), id] : had.filter((p) => p !== id);
+    if ((action.type === "engine.delivery.arrive" || action.type === PAPER) && isObj(c) && (c.path === "photos.add" || c.path === "photos.remove")) {
+      const id = Number(c.value);
+      if (action.type === PAPER && id === next.captureId) return no(422, "invalid_payload", "That is the paper itself. Decline the card if it should not be kept.");
+      const had = next.photos as number[], now = c.path === "photos.add" ? [...had.filter((p) => p !== id), id] : had.filter((p) => p !== id);
       changed.push({ path: "photos", from: had, to: now }); next.photos = now; continue;
     }
     const field = isObj(c) && typeof c.path === "string" ? fields.get(c.path) : undefined;
@@ -77,20 +80,22 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     writePath(next, field.path, typed.value); changed.push({ path: field.path, from, to: typed.value });
   }
   const answer = async (payload: string): Promise<EditOutcome> => ({ status: 200, body: { status: "edited", changed: changed.length, pending: await withCards(env, [{ id: action.id, type: action.type, payload }], member.caps) } });
-  if (changed.length === 0) return answer(action.payload);
+  if (changed.length === 0 && action.type !== PAPER) return answer(action.payload);   // a paper is brought up to date by saving it as it is: the photo is the request, so there is no "ask again"
   try {
     // an action whose records moved since it was asked for is not brought up to date by the way: that is a new request
     const old = contract.validate(before);
-    if (old.ok && contract.check) try { await contract.check(scoped, old.value); } catch (e) { if (e instanceof EngineError && e.code === "stale") throw e; }
+    if (action.type !== PAPER && old.ok && contract.check) try { await contract.check(scoped, old.value); } catch (e) { if (e instanceof EngineError && e.code === "stale") throw e; }
     await follow(scoped, action.type, before, next, changed.map((c) => c.path));
     const checked = contract.validate(withoutWorkedOut(action.type, next));
     if (!checked.ok) return no(422, "invalid_payload", `${checked.reason}, so nothing was changed.`);
     let value = checked.value;
+    if (!memberMayDo(contract, member, value)) return no(403, "not_permitted", "That needs permission you do not have, so nothing was changed.");
     if (contract.stamp) value = await contract.stamp(scoped, value);
     if (contract.check) await contract.check(scoped, value);
     const kept = changed.find((c) => { const now = readPath(value, c.path); return typeof c.to === "string" ? typeof now !== "string" : typeof c.to === "number" && now !== c.to; });
     if (kept) return no(422, "invalid_payload", `${fields.get(kept.path)!.label} is worked out by The Office here, so it cannot be typed over.`);
     const payload = JSON.stringify(value);
+    if (payload === action.payload) return answer(payload);
     const ctx = { actorEmail: member.email, proposalId: action.id, contract: contract.id, contractVersion: contract.version ?? 1 };
     const done = await replaceHeld(env, action, payload, (tx) => recordCorrection(tx, changed, ctx));
     if (!done) return no(409, "stale", CHANGED_SINCE);

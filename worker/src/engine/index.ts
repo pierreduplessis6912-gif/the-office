@@ -38,6 +38,8 @@ import * as expenses from "./expenses";
 import * as purchasing from "./purchasing";
 import * as bills from "./bills";
 import * as stock from "./stock";
+import * as papers from "./papers";
+import * as paperRead from "./paper-read";
 import * as deliveriesModule from "./deliveries";
 import * as heldCards from "./held-card";
 import * as cardEdit from "./card-edit";
@@ -48,5 +50,5 @@ import * as bank from "./bank";
 import * as periods from "./periods";
 import * as bankAccountsModule from "./bank-accounts";
 import * as jobsModule from "./jobs";
-export { deliveriesModule as deliveries, heldCards, cardEdit, heldEdit, glossaryDoor, boundary, permissions, drafts, records, operations, capabilities, parties, quotations, credits, business, brand, shares, memory, reminders, reminderActs, inbox, whatsapp, email, config, expenses, purchasing, bills, stock, journal, ledgerReports, bank, periods, bankAccountsModule as bankAccounts, jobsModule as jobs, importModule };
+export { papers, paperRead, deliveriesModule as deliveries, heldCards, cardEdit, heldEdit, glossaryDoor, boundary, permissions, drafts, records, operations, capabilities, parties, quotations, credits, business, brand, shares, memory, reminders, reminderActs, inbox, whatsapp, email, config, expenses, purchasing, bills, stock, journal, ledgerReports, bank, periods, bankAccountsModule as bankAccounts, jobsModule as jobs, importModule };
 export { SPEECH } from "./speech";   // the declared conversation entries (and their examples, tryit.ts) are part of the engine, not only of the routes that happen to load them

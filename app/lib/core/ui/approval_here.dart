@@ -187,6 +187,12 @@ Future<Sent> sendAndDecide(BuildContext context, EngineApi api, String capabilit
   } catch (_) {
     return Sent(problem: failed, said: failed);
   }
+  if (!context.mounted) return const Sent(waiting: true, said: sentToWait);
+  return decideHere(context, api, id, keepsInput: keepsInput);
+}
+
+/// Offers one waiting action for approval on the spot.
+Future<Sent> decideHere(BuildContext context, EngineApi api, int id, {bool keepsInput = false}) async {
   final approvable = Approvable(api, id);
   final card = await approvable.card();
   if (card == null || !context.mounted) return const Sent(waiting: true, said: sentToWait);

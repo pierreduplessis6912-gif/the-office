@@ -12,6 +12,37 @@ import '../office_theme.dart';
 /// Where a photo comes from; tests put their own here.
 Future<EngineCaptureFile?> Function(bool camera) pickEvidence = (camera) => camera ? pickFromCamera() : pickFromGallery();
 
+/// One photo, full size.
+void _showPhoto(BuildContext context, HeldEdits engine, int id) {
+  Navigator.maybeOf(context)?.push(MaterialPageRoute<void>(
+    builder: (_) => Scaffold(
+      appBar: AppBar(title: const Text('Photo')),
+      body: Center(child: InteractiveViewer(maxScale: 6, child: _Kept(id: id, engine: engine, fit: BoxFit.contain))),
+    ),
+  ));
+}
+
+/// The paper a card was read from, above its lines: what is on the card can be held against it, and a tap opens it full size.
+class PaperPicture extends StatelessWidget {
+  const PaperPicture({super.key, required this.id, required this.engine});
+  final int id;
+  final HeldEdits engine;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Semantics(
+          button: true,
+          label: 'Open the photo of the paper',
+          child: InkWell(
+            key: const Key('paper-picture'),
+            onTap: () => _showPhoto(context, engine, id),
+            child: ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: 180, width: double.infinity, child: _Kept(id: id, engine: engine, fit: BoxFit.cover))),
+          ),
+        ),
+      );
+}
+
 class EvidencePhotos extends StatelessWidget {
   const EvidencePhotos({super.key, required this.photos, required this.engine, this.onAdd, this.onRemove, this.busy = false, this.problem});
   final List<int> photos;
@@ -28,16 +59,6 @@ class EvidencePhotos extends StatelessWidget {
     if (file != null) onAdd?.call(file);
   }
 
-  void _show(BuildContext context, int id) {
-    final navigator = Navigator.maybeOf(context);
-    navigator?.push(MaterialPageRoute<void>(
-      builder: (_) => Scaffold(
-        appBar: AppBar(title: const Text('Photo')),
-        body: Center(child: InteractiveViewer(child: _Kept(id: id, engine: engine, fit: BoxFit.contain))),
-      ),
-    ));
-  }
-
   @override
   Widget build(BuildContext context) {
     const link = TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600);
@@ -52,7 +73,7 @@ class EvidencePhotos extends StatelessWidget {
                 Semantics(
                   button: true,
                   label: 'Open the photo',
-                  child: InkWell(key: Key('photo-$id'), onTap: () => _show(context, id), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 84, height: 84, child: _Kept(id: id, engine: engine, fit: BoxFit.cover)))),
+                  child: InkWell(key: Key('photo-$id'), onTap: () => _showPhoto(context, engine, id), child: ClipRRect(borderRadius: BorderRadius.circular(12), child: SizedBox(width: 84, height: 84, child: _Kept(id: id, engine: engine, fit: BoxFit.cover)))),
                 ),
                 if (onRemove != null)
                   Positioned(

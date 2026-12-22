@@ -41,6 +41,8 @@ export interface CapabilityContract<P = unknown> {
   // recorded as ONE event per approved proposal (idempotency); `stamp` runs at the door to resolve what the approver will see and the version it is based on; `check` is "valid NOW" and runs at the door and again
   // inside the confirm transaction, so an approval is only for what it showed.
   permissions?: readonly EnginePermission[];
+  // What THIS request needs on top of [permissions], for a capability that can do more than one thing (a paper tied to a job). Checked at the door, at every correction and at the confirm.
+  needs?(value: P): readonly EnginePermission[];
   version?: number;
   recordsExecution?: boolean;
   // Provenance hooks (the engine's contracts only; a legacy contract has neither, so nothing about it changes): `recordUnderstood` runs at the door once the proposal is held, to record what was understood from the capture;
@@ -83,6 +85,8 @@ export function memberMayUse(contract: CapabilityContract<any>, member: { caps: 
   return contract.requires.every((c) => member.caps.includes(c)) && (contract.permissions ?? []).every((p) => permissionsFor(member.caps).has(p));
 }
 
+export const memberMayDo = (contract: CapabilityContract<any>, member: { caps: readonly string[] }, value: unknown): boolean => (contract.needs?.(value) ?? []).every((p) => permissionsFor(member.caps).has(p));
+
 const CODE_FOR_STATUS = (code: string): RefusalCode => code as RefusalCode;
 const statusFor = (code: string): number => (code === "not_permitted" ? 403 : code === "not_found" ? 404 : ["invalid_payload", "invalid_input", "invalid_amount", "amount_out_of_range"].includes(code) ? 422 : 409);
 
@@ -112,6 +116,7 @@ async function proposeCapabilityInner(
   if (request.member && !memberMayUse(contract, request.member)) return { status: "refused", code: "not_permitted", message: `${contract.label} needs permission this member does not have, so nothing was done.` };
   const checked = contract.validate(request.payload);
   if (!checked.ok) return { status: "refused", code: "invalid_payload", message: `${checked.reason}, so nothing was done.` };
+  if (request.member && !memberMayDo(contract, request.member, checked.value)) return { status: "refused", code: "not_permitted", message: `${contract.label} needs permission this member does not have, so nothing was done.` };
   // The engine's contracts resolve what the approver will see (the exact allocations, the version it is based on) and must be VALID NOW before anything is held.
   let value = checked.value;
   try {
@@ -179,6 +184,7 @@ async function executeChecked(
   try { raw = JSON.parse(action.payload); } catch { raw = undefined; }
   const checked = contract.validate(raw);
   if (!checked.ok) return refusal(422, "invalid_payload", checked.reason);
+  if (!memberMayDo(contract, member, checked.value)) return refusal(403, "not_permitted", `Confirming ${contract.label.toLowerCase()} needs permission this member does not have.`);
   // 4. Execution and confirmation are one unit: all of it happens or none of it does.
   const captureId = contract.captureOf ? await contract.captureOf(env, action.id) : null;
   const outcome = await atomically(env, async (tx) => {

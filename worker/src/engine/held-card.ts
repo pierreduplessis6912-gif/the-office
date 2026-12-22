@@ -7,12 +7,13 @@ import { bankAccounts } from "./bank-accounts";
 import { readDraft } from "./drafts";
 import { editableFields, type CardField } from "./card-edit";
 import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
+import { PAPER, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
 import { seenMark } from "./seen";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
 export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
-/** [photos]: the kept photos on a delivery, which can take more. */
-export interface HeldCard { title: string; lines: CardLine[]; photos?: number[] }
+/** [photos]: the kept photos on a delivery, which can take more. [paper]: the photographed paper the whole card was read from (papers.ts), drawn above the lines so the two can be compared. */
+export interface HeldCard { title: string; lines: CardLine[]; photos?: number[]; paper?: number }
 type Obj = Record<string, unknown>;
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -36,7 +37,7 @@ export const TITLES: Record<string, string> = {
   "engine.year_end.set": "Set where the financial year ends", "engine.bank_account.add": "Add a bank account", "engine.bank.transfer": "Move money between your accounts", "engine.year.close": "Close the financial year", "engine.year.reopen": "Reopen a closed year",
   "engine.journal.post": "Post a journal", "engine.opening.balances": "Set the opening balances", "engine.journal.reverse": "Reverse a journal", "engine.credit.apply": "Use a credit on an invoice", "engine.refund.record": "Refund credit",
   "engine.credit_note.void": "Cancel a credit note", "engine.debit_note.issue": "Issue a debit note", "engine.allocation.remove": "Take a payment off an invoice", "engine.refund.void": "Cancel a refund", "engine.payment.allocate": "Put a payment on an invoice",
-  "engine.payment.refund": "Refund an overpayment", "engine.expense.record": "Record an expense", "engine.expense.void": "Cancel an expense", "engine.purchase_order.create": "Order from a supplier", "engine.goods.receive": "Record a delivery", "engine.delivery.arrive": "A delivery arrived",
+  "engine.payment.refund": "Refund an overpayment", "engine.expense.record": "Record an expense", "engine.expense.void": "Cancel an expense", "engine.purchase_order.create": "Order from a supplier", "engine.goods.receive": "Record a delivery", "engine.delivery.arrive": "A delivery arrived", "engine.paper.record": "A paper to file",
   "engine.purchase_order.cancel": "Cancel an order", "engine.supplier_invoice.record": "Record a supplier bill", "engine.supplier_invoice.void": "Cancel a supplier bill", "engine.supplier_payment.record": "Pay a supplier",
   "engine.stock.count": "Record a stock count", "engine.stock.receive_delivery": "Put a delivery into stock", "engine.stock.write_down": "Write stock down", "engine.job.create": "Make a job", "engine.job.schedule": "Schedule a job",
   "engine.job.assign": "Put someone on a job", "engine.job.cancel": "Cancel a job", "engine.job.complete": "Mark a job done", "engine.job.snag_raise": "Note a snag", "engine.job.log_time": "Log time on a job", "engine.job.time_void": "Remove logged time",
@@ -282,6 +283,10 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
       return { title, lines };
     } catch { return { title, lines: [...lines, { label: "Details", value: "Could not be loaded. Open the draft invoice to check it before approving." }] }; }
   }
+  if (type === PAPER) {
+    const p = payload as unknown as PaperInput, into = p.delivery?.locationId ?? null;
+    return { title: "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, photos: p.photos };
+  }
   if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
     // the card is also the form: what may still be said about it is on it, empty or not
     const a = payload as unknown as Required<ArrivalInput>;
@@ -295,6 +300,12 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   return { title, lines };
 }
 
+/** What may be corrected on this action's card, with the answers each choice allows. */
+export async function fieldsFor(env: Env, type: string, payload: Obj, perms: Set<EnginePermission>): Promise<CardField[]> {
+  const fields = editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf);
+  return type === PAPER ? paperChoices(env, payload as unknown as PaperInput, fields, (p) => perms.has(p)) : fillChoices(env, fields);
+}
+
 /** The pending list with a card on every ENGINE action (a legacy one is untouched). A card that cannot be made is left off, and the client then says plainly that it cannot show everything. */
 export async function withCards(env: Env, rows: readonly unknown[], caps: readonly string[]): Promise<unknown[]> {
   const perms = permissionsFor(caps);
@@ -306,9 +317,9 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
       const payload = typeof row.payload === "string" ? JSON.parse(row.payload) as unknown : row.payload;
       if (!isObj(payload)) { out.push(r); continue; }
       const type = row.type, card = await heldCard(env, type, payload, (p) => perms.has(p));
-      const fields = await fillChoices(env, editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf));
+      const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
-      out.push({ ...row, card: { title: card.title, lines, ...(card.photos ? { photos: card.photos } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
+      out.push({ ...row, card: { title: card.title, lines, ...(card.photos ? { photos: card.photos } : {}), ...(card.paper ? { paper: card.paper } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;

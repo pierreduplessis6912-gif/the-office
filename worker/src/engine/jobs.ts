@@ -154,7 +154,7 @@ export async function moneyFor(env: Env, jobId: number): Promise<JobMoney> {
     const gross = (await documentTotals(env, d.document_id)).grossMinor;
     if (d.kind === "quotation") { if (standing.get(d.document_id) !== "superseded") quoted += gross; }
     else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); }
-    else if (d.kind === "expense") spent += gross;
+    else if (d.kind === "expense" || d.kind === "supplier_invoice") spent += gross;   // a supplier's bill is a cost of the job whether or not it is paid yet
   }
   return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked };
 }
@@ -342,11 +342,12 @@ export async function planLink(env: Env, input: { jobId: number; documentId: num
   const f = await jobOrThrow(env, c.value.jobId);
   if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so nothing can be tied to it.");
   const d = await one<{ id: number; kind: string; party_id: number }>(env, "SELECT id, kind, party_id FROM eng_document WHERE id = ?", c.value.documentId);
-  if (!d || !["quotation", "invoice", "expense"].includes(d.kind)) throw new EngineError("not_found", "There is no such quotation, invoice or expense.");
+  if (!d || !["quotation", "invoice", "expense", "supplier_invoice"].includes(d.kind)) throw new EngineError("not_found", "There is no such quotation, invoice, expense or supplier bill.");
   const have = await one<{ job_id: number }>(env, "SELECT job_id FROM eng_job_link WHERE document_id = ?", d.id);
   if (have) throw new EngineError("duplicate", have.job_id === f.id ? "That is already tied to this job. Nothing was changed." : `That is already tied to job ${have.job_id}.`);
   if (!(await isEffective(env, "document", d.id))) throw new EngineError("invalid_state", "That document has been voided, so it cannot be tied to a job.");
-  if (d.kind !== "expense" && d.party_id !== f.partyId) throw new EngineError("invalid_state", "That document is for a different customer than the job.");
+  if (d.kind === "supplier_invoice" && await one(env, "SELECT 1 AS x FROM eng_event WHERE type = 'supplier_invoice.recorded' AND json_extract(payload_json, '$.documentId') = ? AND json_extract(payload_json, '$.orderId') IS NOT NULL", d.id)) throw new EngineError("invalid_state", "That bill is for an order. What the job uses of it is counted when the stock is issued, so the bill is not tied to the job as well.");
+  if (d.kind !== "expense" && d.kind !== "supplier_invoice" && d.party_id !== f.partyId) throw new EngineError("invalid_state", "That document is for a different customer than the job.");
   return { jobId: f.id, documentId: d.id, kind: d.kind };
 }
 

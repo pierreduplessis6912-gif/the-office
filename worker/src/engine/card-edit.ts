@@ -1,5 +1,7 @@
 // What may be corrected ON an approval card, and what was typed turned into the value the engine keeps (docs/decisions/approval-cards.md, section 7). Every editable field is listed here on purpose: a field that is not listed cannot be changed
 // on the card. Never listed: who or what a record is about (a different customer is a different request) and anything The Office works out itself. This file only reads and converts; held-edit.ts records.
+import { PAPER, PAPER_CHOICES, PAPER_DATES, PAPER_EMPTY, PAPER_LABELS, paperPaths, type PaperInput } from "./papers";
+
 type Obj = Record<string, unknown>;
 export type EditKind = "text" | "date" | "money" | "quantity" | "number" | "choice";
 /** [options] are the answers a choice allows; an [optional] text may be left empty. */
@@ -57,6 +59,13 @@ const shown = (kind: EditKind, v: unknown): string => (kind === "money" ? (Numbe
 /** The fields of this one waiting action that can be corrected on its card, with what they hold now. Only what is there: nothing empty is offered. */
 export function editableFields(type: string, payload: Obj, hideCost: boolean, label: (key: string) => string): CardField[] {
   const out: CardField[] = [];
+  if (type === PAPER) {   // a paper offers what its kind has (papers.ts), and what the photo did not show is offered empty
+    for (const path of paperPaths(payload as unknown as PaperInput)) {
+      const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), kind = PAPER_CHOICES.includes(key) ? "choice" : PAPER_DATES.includes(key) ? "date" : kindOf(key, v);
+      if (kind !== null) out.push({ path, label: PAPER_LABELS[key] ?? label(key), kind, value: v === null ? "" : shown(kind, v), ...(PAPER_EMPTY.includes(key) ? { optional: true } : {}) });
+    }
+    return out;
+  }
   for (const path of (EDITABLE[type] ?? []).flatMap((p) => spread(payload, p))) {
     const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), choice = type === DELIVERY && CHOICES.includes(key), kind = choice ? "choice" : kindOf(key, v);
     if (kind === null || (hideCost && COSTS.includes(key))) continue;

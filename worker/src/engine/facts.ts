@@ -14,7 +14,7 @@ import { EngineError } from "./errors";
 import { documentTotals as sumTotals, positiveMinor, wholeNumber, type Totals } from "./money";
 import { readConfig } from "./config";
 import { isEffective, outstandingForDocument, unallocatedForMovement } from "./ledger";
-import { applyRevision, checkContact, checkName, checkRoles, partyProfile } from "./parties";
+import { allProfiles, applyRevision, checkContact, checkName, checkRoles, partyProfile } from "./parties";
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, type ReceiptLineInput } from "./purchasing";
@@ -27,6 +27,7 @@ import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput
 import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
+import { arrivalOf, billOf, expenseOf, placeOf, stampPaper, type PaperInput } from "./papers";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
@@ -843,6 +844,25 @@ export async function recordArrival(env: Env, input: ArrivalInput, ctx: Ctx): Pr
     }
     const eventId = await appendEvent(tx, "delivery.arrived", ctx, { orderId: input.orderId, receiptId, receivedOn: input.receivedOn, deliveryNote: input.deliveryNote, note: input.note, photos: input.photos, lines: p.plan.map((l) => ({ ...l, fate: says.get(l.lineNo)?.fate ?? "", note: says.get(l.lineNo)?.note ?? "" })) });
     return { receiptId, moveIds, eventId };
+  });
+}
+
+// A PAPER (papers.ts): one approval records what the paper is by that thing's own rules, adds a supplier that is new, ties it to a job if it says so, and keeps the photo with all of it. All of it or none.
+export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promise<{ eventId: number; documentId: number | null; orderId: number | null; jobId: number | null; supplierId: number | null }> {
+  return inTransaction(env, async (tx) => {
+    const p = await stampPaper(tx, input), plan = p.plan!, at = placeOf(p.place), jobId = at.kind === "job" ? at.id : null, orderId = at.kind === "order" ? at.id : null;
+    if (plan.needs.length > 0) throw new EngineError("invalid_state", `Before this can be approved, say: ${plan.needs.map((n) => n[0].toLowerCase() + n.slice(1)).join("; ")}.`);
+    let supplierId = plan.supplierId, documentId: number | null = null;
+    if ((p.what === "slip" || p.what === "bill") && supplierId === null) {
+      const same = (await allProfiles(tx)).find((x) => x.name.trim().toLowerCase() === p.supplierName.toLowerCase());   // already there as a customer: the same business, now also a supplier
+      if (same) { await reviseParty(tx, { partyId: same.id, addRoles: ["supplier"] }, ctx); supplierId = same.id; } else supplierId = (await recordParty(tx, { kind: "organisation", name: p.supplierName, roles: ["supplier"] }, ctx)).id;
+    }
+    if (p.what === "slip") documentId = (await recordExpense(tx, expenseOf(p, supplierId!), ctx)).documentId;
+    if (p.what === "bill") documentId = (await recordSupplierInvoice(tx, await billOf(tx, p, supplierId!), ctx)).documentId;
+    if (p.what === "delivery") documentId = (await recordArrival(tx, arrivalOf(p), ctx)).receiptId;
+    if (jobId !== null && documentId !== null) await linkToJob(tx, { jobId, documentId }, ctx);
+    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.supplierName, number: p.number, date: p.date, note: p.note, photos: [p.captureId, ...p.photos], documentId, orderId, jobId });
+    return { eventId, documentId, orderId, jobId, supplierId };
   });
 }
 

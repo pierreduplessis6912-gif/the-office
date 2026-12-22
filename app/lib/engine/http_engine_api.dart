@@ -17,10 +17,11 @@ import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/approvable.dart' show HeldEdits, PendingOne;
+import '../data/papers.dart';
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -281,6 +282,22 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
     cache?.clear();
     return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 60))));
   }
+
+  /// A paper is read before it is answered, so this waits longer than anything else.
+  @override
+  Future<EngineResponse> sendPaper(List<int> bytes, {required String idempotencyKey, String? place, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/photo'))
+      ..headers['Authorization'] = 'Bearer $sessionToken'
+      ..fields['idempotency_key'] = idempotencyKey
+      ..fields['intent'] = 'paper'
+      ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: filename, contentType: MediaType.parse(contentType)));
+    if (place != null) request.fields['place'] = place;
+    cache?.clear();
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 90))));
+  }
+
+  @override
+  Future<EngineResponse> papers() => _get('/engine/papers');
 
   @override
   Future<EngineResponse> confirm(int actionId) => _confirm(actionId, const <String, Object?>{});

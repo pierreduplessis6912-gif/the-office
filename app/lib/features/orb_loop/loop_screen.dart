@@ -6,12 +6,14 @@ import '../../core/office_theme.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
+import '../../core/ui/papers_page.dart';
 import '../../core/ui/rooms_page.dart';
 import '../../core/ui/stock_page.dart';
 import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
 import '../../data/count_plan.dart';
 import '../../data/orb_asker.dart';
+import '../../data/papers.dart';
 import '../../data/phone_alerts.dart';
 import '../../data/phone_calendar.dart';
 import '../../data/reminders.dart';
@@ -155,10 +157,16 @@ class _LoopScreenState extends State<LoopScreen> {
     page == null ? _everything() : _open(page);
   }
 
+  void _papers() => _open(PapersPage(api: widget.api, onOpen: (kind, id) {
+        final page = widget.record?.call(kind, id);
+        page == null ? _everything() : _open(page);
+      }));
+
   /// Everything: the rooms (Stock, Quotations, the Calendar) and, last, the full older list.
   void _rooms() {
     final api = widget.api;
     _open(RoomsPage(rooms: [
+      if (api is PapersApi) RoomEntry('Papers', _papers, note: 'Photograph a slip, bill or delivery note'),
       if (api is StockApi) RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
       if (widget.quotes != null) RoomEntry('Quotations', _quotes, note: 'Quotes, options, margins'),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),

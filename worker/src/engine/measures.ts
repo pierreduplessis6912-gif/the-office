@@ -4,7 +4,7 @@
 //  - JOB PROFIT: for each job, what was invoiced (before VAT) less what it cost (expenses tied to the job before VAT, plus stock issued to it at cost). Profit to date: a job still being worked on has costs yet to come.
 // Money in whole cents. Stock cost is shown only to a member who may see stock values; without it a job's profit is not worked out, because half of it would be missing.
 import type { Env } from "../types";
-import { allBills } from "./bills";
+import { allBills, billInfo } from "./bills";
 import { INVOICE_GRACE_DAYS, recordedDueOn } from "./attention";
 import { allJobs, labourFor } from "./jobs";
 import { expenseInfo } from "./expenses";
@@ -101,6 +101,7 @@ export async function jobProfit(env: Env, today: string, showStockValue: boolean
       if (l.kind === "quotation") { if (standing.get(l.document_id) !== "superseded") quoted += t.netMinor; }
       else if (l.kind === "invoice") { income += t.netMinor; grossInvoiced += t.grossMinor; paid += await allocatedToDocument(env, l.document_id); }
       else if (l.kind === "expense") { expenses += t.netMinor; if ((await expenseInfo(env, l.document_id))?.category === "materials") materials += t.netMinor; }
+      else if (l.kind === "supplier_invoice") { expenses += t.netMinor; if ((await billInfo(env, l.document_id))?.category === "materials") materials += t.netMinor; }
     }
     const stock = showStockValue ? (await stockForJob(env, j.id, j.reference)).costMinor : null;
     const lab = await labourFor(env, j.id), labour = showStockValue ? lab.costMinor : null;

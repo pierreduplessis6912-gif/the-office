@@ -29,7 +29,10 @@ class HeldCard {
 
   /// The photos kept with it, on a card that can carry them; null on every other card.
   final List<int>? photos;
-  const HeldCard(this.title, this.lines, {this.seen, this.photos});
+
+  /// The photographed paper this card was read from, drawn above the lines; null on every other card.
+  final int? paper;
+  const HeldCard(this.title, this.lines, {this.seen, this.photos, this.paper});
 }
 
 /// Null when there is no card or any part of it cannot be read: half a card would hide something from the person approving.
@@ -44,7 +47,7 @@ HeldCard? parseHeldCard(Object? v) {
     lines.add(HeldLine(l['label'] as String, l['value'] as String, edit: _fields(l['edit'])));
   }
   final seen = v['seen'];
-  return HeldCard(title, lines, seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null);
+  return HeldCard(title, lines, seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null, paper: v['paper'] is int ? v['paper'] as int : null);
 }
 
 List<CardField> _fields(Object? v) => <CardField>[

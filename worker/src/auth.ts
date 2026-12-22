@@ -545,7 +545,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.purchase_order.create": ["can_manage_invoices"],
   "engine.purchase_order.cancel": ["can_manage_invoices"],
   // field staff may PROPOSE a receipt (the legacy materials capability), but approving one needs a money role: the person on site says what arrived, a manager approves it
-  "engine.goods.receive": ["can_manage_invoices"], "engine.delivery.arrive": ["can_manage_invoices"],
+  "engine.goods.receive": ["can_manage_invoices"], "engine.delivery.arrive": ["can_manage_invoices"], "engine.paper.record": ["can_manage_invoices"],
   "engine.business.profile.set": ["can_manage_settings"],
   "engine.business.brand.set": ["can_manage_settings"],
   "engine.tax_lock.set": ["can_manage_settings"],
@@ -889,7 +889,8 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "POST", path: /^\/engine\/drafts$/, anyOf: ["can_manage_invoices"] },
   { method: "GET", path: /^\/engine\/drafts\/\d+$/, anyOf: ["can_manage_invoices"] },
   { method: "PUT", path: /^\/engine\/drafts\/\d+$/, anyOf: ["can_manage_invoices"] },
-  { method: "GET", path: /^\/engine\/evidence$/, anyOf: ["can_manage_invoices", "can_know_materials"] },   // a photo kept with a delivery: whoever may see orders (purchase.read, checked again when it runs)
+  { method: "GET", path: /^\/engine\/evidence$/, anyOf: ["can_manage_invoices", "can_know_materials", "can_make_quotes", "can_know_expense_totals", "can_know_supplier_balances"] },   // a photo kept with a delivery or a paper: whoever may see the record it belongs to (checked for that one photo when it runs)
+  { method: "GET", path: /^\/engine\/papers$/, anyOf: ["can_manage_invoices", "can_know_materials", "can_make_quotes", "can_know_expense_totals", "can_know_supplier_balances"] },   // the list holds only what this member may see (papers.ts)
   { method: "GET", path: /^\/engine\/receivables$/, anyOf: ["can_know_debtors"] },
   // Finding customers and suppliers (the engine's parties.find): the same people who may read receivables; the contract checks its own engine permission (party.read) again.
   { method: "GET", path: /^\/engine\/parties$/, anyOf: ["can_know_debtors"] },
@@ -1504,7 +1505,7 @@ export const STEP_UP_ACTION_TYPES = new Set([
   "invoice", "payment", "expense", "supplier_invoice", "supplier_payment",
   "engine.payment.record", "engine.payment.correct", "engine.payment.allocate", "engine.payment.refund", "engine.invoice.issue",
   "engine.credit_note.issue", "engine.credit_note.void", "engine.credit.apply", "engine.debit_note.issue", "engine.refund.record", "engine.refund.void", "engine.allocation.remove",
-  "engine.expense.record", "engine.expense.void", "engine.supplier_invoice.record", "engine.supplier_invoice.void", "engine.supplier_payment.record",
+  "engine.expense.record", "engine.expense.void", "engine.supplier_invoice.record", "engine.supplier_invoice.void", "engine.supplier_payment.record", "engine.paper.record",
   "engine.bank.transfer", "engine.bank_match.confirm", "engine.bank_match.undo", "engine.bank_statement.import",
   "engine.journal.post", "engine.journal.reverse", "engine.opening.balances", "engine.year.close", "engine.year.reopen", "engine.tax_lock.set", "engine.books_lock.set",
 ]);

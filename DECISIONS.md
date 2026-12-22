@@ -688,6 +688,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [2. What was decided](docs/decisions/deliveries.md) (new)
 - [3. Who](docs/decisions/deliveries.md) (new)
 - [4. Not built](docs/decisions/deliveries.md) (new)
+- [1. Why papers](docs/decisions/papers.md) (new)
+- [2. The rule that changed](docs/decisions/papers.md) (new)
+- [3. What was decided on papers](docs/decisions/papers.md) (new)
+- [4. Who may file and see papers](docs/decisions/papers.md) (new)
+- [5. Papers not built](docs/decisions/papers.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)

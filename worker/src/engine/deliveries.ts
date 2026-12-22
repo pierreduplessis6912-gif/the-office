@@ -58,11 +58,12 @@ export function checkArrival(v: unknown): Checked<ArrivalInput> {
   return { ok: true, value: out };
 }
 
-const PHOTO_KEY = "engine-captures/evidence/";
-async function requirePhotos(env: Env, ids: readonly number[]): Promise<void> {
+/** Kept for a delivery, or a photographed paper (papers.ts). */
+const PHOTO_KEYS = ["engine-captures/evidence/", "engine-captures/paper/"];
+export async function requirePhotos(env: Env, ids: readonly number[]): Promise<void> {
   for (const id of ids) {
     const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>();
-    if (!row?.r2_key?.startsWith(PHOTO_KEY)) throw new EngineError("not_found", "That photo was not kept for a delivery, so it cannot be added.");
+    if (!PHOTO_KEYS.some((k) => row?.r2_key?.startsWith(k))) throw new EngineError("not_found", "That photo was not kept for a delivery, so it cannot be added.");
   }
 }
 /** Where goods last went into stock, else the first place there is: a starting answer the person sees on the card and can change. */
