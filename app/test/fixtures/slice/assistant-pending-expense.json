@@ -17,7 +17,15 @@
             },
             {
               "label": "Date",
-              "value": "3 October 2026"
+              "value": "3 October 2026",
+              "edit": [
+                {
+                  "path": "incurredOn",
+                  "label": "Date",
+                  "kind": "date",
+                  "value": "2026-10-03"
+                }
+              ]
             },
             {
               "label": "Paid by",
@@ -33,7 +41,21 @@
             },
             {
               "label": "Plywood",
-              "value": "R230.00, VAT 15%"
+              "value": "R230.00, VAT 15%",
+              "edit": [
+                {
+                  "path": "lines.0.description",
+                  "label": "What",
+                  "kind": "text",
+                  "value": "Plywood"
+                },
+                {
+                  "path": "lines.0.amountMinor",
+                  "label": "Amount",
+                  "kind": "money",
+                  "value": "230.00"
+                }
+              ]
             },
             {
               "label": "Amount paid",
@@ -55,7 +77,8 @@
               "label": "Total",
               "value": "R230.00"
             }
-          ]
+          ],
+          "seen": "f15ba036e921e0899d7dade8"
         }
       }
     ]

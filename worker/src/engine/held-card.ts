@@ -5,8 +5,11 @@ import type { Env } from "../types";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { bankAccounts } from "./bank-accounts";
 import { readDraft } from "./drafts";
+import { editableFields, type CardField } from "./card-edit";
+import { seenMark } from "./seen";
 
-export interface CardLine { label: string; value: string }
+/** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
+export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
 export interface HeldCard { title: string; lines: CardLine[] }
 type Obj = Record<string, unknown>;
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
@@ -63,7 +66,7 @@ const words = (key: string): string => {
   const s = key.replace(/(Minor|Milli|Id)$/, "").replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/_/g, " ").toLowerCase();
   return s ? s[0].toUpperCase() + s.slice(1) : key;
 };
-const labelOf = (key: string, type = ""): string => (key === "partyId" && type.startsWith("engine.timeoff.") ? "Person" : key === "partyId" && type === "engine.party.edit" ? "Customer or supplier" : key === "amountMinor" && type === "engine.stock.write_down" ? "Write down by" : LABELS[key] ?? words(key));
+export const labelOf = (key: string, type = ""): string => (key === "partyId" && type.startsWith("engine.timeoff.") ? "Person" : key === "partyId" && type === "engine.party.edit" ? "Customer or supplier" : key === "amountMinor" && type === "engine.stock.write_down" ? "Write down by" : LABELS[key] ?? words(key));
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const dateWords = (v: string): string => `${Number(v.slice(8, 10))} ${MONTHS[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}`;
@@ -215,7 +218,7 @@ function matchLines(match: Obj, billed: unknown, currency: unknown): CardLine[] 
 const TOTALS: Array<[string, string]> = [["netMinor", "Before VAT"], ["taxMinor", "VAT"], ["grossMinor", "Total"]];
 
 /** Every field of an object as lines, in the order the engine holds them; the totals always come last. */
-async function linesOf(names: Names, p: Obj, w: Where): Promise<CardLine[]> {
+async function linesOf(names: Names, p: Obj, w: Where, base = ""): Promise<CardLine[]> {
   const out: CardLine[] = [];
   const replaced = SHOWN_BY[w.type] ?? {};
   for (const [k, v] of Object.entries(p)) {
@@ -230,16 +233,16 @@ async function linesOf(names: Names, p: Obj, w: Where): Promise<CardLine[]> {
       if (v.length === 0) continue;
       if (v.every((x) => typeof x !== "object" || x === null)) { const said = []; for (const x of v) said.push(await valueOf(names, k, x, w)); out.push({ label: labelOf(k), value: said.join(", ") }); continue; }
       const rows = v.slice(0, MAX_ROWS);
-      for (let i = 0; i < rows.length; i++) out.push(await rowLine(names, rows[i], i, w));
+      for (let i = 0; i < rows.length; i++) out.push({ ...(await rowLine(names, rows[i], i, w)), at: `${base}${k}.${i}` });
       if (v.length > MAX_ROWS) out.push({ label: "And", value: `${v.length - MAX_ROWS} more, not listed here (${v.length} in all)` });
       continue;
     }
     if (isObj(v)) {
       if (typeof v.code === "string") { out.push({ label: labelOf(k), value: v.code + (typeof v.expiresOn === "string" ? `, use by ${dateWords(v.expiresOn)}` : "") }); continue; }
-      out.push(...await linesOf(names, v, w));
+      out.push(...await linesOf(names, v, w, `${base}${k}.`));
       continue;
     }
-    if (k === "partyId" || k === "supplierId" || !k.endsWith("Id") || typeof v !== "number") { out.push({ label: labelOf(k, w.type), value: await valueOf(names, k, v, w) }); continue; }
+    if (k === "partyId" || k === "supplierId" || !k.endsWith("Id") || typeof v !== "number") { out.push({ label: labelOf(k, w.type), value: await valueOf(names, k, v, w), at: base + k }); continue; }
     out.push({ label: labelOf(k), value: await nameOf(names, k, v) });
   }
   // money that settles nothing yet is said, not left for the person to work out
@@ -289,7 +292,11 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
     if (typeof row.type !== "string" || !row.type.startsWith("engine.")) { out.push(r); continue; }
     try {
       const payload = typeof row.payload === "string" ? JSON.parse(row.payload) as unknown : row.payload;
-      out.push(isObj(payload) ? { ...row, card: await heldCard(env, row.type, payload, (p) => perms.has(p)) } : r);
+      if (!isObj(payload)) { out.push(r); continue; }
+      const type = row.type, card = await heldCard(env, type, payload, (p) => perms.has(p));
+      const fields = editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf);
+      const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
+      out.push({ ...row, card: { title: card.title, lines, ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;

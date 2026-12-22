@@ -17,11 +17,27 @@
             },
             {
               "label": "Amount",
-              "value": "R1,000.00"
+              "value": "R1,000.00",
+              "edit": [
+                {
+                  "path": "amountMinor",
+                  "label": "Amount",
+                  "kind": "money",
+                  "value": "1000.00"
+                }
+              ]
             },
             {
               "label": "Date",
-              "value": "7 November 2026"
+              "value": "7 November 2026",
+              "edit": [
+                {
+                  "path": "occurredOn",
+                  "label": "Date",
+                  "kind": "date",
+                  "value": "2026-11-07"
+                }
+              ]
             },
             {
               "label": "Paid by",
@@ -35,7 +51,8 @@
               "label": "Not put on anything yet",
               "value": "R150.00"
             }
-          ]
+          ],
+          "seen": "5546316f16009b60790287bf"
         }
       }
     ]

@@ -2,18 +2,24 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/ui/card_lines.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/orb_view.dart';
+import '../../data/approvable.dart';
+import '../../data/held_card.dart';
 import '../../engine/assistant_model.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/held_context.dart';
 
 class _Item {
-  _Item(this.held, this.names, this.draft);
+  _Item(this.held, this.names, this.draft) : card = held.card ?? HeldCard(heldHeading(held), heldLines(held, names: names, draft: draft));
   final HeldAction held;
   final Map<int, String> names;
   final Map<String, Object?>? draft;
+
+  /// The card as it stands, corrections included.
+  HeldCard card;
 }
 
 class ApprovalsPage extends StatefulWidget {
@@ -29,6 +35,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   bool _loading = true;
   bool _failed = false;
   bool _working = false;
+  bool _open = false;
   String? _note;
   String? _said;
 
@@ -69,17 +76,14 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       _working = true;
       _note = null;
     });
-    AssistantOutcome out;
-    try {
-      final r = approve ? await widget.api.confirm(item.held.id) : await widget.api.reject(item.held.id);
-      out = parseDecision(r.status, r.body, confirmed: approve);
-    } catch (_) {
-      out = const AssistantOutcome(ok: false, message: 'The Office could not be reached. Nothing was changed.');
-    }
+    final held = Approvable(widget.api, item.held.id);
+    final out = await held.decide(approve: approve, seen: item.card.seen);
+    if (!out.ok && approve && item.card.seen != null) item.card = await held.card() ?? item.card;
     if (!mounted) return;
     setState(() {
       _working = false;
       if (out.ok) {
+        _open = false;
         _items = _items.skip(1).toList();
         _said = out.message;
       } else {
@@ -104,16 +108,19 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
       if (_said != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_said!, key: const Key('approve-said'), style: const TextStyle(color: OfficeColors.quiet))),
       DrillCard(children: [
-        DrillStory(heldHeading(h)),
+        DrillStory(item.card.title),
         if (said != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(said, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
-        for (final l in heldLines(h, names: item.names, draft: item.draft)) Ruled(l.label, l.value),
+        CardLines(key: ValueKey('card-${h.id}'), card: item.card, approvable: Approvable(widget.api, h.id), enabled: !_working, onOpen: (v) => setState(() => _open = v), onCard: (c) => setState(() {
+          item.card = c;
+          _note = null;
+        })),
         if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('approve-note'), style: const TextStyle(color: OfficeColors.orb))),
         const SizedBox(height: 18),
         Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           FilledButton(
             key: const Key('approve'),
             style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 28), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-            onPressed: _working ? null : () => _decide(approve: true),
+            onPressed: _working || _open ? null : () => _decide(approve: true),
             child: Text(_working ? 'One moment…' : 'Approve'),
           ),
           TextButton(key: const Key('decline'), onPressed: _working ? null : () => _decide(approve: false), child: const Text('Decline', style: TextStyle(color: OfficeColors.quiet))),

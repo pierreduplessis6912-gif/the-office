@@ -8,6 +8,7 @@ import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show parseProposal;
 import '../office_theme.dart';
 import '../page_scope.dart';
+import 'card_lines.dart';
 import 'drill_sheet.dart';
 
 enum ApprovalChoice { approved, notDone, later }
@@ -42,6 +43,9 @@ class _ApprovalHereState extends State<ApprovalHere> {
   late HeldCard? _card = widget.card;
   late bool _loading = widget.card == null;
   bool _working = false;
+
+  /// A line of the card is open for correcting: Approve waits until it is saved or cancelled.
+  bool _open = false;
   String? _note;
   String? _outcome;
 
@@ -60,13 +64,19 @@ class _ApprovalHereState extends State<ApprovalHere> {
     });
   }
 
+  /// The card was changed by someone else since: show it as it stands now, beside the reason.
+  Future<void> _again() async {
+    final now = await widget.approvable.card();
+    if (mounted && now != null) setState(() => _card = now);
+  }
+
   Future<void> _decide({required bool approve}) async {
     if (_working) return;
     setState(() {
       _working = true;
       _note = null;
     });
-    final out = await widget.approvable.decide(approve: approve);
+    final out = await widget.approvable.decide(approve: approve, seen: _card?.seen);
     if (!mounted) return;
     setState(() {
       _working = false;
@@ -76,6 +86,7 @@ class _ApprovalHereState extends State<ApprovalHere> {
         _note = out.message;
       }
     });
+    if (!out.ok && approve && _card?.seen != null) await _again();
     if (out.ok) widget.onChoice?.call(approve ? ApprovalChoice.approved : ApprovalChoice.notDone);
   }
 
@@ -89,7 +100,10 @@ class _ApprovalHereState extends State<ApprovalHere> {
     if (outcome != null) return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(outcome, key: const Key('here-outcome'), style: const TextStyle(fontSize: 16, color: OfficeColors.ink)));
     final what = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DrillStory(card.title),
-      for (final l in card.lines) Ruled(l.label, l.value, strong: l.label == 'Total'),
+      CardLines(card: card, approvable: widget.approvable, enabled: !_working, onOpen: (v) => setState(() => _open = v), onCard: (c) => setState(() {
+        _card = c;
+        _note = null;
+      })),
     ]);
     final buttons = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('here-note'), style: const TextStyle(color: OfficeColors.orb))),
@@ -98,13 +112,13 @@ class _ApprovalHereState extends State<ApprovalHere> {
         FilledButton(
           key: const Key('here-approve'),
           style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 26), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-          onPressed: _working ? null : () => _decide(approve: true),
+          onPressed: _working || _open ? null : () => _decide(approve: true),
           child: Text(_working ? 'One moment…' : 'Approve'),
         ),
         TextButton(key: const Key('here-no'), onPressed: _working ? null : () => _decide(approve: false), child: Text(widget.no, style: const TextStyle(color: OfficeColors.ink))),
         if (widget.sheet) TextButton(key: const Key('here-later'), onPressed: _working ? null : () => widget.onChoice?.call(ApprovalChoice.later), child: const Text('Decide later', style: TextStyle(color: OfficeColors.quiet))),
       ]),
-      const Padding(padding: EdgeInsets.only(top: 6), child: Text('Nothing is recorded until you approve.', style: TextStyle(fontSize: 12, color: OfficeColors.quiet))),
+      Padding(padding: const EdgeInsets.only(top: 6), child: Text(_open ? 'Save or cancel your correction first.' : 'Nothing is recorded until you approve.', style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))),
     ]);
     if (!widget.sheet) return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [what, buttons]);
     // while a decision is on its way the sheet stays: closing it then would lose what happened
@@ -130,7 +144,8 @@ Future<ApprovalChoice> showApproval(BuildContext context, Approvable approvable,
       quiet: true,
       child: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          // room for the keyboard while a line is being corrected
+          padding: EdgeInsets.fromLTRB(24, 24, 24, 16 + MediaQuery.viewInsetsOf(sheet).bottom),
           child: ApprovalHere(approvable: approvable, card: card, no: no, sheet: true, onChoice: (c) => Navigator.of(sheet).pop(c)),
         ),
       ),

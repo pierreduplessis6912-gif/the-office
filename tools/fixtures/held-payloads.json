@@ -125,7 +125,7 @@
   {"jobId":1,"note":"Scratch at the door"}
 ],
 "engine.job.time_void": [
-  {"jobId":1,"timeId":9,"reason":"Logged twice"}
+  {"jobId":1,"timeId":9}
 ],
 "engine.journal.post": [
   {"date":"2026-10-31","kind":"manual","reason":"Depreciation","lines":[{"account":"6100","debitMinor":20000},{"account":"1510","creditMinor":20000}]}

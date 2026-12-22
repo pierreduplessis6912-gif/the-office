@@ -142,6 +142,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "item.priced": { creates: null, note: "a selling price is set for an item from an effective date: an event only, the price list is derived (stock.ts)" },
   "stock.returned": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in that returns issued goods at the original cost of the issue it reverses" },
   "stock.written_down": { creates: "stock_move", note: "one eng_stock_move of kind adjust_out or adjust_in: the two halves of a write-down (the stock out at its carrying value and back in at the lower one). The second says by how much, why and on what evidence" },
+  "proposal.edited": { creates: null, note: "a waiting action was corrected on its approval card before anyone approved it (held-edit.ts): which fields, what stood there and what stands there now; it approves nothing" },
   "operation.executed": { creates: null, note: "the record that an approved proposal executed; it creates no fact" },
 };
 const FACT_TABLE: Record<FactKind, string> = { party: "eng_party", document: "eng_document", movement: "eng_money_movement", allocation: "eng_allocation", reversal: "eng_reversal", item: "eng_item", location: "eng_location", stock_move: "eng_stock_move", job: "eng_job", job_link: "eng_job_link", lead: "eng_lead", case: "eng_case", asset: "eng_asset", timeoff: "eng_timeoff" };

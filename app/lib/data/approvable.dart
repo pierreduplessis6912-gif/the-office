@@ -9,6 +9,19 @@ abstract class PendingOne {
   Future<EngineResponse> pendingOne(int actionId);
 }
 
+/// An engine that can correct a waiting action on its card, and approve exactly the reading a person saw (docs/decisions/approval-cards.md, section 7).
+abstract class HeldEdits {
+  Future<EngineResponse> editHeld(int actionId, String seen, Map<String, String> changes);
+  Future<EngineResponse> confirmSeen(int actionId, String seen);
+}
+
+/// What became of a correction: the card as it now stands, or why nothing was changed.
+class CardEdit {
+  const CardEdit({this.card, this.problem});
+  final HeldCard? card;
+  final String? problem;
+}
+
 class Approvable {
   const Approvable(this.api, this.actionId);
   final EngineApi api;
@@ -21,6 +34,8 @@ class Approvable {
       final r = engine is PendingOne ? await (engine as PendingOne).pendingOne(actionId) : await engine.pending();
       final held = parseHeld(r.status, r.body, actionId);
       if (held == null) return null;
+      final worded = held.card;
+      if (worded != null) return worded;
       final c = await loadHeldContext(engine, held);
       return HeldCard(heldHeading(held), heldLines(held, names: c.names, draft: c.draft));
     } catch (_) {
@@ -28,10 +43,36 @@ class Approvable {
     }
   }
 
-  Future<AssistantOutcome> decide({required bool approve}) async {
+  /// Whether [card] can be corrected here at all.
+  bool canEdit(HeldCard card) => api is HeldEdits && card.seen != null;
+
+  /// Sends what was typed, by field. Nothing is approved; the action keeps waiting.
+  Future<CardEdit> edit(HeldCard card, Map<String, String> changes) async {
+    final engine = api;
+    final seen = card.seen;
+    if (engine is! HeldEdits || seen == null) return const CardEdit(problem: 'This cannot be changed here.');
+    try {
+      final r = await (engine as HeldEdits).editHeld(actionId, seen, changes);
+      final now = r.status == 200 ? parseHeld(r.status, r.body, actionId)?.card : null;
+      if (now != null) return CardEdit(card: now);
+      final body = r.body;
+      final said = body is Map ? body['message'] : null;
+      return CardEdit(problem: said is String && said.isNotEmpty ? said : 'That could not be changed. Try again.');
+    } catch (_) {
+      return const CardEdit(problem: 'The Office could not be reached. Nothing was changed.');
+    }
+  }
+
+  /// [seen] is the reading the person has in front of them: when the action was changed since, the engine refuses.
+  Future<AssistantOutcome> decide({required bool approve, String? seen}) async {
     AssistantOutcome out;
     try {
-      final r = approve ? await api.confirm(actionId) : await api.reject(actionId);
+      final engine = api;
+      final r = !approve
+          ? await api.reject(actionId)
+          : seen != null && engine is HeldEdits
+              ? await (engine as HeldEdits).confirmSeen(actionId, seen)
+              : await api.confirm(actionId);
       out = parseDecision(r.status, r.body, confirmed: approve);
     } catch (_) {
       out = const AssistantOutcome(ok: false, message: 'The Office could not be reached. Nothing was changed.');

@@ -16,11 +16,11 @@ import '../data/stock.dart' show StockApi;
 import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
-import '../data/approvable.dart' show PendingOne;
+import '../data/approvable.dart' show HeldEdits, PendingOne;
 import '../data/read_cache.dart';
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -283,16 +283,27 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   }
 
   @override
-  Future<EngineResponse> confirm(int actionId) async {
+  Future<EngineResponse> confirm(int actionId) => _confirm(actionId, const <String, Object?>{});
+
+  @override
+  Future<EngineResponse> confirmSeen(int actionId, String seen) => _confirm(actionId, <String, Object?>{'seen': seen});
+
+  @override
+  Future<EngineResponse> editHeld(int actionId, String seen, Map<String, String> changes) => _post('/actions/$actionId/edit-field', <String, Object?>{
+        'seen': seen,
+        'changes': <Object?>[for (final c in changes.entries) <String, Object?>{'path': c.key, 'value': c.value}],
+      });
+
+  Future<EngineResponse> _confirm(int actionId, Map<String, Object?> sent) async {
     final path = '/actions/$actionId/confirm';
-    final first = await _post(path, <String, Object?>{});
+    final first = await _post(path, sent);
     final body = first.body;
     final asked = first.status == 403 && body is Map && body['code'] == 'step_up_required';
     final getPass = stepUpPass;
     if (!asked || getPass == null) return first;
     final pass = await getPass();
     if (pass == null) return first;
-    return _postSent(path, <String, Object?>{}, stepUp: pass);
+    return _postSent(path, sent, stepUp: pass);
   }
 
   @override

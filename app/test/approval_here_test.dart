@@ -60,6 +60,55 @@ class _Api extends FixtureEngineApi implements PendingOne {
   }
 }
 
+/// An engine that lets the name on the card be corrected, and refuses to approve a reading that is no longer the current one.
+class _Editable extends _Api implements HeldEdits {
+  String name = 'Dlamni Timber';
+  int reading = 1;
+  final List<Map<String, String>> sent = <Map<String, String>>[];
+
+  EngineResponse _now(int id) => EngineResponse(200, <String, Object?>{
+        'status': 'edited',
+        'pending': <Object?>[
+          <String, Object?>{
+            'id': id,
+            'type': 'engine.party.create',
+            'payload': '{}',
+            'card': <String, Object?>{
+              'title': 'Add a customer or supplier',
+              'seen': 'r$reading',
+              'lines': <Object?>[
+                <String, Object?>{
+                  'label': 'Name',
+                  'value': name,
+                  'edit': <Object?>[<String, Object?>{'path': 'name', 'label': 'Name', 'kind': 'text', 'value': name}],
+                },
+                <String, Object?>{'label': 'Role', 'value': 'supplier'},
+              ],
+            },
+          },
+        ],
+      });
+
+  @override
+  Future<EngineResponse> pendingOne(int actionId) async => _now(actionId);
+
+  @override
+  Future<EngineResponse> editHeld(int actionId, String seen, Map<String, String> changes) async {
+    sent.add(changes);
+    if (changes['name']!.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'Name cannot be left empty.'});
+    name = changes['name']!;
+    reading++;
+    return _now(actionId);
+  }
+
+  @override
+  Future<EngineResponse> confirmSeen(int actionId, String seen) async {
+    if (seen != 'r$reading') return const EngineResponse(409, <String, Object?>{'error': 'stale', 'message': 'This was changed after you opened it.'});
+    approved.add(actionId);
+    return const EngineResponse(200, <String, Object?>{'status': 'confirmed'});
+  }
+}
+
 Future<void> _settle(WidgetTester t) async {
   await t.pump();
   await t.pump();
@@ -226,5 +275,61 @@ void main() {
     await t.pumpWidget(const SizedBox.shrink());
     await Approvable(_Api(), 7).decide(approve: true);
     expect(reads, 1);
+  });
+
+  testWidgets('a typo is corrected on the card, and what is approved is the corrected card', (t) async {
+    final api = _Editable();
+    final closed = await _sendForm(t, api);
+    expect(find.byKey(const Key('line-0')), findsOneWidget);
+    expect(find.byKey(const Key('line-1')), findsNothing);
+    await t.tap(find.byKey(const Key('line-0')));
+    await _settle(t);
+    expect(t.widget<FilledButton>(find.byKey(const Key('here-approve'))).onPressed, isNull);
+    await t.enterText(find.byKey(const Key('edit-name')), 'Dlamini Timber');
+    await t.ensureVisible(find.byKey(const Key('edit-save')));
+    await t.tap(find.byKey(const Key('edit-save')));
+    await _settle(t);
+    expect(api.sent, <Map<String, String>>[<String, String>{'name': 'Dlamini Timber'}]);
+    expect(api.approved, isEmpty);
+    expect(find.byKey(const Key('edit-name')), findsNothing);
+    expect(find.text('Dlamni Timber'), findsNothing);
+    await t.tap(find.byKey(const Key('here-approve')));
+    await _settle(t);
+    expect(api.approved, <int>[7]);
+    expect(closed, <String>['closed']);
+  });
+
+  testWidgets('a correction the engine refuses says why and keeps what was typed; Cancel leaves the card as it was', (t) async {
+    final api = _Editable();
+    await _sendForm(t, api);
+    await t.tap(find.byKey(const Key('line-0')));
+    await _settle(t);
+    await t.enterText(find.byKey(const Key('edit-name')), '');
+    await t.ensureVisible(find.byKey(const Key('edit-save')));
+    await t.tap(find.byKey(const Key('edit-save')));
+    await _settle(t);
+    expect(find.text('Name cannot be left empty.'), findsOneWidget);
+    expect(find.byKey(const Key('edit-name')), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('edit-cancel')));
+    await t.tap(find.byKey(const Key('edit-cancel')));
+    await _settle(t);
+    expect(find.text('Dlamni Timber'), findsOneWidget);
+    expect(t.widget<FilledButton>(find.byKey(const Key('here-approve'))).onPressed, isNotNull);
+  });
+
+  testWidgets('a card changed by someone else is shown as it now stands, not approved', (t) async {
+    final api = _Editable();
+    await _sendForm(t, api);
+    api
+      ..name = 'Dlamini and Sons'
+      ..reading = 5;
+    await t.tap(find.byKey(const Key('here-approve')));
+    await _settle(t);
+    expect(api.approved, isEmpty);
+    expect(find.text('This was changed after you opened it.'), findsOneWidget);
+    expect(find.text('Dlamini and Sons'), findsOneWidget);
+    await t.tap(find.byKey(const Key('here-approve')));
+    await _settle(t);
+    expect(api.approved, <int>[7]);
   });
 }

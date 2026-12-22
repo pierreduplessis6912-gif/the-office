@@ -182,13 +182,22 @@ const Map<String, String> engineFixtureJson = <String, String>{
             },
             {
               "label": "Name",
-              "value": "Dlamini Timber"
+              "value": "Dlamini Timber",
+              "edit": [
+                {
+                  "path": "name",
+                  "label": "Name",
+                  "kind": "text",
+                  "value": "Dlamini Timber"
+                }
+              ]
             },
             {
               "label": "Role",
               "value": "supplier"
             }
-          ]
+          ],
+          "seen": "69f9983006f34a060ef3c6c3"
         }
       }
     ]
@@ -213,7 +222,15 @@ const Map<String, String> engineFixtureJson = <String, String>{
             },
             {
               "label": "Date",
-              "value": "3 October 2026"
+              "value": "3 October 2026",
+              "edit": [
+                {
+                  "path": "incurredOn",
+                  "label": "Date",
+                  "kind": "date",
+                  "value": "2026-10-03"
+                }
+              ]
             },
             {
               "label": "Paid by",
@@ -229,7 +246,21 @@ const Map<String, String> engineFixtureJson = <String, String>{
             },
             {
               "label": "Plywood",
-              "value": "R230.00, VAT 15%"
+              "value": "R230.00, VAT 15%",
+              "edit": [
+                {
+                  "path": "lines.0.description",
+                  "label": "What",
+                  "kind": "text",
+                  "value": "Plywood"
+                },
+                {
+                  "path": "lines.0.amountMinor",
+                  "label": "Amount",
+                  "kind": "money",
+                  "value": "230.00"
+                }
+              ]
             },
             {
               "label": "Amount paid",
@@ -251,7 +282,8 @@ const Map<String, String> engineFixtureJson = <String, String>{
               "label": "Total",
               "value": "R230.00"
             }
-          ]
+          ],
+          "seen": "f15ba036e921e0899d7dade8"
         }
       }
     ]
@@ -1254,11 +1286,27 @@ const Map<String, String> engineFixtureJson = <String, String>{
             },
             {
               "label": "Amount",
-              "value": "R500.00"
+              "value": "R500.00",
+              "edit": [
+                {
+                  "path": "amountMinor",
+                  "label": "Amount",
+                  "kind": "money",
+                  "value": "500.00"
+                }
+              ]
             },
             {
               "label": "Date",
-              "value": "7 November 2026"
+              "value": "7 November 2026",
+              "edit": [
+                {
+                  "path": "occurredOn",
+                  "label": "Date",
+                  "kind": "date",
+                  "value": "2026-11-07"
+                }
+              ]
             },
             {
               "label": "Paid by",
@@ -1268,7 +1316,8 @@ const Map<String, String> engineFixtureJson = <String, String>{
               "label": "Invoice #1",
               "value": "R500.00"
             }
-          ]
+          ],
+          "seen": "f07987defa819d72a34f2239"
         }
       }
     ]
@@ -1353,11 +1402,27 @@ const Map<String, String> engineFixtureJson = <String, String>{
             },
             {
               "label": "Amount",
-              "value": "R1,000.00"
+              "value": "R1,000.00",
+              "edit": [
+                {
+                  "path": "amountMinor",
+                  "label": "Amount",
+                  "kind": "money",
+                  "value": "1000.00"
+                }
+              ]
             },
             {
               "label": "Date",
-              "value": "7 November 2026"
+              "value": "7 November 2026",
+              "edit": [
+                {
+                  "path": "occurredOn",
+                  "label": "Date",
+                  "kind": "date",
+                  "value": "2026-11-07"
+                }
+              ]
             },
             {
               "label": "Paid by",
@@ -1371,7 +1436,8 @@ const Map<String, String> engineFixtureJson = <String, String>{
               "label": "Not put on anything yet",
               "value": "R150.00"
             }
-          ]
+          ],
+          "seen": "5546316f16009b60790287bf"
         }
       }
     ]

@@ -31,6 +31,8 @@ import { handleSms } from "./engine/sms";
 import { handleEmail } from "./engine/email";
 import { handleEngineRoute } from "./engine/routes";
 import { withCards } from "./engine/held-card";
+import { editHeld } from "./engine/held-edit";
+import { CHANGED_SINCE, seenMark } from "./engine/seen";
 import { handlePrintDoor, handleShareRevoke, handleSharedPage, handleSignedPrint, isPrintDoor, isShareRevokeDoor } from "./engine-print";
 import { handleBrandLogo, isBrandLogoDoor } from "./engine-brand";
 import { engineCaptureAudio, engineCaptureImage, engineMessageFile } from "./engine-capture";
@@ -2325,7 +2327,16 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     // first.
     if (url.pathname.match(/^\/actions\/\d+\/edit-field$/) && request.method === "POST") {
       const id = Number(url.pathname.split("/")[2]);
-      const body = (await request.json().catch(() => ({}))) as { field?: string; value?: string; personId?: number };
+      const body = (await request.json().catch(() => ({}))) as { field?: string; value?: string; personId?: number; seen?: unknown; changes?: unknown };
+      // An engine action is corrected on its card (engine/held-edit.ts). Everything below is the earlier system's.
+      const held = await env.OFFICE_DB.prepare("SELECT id, type, payload, status FROM pending_actions WHERE id = ?").bind(id).first<{ id: number; type: string; payload: string; status: string }>();
+      if (held?.type.startsWith("engine.") && body.changes !== undefined) {
+        const refused = await actionModeRefusal(env, held.type); if (refused) return refused;
+        if (held.status !== "pending") return Response.json({ error: "not_waiting", message: "That is no longer waiting, so nothing was changed." }, { status: 409 });
+        const member = await getMemberContext(request, env);
+        const edited = await editHeld(env, held, { email: member?.email ?? null, caps: member?.caps ?? [] }, body);
+        return Response.json(edited.body, { status: edited.status });
+      }
       if (!body.field || (body.value == null && body.personId == null)) {
         return Response.json({ error: "requires field, and either value or personId, in the request body" }, { status: 400 });
       }
@@ -2498,10 +2509,13 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
         // types below keeps its own existing 'confirmed' transition
         // unchanged; it already works correctly from 'processing' the
         // same as it always did from 'pending'.
+        // What is approved is what the person saw: a card corrected since (engine/held-edit.ts) is refused, and the claim takes only the payload read above.
+        const saw = (await request.clone().json().catch(() => null)) as { seen?: unknown } | null;
+        if (saw?.seen !== undefined && saw.seen !== await seenMark(action.payload)) return Response.json({ error: "stale", message: CHANGED_SINCE }, { status: 409 });
         const claim = await env.OFFICE_DB.prepare(
-          "UPDATE pending_actions SET status = 'processing' WHERE id = ? AND status = 'pending'"
+          "UPDATE pending_actions SET status = 'processing' WHERE id = ? AND status = 'pending' AND payload = ?"
         )
-          .bind(id)
+          .bind(id, action.payload)
           .run();
         if (claim.meta.changes !== 1) {
           return Response.json({ error: "already being processed" }, { status: 409 });

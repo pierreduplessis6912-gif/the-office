@@ -1047,6 +1047,9 @@ export async function correctMovement(env: Env, input: { movementId: number; rea
   });
 }
 
+/** A waiting action was corrected on its card (held-edit.ts): which fields, what stood there before and what stands there now. Written in the same unit as the correction itself (capability-contract.ts, replaceHeld). */
+export async function recordCorrection(tx: Env, changes: Array<{ path: string; from: unknown; to: unknown }>, ctx: Ctx): Promise<void> { await appendEvent(tx, "proposal.edited", ctx, { changes }); }
+
 /**
  * What an interpreter understood from a capture: a proposal, never business truth. The door writes it for an engine held type, so the trail runs capture, interpretation, proposal, approval, execution
  * (docs/decisions/first-slice.md part E, invariant 6), and the confirm step finds the capture again through it. The interpreter is 'script' unless the caller says 'model': today the only interpreter is the app's scripted one.

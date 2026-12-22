@@ -17,13 +17,22 @@
             },
             {
               "label": "Name",
-              "value": "Dlamini Timber"
+              "value": "Dlamini Timber",
+              "edit": [
+                {
+                  "path": "name",
+                  "label": "Name",
+                  "kind": "text",
+                  "value": "Dlamini Timber"
+                }
+              ]
             },
             {
               "label": "Role",
               "value": "supplier"
             }
-          ]
+          ],
+          "seen": "69f9983006f34a060ef3c6c3"
         }
       }
     ]

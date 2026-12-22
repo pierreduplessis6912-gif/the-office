@@ -2,13 +2,28 @@
 class HeldLine {
   final String label;
   final String value;
-  const HeldLine(this.label, this.value);
+
+  /// The parts of this line the engine lets a person correct on the card; empty when there are none.
+  final List<CardField> edit;
+  const HeldLine(this.label, this.value, {this.edit = const <CardField>[]});
+}
+
+/// One part of a line that can be corrected: [value] is what it holds now, as a person would type it. The engine reads what is typed; the app only sends it.
+class CardField {
+  final String path;
+  final String label;
+  final String kind;
+  final String value;
+  const CardField({required this.path, required this.label, required this.kind, required this.value});
 }
 
 class HeldCard {
   final String title;
   final List<HeldLine> lines;
-  const HeldCard(this.title, this.lines);
+
+  /// Which reading of the action this is; given back with a correction or an approval, so nobody approves something other than what they saw.
+  final String? seen;
+  const HeldCard(this.title, this.lines, {this.seen});
 }
 
 /// Null when there is no card or any part of it cannot be read: half a card would hide something from the person approving.
@@ -20,10 +35,18 @@ HeldCard? parseHeldCard(Object? v) {
   final lines = <HeldLine>[];
   for (final l in raw) {
     if (l is! Map || l['label'] is! String || l['value'] is! String) return null;
-    lines.add(HeldLine(l['label'] as String, l['value'] as String));
+    lines.add(HeldLine(l['label'] as String, l['value'] as String, edit: _fields(l['edit'])));
   }
-  return HeldCard(title, lines);
+  final seen = v['seen'];
+  return HeldCard(title, lines, seen: seen is String && seen.isNotEmpty ? seen : null);
 }
+
+List<CardField> _fields(Object? v) => <CardField>[
+      if (v is List)
+        for (final f in v)
+          if (f is Map && f['path'] is String && f['label'] is String && f['kind'] is String && f['value'] is String)
+            CardField(path: f['path'] as String, label: f['label'] as String, kind: f['kind'] as String, value: f['value'] as String),
+    ];
 
 /// The app's own title for a held action, used only when the engine sent no card.
 String heldTitle(String type) {

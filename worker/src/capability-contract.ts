@@ -79,7 +79,7 @@ export type ProposeResult =
   | { status: "held"; actionId: number; message: string }
   | { status: "refused"; code: RefusalCode; message: string };
 
-function memberMayUse(contract: CapabilityContract<any>, member: ContractMember): boolean {
+export function memberMayUse(contract: CapabilityContract<any>, member: { caps: readonly string[] }): boolean {
   return contract.requires.every((c) => member.caps.includes(c)) && (contract.permissions ?? []).every((p) => permissionsFor(member.caps).has(p));
 }
 
@@ -125,6 +125,16 @@ async function proposeCapabilityInner(
   // An engine contract also records what was understood and from which capture (invariant 6); a legacy contract has no such hook and is written exactly as before.
   if (contract.recordUnderstood && captureId !== null) await contract.recordUnderstood(env, { captureId, actionId: held.id, interpreter: request.interpreter === "model" ? "model" : "script" });
   return { status: "held", actionId: held.id, message: `${contract.label} is held for confirmation.` };
+}
+
+/** Puts a corrected payload in a waiting action, and [record] with it, together or not at all. False when the action was changed or decided in the meantime: then nothing is written. */
+export async function replaceHeld(env: Env, action: { id: number; payload: string }, payload: string, record: (tx: Env) => Promise<void>): Promise<boolean> {
+  return atomically(env, async (tx) => {
+    const r = await tx.OFFICE_DB.prepare("UPDATE pending_actions SET payload = ? WHERE id = ? AND status = 'pending' AND payload = ?").bind(payload, action.id, action.payload).run();
+    if (r.meta.changes !== 1) return false;
+    await record(tx);
+    return true;
+  });
 }
 
 export interface ContractOutcome {
