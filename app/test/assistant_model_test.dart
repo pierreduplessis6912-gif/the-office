@@ -8,7 +8,12 @@ import 'package:the_office/engine/assistant_model.dart';
 
 Map<String, Object?> _fx(String name) => jsonDecode(File('test/fixtures/slice/$name.json').readAsStringSync()) as Map<String, Object?>;
 AssistantTurn _turn(String name) => parseInterpret(_fx(name)['status'] as int, _fx(name)['body']);
-HeldAction _held(String name, int id) => parseHeld(_fx(name)['status'] as int, _fx(name)['body'], id)!;
+// These pin the app's OWN wording, used when the engine sends no card, so the card is left off (held_card_test.dart pins the card).
+HeldAction _held(String name, int id) {
+  final h = parseHeld(_fx(name)['status'] as int, _fx(name)['body'], id)!;
+  return HeldAction(id: h.id, type: h.type, payload: h.payload, transcript: h.transcript);
+}
+
 String _value(List<HeldLine> lines, String label) => lines.firstWhere((l) => l.label == label, orElse: () => const HeldLine('', 'MISSING')).value;
 
 void main() {

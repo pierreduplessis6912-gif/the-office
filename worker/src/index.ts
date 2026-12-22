@@ -30,6 +30,7 @@ import { handleWhatsapp } from "./engine/whatsapp";
 import { handleSms } from "./engine/sms";
 import { handleEmail } from "./engine/email";
 import { handleEngineRoute } from "./engine/routes";
+import { withCards } from "./engine/held-card";
 import { handlePrintDoor, handleShareRevoke, handleSharedPage, handleSignedPrint, isPrintDoor, isShareRevokeDoor } from "./engine-print";
 import { handleBrandLogo, isBrandLogoDoor } from "./engine-brand";
 import { engineCaptureAudio, engineCaptureImage, engineMessageFile } from "./engine-capture";
@@ -2294,8 +2295,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       ).all();
       // A restricted member only sees the held actions they could act on.
       let visible = results;
+      const ctx = await getMemberContext(request, env);
       if (ENFORCE_CAPABILITIES) {
-        const ctx = await getMemberContext(request, env);
         if (ctx && ctx.role !== "owner") {
           visible = results.filter((a) => {
             const needed = ACTION_TYPE_CAPABILITY[(a as { type: string }).type];
@@ -2303,7 +2304,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
           });
         }
       }
-      return Response.json({ pending: visible });
+      return Response.json({ pending: await withCards(env, visible, ctx?.caps ?? []) });
     }
 
     // Real, new endpoint, per direct instruction: "tap and edit,"

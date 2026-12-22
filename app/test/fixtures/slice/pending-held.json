@@ -7,7 +7,32 @@
         "type": "engine.payment.record",
         "payload": "{\"partyId\":1,\"amountMinor\":50000,\"currency\":\"ZAR\",\"occurredOn\":\"2026-11-07\",\"method\":\"eft\",\"allocations\":[{\"documentId\":1,\"amountMinor\":50000}],\"basedOn\":{\"partyVersion\":11}}",
         "source_transcript": "Record R500 from Mokoena",
-        "created_at": "2026-01-01 00:00:00"
+        "created_at": "2026-01-01 00:00:00",
+        "card": {
+          "title": "Record a payment",
+          "lines": [
+            {
+              "label": "Customer",
+              "value": "Mokoena"
+            },
+            {
+              "label": "Amount",
+              "value": "R500.00"
+            },
+            {
+              "label": "Date",
+              "value": "7 November 2026"
+            },
+            {
+              "label": "Paid by",
+              "value": "EFT"
+            },
+            {
+              "label": "Invoice #1",
+              "value": "R500.00"
+            }
+          ]
+        }
       }
     ]
   }

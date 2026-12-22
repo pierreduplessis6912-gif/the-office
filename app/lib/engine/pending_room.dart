@@ -93,7 +93,7 @@ class _PendingRoomState extends State<PendingRoom> {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(heldTitle(held.type), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(heldHeading(held), style: const TextStyle(fontWeight: FontWeight.w600)),
           if (held.transcript.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(held.transcript.startsWith('Added from the ') ? 'Entered on the screen' : 'You said: “${held.transcript}”', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
           const SizedBox(height: 6),
           for (final l in heldLines(held, names: row.names, draft: row.draft))

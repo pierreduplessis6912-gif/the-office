@@ -1,0 +1,297 @@
+{
+"engine.allocation.remove": [
+  {"allocationId":2,"reason":"Applied to the wrong invoice"}
+],
+"engine.asset.edit": [
+  {"assetId":1,"identifier":"ND 123 456"}
+],
+"engine.asset.register": [
+  {"name":"Hilux bakkie","kind":"vehicle","serviceEveryDays":180,"since":"2026-01-02"}
+],
+"engine.asset.retire": [
+  {"assetId":3,"reason":"sold, upgraded"}
+],
+"engine.asset.service": [
+  {"assetId":1,"on":"2026-10-03","note":"oil and filters"}
+],
+"engine.bank.transfer": [
+  {"fromAccountId":1,"toAccountId":2,"amountMinor":500000,"date":"2026-11-04","note":"To savings"}
+],
+"engine.bank_account.add": [
+  {"name":"FNB Business"}
+],
+"engine.bank_match.confirm": [
+  {"matches":[{"bankLineId":7,"journalLineIds":[12,13]}]}
+],
+"engine.bank_match.undo": [
+  {"bankLineId":7,"reason":"Wrong line"}
+],
+"engine.bank_statement.import": [
+  {"periodFrom":"2026-10-01","periodTo":"2026-10-31","openingMinor":100000,"closingMinor":150000,"sourceName":"october.csv","lines":[{"date":"2026-10-04","description":"EFT MOKOENA","amountMinor":50000}]}
+],
+"engine.books_lock.set": [
+  {"lockDate":"2026-10-31"}
+],
+"engine.business.brand.set": [
+  {"spacing":"compact"}
+],
+"engine.business.profile.set": [
+  {"legalName":"Zululand Flooring and Blinds (Pty) Ltd","address":"5 Industrial Road, Empangeni, 3880","vatRegistered":true,"vatNumber":"4123456789","companyRegistrationNumber":"2019/123456/07"}
+],
+"engine.case.assign": [
+  {"caseId":1,"assigneeId":3}
+],
+"engine.case.edit": [
+  {"caseId":1,"description":"the gate"}
+],
+"engine.case.open": [
+  {"partyId":2,"description":"Gap at skirting"}
+],
+"engine.case.resolve": [
+  {"caseId":1,"resolution":"re-glued the edge"}
+],
+"engine.credit.apply": [
+  {"creditNoteId":3,"invoiceId":2,"amountMinor":10000,"appliedOn":"2026-11-11","basedOn":{"creditVersion":8,"invoiceVersion":4}}
+],
+"engine.credit_note.issue": [
+  {"invoiceId":1,"reason":"Boards damaged on delivery","issuedOn":"2026-11-10","lines":[{"invoiceLineNo":1,"quantityMilli":1000,"unitPriceMinor":100000}],"totals":{"netMinor":100000,"taxMinor":15000,"grossMinor":115000},"basedOn":{"invoiceVersion":11}}
+],
+"engine.credit_note.void": [
+  {"creditNoteId":3,"reason":"Issued to the wrong customer","voidedOn":"2026-11-12","basedOn":{"creditVersion":5}}
+],
+"engine.debit_note.issue": [
+  {"invoiceId":1,"reason":"Extra underlay supplied on site","issuedOn":"2026-11-10","lines":[{"invoiceLineNo":1,"quantityMilli":500,"unitPriceMinor":20000}],"totals":{"netMinor":10000,"taxMinor":1500,"grossMinor":11500},"basedOn":{"invoiceVersion":3}}
+],
+"engine.expense.record": [
+  {"supplierId":2,"incurredOn":"2026-10-10","method":"eft","category":"materials","currency":"ZAR","amountsIncludeTax":true,"lines":[{"description":"Plywood","amountMinor":11500,"taxBp":1500},{"description":"Screws","amountMinor":5000,"taxBp":0}],"amountPaidMinor":16500,"taxInvoiceHeld":true,"supplierInvoiceNumber":"INV-1002","receiptRef":"receipt-photo-17","totals":{"netMinor":15000,"taxMinor":1500,"grossMinor":16500}},
+  {"supplierId":2,"incurredOn":"2026-10-12","method":"eft","category":"tools","currency":"ZAR","amountsIncludeTax":true,"lines":[{"description":"Table saw","amountMinor":115000,"taxBp":1500}],"amountPaidMinor":115000,"taxInvoiceHeld":true,"supplierInvoiceNumber":"V-3","receiptRef":"receipt-photo-17","capital":true,"totals":{"netMinor":100000,"taxMinor":15000,"grossMinor":115000}},
+  {"supplierId":2,"incurredOn":"2026-11-16","paidOn":"2026-11-16","method":"eft","category":"materials","currency":"ZAR","amountsIncludeTax":true,"lines":[{"description":"Skirting boards","amountMinor":115000,"taxBp":1500}],"amountPaidMinor":115000,"taxInvoiceHeld":true,"totals":{"netMinor":100000,"taxMinor":15000,"grossMinor":115000}}
+],
+"engine.expense.void": [
+  {"expenseId":3,"reason":"Entered against the wrong supplier","voidedOn":"2026-10-20"}
+],
+"engine.goods.receive": [
+  {"orderId":3,"receivedOn":"2026-10-03","lines":[{"lineNo":1,"quantityMilli":10000},{"lineNo":2,"quantityMilli":5000}],"basedOn":{"orderVersion":16}},
+  {"orderId":3,"receivedOn":"2026-11-05","lines":[{"lineNo":1,"quantityMilli":4000}],"deliveryNote":"DN-5521","basedOn":{"orderVersion":9}}
+],
+"engine.invoice.issue": [
+  {"draftId":2,"expectedVersion":2}
+],
+"engine.item.create": [
+  {"sku":"UND-1","name":"Underlay","unit":"m","reorderLevelMilli":50000,"reorderQtyMilli":100000,"preferredSupplierId":2,"unitCode":"MTR","units":[{"name":"Roll","factorMicro":30000000,"code":"C62"}]},
+  {"sku":"SHELF","name":"Shelf kit","unit":"kit","components":[{"itemId":1,"quantityMilli":2000},{"itemId":2,"quantityMilli":1000}]},
+  {"sku":"DRL","name":"Drill","unit":"each","tracksSerials":true,"tracksLots":true}
+],
+"engine.item.price": [
+  {"itemId":1,"unitPriceMinor":30000,"currency":"ZAR","effectiveFrom":"2026-10-01","note":"Supplier price rise"}
+],
+"engine.item.revise": [
+  {"itemId":1,"name":"Plywood 18mm board","reorderLevelMilli":2000,"preferredSupplierId":null},
+  {"itemId":1,"units":[{"name":"Roll","factorMicro":33333333,"code":"C62"}]},
+  {"itemId":3,"usualMarginPercent":41.5}
+],
+"engine.item.system": [
+  {"itemId":1,"companions":[{"itemId":2,"unit":"Roll","rule":{"kind":"coverage","coverageMilli":15000}},{"itemId":5,"rule":{"kind":"per_job","quantityMilli":1000}}],"wastagePercent":10}
+],
+"engine.items.import": [
+  {"rows":[{"sku":"IMP-1","name":"Imported one","unit":"each"},{"sku":"IMP-2","name":"Imported two","unit":"m"}]}
+],
+"engine.job.assign": [
+  {"jobId":1,"assigneeId":null}
+],
+"engine.job.cancel": [
+  {"jobId":1,"reason":"Changed her mind"}
+],
+"engine.job.complete": [
+  {"jobId":1}
+],
+"engine.job.create": [
+  {"partyId":1,"description":"Lounge floor","scheduledOn":"2026-10-04"},
+  {"partyId":1,"description":"Floor","siteAddress":"12 Palm Road"}
+],
+"engine.job.link": [
+  {"jobId":1,"documentId":1}
+],
+"engine.job.log_time": [
+  {"jobId":1,"workedOn":"2026-10-05","minutes":150,"workerId":1,"note":"Laid the floor"}
+],
+"engine.job.schedule": [
+  {"jobId":1,"scheduledOn":null}
+],
+"engine.job.snag_close": [
+  {"jobId":1,"snagId":31}
+],
+"engine.job.snag_raise": [
+  {"jobId":1,"note":"Scratch at the door"}
+],
+"engine.job.time_void": [
+  {"jobId":1,"timeId":9,"reason":"Logged twice"}
+],
+"engine.journal.post": [
+  {"date":"2026-10-31","kind":"manual","reason":"Depreciation","lines":[{"account":"6100","debitMinor":20000},{"account":"1510","creditMinor":20000}]}
+],
+"engine.journal.reverse": [
+  {"journalEventId":44,"reason":"Posted twice"}
+],
+"engine.lead.advance": [
+  {"leadId":3,"stage":"contacted"}
+],
+"engine.lead.create": [
+  {"name":"Ngcobo Hardware","description":"Shop floor"}
+],
+"engine.lead.edit": [
+  {"leadId":3,"phone":"0821234567"},
+  {"leadId":1,"source":"referral"}
+],
+"engine.lead.lose": [
+  {"leadId":3,"reason":"too expensive"}
+],
+"engine.lead.win": [
+  {"leadId":3,"partyId":2}
+],
+"engine.location.create": [
+  {"name":"Main store","kind":"warehouse"}
+],
+"engine.opening.balances": [
+  {"date":"2026-03-01","bankMinor":4200000,"cashMinor":150000}
+],
+"engine.parties.import": [
+  {"role":"customer","rows":[{"kind":"organisation","name":"Naidoo Interiors","contact":{"phone":"0821110000"}},{"kind":"person","name":"Dube Builders","contact":{"phone":"0832220000"}}]}
+],
+"engine.party.create": [
+  {"kind":"organisation","name":"Patel Builders","roles":["customer"],"contact":{"email":"accounts@patel.example","phone":"+27 82 555 0101","address":"12 Main Road, Empangeni"}}
+],
+"engine.party.edit": [
+  {"partyId":2,"addRoles":["supplier"],"contact":{"email":"new@patel.example","phone":null},"basedOn":{"partyVersion":5}},
+  {"partyId":2,"name":"Patel Builders (Pty) Ltd","basedOn":{"partyVersion":5}},
+  {"partyId":2,"removeRoles":["customer"],"basedOn":{"partyVersion":7}}
+],
+"engine.payment.allocate": [
+  {"paymentId":1,"invoiceId":3,"amountMinor":11500,"allocatedOn":"2026-11-11","basedOn":{"paymentVersion":7,"invoiceVersion":9}}
+],
+"engine.payment.correct": [
+  {"movementId":1,"reason":"Typed the wrong amount","replacement":{"partyId":1,"amountMinor":45000,"occurredOn":"2026-11-03","method":"eft"},"basedOn":{"partyVersion":3}}
+],
+"engine.payment.record": [
+  {"partyId":1,"amountMinor":149500,"currency":"ZAR","occurredOn":"2026-11-11","allocations":[{"documentId":1,"amountMinor":115000},{"documentId":2,"amountMinor":23000},{"documentId":3,"amountMinor":11500}],"basedOn":{"partyVersion":5}},
+  {"partyId":1,"amountMinor":20000,"currency":"ZAR","occurredOn":"2026-11-03","method":"eft","allocations":[{"documentId":6,"amountMinor":20000}],"basedOn":{"partyVersion":30}}
+],
+"engine.payment.refund": [
+  {"paymentId":1,"amountMinor":20000,"refundedOn":"2026-11-12","method":"eft","basedOn":{"paymentVersion":7}}
+],
+"engine.purchase_order.cancel": [
+  {"orderId":3,"reason":"The supplier cannot deliver the rest","cancelledOn":"2026-11-07","basedOn":{"orderVersion":22}}
+],
+"engine.purchase_order.create": [
+  {"supplierId":2,"orderedOn":"2026-12-02","currency":"ZAR","lines":[{"description":"Underlay roll","quantityMilli":10000,"unit":"Roll","unitPriceMinor":90000,"taxBp":1500},{"description":"Paint","quantityMilli":5000,"unit":"L","unitPriceMinor":20000,"taxBp":1500}],"listedPrice":[1],"lineItems":[{"lineNo":1,"itemId":1},{"lineNo":2,"itemId":2}],"listed":[{"lineNo":1,"costMinor":90000,"unit":"Roll","effectiveFrom":"2026-07-01"}],"totals":{"netMinor":1000000,"taxMinor":150000,"grossMinor":1150000}},
+  {"supplierId":2,"orderedOn":"2026-11-01","currency":"ZAR","lines":[{"description":"Plywood sheets","quantityMilli":10000,"unit":"sheet","unitPriceMinor":20000,"taxBp":1500},{"description":"Screws box","quantityMilli":5000,"unit":"sheet","unitPriceMinor":1000,"taxBp":1500}],"expectedOn":"2026-11-10","reference":"Quote Q-77","totals":{"netMinor":205000,"taxMinor":30750,"grossMinor":235750}}
+],
+"engine.quotation.accept": [
+  {"quotationId":3,"basedOn":{"quotationVersion":37}}
+],
+"engine.quotation.create": [
+  {"partyId":1,"issuedOn":"2026-12-10","currency":"ZAR","lines":[{"description":"Underlay","quantityMilli":40000,"unit":"m","unitPriceMinor":4500,"taxBp":1500},{"description":"Vinyl","quantityMilli":3000,"unit":"Box","unitPriceMinor":80000,"taxBp":1500},{"description":"Paint","quantityMilli":5000,"unit":"L","unitPriceMinor":20000,"taxBp":1500},{"description":"Adhesive","quantityMilli":2000,"unit":"tub","unitPriceMinor":15000,"taxBp":1500},{"description":"Labour","quantityMilli":10000,"unit":"h","unitPriceMinor":25000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":1},{"lineNo":2,"itemId":2},{"lineNo":3,"itemId":3},{"lineNo":4,"itemId":4}],"totals":{"netMinor":800000,"taxMinor":120000,"grossMinor":920000}},
+  {"partyId":1,"issuedOn":"2026-10-01","currency":"ZAR","lines":[{"description":"Plywood","quantityMilli":2000,"unit":"sheet","unitPriceMinor":30000,"taxBp":1500},{"description":"Screws","quantityMilli":3000,"unit":"box","unitPriceMinor":2000,"taxBp":1500}],"validUntil":"2026-11-01","lineItems":[{"lineNo":1,"itemId":1},{"lineNo":2,"itemId":2}],"totals":{"netMinor":66000,"taxMinor":9900,"grossMinor":75900}},
+  {"partyId":1,"issuedOn":"2026-11-17","currency":"ZAR","lines":[{"description":"Vinyl plank","quantityMilli":2500,"unit":"m²","unitPriceMinor":45000,"taxBp":1500},{"description":"Fitting","quantityMilli":1000,"unit":null,"unitPriceMinor":80000,"taxBp":0}],"validUntil":"2026-12-17","reference":"Lounge floor","totals":{"netMinor":192500,"taxMinor":16875,"grossMinor":209375}}
+],
+"engine.quotation.link_lines": [
+  {"quotationId":3,"links":[{"lineNo":2,"itemId":4}],"lines":[{"description":"Stick-down vinyl","quantityMilli":18000,"unit":"m2","unitPriceMinor":41000,"taxBp":1500},{"description":"Adhesive","quantityMilli":1000,"unit":"tub","unitPriceMinor":52000,"taxBp":1500},{"description":"Sealant","quantityMilli":1000,"unit":"tube","unitPriceMinor":12000,"taxBp":1500},{"description":"Fitting labour","quantityMilli":10000,"unit":"m2","unitPriceMinor":9000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":3},{"lineNo":2,"itemId":4}],"basedOn":{"quotationVersion":37}}
+],
+"engine.quotation.reprice": [
+  {"quotationId":3,"marginPercent":34.2,"lines":[{"description":"Laminate","quantityMilli":22000,"unit":"m2","unitPriceMinor":30395,"taxBp":1500},{"description":"Underlay","quantityMilli":2000,"unit":"Roll","unitPriceMinor":45593,"taxBp":1500},{"description":"Sealant","quantityMilli":1000,"unit":"tube","unitPriceMinor":9119,"taxBp":1500},{"description":"Fitting labour","quantityMilli":20000,"unit":"m2","unitPriceMinor":9000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":1},{"lineNo":2,"itemId":2},{"lineNo":3,"itemId":5}],"totals":{"netMinor":948995,"taxMinor":142350,"grossMinor":1091345},"basedOn":{"quotationVersion":37}}
+],
+"engine.quotation.revise": [
+  {"quotationId":3,"lines":[{"description":"Stick-down vinyl","quantityMilli":18000,"unit":"m2","unitPriceMinor":41000,"taxBp":1500},{"description":"Adhesive","quantityMilli":1000,"unit":"tub","unitPriceMinor":53000,"taxBp":1500},{"description":"Sealant","quantityMilli":1000,"unit":"tube","unitPriceMinor":12000,"taxBp":1500},{"description":"Fitting labour","quantityMilli":10000,"unit":"m2","unitPriceMinor":9000,"taxBp":1500}],"totals":{"netMinor":893000,"taxMinor":133950,"grossMinor":1026950},"basedOn":{"quotationVersion":37}},
+  {"quotationId":3,"lines":[{"description":"Boards","quantityMilli":2000,"unit":"m2","unitPriceMinor":12500,"taxBp":1500},{"description":"Fitting","quantityMilli":1500,"unit":"m2","unitPriceMinor":10000,"taxBp":1500}],"validUntil":"2026-12-20","totals":{"netMinor":40000,"taxMinor":6000,"grossMinor":46000},"basedOn":{"quotationVersion":5}},
+  {"quotationId":3,"lines":[{"description":"Plywood","quantityMilli":4000,"unit":"sheet","unitPriceMinor":30000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":1}],"totals":{"netMinor":120000,"taxMinor":18000,"grossMinor":138000},"basedOn":{"quotationVersion":16}}
+],
+"engine.quotation.take_option": [
+  {"scenarioId":41,"quotationId":3,"lines":[{"description":"Fitting labour","quantityMilli":20000,"unit":"m2","unitPriceMinor":9000,"taxBp":1500},{"description":"Stick-down vinyl","quantityMilli":23100,"unit":"m2","unitPriceMinor":41020,"taxBp":1500},{"description":"Adhesive","quantityMilli":2000,"unit":"tub","unitPriceMinor":59829,"taxBp":1500}],"lineItems":[{"lineNo":2,"itemId":3},{"lineNo":3,"itemId":4}],"totals":{"netMinor":1247220,"taxMinor":187083,"grossMinor":1434303},"basedOn":{"quotationVersion":37}}
+],
+"engine.refund.record": [
+  {"creditNoteId":3,"amountMinor":10000,"refundedOn":"2026-11-12","method":"eft","basedOn":{"creditVersion":8}}
+],
+"engine.refund.void": [
+  {"movementId":3,"reason":"The bank returned the transfer"}
+],
+"engine.stock.adjust": [
+  {"itemId":1,"locationId":1,"direction":"out","quantityMilli":333,"adjustedOn":"2026-12-19","reason":"damage","entered":{"unit":"Piece 1/3 m","quantityMilli":1000,"factorMicro":333333,"roundingMicro":333000},"valueMinor":999},
+  {"itemId":1,"locationId":1,"direction":"in","quantityMilli":2000,"adjustedOn":"2026-11-08","reason":"found","note":"dropped off the bakkie","unitCostMinor":10000,"valueMinor":20000},
+  {"itemId":1,"locationId":1,"direction":"out","quantityMilli":1000,"adjustedOn":"2026-12-03","reason":"loss","lot":{"code":"D-002"},"valueMinor":150000}
+],
+"engine.stock.count": [
+  {"locationId":1,"countedOn":"2026-12-01","lines":[{"itemId":1,"countedMilli":9000},{"itemId":2,"countedMilli":20000},{"itemId":3,"countedMilli":1000}],"variances":[{"itemId":1,"sku":"PLY-18","name":"Plywood 18mm sheet","unit":"sheet","bookMilli":10000,"countedMilli":9000,"differenceMilli":-1000,"valueMinor":20000},{"itemId":2,"sku":"SCR-50","name":"Screws 50mm box","unit":"box","bookMilli":20000,"countedMilli":20000,"differenceMilli":0,"valueMinor":0},{"itemId":3,"sku":"TRM-1","name":"Trim strip box","unit":"box","bookMilli":1000,"countedMilli":1000,"differenceMilli":0,"valueMinor":0}]},
+  {"locationId":1,"countedOn":"2026-11-10","lines":[{"itemId":1,"countedMilli":10000}],"complete":true,"variances":[{"itemId":1,"sku":"PLY-18","name":"Plywood 18mm sheet","unit":"sheet","bookMilli":10000,"countedMilli":10000,"differenceMilli":0,"valueMinor":0},{"itemId":2,"sku":"SCR-50","name":"Screws 50mm box","unit":"box","bookMilli":20000,"countedMilli":0,"differenceMilli":-20000,"valueMinor":20000}]}
+],
+"engine.stock.issue": [
+  {"itemId":1,"locationId":1,"quantityMilli":30000,"issuedOn":"2026-11-09","reason":"sale","documentId":3,"lineNo":1,"entered":{"unit":"Roll","quantityMilli":1000,"factorMicro":30000000,"roundingMicro":0},"valueMinor":90000},
+  {"itemId":1,"locationId":1,"quantityMilli":2000,"issuedOn":"2026-11-08","reason":"sale","reservationId":23,"documentId":1,"lineNo":1,"valueMinor":40000},
+  {"itemId":1,"locationId":1,"quantityMilli":2000,"issuedOn":"2026-12-02","reason":"job","serials":["D-001","D-003"],"jobRef":"x","valueMinor":300000}
+],
+"engine.stock.receive": [
+  {"itemId":3,"locationId":1,"quantityMilli":30000,"receivedOn":"2026-12-19","unitCostMinor":4000,"entered":{"unit":"Length 3m","quantityMilli":10000,"factorMicro":3000000,"roundingMicro":0,"unitCostMinor":12000,"costRoundingMicro":0},"valueMinor":120000},
+  {"itemId":1,"locationId":1,"quantityMilli":100000,"receivedOn":"2026-12-01","unitCostMinor":20000,"landedMinor":500000,"landedKind":"freight","valueMinor":2500000},
+  {"itemId":1,"locationId":1,"quantityMilli":10000,"receivedOn":"2026-12-01","unitCostMinor":10000,"lot":{"code":"A","expiresOn":"2027-06-30"},"valueMinor":100000}
+],
+"engine.stock.receive_delivery": [
+  {"receiptId":4,"locationId":1,"receivedOn":"2026-11-06","plan":[{"lineNo":1,"itemId":1,"itemName":"Underlay","quantityMilli":90000,"unitCostMinor":3000,"valueMinor":270000,"entered":{"unit":"Roll","quantityMilli":3000,"factorMicro":30000000,"roundingMicro":0,"unitCostMinor":90000,"costRoundingMicro":0}},{"lineNo":2,"itemId":2,"itemName":"Paint","quantityMilli":15000,"unitCostMinor":5000,"valueMinor":75000,"entered":{"unit":"Tin 5L","quantityMilli":3000,"factorMicro":5000000,"roundingMicro":0,"unitCostMinor":25000,"costRoundingMicro":0}}]},
+  {"receiptId":4,"locationId":1,"receivedOn":"2026-11-06","lines":[{"lineNo":1,"quantityMilli":1000}],"plan":[{"lineNo":1,"itemId":1,"itemName":"Underlay","quantityMilli":30000,"unitCostMinor":3000,"valueMinor":90000,"entered":{"unit":"Roll","quantityMilli":1000,"factorMicro":30000000,"roundingMicro":0,"unitCostMinor":90000,"costRoundingMicro":0}}]}
+],
+"engine.stock.release": [
+  {"reservationId":23,"reason":"The quote lapsed","releasedOn":"2026-11-09"}
+],
+"engine.stock.relot": [
+  {"itemId":1,"locationId":1,"fromLot":"A","toLot":{"code":"A-OFF"},"quantityMilli":2000,"relottedOn":"2026-12-07","valueMinor":20000}
+],
+"engine.stock.reserve": [
+  {"itemId":1,"quantityMilli":30000,"reservedOn":"2026-12-19","forRef":"Smith lounge","entered":{"unit":"Roll","quantityMilli":1000,"factorMicro":30000000,"roundingMicro":0}},
+  {"itemId":1,"quantityMilli":2000,"reservedOn":"2026-11-07","locationId":1,"forRef":"Mokoena lounge","note":"for Friday"},
+  {"itemId":1,"quantityMilli":3000,"reservedOn":"2026-11-07","forDocumentId":1}
+],
+"engine.stock.return": [
+  {"issueMoveId":3,"quantityMilli":1000,"locationId":1,"returnedOn":"2026-11-12","note":"Customer sent a sheet back","valueMinor":20000}
+],
+"engine.stock.reverse": [
+  {"moveId":3,"reason":"issued to the wrong van","reversedOn":"2026-11-10"}
+],
+"engine.stock.transfer": [
+  {"itemId":1,"fromLocationId":1,"toLocationId":2,"quantityMilli":15000,"movedOn":"2026-12-19","entered":{"unit":"Roll","quantityMilli":500,"factorMicro":30000000,"roundingMicro":0}},
+  {"itemId":1,"fromLocationId":1,"toLocationId":2,"quantityMilli":1000,"movedOn":"2026-12-03","lot":"D-002"}
+],
+"engine.stock.write_down": [
+  {"itemId":1,"amountMinor":30000,"reason":"damaged","evidence":"Water damage in the storeroom, photos kept on file","writtenDownOn":"2026-11-13","plan":{"quantityMilli":10000,"carriedFromMinor":200000,"carriedToMinor":170000,"parts":[{"locationId":1,"quantityMilli":6000,"carriedFromMinor":120000,"shareMinor":18000,"carriedToMinor":102000},{"locationId":2,"quantityMilli":4000,"carriedFromMinor":80000,"shareMinor":12000,"carriedToMinor":68000}]}}
+],
+"engine.supplier_invoice.record": [
+  {"supplierId":2,"invoicedOn":"2026-11-06","dueOn":"2026-12-06","currency":"ZAR","supplierInvoiceNumber":"V-1","orderId":3,"category":"materials","taxInvoiceHeld":true,"lines":[{"orderLineNo":1,"description":"Plywood sheets","quantityMilli":4000,"unit":"u","unitPriceMinor":20000,"taxBp":1500},{"orderLineNo":2,"description":"Screws box","quantityMilli":5000,"unit":"u","unitPriceMinor":1000,"taxBp":1500},{"description":"Freight","quantityMilli":1000,"unit":"u","unitPriceMinor":5000,"taxBp":1500}],"totals":{"netMinor":90000,"taxMinor":13500,"grossMinor":103500},"match":{"status":"variance","lines":[{"lineNo":1,"orderLineNo":1,"quantityMilli":4000,"variances":[]},{"lineNo":2,"orderLineNo":2,"quantityMilli":5000,"variances":[]},{"lineNo":3,"orderLineNo":null,"quantityMilli":1000,"variances":["not_on_order"]}]}},
+  {"supplierId":2,"invoicedOn":"2026-11-06","dueOn":"2026-12-06","currency":"ZAR","supplierInvoiceNumber":"V-2","orderId":3,"category":"materials","taxInvoiceHeld":true,"varianceAccepted":true,"lines":[{"orderLineNo":1,"description":"Plywood sheets","quantityMilli":4000,"unit":"u","unitPriceMinor":20100,"taxBp":1500},{"orderLineNo":2,"description":"Screws box","quantityMilli":5000,"unit":"u","unitPriceMinor":1000,"taxBp":1500}],"totals":{"netMinor":85400,"taxMinor":12810,"grossMinor":98210},"match":{"status":"variance","lines":[{"lineNo":1,"orderLineNo":1,"quantityMilli":4000,"variances":["price"]},{"lineNo":2,"orderLineNo":2,"quantityMilli":5000,"variances":[]}]}},
+  {"supplierId":2,"invoicedOn":"2026-11-06","dueOn":"2026-12-06","currency":"ZAR","supplierInvoiceNumber":"CAP-1","category":"tools","taxInvoiceHeld":true,"capital":true,"lines":[{"description":"Table saw","quantityMilli":1000,"unit":"u","unitPriceMinor":100000,"taxBp":1500}],"totals":{"netMinor":100000,"taxMinor":15000,"grossMinor":115000},"match":{"status":"no_order","lines":[{"lineNo":1,"orderLineNo":null,"quantityMilli":1000,"variances":[]}]}}
+],
+"engine.supplier_invoice.void": [
+  {"billId":5,"reason":"Entered against the wrong supplier","voidedOn":"2026-11-12"}
+],
+"engine.supplier_payment.record": [
+  {"supplierId":2,"amountMinor":10000,"currency":"ZAR","paidOn":"2026-11-10","method":"eft","allocations":[{"billId":5,"amountMinor":10000}]},
+  {"supplierId":3,"amountMinor":50000,"currency":"ZAR","paidOn":"2026-10-03","method":"cheque","allocate":"oldest_first"}
+],
+"engine.supplier_prices.import": [
+  {"supplierId":2,"effectiveFrom":"2026-07-01","source":"list","currency":"ZAR","rows":[{"itemId":1,"costMinor":18500,"retailMinor":26429,"supplierCode":"BELLA NEO"},{"itemId":2,"costMinor":21000,"retailMinor":30000},{"itemId":3,"costMinor":44000,"retailMinor":62857,"unit":"Roll"}],"listName":"FINFloor retail and nett pricelist July 2026"}
+],
+"engine.tax_lock.set": [
+  {"lockDate":"2026-11-10"}
+],
+"engine.timeoff.cancel": [
+  {"timeOffId":3,"reason":"Plans changed"}
+],
+"engine.timeoff.record": [
+  {"partyId":3,"from":"2026-10-09","to":"2026-10-09","note":"doctor"}
+],
+"engine.year.close": [
+  {"yearEnd":"2026-02-28","reason":null}
+],
+"engine.year.reopen": [
+  {"yearEnd":"2026-02-28","reason":"A late bill"}
+],
+"engine.year_end.set": [
+  {"month":2,"day":28}
+]
+}

@@ -11,6 +11,7 @@ class HeldContext {
 }
 
 Future<HeldContext> loadHeldContext(EngineApi api, HeldAction held) async {
+  if (held.card != null) return const HeldContext(<int, String>{}, null); // the engine's card already carries the names
   final names = <int, String>{};
   Map<String, Object?>? draft;
   final ids = <int>{};

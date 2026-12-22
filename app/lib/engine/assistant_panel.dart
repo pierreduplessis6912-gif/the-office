@@ -328,7 +328,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       case AssistantKind.held:
         final held = t.held;
         return Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(held == null ? 'Waiting for your approval' : heldTitle(held.type), style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(held == null ? 'Waiting for your approval' : heldHeading(held), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           const Text('Nothing is recorded until you approve it.', style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
           if (held != null) for (final l in heldLines(held, names: t.names, draft: t.draft)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l.label), Flexible(child: Text(l.value, textAlign: TextAlign.right))])),

@@ -104,7 +104,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
       if (_said != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_said!, key: const Key('approve-said'), style: const TextStyle(color: OfficeColors.quiet))),
       DrillCard(children: [
-        DrillStory(heldTitle(h.type)),
+        DrillStory(heldHeading(h)),
         if (said != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(said, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
         for (final l in heldLines(h, names: item.names, draft: item.draft)) Ruled(l.label, l.value),
         if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('approve-note'), style: const TextStyle(color: OfficeColors.orb))),

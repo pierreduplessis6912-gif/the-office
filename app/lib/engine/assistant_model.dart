@@ -8,6 +8,8 @@ import 'dart:convert';
 
 import '../data/reminder_offer.dart';
 import '../slice_model.dart' show randFromMinor;
+import '../data/held_card.dart';
+export '../data/held_card.dart';
 
 const int _maxList = 50;
 const int _maxText = 400;
@@ -167,7 +169,10 @@ class HeldAction {
   final String type;
   final Map<String, Object?> payload;
   final String transcript;
-  const HeldAction({required this.id, required this.type, required this.payload, required this.transcript});
+
+  /// What is being approved, as the engine worded it; null from an engine that sends none, or when it cannot be read whole.
+  final HeldCard? card;
+  const HeldAction({required this.id, required this.type, required this.payload, required this.transcript, this.card});
 }
 
 HeldAction? parseHeld(int status, Object? body, int actionId) {
@@ -189,7 +194,7 @@ HeldAction? parseHeld(int status, Object? body, int actionId) {
       payload = _map(raw);
     }
     if (type == null || payload == null) return null;
-    return HeldAction(id: actionId, type: type, payload: payload, transcript: _text(m['source_transcript']) ?? '');
+    return HeldAction(id: actionId, type: type, payload: payload, transcript: _text(m['source_transcript']) ?? '', card: parseHeldCard(m['card']));
   }
   return null;
 }
@@ -227,57 +232,8 @@ List<HeldAction> parseHeldList(int status, Object? body) {
   return out;
 }
 
-String heldTitle(String type) {
-  switch (type) {
-    case 'engine.party.create':
-      return 'Add a customer or supplier';
-    case 'engine.party.edit':
-      return 'Change a customer or supplier';
-    case 'engine.expense.record':
-      return 'Record an expense';
-    case 'engine.expense.void':
-      return 'Void an expense';
-    case 'engine.supplier_invoice.record':
-      return 'Record a supplier bill';
-    case 'engine.payment.record':
-      return 'Record a payment';
-    case 'engine.supplier_payment.record':
-      return 'Pay a supplier';
-    case 'engine.payment.refund':
-      return 'Refund an overpayment';
-    case 'engine.refund.record':
-      return 'Refund credit';
-    case 'engine.job.create':
-      return 'Make a job';
-    case 'engine.job.schedule':
-      return 'Schedule a job';
-    case 'engine.job.assign':
-      return 'Put someone on a job';
-    case 'engine.job.cancel':
-      return 'Cancel a job';
-    case 'engine.job.link':
-      return 'Tie money to a job';
-    case 'engine.job.complete':
-      return 'Mark a job done';
-    case 'engine.job.snag_raise':
-      return 'Note a snag';
-    case 'engine.job.snag_close':
-      return 'Close a snag';
-    case 'engine.quotation.create':
-      return 'Make a quotation';
-    case 'engine.invoice.issue':
-      return 'Issue an invoice';
-    default:
-      final bare = type.startsWith('engine.') ? type.substring(7) : type;
-      return bare.replaceAll('_', ' ').replaceAll('.', ' ');
-  }
-}
-
-class HeldLine {
-  final String label;
-  final String value;
-  const HeldLine(this.label, this.value);
-}
+/// The title of a held action: the engine's own words when it sent a card.
+String heldHeading(HeldAction a) => a.card?.title ?? heldTitle(a.type);
 
 String _titleCase(String key) {
   final spaced = key.replaceAllMapped(RegExp(r'([a-z])([A-Z])'), (m) => '${m[1]} ${m[2]}');
@@ -288,6 +244,8 @@ String _yesNo(Object? v) => v == true ? 'Yes' : 'No';
 
 /// What the approver would be approving, in lines. [names] maps a record number to the name the engine's own record read gave (the held payload holds only numbers). Money is formatted, never worked out: the totals are the ones the engine stamped.
 List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, String>{}, Map<String, Object?>? draft}) {
+  final card = a.card;
+  if (card != null) return card.lines;
   final p = a.payload;
   final currency = _text(p['currency']);
   String money(Object? v) {
@@ -459,10 +417,15 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
     }
     return out;
   }
-  // any other held write: its plain fields, money formatted; nothing is invented
+  // any other held write: its plain fields, money formatted; nothing is invented, and what this cannot draw is said, never left out quietly
+  var hidden = false;
   for (final e in p.entries) {
     final v = e.value;
-    if (e.key == 'totals' || e.key == 'basedOn' || v is Map || v is List) continue;
+    if (e.key == 'basedOn') continue;
+    if (v is Map || v is List) {
+      hidden = true;
+      continue;
+    }
     if (e.key.endsWith('Minor')) {
       final m = money(v);
       if (m.isNotEmpty) out.add(HeldLine(_titleCase(e.key.substring(0, e.key.length - 5)), m));
@@ -474,6 +437,7 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
       out.add(HeldLine(_titleCase(e.key), v.toString()));
     }
   }
+  if (hidden) out.add(const HeldLine('Not shown here', 'Part of this could not be shown. Check it before you approve.'));
   return out;
 }
 

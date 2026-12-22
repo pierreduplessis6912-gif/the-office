@@ -172,7 +172,24 @@ const Map<String, String> engineFixtureJson = <String, String>{
         "type": "engine.party.create",
         "payload": "{\"kind\":\"organisation\",\"name\":\"Dlamini Timber\",\"roles\":[\"supplier\"]}",
         "source_transcript": "Add Dlamini Timber as a supplier",
-        "created_at": "2026-01-01 00:00:00"
+        "created_at": "2026-01-01 00:00:00",
+        "card": {
+          "title": "Add a customer or supplier",
+          "lines": [
+            {
+              "label": "Kind",
+              "value": "organisation"
+            },
+            {
+              "label": "Name",
+              "value": "Dlamini Timber"
+            },
+            {
+              "label": "Role",
+              "value": "supplier"
+            }
+          ]
+        }
       }
     ]
   }
@@ -186,7 +203,56 @@ const Map<String, String> engineFixtureJson = <String, String>{
         "type": "engine.expense.record",
         "payload": "{\"supplierId\":3,\"incurredOn\":\"2026-10-03\",\"method\":\"eft\",\"category\":\"materials\",\"currency\":\"ZAR\",\"amountsIncludeTax\":true,\"lines\":[{\"description\":\"Plywood\",\"amountMinor\":23000,\"taxBp\":1500}],\"amountPaidMinor\":23000,\"taxInvoiceHeld\":true,\"totals\":{\"netMinor\":20000,\"taxMinor\":3000,\"grossMinor\":23000}}",
         "source_transcript": "Bought plywood from Timber Supplies for R230 including VAT, paid by EFT, I have the invoice",
-        "created_at": "2026-01-01 00:00:00"
+        "created_at": "2026-01-01 00:00:00",
+        "card": {
+          "title": "Record an expense",
+          "lines": [
+            {
+              "label": "Supplier",
+              "value": "Timber Supplies"
+            },
+            {
+              "label": "Date",
+              "value": "3 October 2026"
+            },
+            {
+              "label": "Paid by",
+              "value": "EFT"
+            },
+            {
+              "label": "Category",
+              "value": "materials"
+            },
+            {
+              "label": "Amounts include VAT",
+              "value": "Yes"
+            },
+            {
+              "label": "Plywood",
+              "value": "R230.00, VAT 15%"
+            },
+            {
+              "label": "Amount paid",
+              "value": "R230.00"
+            },
+            {
+              "label": "Tax invoice held",
+              "value": "Yes"
+            },
+            {
+              "label": "Before VAT",
+              "value": "R200.00"
+            },
+            {
+              "label": "VAT",
+              "value": "R30.00"
+            },
+            {
+              "label": "Total",
+              "value": "R230.00"
+            }
+          ]
+        }
       }
     ]
   }
@@ -1178,7 +1244,32 @@ const Map<String, String> engineFixtureJson = <String, String>{
         "type": "engine.payment.record",
         "payload": "{\"partyId\":1,\"amountMinor\":50000,\"currency\":\"ZAR\",\"occurredOn\":\"2026-11-07\",\"method\":\"eft\",\"allocations\":[{\"documentId\":1,\"amountMinor\":50000}],\"basedOn\":{\"partyVersion\":11}}",
         "source_transcript": "Record R500 from Mokoena",
-        "created_at": "2026-01-01 00:00:00"
+        "created_at": "2026-01-01 00:00:00",
+        "card": {
+          "title": "Record a payment",
+          "lines": [
+            {
+              "label": "Customer",
+              "value": "Mokoena"
+            },
+            {
+              "label": "Amount",
+              "value": "R500.00"
+            },
+            {
+              "label": "Date",
+              "value": "7 November 2026"
+            },
+            {
+              "label": "Paid by",
+              "value": "EFT"
+            },
+            {
+              "label": "Invoice #1",
+              "value": "R500.00"
+            }
+          ]
+        }
       }
     ]
   }
@@ -1252,7 +1343,36 @@ const Map<String, String> engineFixtureJson = <String, String>{
         "type": "engine.payment.record",
         "payload": "{\"partyId\":1,\"amountMinor\":100000,\"currency\":\"ZAR\",\"occurredOn\":\"2026-11-07\",\"method\":\"eft\",\"allocations\":[{\"documentId\":1,\"amountMinor\":85000}],\"basedOn\":{\"partyVersion\":11}}",
         "source_transcript": "Record R1000 from Mokoena",
-        "created_at": "2026-01-01 00:00:00"
+        "created_at": "2026-01-01 00:00:00",
+        "card": {
+          "title": "Record a payment",
+          "lines": [
+            {
+              "label": "Customer",
+              "value": "Mokoena"
+            },
+            {
+              "label": "Amount",
+              "value": "R1,000.00"
+            },
+            {
+              "label": "Date",
+              "value": "7 November 2026"
+            },
+            {
+              "label": "Paid by",
+              "value": "EFT"
+            },
+            {
+              "label": "Invoice #1",
+              "value": "R850.00"
+            },
+            {
+              "label": "Not put on anything yet",
+              "value": "R150.00"
+            }
+          ]
+        }
       }
     ]
   }
