@@ -147,7 +147,7 @@ void main() {
     await t.pumpWidget(page(const Key('b')));
     await _settle(t);
     expect(find.text('Shop slip, Build It'), findsOneWidget);
-    await t.tap(find.text('Open where it belongs'));
+    await t.tap(find.textContaining('Open where it belongs'));
     expect(opened, <String>['document:12']);
   });
 
