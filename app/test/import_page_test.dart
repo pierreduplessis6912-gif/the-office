@@ -81,7 +81,7 @@ void main() {
     expect(api.sent.single.$1, 'parties.import');
     expect(api.sent.single.$2['role'], 'customer');
     expect((api.sent.single.$2['rows'] as List).map((r) => (r as Map)['name']), ['Dube', 'Zola']);
-    expect(find.textContaining('Waiting for your approval: add 2 customers'), findsOneWidget);
+    expect(find.text('Sent. It is waiting under Approve.'), findsOneWidget);
   });
 
   testWidgets('suppliers and products go to their own preview and their own proposal', (tester) async {

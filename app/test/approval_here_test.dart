@@ -72,8 +72,6 @@ Future<List<String>> _sendForm(WidgetTester t, _Api api) async {
   await t.pumpWidget(MaterialApp(home: Scaffold(body: PartyForm(api: api, onClose: () => closed.add('closed')))));
   await t.pump();
   await t.enterText(find.byKey(const Key('party-form-name')), 'Dlamini Timber');
-  await t.tap(find.text('Customer').first);
-  await t.pump();
   await t.tap(find.byKey(const Key('party-form-send')));
   await _settle(t);
   return closed;
@@ -134,6 +132,7 @@ void main() {
   testWidgets('tapping beside the card decides nothing', (t) async {
     final api = _Api();
     await _sendForm(t, api);
+    expect(find.byKey(const Key('here-approve')), findsOneWidget);
     await t.tapAt(const Offset(10, 10));
     await _settle(t);
     expect(find.byKey(const Key('here-approve')), findsNothing);
