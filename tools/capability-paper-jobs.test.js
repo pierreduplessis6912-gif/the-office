@@ -57,6 +57,7 @@ module.exports = kit.guard('paper jobs', async ({ check }) => {
   check(value(x.c, 'Counts on Kitchen floor') === 'R207.00' && value(x.c, 'Counts on Lounge blinds') === 'R138.00' && value(x.c, 'Total') === 'R460.00' && /for no job$/.test(value(x.c, 'Brackets')), `each part goes to its own job and a line may be for none (${show(x.c)})`);
   j = await jobs([...x.s, confirm(id)]); check(j[0].money.spentMinor === 20700 && j[1].money.spentMinor === 13800, 'and that is what the jobs carry');
   x = await steps(S, [{ place: 'split' }, { 'lines.0.apartMilli': '10' }]); check(status(x.r) === 422, `all of a line is not a part of it (${why(x.r)})`);
+  x = await steps(S, [{ place: 'split' }, { 'lines.1.apartMinor': '100.00' }]); check(status(x.r) === 422, `nor is all of an amount (${why(x.r)})`);
   x = await steps(S, [{ place: 'split' }, { 'lines.1.apartMinor': '25.00' }]); check(all(x.c, 'Brackets').length === 2 && /R75\.00/.test(all(x.c, 'Brackets')[0]) && /R25\.00/.test(all(x.c, 'Brackets')[1]), `a line that is one amount is divided by amount (${show(x.c)})`);
 
   // ---- 3. to the cent, on a slip and on a bill whose prices include VAT ----
