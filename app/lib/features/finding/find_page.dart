@@ -11,7 +11,7 @@ import '../../data/finder.dart';
 /// The engine's kinds and the words for them; null is everything.
 const List<(String?, String)> findKinds = <(String?, String)>[
   (null, 'Everything'), ('invoices', 'Invoices'), ('bills', 'Bills'), ('expenses', 'Expenses'), ('payments', 'Payments'), ('orders', 'Orders'), ('deliveries', 'Deliveries'), ('quotes', 'Quotations'), ('jobs', 'Jobs'),
-  ('people', 'Customers and suppliers'), ('items', 'Stock items'), ('credits', 'Credit and debit notes'), ('papers', 'Papers'), ('leads', 'Leads'), ('cases', 'Service cases'), ('assets', 'Vehicles and tools'),
+  ('people', 'Customers and suppliers'), ('items', 'Stock items'), ('credits', 'Credit and debit notes'), ('papers', 'Papers'), ('messages', 'Messages'), ('leads', 'Leads'), ('cases', 'Service cases'), ('assets', 'Vehicles and tools'),
 ];
 
 class FindPage extends StatefulWidget {

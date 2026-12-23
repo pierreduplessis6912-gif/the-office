@@ -15,8 +15,8 @@ class _Finder extends FixtureEngineApi implements FinderApi {
   final List<String> asked = <String>[];
 
   @override
-  Future<EngineResponse> find({String text = '', String? kind, bool open = false, int offset = 0}) async {
-    asked.add('$text|${kind ?? 'all'}|$open|$offset');
+  Future<EngineResponse> find({String text = '', String? kind, int? party, String? role, bool open = false, int offset = 0}) async {
+    asked.add('$text|${kind ?? 'all'}|$open|$offset${party == null ? '' : '|party $party'}${role == null ? '' : '|$role'}');
     if (fail) return const EngineResponse(500, <String, Object?>{});
     final none = text == 'zebra';
     return EngineResponse(200, <String, Object?>{
@@ -113,7 +113,7 @@ void main() {
 
   testWidgets('every kind the engine gives has a page, and Everything has the box', (t) async {
     final api = _Finder();
-    for (final kind in const <String>['document', 'party', 'movement', 'job', 'item', 'lead', 'case', 'asset', 'paper']) {
+    for (final kind in const <String>['document', 'party', 'movement', 'job', 'item', 'lead', 'case', 'asset', 'message', 'paper']) {
       final page = foundDoorFor(api)(FoundRecord(kind: kind, id: 1, title: 'x'));
       expect(page, isNot(isA<Scaffold>()), reason: kind);
     }

@@ -13,7 +13,7 @@ import 'orb_view.dart';
 String _openWords(AttentionEntry i) => i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill') ? 'Open the bill' : 'Open the invoice');
 
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.onRemind, this.onOpen, this.embedded = false});
+  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.everythingWords = 'Open Everything', this.onRemind, this.onOpen, this.embedded = false});
 
   /// What the family is called (Money, Jobs, Inbox).
   final String name;
@@ -22,6 +22,9 @@ class ItemsPage extends StatefulWidget {
   final bool embedded;
   final List<AttentionEntry> items;
   final VoidCallback onEverything;
+
+  /// What the last button says: the room it opens.
+  final String everythingWords;
 
   /// Opens the record an item is about (its invoice, bill or job). Null where there is nowhere to go (the gallery): no button is shown.
   final void Function(AttentionEntry item)? onOpen;
@@ -88,7 +91,7 @@ class _ItemsPageState extends State<ItemsPage> {
             if (_problem != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem!, key: const Key('remind-problem'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
           ],
           const SizedBox(height: 14),
-          DrillAction('Open Everything', onTap: widget.onEverything),
+          DrillAction(widget.everythingWords, onTap: widget.onEverything),
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
     return Scaffold(

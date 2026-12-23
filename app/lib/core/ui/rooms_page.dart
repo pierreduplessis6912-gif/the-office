@@ -1,4 +1,4 @@
-// Everything: the front door to the rooms. Home stays the orb and five embers; each room (Stock, the Calendar) and the full older list live behind this one page, so a new room never lands on Home.
+// Everything: the front door to the rooms. Home stays the orb and five embers; each room lives behind this one page, so a new room never lands on Home.
 import 'package:flutter/material.dart';
 
 import '../office_theme.dart';

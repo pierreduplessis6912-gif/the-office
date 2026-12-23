@@ -6,9 +6,13 @@ import '../../core/office_theme.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/found_list.dart';
+import '../../core/ui/room_page.dart';
 import '../../data/finder.dart';
+import '../../engine/bank_room.dart';
+import '../../engine/books_room.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/expense_form.dart';
+import '../../engine/insights_room.dart';
 import '../../engine/invoice_form.dart';
 import '../../engine/payment_form.dart';
 import '../../engine/refund_form.dart';
@@ -49,6 +53,9 @@ class _MoneyPageState extends State<MoneyPage> {
     if (mounted) setState(() => _turn += 1);
   }
 
+  /// The bank, the books and the insights: each its own page, one tap from here.
+  void _page(String name, Widget child) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: name, from: 'Money', tabs: [RoomTab('page', name, (_) => child)])));
+
   Widget _total(int minor) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Text(_kind == 'invoices' ? 'Owed to you: ${randFromMinor(minor)}' : 'You owe: ${randFromMinor(minor)}', key: const Key('money-total'), style: const TextStyle(fontSize: 20, color: OfficeColors.ink)),
@@ -69,6 +76,9 @@ class _MoneyPageState extends State<MoneyPage> {
                 _kind = kind;
                 _open = false;
               })),
+            ActionChip(key: const Key('money-bank'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The bank'), onPressed: () => _page('The bank', BankRoom(api: api))),
+            ActionChip(key: const Key('money-books'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The books'), onPressed: () => _page('The books', BooksRoom(api: api))),
+            ActionChip(key: const Key('money-insights'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Insights'), onPressed: () => _page('Insights', InsightsRoom(api: api))),
           ]),
           const SizedBox(height: 6),
           for (final (words, make) in _forms[_kind] ?? const <(String, _Form)>[]) DrillAction(words, key: Key('money-do-$words'), onTap: () => _form(make)),

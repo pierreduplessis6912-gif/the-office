@@ -1,4 +1,4 @@
-// The door from a calendar entry to its record (lib/features/records/record_door.dart): a document or a customer opens the engine's record page, a job is found in the jobs list (open first, then finished) and opens its job page, and a kind with no page gives null. Recorded client, no network.
+// The door from a calendar entry to its record (lib/features/records/record_door.dart): a document or a customer opens the engine's record page, a job is asked for by its number (open first, then finished) and opens its job page, and a kind with no page gives null. Recorded client, no network.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
@@ -16,9 +16,9 @@ class _Api extends FixtureEngineApi {
   final List<String?> asked = <String?>[];
 
   @override
-  Future<EngineResponse> jobs({String? status}) async {
-    asked.add(status);
-    return status == 'done' ? done : open;
+  Future<EngineResponse> read(String path) async {
+    asked.add(path);
+    return path == '/engine/jobs?id=7&status=any' ? open : done;
   }
 }
 
@@ -46,14 +46,15 @@ void main() {
     await _show(t, JobDoor(api: api, id: 7));
     expect(find.byType(JobPage), findsOneWidget);
     expect(find.text('Bathroom refit'), findsWidgets);
-    expect(api.asked, <String?>[null]);
+    expect(api.asked, <String?>['/engine/jobs?id=7&status=any']);
+    expect(find.byKey(const Key('job-page-menu')), findsOneWidget);
   });
 
-  testWidgets('a finished job is found in the finished list', (t) async {
-    final api = _Api(_jobs([_job(8, 'Gate')]), _jobs([_job(7, 'Bathroom refit')]));
+  testWidgets('a job that is finished opens the same way, and offers nothing that is only for an open one', (t) async {
+    final api = _Api(_jobs([<String, Object?>{..._job(7, 'Bathroom refit'), 'status': 'done'}]), _jobs([]));
     await _show(t, JobDoor(api: api, id: 7));
     expect(find.byType(JobPage), findsOneWidget);
-    expect(api.asked, <String?>[null, 'done']);
+    expect(find.byKey(const Key('job-page-menu')), findsNothing);
   });
 
   testWidgets('a job that cannot be found says so plainly', (t) async {

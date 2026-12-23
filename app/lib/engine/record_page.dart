@@ -8,9 +8,12 @@ import '../core/records_changed.dart';
 import '../core/ui/approval_here.dart';
 import '../core/ui/evidence_photos.dart';
 import '../core/ui/paper_button.dart';
+import '../core/ui/person_records.dart';
 import '../data/approvable.dart' show HeldEdits;
+import '../data/finder.dart' show FinderApi;
 import '../data/orb_asker.dart';
 import '../data/papers.dart';
+import '../features/records/record_door.dart' show foundDoorFor;
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
@@ -73,6 +76,9 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       _loading = false;
     });
   }
+
+  /// A customer or supplier: their page lists everything recorded with them (core/ui/person_records.dart) instead of the short lists every record has.
+  bool get _person => widget.kind == 'party' && widget.api is FinderApi;
 
   String _currency(SliceRecord r) {
     for (final f in r.fields) {
@@ -341,8 +347,9 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
                 Expanded(child: Text(f.display, style: const TextStyle(fontWeight: FontWeight.w500))),
               ]),
             ),
+        if (_person) PersonRecords(api: widget.api, door: foundDoorFor(widget.api), partyId: widget.id, customer: _field(r, 'roles').toLowerCase().contains('customer'), supplier: _field(r, 'roles').toLowerCase().contains('supplier'), mayChange: r.actions.any((a) => a.capability == 'party.edit' && a.valid)),
         for (final e in r.collections.entries)
-          if (e.value.isNotEmpty) ...[
+          if (e.value.isNotEmpty && !_person) ...[
             _heading(_label(e.key).toUpperCase()),
             if (e.key == 'photos' && widget.api is HeldEdits)
               EvidencePhotos(engine: widget.api as HeldEdits, photos: [for (final row in e.value) if (row['photoId'] is int) row['photoId'] as int])
@@ -355,7 +362,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
               }),
           ],
         ..._actionButtons(r),
-        if (r.relations.isNotEmpty) ...[
+        if (r.relations.isNotEmpty && !_person) ...[
           _heading('CONNECTED'),
           for (final rel in r.relations)
             ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(rel.label), trailing: const Icon(Icons.chevron_right), onTap: () => _open(rel.ref)),

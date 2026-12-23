@@ -16,11 +16,15 @@ String dayWords(String iso) {
 }
 
 class FoundList extends StatefulWidget {
-  const FoundList({super.key, required this.api, required this.door, this.text = '', this.kind, this.open = false, this.empty = 'Nothing yet.', this.header});
+  const FoundList({super.key, required this.api, required this.door, this.text = '', this.kind, this.party, this.role, this.open = false, this.empty = 'Nothing yet.', this.header});
   final FinderApi api;
   final FoundDoor door;
   final String text;
   final String? kind;
+
+  /// Only what belongs to this customer or supplier; and, with people, only customers or only suppliers.
+  final int? party;
+  final String? role;
   final bool open;
 
   /// What is said when there is nothing.
@@ -52,7 +56,7 @@ class _FoundListState extends State<FoundList> with ReloadOnChange<FoundList> {
   @override
   void didUpdateWidget(FoundList old) {
     super.didUpdateWidget(old);
-    if (old.text != widget.text || old.kind != widget.kind || old.open != widget.open) _read();
+    if (old.text != widget.text || old.kind != widget.kind || old.party != widget.party || old.role != widget.role || old.open != widget.open) _read();
   }
 
   @override
@@ -66,7 +70,7 @@ class _FoundListState extends State<FoundList> with ReloadOnChange<FoundList> {
     });
     FoundRecords? got;
     try {
-      final r = await widget.api.find(text: widget.text, kind: widget.kind, open: widget.open, offset: next ? _rows.length : 0);
+      final r = await widget.api.find(text: widget.text, kind: widget.kind, party: widget.party, role: widget.role, open: widget.open, offset: next ? _rows.length : 0);
       got = parseFound(r.status, r.body);
     } catch (_) {
       got = null;

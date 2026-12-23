@@ -2,14 +2,14 @@
 import '../engine/engine_api.dart';
 
 abstract class FinderApi {
-  /// GET /engine/find. [kind] is one of the engine's words (invoices, bills, payments…); [open] keeps only what is still open.
-  Future<EngineResponse> find({String text = '', String? kind, bool open = false, int offset = 0});
+  /// GET /engine/find. [party] keeps only what belongs to that customer or supplier; [role] (customer or supplier) goes with people. [kind] is one of the engine's words (invoices, bills, payments…); [open] keeps only what is still open.
+  Future<EngineResponse> find({String text = '', String? kind, int? party, String? role, bool open = false, int offset = 0});
 }
 
 class FoundRecord {
   const FoundRecord({required this.kind, required this.id, required this.title, this.who = '', this.date = '', this.amountMinor, this.status = '', this.openMinor});
 
-  /// What kind of page opens it: document, movement, party, item, job, lead, case, asset or paper.
+  /// What kind of page opens it: document, movement, party, item, job, lead, case, asset, message or paper.
   final String kind;
   final int id;
   final String title;

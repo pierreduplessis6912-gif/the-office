@@ -134,22 +134,23 @@ export const recordsGet: ReadCapability<{ kind: RecordKind; id: number }> = {
   },
 };
 // Finding customers and suppliers: by part of the current name, by role, or both; with neither it lists them all (up to 50, and says when there are more).
-export const partiesFind: ReadCapability<{ name?: string; role?: string }> = {
+export const partiesFind: ReadCapability<{ id?: number; name?: string; role?: string }> = {
   id: "parties.find",
   label: "Finding customers and suppliers",
   permissions: ["party.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["name", "role"]);
+    const s = stray(params, ["id", "name", "role"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { name?: string; role?: string } = {};
+    const out: { id?: number; name?: string; role?: string } = {};
+    if (params.id !== undefined) { if (!whole(params.id)) return { ok: false, reason: "id must be a record number" }; out.id = params.id; }
     if (params.name !== undefined) { if (typeof params.name !== "string" || !params.name.trim()) return { ok: false, reason: "name must be text" }; out.name = params.name.trim(); }
     if (params.role !== undefined) { if (typeof params.role !== "string" || !(PARTY_ROLES as readonly string[]).includes(params.role)) return { ok: false, reason: `role must be ${PARTY_ROLES.join(" or ")}` }; out.role = params.role; }
     return { ok: true, value: out };
   },
   async run(env, viewer, value) {
     const needle = value.name ? value.name.toLowerCase() : null;
-    const hits = (await allProfiles(env)).filter((p) => (!needle || p.name.toLowerCase().includes(needle)) && (!value.role || p.roles.includes(value.role)));
+    const hits = (await allProfiles(env)).filter((p) => (value.id === undefined || p.id === value.id) && (!needle || p.name.toLowerCase().includes(needle)) && (!value.role || p.roles.includes(value.role)));
     return {
       parties: hits.slice(0, 50).map((p) => ({ ref: { kind: "party", id: p.id }, id: p.id, name: p.name, kind: p.kind, roles: p.roles, contact: showValue(viewer) ? p.contact : Object.fromEntries(Object.entries(p.contact).filter(([k]) => k !== "hourlyRateMinor")) })),
       count: hits.length, truncated: hits.length > 50, derivedBy: "parties.allProfiles",
@@ -1740,13 +1741,14 @@ export const jobLink: CapabilityContract<{ jobId: number; documentId: number }> 
 
 // The business's own date (the Worker's clock is UTC, the business runs on SAST, UTC+2 with no daylight saving), read as UTC so the shift is applied once.
 export const businessToday = () => new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
-export const jobsFind: ReadCapability<{ partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string }> = {
+export const jobsFind: ReadCapability<{ id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string }> = {
   id: "jobs.find", label: "Finding jobs", permissions: ["job.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["partyId", "assigneeId", "status", "from", "to", "asOf"]);
+    const s = stray(params, ["id", "partyId", "assigneeId", "status", "from", "to", "asOf"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string } = {};
+    const out: { id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string } = {};
+    if (params.id !== undefined) { if (!whole(params.id)) return { ok: false, reason: "id must be a record number" }; out.id = params.id; }
     if (params.partyId !== undefined) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
     if (params.assigneeId !== undefined) { if (!whole(params.assigneeId)) return { ok: false, reason: "assigneeId must be a record number" }; out.assigneeId = params.assigneeId; }
     if (params.status !== undefined) { if (typeof params.status !== "string" || !["open", "done", "cancelled", "any"].includes(params.status)) return { ok: false, reason: "status must be open, done, cancelled or any" }; out.status = params.status as "open" | "done" | "cancelled" | "any"; }
@@ -2058,9 +2060,10 @@ export const inboxFind: ReadCapability<Find> = {
   id: "inbox.find", label: "Messages that arrived", permissions: [],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["partyId", "jobId", "status", "channel", "q", "limit"]);
+    const s = stray(params, ["id", "partyId", "jobId", "status", "channel", "q", "limit"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
     const out: Find = {};
+    if (params.id !== undefined) { if (!whole(params.id)) return { ok: false, reason: "id must be a record number" }; out.id = params.id; }
     if (params.partyId !== undefined) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
     if (params.jobId !== undefined) { if (!whole(params.jobId)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = params.jobId; }
     if (params.status !== undefined) { if (params.status !== "matched" && params.status !== "unmatched" && params.status !== "all") return { ok: false, reason: "status must be matched, unmatched or all" }; out.status = params.status; }

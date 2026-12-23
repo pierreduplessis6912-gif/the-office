@@ -1,4 +1,4 @@
-// What the live app shows once signed in, put together in one place (a feature does not import another, so the joining lives here, beside live_main.dart): the orb loop is the front door, the earlier rooms are behind "Everything" until slice 3 rebuilds them, and both share one engine connection so a fresh Google sign-in for a money approval is asked for once.
+// What the live app shows once signed in, put together in one place (a feature does not import another, so the joining lives here, beside live_main.dart): the orb loop is the front door and the six rooms are behind "Everything" (the earlier app is no longer reached from here), and both share one engine connection so a fresh Google sign-in for a money approval is asked for once.
 import 'package:flutter/material.dart';
 
 import 'core/config.dart';
@@ -9,21 +9,38 @@ import 'data/phone_calendar_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
 import 'data/step_up.dart';
-import 'engine/engine_live_home.dart';
+import 'core/ui/office_rooms.dart';
+import 'core/ui/room_page.dart';
+import 'data/finder.dart';
+import 'engine/attention_room.dart';
+import 'engine/daily_summary.dart';
+import 'engine/daily_summary_platform.dart';
+import 'engine/engine_api.dart';
 import 'engine/http_engine_api.dart';
-import 'engine/voice_recorder.dart';
-import 'engine/voice_recorder_device.dart';
+import 'engine/memory_room.dart';
+import 'engine/pack_rooms.dart' show InboxRoom;
+import 'engine/review_room.dart';
+import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
+import 'features/glossary/glossary_page.dart';
+import 'features/jobs/jobs_page.dart';
 import 'features/money/money_page.dart';
 import 'features/orb_loop/loop_screen.dart';
+import 'features/people/people_page.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
+import 'features/settings/settings_page.dart';
+import 'features/setup/import_page.dart';
+import 'features/setup/try_it_page.dart';
+import 'features/setup/welcome_gate.dart';
+import 'features/stock/stock_room_page.dart';
+import 'features/team/team_page.dart';
 
 class LiveHome {
-  VoiceRecorder? _recorder;
   SpeechInput? _speech;
   final PhoneAlerts _alerts = createPhoneAlerts();
   final PhoneCalendar _phoneCalendar = createPhoneCalendar();
+  late final DailySummary _summary = createDailySummary();
   StepUp? _stepUp;
   String? _stepUpToken;
 
@@ -36,10 +53,40 @@ class LiveHome {
   }
 
   Widget build(String token, VoidCallback onSignOut) {
-    _recorder ??= DeviceVoiceRecorder();
     _speech ??= DeviceSpeechInput();
-    Widget everything(BuildContext context) => EngineLiveHome(baseUrl: officeApiBase, sessionToken: token, onSignOut: onSignOut, voiceRecorder: _recorder, apiFactory: _engine);
     final api = _engine(officeApiBase, token);
-    return LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, everything: everything, record: recordDoorFor(api), quotes: (a) => QuotesPage(api: a), find: (_) => FindPage(api: api, door: foundDoorFor(api)), money: (_, onFind) => MoneyPage(api: api, door: foundDoorFor(api), onFind: onFind));
+    return WelcomeGate(
+      api: api,
+      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: officeRooms(api, summary: _summary, onSignOut: onSignOut), record: recordDoorFor(api), find: (_) => FindPage(api: api, door: foundDoorFor(api))),
+    );
   }
+}
+
+/// Every room behind Everything. There is no other list of the app's pages: what is not reached from here, from Find or from Home cannot be reached at all.
+OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required VoidCallback onSignOut}) {
+  final door = foundDoorFor(api);
+  Widget addList(BuildContext _) => RoomPage(name: 'Add a list', from: 'Back', tabs: [RoomTab('import', 'Add a list', (_) => ImportPage(api: api))]);
+  void open(BuildContext c, WidgetBuilder page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: page));
+  return OfficeRooms(
+    people: (a, _) => PeoplePage(api: a, door: door, addList: addList),
+    quotes: (a, _) => QuotesPage(api: a, door: door),
+    jobs: (a, _) => JobsPage(api: a, door: door),
+    money: (a, ways) => MoneyPage(api: a, door: door, onFind: ways.find),
+    stock: (a, ways) => StockRoomPage(api: a, door: door, onCount: ways.count),
+    inbox: (a, _) => RoomPage(name: 'Inbox', tabs: [
+      RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
+    ]),
+    attention: (a, _) => RoomPage(name: 'What needs attention', tabs: [
+      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onOpen: (i) => open(c, (_) => door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
+      RoomTab('review', 'Review my business', (_) => ReviewRoom(api: a)),
+    ]),
+    settings: (a, _) => SettingsPage(api: a, summary: summary, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [
+      SettingsEntry('Your business and logo', (_) => StationeryRoom(api: a)),
+      SettingsEntry('Your team', (_) => TeamPage(api: a)),
+      SettingsEntry('Memory', (_) => MemoryRoom(api: a), note: 'What The Office remembers'),
+      SettingsEntry('Your words', (_) => GlossaryPage(api: a)),
+      SettingsEntry('What you can say', (_) => TryItPage(api: a)),
+      SettingsEntry('Add a list', (_) => ImportPage(api: a), note: 'Customers, suppliers, products'),
+    ]),
+  );
 }

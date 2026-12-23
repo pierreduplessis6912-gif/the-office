@@ -6,7 +6,7 @@ const kit = require('./engine-kit.js');
 module.exports = kit.guard('finder', async ({ check }) => {
   const eng = kit.loadEngine();
   if (!eng || !eng.finder) { check(false, 'the engine exposes the finder'); return; }
-  const AV = [...kit.ALL_CAPABILITIES, 'party.create', 'item.create', 'location.create', 'job.create', 'job.cancel', 'purchase_order.create', 'goods.receive', 'supplier_invoice.record', 'supplier_payment.record', 'supplier_invoice.void', 'expense.record', 'expense.void', 'lead.create', 'lead.lose', 'case.open', 'case.resolve', 'asset.register', 'asset.create', 'asset.retire', 'invoice.issue', 'quotation.create', 'records.find'];
+  const AV = [...kit.ALL_CAPABILITIES, 'inbox.find', 'jobs.find', 'parties.find', 'party.create', 'item.create', 'location.create', 'job.create', 'job.cancel', 'purchase_order.create', 'goods.receive', 'supplier_invoice.record', 'supplier_payment.record', 'supplier_invoice.void', 'expense.record', 'expense.void', 'lead.create', 'lead.lose', 'case.open', 'case.resolve', 'asset.register', 'asset.create', 'asset.retire', 'invoice.issue', 'quotation.create', 'records.find'];
   const run = (spec) => kit.route({ env: { BUSINESS_ID: 'eng-a' }, seed: kit.seedReceivables(AV), ...spec });
   const propose = (capability, payload, role = 'owner') => ({ method: 'POST', path: '/engine/proposals', role, body: { capability, payload, transcript: 'as said' } });
   const confirm = (id, role = 'owner') => ({ method: 'POST', path: `/actions/${id}/confirm`, role, body: {} });
@@ -55,6 +55,24 @@ module.exports = kit.guard('finder', async ({ check }) => {
   check(titles(await find({ text: 'squeaky' }))[0] === 'Squeaky plank|Resolved service case' && titles(await find({ text: 'bakkie' }))[0] === 'White bakkie|Retired', 'so are a resolved service case and a retired vehicle');
   const people = await find({ kind: 'people' }); check(people.records.length >= 2 && people.records.some((p) => p.status === 'Supplier'), 'people are listed with what they are');
 
+  // ---- one customer or supplier: everything of theirs, and nothing of anyone else's ----
+  const theirs = await find({ party: S, limit: 100 }), whose = new Set(theirs.records.map((x) => x.who));
+  check(['Order', 'Delivery', 'Bill', 'Payment made', 'Expense'].every((k) => theirs.records.some((x) => x.title.startsWith(k))) && whose.size === 1 && whose.has('Floornet'), `a supplier's page has their orders, deliveries, bills, expenses and payments (${titles(theirs).join('; ')})`);
+  const hers = await find({ party: 1, limit: 100 });
+  check(hers.records.some((x) => x.ref.kind === 'job') && hers.records.some((x) => x.ref.kind === 'case') && !hers.records.some((x) => x.who === 'Floornet' || ['item', 'asset', 'party', 'paper'].includes(x.ref.kind)), `a customer's page has their jobs and service cases too (${titles(hers).join('; ')})`);
+  check((await find({ party: 1, kind: 'bills' })).openMinor === 0 && (await find({ party: 1, kind: 'invoices' })).openMinor > 0 && (await find({ party: S, kind: 'invoices' })).openMinor === 0 && (await find({ party: S, kind: 'payments' })).records.every((x) => x.who === 'Floornet'), 'what is owed is worked out for that one alone');
+  const suppliers = await find({ kind: 'people', role: 'supplier' }), customers = await find({ kind: 'people', role: 'customer' });
+  check(suppliers.records.length > 0 && suppliers.records.every((x) => x.status.includes('Supplier')) && customers.records.length > 0 && customers.records.every((x) => x.status.includes('Customer')), 'customers and suppliers can be listed apart');
+
+  // ---- messages ----
+  W.push({ method: 'POST', path: '/engine/inbox', role: 'owner', body: { channel: 'whatsapp', fromName: 'Floornet', fromAddress: '0355501234', body: 'Your underlay is on the truck' } }, { method: 'POST', path: '/engine/inbox', role: 'owner', body: { channel: 'sms', fromName: 'Stranger', fromAddress: '0829998888', body: 'Do you do vinyl?' } });
+  const said = await find({ text: 'truck' }), M = said.records.find((x) => x.ref.kind === 'message'), stranger = (await find({ text: 'vinyl', kind: 'messages' })).records[0];
+  check(M && M.who === 'Floornet' && stranger && stranger.status === 'Message, nobody matched yet', `a message is found by what it says (${JSON.stringify([M, stranger])})`);
+  check((await find({ party: S, kind: 'messages' })).records.length === 1 && (await find({ kind: 'messages' })).records.length === 2 && (await find({ kind: 'messages' }, 'installer')).records.length === 0, "it is among its sender's, and not shown to field staff");
+  const at = async (p) => { const r = await run({ before: W, method: 'GET', path: p, role: 'owner' }); return body(r).result || {}; };
+  check((await at(`/engine/inbox?id=${M.ref.id}`)).messages.length === 1 && (await at('/engine/jobs?id=1&status=any')).jobs[0].status === 'cancelled' && (await at('/engine/jobs?id=99&status=any')).jobs.length === 0 && (await at(`/engine/parties?id=${S}`)).parties[0].name === 'Floornet' && (await at(`/engine/parties?id=${S}`)).parties.length === 1, 'one message, one job and one supplier can each be asked for by their number, whatever their state');
+  for (const [q, why] of [[{ party: 'x' }, 'a party that is no number'], [{ role: 'customer' }, 'a role without people'], [{ kind: 'people', role: 'king' }, 'a role that is not one']]) check((await find(q)).status === 422, `${why} is refused`);
+
   // ---- pages ----
   const whole = (await find({ limit: 100 })).records.map((x) => `${x.ref.kind}${x.ref.id}`), parts = [];
   for (let at = 0, more = true; more && at < 100; at += 2) { const f = await find({ limit: 2, offset: at }); parts.push(...f.records.map((x) => `${x.ref.kind}${x.ref.id}`)); more = f.more; }
@@ -81,6 +99,23 @@ module.exports = kit.guard('finder', async ({ check }) => {
   check(facts.length > 8 && facts.every((f) => found.has(f) || PART_OF[f]), `every kind of record can be found or belongs to one that can: a new kind fails here until it has a way in (${facts.filter((f) => !found.has(f) && !PART_OF[f]).join(', ') || 'all reached'})`);
   check([...found].every((k) => door.includes(`'${k}'`)), `every kind that is found has a page in the app (${[...found].join(', ')})`);
   check(eng.finder.FIND_KINDS.every((k) => page.includes(`('${k}', `)), 'every kind can be chosen on the Find page');
+
+  // ---- the app: every page that exists can be got to from the live app's own start ----
+  const lib = path.join(__dirname, '..', 'app', 'lib'), dart = {};
+  const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.name.endsWith('.dart')) dart[path.relative(lib, p)] = fs.readFileSync(p, 'utf8'); } };
+  walk(lib);
+  const own = (text) => text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  const pages = {}; for (const [file, text] of Object.entries(dart)) for (const m of own(text).matchAll(/class ([A-Z]\w*(?:Room|Page|Home|Shell|Panel)) extends State(?:less|ful)Widget/g)) pages[m[1]] = file;
+  const starts = ['live_main.dart'], seen = new Set(starts);
+  while (starts.length) {
+    const file = starts.pop(), code = own(dart[file]);
+    for (const m of code.matchAll(/import '([^']+\.dart)'([^;]*);/g)) { if (m[1].startsWith('package:')) continue; const to = path.normalize(path.join(path.dirname(file), m[1])); if (dart[to] && !seen.has(to)) { seen.add(to); starts.push(to); } }
+  }
+  // the pages of the EARLIER app (main.dart, what production runs today) and the component gallery: replaced by a room, never offered in the live app
+  const EARLIER = ['EngineLiveHome', 'EngineShell', 'AssistantPanel', 'PendingRoom', 'InvoicesRoom', 'BillsRoom', 'ExpensesRoom', 'PartiesRoom', 'StockRoom', 'GalleryPage', 'EngineDemoHome', 'OfficeHome'];
+  const lost = Object.keys(pages).filter((p) => !(seen.has(pages[p]) && [...seen].some((f) => new RegExp(`(?<!class |const |State<)\\b${p}\\(`).test(own(dart[f]).replace(new RegExp(`const ${p}\\(\\{`, 'g'), '')))) && !EARLIER.includes(p));
+  check(Object.keys(pages).length > 25 && lost.length === 0, `every page in the app can be reached from its start, or is of the earlier app (${lost.join(', ') || `${Object.keys(pages).length} pages`})`);
+  check(!own(dart['live_home.dart']).includes('EngineLiveHome'), 'the earlier app is not behind the rooms any more');
 });
 
 if (require.main === module) kit.standalone(module.exports);

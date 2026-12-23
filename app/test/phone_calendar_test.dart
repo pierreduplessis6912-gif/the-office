@@ -70,7 +70,7 @@ void main() {
 
   testWidgets('the home screen hands the same plan to the phone\'s alarms and the phone\'s calendar: only timed, open, future reminders', (t) async {
     final calls = Calls();
-    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: LoopScreen(api: RemEngine(), everything: (_) => const SizedBox(), alerts: calls, phoneCalendar: calls)));
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: LoopScreen(api: RemEngine(), alerts: calls, phoneCalendar: calls)));
     await t.pump();
     await t.pump(const Duration(milliseconds: 900));
     expect(calls.seen, isNotEmpty);

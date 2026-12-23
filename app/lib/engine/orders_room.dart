@@ -2,6 +2,7 @@
 // READS; an order is raised, received or cancelled through a held proposal the person approves. Nothing here computes a figure.
 import 'package:flutter/material.dart';
 
+import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -16,7 +17,10 @@ class OrdersRoom extends StatefulWidget {
   State<OrdersRoom> createState() => _OrdersRoomState();
 }
 
-class _OrdersRoomState extends State<OrdersRoom> {
+class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom> {
+  @override
+  void reload() => _load();
+
   List<AssistantOrder> _rows = <AssistantOrder>[];
   bool _loading = true;
   bool _failed = false;

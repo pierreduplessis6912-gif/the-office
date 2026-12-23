@@ -2,6 +2,7 @@
 // nothing here computes a stage, a due date or a clash, and nothing here changes anything (every change is a held action, made by voice or from a form and approved in Pending). A room says plainly when it is empty and when it could not be read.
 import 'package:flutter/material.dart';
 
+import '../core/records_changed.dart';
 import '../core/ui/message_file_page.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
@@ -65,7 +66,7 @@ String _cut(String text, int max) => text.length <= max ? text : '${text.substri
 String _join(List<String> parts) => parts.where((p) => p.isNotEmpty).join(' · ');
 
 /// The inbox: what came in, newest first as the engine sends it; a message nobody has matched says so.
-PackView? parseInbox(int status, Object? body) {
+PackView? parseInbox(int status, Object? body, {int cut = 160}) {
   final r = _result(status, body);
   if (r == null) return null;
   final rows = <PackRow>[];
@@ -75,7 +76,7 @@ PackView? parseInbox(int status, Object? body) {
     final who = _s(m['fromName']).isNotEmpty ? _s(m['fromName']) : (_s(m['fromAddress']).isNotEmpty ? _s(m['fromAddress']) : 'Someone');
     final matched = m['match'] is Map;
     final incoming = _s(m['direction']) != 'out';
-    rows.add(PackRow(who, _cut(text, 160), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: ((_s(m['channel']) == 'photo' || _s(m['channel']) == 'voice') && _i(m['captureId']) != null) || _files(m['files']).isNotEmpty ? _i(m['id']) : null, files: _files(m['files']), fileKind: _i(m['captureId']) == null ? null : (_s(m['channel']) == 'photo' ? 'photo' : (_s(m['channel']) == 'voice' ? 'voice' : null)), matchMessageId: !matched && incoming ? _i(m['id']) : null));
+    rows.add(PackRow(who, _cut(text, cut), tag: matched ? _s(m['channel']) : (incoming ? 'Waiting for you' : _s(m['channel'])), warn: !matched && incoming, partyId: matched ? _i((m['match'] as Map)['partyId']) : null, recordId: ((_s(m['channel']) == 'photo' || _s(m['channel']) == 'voice') && _i(m['captureId']) != null) || _files(m['files']).isNotEmpty ? _i(m['id']) : null, files: _files(m['files']), fileKind: _i(m['captureId']) == null ? null : (_s(m['channel']) == 'photo' ? 'photo' : (_s(m['channel']) == 'voice' ? 'voice' : null)), matchMessageId: !matched && incoming ? _i(m['id']) : null));
   }
   final waiting = _i(r['unmatchedCount']) ?? 0;
   return PackView(rows, summary: waiting > 0 ? '$waiting waiting to be matched to a customer' : '', truncated: r['truncated'] == true);
@@ -188,7 +189,10 @@ class PackRoom extends StatefulWidget {
   State<PackRoom> createState() => _PackRoomState();
 }
 
-class _PackRoomState extends State<PackRoom> {
+class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
+  @override
+  void reload() => _load();
+
   PackView? _view;
   bool _loading = true;
   bool _failed = false;
@@ -312,9 +316,12 @@ class _PackRoomState extends State<PackRoom> {
 
 class InboxRoom extends StatelessWidget {
   final EngineApi api;
-  const InboxRoom({super.key, required this.api});
+
+  /// Only this one message, with all its words.
+  final int? only;
+  const InboxRoom({super.key, required this.api, this.only});
   @override
-  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: '/engine/inbox', parse: parseInbox, emptyText: 'No messages yet.', failedText: 'I could not read the inbox.', actions: (row) => [for (final (k, f) in row.files.indexed) PackAction(f.isImage ? 'See ${f.name}' : '${f.name} (${f.sizeText})', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: f.name, file: k, cannotOpen: f.isImage || f.isPdf ? null : '${f.name} (${f.mime}, ${f.sizeText}) is kept with the email. This phone cannot open this kind of file yet.')), if (row.files.isEmpty) row.fileKind == 'voice' ? PackAction('Play the voice note', (api, r) => MessageVoicePage(api: api, messageId: r.recordId!, title: r.title)) : PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
+  Widget build(BuildContext context) => PackRoom(api: api, keyPrefix: 'inbox', path: only == null ? '/engine/inbox' : '/engine/inbox?id=$only', parse: only == null ? parseInbox : (s, b) => parseInbox(s, b, cut: 8000), emptyText: only == null ? 'No messages yet.' : 'That message is not available.', failedText: 'I could not read the inbox.', actions: (row) => [for (final (k, f) in row.files.indexed) PackAction(f.isImage ? 'See ${f.name}' : '${f.name} (${f.sizeText})', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: f.name, file: k, cannotOpen: f.isImage || f.isPdf ? null : '${f.name} (${f.mime}, ${f.sizeText}) is kept with the email. This phone cannot open this kind of file yet.')), if (row.files.isEmpty) row.fileKind == 'voice' ? PackAction('Play the voice note', (api, r) => MessageVoicePage(api: api, messageId: r.recordId!, title: r.title)) : PackAction('See the photo', (api, r) => MessageFilePage(api: api, messageId: r.recordId!, title: r.title))]);
 }
 
 class LeadsRoom extends StatelessWidget {

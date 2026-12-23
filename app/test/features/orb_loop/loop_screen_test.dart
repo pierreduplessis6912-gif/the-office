@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
+import 'package:the_office/core/ui/office_rooms.dart';
 import 'package:the_office/core/ui/orb_view.dart';
 import 'package:the_office/data/orb_asker.dart';
 import 'package:the_office/data/speech_input.dart';
@@ -95,7 +96,7 @@ class FakeSpeech implements SpeechInput {
 Widget host(FakeApi api, {SpeechInput? speech}) => MaterialApp(
       theme: officeTheme(),
       builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(disableAnimations: true), child: w!),
-      home: LoopScreen(api: api, speech: speech, everything: (_) => const Scaffold(body: Text('The rest of the app'))),
+      home: LoopScreen(api: api, speech: speech),
     );
 
 void main() {
@@ -120,25 +121,37 @@ void main() {
     expect(find.bySemanticsLabel('Inbox'), findsOneWidget);
     await t.tap(find.textContaining('Everything'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Everything else'));
-    await t.pumpAndSettle();
-    expect(find.text('The rest of the app'), findsOneWidget);
+    expect(find.text('Everything else'), findsNothing);   // there is no older app behind the rooms any more
     h.dispose();
   });
 
-  testWidgets('Everything offers Quotations as a room when the app hands one in, and opens it', (t) async {
+  testWidgets('Everything has the six rooms and what comes in, each opens, and an ember leads to its whole room', (t) async {
     phone(t);
+    Widget page(String name) => Scaffold(body: Text('The $name room'));
+    final rooms = OfficeRooms(people: (_, w) => page('people'), quotes: (_, w) => page('quotes'), jobs: (_, w) => page('jobs'), money: (_, w) => page('money'), stock: (_, w) => page('stock'), inbox: (_, w) => page('inbox'), attention: (_, w) => page('attention'), settings: (_, w) => page('settings'));
     await t.pumpWidget(MaterialApp(
       theme: officeTheme(),
       builder: (c, w) => MediaQuery(data: MediaQuery.of(c).copyWith(disableAnimations: true), child: w!),
-      home: LoopScreen(api: FakeApi(), everything: (_) => const Scaffold(body: Text('The rest of the app')), quotes: (_) => const Scaffold(body: Text('The quotes room'))),
+      home: LoopScreen(api: FakeApi(), rooms: rooms),
     ));
     await t.pumpAndSettle();
     await t.tap(find.textContaining('Everything'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Quotations'));
+    for (final (row, name) in const <(String, String)>[('People', 'people'), ('Quotes', 'quotes'), ('Jobs', 'jobs'), ('Money', 'money'), ('Stock', 'stock'), ('Inbox', 'inbox'), ('What needs attention', 'attention'), ('Settings', 'settings')]) {
+      await t.ensureVisible(find.text(row).last);
+      await t.tap(find.text(row).last);
+      await t.pumpAndSettle();
+      expect(find.text('The $name room'), findsOneWidget, reason: row);
+      t.state<NavigatorState>(find.byType(Navigator)).pop();
+      await t.pumpAndSettle();
+    }
+    t.state<NavigatorState>(find.byType(Navigator)).pop();
     await t.pumpAndSettle();
-    expect(find.text('The quotes room'), findsOneWidget);
+    await t.tap(find.text('Jobs'));
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Open the whole Jobs room'));
+    await t.pumpAndSettle();
+    expect(find.text('The jobs room'), findsOneWidget);
   });
 
   testWidgets('typing a question: the answer, the proof behind a line, and back home', (t) async {

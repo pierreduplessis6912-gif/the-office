@@ -6,6 +6,7 @@ import '../../core/office_theme.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
+import '../../core/ui/office_rooms.dart';
 import '../../core/ui/papers_page.dart';
 import '../../core/ui/rooms_page.dart';
 import '../../core/ui/stock_page.dart';
@@ -31,18 +32,14 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar, this.record, this.quotes, this.find, this.money});
+  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.alerts, this.phoneCalendar, this.record, this.find});
   final EngineApi api;
 
-  /// The rest of the app, until its rooms are rebuilt: opened from "Everything".
-  final WidgetBuilder everything;
+  /// The rooms behind Everything, handed in by the app (a feature may not import another feature). Null: only the ones this screen has itself.
+  final OfficeRooms? rooms;
 
-  /// The Quotations room, handed in by the app (a feature may not import another feature). Null: the room is not offered.
-  final Widget Function(EngineApi api)? quotes;
-
-  /// Find, and the Money room (which has its own way to Find), handed in the same way.
+  /// Find, handed in the same way.
   final Widget Function(EngineApi api)? find;
-  final Widget Function(EngineApi api, VoidCallback onFind)? money;
 
   /// The page for one record (kind, id), or null when there is none; given by the app's joining file. Without it, a calendar entry's button goes to Everything.
   final Widget? Function(String kind, int id)? record;
@@ -134,8 +131,6 @@ class _LoopScreenState extends State<LoopScreen> {
     if (api is StockApi) _open(StockPage(api: api as StockApi, onCount: api is CountApi ? _count : null));
   }
 
-  void _quotes() => _open(widget.quotes!(widget.api));
-
   String _today() {
     final d = DateTime.now();
     return '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -168,20 +163,27 @@ class _LoopScreenState extends State<LoopScreen> {
 
   void _find() => _open(widget.find!(widget.api));
 
-  /// Everything: the rooms (Stock, Quotations, the Calendar) and, last, the full older list.
-  void _rooms() {
-    final api = widget.api;
+  void _room(RoomBuilder make) => _open(make(widget.api, RoomWays(find: _find, count: widget.api is CountApi ? _count : null)));
+
+  /// Everything: Find, the six rooms, and what comes in (papers, messages, dates).
+  void _everything() {
+    final api = widget.api, r = widget.rooms;
     _open(RoomsPage(onFind: widget.find == null ? null : _find, rooms: [
-      if (widget.money != null) RoomEntry('Money', () => _open(widget.money!(widget.api, _find)), note: 'Invoices, bills, expenses, payments'),
+      if (r != null) ...[
+        RoomEntry('People', () => _room(r.people), note: 'Customers, suppliers, leads'),
+        RoomEntry('Quotes', () => _room(r.quotes), note: 'Quotes, options, margins'),
+        RoomEntry('Jobs', () => _room(r.jobs), note: 'Jobs, who is off, vehicles'),
+        RoomEntry('Money', () => _room(r.money), note: 'Invoices, bills, bank, books'),
+        RoomEntry('Stock', () => _room(r.stock), note: 'Items, orders, deliveries'),
+      ] else if (api is StockApi)
+        RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
       if (api is PapersApi) RoomEntry('Papers', _papers, note: 'Photograph a slip, bill or delivery note'),
-      if (api is StockApi) RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
-      if (widget.quotes != null) RoomEntry('Quotations', _quotes, note: 'Quotes, options, margins'),
+      if (r != null) RoomEntry('Inbox', () => _room(r.inbox), note: 'Every message that came in'),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),
-      RoomEntry('Everything else', _everything),
+      if (r != null) RoomEntry('What needs attention', () => _room(r.attention)),
+      if (r != null) RoomEntry('Settings', () => _room(r.settings), note: 'Business, team, words'),
     ]));
   }
-
-  void _everything() => _open(Builder(builder: widget.everything));
 
   /// A reminder the engine offered for an item: added at once (direct, undoable on the To do page), then the count and the phone's alerts are read again.
   Future<bool> _remind(ReminderOffer offer) async {
@@ -200,14 +202,15 @@ class _LoopScreenState extends State<LoopScreen> {
       if (api is RemindersApi) _open(TodoPage(api: api as RemindersApi, phoneNote: widget.phoneCalendar == null ? null : () => widget.phoneCalendar!.note, onCalendar: api is CalendarApi ? _calendar : null));
     } else {
       final api = widget.api;
-      _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: _everything, onRemind: api is RemindersApi ? _remind : null, onOpen: _openItem));
+      final r = widget.rooms, room = r == null ? null : switch (kind) { EmberKind.money => r.money, EmberKind.jobs => r.jobs, _ => r.inbox };
+      _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: room == null ? _everything : () => _room(room), everythingWords: room == null ? 'Open Everything' : 'Open the whole ${emberNames[kind]} room', onRemind: api is RemindersApi ? _remind : null, onOpen: _openItem));
     }
   }
 
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _rooms, onType: _c.type);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);

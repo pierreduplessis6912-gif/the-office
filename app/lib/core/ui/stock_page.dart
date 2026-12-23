@@ -10,11 +10,14 @@ import 'orb_view.dart';
 import 'stock_item_page.dart';
 
 class StockPage extends StatefulWidget {
-  const StockPage({super.key, required this.api, this.embedded = false, this.onCount});
+  const StockPage({super.key, required this.api, this.embedded = false, this.onCount, this.itemPage});
   final StockApi api;
 
   /// True when shown inside another page (the gallery): no crumb, no page chrome.
   final bool embedded;
+
+  /// The page of one item, when the app has one that can also change it; otherwise the reading page.
+  final Widget Function(StockItem item)? itemPage;
 
   /// Opens the daily count, when the app has one.
   final VoidCallback? onCount;
@@ -52,7 +55,7 @@ class _StockPageState extends State<StockPage> with ReloadOnChange<StockPage> {
     });
   }
 
-  void _open(StockItem i) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StockItemPage(api: widget.api, item: i)));
+  void _open(StockItem i) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => widget.itemPage?.call(i) ?? StockItemPage(api: widget.api, item: i)));
 
   Widget _row(StockItem i) => InkWell(
         key: Key('stock-item-${i.id}'),

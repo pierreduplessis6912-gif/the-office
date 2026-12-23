@@ -78,7 +78,7 @@ async function load(env: Env, where: string, ...binds: unknown[]): Promise<Messa
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const matches = await many<{ message_id: number; party_id: number | null; job_id: number | null; basis: string; actor_email: string | null; occurred_at: string }>(env,
-    `SELECT x.message_id, x.party_id, x.job_id, x.basis, e.actor_email, e.occurred_at FROM eng_message_match x JOIN eng_event e ON e.id = x.event_id WHERE x.message_id IN (${ids.map(() => "?").join(",")}) ORDER BY x.id`, ...ids);
+    `SELECT x.message_id, x.party_id, x.job_id, x.basis, e.actor_email, e.occurred_at FROM eng_message_match x JOIN eng_event e ON e.id = x.event_id WHERE x.message_id IN (SELECT value FROM json_each(?)) ORDER BY x.id`, JSON.stringify(ids));   // one list, never one parameter each: the database takes at most 100
   const current = new Map<number, MessageInfo["match"]>();
   for (const x of matches) current.set(x.message_id, { partyId: x.party_id, jobId: x.job_id, basis: x.basis as "contact" | "said" | "person", by: x.actor_email, at: x.occurred_at });   // later rows replace earlier ones
   return rows.map((r) => ({ id: r.id, channel: r.channel as Channel, direction: r.direction as "in" | "out", fromName: r.from_name, fromAddress: r.from_address, subject: r.subject, body: r.body, receivedAt: r.received_at, recordedBy: r.actor_email, eventId: r.event_id, captureId: r.capture_id, files: filesOf(r.payload_json).map(({ name, mime, size }) => ({ name, mime, size })), match: current.get(r.id) ?? null }));
@@ -92,10 +92,11 @@ export async function mayView(env: Env, viewer: ViewerContext, m: MessageInfo): 
   return (await recordView(env, viewer, { kind: "party", id: m.match.partyId })) !== null;
 }
 
-export interface Find { partyId?: number; jobId?: number; status?: "matched" | "unmatched" | "all"; channel?: Channel; q?: string; limit?: number }
+export interface Find { id?: number; all?: true; partyId?: number; jobId?: number; status?: "matched" | "unmatched" | "all"; channel?: Channel; q?: string; limit?: number }
 /** The messages this viewer may see, newest first. Words in q must ALL appear (as plain text, any case) in the body, subject or sender's name. */
 export async function findMessages(env: Env, viewer: ViewerContext, f: Find): Promise<{ messages: MessageInfo[]; truncated: boolean; unmatchedCount: number }> {
   const clauses: string[] = [], binds: unknown[] = [];
+  if (f.id !== undefined) { clauses.push("m.id = ?"); binds.push(f.id); }
   if (f.channel) { clauses.push("m.channel = ?"); binds.push(f.channel); }
   for (const w of String(f.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8)) { clauses.push("(lower(m.body) LIKE ? OR lower(coalesce(m.subject,'')) LIKE ? OR lower(coalesce(m.from_name,'')) LIKE ?)"); const like = `%${w.replace(/[%_]/g, "")}%`; binds.push(like, like, like); }
   const all = await load(env, clauses.length ? `WHERE ${clauses.join(" AND ")}` : "", ...binds);
@@ -116,7 +117,7 @@ export async function findMessages(env: Env, viewer: ViewerContext, f: Find): Pr
     if (f.jobId !== undefined && m.match?.jobId !== f.jobId) return false;
     return true;
   });
-  const limit = Math.min(Math.max(f.limit ?? MAX_LIST, 1), MAX_LIST);
+  const limit = f.all ? wanted.length : Math.min(Math.max(f.limit ?? MAX_LIST, 1), MAX_LIST);
   return { messages: wanted.slice(0, limit), truncated: wanted.length > limit, unmatchedCount };
 }
 
@@ -125,6 +126,6 @@ export async function messageEventIds(env: Env, partyId: number): Promise<number
   const rows = await many<{ message_id: number; event_id: number }>(env, "SELECT message_id, event_id FROM eng_message_match WHERE party_id = ?", partyId);
   const msgIds = [...new Set(rows.map((r) => r.message_id))];
   if (!msgIds.length) return rows.map((r) => r.event_id);
-  const own = await many<{ event_id: number }>(env, `SELECT event_id FROM eng_message WHERE id IN (${msgIds.map(() => "?").join(",")})`, ...msgIds);
+  const own = await many<{ event_id: number }>(env, `SELECT event_id FROM eng_message WHERE id IN (SELECT value FROM json_each(?))`, JSON.stringify(msgIds));
   return [...own.map((r) => r.event_id), ...rows.map((r) => r.event_id)];
 }

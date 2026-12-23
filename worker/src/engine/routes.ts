@@ -46,8 +46,8 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return answer(await invokeRead(env, member, "receivables.query", /^\d+$/.test(party) ? { partyId: Number(party) } : party ? { partyName: party } : {}));
   }
   if (request.method === "GET" && path === "/engine/parties") {
-    const name = url.searchParams.get("name"), role = url.searchParams.get("role");
-    return answer(await invokeRead(env, member, "parties.find", { ...(name !== null ? { name } : {}), ...(role !== null ? { role } : {}) }));
+    const name = url.searchParams.get("name"), role = url.searchParams.get("role"), id = url.searchParams.get("id");
+    return answer(await invokeRead(env, member, "parties.find", { ...(id !== null ? { id: /^\d+$/.test(id) ? Number(id) : id } : {}), ...(name !== null ? { name } : {}), ...(role !== null ? { role } : {}) }));
   }
   if (request.method === "GET" && path === "/engine/quotations") {
     const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
@@ -93,7 +93,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   if (request.method === "GET" && path === "/engine/jobs") {
     const num = (k: string): number | string | undefined => { const v = url.searchParams.get(k); return v === null ? undefined : /^\d+$/.test(v) ? Number(v) : v; };
     const txt = (k: string): string | undefined => url.searchParams.get(k) ?? undefined;
-    return answer(await invokeRead(env, member, "jobs.find", Object.fromEntries(Object.entries({ partyId: num("partyId"), assigneeId: num("assigneeId"), status: txt("status"), from: txt("from"), to: txt("to"), asOf: txt("asOf") }).filter(([, v]) => v !== undefined))));
+    return answer(await invokeRead(env, member, "jobs.find", Object.fromEntries(Object.entries({ id: num("id"), partyId: num("partyId"), assigneeId: num("assigneeId"), status: txt("status"), from: txt("from"), to: txt("to"), asOf: txt("asOf") }).filter(([, v]) => v !== undefined))));
   }
   if (request.method === "GET" && path === "/engine/invoices") {
     const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
@@ -103,6 +103,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   // The inbox (inbox.ts): what arrived on any channel. Reading is a read capability; recording a message and saying where it belongs are the member's own acts, direct and attributed, never held.
   if (request.method === "GET" && path === "/engine/inbox") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
+    if (sp.get("id")) p.id = Number(sp.get("id"));
     if (sp.get("party")) p.partyId = Number(sp.get("party"));
     if (sp.get("job")) p.jobId = Number(sp.get("job"));
     for (const k of ["status", "channel", "q"]) if (sp.get(k)) p[k] = sp.get(k);
@@ -149,7 +150,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   }
   if (request.method === "GET" && path === "/engine/find") {   // any record, by its words, number or amount, or one kind after the other (finder.ts)
     const g = (k: string) => url.searchParams.get(k), whole = (v: string | null) => (v !== null && /^\d{1,9}$/.test(v) ? Number(v) : v);
-    return answer(await invokeRead(env, member, "records.find", { ...(g("text") !== null ? { text: g("text") } : {}), ...(g("kind") !== null ? { kind: g("kind") } : {}), ...(g("open") !== null ? { open: g("open") === "1" } : {}), ...(g("offset") !== null ? { offset: whole(g("offset")) } : {}), ...(g("limit") !== null ? { limit: whole(g("limit")) } : {}) }));
+    return answer(await invokeRead(env, member, "records.find", { ...(g("text") !== null ? { text: g("text") } : {}), ...(g("kind") !== null ? { kind: g("kind") } : {}), ...(g("party") !== null ? { party: whole(g("party")) } : {}), ...(g("role") !== null ? { role: g("role") } : {}), ...(g("open") !== null ? { open: g("open") === "1" } : {}), ...(g("offset") !== null ? { offset: whole(g("offset")) } : {}), ...(g("limit") !== null ? { limit: whole(g("limit")) } : {}) }));
   }
   if (request.method === "GET" && path === "/engine/papers") return answer(await invokeRead(env, member, "papers.find", {}));   // the papers photographed (papers.ts)
   if (request.method === "GET" && path === "/engine/reminders") {

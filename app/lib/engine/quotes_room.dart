@@ -2,6 +2,7 @@
 // READS; a quotation is made, accepted or changed through a held proposal the person approves. Nothing here computes a figure.
 import 'package:flutter/material.dart';
 
+import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -18,7 +19,10 @@ class QuotesRoom extends StatefulWidget {
   State<QuotesRoom> createState() => _QuotesRoomState();
 }
 
-class _QuotesRoomState extends State<QuotesRoom> {
+class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom> {
+  @override
+  void reload() => _load();
+
   List<AssistantQuote> _rows = <AssistantQuote>[];
   bool _loading = true;
   bool _failed = false;

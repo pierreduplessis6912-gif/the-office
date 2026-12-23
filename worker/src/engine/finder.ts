@@ -4,6 +4,7 @@ import type { Env } from "../types";
 import { allAssets } from "./assets";
 import { allBills } from "./bills";
 import { allCases } from "./cases";
+import { findMessages } from "./inbox";
 import { allJobs } from "./jobs";
 import { allLeads } from "./leads";
 import { documentTotals, isEffective, outstandingForDocument, outstandingForParty } from "./ledger";
@@ -12,14 +13,14 @@ import { allProfiles, type PartyProfile } from "./parties";
 import type { EnginePermission } from "./permissions";
 import { allOrders, orderSummary } from "./purchasing";
 import { allQuotations, quotationSummary } from "./quotations";
-import { maySeeDocument } from "./records";
+import { maySeeDocument, type ViewerContext } from "./records";
 import { stockReport } from "./stock";
 
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 type Has = (p: EnginePermission) => boolean;
 
 /** The kinds a person can ask for, and the documents behind them. A document of a kind that is not named here is still found by its words and stands among everything. */
-export const FIND_KINDS = ["invoices", "bills", "expenses", "payments", "credits", "orders", "deliveries", "quotes", "jobs", "people", "items", "leads", "cases", "assets", "papers"] as const;
+export const FIND_KINDS = ["invoices", "bills", "expenses", "payments", "credits", "orders", "deliveries", "quotes", "jobs", "people", "items", "leads", "cases", "assets", "papers", "messages"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 const DOCUMENTS: Partial<Record<FindKind, readonly string[]>> = { invoices: ["invoice"], bills: ["supplier_invoice"], expenses: ["expense"], credits: ["credit_note", "debit_note"], orders: ["purchase_order"], deliveries: ["goods_receipt"], quotes: ["quotation"] };
 /** The kinds that can also be asked for as "still open". */
@@ -27,7 +28,8 @@ export const OPEN_KINDS: readonly FindKind[] = ["invoices", "bills", "orders", "
 const WORDS: Record<string, string> = { invoice: "Invoice", supplier_invoice: "Bill", expense: "Expense", credit_note: "Credit note", debit_note: "Debit note", purchase_order: "Order", goods_receipt: "Delivery", quotation: "Quotation" };
 const kindWords = (kind: string): string => WORDS[kind] ?? `${kind[0].toUpperCase()}${kind.slice(1).replace(/_/g, " ")}`;
 
-export interface FindQuery { text: string; kind?: FindKind; open: boolean; offset: number; limit: number }
+/** party: only what belongs to this customer or supplier. role: with kind people, only customers or only suppliers. */
+export interface FindQuery { text: string; kind?: FindKind; party?: number; role?: "customer" | "supplier"; open: boolean; offset: number; limit: number }
 export interface Found { ref: { kind: string; id: number }; title: string; who: string; date: string | null; amountMinor: number | null; status: string; openMinor: number | null }
 interface Row { rank: number; date: string; id: number; make: () => Promise<Found> }
 
@@ -56,7 +58,8 @@ async function documents(env: Env, q: FindQuery, tokens: Token[], people: PartyP
   const there = (await many<{ kind: string }>(env, "SELECT DISTINCT kind FROM eng_document")).map((k) => k.kind), kinds = (q.kind ? DOCUMENTS[q.kind] ?? [] : there).filter((k) => there.includes(k) && maySeeDocument(k, has));
   if (kinds.length === 0) return [];
   const where = ["d.kind IN (SELECT value FROM json_each(?))"], binds: unknown[] = [JSON.stringify(kinds)];
-  if (q.open) { where.push("d.id IN (SELECT value FROM json_each(?))"); binds.push(JSON.stringify(await openIds(env, q.kind!))); }
+  if (q.open) { where.push("d.id IN (SELECT value FROM json_each(?))"); binds.push(JSON.stringify(await openIds(env, q.kind!, q.party))); }
+  if (q.party !== undefined) { where.push("d.party_id = ?"); binds.push(q.party); }
   for (const t of tokens) {
     const any: string[] = [], add = (sql: string, ...b: unknown[]) => { any.push(sql); binds.push(...b); };
     if (t.number !== null) add("n.number = ?", t.number);
@@ -79,16 +82,18 @@ async function documents(env: Env, q: FindQuery, tokens: Token[], people: PartyP
 const ORDER: Record<string, string> = { open: "Nothing arrived yet", part_received: "Partly arrived", received: "All arrived", closed: "Closed", cancelled: "Cancelled" };
 const QUOTE: Record<string, string> = { open: "Waiting for an answer", accepted: "Accepted", superseded: "Replaced by a newer one" };
 
-async function openIds(env: Env, kind: FindKind): Promise<number[]> {
-  if (kind === "bills") return (await allBills(env, { status: "outstanding" })).map((b) => b.id);
-  if (kind === "orders") return (await allOrders(env, { status: "outstanding" })).map((o) => o.id);
-  if (kind === "quotes") return (await allQuotations(env)).filter((x) => x.status === "open").map((x) => x.id);
-  const out: number[] = []; for (const p of await allProfiles(env)) for (const d of (await outstandingForParty(env, p.id)).documents) if (d.kind === "invoice" && d.outstandingMinor > 0) out.push(d.id);
+async function openIds(env: Env, kind: FindKind, party?: number): Promise<number[]> {
+  const f = party === undefined ? {} : { supplierId: party };
+  if (kind === "bills") return (await allBills(env, { ...f, status: "outstanding" })).map((b) => b.id);
+  if (kind === "orders") return (await allOrders(env, { ...f, status: "outstanding" })).map((o) => o.id);
+  if (kind === "quotes") return (await allQuotations(env, party === undefined ? {} : { partyId: party })).filter((x) => x.status === "open").map((x) => x.id);
+  const out: number[] = []; for (const p of await allProfiles(env)) if (party === undefined || p.id === party) for (const d of (await outstandingForParty(env, p.id)).documents) if (d.kind === "invoice" && d.outstandingMinor > 0) out.push(d.id);
   return out;
 }
 
-async function payments(env: Env, tokens: Token[], people: PartyProfile[], top: number): Promise<Row[]> {
+async function payments(env: Env, q: FindQuery, tokens: Token[], people: PartyProfile[], top: number): Promise<Row[]> {
   const where = ["1"], binds: unknown[] = [], says = "(CASE WHEN m.method = 'credit' THEN 'credit applied' WHEN m.direction = 'in' THEN 'payment received' ELSE 'payment made' END || ' ' || coalesce(m.method, ''))";
+  if (q.party !== undefined) { where.push("m.party_id = ?"); binds.push(q.party); }
   for (const t of tokens) {
     const any: string[] = [], add = (sql: string, ...b: unknown[]) => { any.push(sql); binds.push(...b); };
     if (t.number !== null) add("m.id = ?", t.number);
@@ -105,26 +110,31 @@ const still = (rank: number, date: string | null, found: Found): Row => ({ rank,
 const row = (kind: string, id: number, title: string, who: string, date: string | null, status: string): Found => ({ ref: { kind, id }, title, who, date, amountMinor: null, status, openMinor: null });
 
 /** Everything that fits, newest first (a person, an item or a job by that name before their papers), one page at a time. */
-export async function find(env: Env, q: FindQuery, has: Has, today: string): Promise<{ records: Found[]; more: boolean; openMinor: number | null }> {
+export async function find(env: Env, q: FindQuery, viewer: ViewerContext, today: string): Promise<{ records: Found[]; more: boolean; openMinor: number | null }> {
+  const has: Has = (p) => viewer.perms.has(p), of = (party: number | null) => q.party === undefined || party === q.party;
   const tokens = tokensOf(q.text), people = await allProfiles(env), top = q.offset + q.limit + 1, rows: Row[] = [];
   // without words and without a kind this is "the latest": only what has a date of its own
-  const want = (k: FindKind) => (q.kind ? q.kind === k : tokens.length > 0);
+  const want = (k: FindKind) => (q.kind ? q.kind === k : tokens.length > 0 || q.party !== undefined);
   rows.push(...(!q.kind || DOCUMENTS[q.kind] ? await documents(env, q, tokens, people, has, top) : []));
-  if ((!q.kind || q.kind === "payments") && has("receivables.read")) rows.push(...await payments(env, tokens, people, top));
-  if (want("people") && has("receivables.read")) for (const p of people) if (inWords(tokens, `${p.name} ${p.roles.join(" ")} ${contactOf(p)}`)) rows.push(still(0, null, row("party", p.id, p.name, "", null, p.roles.map((r) => `${r[0].toUpperCase()}${r.slice(1)}`).join(", "))));
-  if (want("items") && has("stock.read")) for (const i of await stockReport(env)) if (inWords(tokens, `${i.name} ${i.sku}`)) rows.push(still(1, null, row("item", i.itemId, i.name, i.sku, null, i.active ? "" : "Not used any more")));
+  if ((!q.kind || q.kind === "payments") && has("receivables.read")) rows.push(...await payments(env, q, tokens, people, top));
+  if (want("people") && q.party === undefined && has("receivables.read")) for (const p of people) if ((!q.role || p.roles.includes(q.role)) && inWords(tokens, `${p.name} ${p.roles.join(" ")} ${contactOf(p)}`)) rows.push(still(0, null, row("party", p.id, p.name, "", null, p.roles.map((r) => `${r[0].toUpperCase()}${r.slice(1)}`).join(", "))));
+  if (want("items") && q.party === undefined && has("stock.read")) for (const i of await stockReport(env)) if (inWords(tokens, `${i.name} ${i.sku}`)) rows.push(still(1, null, row("item", i.itemId, i.name, i.sku, null, i.active ? "" : "Not used any more")));
   if (has("job.read")) {
-    if (want("jobs")) for (const j of await allJobs(env, { status: "any" }, today)) if (inWords(tokens, `job ${j.description} ${j.partyName} ${j.siteAddress ?? ""} ${j.reference ?? ""}`)) rows.push(still(2, j.scheduledOn, row("job", j.id, j.description, j.partyName, j.scheduledOn, j.status === "open" ? "Open" : j.status === "done" ? "Done" : "Cancelled")));
-    if (want("leads")) for (const l of (await allLeads(env, { status: "any", all: true })).leads) if (inWords(tokens, `lead ${l.name} ${l.phone ?? ""} ${l.email ?? ""} ${l.description ?? ""}`)) rows.push(still(3, l.createdAt.slice(0, 10), row("lead", l.id, l.name, l.description ?? "", l.createdAt.slice(0, 10), l.status === "open" ? "Open lead" : l.status === "won" ? "Lead won" : "Lead lost")));
-    if (want("cases")) for (const c of (await allCases(env, { status: "any", all: true }, today)).cases) if (inWords(tokens, `service case ${c.description} ${c.partyName} ${c.siteAddress ?? ""}`)) rows.push(still(3, c.openedAt.slice(0, 10), row("case", c.id, c.description, c.partyName, c.openedAt.slice(0, 10), c.status === "open" ? "Open service case" : "Resolved service case")));
-    if (want("assets")) for (const a of (await allAssets(env, { status: "any", all: true }, today)).assets) if (inWords(tokens, `${a.kind} ${a.name} ${a.identifier ?? ""}`)) rows.push(still(3, null, row("asset", a.id, a.name, a.identifier ?? "", null, a.status === "active" ? "In use" : "Retired")));
+    if (want("jobs")) for (const j of await allJobs(env, { status: "any" }, today)) if (of(j.partyId) && inWords(tokens, `job ${j.description} ${j.partyName} ${j.siteAddress ?? ""} ${j.reference ?? ""}`)) rows.push(still(2, j.scheduledOn, row("job", j.id, j.description, j.partyName, j.scheduledOn, j.status === "open" ? "Open" : j.status === "done" ? "Done" : "Cancelled")));
+    if (want("leads")) for (const l of (await allLeads(env, { status: "any", all: true })).leads) if (of(l.partyId) && inWords(tokens, `lead ${l.name} ${l.phone ?? ""} ${l.email ?? ""} ${l.description ?? ""}`)) rows.push(still(3, l.createdAt.slice(0, 10), row("lead", l.id, l.name, l.description ?? "", l.createdAt.slice(0, 10), l.status === "open" ? "Open lead" : l.status === "won" ? "Lead won" : "Lead lost")));
+    if (want("cases")) for (const c of (await allCases(env, { status: "any", all: true }, today)).cases) if (of(c.partyId) && inWords(tokens, `service case ${c.description} ${c.partyName} ${c.siteAddress ?? ""}`)) rows.push(still(3, c.openedAt.slice(0, 10), row("case", c.id, c.description, c.partyName, c.openedAt.slice(0, 10), c.status === "open" ? "Open service case" : "Resolved service case")));
+    if (want("assets") && q.party === undefined) for (const a of (await allAssets(env, { status: "any", all: true }, today)).assets) if (inWords(tokens, `${a.kind} ${a.name} ${a.identifier ?? ""}`)) rows.push(still(3, null, row("asset", a.id, a.name, a.identifier ?? "", null, a.status === "active" ? "In use" : "Retired")));
+  }
+  if (want("messages")) for (const m of (await findMessages(env, viewer, { all: true, ...(q.party !== undefined ? { partyId: q.party } : {}) })).messages) {
+    const who = m.fromName ?? m.fromAddress ?? "", said = (m.subject ?? m.body).replace(/\s+/g, " ").trim(), waits = m.direction === "in" && (!m.match || m.match.partyId === null);
+    if (inWords(tokens, `message ${m.channel} ${who} ${m.fromAddress ?? ""} ${m.subject ?? ""} ${m.body}`)) rows.push(still(9, m.receivedAt.slice(0, 10), row("message", m.id, said.length > 80 ? `${said.slice(0, 79)}…` : said, who, m.receivedAt.slice(0, 10), waits ? "Message, nobody matched yet" : "Message")));
   }
   // a paper that became a record is found as that record; asked for by kind, every paper is listed
-  if (!q.kind || q.kind === "papers") for (const p of await allPapers(env, has, MOST)) if ((q.kind === "papers" || p.documentId === null) && (tokens.length === 0 || inWords(tokens, `paper ${p.title} ${p.number} ${p.note} ${p.date}`))) rows.push(still(9, p.date || p.at.slice(0, 10), row("paper", p.id, p.whatWords, [p.from, p.number].filter(Boolean).join(", "), p.date || p.at.slice(0, 10), p.orderId !== null ? "Kept with an order" : p.jobId !== null ? "Kept with a job" : p.documentId !== null ? "Recorded" : "Kept")));
+  if (q.party === undefined && (!q.kind || q.kind === "papers")) for (const p of await allPapers(env, has, MOST)) if ((q.kind === "papers" || p.documentId === null) && (tokens.length === 0 || inWords(tokens, `paper ${p.title} ${p.number} ${p.note} ${p.date}`))) rows.push(still(9, p.date || p.at.slice(0, 10), row("paper", p.id, p.whatWords, [p.from, p.number].filter(Boolean).join(", "), p.date || p.at.slice(0, 10), p.orderId !== null ? "Kept with an order" : p.jobId !== null ? "Kept with a job" : p.documentId !== null ? "Recorded" : "Kept")));
   rows.sort((a, b) => a.rank - b.rank || b.date.localeCompare(a.date) || b.id - a.id);
   const records: Found[] = []; for (const r of rows.slice(q.offset, q.offset + q.limit)) records.push(await r.make());
   let openMinor: number | null = null;
-  if (q.offset === 0 && tokens.length === 0 && (q.kind === "bills" || q.kind === "invoices") && maySeeDocument(DOCUMENTS[q.kind]![0], has)) { openMinor = 0; for (const id of await openIds(env, q.kind)) openMinor += await outstandingForDocument(env, id); }
+  if (q.offset === 0 && tokens.length === 0 && (q.kind === "bills" || q.kind === "invoices") && maySeeDocument(DOCUMENTS[q.kind]![0], has)) { openMinor = 0; for (const id of await openIds(env, q.kind, q.party)) openMinor += await outstandingForDocument(env, id); }
   return { records, more: rows.length > q.offset + q.limit, openMinor };
 }
 const MOST = 100_000;

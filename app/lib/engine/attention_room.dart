@@ -12,7 +12,13 @@ class AttentionRoom extends StatefulWidget {
 
   /// Opens the screen for adding a list (the setup card offers it).
   final VoidCallback? onImport;
-  const AttentionRoom({super.key, required this.api, this.onImport});
+
+  /// Opens what a line is about. Null: the lines are only read.
+  final void Function(AttentionEntry item)? onOpen;
+  const AttentionRoom({super.key, required this.api, this.onImport, this.onOpen});
+
+  /// What a line can be about that has a page of its own.
+  static const Set<String> opens = <String>{'document', 'party', 'job', 'item', 'lead', 'case', 'asset', 'message'};
 
   @override
   State<AttentionRoom> createState() => _AttentionRoomState();
@@ -69,6 +75,8 @@ class _AttentionRoomState extends State<AttentionRoom> {
     });
   }
 
+  VoidCallback? _tap(AttentionEntry i) => widget.onOpen == null || i.refId == null || !AttentionRoom.opens.contains(i.refKind) ? null : () => widget.onOpen!(i);
+
   Color _colour(String kind) => switch (kind) {
         'bill_overdue' || 'invoice_late' || 'job_overdue' || 'job_snag' => const Color(0xFFB3261E),
         _ => const Color(0xFF8A8A90),
@@ -103,6 +111,8 @@ class _AttentionRoomState extends State<AttentionRoom> {
               leading: Icon(Icons.error_outline, color: _colour(_rows[i].kind)),
               title: Text(_rows[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: _rows[i].detail.isEmpty ? null : Text(_rows[i].detail),
+              trailing: _tap(_rows[i]) == null ? null : const Icon(Icons.chevron_right),
+              onTap: _tap(_rows[i]),
             ),
           ),
         if (_truncated) const Padding(padding: EdgeInsets.all(8), child: Text('Showing the first 50.', key: Key('attention-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),

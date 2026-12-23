@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
+import '../core/records_changed.dart';
 import '../core/ui/paper_button.dart';
 import '../data/papers.dart';
 import '../data/orb_asker.dart';
@@ -12,13 +13,45 @@ import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'item_page.dart';
+import 'job_actions.dart';
 import 'record_page.dart';
 import 'stock_forms.dart';
 
-class JobPage extends StatelessWidget {
+class JobPage extends StatefulWidget {
   final EngineApi api;
   final JobEntry job;
   const JobPage({super.key, required this.api, required this.job});
+
+  @override
+  State<JobPage> createState() => _JobPageState();
+}
+
+class _JobPageState extends State<JobPage> with ReloadOnChange<JobPage> {
+  late JobEntry _job = widget.job;
+
+  /// Something was recorded while this page was open: the job is read again by its number.
+  @override
+  void reload() async {
+    try {
+      final r = await widget.api.read('/engine/jobs?id=${widget.job.id}&status=any');
+      final now = parseJobList(r.status, r.body)?.where((j) => j.id == widget.job.id).firstOrNull;
+      if (mounted && now != null) setState(() => _job = now);
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) => _JobView(api: widget.api, job: _job);
+}
+
+class _JobView extends StatelessWidget {
+  final EngineApi api;
+  final JobEntry job;
+  const _JobView({required this.api, required this.job});
+
+  Future<void> _act(BuildContext context, JobAction a) async {
+    final said = await runJobAction(context, api, job, a);
+    if (said != null && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(said)));
+  }
 
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
@@ -43,7 +76,15 @@ class JobPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final j = job;
     return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', questions: const <OrbQuestion>[OrbQuestion('margin', 'What is the margin on this job?', 'What is the margin on this job?')], ask: OrbAsker.forPage(api, 'job', j.id).ask, child: Scaffold(
-      appBar: AppBar(title: Text(j.description)),
+      appBar: AppBar(title: Text(j.description), actions: [
+        if (j.status == 'open')
+          PopupMenuButton<JobAction>(
+            key: const Key('job-page-menu'),
+            tooltip: 'Do something with this job',
+            onSelected: (a) => _act(context, a),
+            itemBuilder: (_) => [for (final a in JobAction.values) PopupMenuItem<JobAction>(value: a, child: Text(jobActionLabel(a)))],
+          ),
+      ]),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.all(16), children: [
           Text(j.description, key: const Key('job-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),

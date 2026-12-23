@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../core/ui/papers_page.dart';
+import '../../core/ui/room_page.dart';
 import '../../data/finder.dart' show FoundRecord;
 import '../../engine/assistant_model.dart' show JobEntry, parseJobList;
 import '../../engine/engine_api.dart';
 import '../../engine/item_page.dart';
 import '../../engine/job_page.dart';
-import '../../engine/pack_rooms.dart' show HistoryPage;
+import '../../engine/pack_rooms.dart' show HistoryPage, InboxRoom;
 import '../../engine/record_page.dart';
 
 /// The page for one record, or null when there is no page for that kind.
@@ -28,6 +29,7 @@ FoundDoor foundDoorFor(EngineApi api) => (FoundRecord r) => switch (r.kind) {
       'job' => JobDoor(api: api, id: r.id),
       'item' => ItemPage(api: api, itemId: r.id, name: r.title),
       'lead' || 'case' || 'asset' => HistoryPage(api: api, kind: r.kind, id: r.id, name: r.title),
+      'message' => RoomPage(name: 'Message', from: 'Back', tabs: [RoomTab('message', 'Message', (_) => InboxRoom(api: api, only: r.id))]),
       'paper' => Builder(
           builder: (context) => PapersPage(
             api: api,
@@ -41,7 +43,7 @@ FoundDoor foundDoorFor(EngineApi api) => (FoundRecord r) => switch (r.kind) {
       _ => const Scaffold(backgroundColor: OfficeColors.daylight, body: Center(child: Text('This kind of record has no page yet.', key: Key('no-page')))),
     };
 
-/// Finds one job in the engine's jobs list (open ones first, then finished ones, then cancelled ones) and shows its page.
+/// Asks the engine for one job by its number, whatever became of it, and shows its page.
 class JobDoor extends StatefulWidget {
   const JobDoor({super.key, required this.api, required this.id});
   final EngineApi api;
@@ -61,20 +63,11 @@ class _JobDoorState extends State<JobDoor> {
     _find();
   }
 
-  Future<JobEntry?> _in(String? status) async {
-    final r = await widget.api.jobs(status: status);
-    final rows = parseJobList(r.status, r.body);
-    if (rows == null) return null;
-    for (final j in rows) {
-      if (j.id == widget.id) return j;
-    }
-    return null;
-  }
-
   Future<void> _find() async {
     JobEntry? job;
     try {
-      job = await _in(null) ?? await _in('done') ?? await _in('cancelled');
+      final r = await widget.api.read('/engine/jobs?id=${widget.id}&status=any');
+      job = parseJobList(r.status, r.body)?.where((j) => j.id == widget.id).firstOrNull;
     } catch (_) {
       job = null;
     }

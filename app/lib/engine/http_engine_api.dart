@@ -306,7 +306,7 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
   }
 
   @override
-  Future<EngineResponse> find({String text = '', String? kind, bool open = false, int offset = 0}) => _get(Uri(path: '/engine/find', queryParameters: <String, String>{'offset': '$offset', if (text.isNotEmpty) 'text': text, if (kind != null) 'kind': kind, if (open) 'open': '1'}).toString());
+  Future<EngineResponse> find({String text = '', String? kind, int? party, String? role, bool open = false, int offset = 0}) => _get(Uri(path: '/engine/find', queryParameters: <String, String>{'offset': '$offset', if (text.isNotEmpty) 'text': text, if (kind != null) 'kind': kind, if (party != null) 'party': '$party', if (role != null) 'role': role, if (open) 'open': '1'}).toString());
 
   @override
   Future<EngineResponse> papers() => _get('/engine/papers');

@@ -117,7 +117,7 @@ async function foldAll(env: Env): Promise<Folded[]> {
   return [...byCreate.values()].sort((a, b) => a.id - b.id);
 }
 
-export interface JobFilter { partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string }
+export interface JobFilter { id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string }
 
 // DONE is derived, never stored as a state: no open snag, and either someone said "mark it done" or the job has invoices tied to it and they are all paid in full. An open snag always wins: a job with one is not done.
 export function doneOf(f: { cancelled: boolean; completed: boolean; snags: Snag[] }, money: JobMoney): boolean {
@@ -131,6 +131,7 @@ export async function allJobs(env: Env, filter: JobFilter, today: string): Promi
   const want = filter.status ?? "open";
   const out: JobView[] = [];
   for (const f of await foldAll(env)) {
+    if (filter.id !== undefined && f.id !== filter.id) continue;
     if (filter.partyId !== undefined && f.partyId !== filter.partyId) continue;
     if (filter.assigneeId !== undefined && f.assigneeId !== filter.assigneeId) continue;
     const money = await moneyFor(env, f.id);
