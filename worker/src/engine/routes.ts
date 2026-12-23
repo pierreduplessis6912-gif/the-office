@@ -18,7 +18,7 @@ import { permissionsFor } from "./permissions";
 
 /** The conversation's outcome as the app is given it (the same for /engine/converse and /engine/ask). */
 function talkAnswer(r: ConverseOutcome, rehearsal: boolean, more: Record<string, unknown> = {}): Response {
-  if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...more, ...(r.asked ? { asked: true } : {}), ...(r.learnt ? { learnt: r.learnt } : {}), ...(rehearsal ? { debug: { via: r.via } } : {}) });
+  if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...more, ...(r.asked ? { asked: true } : {}), ...(r.learnt ? { learnt: r.learnt } : {}), ...(r.kept ? { kept: r.kept } : {}), ...(rehearsal ? { debug: { via: r.via } } : {}) });
   if (r.kind === "not_understood") return Response.json({ error: "not_understood", message: r.message }, { status: 422 });
   return Response.json({ error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) }, { status: 503 });
 }

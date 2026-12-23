@@ -1,6 +1,7 @@
 // What a person is approving, in plain words (docs/decisions/approval-cards.md). One place turns any held engine action into a title and lines, so every client shows the same card and a new capability gets one without new app code.
 // THE RULE: nothing in the payload is dropped quietly. A field is either drawn, or it is in INTERNAL (bookkeeping a person cannot act on), or it is replaced by a fuller form of the same thing (SHOWN_BY). A field nobody has thought of is
 // drawn from its own name. It reads and formats; it decides nothing and records nothing.
+import { saidBefore } from "./moments";
 import type { Env } from "../types";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { bankAccounts } from "./bank-accounts";
@@ -307,7 +308,7 @@ export async function fieldsFor(env: Env, type: string, payload: Obj, perms: Set
 }
 
 /** The pending list with a card on every ENGINE action (a legacy one is untouched). A card that cannot be made is left off, and the client then says plainly that it cannot show everything. */
-export async function withCards(env: Env, rows: readonly unknown[], caps: readonly string[]): Promise<unknown[]> {
+export async function withCards(env: Env, rows: readonly unknown[], caps: readonly string[], email?: string | null): Promise<unknown[]> {
   const perms = permissionsFor(caps);
   const out: unknown[] = [];
   for (const r of rows) {
@@ -319,7 +320,8 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
       const type = row.type, card = await heldCard(env, type, payload, (p) => perms.has(p));
       const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
-      out.push({ ...row, card: { title: card.title, lines, ...(card.photos ? { photos: card.photos } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
+      const said = await saidBefore(env, type, payload, perms, email).catch(() => []);   // the person's own words about them, kept at their asking: never on anybody else's card, and never in the way of one
+      out.push({ ...row, card: { title: card.title, lines, ...(said.length ? { said } : {}), ...(card.photos ? { photos: card.photos } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;

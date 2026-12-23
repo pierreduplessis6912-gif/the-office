@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/orb_answer.dart';
+import 'package:the_office/core/ui/card_lines.dart';
+import 'package:the_office/data/approvable.dart';
+import 'package:the_office/data/held_card.dart';
 import 'package:the_office/data/orb_asker.dart';
 import 'package:the_office/data/orb_reply.dart';
 import 'package:the_office/engine/engine_api.dart';
@@ -109,5 +112,14 @@ void main() {
     await t.tap(find.byKey(const Key('answer-print')));
     expect(opened, <int>[12]);
     expect(printed.single, contains('partyId=2'));
+  });
+
+  testWidgets('what the person said about them before is on their card, above what is approved', (t) async {
+    final card = parseHeldCard(<String, Object?>{'title': 'Order from a supplier', 'lines': <Object?>[<String, Object?>{'label': 'Supplier', 'value': 'Builders Warehouse'}], 'said': <Object?>['On 23 December you said: “never again”', 'Since then: 3 purchases from them.']})!;
+    expect(card.said.length, 2);
+    expect(parseHeldCard(<String, Object?>{'title': 'x', 'lines': <Object?>[]})!.said, isEmpty);
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: CardLines(card: card, approvable: Approvable(FixtureEngineApi(const <String, EngineResponse>{}), 1), onCard: (_) {}, onOpen: (_) {}))));
+    expect(t.getTopLeft(find.byKey(const Key('said-0'))).dy, lessThan(t.getTopLeft(find.text('Builders Warehouse')).dy));
+    expect(find.textContaining('3 purchases'), findsOneWidget);
   });
 }

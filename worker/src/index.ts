@@ -2313,7 +2313,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       // ?id=N: just that one (approving on the spot), so the cards of everything else waiting are not worked out for nothing.
       const only = url.searchParams.get("id");
       if (only !== null) visible = visible.filter((a) => String((a as { id: number }).id) === only);
-      return Response.json({ pending: await withCards(env, visible, ctx?.caps ?? []) });
+      return Response.json({ pending: await withCards(env, visible, ctx?.caps ?? [], ctx?.email) });
     }
 
     // Real, new endpoint, per direct instruction: "tap and edit,"

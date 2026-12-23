@@ -210,6 +210,8 @@ class _CardLinesState extends State<CardLines> {
           problem: _paging ? _photoProblem : null,
           onAdd: can && _open == null && !_sending && engine is PapersApi && widget.card.pages.length < mostPages ? _addPage : null,
         ),
+      for (final (i, said) in widget.card.said.indexed)
+        Padding(padding: EdgeInsets.only(bottom: i == widget.card.said.length - 1 ? 14 : 4), child: Text(said, key: Key('said-$i'), style: TextStyle(fontSize: 14, height: 1.4, color: OfficeColors.ink, fontStyle: i == 0 ? FontStyle.italic : FontStyle.normal))),
       for (var i = 0; i < lines.length; i++)
         if (i == _open)
           _editor(lines[i])

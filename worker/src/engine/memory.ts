@@ -101,6 +101,8 @@ async function load(env: Env, where: string, ...binds: unknown[]): Promise<Memor
 }
 
 // ---- the business's own words (docs/decisions/orb-conversational-bi.md, "The business's glossary"): a term and what the business means by it, learned by being asked. It is a memory (kind decision, channel "glossary", text "term = meaning"), so it is a fact with its event, is withdrawn rather than edited, and is replaced by a newer one.
+/** Words a person let off in the moment and asked to have kept (moments.ts): only the person who said them ever sees them, whatever anybody else may see. */
+export const MOMENT_CHANNEL = "moment";
 export const GLOSSARY_CHANNEL = "glossary", MAX_TERMS = 100, MAX_TERM_CHARS = 60, MAX_MEANING_CHARS = 300;
 export interface GlossaryTerm { id: number; term: string; meaning: string }
 /** The text a glossary memory holds. The term may not hold the separator, so the first " = " always splits it back. */
@@ -126,6 +128,7 @@ export async function memoryById(env: Env, id: number): Promise<MemoryInfo | nul
 
 /** Whether this viewer may see this memory. A hidden one answers exactly like a missing one. */
 export async function mayView(env: Env, viewer: ViewerContext, viewerEmail: string | null, m: MemoryInfo): Promise<boolean> {
+  if (m.channel === MOMENT_CHANNEL && (!viewerEmail || m.author !== viewerEmail)) return false;
   const manages = viewer.perms.has("business.manage");
   if (m.sensitive && !manages) return false;
   if (!m.subject) return manages || (!!viewerEmail && m.author === viewerEmail);
@@ -135,7 +138,7 @@ export async function mayView(env: Env, viewer: ViewerContext, viewerEmail: stri
 async function visible(env: Env, viewer: ViewerContext, viewerEmail: string | null, all: MemoryInfo[]): Promise<MemoryInfo[]> {
   const cache = new Map<string, boolean>(); const out: MemoryInfo[] = [];
   for (const m of all) {
-    const key = m.subject ? `${m.subject.kind}:${m.subject.id}:${m.sensitive}` : `none:${m.author}:${m.sensitive}`;
+    const key = m.subject ? `${m.subject.kind}:${m.subject.id}:${m.sensitive}:${m.channel === MOMENT_CHANNEL ? m.author : ""}` : `none:${m.author}:${m.sensitive}:${m.channel === MOMENT_CHANNEL}`;
     let ok = cache.get(key);
     if (ok === undefined) { ok = await mayView(env, viewer, viewerEmail, m); cache.set(key, ok); }
     if (ok) out.push(m);

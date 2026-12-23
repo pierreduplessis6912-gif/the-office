@@ -5,6 +5,7 @@ import type { Env } from "../types";
 import { converse, type ConverseOutcome, type Turn } from "./converse";
 import { interpretSentence, type InterpretResult, type PageScope } from "./interpret";
 import type { Member } from "./operations";
+import { VENTS } from "./moments";
 import { speechFor } from "./speech";
 
 /** A sentence that tells The Office to do something: read by the quick reader first, whatever else is in it ("remind me to compare the quotes"). */
@@ -21,7 +22,7 @@ export function wayFor(text: string, history: readonly Turn[]): Way {
   const last = history.length > 0 ? history[history.length - 1] : null;
   if (last?.role === "office" && last.text.trim().endsWith("?")) return "conversation";   // The Office asked something: this is the answer to it
   if (TELLS.test(text)) return "quick";
-  if (OPEN.test(text) || TWO.test(text)) return "conversation";
+  if (OPEN.test(text) || TWO.test(text) || VENTS.test(text)) return "conversation";
   return history.length > 0 && LEANS.test(text) ? "conversation" : "quick";
 }
 

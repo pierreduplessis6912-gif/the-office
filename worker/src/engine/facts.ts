@@ -7,7 +7,7 @@ import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./
 import { SHAREABLE_KINDS, shareFor, shouldRecordOpen } from "./shares";
 import { CHANNELS, DIRECTIONS, MAX_BODY_CHARS, decide, messageById, type Channel, type Suggestion } from "./inbox";
 import { ABOUT_KINDS, MAX_PER_SENTENCE, MAX_REMINDER_CHARS, isClock, isPageKey, isoDay, reminderById, type About, type AboutKind } from "./reminders";
-import { MEMORY_KINDS, MAX_MEMORY_CHARS, SUBJECT_KINDS, looksSensitive, memoryById, terms, type MemoryKind, type SubjectKind } from "./memory";
+import { MEMORY_KINDS, MOMENT_CHANNEL, MAX_MEMORY_CHARS, SUBJECT_KINDS, looksSensitive, memoryById, terms, type MemoryKind, type SubjectKind } from "./memory";
 import type { Env } from "../types";
 import { atomically } from "../atomic";
 import { EngineError } from "./errors";
@@ -1129,7 +1129,7 @@ export async function addMemory(env: Env, input: MemoryInput, ctx: Ctx): Promise
     let replaces: number | null = null;
     if (input.replaces != null) {
       const old = await memoryById(tx, Number(input.replaces));
-      if (!old) throw new EngineError("not_found", "There is no such memory to replace.");
+      if (!old || (old.channel === MOMENT_CHANNEL && old.author !== ctx.actorEmail)) throw new EngineError("not_found", "There is no such memory to replace.");
       if (old.status === "voided") throw new EngineError("invalid_state", "That memory is already withdrawn.");
       replaces = old.id;
     }
@@ -1146,7 +1146,7 @@ export async function voidMemory(env: Env, input: { memoryId: number; reason?: s
   if (!Number.isInteger(mid) || mid <= 0) throw new EngineError("invalid_input", "memoryId must be a memory number");
   return inTransaction(env, async (tx) => {
     const m = await memoryById(tx, mid);
-    if (!m) throw new EngineError("not_found", "There is no such memory.");
+    if (!m || (m.channel === MOMENT_CHANNEL && m.author !== ctx.actorEmail)) throw new EngineError("not_found", "There is no such memory.");
     if (m.status === "voided") throw new EngineError("invalid_state", "That memory is already withdrawn.");
     const reason = typeof input.reason === "string" && input.reason.trim() ? input.reason.trim().slice(0, 200) : null;
     return { eventId: await appendEvent(tx, "memory.voided", ctx, { memoryId: mid }, reason) };

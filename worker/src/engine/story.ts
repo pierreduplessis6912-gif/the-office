@@ -7,9 +7,10 @@ import { EngineError } from "./errors";
 import { allExpenses } from "./expenses";
 import { findMessages } from "./inbox";
 import { documentTotals, outstandingForParty, unappliedCreditForParty } from "./ledger";
-import { memoriesAbout, recall } from "./memory";
+import { memoriesAbout, MOMENT_CHANNEL, recall } from "./memory";
 import { priceChange } from "./measures";
 import { lineNetMinor } from "./money";
+import { dayOf, sinceThen } from "./moments";
 import { partyProfile } from "./parties";
 import type { ViewerContext } from "./records";
 import { itemProfile, marginReport } from "./stock";
@@ -147,7 +148,8 @@ export async function partyStory(env: Env, viewer: ViewerContext, partyId: numbe
   const about = await memoriesAbout(env, viewer, viewer.email ?? null, { kind: "party", id: partyId }), first = p.name.split(/\s+/).find((w) => w.length >= 5);
   // people write the short name ("Builders"), not the whole one
   const named = [...(await recall(env, viewer, viewer.email ?? null, p.name)).matches, ...(first ? (await recall(env, viewer, viewer.email ?? null, first)).matches : [])].filter((m, i, l) => !about.some((a) => a.id === m.id) && l.findIndex((x) => x.id === m.id) === i);
-  const notes = [...about, ...named].filter((m) => m.channel !== "glossary").slice(0, 8).map((m) => ({ on: m.at.slice(0, 10), kind: m.kind, text: cut(m.text, 300) }));
+  const written = [...about, ...named].filter((m) => m.channel !== "glossary").slice(0, 8), notes: Array<Record<string, unknown>> = [];
+  for (const m of written) { const on = dayOf(m.at); notes.push({ on, kind: m.kind, text: cut(m.text, 500), ...(m.channel === MOMENT_CHANNEL ? { inTheMoment: true, sinceThen: await sinceThen(env, partyId, on) } : {}) }); }
   const messages = (await findMessages(env, viewer, { partyId, limit: 6 })).messages.map((m) => ({ ref: { kind: "message" as const, id: m.id }, on: m.receivedAt.slice(0, 10), from: m.direction === "in" ? p.name : "us", text: cut(m.subject ? `${m.subject}: ${m.body}` : m.body, 240) }));
   // around the time it stopped: their prices, goods that arrived wrong, and who supplies the same things now
   let priceMoves: unknown[] = [], suppliedSince: unknown[] = [], problems: unknown[] = [];

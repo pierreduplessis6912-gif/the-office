@@ -82,7 +82,7 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     writePath(next, field.path, typed.value); changed.push({ path: field.path, from, to: typed.value });
   }
   if (more && action.type !== PAPER) return no(422, "invalid_payload", "Pages can only be added to a paper.");
-  const answer = async (payload: string): Promise<EditOutcome> => ({ status: 200, body: { status: "edited", changed: changed.length, pending: await withCards(env, [{ id: action.id, type: action.type, payload }], member.caps) } });
+  const answer = async (payload: string): Promise<EditOutcome> => ({ status: 200, body: { status: "edited", changed: changed.length, pending: await withCards(env, [{ id: action.id, type: action.type, payload }], member.caps, member.email) } });
   if (changed.length === 0 && action.type !== PAPER) return answer(action.payload);   // a paper is brought up to date by saving it as it is: the photo is the request, so there is no "ask again"
   try {
     // an action whose records moved since it was asked for is not brought up to date by the way: that is a new request

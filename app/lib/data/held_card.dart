@@ -35,7 +35,9 @@ class HeldCard {
 
   /// Every page of that paper, in order.
   final List<int> pages;
-  const HeldCard(this.title, this.lines, {this.seen, this.photos, this.paper, this.pages = const <int>[]});
+  /// What this person said about them before, and asked to have kept, with what has happened since. Only ever on their own card.
+  final List<String> said;
+  const HeldCard(this.title, this.lines, {this.said = const <String>[], this.seen, this.photos, this.paper, this.pages = const <int>[]});
 }
 
 /// Null when there is no card or any part of it cannot be read: half a card would hide something from the person approving.
@@ -50,7 +52,7 @@ HeldCard? parseHeldCard(Object? v) {
     lines.add(HeldLine(l['label'] as String, l['value'] as String, edit: _fields(l['edit'])));
   }
   final seen = v['seen'];
-  return HeldCard(title, lines, seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null, paper: v['paper'] is int ? v['paper'] as int : null, pages: v['pages'] is List ? (v['pages'] as List).whereType<int>().toList() : const <int>[]);
+  return HeldCard(title, lines, said: v['said'] is List ? (v['said'] as List).whereType<String>().toList() : const <String>[], seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null, paper: v['paper'] is int ? v['paper'] as int : null, pages: v['pages'] is List ? (v['pages'] as List).whereType<int>().toList() : const <int>[]);
 }
 
 List<CardField> _fields(Object? v) => <CardField>[

@@ -699,6 +699,8 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [4. The real-model run: the pass rule, written before it](docs/decisions/orb-ask.md) (new)
 - [5. The first run: passed its own rule, and should not have (2026-12-23, run 51444862930)](docs/decisions/orb-ask.md) (new)
 - [6. Not built yet on asking](docs/decisions/orb-ask.md) (new)
+- [1. Where rants went](docs/decisions/orb-moments.md) (new)
+- [2. What was decided about rants](docs/decisions/orb-moments.md) (new)
 - [1. Why papers](docs/decisions/papers.md) (new)
 - [2. The rule that changed](docs/decisions/papers.md) (new)
 - [3. What was decided on papers](docs/decisions/papers.md) (new)
