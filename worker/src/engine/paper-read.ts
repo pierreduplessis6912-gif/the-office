@@ -3,10 +3,11 @@
 import type { Env } from "../types";
 import { chat } from "../model-routes";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./expenses";
-import type { PaperStart } from "./papers";
+import { asPaper, joinReads } from "./paper-pages";
+import { MAX_LINES, type PaperStart } from "./papers";
 
 const PROMPT = [
-  "The picture is a business paper photographed by a tradesperson: a delivery note, a supplier's invoice, a shop till slip, or something else. Read what is printed or written on it.",
+  "This is one business paper photographed or received by a tradesperson: a delivery note, a supplier's invoice, a shop till slip, or something else. Read what is printed or written on it.",
   "Reply with ONLY a JSON object with these keys, and leave out any key the paper does not clearly show. Never guess, and never work anything out.",
   '{"kind": "delivery" for a delivery note (goods listed, usually no prices), "slip" for a till slip or receipt that was paid, "bill" for an invoice still to be paid, "other" for anything else,',
   '"supplier": the business that issued it, "number": its own invoice, slip or delivery note number, "date": YYYY-MM-DD, "dueOn": YYYY-MM-DD, "orderNumber": the customer\'s purchase order number, digits only,',
@@ -31,7 +32,7 @@ export function paperFields(content: string, today: string): PaperStart | null {
   if (!isObj(r)) return null;
   const one = <T extends string>(v: unknown, allowed: readonly T[]): T | undefined => allowed.find((x) => x === v);
   const lines: NonNullable<PaperStart["lines"]> = [];
-  for (const l of Array.isArray(r.lines) ? r.lines.slice(0, 60) : []) {
+  for (const l of Array.isArray(r.lines) ? r.lines.slice(0, MAX_LINES) : []) {
     if (!isObj(l)) continue;
     const description = words(l.description, 180); if (!description) continue;
     const q = typeof l.quantity === "number" && l.quantity > 0 && l.quantity <= 1_000_000 ? Math.round(l.quantity * 1000) : 1000, each = cents(l.unitPriceCents), amount = cents(l.amountCents);
@@ -40,11 +41,39 @@ export function paperFields(content: string, today: string): PaperStart | null {
     lines.push({ description: text, quantityMilli, unit, unitPriceMinor, amountMinor });
   }
   const total = cents(r.totalCents) ?? 0, kind = one(r.kind, ["delivery", "slip", "bill", "other"] as const) ?? "other";
-  if (lines.length === 0 && total > 0 && (kind === "slip" || kind === "bill")) lines.push({ description: "As on the paper", quantityMilli: 1000, unit: "", unitPriceMinor: total, amountMinor: total });
   const order = Number(r.orderNumber);
   return { what: kind, supplierName: words(r.supplier, 80), number: words(typeof r.number === "number" ? String(r.number) : r.number, 60), date: day(r.date, today, 1), dueOn: day(r.dueOn, today, 366), vat: one(r.vat, ["included", "added", "none"] as const) ?? "", method: one(r.method, EXPENSE_METHODS) ?? "", category: one(r.category, EXPENSE_CATEGORIES) ?? "", taxInvoice: r.taxInvoice === true ? "yes" : "no", printedTotalMinor: total, lines, ...(Number.isInteger(order) && order > 0 && order < 1e9 ? { orderNumber: order } : {}) };
 }
-export async function readPaper(env: Env, base64: string, mimeType: string, today: string): Promise<PaperStart | null> {
-  const r = await chat(env, "paper.read", { messages: [{ role: "user", content: [{ type: "text", text: PROMPT }, { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } }] }], temperature: 0, maxTokens: 2500, timeoutMs: 45_000 });
+/** One page as it can be read: a picture, or the words a PDF holds. Null: a page nothing can be made of. */
+export type PaperPage = { base64: string; mime: string } | { words: string } | null;
+const PICTURES = 4, WORDS = 12_000;   // what one question holds
+/** The pages in the groups they are asked in, in order: a few pictures, or a few pages of words. */
+export function pageGroups(pages: readonly PaperPage[]): Array<{ from: number; pages: Array<NonNullable<PaperPage>> }> {
+  const out: Array<{ from: number; pages: Array<NonNullable<PaperPage>> }> = [];
+  pages.forEach((p, i) => {
+    if (p === null) return;
+    const last = out[out.length - 1], fits = last && last.from + last.pages.length === i && ("words" in p ? last.pages.every((x) => "words" in x) && last.pages.reduce((n, x) => n + ("words" in x ? x.words.length : 0), p.words.length) <= WORDS : last.pages.every((x) => !("words" in x)) && last.pages.length < PICTURES);
+    if (fits) last.pages.push(p); else out.push({ from: i, pages: [p] });
+  });
+  return out;
+}
+async function ask(env: Env, pages: Array<NonNullable<PaperPage>>, from: number, of: number, today: string): Promise<PaperStart | null> {
+  const which = of === 1 ? "" : `\n${pages.length === 1 ? `This is page ${from + 1}` : `These are pages ${from + 1} to ${from + pages.length}, in order,`} of the ${of} pages of ONE paper. List every line of ${pages.length === 1 ? "it" : "them"} once. A carried-over or running total is not a line.`;
+  const words = pages.flatMap((p) => ("words" in p ? [p.words] : [])), pictures = pages.flatMap((p) => ("words" in p ? [] : [{ type: "image_url" as const, image_url: { url: `data:${p.mime};base64,${p.base64}` } }]));
+  const text = `${PROMPT}${which}${words.length ? `\nThe words printed on it, between the marks:\n<<<\n${words.join("\n\n").replace(/<<<|>>>/g, "")}\n>>>` : ""}`;
+  const r = await chat(env, "paper.read", { messages: [{ role: "user", content: [{ type: "text", text }, ...pictures] }], temperature: 0, maxTokens: 6000, timeoutMs: 45_000 });
   return r.content === null ? null : paperFields(r.content, today);
+}
+/** Reads every page of one paper and puts what they say together. A group that cannot be read is tried page by page, so one bad picture does not lose the others; [notRead] is how many pages gave nothing. */
+export async function readPaper(env: Env, pages: readonly PaperPage[], today: string): Promise<{ read: PaperStart | null; notRead: number }> {
+  let notRead = pages.filter((p) => p === null).length;
+  const parts = await Promise.all(pageGroups(pages).map(async (g) => {
+    const whole = await ask(env, g.pages, g.from, pages.length, today).catch(() => null);
+    if (whole || g.pages.length === 1) return [{ at: g.from, read: whole, pages: g.pages.length }];
+    return Promise.all(g.pages.map(async (p, i) => ({ at: g.from + i, read: await ask(env, [p], g.from + i, pages.length, today).catch(() => null), pages: 1 })));
+  }));
+  let read: PaperStart | null = null;
+  for (const p of parts.flat()) { if (p.read === null) notRead += p.pages; else read = read === null ? p.read : joinReads(read, p.read); }
+  if (parts.flat().reduce((n, p) => n + (p.read?.lines?.length ?? 0), 0) > MAX_LINES) notRead += 1;   // more lines than a paper holds: said on the card, never cut in silence
+  return { read: read === null ? null : asPaper(read), notRead };
 }

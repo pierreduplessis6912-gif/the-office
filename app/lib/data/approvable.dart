@@ -1,8 +1,10 @@
 // One held action a person can decide where they are: its card, and approve or decline. The engine worded the card and checks the decision; this only carries it (docs/decisions/approval-cards.md, section 6).
 import '../core/records_changed.dart';
 import '../engine/assistant_model.dart';
+import '../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../engine/engine_api.dart';
 import '../engine/held_context.dart';
+import 'papers.dart';
 
 /// An engine that can read ONE waiting action (the real one over HTTP). Without it the whole list is read.
 abstract class PendingOne {
@@ -77,6 +79,22 @@ class Approvable {
       return CardEdit(problem: said is String && said.isNotEmpty ? said : 'The photo could not be sent. Try again.');
     } catch (_) {
       return const CardEdit(problem: 'The photo could not be sent. Try again.');
+    }
+  }
+
+  /// More pages for the paper on this card: read, and added to it.
+  Future<CardEdit> addPages(HeldCard card, List<EngineCaptureFile> pages) async {
+    final engine = api;
+    if (engine is! PapersApi) return const CardEdit(problem: 'Pages cannot be added here.');
+    try {
+      final r = await (engine as PapersApi).sendPaper(pages, idempotencyKey: 'page-$actionId-${DateTime.now().microsecondsSinceEpoch}', addTo: actionId, seen: card.seen);
+      final now = r.status == 200 ? parseHeld(r.status, r.body, actionId)?.card : null;
+      if (now != null) return CardEdit(card: now);
+      final body = r.body;
+      final said = body is Map ? body['message'] : null;
+      return CardEdit(problem: said is String && said.isNotEmpty ? said : 'The page could not be added. Try again.');
+    } catch (_) {
+      return const CardEdit(problem: 'The Office did not answer in time. Close the card and open it again to see whether the page was added.');
     }
   }
 

@@ -93,7 +93,7 @@ const statusFor = (code: string): number => (code === "not_permitted" ? 403 : co
 // The door, as the engine uses it: availability from the business's own configuration, the member's permission, and an honest OBSERVATION when the request could not be acted on. The body is the proof's, below.
 export async function proposeCapability(
   env: Env,
-  request: { capability: unknown; payload: unknown; transcript: string; source?: string; interpreter?: string; member?: ContractMember }
+  request: { capability: unknown; payload: unknown; transcript: string; source?: string; interpreter?: string; member?: ContractMember; asks?: boolean }
 ): Promise<ProposeResult> {
   const scoped = await withEngineAvailability(env);
   const result = await proposeCapabilityInner(scoped, request);
@@ -105,7 +105,7 @@ export async function proposeCapability(
 
 async function proposeCapabilityInner(
   env: Env,
-  request: { capability: unknown; payload: unknown; transcript: string; source?: string; interpreter?: string; member?: ContractMember }
+  request: { capability: unknown; payload: unknown; transcript: string; source?: string; interpreter?: string; member?: ContractMember; asks?: boolean }
 ): Promise<ProposeResult> {
   // 1. What was said is kept FIRST, whatever happens next. It is a capture, not a business record.
   const captureId = request.member?.captureId ?? (await logCapture(env, request.transcript, request.source || "text"));   // a voice note already has its capture row (engine-capture.ts)
@@ -113,10 +113,12 @@ async function proposeCapabilityInner(
   const contract = typeof request.capability === "string" ? contractById(request.capability) : null;
   if (!contract) return { status: "refused", code: "unknown_capability", message: "There is no such capability, so nothing was done." };
   if (!isAvailable(env, contract.id)) return { status: "refused", code: "capability_unavailable", message: `${contract.label} is not available for this business, so nothing was done.` };
-  if (request.member && !memberMayUse(contract, request.member)) return { status: "refused", code: "not_permitted", message: `${contract.label} needs permission this member does not have, so nothing was done.` };
+  // [asks]: someone who may not do this hands it to those who may (field staff photographing a paper, engine-paper.ts, which decides who may). It is set by that door alone, never from a request body, and only skips the two checks on the ASKER: correcting and approving still need every permission.
+  const mustHold = request.asks ? undefined : request.member;
+  if (mustHold && !memberMayUse(contract, mustHold)) return { status: "refused", code: "not_permitted", message: `${contract.label} needs permission this member does not have, so nothing was done.` };
   const checked = contract.validate(request.payload);
   if (!checked.ok) return { status: "refused", code: "invalid_payload", message: `${checked.reason}, so nothing was done.` };
-  if (request.member && !memberMayDo(contract, request.member, checked.value)) return { status: "refused", code: "not_permitted", message: `${contract.label} needs permission this member does not have, so nothing was done.` };
+  if (mustHold && !memberMayDo(contract, mustHold, checked.value)) return { status: "refused", code: "not_permitted", message: `${contract.label} needs permission this member does not have, so nothing was done.` };
   // The engine's contracts resolve what the approver will see (the exact allocations, the version it is based on) and must be VALID NOW before anything is held.
   let value = checked.value;
   try {

@@ -66,6 +66,11 @@ export async function requirePhotos(env: Env, ids: readonly number[]): Promise<v
     if (!PHOTO_KEYS.some((k) => row?.r2_key?.startsWith(k))) throw new EngineError("not_found", "That photo was not kept for a delivery, so it cannot be added.");
   }
 }
+/** Who photographed a paper for the office to approve, as the paper door wrote it on the kept row itself (engine-paper.ts): nobody can type it into a card. Empty when the office photographed it. */
+export async function sentBy(env: Env, id: number): Promise<string> {
+  const row = await env.OFFICE_DB.prepare("SELECT raw_text FROM captures WHERE id = ?").bind(id).first<{ raw_text: string | null }>();
+  return /^\[sent by: ([^\]\n]{1,200})\]/.exec(row?.raw_text ?? "")?.[1] ?? "";
+}
 /** Where goods last went into stock, else the first place there is: a starting answer the person sees on the card and can change. */
 async function usualPlace(env: Env): Promise<number | null> {
   const places = await allLocations(env); if (places.length === 0) return null;

@@ -7,13 +7,13 @@ import { bankAccounts } from "./bank-accounts";
 import { readDraft } from "./drafts";
 import { editableFields, type CardField } from "./card-edit";
 import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
-import { PAPER, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
+import { PAPER, pagesOf, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
 import { seenMark } from "./seen";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
 export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
-/** [photos]: the kept photos on a delivery, which can take more. [paper]: the photographed paper the whole card was read from (papers.ts), drawn above the lines so the two can be compared. */
-export interface HeldCard { title: string; lines: CardLine[]; photos?: number[]; paper?: number }
+/** [photos]: the kept photos on a delivery, which can take more. [paper]: the photographed paper the whole card was read from (papers.ts), drawn above the lines so the two can be compared; [pages]: all its pages in order. */
+export interface HeldCard { title: string; lines: CardLine[]; photos?: number[]; paper?: number; pages?: number[] }
 type Obj = Record<string, unknown>;
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -285,7 +285,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   }
   if (type === PAPER) {
     const p = payload as unknown as PaperInput, into = p.delivery?.locationId ?? null;
-    return { title: "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, photos: p.photos };
+    return { title: "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos };
   }
   if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
     // the card is also the form: what may still be said about it is on it, empty or not
@@ -319,7 +319,7 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
       const type = row.type, card = await heldCard(env, type, payload, (p) => perms.has(p));
       const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
-      out.push({ ...row, card: { title: card.title, lines, ...(card.photos ? { photos: card.photos } : {}), ...(card.paper ? { paper: card.paper } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
+      out.push({ ...row, card: { title: card.title, lines, ...(card.photos ? { photos: card.photos } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;

@@ -870,6 +870,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/engine\/(interpret|converse)$/ },   // converse (engine/converse.ts) is the same: any member may ask, and every read it makes is checked for that member
   { method: "POST", path: /^\/engine\/capture\/audio$/ },
   { method: "POST", path: /^\/engine\/capture\/(photo|document)$/ },   // a voice note: stored, heard, then read through the same door as typed text (engine-capture.ts)
+  { method: "POST", path: /^\/engine\/(capture|inbox)\/paper$/ },   // who may file a paper, who may only send one to the office, and whose message it is are decided in engine-paper.ts when it runs
   { method: "POST", path: /^\/messages\/text$/ },
   // The history of what the person said and what The Office did (history.ts): open to every member exactly like the message routes, because a member only ever receives their OWN turns; the owner's "everyone" view is checked inside the handler (can_manage_settings).
   { method: "GET", path: /^\/history$/ },

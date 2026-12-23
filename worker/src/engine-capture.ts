@@ -12,21 +12,18 @@ import { addMessage, matchMessage } from "./engine/facts";
 import { invokeRead, type Member } from "./engine/operations";
 import { EngineError } from "./engine/errors";
 import { permissionsFor } from "./engine/permissions";
-import { readPaper } from "./engine/paper-read";
-import { businessToday } from "./engine/capabilities";
-import { firstPaper, mayOpenPaper } from "./engine/papers";
-import { memberMayUse, contractForHeldType, proposeCapability } from "./capability-contract";
+import { mayOpenPaper } from "./engine/papers";
 
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const PENDING = "[voice note — not yet heard]";
 const UNHEARD = "[voice note — could not be heard]";
 
-const refuse = (status: number, error: string, message: string): Response => Response.json({ error, message }, { status });
+export const refuse = (status: number, error: string, message: string): Response => Response.json({ error, message }, { status });
 
 /** The retry guard (auth.ts, legacy) replays a stored answer as HTTP 200. A refused answer is stored here WITH its status and replayed with it: a client that reads only the status must not take a retried refusal for a success (capture proof run 43707565563, S5). Rows stored without a status replay as before. */
 const STATUS_KEY = "__status";
-async function replayAs(replay: Response): Promise<Response> {
+export async function replayAs(replay: Response): Promise<Response> {
   const text = await replay.text();
   try {
     const o = JSON.parse(text) as Record<string, unknown>;
@@ -37,6 +34,11 @@ async function replayAs(replay: Response): Promise<Response> {
   } catch { /* not JSON: replay as stored */ }
   return new Response(text, { status: replay.status, headers: replay.headers });
 }
+/** Answers, and keeps the answer under the retry guard's key: a refusal with its status, a failure that may pass not at all. */
+export const keptAnswers = (env: Env, key: string | null) => async (status: number, body: Record<string, unknown>): Promise<Response> => {
+  if (status < 500) await completeIdempotencyKey(env, key, JSON.stringify(status === 200 ? body : { ...body, [STATUS_KEY]: status })); else if (key) await env.OFFICE_DB.prepare("DELETE FROM idempotency_keys WHERE key = ?").bind(key).run();
+  return Response.json(body, { status });
+};
 // FILED TO THE INBOX (docs/decisions/capture-to-inbox.md): when the PERSON says a voice note or a photo is something that came in (a customer's voice message, a picture of the site), it is filed as an inbox message linked to its capture. What it says or shows is data and is NEVER given to the
 // interpreter, so nothing in it can make a held action. If the person also says which customer (and job) it is about, that is a match BY A PERSON; otherwise it waits in the inbox for one.
 /** The customer and job the person named with the file: whole numbers or nothing. A job without a customer, or anything else, is refused before anything is stored. */
@@ -80,12 +82,7 @@ export async function engineCaptureAudio(request: Request, env: Env, member: { e
   if (!target) return refuse(422, "invalid_payload", "The customer and job must be whole numbers, and a job needs its customer, so nothing was done.");
   const replay = await checkIdempotencyKey(env, idempotencyKey);   // a dropped network cannot capture the same note twice
   if (replay) return await replayAs(replay);
-  const release = async (): Promise<void> => { if (idempotencyKey) await env.OFFICE_DB.prepare("DELETE FROM idempotency_keys WHERE key = ?").bind(idempotencyKey).run(); };
-  const finish = async (status: number, body: Record<string, unknown>): Promise<Response> => {
-    const text = JSON.stringify(body);
-    if (status < 500) await completeIdempotencyKey(env, idempotencyKey, status === 200 ? text : JSON.stringify({ ...body, [STATUS_KEY]: status })); else await release();   // a failure that may pass is not replayed forever
-    return new Response(text, { status, headers: { "Content-Type": "application/json" } });
-  };
+  const finish = keptAnswers(env, idempotencyKey);
 
   const bytes = await audio.arrayBuffer();
   const key = `engine-captures/voice/${Date.now()}-${crypto.randomUUID()}.m4a`;
@@ -110,7 +107,7 @@ export async function engineCaptureAudio(request: Request, env: Env, member: { e
 // PHOTOS AND DOCUMENTS (docs/decisions/engine-capture-image.md, slice 1). Same receptacle-first shape as a voice note, with one more rule: WHAT A PICTURE SHOWS IS A READING, NEVER A COMMAND.
 // The reading is kept on the capture row and shown back; it is never given to the interpreter, so words inside a photograph cannot make a held action. Only a caption actually TYPED with the file goes through the interpreter,
 // exactly as typed text (the legacy caption rule: a subject comes only from something said, never guessed from the file). A PDF is kept and said to be not yet read (reading one is a later step).
-const bytesToBase64 = (buf: ArrayBuffer): string => { const u = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(bin); };
+export const bytesToBase64 = (buf: ArrayBuffer): string => { const u = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(bin); };
 const NOT_READ = /^\[(image description failed|could not describe image)/;
 
 export async function engineCaptureImage(request: Request, env: Env, member: { email: string | null; caps: readonly string[] }, kind: "photo" | "document"): Promise<Response> {
@@ -130,45 +127,24 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   const idempotencyKey = typeof rawKey === "string" && rawKey.length > 0 && rawKey.length <= 100 ? rawKey : null;
   const rawIntent = form.get("intent");
   const intent = typeof rawIntent === "string" ? rawIntent.trim() : "";
-  if (intent && intent !== "expense" && intent !== "supplier_bill" && !((intent === "inbox" || intent === "evidence" || intent === "paper") && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
+  if (intent && intent !== "expense" && intent !== "supplier_bill" && !((intent === "inbox" || intent === "evidence") && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
   const target = inboxTarget(form);
   if (!target) return refuse(422, "invalid_payload", "The customer and job must be whole numbers, and a job needs its customer, so nothing was done.");
-  const place = /^(?:(order|job):([1-9]\d{0,8}))?$/.exec(String(form.get("place") ?? ""));   // the order or job the person was looking at when they took the photo
-  if (!place) return refuse(422, "invalid_payload", "The place must be an order or a job, so nothing was done.");
-  if (intent === "paper" && !memberMayUse(contractForHeldType("engine.paper.record")!, member)) return refuse(403, "not_permitted", "Filing a paper needs permission you do not have, so nothing was done.");
   const rawCaption = form.get("caption");
   const caption = typeof rawCaption === "string" ? rawCaption.trim().slice(0, 2000) : "";
   const replay = await checkIdempotencyKey(env, idempotencyKey);
   if (replay) return await replayAs(replay);
-  const release = async (): Promise<void> => { if (idempotencyKey) await env.OFFICE_DB.prepare("DELETE FROM idempotency_keys WHERE key = ?").bind(idempotencyKey).run(); };
-  const finish = async (status: number, body: Record<string, unknown>): Promise<Response> => {
-    const text = JSON.stringify(body);
-    if (status < 500) await completeIdempotencyKey(env, idempotencyKey, status === 200 ? text : JSON.stringify({ ...body, [STATUS_KEY]: status })); else await release();
-    return new Response(text, { status, headers: { "Content-Type": "application/json" } });
-  };
+  const finish = keptAnswers(env, idempotencyKey);
 
   const bytes = await file.arrayBuffer();
   const ext = isPdf ? "pdf" : file.type.includes("png") ? "png" : "jpg";
-  const key = `engine-captures/${intent === "evidence" || intent === "paper" ? intent : kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  const key = `engine-captures/${intent === "evidence" ? intent : kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
   await env.OFFICE_VAULT.put(key, bytes);
   const captureId = await logCapture(env, `[${kind} — not yet read]`, kind, key);
   if (captureId === null) return await finish(500, { error: "capture_failed", message: `The ${kind} could not be kept, so nothing was done. Please try again.` });
 
   // Evidence for a delivery (docs/decisions/deliveries.md): kept as it is and looked at by people. No model reads it, and nothing is done with it until a person puts it on a card.
   if (intent === "evidence") return await finish(200, { status: "kept", captureId, message: "Your photo was kept." });
-
-  // A PAPER (docs/decisions/papers.md): what it shows becomes the first answers on ONE card, where a person says or corrects what it is and where it belongs. A paper that could not be read still gets its card, with the answers left open.
-  if (intent === "paper") {
-    const today = businessToday(), read = await readPaper(env, bytesToBase64(bytes), file.type, today).catch(() => null);
-    const shown = read ? [read.what, read.supplierName, read.number, ...(read.lines ?? []).map((l) => l.description)].filter(Boolean).join(", ") : null;
-    await env.OFFICE_DB.prepare("UPDATE captures SET raw_text = ? WHERE id = ?").bind(shown ? `[paper shows: ${shown.slice(0, 3000)}]` : "[paper — could not be read]", captureId).run();
-    const who = { ...member, captureId }, from = place[1] ? { kind: place[1] as "order" | "job", id: Number(place[2]) } : null, said = "A photo of a paper";
-    const hold = async (r: typeof read, at: typeof from) => proposeCapability(env, { capability: "paper.record", payload: await firstPaper(env, captureId, r, at), transcript: said, source: "photo", interpreter: "model", member: who });
-    let held = await hold(read, from);
-    if (held.status === "refused" && ["invalid_payload", "not_found", "invalid_state", "not_permitted"].includes(held.code)) held = await hold(null, null);   // nothing the reading or the place got wrong may cost the person their card
-    if (held.status === "refused") return await finish(200, { status: "captured", captureId, message: `Your photo was kept. ${held.message}` });
-    return await finish(200, { status: "held", actionId: held.actionId, captureId, read: read !== null, message: read ? "Check what it is and where it belongs, then approve." : "The paper could not be read. Say what it is on the card, or take a clearer photo." });
-  }
 
   let description: string | null = null;
   if (isImage) {
@@ -202,7 +178,7 @@ export async function engineEvidencePhoto(env: Env, member: Member, url: URL): P
   const may = row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : false;
   const stored = may && row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;
   if (!stored) return none;
-  return new Response(stored.body, { headers: { "Content-Type": row!.r2_key!.endsWith(".png") ? "image/png" : "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+  return new Response(stored.body, { headers: { "Content-Type": ({ png: "image/png", webp: "image/webp", pdf: "application/pdf" } as Record<string, string>)[row!.r2_key!.split(".").pop()!] ?? "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }
 
 /** GET /engine/inbox/file?messageId=N: the voice note or photo kept with a message, for a member who may see that message (the engine decides: `inbox.file`). A hidden message and a missing one answer the same. Nothing is changed. */

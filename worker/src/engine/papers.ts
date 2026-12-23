@@ -3,7 +3,7 @@
 import type { Env } from "../types";
 import { planBill, type BillInput } from "./bills";
 import type { CardField } from "./card-edit";
-import { arrivalWords, checkArrival, FATES, MAX_PHOTOS, planArrival, requirePhotos, type ArrivalInput, type ArrivalLine, type ArrivalPlanLine } from "./deliveries";
+import { arrivalWords, checkArrival, FATES, MAX_PHOTOS, planArrival, requirePhotos, sentBy, type ArrivalInput, type ArrivalLine, type ArrivalPlanLine } from "./deliveries";
 import { EngineError } from "./errors";
 import { docLinesOf, EXPENSE_CATEGORIES, EXPENSE_METHODS, planExpense, type ExpenseInput } from "./expenses";
 import { allJobs, jobOrThrow } from "./jobs";
@@ -33,9 +33,14 @@ export interface PaperLine { description: string; quantityMilli: number; unit: s
 /** What the card holds and what it was read as, in one shape for every kind of paper, so changing "what it is" loses nothing. Empty text means the paper did not show it. [place] is "general", "order:3" or "job:7". */
 export interface PaperInput {
   captureId: number; what: string; place: string; supplierName: string; number: string; date: string; dueOn: string; vat: string; method: string; category: string; taxInvoice: string; lines: PaperLine[]; printedTotalMinor: number; note: string; photos: number[];
+  /** The pages after the first, in order, and how many pages nobody could read. [photos] are other pictures put with it (the damage on a delivery). */
+  pages: number[]; notRead: number;
   delivery?: { orderId: number; locationId: number | null; lines: ArrivalLine[] }; plan?: PaperPlan;
 }
-export interface PaperPlan { supplierId: number | null; needs: string[]; problem: string; totals: Totals | null; comesTo: number; match: string[]; arrival: ArrivalPlanLine[] | null; notOnOrder: string[] }
+export interface PaperPlan { supplierId: number | null; needs: string[]; problem: string; totals: Totals | null; comesTo: number; match: string[]; arrival: ArrivalPlanLine[] | null; notOnOrder: string[]; sentBy: string }
+export const MAX_PAGES = 10, MAX_LINES = 100;
+export const pagesOf = (p: PaperInput): number[] => [p.captureId, ...p.pages];
+export const picturesOf = (p: PaperInput): number[] => [...pagesOf(p), ...p.photos];
 
 const TEXTS: Array<[keyof PaperInput, number]> = [["supplierName", 80], ["number", 60], ["note", 300]];
 const placeOf = (place: string): { kind: "general" } | { kind: "order" | "job"; id: number } => { const m = /^(order|job):(\d{1,12})$/.exec(place); return m ? { kind: m[1] as "order" | "job", id: Number(m[2]) } : { kind: "general" }; };
@@ -44,12 +49,12 @@ const LIVES: Record<string, readonly string[]> = { slip: ["general", "job"], bil
 
 export function checkPaper(v: unknown): Checked<PaperInput> {
   if (!isObj(v)) return { ok: false, reason: "the paper must be an object" };
-  const known = ["captureId", "what", "place", "supplierName", "number", "date", "dueOn", "vat", "method", "category", "taxInvoice", "lines", "printedTotalMinor", "note", "photos", "delivery", "plan"], stray = Object.keys(v).find((k) => !known.includes(k));
+  const known = ["captureId", "what", "place", "supplierName", "number", "date", "dueOn", "vat", "method", "category", "taxInvoice", "lines", "printedTotalMinor", "note", "photos", "pages", "notRead", "delivery", "plan"], stray = Object.keys(v).find((k) => !known.includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a paper` };
   if (!whole(v.captureId, 1)) return { ok: false, reason: "captureId must be a kept photo" };
   if (typeof v.what !== "string" || !Object.hasOwn(WHAT, v.what)) return { ok: false, reason: `what must be one of ${Object.keys(WHAT).join(", ")}` };
   const place = v.place ?? "general"; if (typeof place !== "string" || (place !== "general" && placeOf(place).kind === "general")) return { ok: false, reason: "place must be general, order:<number> or job:<number>" };
-  const out: PaperInput = { captureId: v.captureId, what: v.what, place: LIVES[v.what].includes(placeOf(place).kind) ? place : "general", supplierName: "", number: "", date: "", dueOn: "", vat: "", method: "", category: "", taxInvoice: "no", lines: [], printedTotalMinor: 0, note: "", photos: [] };
+  const out: PaperInput = { captureId: v.captureId, what: v.what, place: LIVES[v.what].includes(placeOf(place).kind) ? place : "general", supplierName: "", number: "", date: "", dueOn: "", vat: "", method: "", category: "", taxInvoice: "no", lines: [], printedTotalMinor: 0, note: "", photos: [], pages: [], notRead: 0 };
   for (const [k, max] of TEXTS) { const t = v[k] ?? ""; if (typeof t !== "string" || t.trim().length > max) return { ok: false, reason: `${k} must be at most ${max} characters` }; (out as unknown as Obj)[k] = t.trim().replace(/\s+/g, " "); }
   for (const k of ["date", "dueOn"] as const) { const d = v[k] ?? ""; if (d === "") continue; const c = checkDate(d, k); if (!c.ok) return c; out[k] = c.value; }
   const choice = (k: "vat" | "method" | "category" | "taxInvoice", allowed: readonly string[]): string | null => { const c = v[k] ?? out[k]; if (typeof c !== "string" || !allowed.includes(c)) return `${k} must be one of ${allowed.filter(Boolean).join(", ")}`; out[k] = c; return null; };
@@ -57,7 +62,10 @@ export function checkPaper(v: unknown): Checked<PaperInput> {
   if (v.printedTotalMinor !== undefined) { if (!whole(v.printedTotalMinor, 0)) return { ok: false, reason: "printedTotalMinor must be whole cents" }; out.printedTotalMinor = v.printedTotalMinor; }
   const photos = v.photos ?? []; if (!Array.isArray(photos) || photos.length >= MAX_PHOTOS || photos.some((x) => !whole(x, 1) || x === v.captureId) || new Set(photos).size !== photos.length) return { ok: false, reason: `a paper may have at most ${MAX_PHOTOS - 1} more photos, each once` };
   out.photos = photos as number[];
-  const lines = v.lines ?? []; if (!Array.isArray(lines) || lines.length > 60) return { ok: false, reason: "a paper may have at most 60 lines" };
+  const pages = v.pages ?? []; if (!Array.isArray(pages) || pages.length >= MAX_PAGES || pages.some((x) => !whole(x, 1) || x === v.captureId || out.photos.includes(x)) || new Set(pages).size !== pages.length) return { ok: false, reason: `a paper may have at most ${MAX_PAGES} pages, each once` };
+  out.pages = pages as number[];
+  if (v.notRead !== undefined) { if (!whole(v.notRead, 0, 1000)) return { ok: false, reason: "notRead must be a number of pages" }; out.notRead = v.notRead; }
+  const lines = v.lines ?? []; if (!Array.isArray(lines) || lines.length > MAX_LINES) return { ok: false, reason: `a paper may have at most ${MAX_LINES} lines` };
   for (const [i, l] of lines.entries()) {
     if (!isObj(l) || Object.keys(l).some((k) => !["description", "quantityMilli", "unit", "unitPriceMinor", "amountMinor"].includes(k))) return { ok: false, reason: `line ${i + 1} must be {description, quantityMilli, unit, unitPriceMinor, amountMinor}` };
     if (typeof l.description !== "string" || !l.description.trim() || l.description.trim().length > 200) return { ok: false, reason: `line ${i + 1}: say what it is, in at most 200 characters` };
@@ -109,7 +117,7 @@ export async function billOf(env: Env, p: PaperInput, supplierId: number): Promi
   }
   return { ...head, lines: p.lines.map((l) => { const no = matchLine(l.description, order); return { ...(no !== null ? { orderLineNo: no } : {}), description: l.description, quantityMilli: l.quantityMilli, unit: l.unit || null, unitPriceMinor: p.vat === "included" ? before(l.unitPriceMinor) : l.unitPriceMinor, taxBp: tax }; }) } as BillInput;
 }
-export const arrivalOf = (p: PaperInput): ArrivalInput => ({ orderId: p.delivery!.orderId, receivedOn: p.date, locationId: p.delivery!.locationId, lines: p.delivery!.lines, deliveryNote: p.number, note: p.note, photos: [p.captureId, ...p.photos] });
+export const arrivalOf = (p: PaperInput): ArrivalInput => ({ orderId: p.delivery!.orderId, receivedOn: p.date, locationId: p.delivery!.locationId, lines: p.delivery!.lines, deliveryNote: p.number, note: p.note, photos: picturesOf(p) });
 
 /** Starts the delivery from the paper: what it lists that the order still waits for has arrived. When none of its lines can be told apart on the order, everything still to come is offered, for the person to correct. */
 async function startDelivery(env: Env, p: PaperInput, orderId: number): Promise<NonNullable<PaperInput["delivery"]>> {
@@ -122,8 +130,8 @@ const problemOf = async (run: () => Promise<void>): Promise<string> => { try { a
 /** The paper as it stands: who it is from, what still has to be said, and what approving would do. A paper that is not ready is still a card; it only cannot be approved yet. */
 export async function stampPaper(env: Env, input: PaperInput): Promise<PaperInput> {
   const p: PaperInput = { ...input }; delete p.plan;
-  await requirePhotos(env, [p.captureId, ...p.photos]);
-  if (await keptAlready(env, p.captureId)) throw new EngineError("duplicate", "That paper is already recorded.");
+  await requirePhotos(env, picturesOf(p));
+  for (const id of pagesOf(p)) if (await keptAlready(env, id)) throw new EngineError("duplicate", "That paper is already recorded.");
   const at = placeOf(p.place), order = at.kind === "order" ? await orderSummary(env, at.id) : null;
   if (at.kind === "order" && !order) throw new EngineError("not_found", "There is no such order.");
   if (at.kind === "job" && (await jobOrThrow(env, at.id)).cancelled) throw new EngineError("invalid_state", "That job was cancelled, so nothing can be tied to it.");
@@ -157,7 +165,7 @@ export async function stampPaper(env: Env, input: PaperInput): Promise<PaperInpu
     }
   }
   if (totals && p.printedTotalMinor > 0 && comesTo !== p.printedTotalMinor) match.unshift(`The paper says ${rand(p.printedTotalMinor)}, but this comes to ${rand(comesTo)}`);
-  p.plan = { supplierId: supplier?.id ?? null, needs, problem, totals, comesTo, match, arrival, notOnOrder };
+  p.plan = { supplierId: supplier?.id ?? null, needs, problem, totals, comesTo, match, arrival, notOnOrder, sentBy: await sentBy(env, p.captureId) };
   return p;
 }
 
@@ -176,6 +184,7 @@ export function paperCard(p: PaperInput, placeName: string, locationName: string
   const plan = p.plan, out: PaperCardLine[] = [{ label: "What it is", value: WHAT[p.what], at: "what" }, { label: "Where it belongs", value: placeName, at: "place" }];
   for (const n of plan?.needs ?? []) out.push({ label: "Still to say", value: n });
   if (plan?.problem) out.push({ label: "Look at this", value: plan.problem });
+  if (p.notRead > 0) out.push({ label: "Look at this", value: `${p.notRead === 1 ? "One page" : `${p.notRead} pages`} could not be read, so check the lines against the paper` });
   for (const m of plan?.match ?? []) out.push({ label: "Look at this", value: m });
   const money = p.what === "slip" || p.what === "bill", day = p.date ? p.date.split("-").reverse().map(Number) : null;
   const date = (d: string): string => { const [y, m, n] = d.split("-").map(Number); return `${n} ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} ${y}`; };
@@ -190,6 +199,7 @@ export function paperCard(p: PaperInput, placeName: string, locationName: string
     for (const n of plan?.notOnOrder ?? []) out.push({ label: "On the paper, not on the order", value: n });
   } else p.lines.forEach((l, i) => { const q = l.quantityMilli === 1000 && !l.unit ? "" : `${l.quantityMilli / 1000}${l.unit ? ` ${l.unit}` : ""}`; out.push({ label: l.description, value: (p.what === "bill" || q) && l.unitPriceMinor > 0 ? `${q || "1"} at ${rand(l.unitPriceMinor)}, ${rand(l.amountMinor)}` : [q, rand(l.amountMinor)].filter(Boolean).join(", "), at: `lines.${i}` }); });
   if (money) out.push({ label: "VAT", value: VAT[p.vat], at: "vat" }, ...(p.what === "slip" ? [{ label: "Paid by", value: METHODS[p.method], at: "method" }] : []), { label: "For", value: CATEGORY(p.category), at: "category" }, { label: "Is it a tax invoice", value: TAX[p.taxInvoice], at: "taxInvoice" });
+  if (plan?.sentBy) out.push({ label: "Sent by", value: plan.sentBy });
   out.push({ label: "Note", value: p.note || "None", at: "note" });
   if (plan?.totals && money) out.push({ label: "Before VAT", value: rand(plan.totals.netMinor) }, { label: "VAT in it", value: rand(plan.totals.taxMinor) }, { label: "Total", value: rand(plan.comesTo) });
   return out;
@@ -243,14 +253,14 @@ export async function firstPaper(env: Env, captureId: number, read: PaperStart |
     const open = (await allOrders(env, { status: "any" })).filter((o) => !o.cancelled && (what === "bill" || o.status !== "received")), numbered = open.filter((o) => orderNumber !== undefined && o.number === orderNumber && (name === "" || o.supplierId === like?.id)), theirs = like ? open.filter((o) => o.supplierId === like.id) : [];
     if (numbered.length === 1) place = `order:${numbered[0].id}`; else if (what === "delivery" && theirs.length === 1) place = `order:${theirs[0].id}`;
   }
-  return { captureId, supplierName: name, number: "", date: "", dueOn: "", vat: "", method: "", category: "", taxInvoice: "no", lines: [], printedTotalMinor: 0, note: "", photos: [], ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== "supplierName")), what, place } as PaperInput;
+  return { captureId, supplierName: name, number: "", date: "", dueOn: "", vat: "", method: "", category: "", taxInvoice: "no", lines: [], printedTotalMinor: 0, note: "", photos: [], pages: [], notRead: 0, ...Object.fromEntries(Object.entries(r).filter(([k]) => k !== "supplierName")), what, place } as PaperInput;
 }
-export type PaperStart = Partial<Omit<PaperInput, "captureId" | "plan" | "delivery" | "place" | "photos">> & { orderNumber?: number };
+export type PaperStart = Partial<Omit<PaperInput, "captureId" | "plan" | "delivery" | "place" | "photos" | "pages" | "notRead">> & { orderNumber?: number };
 
 // ---- reading (derived from paper.recorded) ----
 export interface KeptPaper { eventId: number; captureId: number; what: string; from: string; number: string; date: string; note: string; photos: number[]; documentId: number | null; orderId: number | null; jobId: number | null; at: string }
 const kept = async (env: Env, where: string, ...binds: unknown[]): Promise<KeptPaper[]> => ((await env.OFFICE_DB.prepare(`SELECT id, occurred_at, payload_json FROM eng_event WHERE type = 'paper.recorded' ${where}`).bind(...binds).all<{ id: number; occurred_at: string; payload_json: string }>()).results ?? []).map((e) => ({ ...(JSON.parse(e.payload_json) as Omit<KeptPaper, "eventId" | "at">), eventId: e.id, at: e.occurred_at }));
-const keptAlready = async (env: Env, captureId: number): Promise<boolean> => (await kept(env, "AND json_extract(payload_json, '$.captureId') = ?", captureId)).length > 0;
+const keptAlready = async (env: Env, captureId: number): Promise<boolean> => (await kept(env, "AND EXISTS (SELECT 1 FROM json_each(payload_json, '$.photos') j WHERE j.value = ?)", captureId)).length > 0;
 const pictures = (papers: KeptPaper[]) => papers.flatMap((p) => p.photos.map((photoId) => ({ photoId, on: p.date || p.at.slice(0, 10) })));
 /** The photos of the papers behind one record: its own, and for an order every paper that belongs to it. */
 export const paperPhotos = async (env: Env, ref: { documentId: number }): Promise<Array<{ photoId: number; on: string }>> => pictures(await kept(env, "AND (json_extract(payload_json, '$.documentId') = ? OR json_extract(payload_json, '$.orderId') = ?) ORDER BY id", ref.documentId, ref.documentId));

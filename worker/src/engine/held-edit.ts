@@ -10,6 +10,7 @@ import { recordCorrection } from "./facts";
 import { fieldsFor, withCards } from "./held-card";
 import { outstandingForDocument } from "./ledger";
 import { documentTotals } from "./money";
+import { addPages, type MorePages } from "./paper-pages";
 import { followPaper, PAPER, type PaperInput } from "./papers";
 import { permissionsFor } from "./permissions";
 import { CHANGED_SINCE, seenMark } from "./seen";
@@ -52,13 +53,14 @@ function withoutWorkedOut(type: string, p: Obj): Obj {
 export interface EditOutcome { status: number; body: Obj }
 const no = (status: number, error: string, message: string): EditOutcome => ({ status, body: { error, message } });
 
-export async function editHeld(env: Env, action: { id: number; type: string; payload: string }, member: { email: string | null; caps: readonly string[] }, request: { seen?: unknown; changes?: unknown }): Promise<EditOutcome> {
+export async function editHeld(env: Env, action: { id: number; type: string; payload: string }, member: { email: string | null; caps: readonly string[] }, request: { seen?: unknown; changes?: unknown }, more?: MorePages): Promise<EditOutcome> {
+  // [more]: pages photographed after the card was made (paper-pages.ts), given only by the paper door, never by a request body
   const contract = contractForHeldType(action.type), scoped = await withEngineAvailability(env);
   if (!contract) return no(400, "unknown_capability", "That cannot be changed here.");
   if (!memberMayUse(contract, member)) return no(403, "not_permitted", `${contract.label} needs permission you do not have, so nothing was changed.`);
   if (!isAvailable(scoped, contract.id)) return no(409, "capability_unavailable", `${contract.label} is not available for this business.`);
   if (request.seen !== await seenMark(action.payload)) return no(409, "stale", CHANGED_SINCE);
-  if (!Array.isArray(request.changes) || request.changes.length === 0 || request.changes.length > 50) return no(422, "invalid_payload", "Say what to change.");
+  if (!Array.isArray(request.changes) || (request.changes.length === 0 && !more) || request.changes.length > 50) return no(422, "invalid_payload", "Say what to change.");
   let before: unknown; try { before = JSON.parse(action.payload); } catch { before = null; }
   if (!isObj(before)) return no(422, "invalid_payload", "That could not be read, so nothing was changed.");
   const can = permissionsFor(member.caps);
@@ -79,6 +81,7 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     if (from === typed.value) continue;
     writePath(next, field.path, typed.value); changed.push({ path: field.path, from, to: typed.value });
   }
+  if (more && action.type !== PAPER) return no(422, "invalid_payload", "Pages can only be added to a paper.");
   const answer = async (payload: string): Promise<EditOutcome> => ({ status: 200, body: { status: "edited", changed: changed.length, pending: await withCards(env, [{ id: action.id, type: action.type, payload }], member.caps) } });
   if (changed.length === 0 && action.type !== PAPER) return answer(action.payload);   // a paper is brought up to date by saving it as it is: the photo is the request, so there is no "ask again"
   try {
@@ -86,6 +89,7 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     const old = contract.validate(before);
     if (action.type !== PAPER && old.ok && contract.check) try { await contract.check(scoped, old.value); } catch (e) { if (e instanceof EngineError && e.code === "stale") throw e; }
     await follow(scoped, action.type, before, next, changed.map((c) => c.path));
+    if (more) { const p = next as unknown as PaperInput, had = p.pages; await addPages(scoped, p, more); changed.push({ path: "pages", from: had, to: p.pages }); }
     const checked = contract.validate(withoutWorkedOut(action.type, next));
     if (!checked.ok) return no(422, "invalid_payload", `${checked.reason}, so nothing was changed.`);
     let value = checked.value;

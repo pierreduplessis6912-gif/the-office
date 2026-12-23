@@ -129,7 +129,7 @@ void main() {
       tester,
       _ok(<String, Object?>{
         'messages': [
-          <String, Object?>{'id': 9, 'channel': 'email', 'direction': 'in', 'fromName': 'Supplier', 'body': 'Quote attached.', 'files': [<String, Object?>{'name': 'site.jpg', 'mime': 'image/jpeg', 'size': 2500}, <String, Object?>{'name': 'quote.pdf', 'mime': 'application/pdf', 'size': 120400}], 'match': <String, Object?>{'partyId': 3}},
+          <String, Object?>{'id': 9, 'channel': 'email', 'direction': 'in', 'fromName': 'Supplier', 'body': 'Quote attached.', 'files': [<String, Object?>{'name': 'site.jpg', 'mime': 'image/jpeg', 'size': 2500}, <String, Object?>{'name': 'quote.docx', 'mime': 'application/msword', 'size': 120400}], 'match': <String, Object?>{'partyId': 3}},
         ],
         'unmatchedCount': 0,
       }),
@@ -139,7 +139,7 @@ void main() {
     await tester.tap(find.byKey(const Key('inbox-menu-0')));
     await tester.pumpAndSettle();
     expect(find.text('See site.jpg'), findsOneWidget);
-    expect(find.text('quote.pdf (121 KB)'), findsOneWidget);
+    expect(find.text('quote.docx (121 KB)'), findsOneWidget);
     await tester.tap(find.byKey(const Key('inbox-action-0-0')));
     await tester.pumpAndSettle();
     expect(api.fileAsked, <int>[9]);

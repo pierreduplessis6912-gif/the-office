@@ -3,7 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/ui/evidence_photos.dart';
+import 'package:the_office/core/ui/kept_file.dart';
+import 'package:the_office/core/ui/message_file_page.dart';
 import 'package:the_office/core/ui/paper_button.dart';
+import 'package:the_office/core/ui/paper_pages.dart';
 import 'package:the_office/core/ui/papers_page.dart';
 import 'package:the_office/data/approvable.dart';
 import 'package:the_office/data/papers.dart';
@@ -11,8 +14,13 @@ import 'package:the_office/engine/assistant_panel.dart' show EngineCaptureFile;
 import 'package:the_office/engine/engine_api.dart';
 
 class _Papers extends FixtureEngineApi implements PendingOne, HeldEdits, PapersApi {
-  _Papers({this.refuse = false}) : super(const <String, EngineResponse>{});
+  _Papers({this.refuse = false, this.fieldStaff = false}) : super(const <String, EngineResponse>{});
   final bool refuse;
+  final bool fieldStaff;
+  int sentPages = 0;
+  String note = '';
+  List<int> pages = <int>[31];
+  String? filed;
   String? place;
   String where = 'general';
   bool approved = false;
@@ -28,6 +36,7 @@ class _Papers extends FixtureEngineApi implements PendingOne, HeldEdits, PapersA
               'title': 'A paper to file',
               'seen': 's${sent.length}',
               'paper': 31,
+              'pages': pages,
               'photos': <int>[],
               'lines': <Object?>[
                 <String, Object?>{
@@ -53,7 +62,24 @@ class _Papers extends FixtureEngineApi implements PendingOne, HeldEdits, PapersA
       });
 
   @override
-  Future<EngineResponse> sendPaper(List<int> bytes, {required String idempotencyKey, String? place, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
+  Future<EngineResponse> fileMessage(int messageId, {int? file}) async {
+    filed = '$messageId:$file';
+    return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'captureId': 31});
+  }
+
+  @override
+  Future<List<int>?> messageFile(int messageId, {int? file}) async => <int>[0x25, 0x50, 0x44, 0x46, 0x2d];
+
+  @override
+  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen}) async {
+    if (addTo != null) {
+      this.pages = <int>[...this.pages, for (var i = 0; i < pages.length; i++) 40 + i];
+      return _now(addTo);
+    }
+    sentPages = pages.length;
+    this.note = note;
+    this.pages = <int>[for (var i = 0; i < pages.length; i++) 31 + i];
+    if (fieldStaff) return const EngineResponse(200, <String, Object?>{'status': 'sent', 'captureId': 31, 'message': 'Sent to the office. They will check it and approve it.'});
     this.place = place;
     return refuse
         ? const EngineResponse(403, <String, Object?>{'error': 'not_permitted', 'message': 'Filing a paper needs permission you do not have.'})
@@ -97,13 +123,19 @@ Future<void> _settle(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => pickEvidence = (camera) async => const EngineCaptureFile(bytes: <int>[1, 2, 3]));
+  setUp(() {
+    pickEvidence = (camera) async => const EngineCaptureFile(bytes: <int>[1, 2, 3]);
+    pickPaperFiles = () async => const <EngineCaptureFile>[EngineCaptureFile(bytes: <int>[0x25, 0x50, 0x44, 0x46, 0x2d], filename: 'bill.pdf', contentType: 'application/pdf')];
+    pdfPictures = (pdf, {required bool first}) async => const [];
+  });
 
   testWidgets('a photo taken on a job opens its card, which is corrected and approved there', (t) async {
     final api = _Papers();
     await t.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: PaperShelf(api: api, jobId: 2)))));
     await _settle(t);
     await t.tap(find.byKey(const Key('paper-take')));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('pages-send')));
     await _settle(t);
     expect(api.place, 'job:2');
     expect(find.text('A paper to file'), findsOneWidget);
@@ -128,7 +160,55 @@ void main() {
     await t.pumpWidget(MaterialApp(home: Scaffold(body: PaperButton(api: _Papers(refuse: true)))));
     await t.tap(find.byKey(const Key('paper-choose')));
     await _settle(t);
+    await t.tap(find.byKey(const Key('pages-send')));
+    await _settle(t);
     expect(find.text('Filing a paper needs permission you do not have.'), findsOneWidget);
+  });
+
+  testWidgets('several pages are photographed, one is taken off, and they are sent as one paper; a forgotten page is added on the card', (t) async {
+    final api = _Papers();
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: PaperButton(api: api))));
+    await t.tap(find.byKey(const Key('paper-take')));
+    await _settle(t);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.byKey(const Key('page-take')));
+      await _settle(t);
+    }
+    expect(find.text('3 pages'), findsOneWidget);
+    await t.tap(find.byKey(const Key('page-remove-1')));
+    await _settle(t);
+    await t.enterText(find.byKey(const Key('pages-note')), 'Two of two');
+    await t.pump();
+    await t.ensureVisible(find.byKey(const Key('pages-send')));
+    expect(find.text('Read these 2 pages'), findsOneWidget);
+    await t.tap(find.byKey(const Key('pages-send')));
+    await _settle(t);
+    expect(api.sentPages, 2);
+    expect(api.note, 'Two of two');
+    expect(find.textContaining('Page 1 of 2'), findsOneWidget);
+    await t.tap(find.byKey(const Key('paper-add-page')));
+    await _settle(t);
+    expect(find.textContaining('of 3'), findsOneWidget);
+  });
+
+  testWidgets('field staff are told it went to the office, and get no card', (t) async {
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: PaperButton(api: _Papers(fieldStaff: true)))));
+    await t.tap(find.byKey(const Key('paper-take')));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('pages-send')));
+    await _settle(t);
+    expect(find.textContaining('Sent to the office'), findsOneWidget);
+    expect(find.text('A paper to file'), findsNothing);
+  });
+
+  testWidgets('a PDF that came with a message is filed as a paper by one tap', (t) async {
+    final api = _Papers();
+    await t.pumpWidget(MaterialApp(home: MessageFilePage(api: api, messageId: 9, title: 'bill.pdf', file: 1)));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('message-paper')));
+    await _settle(t);
+    expect(api.filed, '9:1');
+    expect(find.text('A paper to file'), findsOneWidget);
   });
 
   testWidgets('nothing is offered where photos cannot be sent', (t) async {

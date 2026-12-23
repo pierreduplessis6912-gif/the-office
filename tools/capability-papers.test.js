@@ -23,7 +23,7 @@ module.exports = kit.guard('papers', async ({ check }) => {
   const edit = (id, seen, changes, role = 'accountant') => ({ method: 'POST', path: `/actions/${id}/edit-field`, role, body: { seen, changes: Object.entries(changes).map(([path, v]) => ({ path, value: v })) } });
   const today = '2026-10-03';   // the harness's frozen day
   const model = (read) => [{ match: /business paper photographed/, raw: true, reply: { choices: [{ message: { content: typeof read === 'string' ? read : JSON.stringify(read) } }] } }];
-  const shoot = (extra = {}, role = 'accountant') => ({ method: 'POST', path: '/engine/capture/photo', role, form: { photo: { name: 'b.jpg', type: 'image/jpeg', text: 'JPEG' }, intent: 'paper', ...extra } });
+  const shoot = (extra = {}, role = 'accountant') => ({ method: 'POST', path: '/engine/capture/paper', role, form: { page1: { name: 'b.jpg', type: 'image/jpeg', text: 'JPEG' }, ...extra } });
 
   // the world: Azura (party 2), a stock item, a place, an order of 10 boxes and 4 trims, and an open job for the seeded customer
   let n = 0; const W = []; const seed = (c, p, role = 'owner') => { W.push(propose(c, p, role), confirm(++n, {}, role)); };
@@ -152,7 +152,6 @@ module.exports = kit.guard('papers', async ({ check }) => {
   check(off === 0, `whatever the amount, the bill comes to exactly what the paper says (${off} of 2999 off)`);
 
   // ---- 7. who may do and see what ----
-  r = await run({ ai: model(slip), before: W, ...shoot({}, 'installer') }); check(status(r) === 403 && added(r, 'captures').length === 0, 'someone who may not record costs cannot file a paper');
   for (const [role, may] of [['accountant', true], ['installer', false]]) { r = await run({ ai: model(slip), before: done, ...get(`/engine/evidence?photoId=${P}`, role) }); check((status(r) === 200) === may, `${role}: the photo of a slip is ${may ? 'shown' : 'not shown'} (${status(r)})`); }
   r = await run({ ai: model(slip), before: done, ...get('/engine/papers', 'installer') }); check(((body(r).result || {}).papers || []).length === 0, 'nor is it in their list');
   r = await run({ before: W, ...propose('paper.record', { captureId: 1, what: 'other' }) }); check(status(r) >= 400 && added(r, 'pending_actions').length === 0, 'a number that is not a kept paper is refused');

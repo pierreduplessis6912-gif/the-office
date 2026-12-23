@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 
 import '../../data/approvable.dart';
 import '../../data/held_card.dart';
+import '../../data/papers.dart';
 import '../../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../office_theme.dart';
 import 'drill_sheet.dart';
 import 'evidence_photos.dart';
+import 'paper_pages.dart' show mostPages;
 
 class CardLines extends StatefulWidget {
   const CardLines({super.key, required this.card, required this.approvable, required this.onCard, required this.onOpen, this.enabled = true});
@@ -31,6 +33,9 @@ class _CardLinesState extends State<CardLines> {
   bool _saving = false;
   String? _problem;
   bool _sending = false;
+
+  /// Whether what is being sent, or went wrong last, is a page of the paper rather than a photo beside it.
+  bool _paging = false;
   String? _photoProblem;
 
   @override
@@ -92,11 +97,12 @@ class _CardLinesState extends State<CardLines> {
   }
 
   /// Puts a photo on the card or takes one off. Approve waits for it, as for any other correction.
-  Future<void> _photo(Future<CardEdit> Function() change) async {
+  Future<void> _photo(Future<CardEdit> Function() change, {bool page = false}) async {
     if (_sending || _saving) return;
     setState(() {
       _sending = true;
       _photoProblem = null;
+      _paging = page;
     });
     widget.onOpen(true);
     final out = await change();
@@ -108,6 +114,13 @@ class _CardLinesState extends State<CardLines> {
     widget.onOpen(_open != null);
     final now = out.card;
     if (now != null) widget.onCard(now);
+  }
+
+  /// A page that was forgotten: photographed, read, and put on this paper.
+  Future<void> _addPage() async {
+    final file = await pickEvidence(true);
+    if (file == null || !mounted) return;
+    await _photo(() => widget.approvable.addPages(widget.card, <EngineCaptureFile>[file]), page: true);
   }
 
   Future<CardEdit> _add(EngineCaptureFile f) => widget.approvable.addPhoto(widget.card, f.bytes, filename: f.filename, contentType: f.contentType);
@@ -190,7 +203,13 @@ class _CardLinesState extends State<CardLines> {
     final engine = widget.approvable.api;
     final paper = widget.card.paper;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (paper != null && engine is HeldEdits) PaperPicture(id: paper, engine: engine as HeldEdits),
+      if (paper != null && engine is HeldEdits) PaperPicture(
+          pages: widget.card.pages.isEmpty ? <int>[paper] : widget.card.pages,
+          engine: engine as HeldEdits,
+          busy: _sending && _paging,
+          problem: _paging ? _photoProblem : null,
+          onAdd: can && _open == null && !_sending && engine is PapersApi && widget.card.pages.length < mostPages ? _addPage : null,
+        ),
       for (var i = 0; i < lines.length; i++)
         if (i == _open)
           _editor(lines[i])
@@ -213,8 +232,8 @@ class _CardLinesState extends State<CardLines> {
         EvidencePhotos(
           photos: photos,
           engine: engine as HeldEdits,
-          busy: _sending,
-          problem: _photoProblem,
+          busy: _sending && !_paging,
+          problem: _paging ? null : _photoProblem,
           onAdd: can && _open == null ? (f) => _photo(() => _add(f)) : null,
           onRemove: can && _open == null ? (id) => _photo(() => widget.approvable.edit(widget.card, <String, String>{'photos.remove': '$id'})) : null,
         ),

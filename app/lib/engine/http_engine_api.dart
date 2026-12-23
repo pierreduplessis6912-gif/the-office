@@ -19,6 +19,7 @@ import '../data/team_admin.dart' show TeamAdmin;
 import '../data/approvable.dart' show HeldEdits, PendingOne;
 import '../data/papers.dart';
 import '../data/read_cache.dart';
+import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
 class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi {
@@ -285,15 +286,22 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   /// A paper is read before it is answered, so this waits longer than anything else.
   @override
-  Future<EngineResponse> sendPaper(List<int> bytes, {required String idempotencyKey, String? place, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
-    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/photo'))
+  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen}) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/paper'))
       ..headers['Authorization'] = 'Bearer $sessionToken'
-      ..fields['idempotency_key'] = idempotencyKey
-      ..fields['intent'] = 'paper'
-      ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: filename, contentType: MediaType.parse(contentType)));
-    if (place != null) request.fields['place'] = place;
+      ..fields.addAll(<String, String>{'idempotency_key': idempotencyKey, if (place != null) 'place': place, if (note.isNotEmpty) 'note': note, if (addTo != null) 'addTo': '$addTo', if (seen != null) 'seen': seen});
+    for (final (i, p) in pages.indexed) {
+      request.files.add(http.MultipartFile.fromBytes('page${i + 1}', p.bytes, filename: p.filename, contentType: MediaType.parse(p.contentType)));
+    }
     cache?.clear();
-    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 90))));
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 150))));
+  }
+
+  @override
+  Future<EngineResponse> fileMessage(int messageId, {int? file}) async {
+    cache?.clear();
+    final r = await client.post(Uri.parse('$baseUrl/engine/inbox/paper'), headers: _headers(json: true), body: jsonEncode(<String, Object?>{'messageId': messageId, if (file != null) 'file': file})).timeout(const Duration(seconds: 150));
+    return _wrap(r);
   }
 
   @override

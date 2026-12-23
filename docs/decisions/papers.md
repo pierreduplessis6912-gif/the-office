@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/papers.ts` and `tools/capability-papers.test.js`, with written model answers; no real model has read a real paper yet, not staged, not seen on a phone). **Owns:** `worker/src/engine/papers.ts`, `worker/src/engine/paper-read.ts`, `worker/src/engine/paper-capability.ts`, `app/lib/data/papers.dart`, `app/lib/core/ui/paper_button.dart`, `app/lib/core/ui/papers_page.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/papers.ts` `tools/capability-papers.test.js` and `tools/capability-paper-pages.test.js`, with written model answers; no real model has read a real paper yet, not staged, not seen on a phone). **Owns:** `worker/src/engine/papers.ts`, `worker/src/engine/paper-read.ts`, `worker/src/engine/paper-capability.ts`, `worker/src/engine/paper-pages.ts`, `worker/src/engine-paper.ts`, `worker/src/paper-pdf.ts`, `app/lib/core/ui/paper_pages.dart`, `app/lib/core/ui/kept_file.dart`, `app/lib/core/ui/message_file_page.dart`, `app/lib/data/papers.dart`, `app/lib/core/ui/paper_button.dart`, `app/lib/core/ui/papers_page.dart`.
 
 # A photo of a paper: approve what it is and where it lives
 
@@ -21,7 +21,23 @@ Until now only the person's button said what a photo was (receipt, bill). **The 
 10. **One photo is filed once.** If the order moved while the card waited, the card is not approved as it was; saving any line brings it up to date.
 
 ## 4. Who may file and see papers
-Filing needs the permissions of the office (record expenses, bills, deliveries, suppliers); a job also needs job work. A fresh Google sign-in is asked for on approval wherever it is asked for expenses and bills. A photo is shown only to someone who may see the record it belongs to.
+Approving needs the permissions of the office (record expenses, bills, deliveries, suppliers); a job also needs job work. Field staff may send one (section 8). A fresh Google sign-in is asked for on approval wherever it is asked for expenses and bills. A photo is shown only to someone who may see the record it belongs to.
 
-## 5. Papers not built
-PDFs and emailed bills, a paper of more than one page read together, supplier credits, one bill split over jobs, papers for field staff, and asking the orb to file one. The older receipt and bill buttons still work as before.
+## 5. Several pages are one paper
+Pierre, 2026-12-23: "multiple pages should be photographed and linked".
+1. Up to ten pages (photos or PDFs) are photographed one after the other, a bad one can be taken off, and they are sent together. They are ONE paper: one card, one approval, and all pages stay on the finished record in order.
+2. The pages are read together, four pictures at a time, and what they say is put together. The printed total is the last page's. A group that cannot be read is tried page by page, and pages that gave nothing are said on the card.
+3. A forgotten page can be added on the card while it waits ("Add a page"). It adds its lines, fills only what is still empty and brings its printed total; what a person corrected stands. On a delivery note, what the page lists counts as arrived.
+4. A page of a recorded paper cannot be filed again. A page cannot be added after approval.
+
+## 6. PDFs
+A PDF is read by the words in it. A page without words (a scan) is read by the photograph inside it, up to 12 of them; the first 30 pages are read. Anything not read is said on the card. The phone draws a PDF's pages itself. A scan stored in another way than as a photograph (JPEG) is not read: its card opens with the questions.
+
+## 7. A bill that came by email
+A file kept with an inbox message has "File this as a paper". A person has to say so: an email still never makes a card by itself. What the file is goes by its own first bytes, not by what the email calls it. Saying it twice opens the same card. The email door itself is still parked (`email-adapter.md`: not connected, and it keeps attachments up to 1.5 MB); until it is switched on, a bill saved from email onto the phone goes in with "Choose a photo or PDF".
+
+## 8. Field staff send papers to the office
+Someone who works with orders, goods or jobs but may not record costs can photograph a paper, from the same buttons, with a note. It waits for the office to approve; the card says who sent it, taken from the sign-in and not from anything typed. The sender is told it was sent and cannot see, change or approve the card.
+
+## 9. Papers not built
+Supplier credits, one bill split over jobs, a page added after approval, and asking the orb to file one. The older receipt and bill buttons still work as before.

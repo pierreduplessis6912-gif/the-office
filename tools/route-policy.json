@@ -480,6 +480,18 @@
   "class": "owner only"
  },
  {
+  "route": "GET /engine/capture/paper",
+  "pattern": "/engine/capture/paper",
+  "how": "exact path, any method",
+  "none": 401,
+  "owner": "A",
+  "accountant": 403,
+  "installer": 403,
+  "sales": 403,
+  "admin": 403,
+  "class": "owner only"
+ },
+ {
   "route": "GET /engine/capture/photo",
   "pattern": "/engine/capture/photo",
   "how": "exact path, any method",
@@ -514,6 +526,18 @@
   "sales": "A",
   "admin": "A",
   "class": "any member"
+ },
+ {
+  "route": "GET /engine/inbox/paper",
+  "pattern": "/engine/inbox/paper",
+  "how": "exact path, any method",
+  "none": 401,
+  "owner": "A",
+  "accountant": 403,
+  "installer": 403,
+  "sales": 403,
+  "admin": 403,
+  "class": "owner only"
  },
  {
   "route": "GET /files/*",
@@ -1236,8 +1260,32 @@
   "class": "any member"
  },
  {
+  "route": "POST /engine/capture/paper",
+  "pattern": "/engine/capture/paper",
+  "how": "exact path, any method",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "any member"
+ },
+ {
   "route": "POST /engine/capture/photo",
   "pattern": "/engine/capture/photo",
+  "how": "exact path, any method",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": "A",
+  "sales": "A",
+  "admin": "A",
+  "class": "any member"
+ },
+ {
+  "route": "POST /engine/inbox/paper",
+  "pattern": "/engine/inbox/paper",
   "how": "exact path, any method",
   "none": 401,
   "owner": "A",

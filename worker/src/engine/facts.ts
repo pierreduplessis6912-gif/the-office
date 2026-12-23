@@ -27,7 +27,7 @@ import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput
 import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
-import { arrivalOf, billOf, expenseOf, placeOf, stampPaper, type PaperInput } from "./papers";
+import { arrivalOf, billOf, expenseOf, picturesOf, placeOf, stampPaper, type PaperInput } from "./papers";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
@@ -861,7 +861,7 @@ export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promis
     if (p.what === "bill") documentId = (await recordSupplierInvoice(tx, await billOf(tx, p, supplierId!), ctx)).documentId;
     if (p.what === "delivery") documentId = (await recordArrival(tx, arrivalOf(p), ctx)).receiptId;
     if (jobId !== null && documentId !== null) await linkToJob(tx, { jobId, documentId }, ctx);
-    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.supplierName, number: p.number, date: p.date, note: p.note, photos: [p.captureId, ...p.photos], documentId, orderId, jobId });
+    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.supplierName, number: p.number, date: p.date, note: p.note, pages: 1 + p.pages.length, photos: picturesOf(p), sentBy: plan.sentBy, documentId, orderId, jobId });
     return { eventId, documentId, orderId, jobId, supplierId };
   });
 }

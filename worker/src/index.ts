@@ -35,6 +35,7 @@ import { editHeld } from "./engine/held-edit";
 import { CHANGED_SINCE, seenMark } from "./engine/seen";
 import { handlePrintDoor, handleShareRevoke, handleSharedPage, handleSignedPrint, isPrintDoor, isShareRevokeDoor } from "./engine-print";
 import { handleBrandLogo, isBrandLogoDoor } from "./engine-brand";
+import { engineCapturePaper, engineMessagePaper } from "./engine-paper";
 import { engineCaptureAudio, engineCaptureImage, engineEvidencePhoto, engineMessageFile } from "./engine-capture";
 import { capAfter, capBefore, isCountable } from "./limits";
 import { recordModelUsage } from "./usage";
@@ -513,6 +514,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (request.method === "GET" && isPrintDoor(url.pathname)) return handlePrintDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // a printed page, or a link to one (engine-print.ts)
       if (url.pathname === "/engine/inbox/file" && request.method === "GET") return engineMessageFile(env, { email: engineMember.email, caps: engineMember.caps }, url);   // the kept voice note or photo (engine-capture.ts)
       if (url.pathname === "/engine/evidence" && request.method === "GET") return engineEvidencePhoto(env, { email: engineMember.email, caps: engineMember.caps }, url);   // a photo on a delivery (engine-capture.ts)
+      if (request.method === "POST" && url.pathname === "/engine/capture/paper") return engineCapturePaper(request, env, { email: engineMember.email, caps: engineMember.caps });   // the pages of one paper (engine-paper.ts)
+      if (request.method === "POST" && url.pathname === "/engine/inbox/paper") return engineMessagePaper(request, env, { email: engineMember.email, caps: engineMember.caps });   // a message's file, filed as a paper (engine-paper.ts)
       if (url.pathname === "/engine/capture/audio" && request.method === "POST") return engineCaptureAudio(request, env, { email: engineMember.email, caps: engineMember.caps });   // voice (engine-capture.ts)
       if ((url.pathname === "/engine/capture/photo" || url.pathname === "/engine/capture/document") && request.method === "POST") return engineCaptureImage(request, env, { email: engineMember.email, caps: engineMember.caps }, url.pathname.endsWith("photo") ? "photo" : "document");
       return handleEngineRoute(request, env, url, { email: engineMember.email, caps: engineMember.caps });

@@ -1,10 +1,14 @@
 // The papers that were photographed (docs/decisions/papers.md): sending one, and the list of the ones kept. The engine reads the picture and words the card; the app only carries both.
+import '../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../engine/engine_api.dart';
 
 /// An engine that takes a photo of a paper (the real one over HTTP; the recorded demo does not).
 abstract class PapersApi {
-  /// Sends one photo and answers with the waiting action. [place] is where the person stood: "order:3" or "job:7".
-  Future<EngineResponse> sendPaper(List<int> bytes, {required String idempotencyKey, String? place, String filename = 'photo.jpg', String contentType = 'image/jpeg'});
+  /// Sends the pages of ONE paper, in order, and answers with the waiting action. [place] is where the person stood: "order:3" or "job:7". With [addTo] and [seen] they are more pages for a paper whose card already waits.
+  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen});
+
+  /// Files something that came with a message as a paper.
+  Future<EngineResponse> fileMessage(int messageId, {int? file});
 
   /// GET /engine/papers: the papers this person may see, newest first.
   Future<EngineResponse> papers();
