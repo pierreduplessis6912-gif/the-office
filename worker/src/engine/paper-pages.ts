@@ -31,7 +31,7 @@ export async function addPages(env: Env, p: PaperInput, more: MorePages): Promis
   if (more.read === null) return;
   const { orderNumber: _order, ...read } = more.read, lines = read.lines ?? [];
   if (together(p.lines, lines).length > MAX_LINES) throw new EngineError("invalid_state", `A paper may have at most ${MAX_LINES} lines.`);
-  const before = p.lines, now = fill(p, { ...read, ...(p.supplierName ? { supplierName: "" } : {}) });
+  const before = p.lines, now = fill(p, read);
   Object.assign(p, now, { lines: together(before, lines) });
   if (p.delivery) {   // what this page lists has arrived too; what was typed about the other lines stays
     const order = await orderProgress(env, p.delivery.orderId);
