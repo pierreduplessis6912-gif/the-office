@@ -1,18 +1,13 @@
 {
- "commit": "1725d30",
- "when": "2026-12-23T19:03:28.710802+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 860 tests passed."
+ "commit": "59a4273",
+ "when": "2026-12-23T21:10:49.345222+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 Classes and mixins can only implement other classes and mixins. Try specifying a class or mixin, or remove the name from the list \u2022 lib/engine/http_engine_api.dart:26:54 \u2022 implements_non_class"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
