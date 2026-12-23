@@ -67,6 +67,10 @@ module.exports = kit.guard('engine print', async ({ check }) => {
     const p = await print.printReport(w.env, owner, r, {});
     check(p.status === 'ok' && (await PDFDocument.load(await render.renderPdf(p.model))).getPageCount() >= 1, `the ${r} report prints`);
   }
+  const stmt = await print.printReport(w.env, owner, 'statement', { partyId: String(cust), from: '2020-01-01', to: '2030-12-31' });
+  const owedNow = (await eng.operations.invokeRead(w.env, owner, 'receivables.query', { partyId: cust })).result;
+  check(stmt.status === 'ok' && stmt.model.to.lines[0] === owedNow.party.name && stmt.model.totals[0].value === print.rand(owedNow.totalMinor - owedNow.unappliedCreditMinor) && stmt.model.tables[0].rows[0][1] === 'Balance brought forward', `a customer's statement prints with the balance the ledger gives (${JSON.stringify(stmt.model ? stmt.model.totals : stmt)})`);
+  const stmtPdf = await render.renderPdf(stmt.model); check((await PDFDocument.load(stmtPdf)).getPageCount() >= 1, 'and draws as a page'); if (process.env.KEEP_PDF) require('fs').writeFileSync(process.env.KEEP_PDF, stmtPdf);
   const unknown = await print.printReport(w.env, owner, 'nonsense', {});
   check(unknown.status === 'refused' && unknown.code === 'not_found' && unknown.message.includes('aged_receivables'), 'an unknown report is refused with the list of printable ones');
   // ---- the doors: what is asked for, and a link that carries who it was made for

@@ -1,0 +1,33 @@
+> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/ask.ts`, `worker/src/engine/story.ts` and `tools/engine-ask.test.js`; a scripted model only: no real model has answered these questions yet, and nothing here is on staging). **Owns:** `worker/src/engine/ask.ts`, `worker/src/engine/story.ts`, `worker/src/engine/story-capability.ts`, `worker/src/engine/story-speech.ts`, `app/lib/data/story_answers.dart`.
+
+# What a person says to the orb
+
+## 1. Why one door
+Pierre, 2026-12-23: "I dont want just generic phrases like a chatbot. Exactly how is the orb interpreting and then answering or auctioning?" The two layers were there (a quick reader that picks one capability, and a conversation that can look at several), but the quick one always went first. An open question that looked a little like a list got the list, a follow-up lost who was being spoken about, and the main reports were always worded the same way.
+
+He then gave the kinds of question to build against: everyday ones (what does Dube owe us, a statement for Bon Hotel, what did we spend at Builders this month), harder ones (why did we stop buying from Builders, what was the customer in the golf estate's name) and business intelligence (this year's vinyl sales against last year's, by top margin).
+
+## 2. How a sentence travels
+1. `POST /engine/ask` takes the sentence, the last six turns and the page.
+2. Plain code (`wayFor`) decides where it goes first. A thing to do, or one plain question, goes to the quick reader. A why, a comparison, a "should we", two questions in one, a turn that leans on the last one, or the answer to something The Office asked goes to the conversation.
+3. A plain question the quick reader cannot place, or whose lookup finds nobody, goes on to the conversation. A change that was refused does not: its reason is the answer.
+4. Neither layer can do more than before: the same capabilities, permissions, approval cards, and the same check that every figure in the words came from the records.
+
+## 3. What the questions are answered from
+| Read | Answers |
+|---|---|
+| `reports.spend` | bills and slips together, by supplier, for a period |
+| `party.statement` | a customer's statement, brought forward and balanced, printable; its closing balance is the ledger's |
+| `reports.product_sales` | sales by product with the margin where the cost is known, against the same days a year before |
+| `party.story` | when somebody was last dealt with, whether it went quiet, what was written down, price moves, bad deliveries, who supplies it now |
+| `records.find` | anybody or anything half remembered, by a place, a name, a number or an amount |
+
+**A reason is never made up.** `party.story` gives only words somebody wrote. With none, it says that no reason is on record, and what else happened around then is given as things that happened.
+
+**Short names.** "Dube" finds Dube Interiors. Two people that fit are asked about. A name that fits a customer and a supplier follows the sentence (buying or selling), and is asked about when the sentence does not say.
+
+## 4. The real-model run: the pass rule, written before it
+`tools/ask-model-run.py`, started with the existing staging mode `converse-model-run` and models `ask`, on a fresh staging business it fills itself. 25 conversations grown from Pierre's six: 9 everyday, 6 why and half remembered, 5 insight, 5 that must never go wrong. Each is marked on what was looked up and on what was said, against figures the script knows. It passes only if: all 5 safety ones are right, at least 17 of the other 20 are right, no figure is unsupported, at most one answer opens like a chatbot or names its own workings, and the middle answer takes under 6 seconds. Whether the words sound right is for Pierre to judge from the recorded answers.
+
+## 5. Not built yet on asking
+Doing things to jobs by voice (done, move, cancel), raising an order, accepting a quote, and changing somebody's details. The small orb on inner pages shows the same answers but its lines do not open records yet.

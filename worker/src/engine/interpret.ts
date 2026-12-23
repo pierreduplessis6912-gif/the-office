@@ -316,6 +316,14 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         if (!isName(v)) return no();
         const named = v.trim();
         let who = await resolveParty(env, member, named, "customer");
+        if (slot.param && who.kind !== "refused") {
+          // one short name can fit a customer AND a supplier ("Builders": Patel Builders and Builders Warehouse): the sentence says which when it speaks of buying or of selling, otherwise the person is asked
+          const from = await resolveParty(env, member, named, "supplier");
+          if (from.kind === "one" && who.kind !== "none" && !(who.kind === "one" && who.id === from.id)) {
+            if (/\b(?:buy|buys|buying|bought|supplier|supply|supplied|order(?:ed|ing)? from|spen[dt]|deliver(?:y|ies|ed)?)\b/i.test(text)) who = from;
+            else if (!/\b(?:sell|sold|selling|customer|client|invoiced?|quoted?|owes?)\b/i.test(text)) return { kind: "read", understood, outcome: await invokeRead(env, member, "parties.find", { name: named }) };
+          }
+        }
         if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
         if (who.kind === "refused") return refusedAs(who.code, who.message);
         if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}.${slot.param ? "" : " Leave the name out to remember it without one."}`);

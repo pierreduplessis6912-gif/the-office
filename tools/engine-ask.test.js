@@ -52,7 +52,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const talk = (steps, seen) => ({ match: /You are the voice of a small[\s\S]*ZQ-A/, reply: (input) => { if (seen) seen.push(input); const k = input.messages.filter((m) => m.role === 'assistant').length, s = steps[Math.min(k, steps.length - 1)], last = [...input.messages].reverse().find((m) => m.role === 'user' && /^Tool result/.test(m.content)); return typeof s === 'function' ? s(last ? last.content : '') : s; } });
   const told = { match: /You put a business system's answer into plain words/, reply: () => 'Here it is.' };
   const tool = (id, args) => JSON.stringify({ tool: id, arguments: args || {} }), words = (t) => JSON.stringify({ answer: t });
-  const ask = async (text, ai, o = {}) => { const r = await run({ before: o.before || W, ai: [told, ...ai], method: 'POST', path: '/engine/ask', role: o.role || 'owner', body: { text: `${text} ZQ-A`, ...(o.history ? { history: o.history } : {}), ...(o.body || {}) } }); return { http: status(r), ...body(r), wrote: r.writes || {} }; };
+  const ask = async (text, ai, o = {}) => { const r = await run({ ...(o.seed ? { seed: o.seed } : {}), before: o.before || W, ai: [told, ...ai], method: 'POST', path: '/engine/ask', role: o.role || 'owner', body: { text: `${text} ZQ-A`, ...(o.history ? { history: o.history } : {}), ...(o.body || {}) } }); return { http: status(r), ...body(r), wrote: r.writes || {} }; };
 
   let r = await ask('How much did we spend at Builders this month?', [quick('reports.spend', { supplier: 'Builders', period: 'this_month' })]);
   check(r.layer === 'quick' && r.result && r.result.totalMinor === 143000 && r.result.rows.length === 1 && r.result.rows[0].billsMinor === 115000 && r.result.rows[0].expensesMinor === 28000 && r.result.from === '2026-10-01' && r.result.supplier === 'Builders Warehouse', `what was spent at Builders this month is the bill and the slips together, and not last month's ladder (${JSON.stringify(r).slice(0, 400)})`);
@@ -100,8 +100,9 @@ module.exports = kit.guard('ask', async ({ check }) => {
   check(v.rows && v.rows[2].marginMinor === null && v.rows[2].ref === null && v.rows[3].ref === null && v.total.costNotKnownMinor === 105000 && v.notes.some((x) => /cost is not known/.test(x)), 'what was sold with no stock behind it is in the sales and left out of the margin, and that is said');
   check(r.reply && /percent/.test(r.reply.text) && !/reading them|tool/i.test(r.reply.text), `and the words come back (${JSON.stringify(r.reply)})`);
   r = await ask('Which vinyl has the best margin?', [quick('reports.product_sales', { product: 'vinyl', sort: 'margin_percent' })]); check(r.result && r.result.rows[0].name === 'Vinyl sheet grey', 'ranked by percent, the small one with the better margin comes first');
-  r = await ask('What are our top sellers?', [quick('reports.product_sales', { sort: 'margin' })], { role: 'sales' });
-  check(!r.result || (r.result.rows.every((x) => x.marginMinor === null) && r.result.sortedBy === 'sales'), 'somebody who may not see costs is given no margin and no order that would give it away');
+  const blind = (db) => { seed(db); db.exec("CREATE TABLE IF NOT EXISTS role_capability_overrides (role TEXT NOT NULL, capability TEXT NOT NULL, granted INTEGER NOT NULL, updated_by TEXT, updated_at TEXT, PRIMARY KEY (role, capability))"); for (const c of ['can_know_material_prices']) db.prepare("INSERT INTO role_capability_overrides (role, capability, granted) VALUES ('sales', ?, 0)").run(c); db.prepare("INSERT INTO role_capability_overrides (role, capability, granted) VALUES ('sales', 'can_know_debtors', 1)").run(); };
+  r = await ask('What are our top sellers?', [quick('reports.product_sales', { sort: 'margin' })], { role: 'sales', seed: blind });
+  check(r.result && r.result.rows.length > 1 && r.result.rows.every((x) => x.marginMinor === null && x.marginPercent === null) && r.result.sortedBy === 'sales' && r.result.total.marginMinor === null, `somebody who may see sales and not costs is given no margin, and no order that would give it away (${JSON.stringify(r).slice(0, 200)})`);
 
   // ---- why, and never a made-up reason ----
   const why = async (before) => { const x = await ask('Why did we stop buying from Timber City?', [talk([tool('party.story', { who: 'Timber City' }), words('No reason was written down.')], seen)], { before }); return ((x.reads || [])[0] || {}).result || {}; };
@@ -111,6 +112,9 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const noted = [...W, { method: 'POST', path: '/engine/memory', role: 'owner', body: { text: 'Timber always delivers late, we are done with them', kind: 'decision' } }];
   tale = await why(noted);
   check(tale.writtenDown && tale.writtenDown.notes.length === 1 && /always delivers late/.test(tale.writtenDown.notes[0].text), `a note that only uses their short name is still found (${JSON.stringify(tale.writtenDown)})`);
+  const both = [...W, { method: 'POST', path: '/engine/proposals', role: 'owner', body: { capability: 'party.create', payload: { kind: 'organisation', name: 'Patel Builders', roles: ['customer'], contact: {} }, transcript: 'x' } }, { method: 'POST', path: `/actions/${n + 1}/confirm`, role: 'owner', body: {} }];
+  const which = async (text) => { const x = await ask(text, [talk([tool('party.story', { who: 'Builders' }), words('Looked.')]), quick('party.story', { who: 'Builders' })], { before: both }); return ((x.reads || [])[0] || {}).result || x.result || {}; };
+  check((await which('Why did we stop buying from Builders?')).name === 'Builders Warehouse' && (await which('Why did we stop invoicing Builders? They were a good customer')).name === 'Patel Builders' && ((await which('What happened with Builders?')).parties || []).length === 2, 'a short name that fits a customer and a supplier: the sentence says which, and when it does not the person is asked');
   const system = seen.length ? seen[seen.length - 1].messages[0].content : '';
   check(/Today is 2026-10-03/.test(system) && /never as the cause/.test(system), 'the conversation is told what day it is, and that what happened around then is not a cause');
 
