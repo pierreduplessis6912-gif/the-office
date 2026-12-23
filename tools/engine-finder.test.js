@@ -43,17 +43,22 @@ module.exports = kit.guard('finder', async ({ check }) => {
   await seed('expense.record', { supplierId: S, incurredOn: day, method: 'cash', category: 'fuel', currency: 'ZAR', amountsIncludeTax: true, lines: [{ description: 'Diesel', amountMinor: 5000, taxBp: 0 }], amountPaidMinor: 5000, taxInvoiceHeld: false });
   const X = (await find({ kind: 'expenses' })).records[0];
   check(X && /^Expense #\d+$/.test(X.title), `an expense carries its number (${JSON.stringify(X)})`);
+  check((await find({ text: 'fuel' })).records.some((x) => x.ref.id === X.ref.id && x.title === X.title), 'and is found by what was only said when it was recorded');
   await seed('expense.void', { expenseId: X.ref.id, reason: 'Twice', voidedOn: day });
   check((await find({ kind: 'expenses' })).records[0].status === 'Voided' && (await find({ text: 'diesel' })).records.length >= 1, 'and stays listed when it is voided');
   check((await find({ kind: 'jobs' })).records[0].status === 'Cancelled' && (await find({ text: 'kitchen' })).records[0].ref.kind === 'job', 'a cancelled job is listed');
   check((await find({ text: 'oak' })).records[0].ref.kind === 'item', 'a stock item comes before the papers that mention it');
   await seed('lead.create', { name: 'Thandi', phone: '0820001111' }); await seed('lead.lose', { leadId: 1, reason: 'Too dear' });
   check(titles(await find({ kind: 'leads' }))[0] === 'Thandi|Lead lost', `a lost lead is listed (${titles(await find({ kind: 'leads' }))})`);
+  await seed('case.open', { partyId: 1, description: 'Squeaky plank' }); await seed('case.resolve', { caseId: 1, resolution: 'Refixed' });
+  await seed('asset.register', { name: 'White bakkie', kind: 'vehicle', since: day }); await seed('asset.retire', { assetId: 1, reason: 'Sold' });
+  check(titles(await find({ text: 'squeaky' }))[0] === 'Squeaky plank|Resolved service case' && titles(await find({ text: 'bakkie' }))[0] === 'White bakkie|Retired', 'so are a resolved service case and a retired vehicle');
   const people = await find({ kind: 'people' }); check(people.records.length >= 2 && people.records.some((p) => p.status === 'Supplier'), 'people are listed with what they are');
 
   // ---- pages ----
   const whole = (await find({ limit: 100 })).records.map((x) => `${x.ref.kind}${x.ref.id}`), parts = [];
   for (let at = 0, more = true; more && at < 100; at += 2) { const f = await find({ limit: 2, offset: at }); parts.push(...f.records.map((x) => `${x.ref.kind}${x.ref.id}`)); more = f.more; }
+  check((await find({ limit: whole.length })).more === false && (await find({ limit: whole.length - 1 })).more === true, 'and it knows when that is all');
   check(whole.length > 5 && JSON.stringify(parts) === JSON.stringify(whole), `page by page is the same list, nothing twice and nothing skipped (${parts.length} of ${whole.length})`);
   for (const [q, why] of [[{ kind: 'spaceships' }, 'a kind that is not one'], [{ kind: 'expenses', open: 1 }, 'open where nothing is open'], [{ limit: 1000 }, 'too many at once'], [{ offset: 'x' }, 'an offset that is no number']]) check((await find(q)).status === 422, `${why} is refused`);
   check((await find({ text: "'; DROP TABLE eng_event; --" })).records.length === 0 && (await find({ kind: 'bills' })).records.length === 1, 'what is typed is only ever looked for');
@@ -75,7 +80,7 @@ module.exports = kit.guard('finder', async ({ check }) => {
   const facts = (/type FactKind = ([^;]+);/.exec(src('worker/src/engine/integrity.ts')) || ['', ''])[1].match(/[a-z_]+/g) || [], found = new Set([...finder.matchAll(/(?:kind: |row\()"([a-z]+)"/g)].map((m) => m[1]));
   check(facts.length > 8 && facts.every((f) => found.has(f) || PART_OF[f]), `every kind of record can be found or belongs to one that can: a new kind fails here until it has a way in (${facts.filter((f) => !found.has(f) && !PART_OF[f]).join(', ') || 'all reached'})`);
   check([...found].every((k) => door.includes(`'${k}'`)), `every kind that is found has a page in the app (${[...found].join(', ')})`);
-  check(eng.finder.FIND_KINDS.every((k) => page.includes(`'${k}'`)), 'every kind can be chosen on the Find page');
+  check(eng.finder.FIND_KINDS.every((k) => page.includes(`('${k}', `)), 'every kind can be chosen on the Find page');
 });
 
 if (require.main === module) kit.standalone(module.exports);

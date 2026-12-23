@@ -47,6 +47,18 @@ class _FindPageState extends State<FindPage> {
     if (mounted && v.trim() != _text) setState(() => _text = v.trim());
   }
 
+  Widget _chip((String?, String) k) => ChoiceChip(key: Key('find-kind-${k.$1 ?? 'all'}'), label: Text(k.$2), selected: _kind == k.$1, onSelected: (_) => setState(() => _kind = k.$1));
+
+  /// Every kind is in plain sight until something is typed or chosen; then they make room for what was found, the chosen one first.
+  Widget _kinds() {
+    if (_text.isEmpty && _kind == null) return Wrap(spacing: 8, children: [for (final k in findKinds) _chip(k)]);
+    final chosen = findKinds.where((k) => k.$1 == _kind);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(children: [for (final k in <(String?, String)>[...chosen, ...findKinds.where((k) => k.$1 != _kind)]) Padding(padding: const EdgeInsets.only(right: 8), child: _chip(k))]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: OfficeColors.daylight,
@@ -65,16 +77,7 @@ class _FindPageState extends State<FindPage> {
               decoration: const InputDecoration(labelText: 'A name, a number, an amount or a word', hintText: 'Floornet, #8 or 345', counterText: '', prefixIcon: Icon(Icons.search)),
             ),
             const SizedBox(height: 10),
-            SizedBox(
-              height: 48,
-              child: ListView(scrollDirection: Axis.horizontal, children: [
-                for (final (kind, words) in findKinds)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(key: Key('find-kind-${kind ?? 'all'}'), label: Text(words), selected: _kind == kind, onSelected: (_) => setState(() => _kind = kind)),
-                  ),
-              ]),
-            ),
+            _kinds(),
             const SizedBox(height: 6),
             FoundList(api: widget.api, door: widget.door, text: _text, kind: _kind, empty: _text.isEmpty ? 'Nothing recorded yet.' : 'Nothing found for “$_text”. Try one word, or only the number.'),
           ]),
