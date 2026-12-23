@@ -96,7 +96,7 @@ void main() {
     await settle(t);
     expect(api.asked.last, 'invoices party 4');
     expect(find.byKey(const Key('person-total')), findsOneWidget);
-    await t.pumpWidget(MaterialApp(home: person(customer: false, supplier: true)));
+    await t.pumpWidget(MaterialApp(key: UniqueKey(), home: person(customer: false, supplier: true)));
     await settle(t);
     expect(find.byKey(const Key('person-bills')), findsOneWidget);
     expect(find.byKey(const Key('person-invoices')), findsNothing);

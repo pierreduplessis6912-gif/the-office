@@ -107,9 +107,8 @@ class _ImportPageState extends State<ImportPage> {
               })),
       ]),
       TextField(key: const Key('import-text'), controller: _text, minLines: 4, maxLines: 10, decoration: const InputDecoration(hintText: 'Name, Phone, Email\nNaidoo Interiors, 0821234567, naidoo@example.com')),
-      Row(children: [
+      Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
         TextButton(key: const Key('import-file'), onPressed: _busy ? null : _choose, child: const Text('Choose a file')),
-        const Spacer(),
         FilledButton(key: const Key('import-check'), onPressed: _busy ? null : _check, child: Text(_busy ? 'Working…' : 'Check the list')),
       ]),
       if (_failed != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_failed!, key: const Key('import-failed'))),

@@ -203,7 +203,7 @@ class _MemoryRoomState extends State<MemoryRoom> {
           ]),
           const SizedBox(height: 8),
           TextField(key: const Key('memory-say'), controller: _say, minLines: 2, maxLines: 5, maxLength: 2000, decoration: const InputDecoration(hintText: 'e.g. Mr Mokoena wants the grey grout, not the white', border: OutlineInputBorder())),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('memory-problem'), style: const TextStyle(color: Color(0xFFE57373)))),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('memory-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
           Align(alignment: Alignment.centerRight, child: FilledButton(key: const Key('memory-remember'), onPressed: _busy ? null : _remember, child: const Text('Remember'))),
         ]),
       ),
