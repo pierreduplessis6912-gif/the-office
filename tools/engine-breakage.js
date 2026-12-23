@@ -967,6 +967,8 @@ const MUTATIONS = [
   { name: "moment: a name nobody said is offered", suite: 'engine-moments.test.js', file: "worker/src/engine/moments.ts", find: "some((w) => w.length >= 3 && heard.includes(w))", replace: "some(() => true)" },
   { name: "moment: what happened since is not counted", suite: 'engine-moments.test.js', file: "worker/src/engine/since.ts", find: "AND d.issued_on > ?", replace: "AND d.issued_on > ? AND 0" },
   { name: "moment: the card forgets", suite: 'engine-moments.test.js', file: "worker/src/engine/held-card.ts", find: "...(said.length ? { said } : {}),", replace: "" },
+  { name: "moment: nothing found is the end of it", suite: 'engine-moments.test.js', file: "worker/src/engine/ask.ts", find: "Array.isArray(l) && l.length === 0", replace: "false" },
+  { name: "moment: what was said is not found by who it was about", suite: 'engine-moments.test.js', file: "worker/src/engine/speech.ts", find: "(r.result as { memories: unknown[] }).memories.length > 0) return r;", replace: "true) return r;" },
   { name: "ask: an open question goes to the quick reader", suite: 'engine-ask.test.js', file: "worker/src/engine/ask.ts", find: "if (OPEN.test(text) || TWO.test(text)) return \"conversation\";", replace: "" },
   { name: "ask: a follow-up loses the thread", suite: 'engine-ask.test.js', file: "worker/src/engine/ask.ts", find: "history.length > 0 && LEANS.test(text) ? \"conversation\" : \"quick\"", replace: "\"quick\"" },
   { name: "ask: a refused change is tried again another way", suite: 'engine-ask.test.js', file: "worker/src/engine/ask.ts", find: "if (!cap || cap.write || cap.direct && cap.mustSay) return false;", replace: "if (!cap) return false;" },

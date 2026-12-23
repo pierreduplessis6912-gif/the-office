@@ -47,5 +47,7 @@ function stuck(q: InterpretResult): boolean {
   const cap = "understood" in q && q.understood ? speechFor(q.understood.capability) : undefined;
   if (!cap || cap.write || cap.direct && cap.mustSay) return false;
   if (q.kind === "refused") return ["not_found", "needs_page", "invalid_input"].includes(q.code);
+  // it looked in one place and there was nothing: the conversation can look in the others before anybody is told so
+  if (q.kind === "read" && q.outcome.status === "ok" && ["memories", "records"].some((k) => { const l = (q.outcome as { result?: Record<string, unknown> }).result?.[k]; return Array.isArray(l) && l.length === 0; })) return true;
   return q.kind === "read" && q.outcome.status === "refused" && ["not_found", "needs_page"].includes((q.outcome as { code: string }).code);
 }

@@ -63,6 +63,15 @@ module.exports = kit.guard('moments', async ({ check }) => {
   spent(nextDay); const since = W.slice(-2);
   c = await card([...K, ...since, order(2)]); check(c.said && /one purchase from them, no bad deliveries still open/.test(c.said[1]), `what was bought after that day is counted (${c.said && c.said[1]})`);
   const tale = await run({ before: [...K, ...since], ...ask('Why am I off Builders Warehouse as a supplier?', [JSON.stringify({ tool: 'party.story', arguments: { who: 'Builders Warehouse' } }), JSON.stringify({ answer: 'You said they left you short twice.' })]) });
+  // asked in a NEW conversation, in words the rant never used (the first real run with rants could not find it, 51458048430)
+  const quick = (args) => ({ match: /You turn one sentence/, reply: () => JSON.stringify({ capability: 'memory.recall', arguments: args }) }), told = { match: /You put a business system's answer/, reply: () => 'You said it.' };
+  const again = async (ai, role = 'owner') => body(await run({ before: K, method: 'POST', path: '/engine/ask', role, ai: [told, ...ai], body: { text: "what's my problem with builders warehouse again?" } }));
+  let x = await again([quick({ question: 'problem', about: 'Builders Warehouse' })]);
+  check(x.result && x.result.memories.length === 1 && x.result.memories[0].text === RANT && x.result.everythingAboutThem === true, `asked about them by name, what was said is found though it never held the word problem (${JSON.stringify(x).slice(0, 220)})`);
+  x = await again([quick({ question: 'problem builders warehouse' }), say([JSON.stringify({ tool: 'party.story', arguments: { who: 'Builders Warehouse' } }), JSON.stringify({ answer: 'You said they left you short twice.' })])]);
+  check(x.layer === 'conversation' && x.reads[0].result.writtenDown.notes[0].text === RANT, `and when the quick reader finds nothing it does not say so: the conversation looks further (${JSON.stringify(x).slice(0, 160)})`);
+  x = await again([quick({ question: 'problem', about: 'Builders Warehouse' }), say([JSON.stringify({ answer: 'Nothing that I can see.' })])], 'admin');
+  check(!JSON.stringify(x).includes('third time'), 'and somebody else asking the same is told nothing of it');
   const note = ((((body(tale).reads || [])[0] || {}).result || {}).writtenDown || { notes: [] }).notes[0];
   check(note && note.text === RANT && note.inTheMoment === true && note.sinceThen.boughtFromThemTimes === 1, `asked why, the story has the words and the facts since, marked as said in the moment (${JSON.stringify(note)})`);
   check(!/angry|emotion|mood|sentiment/i.test(JSON.stringify([c, note, mine])), 'and nothing anywhere says how anybody felt');

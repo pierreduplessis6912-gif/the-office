@@ -282,7 +282,14 @@ export const SPEECH: readonly Speech[] = [
       return { status: "ok", result: { measure: "reminders", asOf: today, reminders: mine, counts: all.counts, truncated: all.truncated, derivedBy: "reminders.find" } };
     } },
   { id: "memory.recall", describes: "Look up what the business remembers (notes, decisions, ideas, measurements, promises).", arguments: { question: "the few key words to look for, as the person said them (not a whole sentence)", about: "a customer's or supplier's name, only if the person named one" },
-    permissions: ["party.read"], slots: { question: { kind: "text", param: "question", max: 300 }, about: { kind: "party", optional: true } } },
+    permissions: ["party.read"], slots: { question: { kind: "text", param: "question", max: 300 }, about: { kind: "party", optional: true } },
+    // the telling words first; when somebody was named and none of the words fit, whatever is remembered about them ("what's my problem with Builders?" is answered by what was said, which never holds the word problem)
+    direct: async (v, { env, member }) => {
+      const who = typeof v.about === "number" ? { aboutKind: "party", aboutId: v.about } : null, r = await invokeRead(env, member, "memory.recall", { question: String(v.question), ...(who ?? {}) });
+      if (!who || r.status !== "ok" || (r.result as { memories: unknown[] }).memories.length > 0) return r;
+      const all = await invokeRead(env, member, "memory.about", who);
+      return all.status === "ok" ? { status: "ok", result: { ...(r.result as object), memories: (all.result as { memories: unknown[] }).memories.slice(0, 10), everythingAboutThem: true } } : r;
+    } },
   { id: "memory.note", tryIt: { say: "Remember that Naidoo wants the grey grout" }, describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },
     permissions: ["party.read"], gate: "memory.recall", mustSay: REMEMBER_WORDS,   // the engine reads the sentence too: only a sentence that asks to remember something is remembered, whatever a model chose
     slots: { kind: { kind: "enum", param: "kind", values: MEMORY_KINDS }, about: { kind: "party", optional: true } },
