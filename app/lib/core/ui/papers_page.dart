@@ -9,6 +9,7 @@ import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'evidence_photos.dart';
 import 'paper_button.dart';
+import 'paper_pages.dart' show mostPages;
 
 class PapersPage extends StatefulWidget {
   const PapersPage({super.key, required this.api, required this.onOpen});
@@ -61,6 +62,7 @@ class _PapersPageState extends State<PapersPage> {
         Text(p.title, style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
         if (under.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(under, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
         if (engine is HeldEdits) EvidencePhotos(photos: p.photos, engine: engine as HeldEdits),
+        if (p.pages < mostPages) AddPaperPage(api: engine, paperId: p.id, onDone: _read),
         if (home != null) DrillAction('Open where it belongs', onTap: () => widget.onOpen(home.$1, home.$2)),
       ]),
     );

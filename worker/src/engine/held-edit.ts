@@ -96,7 +96,8 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     if (!memberMayDo(contract, member, value)) return no(403, "not_permitted", "That needs permission you do not have, so nothing was changed.");
     if (contract.stamp) value = await contract.stamp(scoped, value);
     if (contract.check) await contract.check(scoped, value);
-    const kept = changed.find((c) => { const now = readPath(value, c.path); return typeof c.to === "string" ? typeof now !== "string" : typeof c.to === "number" && now !== c.to; });
+    const kept = changed.find((c) => { if (/\.apart(Milli|Minor)$/.test(c.path)) return false;   // an instruction, used up when it was followed
+      const now = readPath(value, c.path); return typeof c.to === "string" ? typeof now !== "string" : typeof c.to === "number" && now !== c.to; });
     if (kept) return no(422, "invalid_payload", `${fields.get(kept.path)!.label} is worked out by The Office here, so it cannot be typed over.`);
     const payload = JSON.stringify(value);
     if (payload === action.payload) return answer(payload);

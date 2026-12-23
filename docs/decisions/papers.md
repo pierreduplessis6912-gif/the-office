@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/papers.ts` `tools/capability-papers.test.js` and `tools/capability-paper-pages.test.js`, with written model answers; no real model has read a real paper yet, not staged, not seen on a phone). **Owns:** `worker/src/engine/papers.ts`, `worker/src/engine/paper-read.ts`, `worker/src/engine/paper-capability.ts`, `worker/src/engine/paper-pages.ts`, `worker/src/engine-paper.ts`, `worker/src/paper-pdf.ts`, `app/lib/core/ui/paper_pages.dart`, `app/lib/core/ui/kept_file.dart`, `app/lib/core/ui/message_file_page.dart`, `app/lib/data/papers.dart`, `app/lib/core/ui/paper_button.dart`, `app/lib/core/ui/papers_page.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/papers.ts` `tools/capability-papers.test.js`, `tools/capability-paper-pages.test.js` and `tools/capability-paper-jobs.test.js`, with written model answers; no real model has read a real paper yet, not staged, not seen on a phone). **Owns:** `worker/src/engine/papers.ts`, `worker/src/engine/paper-read.ts`, `worker/src/engine/paper-capability.ts`, `worker/src/engine/paper-pages.ts`, `worker/src/engine/job-shares.ts`, `worker/src/engine-paper.ts`, `worker/src/paper-pdf.ts`, `app/lib/core/ui/paper_pages.dart`, `app/lib/core/ui/kept_file.dart`, `app/lib/core/ui/message_file_page.dart`, `app/lib/data/papers.dart`, `app/lib/core/ui/paper_button.dart`, `app/lib/core/ui/papers_page.dart`.
 
 # A photo of a paper: approve what it is and where it lives
 
@@ -21,14 +21,14 @@ Until now only the person's button said what a photo was (receipt, bill). **The 
 10. **One photo is filed once.** If the order moved while the card waited, the card is not approved as it was; saving any line brings it up to date.
 
 ## 4. Who may file and see papers
-Approving needs the permissions of the office (record expenses, bills, deliveries, suppliers); a job also needs job work. Field staff may send one (section 8). A fresh Google sign-in is asked for on approval wherever it is asked for expenses and bills. A photo is shown only to someone who may see the record it belongs to.
+Approving needs the permissions of the office (record expenses, bills, deliveries, suppliers); a job, or several, also needs job work. Field staff may send one (section 8). A fresh Google sign-in is asked for on approval wherever it is asked for expenses and bills. A photo is shown only to someone who may see the record it belongs to.
 
 ## 5. Several pages are one paper
 Pierre, 2026-12-23: "multiple pages should be photographed and linked".
 1. Up to ten pages (photos or PDFs) are photographed one after the other, a bad one can be taken off, and they are sent together. They are ONE paper: one card, one approval, and all pages stay on the finished record in order.
 2. The pages are read together, four pictures at a time, and what they say is put together. The printed total is the last page's. A group that cannot be read is tried page by page, and pages that gave nothing are said on the card.
 3. A forgotten page can be added on the card while it waits ("Add a page"). It adds its lines, fills only what is still empty and brings its printed total; what a person corrected stands. On a delivery note, what the page lists counts as arrived.
-4. A page of a recorded paper cannot be filed again. A page cannot be added after approval.
+4. A page of a recorded paper cannot be filed again.
 
 ## 6. PDFs
 A PDF is read by the words in it. A page without words (a scan) is read by the photograph inside it, up to 12 of them; the first 30 pages are read. Anything not read is said on the card. The phone draws a PDF's pages itself. A scan stored in another way than as a photograph (JPEG) is not read: its card opens with the questions.
@@ -39,5 +39,17 @@ A file kept with an inbox message has "File this as a paper". A person has to sa
 ## 8. Field staff send papers to the office
 Someone who works with orders, goods or jobs but may not record costs can photograph a paper, from the same buttons, with a note. It waits for the office to approve; the card says who sent it, taken from the sign-in and not from anything typed. The sender is told it was sent and cannot see, change or approve the card.
 
-## 9. Papers not built
-Supplier credits, one bill split over jobs, a page added after approval, and asking the orb to file one. The older receipt and bill buttons still work as before.
+## 9. One bill over several jobs
+Pierre, 2026-12-23: "do the remaining two gaps".
+1. "Where it belongs" has "Several jobs, line by line". Each line then says its job, or that it is for no job. Approval waits until every line has said so.
+2. Part of a line can be moved to a line of its own (6 of 10 tubs, or part of an amount), so that each part goes to its own job.
+3. The card shows what counts on each job, with VAT. Approving records ONE bill or slip and one event (`job.shared`) with each job's part. The parts are the lines' own sums, so they are never more than the whole.
+4. A job's money and profit count only its part. The bill and each job name each other. A bill that is voided leaves every job. A shared bill cannot also be tied whole to a job.
+5. A bill for an order is not shared: its cost reaches a job when the stock is issued.
+6. The shares are fixed at approval. A wrong share is put right by voiding the bill and filing it again.
+
+## 10. A page added after approval
+"Add a page" stands under each paper in Everything, Papers. The page is kept as the paper's next page, shown on the record, with who added it in the history. It is the member's own act, not a held action, because it changes no amount: if the page shows lines that were never recorded, the bill itself has to be put right. Ten pages is still the most, and only those who may approve papers can add one.
+
+## 11. Papers not built
+Supplier credits, changing a share after approval, and asking the orb to file a paper. The older receipt and bill buttons still work as before.

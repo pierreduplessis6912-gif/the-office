@@ -286,10 +286,10 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   /// A paper is read before it is answered, so this waits longer than anything else.
   @override
-  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen}) async {
+  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen, int? paper}) async {
     final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/capture/paper'))
       ..headers['Authorization'] = 'Bearer $sessionToken'
-      ..fields.addAll(<String, String>{'idempotency_key': idempotencyKey, if (place != null) 'place': place, if (note.isNotEmpty) 'note': note, if (addTo != null) 'addTo': '$addTo', if (seen != null) 'seen': seen});
+      ..fields.addAll(<String, String>{'idempotency_key': idempotencyKey, if (place != null) 'place': place, if (note.isNotEmpty) 'note': note, if (addTo != null) 'addTo': '$addTo', if (seen != null) 'seen': seen, if (paper != null) 'paper': '$paper'});
     for (final (i, p) in pages.indexed) {
       request.files.add(http.MultipartFile.fromBytes('page${i + 1}', p.bytes, filename: p.filename, contentType: MediaType.parse(p.contentType)));
     }

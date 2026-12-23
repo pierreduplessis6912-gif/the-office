@@ -4,6 +4,7 @@
 // Decision 50 (the same work said twice makes no new job): an open job for the same customer with the same description is refused. A completion certificate is never required (J3 derives "done").
 import type { Env } from "../types";
 import { EngineError } from "./errors";
+import { jobDocuments, sharesOf, verifyShares } from "./job-shares";
 import { allProfiles, partyProfile } from "./parties";
 import { allQuotations, checkDate } from "./quotations";
 import { allocatedToDocument, documentTotals, isEffective } from "./ledger";
@@ -145,13 +146,13 @@ export async function allJobs(env: Env, filter: JobFilter, today: string): Promi
 }
 
 export async function moneyFor(env: Env, jobId: number): Promise<JobMoney> {
-  const docs = await many<{ document_id: number; kind: string }>(env, "SELECT l.document_id, d.kind FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id WHERE l.job_id = ? ORDER BY l.id", jobId);
+  const docs = await jobDocuments(env, jobId);   // links, and its part of what it shares (job-shares.ts)
   const standing = new Map((await allQuotations(env)).map((q) => [q.id, q.status]));
   let quoted = 0, invoiced = 0, paid = 0, spent = 0, linked = 0;
   for (const d of docs) {
     if (!(await isEffective(env, "document", d.document_id))) continue;
     linked += 1;
-    const gross = (await documentTotals(env, d.document_id)).grossMinor;
+    const gross = d.share?.grossMinor ?? (await documentTotals(env, d.document_id)).grossMinor;
     if (d.kind === "quotation") { if (standing.get(d.document_id) !== "superseded") quoted += gross; }
     else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); }
     else if (d.kind === "expense" || d.kind === "supplier_invoice") spent += gross;   // a supplier's bill is a cost of the job whether or not it is paid yet
@@ -161,7 +162,7 @@ export async function moneyFor(env: Env, jobId: number): Promise<JobMoney> {
 
 /** The documents tied to a job (quotations, invoices, expenses) that still stand, in the order they were linked, each with its kind and number so a screen can open it. */
 export async function linkedDocuments(env: Env, jobId: number): Promise<Array<{ id: number; kind: string; number: number | null }>> {
-  const docs = await many<{ document_id: number; kind: string; number: number | null }>(env, "SELECT l.document_id, d.kind, n.number FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE l.job_id = ? ORDER BY l.id", jobId);
+  const docs = await jobDocuments(env, jobId);
   const out: Array<{ id: number; kind: string; number: number | null }> = [];
   for (const d of docs) if (await isEffective(env, "document", d.document_id)) out.push({ id: d.document_id, kind: d.kind, number: d.number });
   return out;
@@ -345,6 +346,7 @@ export async function planLink(env: Env, input: { jobId: number; documentId: num
   if (!d || !["quotation", "invoice", "expense", "supplier_invoice"].includes(d.kind)) throw new EngineError("not_found", "There is no such quotation, invoice, expense or supplier bill.");
   const have = await one<{ job_id: number }>(env, "SELECT job_id FROM eng_job_link WHERE document_id = ?", d.id);
   if (have) throw new EngineError("duplicate", have.job_id === f.id ? "That is already tied to this job. Nothing was changed." : `That is already tied to job ${have.job_id}.`);
+  if ((await sharesOf(env, d.id)).length > 0) throw new EngineError("duplicate", "That is already shared between jobs. Nothing was changed.");
   if (!(await isEffective(env, "document", d.id))) throw new EngineError("invalid_state", "That document has been voided, so it cannot be tied to a job.");
   if (d.kind === "supplier_invoice" && await one(env, "SELECT 1 AS x FROM eng_event WHERE type = 'supplier_invoice.recorded' AND json_extract(payload_json, '$.documentId') = ? AND json_extract(payload_json, '$.orderId') IS NOT NULL", d.id)) throw new EngineError("invalid_state", "That bill is for an order. What the job uses of it is counted when the stock is issued, so the bill is not tied to the job as well.");
   if (d.kind !== "expense" && d.kind !== "supplier_invoice" && d.party_id !== f.partyId) throw new EngineError("invalid_state", "That document is for a different customer than the job.");
@@ -361,4 +363,5 @@ export async function verifyJobs(env: Env, report: (code: string, detail: string
   for (const l of await many<{ id: number; job_id: number; document_id: number }>(env, "SELECT l.id, l.job_id, d.id AS document_id FROM eng_job_link l LEFT JOIN eng_document d ON d.id = l.document_id")) {
     if (!ids.has(Number(l.job_id))) report("job_inconsistent", `link ${l.id} names a job that does not exist`);
   }
+  await verifyShares(env, ids, report);
 }

@@ -61,7 +61,7 @@ export function editableFields(type: string, payload: Obj, hideCost: boolean, la
   const out: CardField[] = [];
   if (type === PAPER) {   // a paper offers what its kind has (papers.ts), and what the photo did not show is offered empty
     for (const path of paperPaths(payload as unknown as PaperInput)) {
-      const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), kind = PAPER_CHOICES.includes(key) ? "choice" : PAPER_DATES.includes(key) ? "date" : kindOf(key, v);
+      const key = path.slice(path.lastIndexOf(".") + 1), v = key.startsWith("apart") ? 0 : key === "forJob" ? readPath(payload, path) ?? "" : readPath(payload, path), kind = PAPER_CHOICES.includes(key) ? "choice" : PAPER_DATES.includes(key) ? "date" : kindOf(key, v);
       if (kind !== null) out.push({ path, label: PAPER_LABELS[key] ?? label(key), kind, value: v === null ? "" : shown(kind, v), ...(PAPER_EMPTY.includes(key) ? { optional: true } : {}) });
     }
     return out;

@@ -10,7 +10,9 @@ import { withEngineAvailability } from "./engine/availability";
 import { editHeld } from "./engine/held-edit";
 import { invokeRead, type Member } from "./engine/operations";
 import { readPaper, type PaperPage } from "./engine/paper-read";
-import { firstPaper, MAX_PAGES } from "./engine/papers";
+import { EngineError } from "./engine/errors";
+import { addPaperPages } from "./engine/facts";
+import { firstPaper, MAX_PAGES, planPages } from "./engine/papers";
 import { permissionsFor } from "./engine/permissions";
 import { CHANGED_SINCE, seenMark } from "./engine/seen";
 import { logCapture } from "./memory";
@@ -62,10 +64,15 @@ export async function engineCapturePaper(request: Request, env: Env, member: Mem
   const place = /^(?:(order|job):([1-9]\d{0,8}))?$/.exec(String(form.get("place") ?? ""));   // the order or job the person was looking at
   if (!place) return refuse(422, "invalid_payload", "The place must be an order or a job, so nothing was done.");
   const note = String(form.get("note") ?? "").trim().slice(0, 300), addTo = String(form.get("addTo") ?? ""), seen = String(form.get("seen") ?? "");
+  const recorded = String(form.get("paper") ?? "");
   let action: { id: number; type: string; payload: string } | null = null;
   if (addTo !== "") {   // pages of a paper whose card already waits: checked before anything is kept
     if (!/^[1-9]\d{0,9}$/.test(addTo)) return refuse(422, "invalid_payload", "addTo must be a waiting paper, so nothing was done.");
     if (!mayRecord(member)) return refuse(403, "not_permitted", "Changing a card needs permission you do not have, so nothing was done.");
+  }
+  if (recorded !== "") {   // pages of a paper that was already approved
+    if (!/^[1-9]\d{0,9}$/.test(recorded) || addTo !== "") return refuse(422, "invalid_payload", "paper must be a recorded paper, so nothing was done.");
+    if (!mayRecord(member)) return refuse(403, "not_permitted", "Adding to a paper needs permission you do not have, so nothing was done.");
   }
   const rawKey = form.get("idempotency_key"), key = typeof rawKey === "string" && rawKey.length > 0 && rawKey.length <= 100 ? rawKey : null;
   const replay = await checkIdempotencyKey(env, key); if (replay) return replayAs(replay);
@@ -76,8 +83,13 @@ export async function engineCapturePaper(request: Request, env: Env, member: Mem
     if (seen !== await seenMark(action.payload)) return finish(409, { error: "stale", message: CHANGED_SINCE });
     if (1 + ((JSON.parse(action.payload) as { pages?: unknown[] }).pages ?? []).length + files.length > MAX_PAGES) return finish(422, { error: "invalid_payload", message: `A paper may have at most ${MAX_PAGES} pages, so nothing was added.` });
   }
+  if (recorded !== "") try { await planPages(env, Number(recorded), files.length); } catch (e) { if (e instanceof EngineError) return finish(e.code === "not_found" ? 404 : 422, { error: e.code, message: e.message }); throw e; }
   const pages: Page[] = [], ids: number[] = [];
   for (const f of files) { const page = { bytes: await f.arrayBuffer(), type: f.type }, id = await keep(env, page); if (id === null) return finish(500, { error: "capture_failed", message: "The paper could not be kept, so nothing was done. Please try again." }); pages.push(page); ids.push(id); }
+  if (recorded !== "") {
+    await addPaperPages(env, { paperId: Number(recorded), captureIds: ids }, { actorEmail: member.email, captureId: ids[0], contract: "paper.pages", contractVersion: 1 });
+    return finish(200, { status: "kept", captureIds: ids, message: `${ids.length === 1 ? "The page is" : "The pages are"} kept with the paper. The recorded amounts did not change.` });
+  }
   if (action) {
     const got = await read(env, member, ids, pages), out = await editHeld(env, action, member, { seen, changes: [] }, { ids, read: got.read, notRead: got.notRead });
     return finish(out.status, out.body);

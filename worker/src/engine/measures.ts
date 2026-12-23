@@ -4,6 +4,7 @@
 //  - JOB PROFIT: for each job, what was invoiced (before VAT) less what it cost (expenses tied to the job before VAT, plus stock issued to it at cost). Profit to date: a job still being worked on has costs yet to come.
 // Money in whole cents. Stock cost is shown only to a member who may see stock values; without it a job's profit is not worked out, because half of it would be missing.
 import type { Env } from "../types";
+import { jobDocuments } from "./job-shares";
 import { allBills, billInfo } from "./bills";
 import { INVOICE_GRACE_DAYS, recordedDueOn } from "./attention";
 import { allJobs, labourFor } from "./jobs";
@@ -92,11 +93,11 @@ export async function jobProfit(env: Env, today: string, showStockValue: boolean
   const rows: JobProfitRow[] = [];
   for (const j of await allJobs(env, { status: "any" }, today)) {
     if (j.status === "cancelled") continue;
-    const links = await many<{ document_id: number; kind: string }>(env, "SELECT l.document_id, d.kind FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id WHERE l.job_id = ? ORDER BY l.id", j.id);
+    const links = await jobDocuments(env, j.id);
     let quoted = 0, income = 0, grossInvoiced = 0, paid = 0, expenses = 0, materials = 0; const documents: Array<{ id: number; kind: string }> = [];
     for (const l of links) {
       if (!(await isEffective(env, "document", l.document_id))) continue;
-      const t = await documentTotals(env, l.document_id);
+      const t = l.share ?? (await documentTotals(env, l.document_id));   // only its part of a bill it shares (job-shares.ts)
       documents.push({ id: l.document_id, kind: l.kind });
       if (l.kind === "quotation") { if (standing.get(l.document_id) !== "superseded") quoted += t.netMinor; }
       else if (l.kind === "invoice") { income += t.netMinor; grossInvoiced += t.grossMinor; paid += await allocatedToDocument(env, l.document_id); }

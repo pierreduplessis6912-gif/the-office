@@ -18,7 +18,7 @@ import { allProfiles, applyRevision, checkContact, checkName, checkRoles, partyP
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, type ReceiptLineInput } from "./purchasing";
-import { planArrival, type ArrivalInput } from "./deliveries";
+import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
 import { itemProfile } from "./stock";
 import { checkWriteDownInput, planWriteDown, type WriteDownInput } from "./stock";
 import { planPrice, planReturn, type PriceInput, type ReturnInput } from "./stock";
@@ -27,7 +27,7 @@ import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput
 import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
-import { arrivalOf, billOf, expenseOf, picturesOf, placeOf, stampPaper, type PaperInput } from "./papers";
+import { arrivalOf, billOf, expenseOf, picturesOf, placeOf, planPages, stampPaper, type PaperInput } from "./papers";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
 import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAllocation, planPaymentRefund, planRefund, planVoid, refundMovementOrThrow, checkReason, type CreditLineInput } from "./credits";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
@@ -861,8 +861,18 @@ export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promis
     if (p.what === "bill") documentId = (await recordSupplierInvoice(tx, await billOf(tx, p, supplierId!), ctx)).documentId;
     if (p.what === "delivery") documentId = (await recordArrival(tx, arrivalOf(p), ctx)).receiptId;
     if (jobId !== null && documentId !== null) await linkToJob(tx, { jobId, documentId }, ctx);
-    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.supplierName, number: p.number, date: p.date, note: p.note, pages: 1 + p.pages.length, photos: picturesOf(p), sentBy: plan.sentBy, documentId, orderId, jobId });
+    const jobIds = jobId !== null ? [jobId] : plan.jobs.map((j) => j.jobId);
+    if (at.kind === "split" && documentId !== null && plan.jobs.length > 0) await appendEvent(tx, "job.shared", ctx, { documentId, kind: p.what === "slip" ? "expense" : "supplier_invoice", shares: plan.jobs.map(({ name: _name, ...s }) => s) });
+    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.supplierName, number: p.number, date: p.date, note: p.note, pages: 1 + p.pages.length, photos: picturesOf(p), sentBy: plan.sentBy, documentId, orderId, jobId, jobIds });
     return { eventId, documentId, orderId, jobId, supplierId };
+  });
+}
+
+/** Pages photographed after the paper was approved: kept with it, in order, as the member's own act. No figure changes. */
+export async function addPaperPages(env: Env, input: { paperId: number; captureIds: number[] }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    await planPages(tx, input.paperId, input.captureIds.length); await requirePhotos(tx, input.captureIds);
+    return { eventId: await appendEvent(tx, "paper.page_added", ctx, { paperId: input.paperId, captureIds: input.captureIds }) };
   });
 }
 

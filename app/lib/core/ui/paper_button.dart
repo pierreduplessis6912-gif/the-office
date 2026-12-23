@@ -37,6 +37,7 @@ mixin _Files<T extends StatefulWidget> on State<T> {
       _said = null;
     });
     String? said;
+    var kept = false;
     int? held;
     try {
       final r = await send();
@@ -46,6 +47,7 @@ mixin _Files<T extends StatefulWidget> on State<T> {
       if (id is int) {
         held = id;
       } else {
+        kept = r.status == 200 && body is Map && body['status'] == 'kept';
         said = words is String && words.isNotEmpty ? words : 'The paper could not be sent. Try again.';
       }
     } catch (_) {
@@ -57,6 +59,7 @@ mixin _Files<T extends StatefulWidget> on State<T> {
       _reading = false;
       _said = said;
     });
+    if (kept) onDone?.call();
     if (held == null) return;
     final sent = await decideHere(context, api, held);
     if (!mounted) return;
@@ -96,6 +99,36 @@ class _PaperButtonState extends State<PaperButton> with _Files<PaperButton> {
       _words(),
     ]);
   }
+}
+
+/// Photographs a page of a paper that was already approved: it is kept with the paper and changes no figure.
+class AddPaperPage extends StatefulWidget {
+  const AddPaperPage({super.key, required this.api, required this.paperId, this.onDone});
+  final EngineApi api;
+  final int paperId;
+  final VoidCallback? onDone;
+
+  @override
+  State<AddPaperPage> createState() => _AddPaperPageState();
+}
+
+class _AddPaperPageState extends State<AddPaperPage> with _Files<AddPaperPage> {
+  Future<void> _take() async {
+    final engine = widget.api;
+    if (engine is! PapersApi) return;
+    final file = await pickEvidence(true);
+    if (file == null || !mounted) return;
+    final key = 'later-${widget.paperId}-${DateTime.now().microsecondsSinceEpoch}';
+    await _file(engine, () => (engine as PapersApi).sendPaper(<EngineCaptureFile>[file], idempotencyKey: key, paper: widget.paperId), widget.onDone);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.api is! PapersApi
+      ? const SizedBox.shrink()
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          TextButton(key: Key('paper-later-${widget.paperId}'), onPressed: _reading ? null : _take, child: Text(_reading ? 'Sending the page…' : 'Add a page')),
+          _words(),
+        ]);
 }
 
 /// Files something that came with a message as a paper, because the person says so.
@@ -158,7 +191,7 @@ class _PaperShelfState extends State<PaperShelf> {
       all = null;
     }
     if (!mounted || all == null) return;
-    final mine = <int>[for (final p in all) if (p.jobId == widget.jobId) ...p.photos];
+    final mine = <int>[for (final p in all) if (p.jobIds.contains(widget.jobId)) ...p.photos];
     setState(() => _photos = mine);
   }
 

@@ -21,6 +21,7 @@ class _Papers extends FixtureEngineApi implements PendingOne, HeldEdits, PapersA
   String note = '';
   List<int> pages = <int>[31];
   String? filed;
+  final List<int> later = <int>[];
   String? place;
   String where = 'general';
   bool approved = false;
@@ -71,7 +72,11 @@ class _Papers extends FixtureEngineApi implements PendingOne, HeldEdits, PapersA
   Future<List<int>?> messageFile(int messageId, {int? file}) async => <int>[0x25, 0x50, 0x44, 0x46, 0x2d];
 
   @override
-  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen}) async {
+  Future<EngineResponse> sendPaper(List<EngineCaptureFile> pages, {required String idempotencyKey, String? place, String note = '', int? addTo, String? seen, int? paper}) async {
+    if (paper != null) {
+      later.add(paper);
+      return const EngineResponse(200, <String, Object?>{'status': 'kept', 'message': 'The page is kept with the paper. The recorded amounts did not change.'});
+    }
     if (addTo != null) {
       this.pages = <int>[...this.pages, for (var i = 0; i < pages.length; i++) 40 + i];
       return _now(addTo);
@@ -91,7 +96,7 @@ class _Papers extends FixtureEngineApi implements PendingOne, HeldEdits, PapersA
         'status': 'ok',
         'result': <String, Object?>{
           'papers': <Object?>[
-            if (approved) <String, Object?>{'id': 5, 'title': 'Shop slip, Build It', 'date': '2026-12-23', 'number': 'T-441', 'photos': <int>[31], 'documentId': 12, 'orderId': null, 'jobId': 2},
+            if (approved) <String, Object?>{'id': 5, 'title': 'Shop slip, Build It', 'date': '2026-12-23', 'number': 'T-441', 'photos': <int>[31, for (var i = 0; i < later.length; i++) 60 + i], 'pages': 1 + later.length, 'documentId': 12, 'orderId': null, 'jobId': null, 'jobIds': <int>[2, 3]},
           ],
         },
       });
@@ -227,6 +232,12 @@ void main() {
     await t.pumpWidget(page(const Key('b')));
     await _settle(t);
     expect(find.text('Shop slip, Build It'), findsOneWidget);
+    await t.tap(find.byKey(const Key('paper-later-5')));
+    await _settle(t);
+    expect(api.later, <int>[5]);
+    expect(find.byKey(const Key('photo-60')), findsOneWidget);
+    expect(find.textContaining('did not change'), findsOneWidget);
+    await t.ensureVisible(find.textContaining('Open where it belongs'));
     await t.tap(find.textContaining('Open where it belongs'));
     expect(opened, <String>['document:12']);
   });
