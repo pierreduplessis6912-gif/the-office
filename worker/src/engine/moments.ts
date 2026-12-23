@@ -2,13 +2,14 @@
 // lost. The Office hears it, OFFERS to keep it, and only on a yes keeps the person's own words, word for word, against that customer or supplier. Only the person who said it ever sees it. When it matters again (a new order, "why did we stop") their words
 // come back with the date and with what has happened since. Nothing here says how anybody felt: no label, no score, only what was said and what the records show.
 import type { Env } from "../types";
-import { openProblems } from "./deliveries";
 import { grounded } from "./explain";
 import { addMemory } from "./facts";
 import { memoriesAbout, MOMENT_CHANNEL } from "./memory";
 import { invokeRead, type Member } from "./operations";
 import type { EnginePermission } from "./permissions";
 import type { ViewerContext } from "./records";
+import { dayOf, sinceThen } from "./since";
+export { dayOf };
 
 /** Sounds like letting off steam rather than asking or telling. It only decides which layer hears it; it is never stored. */
 export const VENTS = /\b(?:can you believe|sick of|fed up|had (?:it|enough)|never again|(?:second|third|fourth|umpteenth) time|always late|let (?:me|us) down|cost(?:ing|s)? (?:me|us) (?:money|time|a)|wast(?:e|ed|ing) (?:my|our) time|(?:won'?t|will not|not going to) (?:let|use|buy|order|deal|work)|done with|useless|pathetic|what a joke|messed (?:me|us|it) (?:around|about|up)|driving me)\b/i;
@@ -56,17 +57,6 @@ export async function answerOffer(env: Env, member: Member, answer: string, hist
   if (!words || words.role !== "person" || who.length !== 1) return { say: "I could not keep that just now. Nothing was kept." };
   const made = await addMemory(env, { text: words.text, kind: "note", subject: { kind: "party", id: who[0].id }, channel: MOMENT_CHANNEL }, { actorEmail: member.email, contract: "converse.moment", contractVersion: 1 });
   return { say: `Kept against ${who[0].name}, for your eyes only. I will bring it up when you deal with them again.`, memoryId: made.memoryId };
-}
-
-/** The day it was said on the business's own clock (SAST): said just after midnight is said today, not yesterday. */
-export const dayOf = (at: string): string => { const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(at) ? at : `${at.replace(" ", "T")}Z`); return Number.isNaN(t) ? at.slice(0, 10) : new Date(t + 2 * 3_600_000).toISOString().slice(0, 10); };
-
-/** What the records show since that day: the facts beside the words. */
-export async function sinceThen(env: Env, partyId: number, on: string): Promise<{ boughtFromThemTimes: number; soldToThemTimes: number; badDeliveriesStillOpen: number }> {
-  const rows = (await env.OFFICE_DB.prepare("SELECT d.kind, COUNT(*) AS n FROM eng_document d WHERE d.party_id = ? AND d.issued_on > ? AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) GROUP BY d.kind").bind(partyId, on).all<{ kind: string; n: number }>()).results ?? [];
-  const of = (...k: string[]) => rows.filter((r) => k.includes(r.kind)).reduce((t, r) => t + Number(r.n), 0), name = (await env.OFFICE_DB.prepare("SELECT 1 AS ok FROM eng_document WHERE party_id = ? AND kind = 'purchase_order' LIMIT 1").bind(partyId).first<{ ok: number }>()) !== null;
-  let bad = 0; if (name) for (const p of await openProblems(env)) { const d = await env.OFFICE_DB.prepare("SELECT party_id FROM eng_document WHERE id = ?").bind(p.orderId).first<{ party_id: number }>(); if (d?.party_id === partyId && p.receivedOn > on) bad += 1; }
-  return { boughtFromThemTimes: of("supplier_invoice", "expense"), soldToThemTimes: of("invoice"), badDeliveriesStillOpen: bad };
 }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];

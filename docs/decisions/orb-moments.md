@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-24 (against `worker/src/engine/moments.ts` and `tools/engine-moments.test.js`; a scripted model). **Owns:** `worker/src/engine/moments.ts`.
+> **Status:** unaudited. **Verified:** 2026-12-24 (against `worker/src/engine/moments.ts` and `tools/engine-moments.test.js`; a scripted model). **Owns:** `worker/src/engine/moments.ts`, `worker/src/engine/since.ts`.
 
 # Said in the moment
 

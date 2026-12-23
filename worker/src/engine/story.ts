@@ -10,7 +10,7 @@ import { documentTotals, outstandingForParty, unappliedCreditForParty } from "./
 import { memoriesAbout, MOMENT_CHANNEL, recall } from "./memory";
 import { priceChange } from "./measures";
 import { lineNetMinor } from "./money";
-import { dayOf, sinceThen } from "./moments";
+import { dayOf, sinceThen } from "./since";
 import { partyProfile } from "./parties";
 import type { ViewerContext } from "./records";
 import { itemProfile, marginReport } from "./stock";
