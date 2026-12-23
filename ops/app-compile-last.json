@@ -1,20 +1,18 @@
 {
- "commit": "b4f8942",
- "when": "2026-12-23T18:27:24.663362+00:00",
+ "commit": "7063f5c",
+ "when": "2026-12-23T18:38:01.916488+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/finding_test.dart: one kind at a time, nothing found, and a read that failed (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::850 tests passed, 1 failed."
+  "\ud83c\udf89 851 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
