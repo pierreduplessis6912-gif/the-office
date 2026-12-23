@@ -1,18 +1,26 @@
 {
- "commit": "7063f5c",
- "when": "2026-12-23T18:38:01.916488+00:00",
+ "commit": "43724d0",
+ "when": "2026-12-23T18:55:33.132407+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/rooms_test.dart: a customer: what was recorded with them, by kind, and what they owe; a supplier is offered other kinds (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'person-bills'>]: []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/rooms_test.dart: Settings: every page opens, and signing out leaves nothing of the business open (failed)",
+  "Expected: null",
+  "Actual: FlutterError:<A RenderFlex overflowed by 117 pixels on the right.>"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 851 tests passed."
+  "::error::858 tests passed, 2 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
