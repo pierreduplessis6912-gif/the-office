@@ -6,7 +6,8 @@ import type { Env } from "../types";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import type { Told } from "./explain";
 import { interpretSentence, isModelName, validScope } from "./interpret";
-import { converse, cleanHistory } from "./converse";
+import { ask } from "./ask";
+import { converse, cleanHistory, type ConverseOutcome } from "./converse";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
 import { addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
@@ -14,6 +15,13 @@ import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
 import { EngineError } from "./errors";
 import { saveTerm } from "./glossary";
 import { permissionsFor } from "./permissions";
+
+/** The conversation's outcome as the app is given it (the same for /engine/converse and /engine/ask). */
+function talkAnswer(r: ConverseOutcome, rehearsal: boolean, more: Record<string, unknown> = {}): Response {
+  if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...more, ...(r.asked ? { asked: true } : {}), ...(r.learnt ? { learnt: r.learnt } : {}), ...(rehearsal ? { debug: { via: r.via } } : {}) });
+  if (r.kind === "not_understood") return Response.json({ error: "not_understood", message: r.message }, { status: 422 });
+  return Response.json({ error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) }, { status: 503 });
+}
 
 export function statusFor(code: string): number {
   if (code === "not_permitted") return 403;
@@ -433,6 +441,19 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
     return Response.json(a.body, { status: a.status });
   }
+  if (request.method === "POST" && path === "/engine/ask") {   // what a person says to the orb: ask.ts sends it to the quick reader or the conversation
+    const body = (await request.json().catch(() => null)) as { text?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
+    if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    const sc = body.scope === undefined ? null : validScope(body.scope), history = cleanHistory(body.history), prev = (body.previous as { capability?: unknown } | undefined)?.capability;
+    if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number, or {kind: report, key}." }, { status: 422 });
+    if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
+    if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
+    const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
+    const r = await ask(env, member, body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
+    if (r.layer === "conversation") return talkAnswer(r.talk, rehearsal, { layer: "conversation" });
+    const a = interpretAnswer(r.quick, rehearsal);
+    return Response.json({ ...(a.body as Record<string, unknown>), layer: "quick" }, { status: a.status });
+  }
   if (request.method === "POST" && path === "/engine/converse") {
     // The conversational layer (engine/converse.ts): a model may call the declared reads one after another and put the answer into words; a change it asks for is HELD, nothing here approves anything.
     const body = (await request.json().catch(() => null)) as { text?: unknown; history?: unknown; scope?: unknown; model?: unknown } | null;
@@ -443,9 +464,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
     const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
     const r = await converse(env, member, body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
-    if (r.kind === "conversed") return Response.json({ status: "conversed", reply: r.text === null ? null : { text: r.text, via: r.via }, reads: r.reads, held: r.held, steps: r.steps, ...(r.asked ? { asked: true } : {}), ...(r.learnt ? { learnt: r.learnt } : {}), ...(rehearsal ? { debug: { via: r.via } } : {}) });
-    if (r.kind === "not_understood") return Response.json({ error: "not_understood", message: r.message }, { status: 422 });
-    return Response.json({ error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) }, { status: 503 });
+    return talkAnswer(r, rehearsal);
   }
   return Response.json({ error: "not_found", message: "There is no such engine route." }, { status: 404 });
 }

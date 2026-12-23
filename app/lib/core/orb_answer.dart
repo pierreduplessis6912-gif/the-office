@@ -15,7 +15,10 @@ class AnswerRow {
   final String label;
   final String value;
   final List<AnswerRow> sources;
-  const AnswerRow(this.label, this.value, {this.sources = const <AnswerRow>[]});
+
+  /// The record this line is about, when it has a page: what kind it is and its number. A tap opens it.
+  final ({String kind, int id})? open;
+  const AnswerRow(this.label, this.value, {this.sources = const <AnswerRow>[], this.open});
 }
 
 /// One way of looking at the same thing (for margin: materials only, or with labour). The owner picks between views.
@@ -46,10 +49,17 @@ class OrbAnswer {
 
   /// The held changes, ready to be decided right here; put in by the asker, which knows the engine.
   final List<Approvable> approvals;
-  const OrbAnswer(this.title, this.views, this.notes, {this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
 
-  OrbAnswer copyWith({String? capability, List<Approvable>? approvals}) =>
-      OrbAnswer(title, views, notes, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
+  /// The answer in The Office's own sentence, said first and largest; the figures under it are what it rests on. Also the first of [notes].
+  final String? words;
+
+  /// What the engine can print of this answer (a statement), as print_button.dart asks for it; [printWords] is what the button says.
+  final String? print;
+  final String? printWords;
+  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+
+  OrbAnswer copyWith({String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
+      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

@@ -168,11 +168,12 @@ class _OrbOverlayState extends State<OrbOverlay> {
               ),
           ]),
         ),
+      if (a.words != null && view != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(a.words!, key: const Key('orb-words'), style: const TextStyle(color: _ink, fontSize: 15, height: 1.35))),
       if (view != null) ...[
         Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: officeFigure(size: 22))),
         for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
       ],
-      for (final n in a.approvals.isEmpty ? a.notes : a.beside)
+      for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
       for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
       if (a.approvals.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),

@@ -145,6 +145,15 @@ const REPORTS: Record<string, { read: string; params: string[]; map: (r: Obj) =>
       return { title: "This period against the last", subtitle: `${text(obj(r.current).from)} to ${text(obj(r.current).to)}`, to: null, meta: [["Compared with", `${text(obj(r.previous).from)} to ${text(obj(r.previous).to)}`]], tables: [table(null, [{ label: "", align: L, weight: 2 }, { label: "This period", align: R, weight: 1.6 }, { label: "Previous", align: R, weight: 1.6 }, { label: "Change", align: R, weight: 2 }], [line("Income", "incomeMinor", "income"), line("Cost of sales", "costOfSalesMinor", "costOfSales"), line("Expenses", "expensesMinor", "expenses"), line("Profit", "profitMinor", "profit")])], totals: [], notes: [...arr(r.findings).map((x) => text(x.statement)), ...((Array.isArray(r.notEstablished) ? r.notEstablished : []) as unknown[]).map((x) => `Not known from the books: ${text(x)}`)] };
     },
   },
+  statement: {
+    read: "party.statement", params: ["partyId", "from", "to"],
+    map: (r) => {
+      const words: Record<string, string> = { invoice: "Invoice", debit_note: "Debit note", payment: "Payment received, thank you", credit: "Credit", refund: "Refund" };
+      const rows = [["", "Balance brought forward", "", "", money(r.openingMinor)], ...arr(r.lines).map((l) => [text(l.on), `${words[text(l.what)] ?? titleCase(text(l.what))}${(l.what === "invoice" || l.what === "debit_note") && num(l.number) !== null ? ` #${l.number}` : ""}`, num(l.chargeMinor) ? money(l.chargeMinor) : "", num(l.paidMinor) ? money(l.paidMinor) : "", money(l.balanceMinor)])];
+      const closing = num(r.closingMinor) ?? 0;
+      return { title: "Statement of account", subtitle: `${text(r.from)} to ${text(r.to)}`, to: { heading: "To", lines: [text(r.customer), text(r.address), r.vatNumber ? `VAT number ${text(r.vatNumber)}` : ""].filter(Boolean) }, meta: [], tables: [table(null, [{ label: "Date", align: L, weight: 1.4 }, { label: "", align: L, weight: 3 }, { label: "Charged", align: R, weight: 1.6 }, { label: "Paid or credited", align: R, weight: 1.6 }, { label: "Balance", align: R, weight: 1.6 }], rows)], totals: [{ label: closing < 0 ? "In your favour" : "Now due", value: money(Math.abs(closing)), strong: true }], notes: [] };
+    },
+  },
   monthly: {
     read: "reports.monthly", params: ["months"],
     map: (r) => ({ title: "Month by month", subtitle: null, to: null, meta: [], tables: [table(null, [{ label: "Month", align: L, weight: 1.4 }, { label: "Income", align: R, weight: 1.6 }, { label: "Cost of sales", align: R, weight: 1.6 }, { label: "Expenses", align: R, weight: 1.6 }, { label: "Profit", align: R, weight: 1.6 }], arr(r.months).map((m) => [text(m.month), money(m.incomeMinor), money(m.costOfSalesMinor), money(m.expensesMinor), money(m.profitMinor)]))], totals: [], notes: [] }),
@@ -157,7 +166,7 @@ export async function printReport(env: Env, member: Member, report: string, para
   const spec = REPORTS[report];
   if (!spec) return fail("not_found", `There is no printable report called ${report}. Printable reports: ${PRINTABLE_REPORTS.join(", ")}.`);
   const given: Record<string, unknown> = {};
-  for (const k of spec.params) if (params[k] !== undefined) given[k] = /^\d+$/.test(params[k]) && k === "months" ? Number(params[k]) : params[k];
+  for (const k of spec.params) if (params[k] !== undefined) given[k] = /^\d+$/.test(params[k]) && (k === "months" || k === "partyId") ? Number(params[k]) : params[k];
   const o = await invokeRead(env, member, spec.read, given);
   if (o.status !== "ok") return o;
   return { status: "ok", model: { ...spec.map(obj(o.result)), business: await businessHeader(env), brand: await brandFor(env, null, preview), fileName: slug(report) } };

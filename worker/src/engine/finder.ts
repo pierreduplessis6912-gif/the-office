@@ -30,7 +30,7 @@ const kindWords = (kind: string): string => WORDS[kind] ?? `${kind[0].toUpperCas
 
 /** party: only what belongs to this customer or supplier. role: with kind people, only customers or only suppliers. */
 export interface FindQuery { text: string; kind?: FindKind; party?: number; role?: "customer" | "supplier"; open: boolean; offset: number; limit: number }
-export interface Found { ref: { kind: string; id: number }; title: string; who: string; date: string | null; amountMinor: number | null; status: string; openMinor: number | null }
+export interface Found { ref: { kind: string; id: number }; title: string; who: string; date: string | null; amountMinor: number | null; status: string; openMinor: number | null; where?: string }
 interface Row { rank: number; date: string; id: number; make: () => Promise<Found> }
 
 // ---- what was typed ----
@@ -107,7 +107,8 @@ async function payments(env: Env, q: FindQuery, tokens: Token[], people: PartyPr
 
 // ---- everything else: small enough to be read whole ----
 const still = (rank: number, date: string | null, found: Found): Row => ({ rank, date: date ?? "", id: found.ref.id, make: async () => found });
-const row = (kind: string, id: number, title: string, who: string, date: string | null, status: string): Found => ({ ref: { kind, id }, title, who, date, amountMinor: null, status, openMinor: null });
+/** where: the address, given only when there is one, so that somebody looked for by a place can be told apart. */
+const row = (kind: string, id: number, title: string, who: string, date: string | null, status: string, where?: string | null): Found => ({ ref: { kind, id }, title, who, date, amountMinor: null, status, openMinor: null, ...(where ? { where } : {}) });
 
 /** Everything that fits, newest first (a person, an item or a job by that name before their papers), one page at a time. */
 export async function find(env: Env, q: FindQuery, viewer: ViewerContext, today: string): Promise<{ records: Found[]; more: boolean; openMinor: number | null }> {
@@ -117,12 +118,12 @@ export async function find(env: Env, q: FindQuery, viewer: ViewerContext, today:
   const want = (k: FindKind) => (q.kind ? q.kind === k : tokens.length > 0 || q.party !== undefined);
   rows.push(...(!q.kind || DOCUMENTS[q.kind] ? await documents(env, q, tokens, people, has, top) : []));
   if ((!q.kind || q.kind === "payments") && has("receivables.read")) rows.push(...await payments(env, q, tokens, people, top));
-  if (want("people") && q.party === undefined && has("receivables.read")) for (const p of people) if ((!q.role || p.roles.includes(q.role)) && inWords(tokens, `${p.name} ${p.roles.join(" ")} ${contactOf(p)}`)) rows.push(still(0, null, row("party", p.id, p.name, "", null, p.roles.map((r) => `${r[0].toUpperCase()}${r.slice(1)}`).join(", "))));
+  if (want("people") && q.party === undefined && has("receivables.read")) for (const p of people) if ((!q.role || p.roles.includes(q.role)) && inWords(tokens, `${p.name} ${p.roles.join(" ")} ${contactOf(p)}`)) rows.push(still(0, null, row("party", p.id, p.name, "", null, p.roles.map((r) => `${r[0].toUpperCase()}${r.slice(1)}`).join(", "), p.contact.address)));
   if (want("items") && q.party === undefined && has("stock.read")) for (const i of await stockReport(env)) if (inWords(tokens, `${i.name} ${i.sku}`)) rows.push(still(1, null, row("item", i.itemId, i.name, i.sku, null, i.active ? "" : "Not used any more")));
   if (has("job.read")) {
-    if (want("jobs")) for (const j of await allJobs(env, { status: "any" }, today)) if (of(j.partyId) && inWords(tokens, `job ${j.description} ${j.partyName} ${j.siteAddress ?? ""} ${j.reference ?? ""}`)) rows.push(still(2, j.scheduledOn, row("job", j.id, j.description, j.partyName, j.scheduledOn, j.status === "open" ? "Open" : j.status === "done" ? "Done" : "Cancelled")));
+    if (want("jobs")) for (const j of await allJobs(env, { status: "any" }, today)) if (of(j.partyId) && inWords(tokens, `job ${j.description} ${j.partyName} ${j.siteAddress ?? ""} ${j.reference ?? ""}`)) rows.push(still(2, j.scheduledOn, row("job", j.id, j.description, j.partyName, j.scheduledOn, j.status === "open" ? "Open" : j.status === "done" ? "Done" : "Cancelled", j.siteAddress)));
     if (want("leads")) for (const l of (await allLeads(env, { status: "any", all: true })).leads) if (of(l.partyId) && inWords(tokens, `lead ${l.name} ${l.phone ?? ""} ${l.email ?? ""} ${l.description ?? ""}`)) rows.push(still(3, l.createdAt.slice(0, 10), row("lead", l.id, l.name, l.description ?? "", l.createdAt.slice(0, 10), l.status === "open" ? "Open lead" : l.status === "won" ? "Lead won" : "Lead lost")));
-    if (want("cases")) for (const c of (await allCases(env, { status: "any", all: true }, today)).cases) if (of(c.partyId) && inWords(tokens, `service case ${c.description} ${c.partyName} ${c.siteAddress ?? ""}`)) rows.push(still(3, c.openedAt.slice(0, 10), row("case", c.id, c.description, c.partyName, c.openedAt.slice(0, 10), c.status === "open" ? "Open service case" : "Resolved service case")));
+    if (want("cases")) for (const c of (await allCases(env, { status: "any", all: true }, today)).cases) if (of(c.partyId) && inWords(tokens, `service case ${c.description} ${c.partyName} ${c.siteAddress ?? ""}`)) rows.push(still(3, c.openedAt.slice(0, 10), row("case", c.id, c.description, c.partyName, c.openedAt.slice(0, 10), c.status === "open" ? "Open service case" : "Resolved service case", c.siteAddress)));
     if (want("assets") && q.party === undefined) for (const a of (await allAssets(env, { status: "any", all: true }, today)).assets) if (inWords(tokens, `${a.kind} ${a.name} ${a.identifier ?? ""}`)) rows.push(still(3, null, row("asset", a.id, a.name, a.identifier ?? "", null, a.status === "active" ? "In use" : "Retired")));
   }
   if (want("messages")) for (const m of (await findMessages(env, viewer, { all: true, ...(q.party !== undefined ? { partyId: q.party } : {}) })).messages) {

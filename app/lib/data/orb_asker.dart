@@ -9,6 +9,11 @@ abstract class Converser {
   Future<EngineResponse> converse(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope});
 }
 
+/// An engine with one door for whatever is said (POST /engine/ask): it decides itself whether the quick reader or the conversation answers. [previous] is what answered last.
+abstract class OfficeAsker {
+  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous});
+}
+
 class OrbAsker {
   OrbAsker._(this.api, this.scope);
   final EngineApi api;
@@ -40,10 +45,14 @@ class OrbAsker {
   Future<OrbAnswer?> ask(String sentence, String? previous) async {
     final now = DateTime.now();
     if (now.difference(_at) > _idle) _history.clear();
-    final r = await api.interpret(sentence, previous: previous, scope: scope);
+    final door = api;
+    var r = door is OfficeAsker ? await (door as OfficeAsker).askOffice(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope, previous: previous) : null;
+    // an engine from before the one door does not know it: the two steps are then taken here, as they were
+    if (r == null || r.status == 404 && r.body is Map && (r.body as Map)['message'] == 'There is no such engine route.') r = await api.interpret(sentence, previous: previous, scope: scope);
     final body = r.body;
     lastNote = 'the engine answered ${r.status}${body is Map && body['error'] != null ? ' (${body['error']})' : ''}';
-    final notUnderstood = r.status == 422 && body is Map && body['error'] == 'not_understood';
+    final conversed = body is Map && (body['layer'] == 'conversation' || body['status'] == 'conversed');
+    final notUnderstood = body is Map && body['layer'] == null && r.status == 422 && body is Map && body['error'] == 'not_understood';
     final engine = api;
     OrbAnswer? answer;
     if (notUnderstood && engine is Converser) {
@@ -51,7 +60,7 @@ class OrbAsker {
       lastNote = 'the engine answered ${x.status} to the longer question';
       answer = parseConverseReply(x.status, x.body);
     } else {
-      answer = parseOrbReply(r.status, body);
+      answer = conversed ? parseConverseReply(r.status, body) : parseOrbReply(r.status, body);
     }
     if (answer != null) lastNote = null;
     if (answer != null && answer.held.isNotEmpty) answer = answer.copyWith(approvals: <Approvable>[for (final id in answer.held) Approvable(api, id)]);

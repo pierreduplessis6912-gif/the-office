@@ -6,6 +6,7 @@ import '../../core/office_theme.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
+import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../core/ui/office_rooms.dart';
 import '../../core/ui/papers_page.dart';
 import '../../core/ui/rooms_page.dart';
@@ -13,6 +14,7 @@ import '../../core/ui/stock_page.dart';
 import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
 import '../../data/count_plan.dart';
+import '../../data/finder.dart' show FoundRecord;
 import '../../data/orb_asker.dart';
 import '../../data/papers.dart';
 import '../../data/phone_alerts.dart';
@@ -23,6 +25,7 @@ import '../../data/speech_input.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
+import '../../engine/print_button.dart' show openPrinted;
 import 'answer_screen.dart';
 import 'approvals_page.dart';
 import 'embers.dart';
@@ -32,7 +35,7 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.alerts, this.phoneCalendar, this.record, this.find});
+  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.alerts, this.phoneCalendar, this.record, this.found, this.find});
   final EngineApi api;
 
   /// The rooms behind Everything, handed in by the app (a feature may not import another feature). Null: only the ones this screen has itself.
@@ -43,6 +46,9 @@ class LoopScreen extends StatefulWidget {
 
   /// The page for one record (kind, id), or null when there is none; given by the app's joining file. Without it, a calendar entry's button goes to Everything.
   final Widget? Function(String kind, int id)? record;
+
+  /// The page of anything an answer names; given by the app's joining file. Null: the lines of an answer are only read.
+  final FoundDoor? found;
 
   /// Null where there is no microphone (the person types).
   final SpeechInput? speech;
@@ -215,7 +221,7 @@ class _LoopScreenState extends State<LoopScreen> {
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);
       case LoopPhase.answer:
-        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest);
+        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onPrint: (ask) => openPrinted(context, widget.api, ask));
       case LoopPhase.unclear:
         return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why);
     }

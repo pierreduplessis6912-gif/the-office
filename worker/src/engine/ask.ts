@@ -1,0 +1,50 @@
+// ONE DOOR FOR WHAT A PERSON SAYS TO THE ORB (docs/decisions/orb-ask.md). A sentence is either plain (one thing looked up or one thing done) or open (why, compare, should we, two questions in one, or a turn that leans on the last one). A plain one goes to
+// the quick reader (interpret.ts); an open one goes straight to the conversation (converse.ts), which can look at several things and remembers what was just said. A plain one that the quick reader cannot place, or whose lookup finds nobody, goes on to the
+// conversation too. Neither layer gains anything here: the same capabilities, the same permissions, the same held changes.
+import type { Env } from "../types";
+import { converse, type ConverseOutcome, type Turn } from "./converse";
+import { interpretSentence, type InterpretResult, type PageScope } from "./interpret";
+import type { Member } from "./operations";
+import { speechFor } from "./speech";
+
+/** A sentence that tells The Office to do something: read by the quick reader first, whatever else is in it ("remind me to compare the quotes"). */
+const TELLS = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:remind|remember|note|record|add|book|issue|spent|paid|received|move|count|reserve|register|log)\b/i;
+const OPEN = /\b(?:why|how come|compare[ds]?|comparison|versus|vs|what happened|what went wrong|should (?:we|i)|what do you think|what would you|advice|advise|suggest(?:ion)?s?|recommend|explain|reason|worth (?:it|keeping)|better off|chase first|what if|tell me more)\b/i;
+/** Two questions in one: a joining word followed by another asking word, or two question marks. */
+const TWO = /\?.+\?|\b(?:and|then|also)\b[^?]*\b(?:who|what|which|how|where|when|list|show|rank)\b/i;
+/** Leans on what was just said. Only asked when something WAS just said. */
+const LEANS = /^\s*(?:and|but|so|or|then|also|what about|how about|yes|yeah|yep|no|nope|ok|okay|sure|the (?:first|second|last|other) one|same)\b|\b(?:him|her|he|she|they|them|their|his|it|its|that|those|these|this one|that one|there|again|instead)\b/i;
+
+export type Way = "quick" | "conversation";
+/** Which layer a sentence goes to first. Plain code, so the same words always go the same way. */
+export function wayFor(text: string, history: readonly Turn[]): Way {
+  const last = history.length > 0 ? history[history.length - 1] : null;
+  if (last?.role === "office" && last.text.trim().endsWith("?")) return "conversation";   // The Office asked something: this is the answer to it
+  if (TELLS.test(text)) return "quick";
+  if (OPEN.test(text) || TWO.test(text)) return "conversation";
+  return history.length > 0 && LEANS.test(text) ? "conversation" : "quick";
+}
+
+export type AskOutcome = { layer: "quick"; quick: InterpretResult } | { layer: "conversation"; talk: ConverseOutcome };
+export async function ask(env: Env, member: Member, text: unknown, today: string, opts: { history: Turn[]; scope?: PageScope; previous?: string; model?: string }): Promise<AskOutcome> {
+  const talk = (): Promise<ConverseOutcome> => converse(env, member, text, today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
+  const open = typeof text === "string" && wayFor(text, opts.history) === "conversation";
+  if (open) {
+    const t = await talk();
+    // the conversation could not be had: the quick reader may still know the one thing that was asked
+    if (t.kind === "conversed") return { layer: "conversation", talk: t };
+  }
+  const quick = await interpretSentence(env, member, text, today, { explain: true, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.previous ? { previous: opts.previous } : {}), ...(opts.model ? { model: opts.model } : {}) });
+  if (open || !stuck(quick)) return { layer: "quick", quick };
+  const t = await talk();
+  return t.kind === "conversed" && (t.text !== null || t.reads.length > 0 || t.held.length > 0) ? { layer: "conversation", talk: t } : { layer: "quick", quick };
+}
+
+/** The quick reader did not place it, or it was a question whose one lookup came to nothing (a name it does not have, a page it is not on). A change that was refused is never tried again another way: its reason is the answer. */
+function stuck(q: InterpretResult): boolean {
+  if (q.kind === "not_understood") return true;
+  const cap = "understood" in q && q.understood ? speechFor(q.understood.capability) : undefined;
+  if (!cap || cap.write || cap.direct && cap.mustSay) return false;
+  if (q.kind === "refused") return ["not_found", "needs_page", "invalid_input"].includes(q.code);
+  return q.kind === "read" && q.outcome.status === "refused" && ["not_found", "needs_page"].includes((q.outcome as { code: string }).code);
+}

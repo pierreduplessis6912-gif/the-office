@@ -13,8 +13,11 @@ import '../../core/ui/room_row.dart';
 const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
 
 class AnswerScreen extends StatefulWidget {
-  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone});
+  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onPrint});
   final OrbAnswer answer;
+  /// Opens the page of the record a line is about; and what can be printed of the answer. Null where there is nowhere to go (the gallery): the lines are then only read.
+  final void Function(AnswerRow row)? onOpen;
+  final void Function(String ask)? onPrint;
   final VoidCallback onAgain;
   final VoidCallback onDone;
 
@@ -31,9 +34,12 @@ class _AnswerScreenState extends State<AnswerScreen> {
         label: row.label,
         builder: (_) => DrillCard(children: [
           DrillStory(row.label),
-          for (final s in row.sources) Ruled(s.label, s.value),
+          for (final s in row.sources) s.open == null || widget.onOpen == null ? Ruled(s.label, s.value) : RoomRow(label: s.label, value: s.value, onTap: () => widget.onOpen!(s)),
+          if (row.open != null && widget.onOpen != null) DrillAction('Open it', onTap: () => widget.onOpen!(row)),
         ]),
       );
+
+  VoidCallback? _tap(BuildContext c, AnswerRow row) => row.sources.isNotEmpty ? () => _proof(c, row) : (row.open == null || widget.onOpen == null ? null : () => widget.onOpen!(row));
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +48,8 @@ class _AnswerScreenState extends State<AnswerScreen> {
     final v = views.isEmpty ? null : views[_view.clamp(0, views.length - 1)];
     final wordsOnly = views.isEmpty;
     final deciding = a.approvals.isNotEmpty;
-    final notes = deciding ? a.beside : a.notes;
+    final said = wordsOnly ? null : a.words;
+    final notes = (deciding ? a.beside : a.notes).where((n) => n != said).toList();
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(26, 20, 26, 32), children: [
         Row(children: [
@@ -51,6 +58,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
           Expanded(child: Text(a.title, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
         ]),
         const SizedBox(height: 22),
+        if (said != null) DrillStory(said),
         if (wordsOnly && notes.isNotEmpty) DrillStory(notes.first),
         if (views.length > 1)
           Padding(
@@ -61,7 +69,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
           Figure(value: v.headline, caption: v.label, size: 30),
           const SizedBox(height: 16),
           for (final row in v.rows)
-            Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: row.sources.isEmpty ? null : () => _proof(c, row))),
+            Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: _tap(c, row))),
         ],
         for (final n in (wordsOnly ? notes.skip(1) : notes))
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(n, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
@@ -69,6 +77,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
         const SizedBox(height: 16),
         if (!deciding) Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
         const SizedBox(height: 12),
+        if (a.print != null && widget.onPrint != null) DrillAction(a.printWords ?? 'Open as a PDF', key: const Key('answer-print'), onTap: () => widget.onPrint!(a.print!)),
         DrillAction('Ask something else', onTap: widget.onAgain),
         DrillAction('Done', onTap: widget.onDone),
       ]),

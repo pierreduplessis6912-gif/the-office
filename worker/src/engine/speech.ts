@@ -25,6 +25,7 @@ import { declareTryIts } from "./tryit";
 import { compareQuote, liveScenarios, marginOk, unlinkedLines } from "./quote-scenarios";
 import { quoteCost } from "./quote-cost";
 import { setScenarioMargin } from "./facts";
+import { STORY_SPEECH } from "./story-speech";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
@@ -33,7 +34,7 @@ export type Slot =
   | { kind: "customer"; param: "partyId" | "partyName"; optional?: true; addFirst?: true }             // a customer, by name: resolved by the engine (ambiguous: asks; none: says so)
   | { kind: "supplier"; optional?: true; addFirst?: true }                                             // a supplier, by name: resolved to supplierId by the engine (ambiguous: asks; none: says so)
   | { kind: "item"; optional?: true }                                                 // a stock item, by name or code: resolved to itemId by the engine (ambiguous: asks; none: says so)
-  | { kind: "party"; optional?: true }                                                // a customer OR a supplier, by name (a customer first); resolved to its id
+  | { kind: "party"; optional?: true; param?: "partyId" }                                                // a customer OR a supplier, by name (a customer first); resolved to its id
   | { kind: "bool" }                                                                  // the JSON boolean true or false, nothing else
   | { kind: "date"; optional?: true; notBefore?: string; withinDays?: number }       // a printed date as YYYY-MM-DD: a real day, not in the future, at most withinDays back, and not before another word's date
   | { kind: "whole"; min: number; max: number; optional?: true }                      // a whole number in a range
@@ -47,6 +48,7 @@ export type Slot =
   | { kind: "week"; optional?: true }                                                 // this_week, next_week or overdue, worked out from today
   | { kind: "month"; optional?: true }                                                // this_month or last_month, worked out from today into {from, to}
   | { kind: "range"; optional?: true }
+  | { kind: "period"; optional?: true }                                               // a stretch of time by its word (story.ts periodOf), worked out from today into {from, to}
   | { kind: "reminders" };                                                            // one or several things the person says they need to do: [{what, about?, onJob?, when?}], at most ten; the words must be the person's own, a name and a day are checked by the engine                                               // a month or a financial year, worked out from the books' own year end
 
 export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; reminders?: ReminderItem[]; scope?: { kind: string; id: number } }
@@ -146,6 +148,7 @@ export const JOB_PERIODS = ["this_week", "next_week", "overdue"] as const;
 const ITEM_SAYS = "the product name only (or its code), as the person said it, without the unit or a quantity (screws, not boxes of screws)";
 
 export const SPEECH: readonly Speech[] = [
+  ...STORY_SPEECH,
   { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },

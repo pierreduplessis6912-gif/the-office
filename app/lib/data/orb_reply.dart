@@ -4,6 +4,7 @@ import 'business_answers.dart';
 import 'margin_answer.dart';
 import 'margin_history_answer.dart';
 import 'reminders.dart';
+import 'story_answers.dart';
 
 Map<String, Object?>? _map(Object? v) => v is Map<String, Object?> ? v : (v is Map ? v.cast<String, Object?>() : null);
 
@@ -14,7 +15,14 @@ OrbAnswer? parseOrbReply(int status, Object? body) {
   return a == null || cap is! String ? a : a.copyWith(capability: cap);
 }
 
+/// The engine's answer drawn, with the sentence it was put into said first when there is one: the figures under it are what it rests on.
 OrbAnswer? _read(int status, Object? body) {
+  final a = _drawn(status, body), told = _map(_map(body)?['told']), words = told == null ? null : told['text'];
+  if (a == null || a.views.isEmpty || a.words != null || words is! String || words.trim().isEmpty) return a;
+  return a.copyWith(words: words.trim(), notes: <String>[words.trim(), ...a.notes]);
+}
+
+OrbAnswer? _drawn(int status, Object? body) {
   final b = _map(body);
   if (b == null) return null;
   if (status == 409 && b['error'] == 'needs_page') return OrbAnswer('Open a page first', const <AnswerView>[], <String>['${b['message'] ?? 'Open the invoice or the job you mean, and ask again from there.'}']);
@@ -35,6 +43,8 @@ OrbAnswer? _read(int status, Object? body) {
     if (said != null) return said;
   }
   if (r != null) {
+    final story = parseWhich(cap, r) ?? parseStory(cap, r);
+    if (story != null) return story;
     switch (cap) {
       case 'reports.aged_receivables': return parseAged(r, owed: true);
       case 'reports.aged_payables': return parseAged(r, owed: false);
@@ -45,7 +55,7 @@ OrbAnswer? _read(int status, Object? body) {
   }
   final told = _map(b['told']);
   final words = told == null ? null : told['text'];
-  if (words is String && words.trim().isNotEmpty) return OrbAnswer('Answer', const <AnswerView>[], <String>[words]);
+  if (words is String && words.trim().isNotEmpty) return OrbAnswer('The Office', const <AnswerView>[], <String>[words]);
   return OrbAnswer('Answer', const <AnswerView>[], const <String>['The engine has answered, but this screen cannot draw that kind of answer yet. Nothing has been recorded.']);
 }
 
@@ -59,7 +69,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   final views = <AnswerView>[];
   final notes = <String>[];
   final drawn = <String>[];
-  String? cap;
+  String? cap, print, printWords;
   final reply = _map(b['reply']);
   final words = reply == null ? null : reply['text'];
   final hasWords = words is String && words.trim().isNotEmpty;
@@ -72,6 +82,8 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     final a = _read(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': c}, 'result': m['result']});
     if (a == null || a.views.isEmpty) continue;
     views.addAll(a.views);
+    print = a.print ?? print;
+    printWords = a.printWords ?? printWords;
     drawn.addAll(a.notes.where((n) => !notes.contains(n) && !drawn.contains(n)));
     cap = c;
   }
@@ -99,5 +111,5 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       : waiting
           ? 'Nothing is done until you approve it.'
           : 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('Answer', views, notes, capability: cap, footer: footer, held: ids, beside: beside);
+  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
 }

@@ -57,7 +57,7 @@ class LiveHome {
     final api = _engine(officeApiBase, token);
     return WelcomeGate(
       api: api,
-      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: officeRooms(api, summary: _summary, onSignOut: onSignOut), record: recordDoorFor(api), find: (_) => FindPage(api: api, door: foundDoorFor(api))),
+      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: officeRooms(api, summary: _summary, onSignOut: onSignOut), record: recordDoorFor(api), found: foundDoorFor(api), find: (_) => FindPage(api: api, door: foundDoorFor(api))),
     );
   }
 }

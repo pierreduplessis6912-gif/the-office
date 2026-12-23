@@ -1,0 +1,29 @@
+// The words for the reads behind open questions (story-capability.ts) and for searching everything recorded: declared as data like every other entry (speech.ts), run by the same runner.
+import { invokeRead } from "./operations";
+import type { Speech } from "./speech";
+import { PERIOD_WORDS, SALES_SORTS } from "./story";
+
+const PERIOD_SAYS = `one of ${PERIOD_WORDS.join(", ")}, only if the person said or clearly meant one`;
+interface Hit { ref: { kind: string; id: number } }
+export const STORY_SPEECH: readonly Speech[] = [
+  { id: "reports.spend", tryIt: { say: "How much did we spend at Builders this month?", after: "supplier" }, describes: "How much the business SPENT, by supplier, for a period: bills and paid expenses together (\"how much did we spend at Builders this month?\", \"where does our money go?\"). This month when no period is said.",
+    arguments: { supplier: "the supplier's or shop's name, only if the person gave one", period: PERIOD_SAYS }, slots: { supplier: { kind: "supplier", optional: true }, period: { kind: "period", optional: true } } },
+  { id: "party.statement", tryIt: { say: "Make a statement for Naidoo Interiors", after: "invoice" }, describes: "A customer's STATEMENT of account: every invoice, credit and payment with the balance, ready to open as a PDF (\"generate a statement for Bon Hotel\"). The last three months when no period is said.",
+    arguments: { customer: "the customer's name as the person said it", period: PERIOD_SAYS }, slots: { customer: { kind: "customer", param: "partyId" }, period: { kind: "period", optional: true } } },
+  { id: "reports.product_sales", describes: "What SOLD, by product, and the margin on each, for a period, and against the same days a year before (\"compare this year's vinyl sales to last year\", \"our top sellers by margin\"). This year so far when no period is said.",
+    arguments: { product: "a word or two for the products wanted (vinyl, skirting), only if the person said", period: PERIOD_SAYS, compare: "year_before, only if the person wants it held against last year or the year before", sort: `what to rank by: one of ${SALES_SORTS.join(", ")}; margin when they say margin or profit` },
+    slots: { product: { kind: "text", param: "words", max: 80, optional: true }, period: { kind: "period", optional: true }, compare: { kind: "enum", param: "compare", values: ["year_before"], optional: true }, sort: { kind: "enum", param: "sort", values: SALES_SORTS, optional: true } } },
+  { id: "party.story", describes: "The STORY with one customer or supplier: when we last bought from them or sold to them, whether it has gone quiet, notes and messages about them, their price moves, bad deliveries and who supplies the same things now. Use it for why we stopped using a supplier, what happened with somebody, or when we last dealt with them.",
+    arguments: { who: "the customer's or supplier's name as the person said it" }, slots: { who: { kind: "party", param: "partyId" } } },
+  { id: "records.find", anyOf: ["party.read", "job.read"], describes: "SEARCH everything recorded for a person, a place or a thing half remembered: a customer by where they live or what was done for them, a document by its number, amount or a word on it (\"the customer in the golf estate\", \"that invoice for R345\"). Give only the telling words, not the whole sentence.",
+    arguments: { words: "one to four telling words to look for, such as a place, a name, a product, a number or an amount (golf estate)" }, slots: { words: { kind: "text", param: "text", max: 80 } },
+    // every word first; when nothing holds them all, whatever holds one of them, and the answer says it is only that
+    direct: async (v, { env, member }) => {
+      const text = String(v.words), whole = await invokeRead(env, member, "records.find", { text, limit: 10 });
+      if (whole.status !== "ok" || (whole.result as { records: unknown[] }).records.length > 0) return whole;
+      const words = [...new Set(text.toLowerCase().split(/\s+/).filter((w) => w.length >= 3))]; if (words.length < 2) return whole;
+      const seen = new Map<string, unknown>();
+      for (const w of words.slice(0, 4)) { const r = await invokeRead(env, member, "records.find", { text: w, limit: 5 }); if (r.status === "ok") for (const x of (r.result as { records: Hit[] }).records) seen.set(`${x.ref.kind}${x.ref.id}`, x); }
+      return { status: "ok", result: { ...(whole.result as object), records: [...seen.values()].slice(0, 10), onlySomeWords: seen.size > 0 } };
+    } },
+];

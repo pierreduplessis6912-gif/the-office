@@ -10,6 +10,7 @@ import { ENGINE_CONTRACTS, READS } from "./capabilities";
 import { STANDARD_RATE_BP } from "./business";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./expenses";
 import { periodRange, yearsView } from "./periods";
+import { periodOf } from "./story";
 import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { allOrders, orderProgress } from "./purchasing";
@@ -147,6 +148,12 @@ function catalogue(): Entry[] {
     speechEntry("asset.retire"),
     speechEntry("timeoff.record"),
     speechEntry("reports.customer_sales"),
+    // ---- what open questions are answered from (docs/decisions/orb-ask.md)
+    speechEntry("reports.spend"),
+    speechEntry("party.statement"),
+    speechEntry("reports.product_sales"),
+    speechEntry("party.story"),
+    speechEntry("records.find"),
     speechEntry("reports.aged_receivables"),
     speechEntry("reports.aged_payables"),
     speechEntry("reports.job_profit"),
@@ -300,6 +307,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
       }
       case "month": { const r = typeof v === "string" ? monthOf(v, today) : null; if (!r) return no(); Object.assign(params, r); break; }
       case "range": { const r = typeof v === "string" ? await periodRange(env, v, today) : null; if (!r) return no(); Object.assign(params, r); break; }
+      case "period": { const r = typeof v === "string" ? periodOf(v, today) : null; if (!r) return no(); Object.assign(params, r); break; }
       case "week": {
         if (typeof v !== "string" || !(JOB_PERIODS as readonly string[]).includes(v)) return no();
         Object.assign(params, jobPeriod(v, today)); break;
@@ -310,9 +318,10 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         let who = await resolveParty(env, member, named, "customer");
         if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
         if (who.kind === "refused") return refusedAs(who.code, who.message);
-        if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}. Leave the name out to remember it without one.`);
+        if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}.${slot.param ? "" : " Leave the name out to remember it without one."}`);
         if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
-        values[name] = who.id; params.aboutKind = "party"; params.aboutId = who.id; break;
+        values[name] = who.id; if (slot.param) { params[slot.param] = who.id; break; }
+        params.aboutKind = "party"; params.aboutId = who.id; break;
       }
       case "bool": { if (typeof v !== "boolean") return no(); values[name] = v; break; }
       case "date": {
@@ -434,7 +443,14 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         if (!isName(v)) return no();
         const named = v.trim();
         said[name] = named;
-        if (slot.kind === "customer" && slot.param === "partyName") { params.partyName = named; break; }
+        if (slot.kind === "customer" && slot.param === "partyName") {
+          // people say the short name ("Dube" for Dube Interiors): exactly one customer it fits is that customer, several are asked about, and one it does not fit is left for the read itself to refuse
+          const short = await resolveParty(env, member, named, "customer");
+          if (short.kind === "one") { params.partyName = said[name] = short.name; break; }
+          const fits = short.kind === "many" ? ((short.outcome as { result?: { parties?: Array<{ name: string }> } }).result?.parties ?? []) : [];
+          if (fits.length > 1 && !fits.some((p) => sqz(p.name) === sqz(named))) return { kind: "read", understood, outcome: (short as { outcome: ReadOutcome }).outcome };
+          params.partyName = named; break;
+        }
         const role = slot.kind === "supplier" ? "supplier" : "customer";
         const who = await resolveParty(env, member, named, role);
         if (who.kind === "refused") return refusedAs(who.code, who.message);

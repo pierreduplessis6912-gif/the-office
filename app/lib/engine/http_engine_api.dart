@@ -23,7 +23,7 @@ import '../data/read_cache.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi {
+class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -126,6 +126,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
 
   @override
   Future<EngineResponse> previewImport(String entity, String? role, String csv) => _post('/engine/import/$entity/preview', <String, Object?>{if (role != null) 'role': role, 'csv': csv});
+
+  @override
+  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous}) => _post('/engine/ask', <String, Object?>{'text': text, if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope, if (previous != null) 'previous': <String, Object?>{'capability': previous}});
 
   @override
   Future<EngineResponse> converse(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope}) => _post('/engine/converse', <String, Object?>{'text': text, if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope});

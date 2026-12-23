@@ -867,7 +867,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/engine\/proposals$/ },
   { method: "POST", path: /^\/engine\/import\/(parties|items)\/preview$/ },   // reading a pasted list: the read itself holds the permission (party.manage or stock.manage), and it records nothing
   // A model as one more interpreter (engine/interpret.ts): any member may ASK; the model is shown only what this member may already do, and what it chooses goes through the same door, so every permission is checked there.
-  { method: "POST", path: /^\/engine\/(interpret|converse)$/ },   // converse (engine/converse.ts) is the same: any member may ask, and every read it makes is checked for that member
+  { method: "POST", path: /^\/engine\/(interpret|converse|ask)$/ },   // converse (engine/converse.ts) is the same: any member may ask, and every read it makes is checked for that member
   { method: "POST", path: /^\/engine\/capture\/audio$/ },
   { method: "POST", path: /^\/engine\/capture\/(photo|document)$/ },   // a voice note: stored, heard, then read through the same door as typed text (engine-capture.ts)
   { method: "GET", path: /^\/engine\/find$/ },   // any member may look; the answer holds only records that member could open (finder.ts)
