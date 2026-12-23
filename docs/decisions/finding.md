@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/finder.ts` and `tools/engine-finder.test.js`; not staged, not seen on a phone). **Owns:** `worker/src/engine/finder.ts`, `worker/src/engine/finder-capability.ts`, `app/lib/data/finder.dart`, `app/lib/core/ui/found_list.dart`, `app/lib/features/finding/find_page.dart`, `app/lib/features/money/money_page.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/finder.ts`, `app/lib/live_home.dart` and `tools/engine-finder.test.js`; not staged, not seen on a phone). **Owns:** `app/lib/core/ui/room_page.dart`, `app/lib/core/ui/office_rooms.dart`, `app/lib/core/ui/person_records.dart`, `app/lib/features/people/people_page.dart`, `app/lib/features/jobs/jobs_page.dart`, `app/lib/features/stock/stock_room_page.dart`, `app/lib/features/settings/settings_page.dart`, `worker/src/engine/finder.ts`, `worker/src/engine/finder-capability.ts`, `app/lib/data/finder.dart`, `app/lib/core/ui/found_list.dart`, `app/lib/features/finding/find_page.dart`, `app/lib/features/money/money_page.dart`.
 
 # Finding: if it was recorded, it can be reached
 
@@ -15,5 +15,25 @@ Pierre, 2026-12-23, after approving a paper: "it opens in expenses as expenses #
 4. **No row without a page.** The list asks the same question the record itself asks (`maySeeDocument`), so nobody is shown a row they cannot open.
 5. **The standing check** (`tools/engine-finder.test.js`): a kind of document or fact that the engine writes and the finder cannot reach, or that has no page in the app, fails the build. A fact that is only part of another record says which.
 
-## 4. Still to do on finding
-The People room (a customer's or supplier's page still shows only invoices and payments, not bills and orders), orders and jobs as rooms of their own, inbox messages in Find, and retiring the older lists once every room has moved.
+6. **A page for everything in the app** (the same test): every page that exists is reached from the live app's own start, or is named as belonging to the earlier app.
+
+## 4. The rooms
+Pierre, 2026-12-23: "Leave staging until after all rooms are complete". Everything now holds Find, six rooms and what comes in. One frame for all (`RoomPage`): the way back, the room's lists as chips, and one more chip that brings the finished ones in.
+
+| Room | What is in it |
+|---|---|
+| People | everyone, customers, suppliers, leads, service cases |
+| Quotes | quotations, and every replaced one |
+| Jobs | jobs by date, every job, who is off, vehicles and tools |
+| Money | invoices, bills, expenses, payments, credit and debit notes, the bank, the books, insights |
+| Stock | items (issue, move, edit, write down), counts, orders, deliveries |
+| Settings | business and logo, team, memory, words, what can be said, adding a list, daily summary, signing out |
+| Beside them | Papers, Inbox, Calendar, What needs attention (with the review) |
+
+1. **A customer's or supplier's page** lists everything recorded with them, by kind, and what is owed either way.
+2. **The Money, Jobs and Inbox embers** lead to the whole room, not only what is waiting.
+3. **The earlier app** (`EngineLiveHome`) is no longer behind Everything in the live app. Its files stay, because `main.dart`, which production runs, still uses them. Removing them goes with the day `main.dart` is retired.
+4. **Found on the way:** the inbox asked for its messages with one parameter each, and the database takes at most 100, so it would have stopped opening after the hundredth message. It now sends one list.
+
+## 5. Not carried over
+The earlier app's "keep a voice note as a recording" button. The orb listens and acts on what is said, but the recording itself is not kept from the new home. Not yet decided.

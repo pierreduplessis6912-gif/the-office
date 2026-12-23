@@ -89,6 +89,8 @@ module.exports = kit.guard('finder', async ({ check }) => {
   }
   check(!(await find({ limit: 100 }, 'installer')).records.some((x) => /^(Bill|Invoice|Expense|Payment)/.test(x.title)), 'field staff are given no money records');
 
+  check(!/map\(\(\) => "\?"\)/.test(fs.readFileSync(path.join(__dirname, '..', 'worker/src/engine/inbox.ts'), 'utf8')), 'the inbox never sends one parameter per message: the database takes at most 100, and a business has more messages than that');
+
   // ---- THE STANDING CHECK: everything the engine writes can be reached ----
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), finder = src('worker/src/engine/finder.ts'), door = src('app/lib/features/records/record_door.dart'), page = src('app/lib/features/finding/find_page.dart');
   const kinds = [...new Set([...src('worker/src/engine/facts.ts').matchAll(/recordDocument\(tx, \{ kind: "([a-z_]+)"/g)].map((m) => m[1]))];
