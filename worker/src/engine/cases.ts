@@ -94,7 +94,7 @@ async function foldAll(env: Env): Promise<Folded[]> {
 }
 const daysBetween = (from: string, to: string): number => Math.max(0, Math.round((Date.parse(`${to.slice(0, 10)}T00:00:00Z`) - Date.parse(`${from.slice(0, 10)}T00:00:00Z`)) / 86_400_000));
 
-export interface CaseFilter { status?: "open" | "resolved" | "any"; partyId?: number; assigneeId?: number; q?: string; limit?: number }
+export interface CaseFilter { status?: "open" | "resolved" | "any"; partyId?: number; assigneeId?: number; q?: string; limit?: number; /** Every one, for finder.ts, which pages for itself. */ all?: boolean }
 /** Open cases oldest first (the longest waiting is first), resolved ones newest first. `today` is the business's own date. */
 export async function allCases(env: Env, filter: CaseFilter, today: string): Promise<{ cases: CaseView[]; truncated: boolean; openCount: number }> {
   const want = filter.status ?? "open";
@@ -113,7 +113,7 @@ export async function allCases(env: Env, filter: CaseFilter, today: string): Pro
     out.push({ id: f.id, partyId: f.partyId, partyName: names.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, jobId: f.jobId, assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : names.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, resolution: f.resolution, openedAt: f.openedAt, daysOpen: status === "open" ? daysBetween(f.openedAt, today) : null });
   }
   out.sort((a, b) => (a.status === b.status ? (a.status === "open" ? a.id - b.id : b.id - a.id) : a.status === "open" ? -1 : 1));
-  const limit = Math.min(Math.max(filter.limit ?? 50, 1), MAX_CASES);
+  const limit = filter.all ? Number.POSITIVE_INFINITY : Math.min(Math.max(filter.limit ?? 50, 1), MAX_CASES);
   return { cases: out.slice(0, limit), truncated: out.length > limit, openCount };
 }
 

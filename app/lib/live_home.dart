@@ -13,6 +13,8 @@ import 'engine/engine_live_home.dart';
 import 'engine/http_engine_api.dart';
 import 'engine/voice_recorder.dart';
 import 'engine/voice_recorder_device.dart';
+import 'features/finding/find_page.dart';
+import 'features/money/money_page.dart';
 import 'features/orb_loop/loop_screen.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
@@ -38,6 +40,6 @@ class LiveHome {
     _speech ??= DeviceSpeechInput();
     Widget everything(BuildContext context) => EngineLiveHome(baseUrl: officeApiBase, sessionToken: token, onSignOut: onSignOut, voiceRecorder: _recorder, apiFactory: _engine);
     final api = _engine(officeApiBase, token);
-    return LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, everything: everything, record: recordDoorFor(api), quotes: (a) => QuotesPage(api: a));
+    return LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, everything: everything, record: recordDoorFor(api), quotes: (a) => QuotesPage(api: a), find: (_) => FindPage(api: api, door: foundDoorFor(api)), money: (_, onFind) => MoneyPage(api: api, door: foundDoorFor(api), onFind: onFind));
   }
 }

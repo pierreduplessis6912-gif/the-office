@@ -1,0 +1,86 @@
+// The Money room (docs/decisions/finding.md): invoices, bills, expenses, payments, and credit and debit notes, each a full list, newest first. Everything is shown unless the person asks for only what is still open, so nothing leaves the list by being
+// paid or voided. What can be recorded about money starts here too, with the forms that were already there.
+import 'package:flutter/material.dart';
+
+import '../../core/office_theme.dart';
+import '../../core/ui/crumb.dart';
+import '../../core/ui/drill_sheet.dart';
+import '../../core/ui/found_list.dart';
+import '../../data/finder.dart';
+import '../../engine/engine_api.dart';
+import '../../engine/expense_form.dart';
+import '../../engine/invoice_form.dart';
+import '../../engine/payment_form.dart';
+import '../../engine/refund_form.dart';
+import '../../engine/supplier_payment_form.dart';
+import '../../slice_model.dart' show randFromMinor;
+
+class MoneyPage extends StatefulWidget {
+  const MoneyPage({super.key, required this.api, required this.door, required this.onFind});
+  final EngineApi api;
+  final FoundDoor door;
+  final VoidCallback onFind;
+
+  @override
+  State<MoneyPage> createState() => _MoneyPageState();
+}
+
+typedef _Form = Widget Function(EngineApi api, VoidCallback onClose);
+
+class _MoneyPageState extends State<MoneyPage> {
+  String _kind = 'invoices';
+  bool _open = false;
+
+  /// Changed after a form closes, so the list is read again.
+  int _turn = 0;
+
+  static const List<(String, String)> _kinds = <(String, String)>[('invoices', 'Invoices'), ('bills', 'Bills'), ('expenses', 'Expenses'), ('payments', 'Payments'), ('credits', 'Credit and debit notes')];
+  static final Map<String, List<(String, _Form)>> _forms = <String, List<(String, _Form)>>{
+    'invoices': <(String, _Form)>[('Make an invoice', (a, close) => InvoiceForm(api: a, onClose: close)), ('Record a payment received', (a, close) => PaymentForm(api: a, onClose: close))],
+    'bills': <(String, _Form)>[('Pay a supplier', (a, close) => SupplierPaymentForm(api: a, onClose: close))],
+    'expenses': <(String, _Form)>[('Record an expense', (a, close) => ExpenseForm(api: a, onClose: close))],
+    'payments': <(String, _Form)>[('Record a payment received', (a, close) => PaymentForm(api: a, onClose: close)), ('Pay a supplier', (a, close) => SupplierPaymentForm(api: a, onClose: close)), ('Refund an overpayment', (a, close) => RefundForm(api: a, onClose: close))],
+  };
+
+  bool get _mayBeOpen => _kind == 'invoices' || _kind == 'bills';
+
+  Future<void> _form(_Form make) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (c) => Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: make(widget.api, () => Navigator.of(c).pop())))));
+    if (mounted) setState(() => _turn += 1);
+  }
+
+  Widget _total(int minor) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Text(_kind == 'invoices' ? 'Owed to you: ${randFromMinor(minor)}' : 'You owe: ${randFromMinor(minor)}', key: const Key('money-total'), style: const TextStyle(fontSize: 20, color: OfficeColors.ink)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final api = widget.api;
+    return Scaffold(
+      backgroundColor: OfficeColors.daylight,
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+          Crumb(path: const <String>['Everything', 'Money'], onBack: (_) => Navigator.of(context).maybePop()),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final (kind, words) in _kinds)
+              ChoiceChip(key: Key('money-$kind'), label: Text(words), selected: _kind == kind, onSelected: (_) => setState(() {
+                _kind = kind;
+                _open = false;
+              })),
+          ]),
+          const SizedBox(height: 6),
+          for (final (words, make) in _forms[_kind] ?? const <(String, _Form)>[]) DrillAction(words, key: Key('money-do-$words'), onTap: () => _form(make)),
+          if (_mayBeOpen)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(key: const Key('money-open'), label: Text(_kind == 'invoices' ? 'Only what is owed to me' : 'Only what I still owe'), selected: _open, onSelected: (v) => setState(() => _open = v)),
+            ),
+          if (api is FinderApi) FoundList(key: ValueKey<String>('$_kind-$_turn'), api: api as FinderApi, door: widget.door, kind: _kind, open: _open && _mayBeOpen, empty: _open ? 'Nothing is open.' : 'Nothing recorded yet.', header: _mayBeOpen ? _total : null),
+          DrillAction('Find something else', onTap: widget.onFind),
+        ]),
+      ),
+    );
+  }
+}

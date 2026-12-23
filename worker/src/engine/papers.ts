@@ -314,8 +314,8 @@ export const paperPhotos = async (env: Env, ref: { documentId: number }): Promis
 export const paperEventIds = async (env: Env, documentId: number): Promise<number[]> => (await kept(env, "AND json_extract(payload_json, '$.documentId') = ? ORDER BY id", documentId)).flatMap((p) => p.eventIds);
 /** Whether someone may see one kind of kept paper: whoever may see the record it belongs to. */
 const maySee = (p: KeptPaper, has: (perm: EnginePermission) => boolean): boolean => (p.what === "slip" ? has("expense.read") || has("expense.record") : p.what === "bill" ? has("bill.read") : p.what === "delivery" ? has("purchase.read") : p.orderId !== null ? has("purchase.read") : p.jobId !== null ? has("job.read") : has("expense.record"));
-export async function allPapers(env: Env, has: (perm: EnginePermission) => boolean): Promise<Array<Omit<KeptPaper, "eventId" | "eventIds"> & { id: number; whatWords: string; title: string }>> {
-  return (await kept(env, "ORDER BY id DESC LIMIT 200")).filter((p) => maySee(p, has)).map(({ eventId, eventIds: _all, ...p }) => ({ id: eventId, ...p, whatWords: WHAT[p.what].split(",")[0], title: [WHAT[p.what].split(",")[0], p.from].filter(Boolean).join(", ") }));
+export async function allPapers(env: Env, has: (perm: EnginePermission) => boolean, most = 200): Promise<Array<Omit<KeptPaper, "eventId" | "eventIds"> & { id: number; whatWords: string; title: string }>> {
+  return (await kept(env, "ORDER BY id DESC LIMIT ?", most)).filter((p) => maySee(p, has)).map(({ eventId, eventIds: _all, ...p }) => ({ id: eventId, ...p, whatWords: WHAT[p.what].split(",")[0], title: [WHAT[p.what].split(",")[0], p.from].filter(Boolean).join(", ") }));
 }
 /** Whether this person may look at one photo of a paper: those who approve papers always, others only once it belongs to a record they may see. */
 export async function mayOpenPaper(env: Env, captureId: number, has: (perm: EnginePermission) => boolean): Promise<boolean> {

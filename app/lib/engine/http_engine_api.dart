@@ -17,12 +17,13 @@ import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/approvable.dart' show HeldEdits, PendingOne;
+import '../data/finder.dart';
 import '../data/papers.dart';
 import '../data/read_cache.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi {
+class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -303,6 +304,9 @@ class HttpEngineApi implements EngineApi, Converser, Importer, TeamAdmin, Glossa
     final r = await client.post(Uri.parse('$baseUrl/engine/inbox/paper'), headers: _headers(json: true), body: jsonEncode(<String, Object?>{'messageId': messageId, if (file != null) 'file': file})).timeout(const Duration(seconds: 150));
     return _wrap(r);
   }
+
+  @override
+  Future<EngineResponse> find({String text = '', String? kind, bool open = false, int offset = 0}) => _get(Uri(path: '/engine/find', queryParameters: <String, String>{'offset': '$offset', if (text.isNotEmpty) 'text': text, if (kind != null) 'kind': kind, if (open) 'open': '1'}).toString());
 
   @override
   Future<EngineResponse> papers() => _get('/engine/papers');

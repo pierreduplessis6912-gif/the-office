@@ -103,7 +103,7 @@ async function foldAll(env: Env): Promise<Folded[]> {
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-export interface AssetFilter { status?: "active" | "retired" | "any"; dueBy?: string; q?: string; limit?: number }
+export interface AssetFilter { status?: "active" | "retired" | "any"; dueBy?: string; q?: string; limit?: number; /** Every one, for finder.ts, which pages for itself. */ all?: boolean }
 /** Active assets with the soonest service first. `today` is the business's own date. */
 export async function allAssets(env: Env, filter: AssetFilter, today: string): Promise<{ assets: AssetView[]; truncated: boolean; dueCount: number }> {
   const want = filter.status ?? "active";
@@ -123,7 +123,7 @@ export async function allAssets(env: Env, filter: AssetFilter, today: string): P
     out.push({ id: f.id, name: f.name, kind: f.kind, identifier: f.identifier, serviceEveryDays: f.every, since: f.since, lastServicedOn: f.last, nextServiceDue: status === "active" ? next : null, daysToService: status === "active" ? days : null, serviceState: state, status, retiredBecause: f.retired });
   }
   out.sort((a, b) => (a.status !== b.status ? (a.status === "active" ? -1 : 1) : (a.nextServiceDue ?? "9999-12-31") === (b.nextServiceDue ?? "9999-12-31") ? a.id - b.id : (a.nextServiceDue ?? "9999-12-31") < (b.nextServiceDue ?? "9999-12-31") ? -1 : 1));
-  const limit = Math.min(Math.max(filter.limit ?? 50, 1), MAX_ASSETS);
+  const limit = filter.all ? Number.POSITIVE_INFINITY : Math.min(Math.max(filter.limit ?? 50, 1), MAX_ASSETS);
   return { assets: out.slice(0, limit), truncated: out.length > limit, dueCount };
 }
 

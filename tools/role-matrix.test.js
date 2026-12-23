@@ -1130,6 +1130,7 @@ async function expect(role, method, path, want) {
   await require('./capability-held-cards.test.js')({ check, bundleTo, srcDir });
   await require('./capability-held-edit.test.js')({ check, bundleTo, srcDir });
   await require('./capability-deliveries.test.js')({ check, bundleTo, srcDir });
+  await require('./engine-finder.test.js')({ check, bundleTo, srcDir });
   await require('./capability-papers.test.js')({ check, bundleTo, srcDir });
   await require('./capability-paper-pages.test.js')({ check, bundleTo, srcDir });
   await require('./capability-paper-jobs.test.js')({ check, bundleTo, srcDir });

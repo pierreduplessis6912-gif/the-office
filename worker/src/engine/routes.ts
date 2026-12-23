@@ -147,6 +147,10 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     for (const k of ["from", "to", "asOf"]) if (sp.get(k)) p[k] = sp.get(k);
     return answer(await invokeRead(env, member, "calendar.find", p));
   }
+  if (request.method === "GET" && path === "/engine/find") {   // any record, by its words, number or amount, or one kind after the other (finder.ts)
+    const g = (k: string) => url.searchParams.get(k), whole = (v: string | null) => (v !== null && /^\d{1,9}$/.test(v) ? Number(v) : v);
+    return answer(await invokeRead(env, member, "records.find", { ...(g("text") !== null ? { text: g("text") } : {}), ...(g("kind") !== null ? { kind: g("kind") } : {}), ...(g("open") !== null ? { open: g("open") === "1" } : {}), ...(g("offset") !== null ? { offset: whole(g("offset")) } : {}), ...(g("limit") !== null ? { limit: whole(g("limit")) } : {}) }));
+  }
   if (request.method === "GET" && path === "/engine/papers") return answer(await invokeRead(env, member, "papers.find", {}));   // the papers photographed (papers.ts)
   if (request.method === "GET" && path === "/engine/reminders") {
     const sp = url.searchParams, p: Record<string, unknown> = {};

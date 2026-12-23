@@ -31,7 +31,7 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar, this.record, this.quotes});
+  const LoopScreen({super.key, required this.api, required this.everything, this.speech, this.alerts, this.phoneCalendar, this.record, this.quotes, this.find, this.money});
   final EngineApi api;
 
   /// The rest of the app, until its rooms are rebuilt: opened from "Everything".
@@ -39,6 +39,10 @@ class LoopScreen extends StatefulWidget {
 
   /// The Quotations room, handed in by the app (a feature may not import another feature). Null: the room is not offered.
   final Widget Function(EngineApi api)? quotes;
+
+  /// Find, and the Money room (which has its own way to Find), handed in the same way.
+  final Widget Function(EngineApi api)? find;
+  final Widget Function(EngineApi api, VoidCallback onFind)? money;
 
   /// The page for one record (kind, id), or null when there is none; given by the app's joining file. Without it, a calendar entry's button goes to Everything.
   final Widget? Function(String kind, int id)? record;
@@ -162,10 +166,13 @@ class _LoopScreenState extends State<LoopScreen> {
         page == null ? _everything() : _open(page);
       }));
 
+  void _find() => _open(widget.find!(widget.api));
+
   /// Everything: the rooms (Stock, Quotations, the Calendar) and, last, the full older list.
   void _rooms() {
     final api = widget.api;
-    _open(RoomsPage(rooms: [
+    _open(RoomsPage(onFind: widget.find == null ? null : _find, rooms: [
+      if (widget.money != null) RoomEntry('Money', () => _open(widget.money!(widget.api, _find)), note: 'Invoices, bills, expenses, payments'),
       if (api is PapersApi) RoomEntry('Papers', _papers, note: 'Photograph a slip, bill or delivery note'),
       if (api is StockApi) RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
       if (widget.quotes != null) RoomEntry('Quotations', _quotes, note: 'Quotes, options, margins'),

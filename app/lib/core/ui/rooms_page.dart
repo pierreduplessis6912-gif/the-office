@@ -13,7 +13,10 @@ class RoomEntry {
 }
 
 class RoomsPage extends StatelessWidget {
-  const RoomsPage({super.key, required this.rooms, this.embedded = false});
+  const RoomsPage({super.key, required this.rooms, this.embedded = false, this.onFind});
+
+  /// Opens Find: one box for anything that was recorded, above the rooms.
+  final VoidCallback? onFind;
   final List<RoomEntry> rooms;
 
   /// True when shown inside another page (the gallery): no crumb, no page chrome.
@@ -26,6 +29,26 @@ class RoomsPage extends StatelessWidget {
         Crumb(path: const <String>['Home', 'Everything'], onBack: (_) => Navigator.of(context).maybePop()),
         const SizedBox(height: 18),
       ],
+      if (onFind != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Semantics(
+            button: true,
+            label: 'Find anything: a name, a number or an amount',
+            excludeSemantics: true,
+            child: InkWell(
+              key: const Key('rooms-find'),
+              onTap: onFind,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(border: Border.all(color: OfficeColors.line), borderRadius: BorderRadius.circular(14)),
+                child: const Row(children: [Icon(Icons.search, color: OfficeColors.quiet), SizedBox(width: 10), Expanded(child: Text('Find a name, a number or an amount', style: TextStyle(fontSize: 16, color: OfficeColors.quiet)))]),
+              ),
+            ),
+          ),
+        ),
       for (final r in rooms) RoomRow(label: r.label, value: r.note, onTap: r.onTap),
     ];
     if (embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);

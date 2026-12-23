@@ -112,7 +112,7 @@ async function foldAll(env: Env): Promise<Folded[]> {
   return [...byId.values()].sort((a, b) => a.id - b.id);
 }
 
-export interface LeadFilter { status?: "open" | "won" | "lost" | "any"; stage?: Stage; q?: string; limit?: number }
+export interface LeadFilter { status?: "open" | "won" | "lost" | "any"; stage?: Stage; q?: string; limit?: number; /** Every one, for finder.ts, which pages for itself. */ all?: boolean }
 export async function allLeads(env: Env, filter: LeadFilter): Promise<{ leads: LeadView[]; truncated: boolean; pipeline: Record<Stage, { count: number; estimateMinor: number }> }> {
   const want = filter.status ?? "open";
   const words = String(filter.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
@@ -131,7 +131,7 @@ export async function allLeads(env: Env, filter: LeadFilter): Promise<{ leads: L
     out.push({ id: f.id, name: f.name, phone: f.phone, email: f.email, source: f.source, description: f.description, estimateMinor: f.estimateMinor, stage: f.stage, status, partyId: f.won, partyName, lostReason: f.lost, createdAt: f.createdAt });
   }
   out.sort((a, b) => b.id - a.id);
-  const limit = Math.min(Math.max(filter.limit ?? 50, 1), MAX_LEADS);
+  const limit = filter.all ? Number.POSITIVE_INFINITY : Math.min(Math.max(filter.limit ?? 50, 1), MAX_LEADS);
   return { leads: out.slice(0, limit), truncated: out.length > limit, pipeline };
 }
 

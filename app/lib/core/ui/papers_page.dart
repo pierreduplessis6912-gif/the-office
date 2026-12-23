@@ -12,7 +12,10 @@ import 'paper_button.dart';
 import 'paper_pages.dart' show mostPages;
 
 class PapersPage extends StatefulWidget {
-  const PapersPage({super.key, required this.api, required this.onOpen});
+  const PapersPage({super.key, required this.api, required this.onOpen, this.only});
+
+  /// Shows just this paper, when it was opened from a list of records.
+  final int? only;
   final EngineApi api;
 
   /// Opens the record a paper belongs to.
@@ -45,7 +48,7 @@ class _PapersPageState extends State<PapersPage> {
     }
     if (!mounted) return;
     setState(() {
-      _papers = now;
+      _papers = widget.only == null ? now : now?.where((p) => p.id == widget.only).toList();
       _loading = false;
     });
   }
@@ -77,7 +80,7 @@ class _PapersPageState extends State<PapersPage> {
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
           Crumb(path: const <String>['Everything', 'Papers'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 18),
-          PaperButton(api: widget.api, onDone: _read),
+          if (widget.only == null) PaperButton(api: widget.api, onDone: _read),
           const SizedBox(height: 14),
           if (_loading)
             const Text('One moment…', style: TextStyle(color: OfficeColors.quiet))

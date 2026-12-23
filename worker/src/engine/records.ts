@@ -112,6 +112,8 @@ const EXPORTS = [{ kind: "pdf", available: true }, { kind: "share", available: f
 export interface ViewerContext { perms: ReadonlySet<EnginePermission>; available: ReadonlySet<string>; email?: string | null }
 const may = (v: ViewerContext, capability: string, permission: EnginePermission) => v.available.has(capability) && v.perms.has(permission);
 
+/** Who may open a document of this kind. The list of everything (finder.ts) asks the same question, so it never shows a row that cannot be opened. */
+export const maySeeDocument = (kind: string, has: (p: EnginePermission) => boolean): boolean => (kind === "quotation" ? has("quotation.read") : kind === "purchase_order" || kind === "goods_receipt" ? has("purchase.read") : kind === "supplier_invoice" ? has("bill.read") : has("receivables.read"));
 export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef): Promise<RecordView | null> {
   if (ref.kind === "draft") {
     if (!viewer.perms.has("drafts.edit")) return null;
@@ -133,7 +135,7 @@ export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef
   if (ref.kind === "document") {
     const d = await one<{ id: number; kind: string; direction: string; party_id: number; currency: string; issued_on: string; event_id: number }>(env, "SELECT id, kind, direction, party_id, currency, issued_on, event_id FROM eng_document WHERE id = ?", ref.id);
     if (!d) return null;
-    if (!(d.kind === "quotation" ? viewer.perms.has("quotation.read") : d.kind === "purchase_order" || d.kind === "goods_receipt" ? viewer.perms.has("purchase.read") : d.kind === "supplier_invoice" ? viewer.perms.has("bill.read") : seesMoney)) return null;   // a quotation is seen by those who make quotes; money documents by those who may see money
+    if (!maySeeDocument(d.kind, (p) => viewer.perms.has(p))) return null;   // a quotation is seen by those who make quotes; money documents by those who may see money
     const qs = d.kind === "quotation" ? await quotationSummary(env, d.id) : null;
     const po = d.kind === "purchase_order" ? await orderSummary(env, d.id) : null;      // an order's own story (its status and what has arrived)
     const bi = d.kind === "supplier_invoice" ? await billInfo(env, d.id) : null;          // a bill's own story (the order it bills, its match, whether it may be paid)
