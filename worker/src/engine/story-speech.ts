@@ -4,7 +4,9 @@ import type { Speech } from "./speech";
 import { PERIOD_WORDS, SALES_SORTS } from "./story";
 
 const PERIOD_SAYS = `one of ${PERIOD_WORDS.join(", ")}, only if the person said or clearly meant one`;
-interface Hit { ref: { kind: string; id: number } }
+interface Hit { ref: { kind: string; id: number }; title: string; who: string; where?: string }
+/** A looser hit has to START a word of what is shown ("merwe" never means Builders Warehouse through "der"); a document may hold the word on one of its lines, which is not shown. */
+const starts = (x: Hit, w: string): boolean => x.ref.kind === "document" || `${x.title} ${x.who} ${x.where ?? ""}`.toLowerCase().split(/[^a-z0-9]+/).some((p) => p.startsWith(w));
 export const STORY_SPEECH: readonly Speech[] = [
   { id: "reports.spend", tryIt: { say: "How much did we spend at Builders this month?", after: "supplier" }, describes: "How much the business SPENT, by supplier, for a period: bills and paid expenses together (\"how much did we spend at Builders this month?\", \"where does our money go?\"). This month when no period is said.",
     arguments: { supplier: "the supplier's or shop's name, only if the person gave one", period: PERIOD_SAYS }, slots: { supplier: { kind: "supplier", optional: true }, period: { kind: "period", optional: true } } },
@@ -21,9 +23,9 @@ export const STORY_SPEECH: readonly Speech[] = [
     direct: async (v, { env, member }) => {
       const text = String(v.words), whole = await invokeRead(env, member, "records.find", { text, limit: 10 });
       if (whole.status !== "ok" || (whole.result as { records: unknown[] }).records.length > 0) return whole;
-      const words = [...new Set(text.toLowerCase().split(/\s+/).filter((w) => w.length >= 3))]; if (words.length < 2) return whole;
+      const words = [...new Set(text.toLowerCase().split(/\s+/).filter((w) => w.length >= 4).map((w) => w.replace(/s$/, "")))]; if (words.length === 0) return whole;
       const seen = new Map<string, unknown>();
-      for (const w of words.slice(0, 4)) { const r = await invokeRead(env, member, "records.find", { text: w, limit: 5 }); if (r.status === "ok") for (const x of (r.result as { records: Hit[] }).records) seen.set(`${x.ref.kind}${x.ref.id}`, x); }
+      for (const w of words.slice(0, 4)) { const r = await invokeRead(env, member, "records.find", { text: w, limit: 5 }); if (r.status === "ok") for (const x of (r.result as { records: Hit[] }).records) if (starts(x, w)) seen.set(`${x.ref.kind}${x.ref.id}`, x); }
       return { status: "ok", result: { ...(whole.result as object), records: [...seen.values()].slice(0, 10), onlySomeWords: seen.size > 0 } };
     } },
 ];

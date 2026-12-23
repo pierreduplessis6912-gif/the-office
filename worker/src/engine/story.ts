@@ -111,7 +111,7 @@ async function sold(env: Env, r: { from: string; to: string }, words: string[]):
 }
 /** Sales by product for a period, before VAT, with the margin where the cost of what was sold is known, beside the same figures for the period it is compared with. */
 export async function productSales(env: Env, f: { from: string; to: string; words: string; compare?: { from: string; to: string }; sort: SalesSort }, showCost: boolean) {
-  const words = f.words.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6), now = await sold(env, f, words), then = f.compare ? await sold(env, f.compare, words) : null;
+  const words = f.words.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6).map((w) => (w.length > 3 && !w.endsWith("ss") ? w.replace(/s$/, "") : w)), now = await sold(env, f, words), then = f.compare ? await sold(env, f.compare, words) : null;
   const side = (s: Sold | undefined) => (s ? { quantityMilli: s.quantityMilli, netMinor: s.netMinor, invoiceCount: s.invoices.size, marginMinor: showCost && s.costedNetMinor > 0 ? s.costedNetMinor - s.costMinor : null, marginPercent: showCost ? percent(s.costedNetMinor - s.costMinor, s.costedNetMinor) : null, costNotKnownMinor: showCost ? s.netMinor - s.costedNetMinor : null } : { quantityMilli: 0, netMinor: 0, invoiceCount: 0, marginMinor: null, marginPercent: null, costNotKnownMinor: showCost ? 0 : null });
   const keys = [...new Set([...now.keys(), ...(then ? then.keys() : [])])];
   const rows = keys.map((k) => {
@@ -132,9 +132,11 @@ export async function productSales(env: Env, f: { from: string; to: string; word
 export async function partyStory(env: Env, viewer: ViewerContext, partyId: number, today: string) {
   const p = await partyProfile(env, partyId); if (!p) throw new EngineError("not_found", "There is no such customer or supplier.");
   const has = (x: Parameters<typeof viewer.perms.has>[0]) => viewer.perms.has(x), cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  // a slip is what was paid, to the cent; its lines are worked back from it and can be a cent out
+  const paidFor = new Map(has("expense.read") ? (await allExpenses(env, { supplierId: partyId, status: "recorded" })).map((x) => [x.id, x.amountPaidMinor]) : []);
   const dealings = async (kinds: string[]) => {
     const rows: Array<{ id: number; kind: string; number: number | null; on: string; totalMinor: number }> = [];
-    for (const d of await many<{ id: number; kind: string; number: number | null; issued_on: string }>(env, "SELECT d.id, d.kind, n.number, d.issued_on FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.party_id = ? AND d.kind IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) ORDER BY d.issued_on, d.id", partyId, JSON.stringify(kinds))) rows.push({ id: d.id, kind: d.kind, number: d.number, on: d.issued_on, totalMinor: (await documentTotals(env, d.id)).grossMinor });
+    for (const d of await many<{ id: number; kind: string; number: number | null; issued_on: string }>(env, "SELECT d.id, d.kind, n.number, d.issued_on FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.party_id = ? AND d.kind IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) ORDER BY d.issued_on, d.id", partyId, JSON.stringify(kinds))) rows.push({ id: d.id, kind: d.kind, number: d.number, on: d.issued_on, totalMinor: paidFor.get(d.id) ?? (await documentTotals(env, d.id)).grossMinor });
     if (rows.length === 0) return null;
     const gaps = rows.slice(1).map((r, i) => daysBetween(rows[i].on, r.on)).filter((g) => g > 0).sort((a, b) => a - b), last = rows[rows.length - 1], usual = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null, since = daysBetween(last.on, today);
     const years = new Map<string, number>(); for (const r of rows) years.set(r.on.slice(0, 4), (years.get(r.on.slice(0, 4)) ?? 0) + r.totalMinor);

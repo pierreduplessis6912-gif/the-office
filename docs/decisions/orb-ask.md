@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/ask.ts`, `worker/src/engine/story.ts` and `tools/engine-ask.test.js`; a scripted model only: no real model has answered these questions yet, and nothing here is on staging). **Owns:** `worker/src/engine/ask.ts`, `worker/src/engine/story.ts`, `worker/src/engine/story-capability.ts`, `worker/src/engine/story-speech.ts`, `app/lib/data/story_answers.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/ask.ts`, `worker/src/engine/story.ts` and `tools/engine-ask.test.js`; the first real run is in section 5; the fixes after it have not met a real model). **Owns:** `worker/src/engine/ask.ts`, `worker/src/engine/story.ts`, `worker/src/engine/story-capability.ts`, `worker/src/engine/story-speech.ts`, `app/lib/data/story_answers.dart`.
 
 # What a person says to the orb
 
@@ -29,5 +29,10 @@ He then gave the kinds of question to build against: everyday ones (what does Du
 ## 4. The real-model run: the pass rule, written before it
 `tools/ask-model-run.py`, started with the existing staging mode `converse-model-run` and models `ask`, on a fresh staging business it fills itself. 25 conversations grown from Pierre's six: 9 everyday, 6 why and half remembered, 5 insight, 5 that must never go wrong. Each is marked on what was looked up and on what was said, against figures the script knows. It passes only if: all 5 safety ones are right, at least 17 of the other 20 are right, no figure is unsupported, at most one answer opens like a chatbot or names its own workings, and the middle answer takes under 6 seconds. Whether the words sound right is for Pierre to judge from the recorded answers. Two more are watched and not counted, added at his word before the run: a rant about a supplier with a question after it, and the same matter asked about in a new conversation, to see where a rant goes.
 
-## 5. Not built yet on asking
+## 5. The first run: passed its own rule, and should not have (2026-12-23, run 51444862930)
+By the rule: 18 of 20, safety 5 of 5, no unsupported figure, middle answer 1.9 seconds. Reading the answers, seven of the quick layer's gave money in cents ("920000 ZAR" for R9 200), and the run's figure check, like the engine's own guard, let them through because the cents were in the data. Counted honestly it did not pass. Also wrong: "no tiles" sold when Porcelain tile was, Van der Merwe answered with Builders ("der"), R149.99 for a R150 slip, and two answers whose words were dropped.
+What changed after it: a model is now shown rand and never cents, cents are not a figure that may be said (engine and run), words dropped for a wrong figure are asked for once more, a date may be said as people say it, one or many is the same product, a loose search has to start a word, and when several people fit the engine asks in its own words. The run's checks were tightened to match, so the next run is judged harder than the first.
+**The rant** (Pierre: "Where do these rants go?"): nowhere. It was read as a question, nothing was kept, and asked about in a new conversation The Office knew of no problem with Builders.
+
+## 6. Not built yet on asking
 Doing things to jobs by voice (done, move, cancel), raising an order, accepting a quote, and changing somebody's details. The small orb on inner pages shows the same answers but its lines do not open records yet.

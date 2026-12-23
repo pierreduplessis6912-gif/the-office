@@ -50,7 +50,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   // ---- asked in words, answered by the engine: the model only names the read and the words ----
   const quick = (capability, args) => ({ match: /You turn one sentence[\s\S]*ZQ-A/, reply: () => JSON.stringify({ capability, arguments: args }) });
   const talk = (steps, seen) => ({ match: /You are the voice of a small[\s\S]*ZQ-A/, reply: (input) => { if (seen) seen.push(input); const k = input.messages.filter((m) => m.role === 'assistant').length, s = steps[Math.min(k, steps.length - 1)], last = [...input.messages].reverse().find((m) => m.role === 'user' && /^Tool result/.test(m.content)); return typeof s === 'function' ? s(last ? last.content : '') : s; } });
-  const told = { match: /You put a business system's answer into plain words/, reply: () => 'Here it is.' };
+  const put2 = []; const told = { match: /You put a business system's answer into plain words/, reply: (input) => { put2.push(JSON.stringify(input)); return 'Here it is.'; } };
   const tool = (id, args) => JSON.stringify({ tool: id, arguments: args || {} }), words = (t) => JSON.stringify({ answer: t });
   const ask = async (text, ai, o = {}) => { const r = await run({ ...(o.seed ? { seed: o.seed } : {}), before: o.before || W, ai: [told, ...ai], method: 'POST', path: '/engine/ask', role: o.role || 'owner', body: { text: `${text} ZQ-A`, ...(o.history ? { history: o.history } : {}), ...(o.body || {}) } }); return { http: status(r), ...body(r), wrote: r.writes || {} }; };
 
@@ -69,6 +69,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const st = r.result || {}, kinds = (st.lines || []).map((l) => l.what).join();
   check(st.customer === 'Dube Interiors' && st.from === '2026-08-01' && st.openingMinor === 379500 && kinds === 'invoice,payment' && st.lines[0].balanceMinor === st.openingMinor + st.lines[0].chargeMinor && st.closingMinor === st.lines[1].balanceMinor, `a statement brings forward what was owed before and carries the balance line by line (${JSON.stringify(st).slice(0, 500)})`);
   const owed = await ask('What does Dube owe us?', [quick('receivables.query', { customer: 'Dube' })]);
+  check(put2.some((x) => x.includes('R9 545')) && !put2.some((x) => /Minor/.test(x)), 'the words of a quick answer are written from rand, never from cents');
   check(owed.layer === 'quick' && owed.result && owed.result.totalMinor === st.closingMinor && st.closingMinor === 379500 + 920000 - 345000, `and closes on exactly what the ledger says they owe (${JSON.stringify(owed).slice(0,300)} against ${st.closingMinor})`);
   const over = [...W, { method: 'POST', path: '/engine/proposals', role: 'owner', body: { capability: 'payment.record', payload: { partyId: 6, amountMinor: 50000, currency: 'ZAR', occurredOn: '2026-10-01', allocate: 'oldest_first' }, transcript: 'x' } }, { method: 'POST', path: `/actions/${n + 1}/confirm`, role: 'owner', body: {} }];
   r = await ask('Generate a statement for Sipho', [quick('party.statement', { customer: 'Sipho' })], { before: over });
@@ -82,23 +83,28 @@ module.exports = kit.guard('ask', async ({ check }) => {
   check(r.status === 'held', `and a payment said with the short name is held for the right customer (${JSON.stringify(r).slice(0, 160)})`);
   const two = [...W, { method: 'POST', path: '/engine/proposals', role: 'owner', body: { capability: 'party.create', payload: { kind: 'person', name: 'Thabo Dube', roles: ['customer'], contact: {} }, transcript: 'x' } }, { method: 'POST', path: `/actions/${n + 1}/confirm`, role: 'owner', body: {} }];
   r = await ask('What does Dube owe us?', [quick('receivables.query', { customer: 'Dube' })], { before: two });
-  check(r.result && r.result.totalMinor === undefined && (r.result.parties || []).length === 2, `with two Dubes it asks which, and never picks one (${JSON.stringify(r).slice(0, 220)})`);
+  check(r.result && r.result.totalMinor === undefined && (r.result.parties || []).length === 2 && /^Which one do you mean: .*Dube.* or .*Dube/.test(r.told.text), `with two Dubes it asks which, and never picks one (${JSON.stringify(r).slice(0, 220)})`);
 
   // ---- somebody half remembered ----
   r = await ask("What was the customer in the golf estate's name again?", [quick('records.find', { words: 'golf estate' })]);
   check(r.layer === 'quick' && r.result && r.result.records.length === 1 && r.result.records[0].title === 'Sipho Ndlela' && /Golf Estate/.test(r.result.records[0].where), `a customer is found by where they live, and the address says why (${JSON.stringify(r.result).slice(0, 300)})`);
+  r = await ask('What does Van der Merwe owe us?', [quick('records.find', { words: 'van der merwe' })]);
+  check(r.result && r.result.records.length === 0, `a name nobody has finds nobody: "der" is not Builders (${JSON.stringify((r.result || {}).records).slice(0, 200)})`);
+  r = await ask('Who is the lady with the blue house?', [quick('records.find', { words: 'lady house' })]);
+  check(r.result && !r.result.records.some((x) => x.ref.kind === 'party'), 'nor is a house a Warehouse');
   r = await ask('Who was that customer in the golf village?', [quick('records.find', { words: 'golf village' })]);
   check(r.result && r.result.onlySomeWords === true && r.result.records.some((x) => x.title === 'Sipho Ndlela'), 'when nothing holds every word, what holds one of them is given and said to be only that');
 
   // ---- this year against last, by margin ----
   const seen = [];
-  r = await ask("Compare this year's vinyl sales to last year and list by top margin sellers", [talk([tool('reports.product_sales', { product: 'vinyl', period: 'this_year', compare: 'year_before', sort: 'margin' }), (t) => words(`Vinyl is up. ${/"salesChangePercent":(-?[\d.]+)/.exec(t.slice(t.lastIndexOf('salesChangeMinor')))[1]} percent.`)], seen)]);
+  r = await ask("Compare this year's vinyl sales to last year and list by top margin sellers", [talk([tool('reports.product_sales', { product: 'vinyl', period: 'this_year', compare: 'year_before', sort: 'margin' }), (t) => words(`Vinyl is up. ${/"salesChangePercent":(-?[\d.]+)/.exec(t.slice(t.lastIndexOf('"salesChange"')))[1]} percent.`)], seen)]);
   const v = ((r.reads || [])[0] || {}).result || {};
   check(r.layer === 'conversation' && v.rows && v.rows.map((x) => x.name).join() === 'Vinyl plank oak,Vinyl sheet grey,Vinyl plank,Vinyl offcuts', `vinyl is everything called vinyl, the biggest earner first, those with no known cost last (${JSON.stringify((v.rows || []).map((x) => [x.name, x.marginMinor]))})`);
   check(v.rows && v.rows[0].netMinor === 1050000 && v.rows[0].marginMinor === 450000 && v.rows[0].marginPercent === 42.9 && v.rows[0].before.netMinor === 300000 && v.rows[0].before.marginMinor === 100000 && v.rows[1].marginPercent === 75 && v.rows[1].before.netMinor === 0 && v.rows[1].salesChangePercent === null, `sales and margin for both years, before VAT (${JSON.stringify((v.rows || [])[0])})`);
   check(v.compared && v.compared.to === '2025-10-03' && v.rows[0].before.quantityMilli === 10000, 'last year stops at the same day, so December does not flatter it');
   check(v.rows && v.rows[2].marginMinor === null && v.rows[2].ref === null && v.rows[3].ref === null && v.total.costNotKnownMinor === 105000 && v.notes.some((x) => /cost is not known/.test(x)), 'what was sold with no stock behind it is in the sales and left out of the margin, and that is said');
   check(r.reply && /percent/.test(r.reply.text) && !/reading them|tool/i.test(r.reply.text), `and the words come back (${JSON.stringify(r.reply)})`);
+  r = await ask('How are vinyls doing?', [quick('reports.product_sales', { product: 'vinyls' })]); check(r.result && r.result.rows.length === 4, 'one or many is the same product');
   r = await ask('Which vinyl has the best margin?', [quick('reports.product_sales', { product: 'vinyl', sort: 'margin_percent' })]); check(r.result && r.result.rows[0].name === 'Vinyl sheet grey', 'ranked by percent, the small one with the better margin comes first');
   const blind = (db) => { seed(db); db.exec("CREATE TABLE IF NOT EXISTS role_capability_overrides (role TEXT NOT NULL, capability TEXT NOT NULL, granted INTEGER NOT NULL, updated_by TEXT, updated_at TEXT, PRIMARY KEY (role, capability))"); for (const c of ['can_know_material_prices']) db.prepare("INSERT INTO role_capability_overrides (role, capability, granted) VALUES ('sales', ?, 0)").run(c); db.prepare("INSERT INTO role_capability_overrides (role, capability, granted) VALUES ('sales', 'can_know_debtors', 1)").run(); };
   r = await ask('What are our top sellers?', [quick('reports.product_sales', { sort: 'margin' })], { role: 'sales', seed: blind });
@@ -107,6 +113,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   // ---- why, and never a made-up reason ----
   const why = async (before) => { const x = await ask('Why did we stop buying from Timber City?', [talk([tool('party.story', { who: 'Timber City' }), words('No reason was written down.')], seen)], { before }); return ((x.reads || [])[0] || {}).result || {}; };
   let tale = await why(W);
+  check(tale.boughtFromThem && tale.boughtFromThem.latest.every((x) => x.totalMinor === 40000), `a slip counts as what was paid, to the cent (${JSON.stringify((tale.boughtFromThem || {}).latest)})`);
   check(tale.boughtFromThem && tale.boughtFromThem.lastOn === '2026-04-10' && tale.boughtFromThem.count === 4 && tale.boughtFromThem.usualDaysBetween === 30 && tale.boughtFromThem.goneQuiet === true && tale.boughtFromThem.byYear[0].totalMinor === 160000, `when it stopped and how it used to go (${JSON.stringify(tale.boughtFromThem).slice(0, 300)})`);
   check(tale.writtenDown && tale.writtenDown.notes.length === 0 && /no reason is on record/.test(tale.says[0]), 'and with nothing written down it says that no reason is on record');
   const noted = [...W, { method: 'POST', path: '/engine/memory', role: 'owner', body: { text: 'Timber always delivers late, we are done with them', kind: 'decision' } }];
@@ -117,6 +124,16 @@ module.exports = kit.guard('ask', async ({ check }) => {
   check((await which('Why did we stop buying from Builders?')).name === 'Builders Warehouse' && (await which('Why did we stop invoicing Builders? They were a good customer')).name === 'Patel Builders' && ((await which('What happened with Builders?')).parties || []).length === 2, 'a short name that fits a customer and a supplier: the sentence says which, and when it does not the person is asked');
   const system = seen.length ? seen[seen.length - 1].messages[0].content : '';
   check(/Today is 2026-10-03/.test(system) && /never as the cause/.test(system), 'the conversation is told what day it is, and that what happened around then is not a cause');
+
+  // ---- a figure is said in rand or not at all (real run 51444862930 said 920000 for R9 200) ----
+  const X = kit.bundle('engine/explain.ts', 'explain'), owes = { totalMinor: 920000, on: '2026-04-07', quantityMilli: 2500, documents: [{ number: 4, outstandingMinor: 920000 }] };
+  check(X.grounded('Dube owes R9 200 on invoice 4, from 7 April 2026.', owes) && X.grounded('That is 2.5 m2.', owes), 'rand, a date said as people say it, and a quantity in its own unit are fine');
+  check(!X.grounded('Dube owes 920000 ZAR.', owes) && !X.grounded('Dube owes 920,000.', owes) && !X.grounded('That is 2500 m2.', owes), 'the cents an amount is kept in are never a figure to say, nor thousandths');
+  const shown = JSON.stringify(X.readable({ ...owes, creditMinor: -5050, marginPercent: 42.9 }));
+  check(shown.includes('"total":"R9 200"') && shown.includes('"credit":"-R50.50"') && shown.includes('"quantity":2.5') && shown.includes('42.9') && !/Minor|Milli|920000/.test(shown), `and a model is never shown them (${shown})`);
+  seen.length = 0; let tries = 0;
+  r = await ask('And who else owes us?', [talk([tool('reports.aged_receivables'), () => { tries += 1; return words(tries === 1 ? 'They owe R123 456 789.' : 'Dube owes the most.'); }, () => words('Dube owes the most.')], seen)], { history: said });
+  check(r.reply && r.reply.text === 'Dube owes the most.', `words with a figure nobody gave are asked for once more, not just dropped (${JSON.stringify(r.reply)})`);
 
   // ---- what is refused stays refused, and the thread is carried ----
   r = await ask('Record R500 from Nobody', [quick('payment.record', { customer: 'Nobody', amountCents: 50000 }), talk([words('This must not be said.')])]);

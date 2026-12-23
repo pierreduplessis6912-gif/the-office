@@ -570,6 +570,9 @@ export async function interpretSentence(env: Env, member: Member, rawText: unkno
   const trace: { raw: string | null; via: string | null } = { raw: null, via: null };
   const out = await interpretCore(env, member, rawText, today, trace, opts);
   // Only when asked: an answer from the engine is put into words by a second model call (explain.ts). A failure or an ungrounded figure is no words, never wrong ones.
+  // several people fit the name that was said: the engine asks which, in its own words
+  const fits = out.kind === "read" && out.outcome.status === "ok" && out.understood.capability !== "parties.find" ? (out.outcome.result as { parties?: Array<{ name: string }> } | null)?.parties : undefined;
+  if (fits && fits.length > 1) return { ...out, told: { text: `Which one do you mean: ${fits.slice(0, 5).map((p) => p.name).join(" or ")}?`, via: "engine", from: "parties.find" }, debug: trace.raw === null ? null : trace.raw.slice(0, 400), via: trace.via } as unknown as InterpretResult;
   const told = opts?.explain && out.kind === "read" && out.outcome.status === "ok" && typeof rawText === "string" ? await explainRead(env, rawText.trim().slice(0, 500), out.understood.capability, out.outcome.result) : null;
   return { ...out, ...(told ? { told } : {}), debug: trace.raw === null ? null : trace.raw.slice(0, 400), via: trace.via } as InterpretResult;
 }
