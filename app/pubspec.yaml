@@ -21,6 +21,7 @@ dependencies:
   audioplayers: ^6.1.0   # plays a kept voice note in the inbox (lib/engine/voice_player_device.dart)
   file_picker: ^8.1.2
   printing: ^5.14.2   # draws the pages of a kept PDF on the phone (lib/core/ui/kept_file.dart)
+  image: ">=4.5.0 <4.6.0"   # used only by printing; held back because image 4.11.0 calls a method the archive package it accepts does not have (App compile check, 2026-12-23)
   flutter_web_auth_2: ^5.0.3
   flutter_secure_storage: ^9.2.2
   flutter_animate: ^4.5.2

@@ -39,7 +39,7 @@ export interface PaperInput {
 }
 export interface PaperPlan { supplierId: number | null; needs: string[]; problem: string; totals: Totals | null; comesTo: number; match: string[]; arrival: ArrivalPlanLine[] | null; notOnOrder: string[]; sentBy: string }
 export const MAX_PAGES = 10, MAX_LINES = 100;
-export const pagesOf = (p: PaperInput): number[] => [p.captureId, ...p.pages];
+export const pagesOf = (p: PaperInput): number[] => [p.captureId, ...(p.pages ?? [])];
 export const picturesOf = (p: PaperInput): number[] => [...pagesOf(p), ...p.photos];
 
 const TEXTS: Array<[keyof PaperInput, number]> = [["supplierName", 80], ["number", 60], ["note", 300]];
