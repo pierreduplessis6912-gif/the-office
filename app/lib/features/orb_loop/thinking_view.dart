@@ -4,30 +4,35 @@ import 'package:flutter/material.dart';
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
 import '../../core/ui/drill_sheet.dart';
+import '../../core/ui/live_words.dart';
 import '../../core/ui/orb_view.dart';
+import '../../data/speech_input.dart';
 
 class ListeningView extends StatelessWidget {
-  const ListeningView({super.key, required this.thinking, required this.heard, required this.onOrb});
+  const ListeningView({super.key, required this.thinking, required this.heard, required this.onOrb, this.mic});
+  final SpeechInput? mic;
   final bool thinking;
   final String heard;
   final VoidCallback onOrb;
 
   @override
   Widget build(BuildContext context) {
+    final words = officeFigure(size: 22).copyWith(fontWeight: FontWeight.w500, height: 1.3);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          OrbView(state: thinking ? OrbState.thinking : OrbState.listening, size: 200, onTap: thinking ? null : onOrb),
+          VoicePulse(mic: mic, listening: !thinking, child: OrbView(state: thinking ? OrbState.thinking : OrbState.listening, size: 200, onTap: thinking ? null : onOrb)),
           const SizedBox(height: 28),
+          if (!thinking) LiveWords(mic: mic, textAlign: TextAlign.center, maxHeight: 230, style: words),
           if (heard.isNotEmpty)
             TweenAnimationBuilder<double>(
               key: ValueKey(heard),
-              tween: Tween(begin: 0, end: 1),
+              tween: Tween(begin: mic is LiveSpeech ? 1 : 0, end: 1),   // already on the screen while they talked
               duration: OfficeMotion.of(context, OfficeMotion.fade),
               curve: OfficeMotion.curve,
               builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child)),
-              child: Text('“$heard”', textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: officeFigure(size: 22).copyWith(fontWeight: FontWeight.w500, height: 1.3)),
+              child: Text('“$heard”', textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: words),
             ),
           const SizedBox(height: 14),
           Semantics(liveRegion: true, child: Text(thinking ? 'Reading your records…' : 'Listening… tap the orb when you are done', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),

@@ -16,9 +16,10 @@ Pierre, 2026-12-24: "How is the orb taking spoken word internally now? And are t
 - **South African English** is asked for when the phone is set to English and its recogniser has it. A phone in Afrikaans keeps Afrikaans. If the phone refuses the language, it listens again in its own. The country is fixed in one place (`DeviceSpeechInput(language:)`); the separate country settings project must feed it.
 - **Two minutes of talking fits.** The Office refused more than 500 characters, about 30 seconds; it now takes 2,000. Anything over 500 goes to the conversation (`engine/ask.ts`), which can take more than one thing out of it.
 - **Voice notes are heard by the newer Whisper** (`whisper-large-v3-turbo`, the same price band), and by the older one only when the newer cannot be reached. No language is forced, and no names from the business are sent.
+- **The words appear as they are said** (Pierre, 19:31: "I want a similar feel to using claude when talking"), on Home and on the small orb, and the orb moves with the voice (`LiveSpeech`, `app/lib/core/ui/live_words.dart`). A phone set to less motion keeps the orb still.
 
 ## 3. Not decided on hearing
 
 - **Names.** Phones and models get names wrong ("Sipho" was heard as "Sipo", "Sepo" and "Cpol"). A hint list helps, on the phone (a later version of the plugin, Android 13 and up) or on Cloudflare, but it sends customers' names along with the request. Pierre's decision.
 - **Another model for the orb itself.** To be chosen on about 20 real sentences in his own voice, with names, amounts, Afrikaans words and site noise, not on sellers' own tests.
-- **Words on the screen while he talks.** The recogniser gives them; the screen shows them only at the end.
+- **Speaking back and going on by itself.** The Office shows its answer; it does not say it aloud, and the next question needs a tap. Asked of Pierre 2026-12-24.

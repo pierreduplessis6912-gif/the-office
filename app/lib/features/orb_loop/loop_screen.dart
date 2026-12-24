@@ -231,7 +231,7 @@ class _LoopScreenState extends State<LoopScreen> {
         return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type);
       case LoopPhase.listening:
       case LoopPhase.thinking:
-        return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak);
+        return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech);
       case LoopPhase.answer:
         return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
       case LoopPhase.unclear:

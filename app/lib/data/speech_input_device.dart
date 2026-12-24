@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
@@ -9,7 +10,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'one_utterance.dart';
 import 'speech_input.dart';
 
-class DeviceSpeechInput implements SpeechInput {
+class DeviceSpeechInput implements SpeechInput, LiveSpeech {
   /// [language] is the English of the country the business is in.
   DeviceSpeechInput({this.language = 'en_ZA'});
   final String language;
@@ -20,7 +21,20 @@ class DeviceSpeechInput implements SpeechInput {
   String? _locale;
   bool _languageFailed = false;
 
-  void _onResult(SpeechRecognitionResult r) => _now?.heard(r.recognizedWords, last: r.finalResult);
+  @override
+  final ValueNotifier<String> soFar = ValueNotifier<String>('');
+  @override
+  final ValueNotifier<double> loudness = ValueNotifier<double>(0);
+
+  void _onResult(SpeechRecognitionResult r) {
+    final now = _now;
+    if (now == null || now.over) return;
+    if (r.recognizedWords.trim().isNotEmpty) soFar.value = r.recognizedWords.trim();
+    now.heard(r.recognizedWords, last: r.finalResult);
+  }
+
+  /// Android gives about -2 for silence to 10 for a loud voice.
+  void _onLoudness(double level) => loudness.value = (_now?.over ?? true) ? 0 : ((level + 2) / 12).clamp(0.0, 1.0).toDouble();
 
   void _onStatus(String s) {
     if (s == 'done' || s == 'notListening') _now?.closing();
@@ -44,14 +58,17 @@ class DeviceSpeechInput implements SpeechInput {
   }
 
   Future<String?> _once() async {
+    soFar.value = '';
     final now = _now = OneUtterance(onEnough: () => unawaited(_close()));
     try {
-      await _stt.listen(onResult: _onResult, localeId: _languageFailed ? null : _locale);
+      await _stt.listen(onResult: _onResult, onSoundLevelChange: _onLoudness, localeId: _languageFailed ? null : _locale);
     } catch (_) {
       now.finish();
       rethrow;
     }
-    return now.words;
+    final words = await now.words;
+    loudness.value = 0;
+    return words;
   }
 
   Future<void> _close() async {

@@ -241,6 +241,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
           const Text('Talking to the orb is not connected yet. Nothing is listened to and nothing is recorded.', key: Key('orb-stub-note'), style: _grey)
         else ...[
           if (_listening) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Listening. Tap the orb when you are done.', key: Key('orb-listening'), style: TextStyle(color: _orbRed, fontSize: 14))),
+          if (_listening) Padding(padding: const EdgeInsets.only(bottom: 8), child: LiveWords(mic: _registry.house?.speech, style: const TextStyle(color: _ink, fontSize: 16, height: 1.35))),
           if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: _grey)),
           if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
@@ -317,13 +318,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
                 child: GestureDetector(
                   key: const Key('orb-button'),
                   onTap: () => _tapped(page),
-                  child: Container(
+                  child: VoicePulse(mic: _registry.house?.speech, listening: _listening, child: Container(
                     width: 56,
                     height: 56,
                     key: glow ? const Key('orb-ember') : null,
                     decoration: BoxDecoration(shape: BoxShape.circle, color: _orbRed, border: _listening ? Border.all(color: OfficeColors.paper, width: 4) : null, boxShadow: <BoxShadow>[BoxShadow(color: Color(glow || _listening ? 0xAAC0452B : 0x55C0452B), blurRadius: (glow || _listening) && !reducedMotion(context) ? 26 : 14)]),
                     child: _listening ? const Icon(Icons.mic, color: OfficeColors.paper, size: 22) : null,
-                  ),
+                  )),
                 ),
               ),
             ],
