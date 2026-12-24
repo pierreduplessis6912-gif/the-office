@@ -8,7 +8,7 @@ import { EngineError } from "./errors";
 import { permissionsFor } from "./permissions";
 import { Ambiguous, CAPABILITY_IDS, READS } from "./capabilities";
 
-export interface Member { email: string | null; caps: readonly string[]; captureId?: number }   // captureId: a capture row that already holds what was said (a voice note), so the door does not make a second one
+export interface Member { email: string | null; caps: readonly string[]; captureId?: number; outside?: "look" | "propose" }   // outside: an assistant over MCP speaks for this member (mcp-ask.ts): "look" can only read, "propose" can also have a change held; captureId: a capture row that already holds what was said (a voice note), so the door does not make a second one
 export type ReadOutcome =
   | { status: "ok"; result: unknown }
   | { status: "ambiguous"; candidates: Array<{ id: number; name: string }> }
@@ -37,7 +37,8 @@ export async function invokeRead(env: Env, member: Member, capability: unknown, 
 
 // A proposal from a member: what was said is kept first, then the request is answered honestly (see capability-contract.ts).
 export function proposeCapabilityAs(env: Env, member: Member, request: { capability: unknown; payload: unknown; transcript: string; source?: string; interpreter?: string }): Promise<ProposeResult> {
-  return proposeCapability(env, { ...request, member });
+  if (member.outside === "look") return Promise.resolve({ status: "refused", code: "not_permitted", message: "This connection may only look things up, so nothing was done." });
+  return proposeCapability(env, { ...request, ...(member.outside ? { source: "mcp" } : {}), member });
 }
 export { availabilityOf, observe, withEngineAvailability } from "./availability";
 

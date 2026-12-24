@@ -1,11 +1,12 @@
 // THE OUTSIDE-ASSISTANT (MCP) DOOR FOR AN ENGINE BUSINESS (docs/decisions/engine-mcp.md). It is the SAME door a member uses, not a copy: a read goes through invokeRead and a proposal through proposeCapabilityAs, with the key's own member, so the
 // engine's permission, availability and validation rules answer exactly as they do in the app. Three generic tools carry every capability, so nothing is re-implemented and a new capability needs no new tool: list_capabilities (what THIS member
-// may do here, with the shape of each request), read (a read capability) and propose (a write capability, HELD). There is no approve tool and no legacy tool: an outside assistant can only propose, and a person approves in The Office as ever.
+// may do here, with the shape of each request), read (a read capability) and propose (a write capability, HELD). Two more take plain words (mcp-ask.ts): ask (only looks) and tell (a change is HELD). There is no approve tool and no legacy tool: an outside assistant can only propose, and a person approves in The Office as ever.
 // A tool is offered only if at least one capability it carries is available in this business AND permitted to this member, so a business that has switched nothing on (or a member who may do nothing) is offered nothing.
 import type { Env } from "../types";
 import { isAvailable } from "../capability-contract";
 import { withEngineAvailability } from "./availability";
 import { ENGINE_CONTRACTS, READS } from "./capabilities";
+import { askFromOutside } from "./mcp-ask";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import { permissionsFor } from "./permissions";
 
@@ -183,6 +184,26 @@ async function scopeOf(env: Env, who: WhoLike) {
   return { readable, writable };
 }
 
+const askTool: EngineMcpTool = {
+  name: "ask", route: null,
+  description: "Ask The Office anything about this business in plain words, as you would ask the office manager: who owes money, what a customer owes, what was spent, which jobs are on, what a job made, why something changed. Use this FIRST for any question; the other tools are for exact requests. It only looks things up. One complete question at a time: it does not remember the last one, so name the customer, job or period again. Say the answer as it is given; figures holds the records behind it. Never add a figure of your own.",
+  inputSchema: { type: "object", properties: { question: { type: "string", minLength: 1, maxLength: 2000, description: "The question, complete in itself." } }, required: ["question"], additionalProperties: false },
+  async run(env, args, who) {
+    for (const k of Object.keys(args)) if (k !== "question") return bad(`unknown argument: ${k.slice(0, 40)}`);
+    return askFromOutside(env, memberOf(who), args.question, "look");
+  },
+};
+
+const tellTool: EngineMcpTool = {
+  name: "tell", route: null, needsWrite: true,
+  description: "Tell The Office something to do or record, in plain words, only when the person asked for it: a payment received, something bought, a customer to add, a reminder, a note to remember. A change to the business is HELD: you can never approve it, and a spoken yes does not either; tell the person it waits for them in The Office. A reminder or a note is kept at once. One thing at a time, with the name, the amount and whether VAT is included exactly as the person said them; never fill in what they did not say.",
+  inputSchema: { type: "object", properties: { words: { type: "string", minLength: 1, maxLength: 2000, description: "What the person said, complete in itself." } }, required: ["words"], additionalProperties: false },
+  async run(env, args, who) {
+    for (const k of Object.keys(args)) if (k !== "words") return bad(`unknown argument: ${k.slice(0, 40)}`);
+    return askFromOutside(env, memberOf(who), args.words, "propose");
+  },
+};
+
 const listTool: EngineMcpTool = {
   name: "list_capabilities", route: null,
   description: "What this member may do in this business through The Office's engine: each capability with its kind (read or write), what it does and the shape of the request. Reads are answered; writes are only ever PROPOSED (a person approves them in The Office).",
@@ -237,6 +258,8 @@ export async function engineMcpTools(env: Env, who: WhoLike): Promise<EngineMcpT
   const out: EngineMcpTool[] = [];
   // a capability with no permission of its own (records.get answers per record) is not a reason to offer tools to a member who may do nothing else: an installer is offered nothing
   if (![...readable, ...writable].some((c) => (c.permissions ?? []).length > 0)) return out;
+  if (readable.length > 0) out.push(askTool);   // first: an assistant in a hurry (a voice) takes the plain one
+  if (writable.length > 0) out.push(tellTool);
   if (readable.length + writable.length > 0) out.push(listTool);
   if (readable.length > 0) out.push(readTool);
   if (writable.length > 0) out.push(proposeTool);

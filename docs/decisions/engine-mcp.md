@@ -15,6 +15,15 @@ Three generic tools carry every capability, so nothing is re-implemented and a n
 
 A tool is offered only if at least one capability it carries is **available in this business and permitted to this member**: a business that has switched nothing on offers nothing (as before), an installer is offered nothing, a salesperson sees only the quote capabilities, an accountant sees the money capabilities but not the owner-only business settings or the tax lock, and the owner sees everything. A read-only key never sees `propose` and cannot run it.
 
+## Asking in plain words
+Pierre, 2026-12-24, 19:52: "Can you have a look at the claude mcp route" (to talk to The Office with Claude's own voice), and to the plan for one plain tool: "Yes". Built (`worker/src/engine/mcp-ask.ts`), TEST only:
+- **`ask`** `{question}` (any key): the orb's own understanding (`ask.ts`), one sentence back with the figures behind it. It only looks: what changes, records, opens a page or writes to a customer is not even shown to the model, and the door refuses it if a model tries. It is marked read-only.
+- **`tell`** `{words}` (a **write-scope key only**): the same, and a change is HELD for a person in The Office. A spoken yes approves nothing. The person's own reminder or note is kept at once, as in the app, where it needs no approval either.
+- What acts at once is shut out unless it is named (`outsideMay`, `worker/src/engine/interpret.ts`), so a new act is closed to the outside until somebody opens it.
+- It does not remember the last question; the assistant holds the conversation and asks complete questions. The trail says `source: mcp`.
+- They come beside the three tools below, which stay for exact requests. An engine business now introduces its own tools to an assistant, no longer the older ones.
+- **Known outside our control:** custom connectors in Claude's voice mode are reported missing or cut short by some people (November 2026, no fix found). A few plain tools give the best chance.
+
 ## Decisions (open to Pierre)
 1. **Generic tools, not one tool per capability.** The engine has more than thirty capabilities and grows; a tool each would be a second copy of every contract. The cost is that an assistant must read `list_capabilities` for the shape of a request (the hints are one sentence each, and the engine's refusal says what is wrong); the benefit is that every capability is reachable the day it exists, with the same rules. A purpose-built tool for one or two very common requests can be added later if real use shows a need.
 2. **An outside assistant proposes only.** Approving over MCP is not offered, even to an owner's write key. This differs from the legacy MCP, which had a confirm tool; the engine keeps approval with a person in The Office, as everywhere else.

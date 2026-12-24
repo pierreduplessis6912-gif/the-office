@@ -506,10 +506,19 @@ export interface Understood { capability: string; interpreter: "model" }
 
 const NOT_UNDERSTOOD = "I did not understand that as something I can do, so nothing was done.";
 
+/** What an assistant outside The Office may reach in words (docs/decisions/engine-mcp.md). Everything that acts at once is left out unless it is named here: only these look things up, and only these two (the person's own reminder and note, which need no approval in the app either) are done by a key that may propose. */
+const OUTSIDE_LOOKS = new Set(["reminders.find", "memory.recall", "records.find"]), OUTSIDE_DOES = new Set(["reminder.add", "memory.note"]);
+export function outsideMay(id: string, may: "look" | "propose"): boolean {
+  const s = speechFor(id);
+  if (!s) return false;
+  if (s.write) return may === "propose";
+  return !s.direct || OUTSIDE_LOOKS.has(id) || (may === "propose" && OUTSIDE_DOES.has(id));
+}
+
 export async function usable(env: Env, member: Member, opts?: InterpretOptions): Promise<Entry[]> {
   const scoped = await withEngineAvailability(env);
   const perms = permissionsFor(member.caps);
-  return catalogue().filter((e) => (!e.readingOnly || opts?.only?.includes(e.id) === true) && isAvailable(scoped, e.gate ?? e.id) && e.permissions.every((p) => perms.has(p)) && (!e.anyOf || e.anyOf.some((p) => perms.has(p))));
+  return catalogue().filter((e) => (!member.outside || outsideMay(e.id, member.outside)) && (!e.readingOnly || opts?.only?.includes(e.id) === true) && isAvailable(scoped, e.gate ?? e.id) && e.permissions.every((p) => perms.has(p)) && (!e.anyOf || e.anyOf.some((p) => perms.has(p))));
 }
 
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */

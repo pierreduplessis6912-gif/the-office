@@ -149,7 +149,7 @@ export async function converse(env: Env, member: Member, rawText: unknown, today
   const tools = (await usable(env, member)).filter((e) => !!speechFor(e.id));
   if (tools.length === 0) return { kind: "not_understood", message: "There is nothing here I am allowed to look at for you." };
   const words = await glossary(env);
-  const canLearn = tools.some((e) => e.id === "memory.note");   // whoever may add a memory may teach the glossary; nobody else
+  const canLearn = !member.outside && tools.some((e) => e.id === "memory.note");   // whoever may add a memory may teach the glossary; nobody else
   const turns = (opts.history ?? []).map((t) => `${t.role === "person" ? "Owner" : "Office"}: ${t.text}`).join("\n");
   const messages: Array<{ role: string; content: string }> = [
     { role: "system", content: SYSTEM(tools, today, opts.scope, words, canLearn) },

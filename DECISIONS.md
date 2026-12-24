@@ -471,6 +471,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 
 - [The rule](docs/decisions/engine-mcp.md) (new)
 - [What is offered](docs/decisions/engine-mcp.md) (new)
+- [Asking in plain words](docs/decisions/engine-mcp.md) (new)
 - [Decisions (open to Pierre)](docs/decisions/engine-mcp.md) (new)
 - [Evidence (labelled)](docs/decisions/engine-mcp.md) (new)
 - [Next for this box](docs/decisions/engine-mcp.md) (new)
