@@ -209,6 +209,10 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const pic = await outer.handleSharedPage(withFiles, new URL(at), BROWSER), dots = await prep.decodePng(new Uint8Array(await pic.arrayBuffer()));
   check(pic.status === 200 && pic.headers.get('Content-Type') === 'image/png' && dots.width === P.CARD.width && dots.height === P.CARD.height && dots.px(400, 210).slice(0, 3).join() === '200,40,40' && dots.px(5, 5).slice(0, 3).join() === '255,255,255', 'it is the logo, in the middle of a plain card');
   check((await openedNow()) === opensBefore, 'and fetching it is not the customer opening the invoice');
+  // a link nobody has opened yet: only the picture is fetched, by something that looks like a phone
+  const fresh = (await (await outer.handlePrintDoor(w.env, new URL('https://x.example/engine/export/share?record=document/' + inv.id), owner)).json()).result, freshLong = await S.expand(new Request(fresh.url), w.env);
+  await outer.handleSharedPage(withFiles, new URL(freshLong.url + '&picture=1'), BROWSER);
+  check((await eng.shares.sharesOf(w.env, inv.id)).find((x) => x.shareId === fresh.shareId).opens === 0, 'even when nobody has opened that link before');
   const pale = await P.previewPicture(new Uint8Array(makePng(300, 100, 6, (x) => (x > 50 && x < 250 ? [255, 255, 255, 255] : [0, 0, 0, 0]))), 'png', true, '#1F3A5F');
   check((await prep.decodePng(pale.bytes)).px(5, 5).slice(0, 3).join() === '31,58,95', 'a white logo lies on the business\'s own colour');
   check((await P.previewPicture(new Uint8Array([1, 2, 3]), 'png', false)) === null && (await outer.handleSharedPage({ ...w.env, OFFICE_VAULT: { get: async () => null } }, new URL(at), BROWSER)).status === 404, 'a logo that cannot be read is left out');
