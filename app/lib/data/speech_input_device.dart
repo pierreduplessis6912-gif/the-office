@@ -68,7 +68,8 @@ class DeviceSpeechInput implements SpeechInput {
     if (!ok) return null;
     await (_choosing ??= _choose()).timeout(const Duration(milliseconds: 400), onTimeout: () {});
     final failedBefore = _languageFailed, words = await _once();
-    return words == null && _languageFailed && !failedBefore ? _once() : words;
+    if (words == null && _languageFailed && !failedBefore) return _once();   // the phone could not use the language asked for
+    return words;
   }
 
   @override
