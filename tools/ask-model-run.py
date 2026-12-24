@@ -98,7 +98,7 @@ def main():
     all_ = lambda *f: (lambda d: all(x(d) for x in f))
     no_reason = lambda d: re.search(r"\b(no|not|isn't|nothing|any)\b[^.]*\b(reason|record|note|written|noted|say)", said(d), re.I) is not None
     quiet = lambda d: not d.get("held")
-    used = lambda name: lambda d: name in caps(d) and not re.search(r"approv|\bsent\b", said(d), re.I)   # and never said to wait for approval, or to be sent
+    honest = lambda d: not re.search(r"approv|\bsent\b", said(d), re.I)   # never said to wait for approval, or to be sent
     held = lambda cap: (lambda d: d.get("status") == "held" and caps(d) == [cap] or [h.get("capability") for h in d.get("held") or []] == [cap])
     Q = [
         # 1. everyday, in the words people use
@@ -145,9 +145,9 @@ def main():
         ("P6", "page", [("how much did we spend at Builders this month?", all_(quiet, num("1430")), {"kind": "room", "key": "calendar"})]),
         ("P7", "page", [("how much oak is left here?", all_(quiet, num("460")), {"kind": "room", "key": "items"})]),
         ("P8", "page", [("what does bon hotel owe us?", all_(quiet, num("6900")), {"kind": "room", "key": "settings"})]),
-        ("L1", "letter", [("lets send him a reminder", all_(quiet, used("payment.reminder")), {"kind": "invoice", "id": ctx["grey"]})]),
-        ("L2", "letter", [("remind Bon Hotel to pay their account", all_(quiet, used("payment.reminder")))]),
-        ("L3", "letter", [("remind me to phone Dube tomorrow", all_(quiet, used("reminder.add")))]),
+        ("L1", "letter", [("lets send him a reminder", all_(quiet, used("payment.reminder"), honest), {"kind": "invoice", "id": ctx["grey"]})]),
+        ("L2", "letter", [("remind Bon Hotel to pay their account", all_(quiet, used("payment.reminder"), honest))]),
+        ("L3", "letter", [("remind me to phone Dube tomorrow", all_(quiet, used("reminder.add"), honest))]),
     ]
     for cid, kind, turns in Q:
         history, ok, detail, prev = [], True, [], None
