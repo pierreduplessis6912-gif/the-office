@@ -8,12 +8,15 @@ import '../../data/setup_next.dart';
 import '../../engine/engine_api.dart';
 
 class SetupCard extends StatefulWidget {
-  const SetupCard({super.key, required this.api, required this.next, this.onImport});
+  const SetupCard({super.key, required this.api, required this.next, this.onImport, this.onCard});
   final EngineApi api;
   final SetupNext next;
 
   /// Opens the screen for adding a list; offered for the items a list can fill (customers, suppliers, products).
   final VoidCallback? onImport;
+
+  /// Opens the business card's own screen; offered for that item.
+  final VoidCallback? onCard;
 
   static final Set<String> _notNow = <String>{};
 
@@ -62,6 +65,7 @@ class _SetupCardState extends State<SetupCard> {
           Text(widget.next.title, key: const Key('setup-title'), style: const TextStyle(fontWeight: FontWeight.w600)),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(widget.next.ask)),
           if (widget.next.evidence.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.next.evidence, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+          if (widget.onCard != null && widget.next.id == 'card') Padding(padding: const EdgeInsets.only(top: 10, bottom: 4), child: FilledButton(key: const Key('setup-make-card'), onPressed: widget.onCard, child: const Text('Make my card'))),
           TextField(key: const Key('setup-input'), controller: _text, enabled: !_busy, minLines: 1, maxLines: 3, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: widget.next.example)),
           Row(children: [
             if (widget.onImport != null && const <String>{'customers', 'suppliers', 'products'}.contains(widget.next.id)) TextButton(key: const Key('setup-import'), onPressed: widget.onImport, child: const Text('Add a list')),

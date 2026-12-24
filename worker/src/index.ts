@@ -44,6 +44,8 @@ import { readOnlyRefusal } from "./freeze";
 import { adminTargetBusiness, callBusiness, forwardToBusiness, routeRequest } from "./routing";
 import { isBusinessId, lookupAccessForEmail, normaliseEmail } from "./directory";
 import { expand, isShortPath, linkEnded } from "./short-links";
+import { cardOff, expandCard, isCardPath } from "./card-link";
+import { handleCardDoor, handlePublicCard, isCardDoor, isPublicCard } from "./engine-card";
 import { handleJoinPost, handleSignupPost, handleUnknownAccount, maybeHandoverPage } from "./signup";
 import { cancelledPage, createOrder, handleNotification, payPage, returnPage } from "./billing";
 import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
@@ -505,12 +507,15 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     // A customer's page, opened by a 60-day signed link: one document, no sign-in, nothing about who made it (engine/print-door.ts).
     if (request.method === "GET" && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"));
+    // The business card, opened by its own address (card-link.ts): no sign-in, and only what the business chose to show (engine-card.ts).
+    if (request.method === "GET" && isPublicCard(url.pathname)) return handlePublicCard(env, url);
     if (url.pathname === "/channels/sms") return handleSms(request, env);   // the provider's own calls: signed, checked by the door itself (engine/sms.ts)
     if (url.pathname === "/channels/whatsapp") return handleWhatsapp(request, env);   // Meta's own calls: signed, checked by the door itself (engine/whatsapp.ts)
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
+      if (request.method === "GET" && isCardDoor(url.pathname)) return handleCardDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // the business card and its address (engine-card.ts)
       if (isBrandLogoDoor(url.pathname)) return handleBrandLogo(request, env, { email: engineMember.email, caps: engineMember.caps });   // the logo picture (engine-brand.ts)
       if (request.method === "GET" && isPrintDoor(url.pathname)) return handlePrintDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // a printed page, or a link to one (engine-print.ts)
       if (url.pathname === "/engine/inbox/file" && request.method === "GET") return engineMessageFile(env, { email: engineMember.email, caps: engineMember.caps }, url);   // the kept voice note or photo (engine-capture.ts)
@@ -4296,6 +4301,10 @@ export default {
     if (isShortPath(new URL(request.url).pathname)) {
       const long = await expand(request, env), opened = long === null ? null : await answerRequest(long, env, ctx);
       return opened?.ok ? opened : linkEnded();
+    }
+    if (isCardPath(new URL(request.url).pathname)) {
+      const card = await expandCard(request, env), opened = card === null ? null : await answerRequest(card, env, ctx);
+      return opened?.ok ? opened : cardOff();
     }
     return answerRequest(request, env, ctx);
   },

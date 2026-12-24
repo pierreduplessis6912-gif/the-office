@@ -1,0 +1,27 @@
+> **Status:** unaudited. **Verified:** 2026-12-24 (against `worker/src/engine/card.ts`, `worker/src/card-page.ts`, `worker/src/card-link.ts`; the three designs looked at in a browser, not on a real phone). **Owns:** `worker/src/engine/card.ts`, `worker/src/engine/card-capability.ts`, `worker/src/card-page.ts`, `worker/src/card-link.ts`, `worker/src/engine-card.ts`, `app/lib/features/card/card_page.dart`, `app/lib/features/card/card_face.dart`, `app/lib/data/business_card.dart`.
+
+# The business card
+
+Pierre, 2026-12-24, 23:20: "Lets build the business card as a template that any new business can customize during onboarding."
+
+## 1. What a business card is here
+
+A small page a business sends instead of a paper card: its logo and name, what it does, and buttons to call, message, email, find and save it to the phone's contacts. Three designs (clean, bold, dark), the business's own colour, no script, nothing loaded from anywhere else.
+
+- **One truth.** The name and address are the business's details; the logo, colour, phone, email and website are the ones its invoices use. Changing one changes both. Only what a card says besides is kept for it (`business.card_set`).
+- **It has one address for good,** `/c/sample-floors-k7mq2xp9wd`, whatever the business is called later. The code is in the shared database; opening it is a request to that business signed for five minutes and that page only.
+- **Private until switched on,** and gone as soon as it is switched off. It needs a name and one way to be reached.
+- **The business address is off unless asked for:** for many it is their home.
+- **Changing it is held and approved** like every other change, by whoever manages the business. Anybody in the business may send it, field staff too.
+
+## 2. The business card while setting up
+
+- After the welcome has the business's name, it offers the card at once: "Make my card" or "Not now".
+- It is the second setup step, as soon as there is a name, and done when the card can be opened. Later it is under Settings, and the orb opens it ("open my business card") or changes its words ("put on my business card that we work in Zululand").
+- **Words to start from** for eight trades, so nobody faces an empty page. Nothing of them is on the card until the person saves it.
+- This changes onboarding, which was frozen at O6, on Pierre's word above.
+
+## 3. Not built for the business card
+
+- How often it was opened or saved. A link to it in the invoice message or on the PDF. A photo of the person or of work done. Its own web name.
+- It says South African numbers (+27) until businesses have a country (`claude/COUNTRY_SETTINGS.md`).

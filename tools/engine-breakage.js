@@ -409,6 +409,13 @@ const MUTATIONS = [
   { name: 'interpreter: a new party defaults to a person', suite: INTERP, file: E('interpret.ts'), find: 'kind: (args.kind as string) ?? "organisation"', replace: 'kind: (args.kind as string) ?? "person"' },
   { name: 'interpreter: the prompt no longer says never to assume VAT', suite: INTERP, file: E('interpret.ts'), find: 'Never assume VAT: say whether', replace: 'Be helpful: say whether' },
   { name: 'interpreter: the model\'s raw reply is shown outside a rehearsal', suite: INTERP, file: E('routes.ts'), find: '(env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";', replace: 'true;' },
+  // the business card (docs/decisions/business-card.md)
+  { suite: 'engine-card.test.js', file: 'worker/src/engine/card.ts', name: 'business card: it opens although it is switched off', find: 'return s.live ? s.card : null;', replace: 'return s.card;' },
+  { suite: 'engine-card.test.js', file: 'worker/src/engine/card.ts', name: 'business card: a home address is shown without being asked', find: 'card.showAddress ? t(address) : null', replace: 't(address)' },
+  { suite: 'engine-card.test.js', file: 'worker/src/card-page.ts', name: 'business card: a name can put code on the page', find: '<h1>${esc(c.name)}</h1>', replace: '<h1>${c.name}</h1>' },
+  { suite: 'engine-card.test.js', file: 'worker/src/card-page.ts', name: 'business card: a name can add a number to the contact', find: '.replace(/\\r?\\n/g, "\\\\n")', replace: '' },
+  { suite: 'engine-card.test.js', file: 'worker/src/card-link.ts', name: 'business card: whoever opens it does so with their own sign-in', find: '{ headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } }', replace: '{ headers: request.headers }' },
+  { suite: 'engine-card.test.js', file: 'worker/src/engine/card-capability.ts', name: 'business card: field staff can change it', find: 'permissions: ["business.manage"]', replace: 'permissions: []' },
   // names as they are heard (names.ts) and the logo under a customer's link (preview-picture.ts)
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: money goes against a name on its sound', find: 'const mayTake = !s.write && (', replace: 'const mayTake = true || (' },
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: nobody is told who they were taken to be', find: 'const told = opts?.explain && took &&', replace: 'const told = false && took &&' },

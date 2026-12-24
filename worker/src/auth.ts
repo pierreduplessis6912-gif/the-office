@@ -547,7 +547,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   // field staff may PROPOSE a receipt (the legacy materials capability), but approving one needs a money role: the person on site says what arrived, a manager approves it
   "engine.goods.receive": ["can_manage_invoices"], "engine.delivery.arrive": ["can_manage_invoices"], "engine.paper.record": ["can_manage_invoices"],
   "engine.business.profile.set": ["can_manage_settings"],
-  "engine.business.brand.set": ["can_manage_settings"],
+  "engine.business.brand.set": ["can_manage_settings"], "engine.business.card.set": ["can_manage_settings"],
   "engine.tax_lock.set": ["can_manage_settings"],
   "engine.books_lock.set": ["can_manage_settings"],
   "engine.bank_statement.import": ["can_manage_settings"],
@@ -856,6 +856,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/engine\/records\/[a-z]+\/\d+$/ },
   { method: "POST", path: /^\/engine\/shares\/revoke$/ },   // any member who can see the document (checked when it runs): stopping a link is protective, so it is never held for approval
   { method: "GET", path: /^\/engine\/shares$/ },
+  { method: "GET", path: /^\/engine\/card$/ },   // any member may see and send the business card: it is made to be handed out; changing it is a held change (business.manage)
   { method: "GET", path: /^\/engine\/glossary$/ },   // any member: the business's own words
   { method: "POST", path: /^\/engine\/glossary$/ },   // a member's own act, direct and attributed, like any memory
   { method: "GET", path: /^\/engine\/memory$/ },   // any member: each memory is shown only to someone who may see the record it is about (checked when it runs)

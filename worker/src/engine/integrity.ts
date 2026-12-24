@@ -56,6 +56,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "quotation.revised": { creates: null, note: "a new quotation document replaces an older one; the event says which, and creates no fact row of its own (the new document is created by the document.issued event beside it)" },
   "quotation.accepted": { creates: null, note: "a quotation is accepted; state is derived from the event, nothing is stored (quotations.ts)" },
   "credit_note.issued": { creates: null, note: "an invoice is credited: ties the credit note document, its non-cash movement and the invoice together; the document, movement and allocation are created by their own events beside it" },
+  "business.card_set": { creates: null, note: "what the business card says and whether it can be opened; the current card is derived from the events (card.ts)" },
   "business.brand_set": { creates: null, note: "how the business's documents look changes (template, colour, wording, logo); the current brand is derived from the events (brand.ts)" },
   "document.shared": { creates: null, note: "a link to one document was made for its customer or supplier (shares.ts): who made it and when it stops working; the state of a link is derived from these events" },
   "document.share_opened": { creates: null, note: "the person a link was sent to opened it (no actor; link-preview robots, and repeats within half an hour, are not recorded)" },

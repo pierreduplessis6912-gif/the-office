@@ -128,4 +128,23 @@ void main() {
     expect(done, 0);
     expect(find.text('That could not be recorded. You can try again.'), findsOneWidget);
   });
+
+  testWidgets('once the name is on record the business card is offered, and can be left', (tester) async {
+    var done = 0;
+    WelcomePage.seen = false;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: WelcomePage(api: _WApi(), onDone: () => done++, card: (_) => const Scaffold(body: Text('the card screen'))))));
+    await tester.enterText(find.byKey(const Key('welcome-name')), 'Zulu Interiors');
+    await tester.tap(find.byKey(const Key('welcome-continue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('welcome-yes')));
+    await tester.pumpAndSettle();
+    expect(find.text('Zulu Interiors is on record.'), findsOneWidget);
+    expect(done, 0);
+    await tester.tap(find.byKey(const Key('welcome-card')));
+    await tester.pumpAndSettle();
+    expect(find.text('the card screen'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(done, 1);
+  });
 }

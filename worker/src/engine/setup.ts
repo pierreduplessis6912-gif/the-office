@@ -3,11 +3,12 @@
 // Nothing is written here and no model words anything: each item carries the plain request the orb takes (`ask`), and an example of how to say it.
 import type { Env } from "../types";
 import { businessProfile } from "./business";
+import { cardStatus } from "./card";
 import { openingPosted } from "./journal";
 
 const count = async (env: Env, sql: string): Promise<number> => ((await env.OFFICE_DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
 
-export interface SetupItem { id: "profile" | "customers" | "suppliers" | "products" | "bank" | "opening"; title: string; ask: string; example: string; done: boolean; evidence: string }
+export interface SetupItem { id: "profile" | "card" | "customers" | "suppliers" | "products" | "bank" | "opening"; title: string; ask: string; example: string; done: boolean; evidence: string }
 export interface SetupStatus { items: SetupItem[]; next: SetupItem | null; remaining: number; allDone: boolean; firstRun: boolean; measure: string; notes: string[] }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
@@ -26,6 +27,8 @@ export async function setupStatus(env: Env): Promise<SetupStatus> {
     { id: "products", title: "What you sell or stock", ask: "Tell me a product or material you use.", example: "Add pine board, sold by the metre", done: products > 0, evidence: plural(products, "product", "products") + " on record" },
     { id: "bank", title: "Your bank account", ask: "Tell me what you call your bank account.", example: "Add a bank account called FNB Business", done: banks > 0, evidence: banks > 0 ? "a bank account or statement is on record" : "no bank account or statement on record" },
   ];
+  // the business card is offered as soon as there is a name to put on it: the first thing a new business can use the same day (docs/decisions/business-card.md)
+  if (name) { const c = await cardStatus(env); items.splice(1, 0, { id: "card", title: "Your business card", ask: "Make a card with your name, logo and numbers, to send on WhatsApp instead of a paper one.", example: "Put on my business card that we work in Zululand and the North Coast", done: c.live, evidence: c.live ? "your card can be sent" : c.blocked ? "not made yet" : "not switched on yet" }); }
   // opening balances come after the bank account exists (so a new business still starts with five items)
   if (banks > 0) { const opened = await openingPosted(env); items.push({ id: "opening", title: "What you start with", ask: "Tell me the money in the bank and any cash on hand when your books start. Money customers owe you is entered as their unpaid invoices instead.", example: "We start with R42,000 in the bank and R1,500 cash", done: opened, evidence: opened ? "opening balances are on record" : "no opening balances on record" }); }
   const left = items.filter((i) => !i.done);

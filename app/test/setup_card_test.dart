@@ -101,4 +101,14 @@ void main() {
     expect(find.byKey(const Key('setup-card')), findsNothing);
     expect(find.byKey(const Key('attention-empty')), findsOneWidget);
   });
+
+  testWidgets('the business card step opens its own screen; no other step does', (tester) async {
+    var made = 0;
+    Widget card(String id) => MaterialApp(home: Scaffold(body: SetupCard(key: ValueKey<String>(id), api: _SApi(null), onCard: () => made++, next: SetupNext(id: id, title: 'Your business card', ask: 'Make a card.', example: 'x', evidence: '', remaining: 3))));
+    await tester.pumpWidget(card('suppliers'));
+    expect(find.byKey(const Key('setup-make-card')), findsNothing);
+    await tester.pumpWidget(card('card'));
+    await tester.tap(find.byKey(const Key('setup-make-card')));
+    expect(made, 1);
+  });
 }

@@ -12,6 +12,7 @@ dependencies:
   cupertino_icons: ^1.0.6
   flutter_native_calendar: ^0.3.0
   speech_to_text: ^7.4.0
+  barcode: ^2.2.8   # the square code on the business card screen (lib/core/ui/qr_code.dart); printing already brings it
   flutter_tts: ^4.2.3   # voice mode: the phone's own voice (lib/data/speech_output_device.dart)
   wakelock_plus: ^1.2.8   # voice mode: the screen stays on during a spoken conversation (the same file)
   http: ^1.2.2

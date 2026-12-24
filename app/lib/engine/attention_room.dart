@@ -13,9 +13,12 @@ class AttentionRoom extends StatefulWidget {
   /// Opens the screen for adding a list (the setup card offers it).
   final VoidCallback? onImport;
 
+  /// Opens the business card's screen, for the setup step that offers it.
+  final VoidCallback? onCard;
+
   /// Opens what a line is about. Null: the lines are only read.
   final void Function(AttentionEntry item)? onOpen;
-  const AttentionRoom({super.key, required this.api, this.onImport, this.onOpen});
+  const AttentionRoom({super.key, required this.api, this.onImport, this.onOpen, this.onCard});
 
   /// What a line can be about that has a page of its own.
   static const Set<String> opens = <String>{'document', 'party', 'job', 'item', 'lead', 'case', 'asset', 'message'};
@@ -95,7 +98,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
-        if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!, onImport: widget.onImport),
+        if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!, onImport: widget.onImport, onCard: widget.onCard),
         if (_note.isNotEmpty)
           Card(
             key: const Key('morning-note'),

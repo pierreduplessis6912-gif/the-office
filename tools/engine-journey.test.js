@@ -58,7 +58,7 @@ module.exports = kit.guard('engine journey', async ({ check }) => {
   check(R(log.setup0).firstRun === true && R(log.setup0).next && R(log.setup0).next.id === 'profile', 'a brand-new business is on its first run and is asked for its details first');
   check(Array.isArray(R(log.try0).items) && R(log.try0).items.length > 0 && R(log.try0).items.every((i) => !i.milestone), 'with nothing on record it is offered day-one examples only');
   check(b(log.profile).status === 'held' && b(log.profile.ok).status !== 'error' && log['profile.ok'].status === 200, 'the business details are HELD, then recorded when the owner approves');
-  check(R(log.setup1).firstRun === false && R(log.setup1).items[0].done === true && R(log.setup1).next.id === 'customers', 'once the details are approved the welcome is over and customers come next');
+  check(R(log.setup1).firstRun === false && R(log.setup1).items[0].done === true && R(log.setup1).next.id === 'card', 'once the details are approved the welcome is over and the business card comes next');
   check(R(log.prevC).accepted === 2 && R(log.prevC).refused === 0, 'the customer list is previewed first: both lines accepted');
   check(b(log.heldC).status === 'held' && log.okC.status === 200 && R(log.prevS).accepted === 1 && b(log.heldS).status === 'held' && log.okS.status === 200, 'the customers and the supplier each arrive as ONE held proposal and are recorded only when approved');
   check(R(log.setup2).items.find((i) => i.id === 'customers').done && R(log.setup2).items.find((i) => i.id === 'suppliers').done, 'the customers and suppliers now show as done, from the records');

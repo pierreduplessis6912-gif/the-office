@@ -81,7 +81,7 @@ async function routeTests({ check, srcDir }) {
     const noNonce = await hit('POST', '/oauth/consent', { body: form({ ticket: p.ticket, decision: 'allow' }), headers: FORM });
     const wrongNonce = await hit('POST', '/oauth/consent', { body: form({ ticket: p.ticket, decision: 'allow' }), headers: { ...FORM, cookie: 'oauth_mcp_nonce=' + b64u(crypto.randomBytes(18)) } });
     const foreign = await allow(p, { origin: 'https://evil.example' }), nullCross = await allow(p, { origin: 'null', 'sec-fetch-site': 'cross-site' }), crossOnly = await allow(p, { 'sec-fetch-site': 'cross-site' });
-    const forged = await hit('POST', '/oauth/consent', { body: form({ ticket: p.ticket.slice(0, -2) + 'AA', decision: 'allow' }), headers: { ...FORM, cookie: 'oauth_mcp_nonce=' + p.nonce } });
+    const forged = await hit('POST', '/oauth/consent', { body: form({ ticket: p.ticket.slice(0, -4) + (p.ticket.slice(-4, -2) === 'AA' ? 'BB' : 'AA') + p.ticket.slice(-2), decision: 'allow' }), headers: { ...FORM, cookie: 'oauth_mcp_nonce=' + p.nonce } });
     const code = target(await allow(await consentOf(await signIn()))).searchParams.get('code');
     const asTicket = await hit('POST', '/oauth/consent', { body: form({ ticket: code, decision: 'allow' }), headers: { ...FORM, cookie: 'oauth_mcp_nonce=' + p.nonce } });
     const late = await R.handleOAuthRoute(new Request(ORIGIN + '/oauth/consent', { method: 'POST', body: form({ ticket: p.ticket, decision: 'allow' }), headers: { ...FORM, cookie: 'oauth_mcp_nonce=' + p.nonce } }), ENV, call, NOW + 11 * 60 * 1000);

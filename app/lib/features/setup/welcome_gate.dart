@@ -9,9 +9,12 @@ import '../../engine/engine_api.dart';
 import 'welcome_page.dart';
 
 class WelcomeGate extends StatefulWidget {
-  const WelcomeGate({super.key, required this.api, required this.child});
+  const WelcomeGate({super.key, required this.api, required this.child, this.card});
   final EngineApi api;
   final Widget child;
+
+  /// The business card's screen, offered once the business has a name (docs/decisions/business-card.md).
+  final WidgetBuilder? card;
 
   @override
   State<WelcomeGate> createState() => _WelcomeGateState();
@@ -47,6 +50,6 @@ class _WelcomeGateState extends State<WelcomeGate> {
 
   @override
   Widget build(BuildContext context) => _welcome
-      ? Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: WelcomePage(key: const Key('welcome-live'), api: widget.api, onDone: () => setState(() => _welcome = false))))
+      ? Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: WelcomePage(key: const Key('welcome-live'), api: widget.api, card: widget.card, onDone: () => setState(() => _welcome = false))))
       : widget.child;
 }

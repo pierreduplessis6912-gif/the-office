@@ -173,6 +173,7 @@ function catalogue(): Entry[] {
     speechEntry("reports.margin_suggestions"),
     speechEntry("reports.morning_note"),
     speechEntry("setup.status"),
+    speechEntry("business.card.set"),
     speechEntry("reports.price_change"),
   ];
 }

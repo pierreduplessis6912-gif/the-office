@@ -1,0 +1,246 @@
+// THE BUSINESS CARD (docs/decisions/business-card.md): made in a minute from what the business already has, changed with the card itself in view, and sent on WhatsApp or scanned from this screen. A change is held and approved on the spot like any other; the engine decides what may be on it.
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/office_theme.dart';
+import '../../core/orb_answer.dart' show OrbLetter;
+import '../../core/ui/approval_here.dart';
+import '../../core/ui/qr_code.dart';
+import '../../data/business_card.dart';
+import '../../engine/engine_api.dart';
+import '../../engine/print_button.dart' show Copier, LinkOpener, sendLetter;
+import '../../engine/stationery_room.dart' show StationeryRoom, accentChoices;
+import 'card_face.dart';
+
+/// The card on a page of its own, wherever it is opened from.
+class CardScreen extends StatelessWidget {
+  const CardScreen({super.key, required this.api});
+  final EngineApi api;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Your business card')), body: SafeArea(child: CardPage(api: api)));
+}
+
+class CardPage extends StatefulWidget {
+  const CardPage({super.key, required this.api, this.opener, this.copier});
+  final EngineApi api;
+  final LinkOpener? opener;
+  final Copier? copier;
+
+  @override
+  State<CardPage> createState() => _CardPageState();
+}
+
+class _CardPageState extends State<CardPage> {
+  static const Map<String, String> _labels = <String, String>{'headline': 'The line under your name', 'phone': 'Phone', 'whatsapp': 'WhatsApp, if it is another number', 'email': 'Email', 'website': 'Website', 'area': 'Where you work', 'hours': 'When you are open', 'person': 'Your name', 'role': 'What you do, such as Owner'};
+  static const Map<String, int> _most = <String, int>{'headline': 80, 'area': 80, 'hours': 80, 'person': 60, 'role': 60};
+
+  final Map<String, TextEditingController> _text = <String, TextEditingController>{for (final k in CardForm.fields) k: TextEditingController()};
+  final TextEditingController _services = TextEditingController();
+  CardState? _on;
+  Uint8List? _logo;
+  String? _refused, _problem;
+  bool _loading = true, _busy = false, _live = true, _address = false, _noEmail = false;
+  String _design = 'clean', _accent = '#1F3A5F';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _text.values) {
+      c.dispose();
+    }
+    _services.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    ({CardState? state, String? message}) got = (state: null, message: null);
+    List<int>? picture;
+    try {
+      final r = await widget.api.read('/engine/card');
+      got = parseCard(r.status, r.body);
+      if (got.state?.hasLogo ?? false) picture = await widget.api.brandLogo();
+    } catch (_) {}
+    if (!mounted) return;
+    final s = got.state;
+    setState(() {
+      _loading = false;
+      _on = s;
+      _refused = s == null ? got.message ?? 'I could not read your card just now.' : null;
+      _logo = picture == null ? null : Uint8List.fromList(picture);
+      if (s == null) return;
+      for (final k in CardForm.fields) {
+        _text[k]!.text = s.form.of(k);
+      }
+      _services.text = s.form.services.join('\n');
+      _design = s.form.design;
+      _accent = s.form.accent;
+      _address = s.form.showAddress;
+      _noEmail = s.form.hideEmail;
+      // a card that was never made starts switched on: saving it is what makes it one that can be sent
+      _live = s.form.live || s.form.of('headline').isEmpty && s.form.services.isEmpty;
+    });
+  }
+
+  CardForm get _form => CardForm(live: _live, design: _design, accent: _accent, text: <String, String>{for (final e in _text.entries) e.key: e.value.text}, services: servicesFrom(_services.text), showAddress: _address, hideEmail: _noEmail);
+
+  Future<void> _save() async {
+    final on = _on;
+    if (on == null || _busy) return;
+    final changes = _form.changesFrom(on.form);
+    if (changes.isEmpty) {
+      setState(() => _problem = 'Nothing has changed.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    final sent = await sendForm(context, widget.api, 'business.card.set', changes, 'Changed on the business card screen');
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _problem = sent.problem;
+    });
+    if (sent.approved) await _load();
+  }
+
+  void _start(CardStarter s) => setState(() {
+        _text['headline']!.text = s.headline;
+        _services.text = s.services.join('\n');
+      });
+
+  Future<void> _logoPage() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Your business and logo')), body: SafeArea(child: StationeryRoom(api: widget.api)))));
+    if (!mounted) return;
+    // what was typed here stays: only the logo and the colour are read again
+    try {
+      final r = await widget.api.read('/engine/card'), now = parseCard(r.status, r.body).state, picture = (now?.hasLogo ?? false) ? await widget.api.brandLogo() : null;
+      if (!mounted || now == null) return;
+      setState(() {
+        if (_accent == _on?.form.accent) _accent = now.form.accent;
+        _on = now;
+        _logo = picture == null ? null : Uint8List.fromList(picture);
+      });
+    } catch (_) {}
+  }
+
+  void _say(String words) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(words)));
+
+  Future<void> _send({required bool copy}) async {
+    final on = _on, url = on?.url;
+    if (on == null || url == null) return;
+    _say(await sendLetter(widget.api, OrbLetter(to: '', message: copy ? url : 'Hi, here is the business card of ${on.name}. You can call, message or save us from it.\n\n$url'), copy ? url : 'Hi, here is the business card of ${on.name}. You can call, message or save us from it.\n\n$url', copy: copy, opener: widget.opener, copier: widget.copier));
+  }
+
+  Future<void> _look(String url) async {
+    var opened = false;
+    try {
+      opened = await (widget.opener ?? (u) => launchUrl(u, mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank'))(Uri.parse(url));
+    } catch (_) {}
+    if (!opened) _say('The card could not be opened on this device.');
+  }
+
+  void _code(String url) => showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Let them scan this'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [QrCode(url, key: const Key('card-code'), size: 220), const SizedBox(height: 12), const Text('They point their phone\'s camera at it and your card opens.', textAlign: TextAlign.center)]),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Close'))],
+        ),
+      );
+
+  static const TextStyle _head = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: OfficeColors.ink), _quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4);
+  Widget _part(String title, List<Widget> children) => Padding(padding: const EdgeInsets.only(top: 26), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Text(title, style: _head), const SizedBox(height: 10), ...children]));
+
+  Widget _box(String k, {TextInputType? type}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(
+          key: Key('card-$k'),
+          controller: _text[k],
+          keyboardType: type,
+          textCapitalization: type == null ? TextCapitalization.sentences : TextCapitalization.none,
+          inputFormatters: <TextInputFormatter>[if (_most[k] != null) LengthLimitingTextInputFormatter(_most[k])],
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(labelText: _labels[k], border: const OutlineInputBorder()),
+        ),
+      );
+
+  Widget _share(CardState on) {
+    final url = on.url;
+    if (url == null) return Text(on.form.live && on.blocked != null ? on.blocked! : on.mayChange ? 'Nobody can open your card yet. Save it below and it gets its own link.' : 'There is no card to send yet.', key: const Key('card-off'), style: _quiet);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FilledButton.icon(key: const Key('card-send'), onPressed: () => _send(copy: false), style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send on WhatsApp')),
+      Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
+        TextButton(key: const Key('card-show-code'), onPressed: () => _code(url), child: const Text('Show a code to scan')),
+        TextButton(key: const Key('card-copy'), onPressed: () => _send(copy: true), child: const Text('Copy the link')),
+        TextButton(key: const Key('card-look'), onPressed: () => _look(url), child: const Text('See what they see')),
+      ]),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Center(child: CircularProgressIndicator(key: Key('card-loading')));
+    final on = _on;
+    if (on == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_refused!, key: const Key('card-refused'), textAlign: TextAlign.center), TextButton(onPressed: () { setState(() => _loading = true); _load(); }, child: const Text('Try again'))])));
+    final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty;
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 110), children: [
+      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: CardFace(name: on.name, form: on.mayChange ? form : on.form, logo: _logo))),
+      const SizedBox(height: 14),
+      _share(on),
+      if (on.mayChange) ...[
+        if (empty && on.starters.isNotEmpty)
+          _part('What do you do?', [
+            const Text('Pick the nearest one to start from, then make the words your own.', style: _quiet),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [for (final s in on.starters) if (s.headline.isNotEmpty) ActionChip(key: Key('card-start-${s.label}'), label: Text(s.label), onPressed: () => _start(s))]),
+          ]),
+        _part('The look', [
+          for (final d in on.designs.entries)
+            RadioListTile<String>(key: Key('card-design-${d.key}'), contentPadding: EdgeInsets.zero, value: d.key, groupValue: _design, onChanged: (v) => setState(() => _design = v!), title: Text('${d.key[0].toUpperCase()}${d.key.substring(1)}'), subtitle: Text(d.value)),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            for (final c in <String>{_accent, ...accentChoices})
+              Semantics(
+                button: true,
+                selected: c == _accent,
+                label: 'Colour $c',
+                child: InkWell(key: Key('card-colour-$c'), onTap: () => setState(() => _accent = c), customBorder: const CircleBorder(), child: Container(width: 44, height: 44, decoration: BoxDecoration(shape: BoxShape.circle, color: cardColour(c), border: Border.all(color: c == _accent ? OfficeColors.ink : Colors.transparent, width: 3)))),
+              ),
+          ]),
+          const Padding(padding: EdgeInsets.only(top: 8), child: Text('Your quotes and invoices use the same colour.', style: _quiet)),
+          Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('card-logo'), onPressed: _logoPage, icon: const Icon(Icons.image_outlined), label: Text(on.hasLogo ? 'Change the logo' : 'Add your logo'))),
+        ]),
+        _part('What it says', [
+          _box('headline'),
+          Padding(padding: const EdgeInsets.only(bottom: 12), child: TextField(key: const Key('card-services'), controller: _services, minLines: 3, maxLines: 8, textCapitalization: TextCapitalization.sentences, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'What you do, one on each line', helperText: 'At most 8', alignLabelWithHint: true, border: OutlineInputBorder()))),
+          _box('area'),
+          _box('hours'),
+          _box('person'),
+          _box('role'),
+        ]),
+        _part('How they reach you', [
+          _box('phone', type: TextInputType.phone),
+          _box('whatsapp', type: TextInputType.phone),
+          _box('email', type: TextInputType.emailAddress),
+          _box('website', type: TextInputType.url),
+          const Text('The phone, email and website are the same ones your invoices show.', style: _quiet),
+          if (form.of('email').isNotEmpty) SwitchListTile(key: const Key('card-no-email'), contentPadding: EdgeInsets.zero, value: !_noEmail, onChanged: (v) => setState(() => _noEmail = !v), title: const Text('Show the email')),
+          if (on.hasAddress) SwitchListTile(key: const Key('card-address'), contentPadding: EdgeInsets.zero, value: _address, onChanged: (v) => setState(() => _address = v), title: const Text('Show the business address'), subtitle: const Text('Leave this off if you work from home')),
+          SwitchListTile(key: const Key('card-live'), contentPadding: EdgeInsets.zero, value: _live, onChanged: (v) => setState(() => _live = v), title: const Text('Anybody with the link can open my card'), subtitle: const Text('Switched off, the link stops working until you switch it on again')),
+        ]),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('card-problem'), style: const TextStyle(color: OfficeColors.orb))),
+        const SizedBox(height: 16),
+        FilledButton(key: const Key('card-save'), onPressed: _busy ? null : _save, style: FilledButton.styleFrom(backgroundColor: OfficeColors.ink, minimumSize: const Size(0, 52)), child: Text(_busy ? 'One moment…' : 'Save my card')),
+      ],
+    ]);
+  }
+}

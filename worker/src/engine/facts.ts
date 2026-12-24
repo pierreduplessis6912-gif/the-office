@@ -4,6 +4,7 @@
 // capture and approval, plus a snapshot of the fact, which the integrity verifier compares for payments, allocations and documents (partial detection after the fact; integrity.ts says what it does and does not cover). Rules about what a document KIND means are not here: they belong to
 // the capability that issues it. What IS here is structural: whole-number money, real relationships, conservation (a payment is never over-allocated, a document is never over-paid).
 import { applyBrand, checkBrandChange, currentBrand, type BrandChange } from "./brand";
+import { checkCardInput, planCard } from "./card";
 import { SHAREABLE_KINDS, shareFor, shouldRecordOpen } from "./shares";
 import { CHANNELS, DIRECTIONS, MAX_BODY_CHARS, decide, messageById, type Channel, type Suggestion } from "./inbox";
 import { ABOUT_KINDS, MAX_PER_SENTENCE, MAX_REMINDER_CHARS, isClock, isPageKey, isoDay, reminderById, type About, type AboutKind } from "./reminders";
@@ -419,6 +420,17 @@ export async function issueCreditNote(env: Env, input: { invoiceId: number; reas
     const pay = await recordPayment(tx, { direction: "in", partyId: plan.partyId, amountMinor: doc.totals.grossMinor, currency: plan.currency, occurredOn: plan.issuedOn, method: "credit", allocations: plan.appliedMinor > 0 ? [{ documentId: invoiceId, amountMinor: plan.appliedMinor }] : [] }, ctx);
     const eventId = await appendEvent(tx, "credit_note.issued", ctx, { documentId: doc.id, invoiceId, movementId: pay.movementId, appliedMinor: plan.appliedMinor, unappliedMinor: plan.unappliedMinor, reason: plan.reason, lines: plan.eventLines }, plan.reason);
     return { documentId: doc.id, number: doc.number, movementId: pay.movementId, appliedMinor: plan.appliedMinor, unappliedMinor: plan.unappliedMinor, eventId, totals: doc.totals };
+  });
+}
+
+/** The business card (card.ts): its own words as one event, and what it shares with the invoices (phone, colour) as a change of the brand, both or neither. */
+export async function setCard(env: Env, input: Record<string, unknown>, ctx: Ctx): Promise<{ eventId: number }> {
+  const c = checkCardInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
+  return inTransaction(env, async (tx) => {
+    const p = await planCard(tx, c.value);
+    if (!p.ok) throw new EngineError("invalid_state", p.reason);
+    const brand = p.brand ? await appendEvent(tx, "business.brand_set", ctx, p.brand) : 0, card = p.card ? await appendEvent(tx, "business.card_set", ctx, p.card) : 0;
+    return { eventId: card || brand };
   });
 }
 

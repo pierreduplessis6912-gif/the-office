@@ -467,6 +467,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Built](docs/decisions/engine-gaps.md) (new)
 - [Not built — needs Pierre's decision](docs/decisions/engine-gaps.md) (new)
 
+### [business-card](docs/decisions/business-card.md): The business card a new business makes while setting up (3 sections, listed 2026-12-24)
+
+- [1. What a business card is here](docs/decisions/business-card.md) (new)
+- [2. The business card while setting up](docs/decisions/business-card.md) (new)
+- [3. Not built for the business card](docs/decisions/business-card.md) (new)
+
 ### [engine-mcp](docs/decisions/engine-mcp.md): The outside-assistant (MCP) door for an engine business (5 sections, listed 2026-11-28)
 
 - [The rule](docs/decisions/engine-mcp.md) (new)

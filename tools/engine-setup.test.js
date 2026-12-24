@@ -31,20 +31,21 @@ module.exports = kit.guard('engine setup', async ({ check }) => {
   check(s1.firstRun === false, 'a business with a name is no longer on its first run');
   await facts.setBusinessProfile(w.env, { address: '12 Main Road, Empangeni' }, CTX);
   const s2 = await read();
-  check(s2.items[0].done && s2.next.id === 'customers' && s2.remaining === 4, 'a name and an address make the details done; the customers come next');
+  check(s2.items[0].done && s2.items.map((i) => i.id).join() === 'profile,card,customers,suppliers,products,bank' && s2.next.id === 'card' && s2.remaining === 5, 'a name and an address make the details done; the business card comes next, now that there is a name to put on it');
   await facts.recordParty(w.env, { kind: 'organisation', name: 'Tile Co', roles: ['supplier'] }, CTX);
+  await facts.setCard(w.env, { live: true, phone: '035 789 1234' }, CTX);
   const s3 = await read();
-  check(s3.items[2].done && !s3.items[1].done && s3.next.id === 'customers', 'a supplier makes suppliers done and does not make customers done; the first undone item is still the one offered');
+  check(s3.items[1].done && s3.items[3].done && !s3.items[2].done && s3.next.id === 'customers', 'a supplier makes suppliers done and does not make customers done; the first undone item is still the one offered');
   await facts.recordParty(w.env, { kind: 'person', name: 'Naidoo', roles: ['customer'] }, CTX);
   await facts.createItem(w.env, { sku: 'PINE', name: 'Pine board', unit: 'm' }, CTX);
   const s4 = await read();
-  check(s4.items[1].done && s4.items[3].done && s4.next.id === 'bank' && s4.remaining === 1, 'a customer and a product turn their items done; the bank account is what is left');
+  check(s4.items[2].done && s4.items[4].done && s4.next.id === 'bank' && s4.remaining === 1, 'a customer and a product turn their items done; the bank account is what is left');
   await facts.addBankAccount(w.env, { name: 'FNB Business' }, CTX);
   const s5 = await read();
-  check(s5.next.id === 'opening' && s5.remaining === 1 && s5.items.length === 6 && s5.allDone === false, 'once a bank account exists, "what you start with" (opening balances) is the last item offered');
+  check(s5.next.id === 'opening' && s5.remaining === 1 && s5.items.length === 7 && s5.allDone === false, 'once a bank account exists, "what you start with" (opening balances) is the last item offered');
   await facts.postJournal(w.env, { date: '2026-03-01', kind: 'opening', reason: 'Opening balances', lines: [{ account: '1000', debitMinor: 4200000 }, { account: '3000', creditMinor: 4200000 }] }, CTX);
   const s6 = await read();
-  check(s6.allDone === true && s6.next === null && s6.remaining === 0 && s6.items.every((i) => i.done), 'with all six on record nothing is left and no item is offered');
+  check(s6.allDone === true && s6.next === null && s6.remaining === 0 && s6.items.every((i) => i.done), 'with all seven on record nothing is left and no item is offered');
 
   // who may ask
   const cap = capabilities.READS.find((q) => q.id === 'setup.status');

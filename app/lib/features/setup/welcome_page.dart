@@ -6,7 +6,10 @@ import 'package:flutter/material.dart';
 import '../../engine/engine_api.dart';
 
 class WelcomePage extends StatefulWidget {
-  const WelcomePage({super.key, required this.api, required this.onDone});
+  const WelcomePage({super.key, required this.api, required this.onDone, this.card});
+
+  /// Offered straight after the name; null where there is none.
+  final WidgetBuilder? card;
   final EngineApi api;
   final VoidCallback onDone;
 
@@ -23,6 +26,14 @@ class _WelcomePageState extends State<WelcomePage> {
   int? _actionId;
   String? _proposed;
   String? _failed;
+
+  /// The name is on record: the card is offered.
+  bool _named = false;
+
+  Future<void> _makeCard() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: widget.card!));
+    if (mounted) widget.onDone();
+  }
 
   @override
   void dispose() {
@@ -75,7 +86,11 @@ class _WelcomePageState extends State<WelcomePage> {
     if (!mounted) return;
     if (ok) {
       WelcomePage.seen = true;
-      widget.onDone();
+      if (widget.card == null) return widget.onDone();
+      setState(() {
+        _busy = false;
+        _named = true;
+      });
     } else {
       setState(() {
         _busy = false;
@@ -95,6 +110,15 @@ class _WelcomePageState extends State<WelcomePage> {
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        if (_named) ...[
+          Text('$proposed is on record.', key: const Key('welcome-named'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
+          const Padding(padding: EdgeInsets.only(top: 12, bottom: 20), child: Text('Want a business card to go with it? It is a small page with your name, logo and numbers, to send on WhatsApp. It takes a minute, and you can change it whenever you like.')),
+          Row(children: [
+            TextButton(key: const Key('welcome-card-later'), onPressed: widget.onDone, child: const Text('Not now')),
+            const Spacer(),
+            FilledButton(key: const Key('welcome-card'), onPressed: _makeCard, child: const Text('Make my card')),
+          ]),
+        ] else ...[
         const Text("Hello. I'm The Office.", key: Key('welcome-hello'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
         const Padding(padding: EdgeInsets.only(top: 12, bottom: 20), child: Text('I keep track of your business so you do not have to. I only record what you approve.')),
         if (proposed == null) ...[
@@ -114,6 +138,7 @@ class _WelcomePageState extends State<WelcomePage> {
           ])),
         ],
         if (_failed != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_failed!, key: const Key('welcome-failed'))),
+        ],
       ]),
     );
   }
