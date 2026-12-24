@@ -45,7 +45,7 @@ class _Office extends FixtureEngineApi implements FinderApi {
               <String, Object?>{'partyId': 2, 'partyName': 'Dube Interiors', 'totalMinor': 920000, 'items': <Object?>[<String, Object?>{'ref': <String, Object?>{'kind': 'document', 'id': 4}, 'number': 4, 'dueOn': '2027-01-02', 'daysLate': 0, 'outstandingMinor': 920000}]},
             ]}}),
         '/engine/reports/aged-payables' => const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'totalMinor': 0, 'buckets': <String, Object?>{}, 'rows': <Object?>[]}}),
-        _ => super.read(path),
+        _ => await super.read(path),
       };
 
   @override
