@@ -7,7 +7,10 @@ import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/ui/live_words.dart';
+import '../../core/ui/voice_switch.dart';
+import '../../core/spoken_answer.dart';
 import '../../core/unprompted.dart';
+import '../../core/voice_mode.dart';
 import '../../data/speech_input.dart';
 import '../../accessibility.dart' show reducedMotion;
 import 'orb_answer_view.dart';
@@ -101,8 +104,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
     }
   }
 
-  Future<void> _listen(PageInfo page, SpeechInput mic) async {
+  VoiceMode? get _voice => _registry.house?.voice;
+
+  /// [byItself]: voice mode goes on listening after its answer.
+  Future<void> _listen(PageInfo page, SpeechInput mic, {bool byItself = false}) async {
     final turn = ++_turn;
+    _voice?.hush();   // a tap while it talks: it stops, and listens
+    _voice?.stir();
     _typing.unfocus();
     setState(() { _open = true; _listening = true; _unheard = false; _failed = false; });
     String? words;
@@ -113,12 +121,22 @@ class _OrbOverlayState extends State<OrbOverlay> {
     }
     if (!mounted || turn != _turn || _registry.current?.at != page.at) return;
     final heard = words?.trim() ?? '';
-    setState(() { _listening = false; _unheard = heard.isEmpty; });
-    if (heard.isNotEmpty) await _ask(page, heard);
+    setState(() { _listening = false; _unheard = heard.isEmpty && !byItself; });
+    if ((_voice?.on ?? false) && endsTheTalk(heard)) return _close();
+    if (heard.isNotEmpty) await _ask(page, heard, spoken: true);
+  }
+
+  /// Voice mode: says the answer on show, then listens for the next thing.
+  Future<void> _sayIt(PageInfo page) async {
+    final a = _answer, v = _voice, mic = _registry.house?.speech, turn = _turn;
+    if (a == null || v == null) return;
+    final goOn = await v.tell(a);
+    if (goOn && mic != null && mounted && _open && turn == _turn && identical(_answer, a) && _registry.current?.at == page.at) await _listen(page, mic, byItself: true);
   }
 
   /// Whatever was being listened to no longer counts.
   void _hush() {
+    _voice?.hush();
     if (!_listening) return;
     _turn += 1;
     unawaited(_registry.house?.speech?.stop());
@@ -128,7 +146,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
   /// The page was left while it listened; and at Home there is nothing for the panel to stand on.
   void _moved() {
     if (!mounted) return;
-    if (_listening && _registry.current?.at != _forPage) _hush();
+    if (_registry.current?.at != _forPage && (_listening || _open)) _hush();
     if (_open && _registry.atHome) setState(() => _open = false);
   }
 
@@ -156,7 +174,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
   String? _last;          // the capability that answered the last question on this page
   DateTime? _lastAt;
 
-  Future<void> _ask(PageInfo page, String sentence) async {
+  Future<void> _ask(PageInfo page, String sentence, {bool spoken = false}) async {
     final ask = _way(page);
     if (ask == null || sentence.trim().isEmpty) return;
     _hush();
@@ -175,11 +193,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
       _reset(key);
       _close();
       unawaited(nav!.push(MaterialPageRoute<void>(builder: (_) => to)));
+      if (spoken) unawaited(_voice?.say('Here is ${go!.title}.'));
       return;
     }
     _last = got?.capability;
     _lastAt = got?.capability == null ? null : DateTime.now();
     setState(() { _answer = got; _failed = got == null; _loading = false; });
+    if (spoken) await (got == null ? _voice?.say('I could not answer that. Tap the orb to try again.') : _sayIt(page));
   }
 
   @override
@@ -233,6 +253,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
 
   Widget _head(PageInfo page) => Row(children: [
         Expanded(child: Text(askingAbout(page), key: const Key('orb-scope'), style: const TextStyle(color: _ink, fontWeight: FontWeight.w600))),
+        if (_way(page) != null) VoiceSwitch(voice: _voice, small: true, onTurnedOn: () => unawaited(_sayIt(page))),
         IconButton(key: const Key('orb-close'), tooltip: 'Close', visualDensity: VisualDensity.compact, onPressed: _close, icon: const Icon(Icons.close, size: 18, color: _quiet)),
       ]);
 
@@ -243,6 +264,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
         else ...[
           if (_listening) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Listening. Tap the orb when you are done.', key: Key('orb-listening'), style: TextStyle(color: _orbRed, fontSize: 14))),
           if (_listening) Padding(padding: const EdgeInsets.only(bottom: 8), child: LiveWords(mic: _registry.house?.speech, style: const TextStyle(color: _ink, fontSize: 16, height: 1.35))),
+          if (_voice != null) ListenableBuilder(listenable: _voice!, builder: (_, __) => _voice!.speaking ? const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Speaking. Tap the orb to cut in.', key: Key('orb-speaking'), style: TextStyle(color: _orbRed, fontSize: 14))) : const SizedBox.shrink()),
           if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: _grey)),
           if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),

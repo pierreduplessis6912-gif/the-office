@@ -8,13 +8,23 @@ import '../../core/ui/chip_group.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/figure.dart';
 import '../../core/ui/letter_card.dart';
+import '../../core/ui/live_words.dart';
 import '../../core/ui/orb_view.dart';
 import '../../core/ui/room_row.dart';
+import '../../core/ui/voice_switch.dart';
+import '../../core/voice_mode.dart';
+import '../../data/speech_input.dart';
 
 const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
 
 class AnswerScreen extends StatefulWidget {
-  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onPrint, this.onSend});
+  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onPrint, this.onSend, this.voice, this.mic, this.listening = false, this.onVoice});
+
+  /// Voice mode: it says the answer, then listens again with the answer still here. Null where there is none.
+  final VoiceMode? voice;
+  final SpeechInput? mic;
+  final bool listening;
+  final VoidCallback? onVoice;
   final SendLetter? onSend;
   final OrbAnswer answer;
   /// Opens the page of the record a line is about; and what can be printed of the answer. Null where there is nowhere to go (the gallery): the lines are then only read.
@@ -41,6 +51,20 @@ class _AnswerScreenState extends State<AnswerScreen> {
         ]),
       );
 
+  /// What voice mode is doing now, and what a tap on the orb does; the next question as it is heard.
+  Widget _voiceLine(VoiceMode v) => ListenableBuilder(
+        listenable: v,
+        builder: (_, __) => !v.on
+            ? const SizedBox.shrink()
+            : Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(widget.listening ? 'Listening. Say what is next, or "that\'s all".' : v.speaking ? 'Speaking. Tap the orb to cut in.' : 'Tap the orb to go on.', key: const Key('voice-line'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb)),
+                  if (widget.listening) LiveWords(mic: widget.mic, style: const TextStyle(fontSize: 17, color: OfficeColors.ink, height: 1.35)),
+                ]),
+              ),
+      );
+
   VoidCallback? _tap(BuildContext c, AnswerRow row) => row.sources.isNotEmpty ? () => _proof(c, row) : (row.open == null || widget.onOpen == null ? null : () => widget.onOpen!(row));
 
   @override
@@ -55,10 +79,12 @@ class _AnswerScreenState extends State<AnswerScreen> {
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(26, 20, 26, 32), children: [
         Row(children: [
-          const OrbView(size: 52),
+          VoicePulse(mic: widget.mic, listening: widget.listening, child: OrbView(key: const Key('answer-orb'), size: 52, state: widget.listening ? OrbState.listening : OrbState.rest, onTap: widget.onAgain)),
           const SizedBox(width: 14),
           Expanded(child: Text(a.title, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+          VoiceSwitch(voice: widget.voice, small: true, onTurnedOn: widget.onVoice),
         ]),
+        if (widget.voice != null) _voiceLine(widget.voice!),
         const SizedBox(height: 22),
         if (said != null) DrillStory(said),
         if (wordsOnly && notes.isNotEmpty) DrillStory(notes.first),

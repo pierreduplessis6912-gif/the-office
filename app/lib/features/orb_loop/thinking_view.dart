@@ -6,10 +6,13 @@ import '../../core/office_theme.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/live_words.dart';
 import '../../core/ui/orb_view.dart';
+import '../../core/ui/voice_switch.dart';
+import '../../core/voice_mode.dart';
 import '../../data/speech_input.dart';
 
 class ListeningView extends StatelessWidget {
-  const ListeningView({super.key, required this.thinking, required this.heard, required this.onOrb, this.mic});
+  const ListeningView({super.key, required this.thinking, required this.heard, required this.onOrb, this.mic, this.voice});
+  final VoiceMode? voice;
   final SpeechInput? mic;
   final bool thinking;
   final String heard;
@@ -36,6 +39,7 @@ class ListeningView extends StatelessWidget {
             ),
           const SizedBox(height: 14),
           Semantics(liveRegion: true, child: Text(thinking ? 'Reading your records…' : 'Listening… tap the orb when you are done', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+          if (voice != null) Padding(padding: const EdgeInsets.only(top: 18), child: VoiceSwitch(voice: voice)),
         ]),
       ),
     );

@@ -1,4 +1,6 @@
 // What the live app shows once signed in, put together in one place (a feature does not import another, so the joining lives here, beside live_main.dart): the orb loop is the front door and the six rooms are behind "Everything" (the earlier app is no longer reached from here), and both share one engine connection so a fresh Google sign-in for a money approval is asked for once.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'core/config.dart';
@@ -8,6 +10,7 @@ import 'data/phone_calendar.dart';
 import 'data/phone_calendar_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
+import 'data/speech_output_device.dart';
 import 'data/step_up.dart';
 import 'core/orb_answer.dart' show GoDoor, OrbGo;
 import 'core/page_scope.dart';
@@ -17,6 +20,7 @@ import 'core/ui/office_rooms.dart';
 import 'core/ui/papers_page.dart';
 import 'core/ui/room_page.dart';
 import 'core/ui/todo_page.dart';
+import 'core/voice_mode.dart';
 import 'data/calendar.dart';
 import 'data/finder.dart';
 import 'data/orb_asker.dart';
@@ -57,6 +61,10 @@ class LiveHome {
   /// The orb over every page: it is given its ears and its way to ask here, once somebody is signed in.
   final PageScopeRegistry pages;
   SpeechInput? _speech;
+  VoiceMode? _voice;
+
+  /// Nothing is said, and nothing listened to, once another app is in front or the screen is locked.
+  AppLifecycleListener? _front;
   final PhoneAlerts _alerts = createPhoneAlerts();
   final PhoneCalendar _phoneCalendar = createPhoneCalendar();
   late final DailySummary _summary = createDailySummary();
@@ -73,9 +81,12 @@ class LiveHome {
 
   Widget build(String token, VoidCallback onSignOut) {
     _speech ??= DeviceSpeechInput();
+    final voice = _voice ??= VoiceMode(DeviceSpeechOutput(), awake: DeviceScreenAwake());
+    _front ??= AppLifecycleListener(onHide: () { voice.away(true); unawaited(_speech?.stop()); }, onShow: () => voice.away(false));
     final api = _engine(officeApiBase, token);
     final found = foundDoorFor(api);
     void leave() {
+      if (voice.on) voice.flip();
       pages.house = null;
       onSignOut();
     }
@@ -84,6 +95,7 @@ class LiveHome {
     pages.house = OrbHouse(
       ask: (page) => OrbAsker.at(api, page.scope).ask,
       speech: _speech,
+      voice: voice,
       open: (context, row) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => found(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label)))),
       print: (context, ask) => openPrinted(context, api, ask),
       go: go,
@@ -91,7 +103,7 @@ class LiveHome {
     );
     return WelcomeGate(
       api: api,
-      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
+      child: LoopScreen(api: api, speech: _speech, voice: voice, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
     );
   }
 }

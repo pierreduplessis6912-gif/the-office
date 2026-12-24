@@ -12,6 +12,8 @@ dependencies:
   cupertino_icons: ^1.0.6
   flutter_native_calendar: ^0.3.0
   speech_to_text: ^7.4.0
+  flutter_tts: ^4.2.3   # voice mode: the phone's own voice (lib/data/speech_output_device.dart)
+  wakelock_plus: ^1.2.8   # voice mode: the screen stays on during a spoken conversation (the same file)
   http: ^1.2.2
   crypto: ^3.0.3   # SHA-256 for the sign-in challenge (lib/core/pkce.dart)
   google_fonts: ^6.2.1

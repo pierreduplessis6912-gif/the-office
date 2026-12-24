@@ -23,6 +23,7 @@ import '../../data/phone_calendar.dart';
 import '../../data/reminders.dart';
 import '../../data/stock.dart';
 import '../../data/speech_input.dart';
+import '../../core/voice_mode.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
@@ -36,7 +37,7 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.alerts, this.phoneCalendar, this.record, this.found, this.find, this.go});
+  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.voice, this.alerts, this.phoneCalendar, this.record, this.found, this.find, this.go});
 
   /// The page the person asked to have opened, by its key or its record; given by the app's joining file.
   final GoDoor? go;
@@ -57,6 +58,9 @@ class LoopScreen extends StatefulWidget {
   /// Null where there is no microphone (the person types).
   final SpeechInput? speech;
 
+  /// Voice mode; null where the phone has no voice.
+  final VoiceMode? voice;
+
   /// The phone's alarm clock for reminders that have a time; null where there is none (tests, the web).
   final PhoneAlerts? alerts;
 
@@ -68,7 +72,7 @@ class LoopScreen extends StatefulWidget {
 }
 
 class _LoopScreenState extends State<LoopScreen> {
-  late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech, onGo: _goTo);
+  late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech, voice: widget.voice, onGo: _goTo);
   List<AttentionEntry> _attention = <AttentionEntry>[];
 
   /// The phone's alarms, THEN its calendar, one after the other: each may ask Android for a permission, and Android answers only one such question at a time (asked together, the second came back "not determined").
@@ -120,6 +124,7 @@ class _LoopScreenState extends State<LoopScreen> {
   }
 
   Future<void> _open(Widget page) async {
+    _c.quiet();
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) _c.refresh();
   }
@@ -231,9 +236,9 @@ class _LoopScreenState extends State<LoopScreen> {
         return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type);
       case LoopPhase.listening:
       case LoopPhase.thinking:
-        return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech);
+        return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech, voice: _c.voice);
       case LoopPhase.answer:
-        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
+        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, voice: _c.voice, mic: _c.speech, listening: _c.again, onVoice: _c.sayIt, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
       case LoopPhase.unclear:
         return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why);
     }

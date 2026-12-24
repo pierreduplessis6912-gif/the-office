@@ -2,6 +2,8 @@
 import 'package:flutter/foundation.dart';
 
 import '../../core/orb_answer.dart';
+import '../../core/spoken_answer.dart';
+import '../../core/voice_mode.dart';
 import '../../data/orb_asker.dart';
 import '../../data/speech_input.dart';
 import 'embers.dart';
@@ -11,7 +13,13 @@ enum LoopPhase { resting, listening, thinking, answer, unclear }
 typedef EmbersLoader = Future<List<EmberCount>> Function();
 
 class LoopController extends ChangeNotifier {
-  LoopController({required this.loadEmbers, required this.ask, this.speech, this.onGo});
+  LoopController({required this.loadEmbers, required this.ask, this.speech, this.voice, this.onGo});
+
+  /// Voice mode (core/voice_mode.dart); null where the phone has no voice.
+  final VoiceMode? voice;
+
+  /// Voice mode is listening for the next thing while the answer stays on the screen.
+  bool again = false;
 
   /// Opens a page that was asked for; false when it cannot be opened from here.
   final bool Function(OrbGo go)? onGo;
@@ -49,16 +57,18 @@ class LoopController extends ChangeNotifier {
   /// Why the last try ended on the 'did not catch that' screen, in plain words, so it is not a guess.
   String? why;
 
-  Future<void> speak() async {
+  Future<void> speak({bool byItself = false}) async {
     final mic = speech;
     if (mic == null) return;
-    if (phase == LoopPhase.listening) {
+    if (phase == LoopPhase.listening || again) {
       await mic.stop();
       return;
     }
     if (phase == LoopPhase.thinking) return;
     final turn = ++_turn;
-    phase = LoopPhase.listening;
+    voice?.hush();   // a tap while it talks: it stops, and listens
+    voice?.stir();
+    if (byItself) { again = true; } else { phase = LoopPhase.listening; }
     heard = '';
     why = null;
     _tell();
@@ -70,13 +80,17 @@ class LoopController extends ChangeNotifier {
       why = 'the microphone step stopped: ${_short(e)}';
     }
     if (turn != _turn || _gone) return;
+    again = false;
+    if ((voice?.on ?? false) && words != null && endsTheTalk(words)) return rest();
     if (words == null || words.trim().isEmpty) {
+      if (byItself) return _tell();   // nothing more was asked: the answer stays, and a tap goes on
       why ??= 'the phone heard no words';
       phase = LoopPhase.unclear;
       _tell();
+      await voice?.say('I did not catch that. Tap the orb to try again.');
       return;
     }
-    await _think(words.trim(), turn);
+    await _think(words.trim(), turn, spoken: true);
   }
 
   static String _short(Object e) {
@@ -90,7 +104,24 @@ class LoopController extends ChangeNotifier {
     await _think(s, ++_turn);
   }
 
-  Future<void> _think(String sentence, int turn) async {
+  /// Stops talking and listening, and leaves the screen as it is: another page is being opened over it.
+  void quiet() {
+    voice?.hush();
+    if (!again) return;
+    _turn++;
+    again = false;
+    speech?.stop();
+    _tell();
+  }
+
+  /// Says the answer on the screen, then listens for the next thing.
+  Future<void> sayIt() async {
+    final a = answer, v = voice, turn = _turn;
+    if (a == null || v == null || phase != LoopPhase.answer) return;
+    if (await v.tell(a) && turn == _turn && !_gone && phase == LoopPhase.answer) await speak(byItself: true);
+  }
+
+  Future<void> _think(String sentence, int turn, {bool spoken = false}) async {
     heard = sentence;
     phase = LoopPhase.thinking;
     _tell();
@@ -117,11 +148,19 @@ class LoopController extends ChangeNotifier {
       phase = LoopPhase.answer;
     }
     _tell();
+    if (!spoken) return;   // what was typed is read, not said
+    if (phase == LoopPhase.answer) {
+      await sayIt();
+    } else {
+      await voice?.say(go != null && phase == LoopPhase.resting ? 'Here is ${go.title}.' : 'I could not answer that. Tap the orb to try again.');
+    }
   }
 
   /// Back to the resting orb. Anything still being read is dropped.
   void rest() {
     _turn++;
+    voice?.hush();
+    again = false;
     speech?.stop();
     phase = LoopPhase.resting;
     answer = null;

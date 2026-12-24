@@ -18,8 +18,20 @@ Pierre, 2026-12-24: "How is the orb taking spoken word internally now? And are t
 - **Voice notes are heard by the newer Whisper** (`whisper-large-v3-turbo`, the same price band), and by the older one only when the newer cannot be reached. No language is forced, and no names from the business are sent.
 - **The words appear as they are said** (Pierre, 19:31: "I want a similar feel to using claude when talking"), on Home and on the small orb, and the orb moves with the voice (`LiveSpeech`, `app/lib/core/ui/live_words.dart`). A phone set to less motion keeps the orb still.
 
-## 3. Not decided on hearing
+## 3. Voice mode
+
+Pierre, 2026-12-24, 19:31: "I want a similar feel to using claude when talking"; to the plan below, 19:40: "Lets add it". Built (`app/lib/core/voice_mode.dart`, `spoken_answer.dart`), one switch shared by the big orb and the small one:
+
+- **Off unless switched on,** and off again when the app is started afresh, so it never reads out what a customer owes while they stand there. The switch is where the orb is being talked to, never on Home.
+- **The Office's own sentence is said;** the figures stay on the screen. Money is said as "9200 rand 50", "#4" as "number 4". A long answer is cut at a sentence. What was typed is not said.
+- **It listens again by itself** after speaking, with the answer still there. Silence ends that round and a tap goes on; "that's all" or "stop" ends the talk.
+- **It never listens for a yes.** Where something must be approved or a message sent, it says so and waits for a tap.
+- **A tap cuts it off** and listens. Cutting in by talking is not built: the phone would hear its own voice.
+- **The phone's own voice** (`flutter_tts`), South African English when the phone is in English and has it. The words are not sent to a voice service by The Office; whether the phone's own voice uses the network is the phone's setting.
+- **The screen stays on** for three minutes after the last thing said (`wakelock_plus`), because a locked phone would end the talk. Another app in front, or a locked screen, silences it at once.
+
+## 4. Not decided on hearing
 
 - **Names.** Phones and models get names wrong ("Sipho" was heard as "Sipo", "Sepo" and "Cpol"). A hint list helps, on the phone (a later version of the plugin, Android 13 and up) or on Cloudflare, but it sends customers' names along with the request. Pierre's decision.
 - **Another model for the orb itself.** To be chosen on about 20 real sentences in his own voice, with names, amounts, Afrikaans words and site noise, not on sellers' own tests.
-- **Speaking back and going on by itself.** The Office shows its answer; it does not say it aloud, and the next question needs a tap. Asked of Pierre 2026-12-24.
+- **A better voice than the phone's own,** and cutting in by talking.

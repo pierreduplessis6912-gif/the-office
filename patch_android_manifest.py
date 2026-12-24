@@ -90,6 +90,9 @@ QUERIES_BLOCK = """    <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
     </queries>
 """
 
@@ -107,6 +110,7 @@ for permission in PERMISSIONS:
 assert "com.linusu.flutter_web_auth_2.CallbackActivity" in final, "missing CallbackActivity after patch"
 assert "ScheduledNotificationReceiver" in final and "ScheduledNotificationBootReceiver" in final, "missing the phone alert receivers after patch"
 assert "android.speech.RecognitionService" in final, "missing speech recognition queries block after patch"
+assert "android.intent.action.TTS_SERVICE" in final, "missing the speaking service (voice mode) after patch"
 assert "EnableImpeller" in final, "missing Impeller flag after patch"
 print("All permissions, the CallbackActivity, and the Impeller flag confirmed present in manifest.")
 
