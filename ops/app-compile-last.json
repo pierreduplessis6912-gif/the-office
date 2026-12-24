@@ -1,14 +1,18 @@
 {
- "commit": "0c51b00",
- "when": "2026-12-24T17:34:04.208265+00:00",
- "analyze": "failure",
- "analyze_errors": 2,
- "analyze_error_lines": [
-  "error \u2022 The method 'LiveWords' isn't defined for the type '_OrbOverlayState'. Try correcting the name to the name of an existing method, or defining a method named 'LiveWords' \u2022 lib/features/orb/orb_o",
-  "error \u2022 The method 'VoicePulse' isn't defined for the type '_OrbOverlayState'. Try correcting the name to the name of an existing method, or defining a method named 'VoicePulse' \u2022 lib/features/orb/orb"
- ],
- "tests": "skipped",
+ "commit": "63611b9",
+ "when": "2026-12-24T17:37:54.407845+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "success",
  "failing_lines": [],
- "test_tail": [],
- "build": "skipped"
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "::endgroup::",
+  "",
+  "\ud83c\udf89 888 tests passed."
+ ],
+ "build": "success"
 }
