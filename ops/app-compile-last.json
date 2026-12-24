@@ -1,18 +1,13 @@
 {
- "commit": "2bfff68",
- "when": "2026-12-23T22:56:17.629086+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 867 tests passed."
+ "commit": "1116f2b",
+ "when": "2026-12-24T00:19:55.691564+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 Invalid constant value \u2022 lib/features/orb/orb_overlay.dart:246:242 \u2022 invalid_constant"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
