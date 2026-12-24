@@ -10,6 +10,8 @@ import { renderPdf } from "./print-render";
 import { logoBytes } from "./engine-print-logo";
 import type { Env } from "./types";
 import type { Member } from "./engine/operations";
+import { looksLikePreview } from "./engine/shares";
+import { shorten } from "./short-links";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
   const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
@@ -26,7 +28,8 @@ export async function handlePrintDoor(env: Env, url: URL, member: Member): Promi
     const made = await makeShare(env, member, url.searchParams.get("record"), CUSTOMER_LINK_TTL_MS);
     if (made.status !== "ok") return refusal(made);
     const sig = await signDocumentPath(env, made.path, CUSTOMER_LINK_TTL_MS);
-    return Response.json({ status: "ok", result: { url: `${url.origin}${made.path}?sig=${sig}`, shareId: made.shareId, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
+    const long = `${made.path}?sig=${sig}`, short = await shorten(env, long, made.title, CUSTOMER_LINK_TTL_MS);
+    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message: made.to.message, shareId: made.shareId, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
   }
   const asked = parsePrintAsk(url);
   if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });
@@ -45,11 +48,18 @@ export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
   return o.status === "ok" ? pdfResponse(o.model, env) : refusal(o);
 }
 
+const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+function previewCard(model: PrintModel): Response {
+  const title = model.subtitle ? `${model.title} ${model.subtitle}` : model.title, from = model.business.name.trim();
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
+}
+
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
 export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null): Promise<Response> {
   const o = await openShareLink(env, url.pathname, { userAgent });
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
-  const r = await pdfResponse(o.model, env);
+  // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
+  const r = looksLikePreview(userAgent) ? previewCard(o.model) : await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

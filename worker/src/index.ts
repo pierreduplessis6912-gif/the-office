@@ -43,6 +43,7 @@ import { takeSnapshot } from "./backup";
 import { readOnlyRefusal } from "./freeze";
 import { adminTargetBusiness, callBusiness, forwardToBusiness, routeRequest } from "./routing";
 import { isBusinessId, lookupAccessForEmail, normaliseEmail } from "./directory";
+import { expand, isShortPath, linkEnded } from "./short-links";
 import { handleJoinPost, handleSignupPost, handleUnknownAccount, maybeHandoverPage } from "./signup";
 import { cancelledPage, createOrder, handleNotification, payPage, returnPage } from "./billing";
 import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
@@ -4271,23 +4272,32 @@ function minBuildField(env: Env): { minAppBuild?: number } {
   return n === undefined ? {} : { minAppBuild: n };
 }
 
+async function answerRequest(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  // Before the switch to object mode: an administrator naming a business (with the admin key) reaches that business's object, so data can be copied into it and checked while everyone else is still served
+  // from the database. Without the key, the header, or business objects on this deployment, nothing changes.
+  if (env.BUSINESS_MODE !== "object") {
+    const targeted = await adminTargetBusiness(request, env);
+    if (targeted) return forwardToBusiness(request, env, targeted);
+  }
+  if (env.BUSINESS_MODE === "object" && env.BUSINESS) {
+    // A preflight needs no data, so it never goes to an object.
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(request, env) });
+    const route = await routeRequest(request, env);
+    if (route.kind === "business") return forwardToBusiness(request, env, route.businessId);
+    if (route.kind === "refuse") return Response.json({ error: route.error }, { status: route.status, headers: corsHeadersFor(request, env) });
+    // Otherwise the Worker answers it itself: a public route, a refusal (no usable session, a wrong admin key) or a shared-layer admin route. No object is woken.
+  }
+  return serveRequest(request, env, ctx);
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-    // Before the switch to object mode: an administrator naming a business (with the admin key) reaches that business's object, so data can be copied into it and checked while everyone else is still served
-    // from the database. Without the key, the header, or business objects on this deployment, nothing changes.
-    if (env.BUSINESS_MODE !== "object") {
-      const targeted = await adminTargetBusiness(request, env);
-      if (targeted) return forwardToBusiness(request, env, targeted);
+    // A short link to a customer's document (short-links.ts): the same request with its long address, checked exactly as the long one is. Whatever stops it, the person reads plain words.
+    if (isShortPath(new URL(request.url).pathname)) {
+      const long = await expand(request, env), opened = long === null ? null : await answerRequest(long, env, ctx);
+      return opened?.ok ? opened : linkEnded();
     }
-    if (env.BUSINESS_MODE === "object" && env.BUSINESS) {
-      // A preflight needs no data, so it never goes to an object.
-      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(request, env) });
-      const route = await routeRequest(request, env);
-      if (route.kind === "business") return forwardToBusiness(request, env, route.businessId);
-      if (route.kind === "refuse") return Response.json({ error: route.error }, { status: route.status, headers: corsHeadersFor(request, env) });
-      // Otherwise the Worker answers it itself: a public route, a refusal (no usable session, a wrong admin key) or a shared-layer admin route. No object is woken.
-    }
-    return serveRequest(request, env, ctx);
+    return answerRequest(request, env, ctx);
   },
 
   // Mail sent to the business's own address (Cloudflare Email Routing, engine/email.ts): kept in the inbox, never acted on. A refusal bounces with a plain reason. In object mode this Worker's database holds no business data, so the door says it is not connected there yet.

@@ -109,6 +109,15 @@ void main() {
       expect(opened!.queryParameters['text'], 'Hi, here is your Invoice #7 from Zululand Flooring: https://x.example/engine/share/abc/pdf?sig=s');
     });
 
+    test('it goes to the customer, by name and number, with words that say what it is', () {
+      Map<String, Object?> answer(String? phone) => <String, Object?>{'status': 'ok', 'result': <String, Object?>{'url': 'https://x.example/d/invoice-56-k7mq2xp9wd', 'expiresInSeconds': 5184000, 'title': 'Invoice #56', 'to': 'Pierre\'s Plumbing', 'phone': phone, 'message': 'Hi Pierre\'s Plumbing\n\nHere is invoice #56.'}};
+      final known = parseShare(200, answer('083 123 4567')).link!;
+      expect(whatsAppTo(known.phone, known.message).path, '/27831234567');
+      expect(known.message, 'Hi Pierre\'s Plumbing\n\nHere is invoice #56.\n\nhttps://x.example/d/invoice-56-k7mq2xp9wd');
+      expect(known.opensAt, 'To Pierre\'s Plumbing, 083 123 4567');
+      expect(parseShare(200, answer(null)).link!.opensAt, startsWith('No number is saved for Pierre\'s Plumbing'));
+    });
+
     testWidgets('copying puts the message on the clipboard', (tester) async {
       final api = _Api(fixtures, const EngineResponse(200, link));
       String? copied;

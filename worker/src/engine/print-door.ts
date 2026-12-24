@@ -4,6 +4,8 @@ import type { Env } from "../types";
 import { invokeRead, type Member } from "./operations";
 import { checkBrandChange } from "./brand";
 import { createShare, noteShareOpened, revokeShare } from "./facts";
+import { businessToday } from "./capabilities";
+import { shareMessage, type ShareTo } from "./share-message";
 import { newShareId, SHAREABLE_KINDS, shareFor, sharesOf } from "./shares";
 import { PRINTABLE_REPORTS, printRecord, printReport, type BrandPreview, type PrintOutcome } from "./print";
 
@@ -72,13 +74,13 @@ export async function shareAsked(env: Env, member: Member, record: string | null
 }
 
 /** Makes the link: the checks above, then the share is RECORDED (who made it, when it stops), and its path is returned for the Worker to sign. */
-export async function makeShare(env: Env, member: Member, record: string | null, ttlMs: number): Promise<{ status: "ok"; path: string; title: string; businessName: string; fileName: string; shareId: string } | Exclude<PrintOutcome, { status: "ok" }>> {
+export async function makeShare(env: Env, member: Member, record: string | null, ttlMs: number): Promise<{ status: "ok"; path: string; title: string; businessName: string; fileName: string; shareId: string; to: ShareTo } | Exclude<PrintOutcome, { status: "ok" }>> {
   const asked = await shareAsked(env, member, record);
   if (asked.status !== "ok") return asked;
   const shareId = newShareId();
   try { await createShare(env, { documentId: asked.id, shareId, expiresAt: new Date(Date.now() + ttlMs).toISOString() }, { actorEmail: member.email, contract: "document.share", contractVersion: 1 }); }
   catch (e) { return { status: "refused", code: (e as { code?: string }).code ?? "invalid_state", message: e instanceof Error ? e.message : "That could not be shared." }; }
-  return { status: "ok", path: shareLinkPath(asked.id, shareId), title: asked.title, businessName: asked.businessName, fileName: asked.fileName, shareId };
+  return { status: "ok", path: shareLinkPath(asked.id, shareId), title: asked.title, businessName: asked.businessName, fileName: asked.fileName, shareId, to: await shareMessage(env, member, asked.id, asked.title, asked.businessName, businessToday()) };
 }
 
 const NOT_THERE: PrintOutcome = { status: "refused", code: "not_found", message: "There is no such page." };   // however it fails, a stranger learns nothing more

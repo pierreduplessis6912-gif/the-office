@@ -51,6 +51,9 @@ def invoice(who, what, on, due, lines):
     return step(f"Invoice: {what}", "invoice.issue", {"draftId": d["id"], "expectedVersion": s["version"]}, ("documentId",))
 
 def main():
+    # the sample business had no name of its own, so its invoices and messages said nothing about who they were from
+    _, prof = call("GET", "/engine/business"); p0 = (prof.get("result") or {}); p0 = p0.get("profile") or p0
+    if not (p0.get("legalName") or p0.get("tradingName")): step("The sample business's own name", "business.profile.set", {"legalName": "Sample Floors and Blinds (Pty) Ltd", "tradingName": "Sample Floors and Blinds", "address": "1 Example Street, Richards Bay, 3900", "vatRegistered": True, "vatNumber": "4000000000"})
     st, who = call("GET", "/engine/find?kind=people&text=pierre&limit=20")
     there = [x for x in ((who.get("result") or {}).get("records") or []) if "plumb" in x["title"].lower()]
     if there: return {"already": True, "partyId": there[0]["ref"]["id"]}

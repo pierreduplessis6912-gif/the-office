@@ -9,8 +9,8 @@ import { outstandingForParty } from "./ledger";
 import { partyProfile } from "./parties";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const dayWords = (iso: string): string => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
-const amount = (minor: number): string => String((readable({ aMinor: minor }) as { a: string }).a);
+export const dayWords = (iso: string): string => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
+export const amount = (minor: number): string => String((readable({ aMinor: minor }) as { a: string }).a);
 /** At most this many invoices are named one by one; the total always covers them all. */
 export const NAMED = 5;
 

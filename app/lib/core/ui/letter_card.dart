@@ -49,7 +49,7 @@ class _LetterCardState extends State<LetterCard> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: OfficeColors.daylight, borderRadius: BorderRadius.circular(16), border: Border.all(color: OfficeColors.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('To ${widget.letter.to}', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
+          Text(widget.letter.phone == null ? 'To ${widget.letter.to}. No number is saved, so WhatsApp will ask who to send it to.' : 'To ${widget.letter.to}, ${widget.letter.phone}', key: const Key('letter-to'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
           TextField(key: const Key('letter-text'), controller: _text, enabled: !_busy, maxLines: null, keyboardType: TextInputType.multiline, style: const TextStyle(fontSize: 15, height: 1.35, color: OfficeColors.ink), decoration: const InputDecoration(border: InputBorder.none, isDense: true)),
           if (widget.letter.record != null) const Text('A link to the invoice goes with it.', style: TextStyle(fontSize: 12, color: OfficeColors.quiet)),
           const SizedBox(height: 10),

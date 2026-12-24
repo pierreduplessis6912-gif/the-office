@@ -1,0 +1,46 @@
+// SHORT LINKS TO A CUSTOMER'S DOCUMENT (docs/decisions/printing.md, "A link a customer will trust"). Pierre, 2026-12-24: "it sends a massive suspicious looking link". The long signed link stays exactly what it was; this only gives it a name a person can read:
+//   https://office.websitehub.co.za/d/invoice-56-k7mq2xp9wd
+// The code is ten random letters and digits (about 50 bits), kept in the SHARED database with the long link it stands for, because the front door has to find it before it knows which business it belongs to. Opening one is the same as opening the long one: the request is
+// handed on with the long address, so the signature, the business, the recorded share, stopping it and its end date are all checked where they always were. Nothing about the document or the customer is kept here.
+import type { Env } from "./types";
+
+const TABLE = "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, expires_at INTEGER NOT NULL)";
+const LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";   // no i, l, o, 0 or 1: it may be read out or typed
+const CODE = 10;
+const shared = (env: Env): D1Database => (env.SHARED_DB ?? env.OFFICE_DB) as D1Database;
+
+export function newCode(): string {
+  let out = "";
+  while (out.length < CODE) for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < 248 && out.length < CODE) out += LETTERS[b % 31];   // 248 = 8 x 31, so every letter is as likely as the next
+  return out;
+}
+/** "Invoice #56" as the readable part of the address. */
+export const slug = (title: string): string => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "document";
+
+/** The short path for a long one, or null when it could not be kept (the long link is then sent: a customer is never left without one). */
+export async function shorten(env: Env, target: string, title: string, ttlMs: number, now = Date.now()): Promise<string | null> {
+  if (!/^\/engine\/share\/[A-Za-z0-9_-]+\/pdf\?sig=[^\s#]+$/.test(target)) return null;   // only a customer's document link is ever given a short name
+  try {
+    const db = shared(env), code = newCode();
+    await db.prepare(TABLE).run();
+    await db.prepare("INSERT INTO short_links (code, target, expires_at) VALUES (?, ?, ?)").bind(code, target, now + ttlMs).run();
+    return `/d/${slug(title)}-${code}`;
+  } catch (e) { console.error(JSON.stringify({ level: "error", message: "a short link could not be kept", error: String((e as Error)?.message ?? e).slice(0, 200) })); return null; }
+}
+
+export const isShortPath = (path: string): boolean => path.startsWith("/d/");
+
+/** The request a short link stands for, with the long address in place of the short one; null when there is no such link or it has ended. */
+export async function expand(request: Request, env: Env, now = Date.now()): Promise<Request | null> {
+  const url = new URL(request.url), m = url.pathname.match(/^\/d\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10})$/);
+  if (!m || (request.method !== "GET" && request.method !== "HEAD")) return null;
+  try {
+    const row = await shared(env).prepare("SELECT target FROM short_links WHERE code = ? AND expires_at > ?").bind(m[1], now).first<{ target: string }>();
+    // the front door has no session to offer here, and must not pass one on: the document opens for anybody with the link, as itself
+    return row ? new Request(url.origin + row.target, { method: "GET", headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } }) : null;
+  } catch { return null; }   // no table yet: no link was ever made
+}
+
+/** What a person sees when a link no longer opens: plain words, and nothing about why or whose it was. */
+export const linkEnded = (): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>This link no longer works</title><body style="font-family:system-ui,sans-serif;background:#F6F1E9;color:#2B2622;margin:0;padding:18vh 24px;text-align:center"><h1 style="font-size:22px">This link no longer works</h1><p>Please ask the business that sent it to you for a new one.</p></body></html>`,
+  { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });

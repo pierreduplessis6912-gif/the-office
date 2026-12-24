@@ -29,6 +29,9 @@ export function looksLikeRobot(userAgent: string | null | undefined): boolean {
   return !/mozilla|safari|chrome|firefox|edg|opera|okhttp|cfnetwork|dart/i.test(ua);
 }
 
+/** The program a chat app sends ahead to draw the little card under a link. */
+export const looksLikePreview = (userAgent: string | null | undefined): boolean => /^whatsapp|facebookexternalhit|telegrambot|slackbot|discordbot|skypeuripreview|twitterbot|linkedinbot/i.test((userAgent ?? "").trim());
+
 const when = (iso: string): number => Date.parse(iso.includes("T") ? iso : iso.replace(" ", "T") + "Z");
 
 /** Every share made for a document (or all documents), folded from the events, newest first. */

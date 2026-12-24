@@ -182,10 +182,29 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   w.env.SESSION_SECRET = 'test-secret-for-links';
   const mint = await outer.handlePrintDoor(w.env, new URL('https://x.example/engine/export/share?record=document/' + inv.id), owner);
   const minted = await mint.json();
-  check(mint.status === 200 && minted.result.url.includes('/engine/share/') && /^[0-9a-f]{16}$/.test(minted.result.shareId) && minted.result.expiresInSeconds === 60 * 24 * 3600 && /Invoice/.test(minted.result.title), 'the door answers with a link good for sixty days');
+  check(mint.status === 200 && minted.result.url.includes('/d/invoice-') && /^[0-9a-f]{16}$/.test(minted.result.shareId) && minted.result.expiresInSeconds === 60 * 24 * 3600 && /Invoice/.test(minted.result.title), 'the door answers with a link good for sixty days');
   const rv = await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: JSON.stringify({ documentId: inv.id, shareId: minted.result.shareId }) }), w.env, owner);
   check(rv.status === 200 && (await rv.json()).result.revoked === 1, 'the stop door stops it');
   check((await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: 'nope' }), w.env, owner)).status === 422 && (await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'GET' }), w.env, owner)).status === 405, 'a bad request to it is refused in words');
+  // ---- a link a customer will trust, to the customer (Pierre, 2026-12-24: "it doesnt open to the customers number, it sends a massive suspicious looking link") ----
+  const S = kit.bundle('short-links.ts', 'short-links');
+  const inv2 = await (await outer.handlePrintDoor(w.env, new URL('https://x.example/engine/export/share?record=document/' + inv.id), owner)).json(), sh = inv2.result;
+  check(/^https:\/\/x\.example\/d\/invoice-[0-9]+-[a-hjkmnp-z2-9]{10}$/.test(sh.url) && sh.url.length < 60, `the link is short and says what it is (${sh.url})`);
+  check(typeof sh.to === 'string' && sh.message.startsWith(`Hi ${sh.to}\n\nHere is invoice #`) && /from Zululand Flooring/.test(sh.message) && /(still to be paid|paid in full)/.test(sh.message) && !/undefined|null|Minor/.test(sh.message), `the message is to the customer, by name, and says what is owed (${JSON.stringify(sh.message)})`);
+  const longOne = await S.expand(new Request(sh.url, { headers: { 'User-Agent': BROWSER, Cookie: 'office_session=abc' } }), w.env);
+  check(longOne && new URL(longOne.url).pathname.startsWith('/engine/share/') && new URL(longOne.url).searchParams.get('sig') && !longOne.headers.get('Cookie') && longOne.headers.get('User-Agent') === BROWSER, 'opening it is opening the long signed link, as a stranger, whoever is signed in');
+  const real = await outer.handleSharedPage(w.env, new URL(longOne.url), BROWSER);
+  check(real.status === 200 && real.headers.get('Content-Type') === 'application/pdf', 'and it is the document');
+  const card = await outer.handleSharedPage(w.env, new URL(longOne.url), 'WhatsApp/2.24'), html = await card.text();
+  check(card.headers.get('Content-Type').includes('text/html') && /og:title" content="[^"]*Invoice/i.test(html) && /From Zululand Flooring/.test(html) && !/R[0-9]/.test(html) && !html.includes(sh.to), 'the card WhatsApp draws says what it is and who from, never an amount or who it is for');
+  await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: JSON.stringify({ documentId: inv.id }) }), w.env, owner);
+  check((await outer.handleSharedPage(w.env, new URL(longOne.url), BROWSER)).status === 404, 'stopping it stops the short link too');
+  const code = sh.url.slice(-10);
+  for (const bad of ['/d/' + 'a'.repeat(10), '/d/invoice-1', '/d/', '/d/../auth/me', `/d/${code}x`]) check((await S.expand(new Request('https://x.example' + bad), w.env)) === null, `not a link: ${bad}`);
+  check((await S.expand(new Request(sh.url, { method: 'POST' }), w.env)) === null && (await S.expand(new Request(sh.url), w.env, Date.now() + TTL + 1000)) === null, 'only opened, never posted to; and it ends when the long one does');
+  check((await S.shorten(w.env, '/auth/me?sig=x', 'x', TTL)) === null && (await S.shorten({ OFFICE_DB: { prepare() { throw new Error('down'); } } }, '/engine/share/abc/pdf?sig=x', 'x', TTL)) === null, 'nothing but a customer document is given a short name; and when it cannot be kept, the long link still goes');
+  check(new Set(Array.from({ length: 500 }, () => S.newCode())).size === 500 && S.slug('Credit note #4 / A&B') === 'credit-note-4-a-b' && S.slug('###') === 'document', 'codes do not repeat, and the readable part is plain');
+  const end = S.linkEnded(); check(end.status === 404 && /no longer works/.test(await end.text()), 'a link that ended says so in plain words');
   void job;
 });
 

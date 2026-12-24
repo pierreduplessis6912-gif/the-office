@@ -103,6 +103,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       final unit = row['unit'] is String ? ' ${row['unit']}' : '';
       return '${row['description'] ?? ''} · ${_cell('quantityMilli', row['quantityMilli'], currency)}$unit × ${_cell('unitPriceMinor', row['unitPriceMinor'], currency)}';
     }
+    if (collection == 'allocations') return '${_cell('amountMinor', row['amountMinor'], currency)}${row['effective'] == false ? ', taken back' : ''}';
     if (collection == 'progress') {
       final unit = row['unit'] is String ? ' ${row['unit']}' : '';
       return '${row['description'] ?? ''} · ordered ${_cell('orderedMilli', row['orderedMilli'], currency)}$unit · arrived ${_cell('receivedMilli', row['receivedMilli'], currency)} · in stock ${_cell('stockedMilli', row['stockedMilli'], currency)} · still to come ${_cell('remainingMilli', row['remainingMilli'], currency)}';
@@ -116,7 +117,16 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     return parts.isEmpty ? '${row['id'] ?? ''}' : parts.join(' · ');
   }
 
+  /// A field as a person reads it: "Part paid", "No". The engine's own words stay as they are everywhere they are compared.
+  static String _shown(SliceField f) => switch (f.display) {
+        'true' => 'Yes',
+        'false' => 'No',
+        final s when RegExp(r'^[a-z]+(_[a-z]+)*$').hasMatch(s) => '${s[0].toUpperCase()}${s.substring(1).replaceAll('_', ' ')}',
+        final s => s,
+      };
+
   String _label(String key) {
+    if (key == 'allocations') return widget.kind == 'movement' ? 'Used for' : 'Paid and credited';
     final b = StringBuffer();
     for (final c in key.replaceAll('Minor', '').replaceAll('Milli', '').split('')) {
       if (c.toUpperCase() == c && c.toLowerCase() != c) {
@@ -339,12 +349,12 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
         Text(r.title, key: const Key('record-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         for (final f in r.fields)
-          if (f.display.isNotEmpty && f.key != 'currency')
+          if (f.display.isNotEmpty && f.key != 'currency' && !(widget.kind == 'document' && (f.key == 'kind' || f.key == 'number')))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 SizedBox(width: 130, child: Text(f.label, style: const TextStyle(color: Color(0xFF8A8A90)))),
-                Expanded(child: Text(f.display, style: const TextStyle(fontWeight: FontWeight.w500))),
+                Expanded(child: Text(_shown(f), style: const TextStyle(fontWeight: FontWeight.w500))),
               ]),
             ),
         if (_person) PersonRecords(api: widget.api, door: foundDoorFor(widget.api), partyId: widget.id, customer: _field(r, 'roles').toLowerCase().contains('customer'), supplier: _field(r, 'roles').toLowerCase().contains('supplier'), mayChange: r.actions.any((a) => a.capability == 'party.edit' && a.valid)),

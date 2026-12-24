@@ -56,20 +56,27 @@ class PrintButton extends StatelessWidget {
 class ShareLink {
   final String url, title, businessName;
   final int days;
-  const ShareLink({required this.url, required this.title, required this.businessName, required this.days});
+
+  /// Who it is for, their number when one is saved, and the engine's own words to go with it.
+  final String? to, phone, words;
+  const ShareLink({required this.url, required this.title, required this.businessName, required this.days, this.to, this.phone, this.words});
+
+  /// Where WhatsApp will open: the customer's own chat, or its list of chats.
+  String get opensAt => phone != null ? 'To ${to ?? 'the customer'}, $phone' : 'No number is saved for ${to ?? 'this customer'}, so WhatsApp will ask who to send it to. Add one under Change details on their page.';
 
   /// The message that goes with the link.
-  String get message => 'Hi, here is your $title${businessName.isEmpty ? '' : ' from $businessName'}: $url';
+  String get message => words != null ? '$words\n\n$url' : 'Hi, here is your $title${businessName.isEmpty ? '' : ' from $businessName'}: $url';
 }
 
 /// Parses the engine's answer; [problem] carries the engine's own words when it will not make one.
 ({ShareLink? link, String? problem}) parseShare(int status, Object? body) {
+  String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
   if (body is Map && status == 200 && body['status'] == 'ok' && body['result'] is Map) {
     final r = body['result'] as Map;
     final url = r['url'];
     if (url is String && url.isNotEmpty) {
       final secs = r['expiresInSeconds'];
-      return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60), problem: null);
+      return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60, to: text(r['to']), phone: text(r['phone']), words: text(r['message'])), problem: null);
     }
   }
   return (link: null, problem: body is Map && body['message'] is String ? body['message'] as String : 'That could not be shared. Try again.');
@@ -131,6 +138,7 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
   if (!context.mounted) return;
   await showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -143,11 +151,12 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
             key: const Key('share-whatsapp'),
             leading: const Icon(Icons.chat_outlined),
             title: const Text('Send on WhatsApp'),
+            subtitle: Text(link.opensAt, key: const Key('share-to')),
             onTap: () async {
               Navigator.of(ctx).pop();
               var opened = false;
               try {
-                opened = await (opener ?? _openOutside)(whatsAppUri(link.message));
+                opened = await (opener ?? _openOutside)(whatsAppTo(link.phone, link.message));
               } catch (_) {}
               if (!opened) messenger.showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened. Copy the link instead.')));
             },
