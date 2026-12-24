@@ -1,18 +1,14 @@
 {
- "commit": "a0077dc",
- "when": "2026-12-24T17:02:17.987115+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 884 tests passed."
+ "commit": "0c51b00",
+ "when": "2026-12-24T17:34:04.208265+00:00",
+ "analyze": "failure",
+ "analyze_errors": 2,
+ "analyze_error_lines": [
+  "error \u2022 The method 'LiveWords' isn't defined for the type '_OrbOverlayState'. Try correcting the name to the name of an existing method, or defining a method named 'LiveWords' \u2022 lib/features/orb/orb_o",
+  "error \u2022 The method 'VoicePulse' isn't defined for the type '_OrbOverlayState'. Try correcting the name to the name of an existing method, or defining a method named 'VoicePulse' \u2022 lib/features/orb/orb"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
