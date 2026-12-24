@@ -21,7 +21,7 @@ import 'engine/engine_api.dart';
 import 'engine/http_engine_api.dart';
 import 'engine/memory_room.dart';
 import 'engine/pack_rooms.dart' show InboxRoom;
-import 'engine/print_button.dart' show openPrinted;
+import 'engine/print_button.dart' show openPrinted, sendLetter;
 import 'engine/review_room.dart';
 import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
@@ -68,6 +68,7 @@ class LiveHome {
       speech: _speech,
       open: (context, row) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => found(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label)))),
       print: (context, ask) => openPrinted(context, api, ask),
+      send: (letter, message, {required copy}) => sendLetter(api, letter, message, copy: copy),
     );
     void leave() {
       pages.house = null;

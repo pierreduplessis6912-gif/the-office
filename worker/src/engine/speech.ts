@@ -59,6 +59,8 @@ export interface BillLine { description: string; quantityMilli: number; unit: st
 export const answerWith = (outcome: ReadOutcome) => ({ answerWith: outcome });
 /** A payload plus words added to the held answer. */
 export const withNote = (payload: unknown, note: string) => ({ payload, note });
+/** Something to send to a CUSTOMER, not a thing for the person to do: "send him a reminder", "remind Dube to pay", "a payment reminder". Never "remind me" or "put it on my list". */
+export const TO_CUSTOMER = /^(?!.*\b(?:remind|send) (?:me|us|myself)\b)(?!.*\b(?:my list|to-?do|forget)\b).*(?:\bsend\b.{1,60}\breminder\b|\bpayment reminder\b|\bremind\s+\S.*\b(?:pay|payment|paid|owes?|owing|outstanding)\b)/i;
 /** A sentence that says something is to be done: only such a sentence makes a reminder, whatever a model chose. (\"should\" is left out on purpose: \"we should quote the lounge in oak\" is an idea to remember.) */
 export const REMIND_WORDS = /\b(?:remind|reminder|don'?t forget|do not forget|forget to|need(?:s)? to|have to|got to|gotta|must|to-?do|put .{0,30} on my list|add .{0,30} to my list|note to self)\b/i;
 export const JOB_WORD = /\b(?:job|jobs|site|installation)\b/i;
@@ -104,6 +106,8 @@ export interface Speech {
   notWhen?: readonly RegExp[];
   /** NOT held for approval: a direct action that is the engine's own working copy or memory, answered in words */
   direct?: (values: Record<string, string | number | boolean>, ctx: BuildContext) => Promise<ReadOutcome | ReturnType<typeof askInstead>>;
+  /** what a direct entry leaves behind, so nobody is told the wrong thing about it: "done" has already been recorded and waits for no approval; "ready" is something for the person to check and send themselves, neither sent nor recorded */
+  outcome?: "done" | "ready";
   write?: { build: (values: Record<string, string | number | boolean>, ctx: BuildContext) => unknown | Promise<unknown> };
   /** a write the sentence itself must say (a model never acts on a sentence that only asked) */
   mustSay?: RegExp;
@@ -260,7 +264,7 @@ export const SPEECH: readonly Speech[] = [
     } } },
   { id: "reminder.add", tryIt: { say: "Remind me to buy dog food and get silicone for Naidoo's job" }, describes: "Make a reminder for something the person says they need to do. ONE sentence may hold SEVERAL things to do: give each its own entry in items.",
     arguments: { items: 'a list with one entry for EACH thing to do: {"what": that one thing in the person\'s own words, copied from the sentence (buy dog food), "about": a customer\'s or supplier\'s name, ONLY if the person named one for that thing, "onJob": true ONLY if the person said it is for that customer\'s job or site, "when": today, tomorrow or a weekday, ONLY if the person said a day for that thing, "at": the time exactly as the person said it (8am, 2:30pm, 14:00), ONLY if the person said a time for that thing}' },
-    permissions: ["party.read"], gate: "reminders.find", mustSay: REMIND_WORDS, notWhen: [/\?/], slots: { items: { kind: "reminders" } },
+    permissions: ["party.read"], gate: "reminders.find", mustSay: REMIND_WORDS, notWhen: [/\?/, TO_CUSTOMER], outcome: "done", slots: { items: { kind: "reminders" } },
     direct: async (_v, { env, member, text, reminders, today }) => {
       const made = await remindFor(env, member, { items: (reminders ?? []).map((r) => ({ text: r.text, dueOn: r.dueOn, dueTime: r.dueTime, about: r.about })), said: text.trim(), channel: "assistant" }, "interpret.reminder");
       const ids = new Set(made.reminders.map((m) => m.reminderId));
@@ -290,7 +294,7 @@ export const SPEECH: readonly Speech[] = [
       const all = await invokeRead(env, member, "memory.about", who);
       return all.status === "ok" ? { status: "ok", result: { ...(r.result as object), memories: (all.result as { memories: unknown[] }).memories.slice(0, 10), everythingAboutThem: true } } : r;
     } },
-  { id: "memory.note", tryIt: { say: "Remember that Naidoo wants the grey grout" }, describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },
+  { id: "memory.note", outcome: "done", tryIt: { say: "Remember that Naidoo wants the grey grout" }, describes: "Remember something the person says to remember (a note, a decision, an idea, a measurement or a promise).", arguments: { kind: `one of ${MEMORY_KINDS.join(", ")}`, about: "a customer's or supplier's name, only if the person named one" },
     permissions: ["party.read"], gate: "memory.recall", mustSay: REMEMBER_WORDS,   // the engine reads the sentence too: only a sentence that asks to remember something is remembered, whatever a model chose
     slots: { kind: { kind: "enum", param: "kind", values: MEMORY_KINDS }, about: { kind: "party", optional: true } },
     // a note is the PERSON'S OWN WORDS, never a model's paraphrase
@@ -450,7 +454,7 @@ export const SPEECH: readonly Speech[] = [
       if (!marginOk(m)) return askInstead("invalid", "A margin is a percentage from 0 up to, not including, 100, in tenths of a percent.");
       return { quotationId: scope.id, marginPercent: m };
     } } },
-  { id: "quotes.option_margin", gate: "quotes.compare", describes: "Set the margin of one of the what-if options on the quote the person is looking at (\"make the vinyl option 30 percent\", \"put the laminate option at 35\", \"add 2 points to the option\"). It changes only that working copy, at once; nothing on the books and nothing sent to a customer changes. Name the product the option swaps in only if the quote has more than one option. Only when they are on a quotation. For the quote itself use quotation.reprice.",
+  { id: "quotes.option_margin", outcome: "done", gate: "quotes.compare", describes: "Set the margin of one of the what-if options on the quote the person is looking at (\"make the vinyl option 30 percent\", \"put the laminate option at 35\", \"add 2 points to the option\"). It changes only that working copy, at once; nothing on the books and nothing sent to a customer changes. Name the product the option swaps in only if the quote has more than one option. Only when they are on a quotation. For the quote itself use quotation.reprice.",
     arguments: { margin: "the margin they asked for, as a number of percent (30 for thirty percent)", option: "the product the option swaps in, only if the person named one" },
     permissions: ["quotation.manage"], scope: { quotation: "quotationId" },
     slots: { margin: { kind: "quantity", allowZero: true }, option: { kind: "item", optional: true } },

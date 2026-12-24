@@ -7,6 +7,7 @@ import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/ui/approval_here.dart';
+import '../../core/ui/letter_card.dart';
 import '../../core/unprompted.dart';
 import '../../data/speech_input.dart';
 import '../../accessibility.dart' show reducedMotion;
@@ -85,6 +86,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
   bool _unheard = false;
   int _turn = 0;          // a question asked, or a page left, since: what comes back late is dropped
   final FocusNode _typing = FocusNode();
+  bool _ours = false;     // the keyboard came up for the panel: it stays until the keyboard is down again, so nothing typed on a card is lost between
+  bool _within = false;   // something in the panel is being typed in: its own box, a card being corrected, a message being changed
 
   OrbAsk? _way(PageInfo page) => page.ask ?? _registry.house?.ask(page);
 
@@ -288,6 +291,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
       ],
       for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
+      if (a.letter != null && _registry.house?.send != null) LetterCard(key: ValueKey(a.letter), letter: a.letter!, send: _registry.house!.send!),
       for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
       if (a.print != null && _registry.house?.print != null && _registry.navigator != null) TextButton.icon(key: const Key('orb-print'), onPressed: () => _registry.house!.print!(_registry.navigator!.context, a.print!), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: Text(a.printWords ?? 'Open as a PDF')),
       if (a.approvals.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
@@ -337,9 +341,10 @@ class _OrbOverlayState extends State<OrbOverlay> {
   Widget _orb(PageInfo page) {
     final pageKey = page.at;
     if (_forPage != pageKey) _reset(pageKey);
-    // never during input: with the keyboard up for the page, the orb steps out of the way entirely (it never covers what is being typed); up for the orb's own box, it stands on it
+    // never during input: with the keyboard up for the page, the orb steps out of the way entirely (it never covers what is being typed); up for something in the orb's own panel, it stands on it
     final keyboard = MediaQuery.of(context).viewInsets.bottom, inputOpen = keyboard > 0;
-    if (inputOpen && !(_open && _typing.hasFocus)) return const SizedBox.shrink();
+    if (_open && _within) { _ours = true; } else if (!inputOpen) { _ours = false; }
+    if (inputOpen && !_ours) return const SizedBox.shrink();
     final e = _hub.offered;
     final glow = e != null && !_open && _hub.gate.allow(e, widget.clock(), inputOpen: false);
     if (glow && !_emberCounted) { _emberCounted = true; _hub.gate.shown(widget.clock()); }
@@ -363,7 +368,12 @@ class _OrbOverlayState extends State<OrbOverlay> {
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(20), border: Border.all(color: OfficeColors.line), boxShadow: const [BoxShadow(color: Color(0x1F2B2623), blurRadius: 24, offset: Offset(0, 8))]),
-                  child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) _emberLine(e), _panel(page)])),
+                  child: Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onFocusChange: (within) { _within = within; if (mounted) _redraw.poke(); },
+                    child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) _emberLine(e), _panel(page)])),
+                  ),
                 ),
               Semantics(
                 button: true,

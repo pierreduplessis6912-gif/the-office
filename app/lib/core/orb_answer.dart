@@ -29,6 +29,16 @@ class AnswerView {
   const AnswerView(this.label, this.headline, this.rows);
 }
 
+/// A message written for somebody else (a reminder to a customer): shown on a card to check and change, and sent only by the person, from their own phone. [record] is the paper a link to it may go with ("document/6").
+class OrbLetter {
+  const OrbLetter({required this.to, required this.message, this.phone, this.record});
+  final String to, message;
+  final String? phone, record;
+}
+
+/// Hands a letter on as it now reads: to WhatsApp, or to the clipboard. Answers with what happened, in words.
+typedef SendLetter = Future<String> Function(OrbLetter letter, String message, {required bool copy});
+
 class OrbAnswer {
   final String title;
   final List<AnswerView> views;
@@ -56,10 +66,13 @@ class OrbAnswer {
   /// What the engine can print of this answer (a statement), as print_button.dart asks for it; [printWords] is what the button says.
   final String? print;
   final String? printWords;
-  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+
+  /// The message this answer wrote, for the person to send.
+  final OrbLetter? letter;
+  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.letter, this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
 
   OrbAnswer copyWith({String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
-      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
+      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, letter: letter, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

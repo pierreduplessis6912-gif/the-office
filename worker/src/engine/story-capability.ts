@@ -1,6 +1,7 @@
 // The reads the orb answers open questions from (story.ts). Each is asked through the same door as any read: validated here, permission-checked by the door, and it writes nothing.
 import type { ReadCapability } from "./capabilities";
 import { businessToday } from "./capabilities";
+import { paymentReminder } from "./payment-reminder";
 import { checkDate } from "./quotations";
 import { partyStory, periodOf, productSales, SALES_SORTS, spend, statement, yearBefore, type SalesSort } from "./story";
 
@@ -55,4 +56,13 @@ export const partyStoryRead: ReadCapability<{ partyId: number }> = {
   validate(p) { const b = base(p, ["partyId"]); if (!b.ok) return b; return whole(b.v.partyId) ? { ok: true, value: { partyId: b.v.partyId } } : bad("partyId must be a record number"); },
   async run(env, viewer, v) { return { ...(await partyStory(env, viewer, v.partyId, businessToday())), derivedBy: "story.partyStory" }; },
 };
-export const STORY_READS = [reportsSpend, partyStatement, reportsProductSales, partyStoryRead];
+export const paymentReminderRead: ReadCapability<{ partyId?: number; documentId?: number }> = {
+  id: "payment.reminder", label: "A message asking a customer to pay", permissions: ["receivables.read"],
+  validate(p) {
+    if (!isObj(p) || Object.keys(p).length !== 1 || !("partyId" in p || "documentId" in p)) return bad("give either partyId or documentId");
+    if (p.partyId !== undefined) return whole(p.partyId) ? { ok: true, value: { partyId: p.partyId } } : bad("partyId must be a record number");
+    return whole(p.documentId) ? { ok: true, value: { documentId: p.documentId } } : bad("documentId must be a record number");
+  },
+  async run(env, _v, v) { return { ...(await paymentReminder(env, v, businessToday())), derivedBy: "payment-reminder.paymentReminder" }; },
+};
+export const STORY_READS = [reportsSpend, paymentReminderRead, partyStatement, reportsProductSales, partyStoryRead];

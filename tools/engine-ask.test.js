@@ -23,7 +23,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const yb = S.yearBefore({ from: '2028-02-01', to: '2028-02-29' }); check(yb.from === '2027-02-01' && yb.to === '2027-02-28' && S.yearBefore({ from: '2026-01-01', to: '2026-10-03' }).to === '2025-10-03', 'and is held against the same days a year before, never against a whole year');
 
   // ---- a business with a history ----
-  const NEW = ['reports.spend', 'party.statement', 'reports.product_sales', 'party.story', 'records.find'];
+  const NEW = ['reports.spend', 'party.statement', 'payment.reminder', 'reminders.find', 'reports.product_sales', 'party.story', 'records.find'];
   const AV = [...kit.ALL_CAPABILITIES, ...NEW, 'party.create', 'item.create', 'location.create', 'stock.receive', 'stock.issue', 'invoice.issue', 'payment.record', 'expense.record', 'expense.void', 'supplier_invoice.record', 'memory.note', 'memory.recall', 'parties.find', 'receivables.query', 'inbox.find', 'party.edit', 'credit_note.issue', 'jobs.find', 'job.create'];
   const line = (description, q, price, itemId) => ({ description, quantityMilli: q, unit: itemId ? 'm2' : 'job', unitPriceMinor: price, taxBp: 1500, ...(itemId ? { itemId } : {}) });
   const drafts = [[2, '2025-08-10', [line('Oak vinyl', 10000, 30000, 1)]], [2, '2026-08-12', [line('Oak vinyl', 20000, 35000, 1), line('Grey vinyl', 5000, 20000, 2)]], [3, '2026-09-01', [line('Oak vinyl', 10000, 35000, 1), line('Fitting', 1000, 100000)]], [2, '2025-12-20', [line('Oak vinyl', 1000, 30000, 1)]], [3, '2026-09-20', [line('Vinyl offcuts', 1000, 5000)]]];
@@ -124,6 +124,28 @@ module.exports = kit.guard('ask', async ({ check }) => {
   check((await which('Why did we stop buying from Builders?')).name === 'Builders Warehouse' && (await which('Why did we stop invoicing Builders? They were a good customer')).name === 'Patel Builders' && ((await which('What happened with Builders?')).parties || []).length === 2, 'a short name that fits a customer and a supplier: the sentence says which, and when it does not the person is asked');
   const system = seen.length ? seen[seen.length - 1].messages[0].content : '';
   check(/Today is 2026-10-03/.test(system) && /never as the cause/.test(system), 'the conversation is told what day it is, and that what happened around then is not a cause');
+
+  // ---- a reminder to a customer is not a to-do, and nothing waits for approval unless it does (Pierre on his phone, 2026-12-24) ----
+  const added = (x, t) => (((x.wrote || {})[t] || {}).added || []).length;
+  const duId = (((await ask('What does Dube owe us?', [quick('receivables.query', { customer: 'Dube' })])).result || {}).party || {}).id, invId = ((((await ask('What does Dube owe us?', [quick('receivables.query', { customer: 'Dube' })])).result || {}).documents || []).find((d) => d.outstandingMinor > 0) || { ref: {} }).ref.id;
+  const invoicePage = { body: { scope: { kind: 'invoice', id: invId } } };
+  r = await ask('lets send him a reminder', [talk([tool('reminder.add', { items: [{ what: 'send him a reminder' }] }), tool('payment.reminder', {}), words("I've sent him a reminder."), words('The reminder to Dube is ready to check and send.')])], invoicePage);
+  const letter = ((r.reads || []).find((x) => x.capability === 'payment.reminder') || {}).result || {};
+  check(r.layer === 'conversation' && added(r, 'eng_reminder') === 0 && letter.measure === 'payment_reminder' && letter.record === `document/${invId}` && new RegExp(`Hi ${letter.name}`).test(letter.message) && /friendly reminder that R[\d ]+/.test(letter.message) && !/Minor|undefined|null/.test(letter.message), `"send him a reminder" on an invoice writes to the customer and puts nothing on the person's own list (${JSON.stringify([added(r, 'eng_reminder'), letter])})`);
+  check(r.reply && r.reply.text === 'The reminder to Dube is ready to check and send.' && (r.held || []).length === 0, `and it is never said to be sent (${JSON.stringify(r.reply)})`);
+  check(Object.keys(r.wrote).filter((t) => added(r, t) > 0).every((t) => ['captures', 'eng_interpretation', 'eng_observation'].includes(t)), 'writing the message records nothing');
+  r = await ask('Send Dube a payment reminder', [quick('payment.reminder', { customer: 'Dube' })]);
+  check(r.result && r.result.ref.id === duId && r.result.totalMinor > 0, `it can be asked for by name, from anywhere (${JSON.stringify(r.result).slice(0, 200)})`);
+  r = await ask('Send Timber City a payment reminder', [quick('payment.reminder', { customer: 'Timber City' }), talk([words('Timber City is a supplier.')])]);
+  check(!r.result, 'nobody who owes nothing is written to');
+  r = await ask('Send a payment reminder for this', [talk([tool('payment.reminder', {}), words('That one is paid.')]), quick('payment.reminder', {})], { body: { scope: { kind: 'invoice', id: 3 } } });
+  check((r.reads || []).length === 0 && !r.result && r.reply && r.reply.text === 'That one is paid.', `nor about an invoice that is paid (${JSON.stringify(r).slice(0, 200)})`);
+  r = await ask('Remind me to send Dube a reminder', [quick('reminder.add', { items: [{ what: 'send Dube a reminder' }] })]);
+  check(r.http === 200 && r.result && r.result.measure === 'reminders_added', `"remind me" is still a to-do (${JSON.stringify(r).slice(0, 200)})`);
+  r = await ask('we need to order trims for this', [talk([tool('reminder.add', { items: [{ what: 'order trims' }] }), words('That is on your list, waiting for your approval.'), words('That is on your list now.')])], invoicePage);
+  check(added(r, 'eng_reminder') === 1 && r.reply && r.reply.text === 'That is on your list now.', `a to-do is kept at once, so it is never said to wait for approval (${JSON.stringify(r.reply)})`);
+  r = await ask('we need to order trims for this', [talk([tool('reminder.add', { items: [{ what: 'order trims' }] }), words('It is waiting for your approval.')])], invoicePage);
+  check(r.reply === null, 'said twice, the words are dropped: the figures stand alone');
 
   // ---- a figure is said in rand or not at all (real run 51444862930 said 920000 for R9 200) ----
   const X = kit.bundle('engine/explain.ts', 'explain'), owes = { totalMinor: 920000, on: '2026-04-07', quantityMilli: 2500, documents: [{ number: 4, outstandingMinor: 920000 }] };

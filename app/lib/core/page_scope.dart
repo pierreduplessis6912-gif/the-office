@@ -31,11 +31,12 @@ class PageInfo {
 
 /// What the orb can do anywhere once somebody is signed in: ask, listen, open the record an answer is about, and print. Given by the app's joining file (live_home.dart).
 class OrbHouse {
-  const OrbHouse({required this.ask, this.speech, this.open, this.print});
+  const OrbHouse({required this.ask, this.speech, this.open, this.print, this.send});
   final OrbAsk Function(PageInfo page) ask;
   final SpeechInput? speech;
   final void Function(BuildContext context, AnswerRow row)? open;
   final void Function(BuildContext context, String ask)? print;
+  final SendLetter? send;
 }
 
 /// The tags of the pages open now, oldest first; the last is the one on top.

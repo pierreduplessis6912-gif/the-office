@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/orb_answer.dart' show OrbLetter;
 import 'engine_api.dart';
 import 'shared_links_page.dart';
 
@@ -79,6 +80,39 @@ Future<void> _copyToClipboard(String text) => Clipboard.setData(ClipboardData(te
 
 /// The WhatsApp address that opens the chooser with the message ready.
 Uri whatsAppUri(String message) => Uri.parse('https://wa.me/?text=${Uri.encodeQueryComponent(message)}');
+
+/// The same, straight to one number when it is known: +27 83 123 4567 or 083 123 4567 (a local number is a South African one until businesses have a country, claude/COUNTRY_SETTINGS.md).
+Uri whatsAppTo(String? phone, String message) {
+  final digits = (phone ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+  final to = digits.startsWith('00') ? digits.substring(2) : (digits.length == 10 && digits.startsWith('0') ? '27${digits.substring(1)}' : digits);
+  return to.length < 11 ? whatsAppUri(message) : Uri.parse('https://wa.me/$to?text=${Uri.encodeQueryComponent(message)}');
+}
+
+/// Hands on a message the person has read and may have changed, with a link to its paper when there is one. WhatsApp opens with it ready and the person presses send there.
+Future<String> sendLetter(EngineApi api, OrbLetter letter, String message, {required bool copy, LinkOpener? opener, Copier? copier}) async {
+  var words = message, missing = '';
+  if (letter.record != null) {
+    ShareLink? link;
+    try {
+      final r = await api.read('/engine/export/share?record=${Uri.encodeQueryComponent(letter.record!)}');
+      link = parseShare(r.status, r.body).link;
+    } catch (_) {}
+    if (link == null) {
+      missing = ' The link to the invoice could not be made, so it goes without one.';
+    } else {
+      words = '$message\n\nYou can see it here: ${link.url}';
+    }
+  }
+  if (copy) {
+    await (copier ?? _copyToClipboard)(words);
+    return 'Copied. Paste it into a message.$missing';
+  }
+  var opened = false;
+  try {
+    opened = await (opener ?? _openOutside)(whatsAppTo(letter.phone, words));
+  } catch (_) {}
+  return opened ? 'WhatsApp is open with your message. Press send there.$missing' : 'WhatsApp could not be opened. Copy it instead.';
+}
 
 Future<void> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId}) async {
   final messenger = ScaffoldMessenger.of(context);

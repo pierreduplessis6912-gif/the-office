@@ -152,6 +152,7 @@ function catalogue(): Entry[] {
     // ---- what open questions are answered from (docs/decisions/orb-ask.md)
     speechEntry("reports.spend"),
     speechEntry("party.statement"),
+    speechEntry("payment.reminder"),
     speechEntry("reports.product_sales"),
     speechEntry("party.story"),
     speechEntry("records.find"),

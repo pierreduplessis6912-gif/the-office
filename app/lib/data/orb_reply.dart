@@ -69,7 +69,8 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   final views = <AnswerView>[];
   final notes = <String>[];
   final drawn = <String>[];
-  String? cap, print, printWords;
+  String? cap, print, printWords, kept;
+  OrbLetter? letter;
   final reply = _map(b['reply']);
   final words = reply == null ? null : reply['text'];
   final hasWords = words is String && words.trim().isNotEmpty;
@@ -83,6 +84,9 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     if (a == null || a.views.isEmpty) continue;
     views.addAll(a.views);
     print = a.print ?? print;
+    letter = a.letter ?? letter;
+    // what was put on the person's list, or a message to send, says so itself: never "nothing has been recorded"
+    if (a.letter != null || _map(m['result'])?['measure'] == 'reminders_added') kept = a.footer;
     printWords = a.printWords ?? printWords;
     drawn.addAll(a.notes.where((n) => !notes.contains(n) && !drawn.contains(n)));
     cap = c;
@@ -102,7 +106,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     if (m == null || m['term'] is! String) continue;
     notes.add(m['forgot'] == true ? 'Removed from your glossary: ${m['term']}.' : 'Added to your glossary: ${m['term']} means ${m['meaning']}.');
   }
-  if (!hasWords && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
+  if (!hasWords && letter == null && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
   if (notes.isEmpty && views.isEmpty) notes.add('I could not answer that from what I can look at. Nothing was done.');
   final said = learnt is List && learnt.isNotEmpty;
   final waiting = held is List && held.isNotEmpty;
@@ -110,6 +114,6 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       ? 'Your glossary was updated. Nothing else has been recorded.'
       : waiting
           ? 'Nothing is done until you approve it.'
-          : 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
+          : kept ?? 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
+  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, letter: letter, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
 }

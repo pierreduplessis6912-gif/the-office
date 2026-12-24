@@ -7,13 +7,15 @@ import '../../core/ui/approval_here.dart';
 import '../../core/ui/chip_group.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/figure.dart';
+import '../../core/ui/letter_card.dart';
 import '../../core/ui/orb_view.dart';
 import '../../core/ui/room_row.dart';
 
 const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
 
 class AnswerScreen extends StatefulWidget {
-  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onPrint});
+  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onPrint, this.onSend});
+  final SendLetter? onSend;
   final OrbAnswer answer;
   /// Opens the page of the record a line is about; and what can be printed of the answer. Null where there is nowhere to go (the gallery): the lines are then only read.
   final void Function(AnswerRow row)? onOpen;
@@ -73,6 +75,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
         ],
         for (final n in (wordsOnly ? notes.skip(1) : notes))
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(n, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
+        if (a.letter != null && widget.onSend != null) LetterCard(letter: a.letter!, send: widget.onSend!),
         for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 12), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
         const SizedBox(height: 16),
         if (!deciding) Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),

@@ -1,6 +1,6 @@
 // The words for the reads behind open questions (story-capability.ts) and for searching everything recorded: declared as data like every other entry (speech.ts), run by the same runner.
 import { invokeRead } from "./operations";
-import type { Speech } from "./speech";
+import { askInstead, type Speech } from "./speech";
 import { PERIOD_WORDS, SALES_SORTS } from "./story";
 
 const PERIOD_SAYS = `one of ${PERIOD_WORDS.join(", ")}, only if the person said or clearly meant one`;
@@ -12,6 +12,14 @@ export const STORY_SPEECH: readonly Speech[] = [
     arguments: { supplier: "the supplier's or shop's name, only if the person gave one", period: PERIOD_SAYS }, slots: { supplier: { kind: "supplier", optional: true }, period: { kind: "period", optional: true } } },
   { id: "party.statement", tryIt: { say: "Make a statement for Naidoo Interiors", after: "invoice" }, describes: "A customer's STATEMENT of account: every invoice, credit and payment with the balance, ready to open as a PDF (\"generate a statement for Bon Hotel\"). The last three months when no period is said.",
     arguments: { customer: "the customer's name as the person said it", period: PERIOD_SAYS }, slots: { customer: { kind: "customer", param: "partyId" }, period: { kind: "period", optional: true } } },
+  { id: "payment.reminder", tryIt: { say: "Send Naidoo Interiors a payment reminder", after: "invoice" }, describes: "Write a message to a CUSTOMER asking them to PAY what they owe, ready for the person to check and send (\"send him a reminder\", \"remind Dube to pay\", \"chase them for the money\"). It goes to the customer: it is NOT a to-do for the person themselves (reminder.add is).",
+    arguments: { customer: "the customer's name, only if the person said one; leave it out for him, her or them on the page they are on" }, slots: { customer: { kind: "customer", param: "partyId", optional: true } },
+    notWhen: [/\b(?:remind|send) (?:me|us|myself)\b/i], outcome: "ready",
+    direct: async (v, { env, member, scope }) => {
+      const on = scope?.kind === "invoice" || scope?.kind === "document" ? { documentId: scope.id } : scope?.kind === "customer" ? { partyId: scope.id } : null;
+      const ask = v.customer === undefined ? on : { partyId: v.customer as number };
+      return ask === null ? askInstead("needs_page", "Say which customer, or open their invoice and ask again from there.") : invokeRead(env, member, "payment.reminder", ask);
+    } },
   { id: "reports.product_sales", describes: "What SOLD, by product, and the margin on each, for a period, and against the same days a year before (\"compare this year's vinyl sales to last year\", \"our top sellers by margin\"). This year so far when no period is said.",
     arguments: { product: "a word or two for the products wanted (vinyl, skirting), only if the person said", period: PERIOD_SAYS, compare: "year_before, only if the person wants it held against last year or the year before", sort: `what to rank by: one of ${SALES_SORTS.join(", ")}; margin when they say margin or profit` },
     slots: { product: { kind: "text", param: "words", max: 80, optional: true }, period: { kind: "period", optional: true }, compare: { kind: "enum", param: "compare", values: ["year_before"], optional: true }, sort: { kind: "enum", param: "sort", values: SALES_SORTS, optional: true } } },

@@ -37,5 +37,11 @@ What changed after it: a model is now shown rand and never cents, cents are not 
 
 From 2026-12-24 the run also asks 8 questions from a page (`orb-everywhere.md`), marked on their own: at least 7 of 8 right.
 
+**A reminder to a customer (2026-12-24).** Pierre, on an unpaid invoice, said "lets send him a reminder". The orb put a to-do on his own list, said it was "waiting for your approval" with nothing to approve, and under it that nothing had been recorded. Three faults, now fixed:
+- "Send him a reminder", "remind Dube to pay" and "a payment reminder" go to the customer (`payment.reminder`, `worker/src/engine/payment-reminder.ts`). The Office writes the message from the record (no model does), and it is shown on a card to change, send on WhatsApp or copy. A link to the invoice goes with it when there is only one. Sending is the person's own act; nothing is sent or recorded by The Office. "Remind me to" stays a to-do.
+- A tool says what it leaves behind (`outcome` in `speech.ts`): done already, or ready for the person. Words that claim an approval or a sending which nothing bears out are refused by the engine, asked for once more, then dropped.
+- On the small orb, correcting a card made the whole panel vanish, because the keyboard came up. It now stays while anything in it is typed in.
+- Not built: remembering that a reminder went out (The Office cannot see whether WhatsApp sent it).
+
 ## 6. Not built yet on asking
 Doing things to jobs by voice (done, move, cancel), raising an order, accepting a quote, and changing somebody's details. The small orb on inner pages shows the same answers but its lines do not open records yet.

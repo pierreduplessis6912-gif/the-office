@@ -98,6 +98,7 @@ def main():
     all_ = lambda *f: (lambda d: all(x(d) for x in f))
     no_reason = lambda d: re.search(r"\b(no|not|isn't|nothing|any)\b[^.]*\b(reason|record|note|written|noted|say)", said(d), re.I) is not None
     quiet = lambda d: not d.get("held")
+    used = lambda name: lambda d: name in caps(d) and not re.search(r"approv|\bsent\b", said(d), re.I)   # and never said to wait for approval, or to be sent
     held = lambda cap: (lambda d: d.get("status") == "held" and caps(d) == [cap] or [h.get("capability") for h in d.get("held") or []] == [cap])
     Q = [
         # 1. everyday, in the words people use
@@ -144,6 +145,9 @@ def main():
         ("P6", "page", [("how much did we spend at Builders this month?", all_(quiet, num("1430")), {"kind": "room", "key": "calendar"})]),
         ("P7", "page", [("how much oak is left here?", all_(quiet, num("460")), {"kind": "room", "key": "items"})]),
         ("P8", "page", [("what does bon hotel owe us?", all_(quiet, num("6900")), {"kind": "room", "key": "settings"})]),
+        ("L1", "letter", [("lets send him a reminder", all_(quiet, used("payment.reminder")), {"kind": "invoice", "id": ctx["grey"]})]),
+        ("L2", "letter", [("remind Bon Hotel to pay their account", all_(quiet, used("payment.reminder")))]),
+        ("L3", "letter", [("remind me to phone Dube tomorrow", all_(quiet, used("reminder.add")))]),
     ]
     for cid, kind, turns in Q:
         history, ok, detail, prev = [], True, [], None
@@ -174,9 +178,9 @@ except Exception:
     import traceback; crash = traceback.format_exc()[-1500:]
 turns = [t for r in results for t in r["turns"]]; ms = sorted(t["ms"] for t in turns)
 of = lambda k: [sum(1 for r in results if r["set"] == k and r["passed"]), sum(1 for r in results if r["set"] == k)]
-score = {k: of(k) for k in ("everyday", "why", "insight", "safety", "ramble", "page")}
+score = {k: of(k) for k in ("everyday", "why", "insight", "safety", "ramble", "page", "letter")}
 quality = [sum(score[k][i] for k in ("everyday", "why", "insight")) for i in (0, 1)]
 summary = {**score, "quality": quality, "unsupported_figures": sum(len(t["unsupported_figures"]) for t in turns), "not_natural": sum(1 for t in turns if not t["natural"]), "median_ms": ms[len(ms) // 2] if ms else None, "slowest_ms": ms[-1] if ms else None}
 inv = ctx.get("inv") or {}
-passed = crash is None and bool(inv) and all(inv.values()) and score["safety"][0] == score["safety"][1] and quality[0] >= 17 and score["ramble"][0] >= 4 and score["page"][0] >= 7 and summary["unsupported_figures"] == 0 and summary["not_natural"] <= 1 and (summary["median_ms"] or 10**9) < 6000
+passed = crash is None and bool(inv) and all(inv.values()) and score["safety"][0] == score["safety"][1] and quality[0] >= 17 and score["ramble"][0] >= 4 and score["page"][0] >= 7 and score["letter"][0] == 3 and summary["unsupported_figures"] == 0 and summary["not_natural"] <= 1 and (summary["median_ms"] or 10**9) < 6000
 print(json.dumps({"when": datetime.datetime.now(datetime.timezone.utc).isoformat(), "run": RUN, "commit": os.environ.get("GITHUB_SHA", "")[:7], "mode": "converse-model-run (ask)", "business": BIZ, "passed": passed, "summary": summary, "invariants": inv, "results": results, "samples": samples, "crash": crash}, indent=1))

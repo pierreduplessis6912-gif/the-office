@@ -24,6 +24,7 @@ List<String> _notes(_M r) => <String>[for (final n in r['notes'] is List ? r['no
 OrbAnswer? parseStory(Object? capability, _M r) => switch (capability) {
       'reports.spend' => _spend(r),
       'party.statement' => _statement(r),
+      'payment.reminder' => _reminder(r),
       'reports.product_sales' => _sales(r),
       'party.story' => _story(r),
       'records.find' => _found(r),
@@ -48,6 +49,15 @@ OrbAnswer _spend(_M r) {
       else for (final x in rows) AnswerRow(_s(x['supplierName']), _r(x['totalMinor']), sources: <AnswerRow>[for (final d in _list(x['records'])) _record(d)]),
     ]),
   ], _notes(r));
+}
+
+/// A message asking a customer to pay, ready to check and send.
+OrbAnswer? _reminder(_M r) {
+  final to = _s(r['name']), message = _s(r['message']), phone = _s(r['phone']), record = _s(r['record']);
+  if (to.isEmpty || message.isEmpty) return null;
+  return OrbAnswer('A reminder to $to', <AnswerView>[
+    AnswerView('Unpaid', _r(r['totalMinor']), <AnswerRow>[for (final d in _list(r['invoices'])) AnswerRow('Invoice${d['number'] is int ? ' #${d['number']}' : ''} · ${_s(d['issuedOn'])}', _r(d['outstandingMinor']), open: _ref(d['ref']))]),
+  ], const <String>[], letter: OrbLetter(to: to, message: message, phone: phone.isEmpty ? null : phone, record: record.isEmpty ? null : record), footer: 'Nothing is sent until you send it.');
 }
 
 OrbAnswer _statement(_M r) {

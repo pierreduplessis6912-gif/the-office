@@ -13,6 +13,7 @@ import 'package:the_office/data/finder.dart';
 import 'package:the_office/data/speech_input.dart';
 import 'package:the_office/engine/daily_summary.dart';
 import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/data/orb_reply.dart';
 import 'package:the_office/features/finding/find_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/live_home.dart';
@@ -165,6 +166,51 @@ void main() {
     mic.hear(null);
     await settle(t);
     expect(find.byKey(const Key('orb-unheard')), findsOneWidget);
+  });
+
+  testWidgets('"send him a reminder": the message is on a card, can be changed there, and is sent only by a tap', (t) async {
+    await start(t, ears: false);
+    final sent = <(String, bool)>[];
+    final house = pages.house!;
+    pages.house = OrbHouse(
+      ask: (page) => (s, _) async => parseConverseReply(200, const <String, Object?>{
+            'status': 'conversed', 'reply': <String, Object?>{'text': 'The reminder to Nkosi is ready to check and send.'}, 'held': <Object?>[],
+            'reads': <Object?>[<String, Object?>{'capability': 'payment.reminder', 'result': <String, Object?>{'measure': 'payment_reminder', 'name': 'Nkosi Properties', 'phone': '083 123 4567', 'totalMinor': 1437500, 'record': 'document/6', 'message': 'Hi Nkosi Properties', 'invoices': <Object?>[]}}],
+          }),
+      open: house.open,
+      send: (letter, message, {required copy}) async { sent.add((message, copy)); return 'WhatsApp is open.'; },
+    );
+    await go(t, const Scaffold(body: Text('invoice')));
+    await t.tap(orb);
+    await t.pump();
+    await t.enterText(find.byKey(const Key('orb-typed')), 'send him a reminder');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await settle(t);
+    expect(find.byKey(const Key('letter-card')), findsOneWidget);
+    expect(find.text('Nothing is sent until you send it.'), findsOneWidget);
+    expect(find.textContaining('approval'), findsNothing);
+    expect(sent, isEmpty);
+    await t.showKeyboard(find.byKey(const Key('letter-text')));
+    t.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await settle(t);
+    expect(find.byKey(const Key('letter-card')), findsOneWidget, reason: 'the card stays while it is typed in');
+    await t.enterText(find.byKey(const Key('letter-text')), 'Hi Thandi');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(t);
+    t.view.viewInsets = FakeViewPadding.zero;
+    await settle(t);
+    await t.ensureVisible(find.byKey(const Key('letter-send')));
+    await t.pump();
+    await t.tap(find.byKey(const Key('letter-send')));
+    await settle(t);
+    expect(sent, <(String, bool)>[('Hi Thandi', false)], reason: 'what was changed is what goes, also after the keyboard went down');
+    expect(find.text('WhatsApp is open.'), findsOneWidget);
+  });
+
+  test('what was put on the list is never said to be unrecorded', () {
+    final a = parseConverseReply(200, const <String, Object?>{'status': 'conversed', 'reply': <String, Object?>{'text': 'That is on your list.'}, 'held': <Object?>[], 'reads': <Object?>[<String, Object?>{'capability': 'reminder.add', 'result': <String, Object?>{'measure': 'reminders_added', 'reminders': <Object?>[<String, Object?>{'id': 1, 'text': 'order trims'}]}}]})!;
+    expect(a.footer, isNot(contains('Nothing has been recorded')));
+    expect(a.footer, contains('To do list'));
   });
 
   testWidgets('leaving the page while it listens ends it, and nothing is asked', (t) async {

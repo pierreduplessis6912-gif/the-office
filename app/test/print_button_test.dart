@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/core/orb_answer.dart' show OrbLetter;
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/print_button.dart';
@@ -25,6 +26,22 @@ void main() {
     expect(printAsk(record: 'document/12'), 'record=document%2F12');
     expect(printAsk(report: 'aged_receivables'), 'report=aged_receivables');
     expect(printAsk(report: 'aged_receivables', params: {'asOf': '2026-12-31'}), 'report=aged_receivables&asOf=2026-12-31');
+  });
+
+  test('a message goes straight to the number when it is known, with the link to its invoice, and says so when there is none', () async {
+    expect(whatsAppTo('083 123 4567', 'Hi').toString(), 'https://wa.me/27831234567?text=Hi');
+    expect(whatsAppTo('+1 512 555 0100', 'Hi').toString(), 'https://wa.me/15125550100?text=Hi');
+    expect(whatsAppTo(null, 'Hi'), whatsAppUri('Hi'));
+    expect(whatsAppTo('12345', 'Hi'), whatsAppUri('Hi'));
+    const letter = OrbLetter(to: 'Nkosi', message: 'Hi', phone: '0831234567', record: 'document/6');
+    final api = _Api(fixtures, const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'url': 'https://x.example/s/abc', 'title': 'Invoice #6'}}));
+    Uri? opened;
+    expect(await sendLetter(api, letter, 'Hi Thandi', copy: false, opener: (u) async { opened = u; return true; }), contains('Press send there'));
+    expect(api.asked.single, '/engine/export/share?record=document%2F6');
+    expect(opened!.queryParameters['text'], 'Hi Thandi\n\nYou can see it here: https://x.example/s/abc');
+    String? copied;
+    expect(await sendLetter(_Api(fixtures, const EngineResponse(403, <String, Object?>{})), letter, 'Hi', copy: true, copier: (x) async => copied = x), contains('could not be made'));
+    expect(copied, 'Hi');
   });
 
   testWidgets('tapping asks the engine for a link and opens exactly that link', (tester) async {
