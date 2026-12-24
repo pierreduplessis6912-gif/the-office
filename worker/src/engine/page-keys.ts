@@ -6,4 +6,4 @@ export const OPENS: Record<string, string> = {
   inbox: "Inbox", papers: "Papers", calendar: "The calendar", to_do: "Your to-do list", approve: "What waits for you", attention: "What needs attention", settings: "Settings", find: "Find",
 };
 /** The papers with a number of their own, by what people call them, and where they are looked for. */
-export const PAPERS = { invoice: "invoices", quote: "quotes", order: "orders", bill: "bills", expense: "expenses", credit_note: "credits" } as const;
+export const PAPERS = { invoice: "invoices", quote: "quotes", order: "orders", bill: "bills", expense: "expenses", credit: "credits" } as const;
