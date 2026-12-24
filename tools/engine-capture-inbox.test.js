@@ -8,7 +8,7 @@ module.exports = kit.guard('engine capture inbox', async ({ check }) => {
   const ENV_A = { BUSINESS_ID: 'eng-a', ENGINE_REHEARSAL: '1' };
   const SEED = { admin: true, method: 'POST', path: '/admin/engine/provision-sample', body: { confirm: 'eng-a' } };
   const call = (capability, args) => JSON.stringify({ capability, arguments: args });
-  const SPEECH = { match: /whisper/, raw: true, reply: (input) => ({ text: Buffer.from(input.audio).toString('utf8') }) };
+  const SPEECH = { match: /whisper/, raw: true, reply: (input) => ({ text: Buffer.from(input.audio, 'base64').toString('utf8') }) };
   const seen = (text) => ({ match: /Describe exactly what is shown/, raw: true, reply: { choices: [{ message: { content: text } }] } });
   const MODEL = { match: /Record R500 from Mokoena/, reply: call('payment.record', { customer: 'Mokoena', amountCents: 50000 }) };
   const note = (text, extra = {}) => ({ audio: { name: 'n.m4a', type: 'audio/m4a', text }, intent: 'inbox', ...extra });

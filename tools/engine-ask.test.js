@@ -14,6 +14,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   for (const t of QUICK) check(A.wayFor(t, []) === 'quick', `plain, so quick: ${t}`);
   for (const t of OPEN) check(A.wayFor(t, []) === 'conversation', `open, so the conversation: ${t}`);
   for (const t of FOLLOW) check(A.wayFor(t, said) === 'conversation' && A.wayFor(t, []) === 'quick', `leans on what was just said: ${t}`);
+  check(A.wayFor(`Record that ${'the tiles came and '.repeat(30)}`, []) === 'conversation', 'a long story goes to the conversation, which can take more than one thing out of it, however it starts');
   check(A.wayFor('What does Mokoena owe us?', said) === 'quick' && A.wayFor('Spent R50 on fuel and that was cash', said) === 'quick', 'a new plain question or a thing to record stays quick, whatever came before');
   check(A.wayFor('the tiles, I mean', [...said, { role: 'office', text: 'Which one do you mean?' }]) === 'conversation', 'the answer to a question The Office asked goes back to the conversation');
 

@@ -27,7 +27,7 @@ class ListeningView extends StatelessWidget {
               duration: OfficeMotion.of(context, OfficeMotion.fade),
               curve: OfficeMotion.curve,
               builder: (_, v, child) => Opacity(opacity: v, child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: child)),
-              child: Text('“$heard”', textAlign: TextAlign.center, style: officeFigure(size: 22).copyWith(fontWeight: FontWeight.w500, height: 1.3)),
+              child: Text('“$heard”', textAlign: TextAlign.center, maxLines: 8, overflow: TextOverflow.ellipsis, style: officeFigure(size: 22).copyWith(fontWeight: FontWeight.w500, height: 1.3)),
             ),
           const SizedBox(height: 14),
           Semantics(liveRegion: true, child: Text(thinking ? 'Reading your records…' : 'Listening… tap the orb when you are done', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),

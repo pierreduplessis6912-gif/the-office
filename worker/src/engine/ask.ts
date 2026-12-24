@@ -13,6 +13,9 @@ const TELLS = /^\s*(?:please\s+|(?:can|could) (?:you|we|i)\s+(?:please\s+)?|let'
 const OPEN = /\b(?:why|how come|compare[ds]?|comparison|versus|vs|what happened|what went wrong|should (?:we|i)|what do you think|what would you|advice|advise|suggest(?:ion)?s?|recommend|explain|reason|worth (?:it|keeping)|better off|chase first|what if|tell me more)\b/i;
 /** Two questions in one: a joining word followed by another asking word, or two question marks. */
 const TWO = /\?.+\?|\b(?:and|then|also)\b[^?]*\b(?:who|what|which|how|where|when|list|show|rank)\b/i;
+/** More than a sentence or two: there is likely more than one thing in it, and the quick reader takes only one. */
+const STORY = 500;
+
 /** Leans on what was just said. Only asked when something WAS just said. */
 const LEANS = /^\s*(?:and|but|so|or|then|also|what about|how about|yes|yeah|yep|no|nope|ok|okay|sure|the (?:first|second|last|other) one|same)\b|\b(?:him|her|he|she|they|them|their|his|it|its|that|those|these|this one|that one|there|again|instead)\b/i;
 
@@ -24,6 +27,7 @@ export type Way = "quick" | "conversation";
 export function wayFor(text: string, history: readonly Turn[], page?: PageScope): Way {
   const last = history.length > 0 ? history[history.length - 1] : null;
   if (last?.role === "office" && last.text.trim().endsWith("?")) return "conversation";   // The Office asked something: this is the answer to it
+  if (text.length > STORY) return "conversation";
   if (TELLS.test(text)) return "quick";
   if (OPEN.test(text) || TWO.test(text) || VENTS.test(text)) return "conversation";
   // on a page the question may be about anything on it, which only the conversation can see; a quote has its own quick words (reprice it, make it 35%), and what they do not know goes on to the conversation

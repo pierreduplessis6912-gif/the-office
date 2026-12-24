@@ -318,7 +318,7 @@ if (url.pathname === "/debug/reprocess-turbo" && request.method === "GET") {
       return Response.json({
         key,
         knownNamesUsed: knownNames.length,
-        baseline: { model: "@cf/openai/whisper", transcript: baseline.transcript, error: baseline.transcriptionError },
+        baseline: { model: "@cf/openai/whisper-large-v3-turbo, no names", transcript: baseline.transcript, error: baseline.transcriptionError },
         hinted: {
           model: "@cf/openai/whisper-large-v3-turbo",
           transcript: hinted.transcript,

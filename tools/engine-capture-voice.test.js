@@ -13,7 +13,7 @@ module.exports = kit.guard('engine capture voice', async ({ check }) => {
   // The scripted speech model: it "hears" whatever the audio's text says (the harness's File body is the bytes of the text we give it).
   const heard = (re, text) => ({ match: re, raw: true, reply: { text } });
   const SPEECH = [
-    { match: /whisper/, raw: true, reply: (input) => ({ text: Buffer.from(input.audio).toString('utf8') }) },
+    { match: /whisper/, raw: true, reply: (input) => ({ text: Buffer.from(input.audio, 'base64').toString('utf8') }) },
   ];
   const MODEL = [
     { match: /What does Mokoena owe me\?/, reply: call('receivables.query', { customer: 'Mokoena' }) },
@@ -53,6 +53,11 @@ module.exports = kit.guard('engine capture voice', async ({ check }) => {
   r = await send(note('x'), { ai: [{ match: /whisper/, raw: true, reply: { text: '' } }, ...MODEL] });
   check(status(r) === 200 && body(r).status === 'captured' && body(r).transcript === null && /could not be heard|could not hear|not heard/i.test(String(body(r).message)), `a note that could not be heard is kept and said so, nothing is done (got ${status(r)} ${JSON.stringify(body(r)).slice(0, 160)})`);
   check(added(r, 'captures').length === 1 && puts(r).length === 1 && added(r, 'captures')[0].source === 'voice' && added(r, 'captures')[0].r2_key === puts(r)[0].key && tables(r).join() === 'captures', 'the file and its capture row exist, and nothing else was written');
+  // ---- which model hears it (docs/decisions/orb-hearing.md) ---------------------------------------------------------------------------------------------------------------------------------------
+  { const asked = []; r = await send(note('What does Mokoena owe me?'), { ai: [{ match: /whisper/, raw: true, reply: (i) => { asked.push(i); return { text: 'What does Mokoena owe me?' }; } }, ...MODEL] });
+    check(asked.length === 1 && typeof asked[0].audio === 'string' && Buffer.from(asked[0].audio, 'base64').toString('utf8') === 'What does Mokoena owe me?' && !('language' in asked[0]) && !('initial_prompt' in asked[0]), 'the newer model hears it, once, as base64; no language is forced and no name from the business is sent'); }
+  { const asked = []; r = await send(note('What does Mokoena owe me?'), { ai: [{ match: /whisper/, raw: true, reply: (i) => { asked.push(typeof i.audio); if (typeof i.audio === 'string') throw new Error('not reachable'); return { text: Buffer.from(i.audio).toString('utf8') }; } }, ...MODEL] });
+    check(status(r) === 200 && body(r).status === 'ok' && body(r).transcript === 'What does Mokoena owe me?' && asked.join() === 'string,string,object', `when the newer model cannot be reached the older one hears it (got ${asked.join()})`); }
   r = await send(note('x'), { ai: [{ match: /whisper/, raw: true, reply: () => { throw new Error('speech service down'); } }, ...MODEL] });
   check(status(r) === 200 && body(r).status === 'captured' && added(r, 'captures').length === 1 && puts(r).length === 1, 'a speech service that is down also leaves the file and its row (the legacy bug: a stored file with no row)');
   r = await send(note('What does Mokoena owe me?'), { ai: [...SPEECH, { match: /./, reply: () => { throw new Error('model down'); } }] });

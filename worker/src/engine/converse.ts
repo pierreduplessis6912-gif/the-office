@@ -12,7 +12,7 @@ import { answerOffer, offer, OFFER_TOOL } from "./moments";
 import { addMemory, voidMemory } from "./facts";
 import { glossary, glossaryText, looksSensitive, MAX_MEANING_CHARS, MAX_TERM_CHARS, MAX_TERMS, type GlossaryTerm } from "./memory";
 
-export const MAX_STEPS = 6, MAX_HELD = 2, MAX_HISTORY = 6, MAX_TURN_TEXT = 600, MAX_QUESTION = 500, MAX_ANSWER = 900, MAX_RESULT_JSON = 6000, TIMEOUT_MS = 60_000;
+export const MAX_STEPS = 6, MAX_HELD = 2, MAX_HISTORY = 6, MAX_TURN_TEXT = 600, MAX_QUESTION = 2000, MAX_ANSWER = 900, MAX_RESULT_JSON = 6000, TIMEOUT_MS = 60_000;
 export interface Turn { role: "person" | "office"; text: string }
 export interface ConverseOptions { history?: Turn[]; scope?: PageScope; model?: string }
 export interface ReadDone { capability: string; result: unknown }

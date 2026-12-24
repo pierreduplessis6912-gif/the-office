@@ -27,7 +27,7 @@ import { chat } from "../model-routes";
 export { isModelName } from "../model-routes";
 import { EngineError } from "./errors";
 
-const MAX_TEXT = 500;
+export const MAX_TEXT = 2000;   // about two minutes of talking (docs/decisions/orb-hearing.md)
 const MAX_READING_TEXT = 3500;   // text read from a picture is longer than a spoken sentence
 const MODEL_TIMEOUT_MS = 20_000;
 // A sanity rail on a figure that came from a MODEL's reading of a sentence (the engine itself holds any amount it can represent exactly, and a person approves it): above R10,000,000 the reading is more likely wrong than right, so it is not understood.

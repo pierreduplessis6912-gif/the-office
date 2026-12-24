@@ -242,7 +242,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
         else ...[
           if (_listening) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Listening. Tap the orb when you are done.', key: Key('orb-listening'), style: TextStyle(color: _orbRed, fontSize: 14))),
           if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: _grey)),
-          if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey),
+          if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
           if (_failed) const Text('I could not read that just now. Try again.', key: Key('orb-failed'), style: _grey),
           if (_answer != null) OrbAnswerView(key: ValueKey(_answer), answer: _answer!, house: _registry.navigator == null ? null : _registry.house, navigator: _registry.navigator, onOpen: _openRow)

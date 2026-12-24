@@ -3,7 +3,7 @@
 // (engine/interpret.ts): a read is answered, a write is HELD for a person, nothing is approved and nothing is recorded as money here. This file lives outside the engine folder on purpose: the engine imports no legacy module
 // (tools/engine-ownership.test.js R3), and hearing (ai.ts), the retry guard (auth.ts) and capture rows (memory.ts) are legacy modules.
 import type { Env } from "./types";
-import { describeImage, transcribe } from "./ai";
+import { bytesToBase64, describeImage, transcribe } from "./ai";
 import { checkIdempotencyKey, completeIdempotencyKey } from "./auth";
 import { logCapture } from "./memory";
 import { interpretSentence } from "./engine/interpret";
@@ -107,7 +107,6 @@ export async function engineCaptureAudio(request: Request, env: Env, member: { e
 // PHOTOS AND DOCUMENTS (docs/decisions/engine-capture-image.md, slice 1). Same receptacle-first shape as a voice note, with one more rule: WHAT A PICTURE SHOWS IS A READING, NEVER A COMMAND.
 // The reading is kept on the capture row and shown back; it is never given to the interpreter, so words inside a photograph cannot make a held action. Only a caption actually TYPED with the file goes through the interpreter,
 // exactly as typed text (the legacy caption rule: a subject comes only from something said, never guessed from the file). A PDF is kept and said to be not yet read (reading one is a later step).
-export const bytesToBase64 = (buf: ArrayBuffer): string => { const u = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(bin); };
 const NOT_READ = /^\[(image description failed|could not describe image)/;
 
 export async function engineCaptureImage(request: Request, env: Env, member: { email: string | null; caps: readonly string[] }, kind: "photo" | "document"): Promise<Response> {

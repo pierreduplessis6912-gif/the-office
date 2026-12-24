@@ -21,7 +21,7 @@ binding = "BACKUPS"
 bucket_name = "office-backups"
 
 # Workers AI — no separate account/secret needed, this is a binding on
-# the same Cloudflare account. Used for @cf/openai/whisper transcription,
+# the same Cloudflare account. Used for @cf/openai/whisper-large-v3-turbo transcription,
 # @cf/moonshotai/kimi-k2.6 extraction/rewriting, and @cf/baai/bge-base-en-v1.5
 # embeddings.
 [ai]

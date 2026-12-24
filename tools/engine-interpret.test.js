@@ -153,7 +153,8 @@ module.exports = kit.guard('engine interpret', async ({ check }) => {
   const answer = kit.bundle('engine/routes.ts', 'routes-interp-why').interpretAnswer;
   const plain = answer({ kind: 'model_unavailable', message: 'I could not read that just now, so nothing was done. Please try again.', why: 'AiError: 5035 upgrade' }, false);
   check(plain.status === 503 && plain.body.debug === undefined && !/5035/.test(JSON.stringify(plain.body)), 'outside a rehearsal the reason is never in the answer');
-  for (const bad of [{}, { text: 5 }, { text: '   ' }, { text: 'x'.repeat(501) }]) {
+  check((await interpret('', { body: { text: `What does Mokoena owe me? ${'and so on '.repeat(150)}` }, ai: [{ match: /./, reply: call(null) }] })).result.body.error !== 'invalid_payload', 'about two minutes of talking is read, not refused for its length');
+  for (const bad of [{}, { text: 5 }, { text: '   ' }, { text: 'x'.repeat(2001) }]) {
     const calls = [];
     r = await interpret('', { body: bad, ai: [{ match: /./, reply: (i) => { calls.push(i); return call(null); } }] });
     check(status(r) === 422 && body(r).error === 'invalid_payload' && calls.length === 0 && tables(r).length === 0, `a request ${JSON.stringify(bad).slice(0, 40)} is refused (422) before any model call, and nothing is written`);

@@ -61,14 +61,17 @@ export async function withRetry<T>(fn: () => Promise<T>, maxAttempts: number = 3
   throw lastError;
 }
 
+export const bytesToBase64 = (buf: ArrayBuffer): string => { const u = new Uint8Array(buf); let bin = ""; for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(bin); };
+
+/** The newer hearing model first; the older one only when it cannot be reached (docs/decisions/orb-hearing.md). The newer takes the recording as base64, the older as a list of bytes. The language is left to the model, so an Afrikaans note is not forced into English. */
+export const HEARS = "@cf/openai/whisper-large-v3-turbo", HEARD_BEFORE = "@cf/openai/whisper";
 export async function transcribe(env: Env, audioBuffer: ArrayBuffer): Promise<{ transcript: string | null; transcriptionError: string | null }> {
+  const said = (r: unknown): string | null => (r as { text?: string }).text ?? null;
   try {
-    const result = await withRetry(() =>
-      env.AI.run("@cf/openai/whisper", {
-        audio: [...new Uint8Array(audioBuffer)],
-      })
-    );
-    return { transcript: (result as { text?: string }).text ?? null, transcriptionError: null };
+    return { transcript: said(await withRetry(() => env.AI.run(HEARS, { audio: bytesToBase64(audioBuffer), condition_on_previous_text: false }), 2)), transcriptionError: null };
+  } catch { /* the older one below */ }
+  try {
+    return { transcript: said(await withRetry(() => env.AI.run(HEARD_BEFORE, { audio: [...new Uint8Array(audioBuffer)] }), 2)), transcriptionError: null };
   } catch (err) {
     return { transcript: null, transcriptionError: err instanceof Error ? err.message : String(err) };
   }
@@ -96,7 +99,7 @@ export async function transcribeWithNameHints(
   knownNames: string[]
 ): Promise<{ transcript: string | null; transcriptionError: string | null }> {
   try {
-    const input: Record<string, unknown> = { audio: [...new Uint8Array(audioBuffer)] };
+    const input: { audio: string; initial_prompt?: string } = { audio: bytesToBase64(audioBuffer) };
     if (knownNames.length > 0) {
       // A real cap, not a speculative one — this business's actual
       // known-name list is small today, but an unbounded prompt would

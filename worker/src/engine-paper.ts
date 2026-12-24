@@ -4,7 +4,8 @@
 import type { Env } from "./types";
 import { checkIdempotencyKey } from "./auth";
 import { contractForHeldType, memberMayUse, proposeCapability } from "./capability-contract";
-import { bytesToBase64, keptAnswers, refuse, replayAs } from "./engine-capture";
+import { bytesToBase64 } from "./ai";
+import { keptAnswers, refuse, replayAs } from "./engine-capture";
 import { businessToday } from "./engine/capabilities";
 import { withEngineAvailability } from "./engine/availability";
 import { editHeld } from "./engine/held-edit";
