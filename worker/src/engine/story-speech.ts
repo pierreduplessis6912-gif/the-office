@@ -1,6 +1,6 @@
 // The words for the reads behind open questions (story-capability.ts) and for searching everything recorded: declared as data like every other entry (speech.ts), run by the same runner.
 import { invokeRead } from "./operations";
-import { OPENS, PAPERS } from "./page-open";
+import { OPENS, PAPERS } from "./page-keys";
 import { askInstead, type Speech } from "./speech";
 import { PERIOD_WORDS, SALES_SORTS } from "./story";
 

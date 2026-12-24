@@ -96,7 +96,7 @@ class LiveHome {
   }
 }
 
-/// The page the orb was asked to open, by its key (worker/src/engine/page-open.ts OPENS; tools/engine-page.test.js fails when one is missing here), or the page of one record.
+/// The page the orb was asked to open, by its key (worker/src/engine/page-keys.ts OPENS; tools/engine-page.test.js fails when one is missing here), or the page of one record.
 GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go) {
       final to = go.record, key = go.room;
       if (to != null) return found(FoundRecord(kind: to.kind, id: to.id, title: go.title));
@@ -106,7 +106,8 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         if (page != null) push(c, page);
       }
 
-      Widget room(RoomBuilder make) => Builder(builder: (c) => make(api, RoomWays(find: () => push(c, FindPage(api: api, door: found)), start: key)));
+      Widget find() => FindPage(api: api as FinderApi, door: found);
+      Widget room(RoomBuilder make) => Builder(builder: (c) => make(api, RoomWays(find: () => api is FinderApi ? push(c, find()) : null, start: key)));
       Widget todo() => Builder(builder: (_) => TodoPage(api: api as RemindersApi));
       void entry(BuildContext c, CalendarEntry e) {
         final kind = e.refKind, id = e.refId;
@@ -134,7 +135,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'approve' => ApprovalsPage(api: api),
         'attention' => room(rooms.attention),
         'settings' => room(rooms.settings),
-        'find' => FindPage(api: api, door: found),
+        'find' when api is FinderApi => find(),
         _ => null,
       };
     };

@@ -981,7 +981,6 @@ const MUTATIONS = [
   { name: "letter: it says a message was sent", suite: 'engine-ask.test.js', file: "worker/src/engine/converse.ts", find: "if (SENT.test(text) &&", replace: "if (false && SENT.test(text) &&" },
   { name: "letter: a paid customer is written to", suite: 'engine-ask.test.js', file: "worker/src/engine/payment-reminder.ts", find: "if (open.length === 0) throw", replace: "if (false) throw" },
   { name: "open: a question sends the person off to a page", suite: 'engine-ask.test.js', file: "worker/src/engine/story-speech.ts", find: "mustSay: OPEN_WORDS, ", replace: "" },
-  { name: "open: another paper is opened than the one asked for", suite: 'engine-ask.test.js', file: "worker/src/engine/page-open.ts", find: ".find((x) => new RegExp(`#${v.number}$`).test(x.title))", replace: "[0]" },
   { name: "open: a long list is cut in the middle again", suite: 'engine-ask.test.js', file: "worker/src/engine/explain.ts", find: "if (whole.length <= max) return whole;", replace: "return whole.length <= max ? whole : `${whole.slice(0, max)} \u2026(cut short)`;" },
   { name: "open: opening a page takes the long way", suite: 'engine-ask.test.js', file: "worker/src/engine/ask.ts", find: "(?:open|go to|take me to|bring up|pull up|remind|", replace: "(?:remind|" },
   { name: "ask: an open question goes to the quick reader", suite: 'engine-ask.test.js', file: "worker/src/engine/ask.ts", find: "if (OPEN.test(text) || TWO.test(text)) return \"conversation\";", replace: "" },

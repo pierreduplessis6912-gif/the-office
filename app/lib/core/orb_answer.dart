@@ -38,7 +38,7 @@ class OrbLetter {
   final String? phone, record;
 }
 
-/// A page the person asked to have opened: a room or a list by its key (worker/src/engine/page-open.ts OPENS), or one record.
+/// A page the person asked to have opened: a room or a list by its key (worker/src/engine/page-keys.ts OPENS), or one record.
 class OrbGo {
   const OrbGo.room(String this.room, this.title) : record = null;
   const OrbGo.record(({String kind, int id}) this.record, this.title) : room = null;
