@@ -40,6 +40,7 @@ void main() {
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final api = _Api(body);
+    await t.pumpWidget(const SizedBox());   // a screen of its own each time
     await t.pumpWidget(MaterialApp(
       theme: officeTheme(),
       home: Scaffold(
