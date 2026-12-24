@@ -1,20 +1,18 @@
 {
- "commit": "b05ed78",
- "when": "2026-12-24T21:44:18.490586+00:00",
+ "commit": "e148085",
+ "when": "2026-12-24T21:48:51.813871+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/business_card_test.dart: field staff can send it and cannot change it; a home address is off until asked (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::905 tests passed, 1 failed."
+  "\ud83c\udf89 906 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
