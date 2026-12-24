@@ -243,7 +243,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
             child: OutlinedButton(key: Key('orb-q-${q.id}'), onPressed: _loading ? null : () => _ask(page, q.sentence), child: Align(alignment: Alignment.centerLeft, child: Text(q.label))),
           ),
         Row(children: [
-          Expanded(child: TextField(key: const Key('orb-typed'), controller: _typed, focusNode: _typing, enabled: !_loading, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(page), decoration: const InputDecoration(hintText: page.kind == 'business' ? 'Or type it here' : 'Ask about this, or anything else', isDense: true))),
+          Expanded(child: TextField(key: const Key('orb-typed'), controller: _typed, focusNode: _typing, enabled: !_loading, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(page), decoration: InputDecoration(hintText: page.kind == 'business' ? 'Or type it here' : 'Ask about this, or anything else', isDense: true))),
           IconButton(key: const Key('orb-send'), onPressed: _loading ? null : () => _send(page), icon: const Icon(Icons.arrow_upward, size: 20)),
         ]),
         if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: grey),
