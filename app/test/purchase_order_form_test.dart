@@ -41,6 +41,9 @@ class _Api extends FixtureEngineApi {
 }
 
 Future<void> _open(WidgetTester tester, Widget form) async {
+  // as tall as a phone: the lists end with room for the orb
+  tester.view.physicalSize = const Size(2400, 3600);
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: form)));
   for (var i = 0; i < 4; i++) {
     await tester.pump(const Duration(milliseconds: 100));

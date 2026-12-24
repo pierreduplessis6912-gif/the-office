@@ -42,6 +42,9 @@ class _ExpApi extends FixtureEngineApi {
 const _held = EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'message': 'Waiting for approval.'});
 
 Future<void> _open(WidgetTester tester, EngineApi api) async {
+  // as tall as a phone: the lists end with room for the orb
+  tester.view.physicalSize = const Size(2400, 3600);
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: ExpenseForm(key: UniqueKey(), api: api, onClose: () {}, clock: () => DateTime(2026, 11, 16)))));
   await tester.pump();
   await tester.pump();

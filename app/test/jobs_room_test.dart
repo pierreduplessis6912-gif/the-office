@@ -58,12 +58,18 @@ final _jobs = _ok(<String, Object?>{
 });
 
 Future<void> _room(WidgetTester tester, EngineApi api) async {
+  // as tall as a phone: the lists end with room for the orb
+  tester.view.physicalSize = const Size(2400, 3600);
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: JobsRoom(key: UniqueKey(), api: api, clock: () => DateTime(2026, 11, 17)))));
   await tester.pump();
   await tester.pump();
 }
 
 Future<void> _form(WidgetTester tester, EngineApi api) async {
+  // as tall as a phone: the lists end with room for the orb
+  tester.view.physicalSize = const Size(2400, 3600);
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: JobForm(key: UniqueKey(), api: api, onClose: () {}))));
   await tester.pump();
   await tester.pump();
