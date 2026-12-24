@@ -146,6 +146,8 @@ module.exports = kit.guard('engine mcp', async ({ check }) => {
   c = await plain('accountantR', 'ask', { question: 'What does Mokoena owe us?' }, [{ match: /./, reply: () => { throw new Error('model down'); } }]);
   check(c.isError === true && /try again/i.test(c.text || '') && nothingKept(c), 'when no model can be reached it says so');
   const hello = await mcp('accountantR', rpc('initialize', {}));
+  const askSays = (await tools('accountantR')).find((x) => x.name === 'ask').description;
+  check([hello.result.body.result.instructions, askSays].every((x) => /add up, compare or rank/.test(x) && /which sums are your own/.test(x) && /never guess a figure/.test(x)) && /shortened/.test(askSays), 'an assistant may work with the figures, says which sums are its own, never guesses one, and is told when a list is shortened');
   check(/use ask first/.test(hello.result.body.result.instructions) && !/tell_the_office/.test(hello.result.body.result.instructions), 'an engine business introduces its own tools, not the older ones');
 
   // ---- the key itself ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
