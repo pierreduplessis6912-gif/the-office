@@ -26,7 +26,7 @@ class _Api extends FixtureEngineApi {
   Map<String, Object?> body;
   final List<(String, Map<String, Object?>)> sent = <(String, Map<String, Object?>)>[];
   @override
-  Future<EngineResponse> read(String path) async => path == '/engine/card' ? EngineResponse(200, body) : super.read(path);
+  Future<EngineResponse> read(String path) async => path == '/engine/card' ? EngineResponse(200, body) : await super.read(path);
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
     sent.add((capability, payload));
