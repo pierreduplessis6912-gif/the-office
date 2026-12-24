@@ -8,7 +8,10 @@ import '../../engine/pack_rooms.dart' show CasesRoom, LeadsRoom;
 import '../../engine/party_form.dart';
 
 class PeoplePage extends StatelessWidget {
-  const PeoplePage({super.key, required this.api, required this.door, required this.addList});
+  const PeoplePage({super.key, required this.api, required this.door, required this.addList, this.start});
+
+  /// The list to begin on.
+  final String? start;
   final EngineApi api;
   final FoundDoor door;
 
@@ -29,7 +32,7 @@ class PeoplePage extends StatelessWidget {
             ('Add a list', () => Navigator.of(c).push(MaterialPageRoute<void>(builder: addList))),
           ],
         );
-    return RoomPage(name: 'People', tabs: [
+    return RoomPage(name: 'People', start: start, tabs: [
       RoomTab('people', 'Everyone', (c) => people(c, null)),
       RoomTab('customers', 'Customers', (c) => people(c, 'customer')),
       RoomTab('suppliers', 'Suppliers', (c) => people(c, 'supplier')),

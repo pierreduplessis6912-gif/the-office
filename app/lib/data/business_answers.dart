@@ -7,6 +7,11 @@ List<Map<String, Object?>> _list(Object? v) => v is List ? [for (final x in v) i
 int _int(Object? v) => v is int ? v : (v is num ? v.round() : 0);
 String _r(Object? v) => randFromMinor(_int(v));
 
+({String kind, int id})? _ref(Object? v) {
+  final m = _map(v);
+  return m != null && m['kind'] is String && m['id'] is int ? (kind: m['kind'] as String, id: m['id'] as int) : null;
+}
+
 const List<(String, String)> _ages = <(String, String)>[('notDue', 'Not due yet'), ('d1to30', '1 to 30 days late'), ('d31to60', '31 to 60 days late'), ('d61to90', '61 to 90 days late'), ('over90', 'Over 90 days late')];
 
 /// Who owes the business (owed: true) or what the business owes (owed: false), by how late, with the documents behind each name.
@@ -18,9 +23,9 @@ OrbAnswer? parseAged(Map<String, Object?> r, {required bool owed}) {
   ];
   for (final p in _list(r['rows'])) {
     final items = <AnswerRow>[
-      for (final i in _list(p['items'])) AnswerRow('${owed ? 'Invoice' : 'Bill'} ${i['number'] ?? ''} · due ${i['dueOn']}${_int(i['daysLate']) > 0 ? ' · ${_int(i['daysLate'])} days late' : ''}', _r(i['outstandingMinor'])),
+      for (final i in _list(p['items'])) AnswerRow('${owed ? 'Invoice' : 'Bill'} ${i['number'] ?? ''} · due ${i['dueOn']}${_int(i['daysLate']) > 0 ? ' · ${_int(i['daysLate'])} days late' : ''}', _r(i['outstandingMinor']), open: _ref(i['ref'])),
     ];
-    rows.add(AnswerRow('${p['partyName']}', _r(p['totalMinor']), sources: items));
+    rows.add(AnswerRow('${p['partyName']}', _r(p['totalMinor']), sources: items, open: p['partyId'] is int ? (kind: 'party', id: p['partyId'] as int) : null));
   }
   final total = _int(r['totalMinor']);
   final title = owed ? 'What customers owe' : 'What the business owes suppliers';

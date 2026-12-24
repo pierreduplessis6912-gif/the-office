@@ -2,6 +2,7 @@
 import type { ReadCapability } from "./capabilities";
 import { businessToday } from "./capabilities";
 import { paymentReminder } from "./payment-reminder";
+import { pageOpen } from "./page-open";
 import { checkDate } from "./quotations";
 import { partyStory, periodOf, productSales, SALES_SORTS, spend, statement, yearBefore, type SalesSort } from "./story";
 
@@ -65,4 +66,4 @@ export const paymentReminderRead: ReadCapability<{ partyId?: number; documentId?
   },
   async run(env, _v, v) { return { ...(await paymentReminder(env, v, businessToday())), derivedBy: "payment-reminder.paymentReminder" }; },
 };
-export const STORY_READS = [reportsSpend, paymentReminderRead, partyStatement, reportsProductSales, partyStoryRead];
+export const STORY_READS = [pageOpen, reportsSpend, paymentReminderRead, partyStatement, reportsProductSales, partyStoryRead];

@@ -25,6 +25,7 @@ OrbAnswer? parseStory(Object? capability, _M r) => switch (capability) {
       'reports.spend' => _spend(r),
       'party.statement' => _statement(r),
       'payment.reminder' => _reminder(r),
+      'page.open' => _open(r),
       'reports.product_sales' => _sales(r),
       'party.story' => _story(r),
       'records.find' => _found(r),
@@ -49,6 +50,13 @@ OrbAnswer _spend(_M r) {
       else for (final x in rows) AnswerRow(_s(x['supplierName']), _r(x['totalMinor']), sources: <AnswerRow>[for (final d in _list(x['records'])) _record(d)]),
     ]),
   ], _notes(r));
+}
+
+/// A page to open; the words are only for a place that cannot open it.
+OrbAnswer? _open(_M r) {
+  final title = _s(r['title']), room = _s(r['room']), ref = _ref(r['ref']);
+  final go = ref != null ? OrbGo.record(ref, title) : (room.isEmpty ? null : OrbGo.room(room, title));
+  return go == null ? null : OrbAnswer(title, const <AnswerView>[], <String>['Opening $title.'], go: go, footer: 'Nothing was recorded.');
 }
 
 /// A message asking a customer to pay, ready to check and send.

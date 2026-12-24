@@ -19,9 +19,13 @@ import '../../engine/payment_form.dart';
 import '../../engine/refund_form.dart';
 import '../../engine/supplier_payment_form.dart';
 import '../../slice_model.dart' show randFromMinor;
+import 'aged_page.dart';
 
 class MoneyPage extends StatefulWidget {
-  const MoneyPage({super.key, required this.api, required this.door, required this.onFind});
+  const MoneyPage({super.key, required this.api, required this.door, required this.onFind, this.start});
+
+  /// The list to begin on.
+  final String? start;
   final EngineApi api;
   final FoundDoor door;
   final VoidCallback onFind;
@@ -33,7 +37,7 @@ class MoneyPage extends StatefulWidget {
 typedef _Form = Widget Function(EngineApi api, VoidCallback onClose);
 
 class _MoneyPageState extends State<MoneyPage> {
-  String _kind = 'invoices';
+  late String _kind = _kinds.any((k) => k.$1 == widget.start) ? widget.start! : 'invoices';
   bool _open = false;
 
   /// Changed after a form closes, so the list is read again.
@@ -77,6 +81,7 @@ class _MoneyPageState extends State<MoneyPage> {
                 _kind = kind;
                 _open = false;
               })),
+            ActionChip(key: const Key('money-owing'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Who owes whom'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AgedPage(api: api, door: widget.door)))),
             ActionChip(key: const Key('money-bank'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The bank'), onPressed: () => _page('the_bank', 'The bank', BankRoom(api: api))),
             ActionChip(key: const Key('money-books'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The books'), onPressed: () => _page('the_books', 'The books', BooksRoom(api: api))),
             ActionChip(key: const Key('money-insights'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Insights'), onPressed: () => _page('insights', 'Insights', InsightsRoom(api: api))),

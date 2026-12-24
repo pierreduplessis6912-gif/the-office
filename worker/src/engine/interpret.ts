@@ -153,6 +153,7 @@ function catalogue(): Entry[] {
     speechEntry("reports.spend"),
     speechEntry("party.statement"),
     speechEntry("payment.reminder"),
+    speechEntry("page.open"),
     speechEntry("reports.product_sales"),
     speechEntry("party.story"),
     speechEntry("records.find"),

@@ -1,4 +1,6 @@
 // What the small orb shows for a page: the questions it offers there, and the answer to one, drawn as figures each with the records behind it (docs/decisions/orb-conversational-bi.md, "The answer contract"). Plain data: no network, no widgets. Every figure here came from the engine's result; nothing is worked out in the app.
+import 'package:flutter/widgets.dart' show Widget;
+
 import '../data/approvable.dart';
 
 class OrbQuestion {
@@ -36,6 +38,18 @@ class OrbLetter {
   final String? phone, record;
 }
 
+/// A page the person asked to have opened: a room or a list by its key (worker/src/engine/page-open.ts OPENS), or one record.
+class OrbGo {
+  const OrbGo.room(String this.room, this.title) : record = null;
+  const OrbGo.record(({String kind, int id}) this.record, this.title) : room = null;
+  final String? room;
+  final ({String kind, int id})? record;
+  final String title;
+}
+
+/// The page for it, or null when this app has none.
+typedef GoDoor = Widget? Function(OrbGo go);
+
 /// Hands a letter on as it now reads: to WhatsApp, or to the clipboard. Answers with what happened, in words.
 typedef SendLetter = Future<String> Function(OrbLetter letter, String message, {required bool copy});
 
@@ -69,10 +83,13 @@ class OrbAnswer {
 
   /// The message this answer wrote, for the person to send.
   final OrbLetter? letter;
-  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.letter, this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+
+  /// The page this answer is: it is opened at once instead of being read.
+  final OrbGo? go;
+  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.letter, this.go, this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
 
   OrbAnswer copyWith({String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
-      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, letter: letter, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
+      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, letter: letter, go: go, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

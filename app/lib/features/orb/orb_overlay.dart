@@ -6,11 +6,10 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
-import '../../core/ui/approval_here.dart';
-import '../../core/ui/letter_card.dart';
 import '../../core/unprompted.dart';
 import '../../data/speech_input.dart';
 import '../../accessibility.dart' show reducedMotion;
+import 'orb_answer_view.dart';
 
 const Color _orbRed = OfficeColors.orb;
 const Color _ink = OfficeColors.ink;
@@ -63,8 +62,6 @@ class _OrbOverlayState extends State<OrbOverlay> {
   OrbAnswer? _answer;
   bool _loading = false;
   bool _failed = false;
-  int _view = 0;
-  final Set<String> _opened = <String>{};
 
   void _reset(String pageKey) {
     if (_listening) unawaited(_registry.house?.speech?.stop());
@@ -76,8 +73,6 @@ class _OrbOverlayState extends State<OrbOverlay> {
     _loading = false;
     _failed = false;
     _unheard = false;
-    _view = 0;
-    _opened.clear();
     _last = null;
     _lastAt = null;
   }
@@ -94,7 +89,9 @@ class _OrbOverlayState extends State<OrbOverlay> {
   /// Tap: open and listen; tap while it listens: that was all; tap when it is done: ask again. Without a microphone a tap opens and closes the panel.
   void _tapped(PageInfo page) {
     final mic = _registry.house?.speech;
-    if (mic == null || _way(page) == null) {
+    if (_open && !_listening && !_loading && _way(page) != null && _typed.text.trim().isNotEmpty) {
+      _send(page);   // words are waiting in the box: the tap sends them, it does not listen over them
+    } else if (mic == null || _way(page) == null) {
       setState(() => _open = !_open);
     } else if (_listening) {
       unawaited(mic.stop());
@@ -154,8 +151,6 @@ class _OrbOverlayState extends State<OrbOverlay> {
     open(at, row);
   }
 
-  bool _opens(AnswerRow row) => row.open != null && _registry.house?.open != null && _registry.navigator != null;
-
   final TextEditingController _typed = TextEditingController();
   String? _last;          // the capability that answered the last question on this page
   DateTime? _lastAt;
@@ -166,7 +161,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
     _hush();
     final key = page.at;
     final q = sentence;
-    setState(() { _asked = q; _answer = null; _loading = true; _failed = false; _unheard = false; _view = 0; _opened.clear(); });
+    setState(() { _asked = q; _answer = null; _loading = true; _failed = false; _unheard = false; });
     OrbAnswer? got;
     try {
       got = await ask(q, _lastAt != null && DateTime.now().difference(_lastAt!) < const Duration(minutes: 5) ? _last : null);
@@ -174,6 +169,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
       got = null;
     }
     if (!mounted || _forPage != key || _asked != q) return;
+    final go = got?.go, door = _registry.house?.go, nav = _registry.navigator, to = go == null || nav == null ? null : door?.call(go);
+    if (to != null) {
+      _reset(key);
+      _close();
+      unawaited(nav!.push(MaterialPageRoute<void>(builder: (_) => to)));
+      return;
+    }
     _last = got?.capability;
     _lastAt = got?.capability == null ? null : DateTime.now();
     setState(() { _answer = got; _failed = got == null; _loading = false; });
@@ -226,108 +228,38 @@ class _OrbOverlayState extends State<OrbOverlay> {
     );
   }
 
-  Widget _panel(PageInfo page) {
-    const grey = TextStyle(color: _quiet, fontSize: 13);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Row(children: [
+  static const TextStyle _grey = TextStyle(color: _quiet, fontSize: 13);
+
+  Widget _head(PageInfo page) => Row(children: [
         Expanded(child: Text(askingAbout(page), key: const Key('orb-scope'), style: const TextStyle(color: _ink, fontWeight: FontWeight.w600))),
         IconButton(key: const Key('orb-close'), tooltip: 'Close', visualDensity: VisualDensity.compact, onPressed: _close, icon: const Icon(Icons.close, size: 18, color: _quiet)),
-      ]),
-      const SizedBox(height: 8),
-      if (_way(page) == null)
-        const Text('Talking to the orb is not connected yet. Nothing is listened to and nothing is recorded.', key: Key('orb-stub-note'), style: grey)
-      else ...[
-        if (_listening) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Listening. Tap the orb when you are done.', key: Key('orb-listening'), style: TextStyle(color: _orbRed, fontSize: 14))),
-        if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: grey)),
-        if (_asked != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('“$_asked”', key: const Key('orb-heard'), style: grey)),
-        for (final q in page.questions)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: OutlinedButton(key: Key('orb-q-${q.id}'), onPressed: _loading ? null : () => _ask(page, q.sentence), child: Align(alignment: Alignment.centerLeft, child: Text(q.label))),
-          ),
-        Row(children: [
-          Expanded(child: TextField(key: const Key('orb-typed'), controller: _typed, focusNode: _typing, enabled: !_loading, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(page), decoration: InputDecoration(hintText: page.kind == 'business' ? 'Or type it here' : 'Ask about this, or anything else', isDense: true))),
-          IconButton(key: const Key('orb-send'), onPressed: _loading ? null : () => _send(page), icon: const Icon(Icons.arrow_upward, size: 20)),
-        ]),
-        if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: grey),
-        if (_failed) const Text('I could not read that just now. Try again.', key: Key('orb-failed'), style: grey),
-        if (_answer != null) _answerBody(_answer!),
-      ],
-    ]);
-  }
+      ]);
 
-  Widget _answerBody(OrbAnswer a) {
-    const grey = TextStyle(color: _quiet, fontSize: 13);
-    final view = a.views.isEmpty ? null : a.views[_view.clamp(0, a.views.length - 1)];
-    return Column(key: const Key('orb-answer'), crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 6),
-      Text(a.title, style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
-      if (a.views.length > 1)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(children: [
-            for (var i = 0; i < a.views.length; i++)
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: i == a.views.length - 1 ? 0 : 8),
-                  child: GestureDetector(
-                    key: Key('orb-view-$i'),
-                    onTap: () => setState(() { _view = i; _opened.clear(); }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: i == _view ? _ink : Colors.transparent, borderRadius: BorderRadius.circular(22), border: Border.all(color: i == _view ? _ink : OfficeColors.line)),
-                      child: Text(a.views[i].label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: i == _view ? OfficeColors.paper : _ink)),
-                    ),
-                  ),
-                ),
+  /// What was said and what came back; the page's own questions while nothing has been asked. This part scrolls.
+  Widget _talk(PageInfo page) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        if (_way(page) == null)
+          const Text('Talking to the orb is not connected yet. Nothing is listened to and nothing is recorded.', key: Key('orb-stub-note'), style: _grey)
+        else ...[
+          if (_listening) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Listening. Tap the orb when you are done.', key: Key('orb-listening'), style: TextStyle(color: _orbRed, fontSize: 14))),
+          if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: _grey)),
+          if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey),
+          if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
+          if (_failed) const Text('I could not read that just now. Try again.', key: Key('orb-failed'), style: _grey),
+          if (_answer != null) OrbAnswerView(key: ValueKey(_answer), answer: _answer!, house: _registry.navigator == null ? null : _registry.house, navigator: _registry.navigator, onOpen: _openRow)
+          else if (!_loading)
+            for (final q in page.questions)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: OutlinedButton(key: Key('orb-q-${q.id}'), onPressed: () => _ask(page, q.sentence), child: Align(alignment: Alignment.centerLeft, child: Text(q.label))),
               ),
-          ]),
-        ),
-      if (a.words != null && view != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(a.words!, key: const Key('orb-words'), style: const TextStyle(color: _ink, fontSize: 15, height: 1.35))),
-      if (view != null) ...[
-        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: officeFigure(size: 22))),
-        for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
-      ],
-      for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
-      if (a.letter != null && _registry.house?.send != null) LetterCard(key: ValueKey(a.letter), letter: a.letter!, send: _registry.house!.send!),
-      for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
-      if (a.print != null && _registry.house?.print != null && _registry.navigator != null) TextButton.icon(key: const Key('orb-print'), onPressed: () => _registry.house!.print!(_registry.navigator!.context, a.print!), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: Text(a.printWords ?? 'Open as a PDF')),
-      if (a.approvals.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
-    ]);
-  }
+        ],
+      ]);
 
-  Widget _row(AnswerRow r, String key) {
-    final open = _opened.contains(key);
-    final has = r.sources.isNotEmpty;
-    final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: _quiet),
-      Expanded(child: Text(r.label, style: const TextStyle(color: _ink, fontSize: 13))),
-      if (r.value.isNotEmpty) Text(r.value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w600)),
-      if (!has && _opens(r)) const Icon(Icons.chevron_right, size: 16, color: _quiet),
-    ]);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: has ? InkWell(key: Key('orb-row-$key'), onTap: () => setState(() { open ? _opened.remove(key) : _opened.add(key); }), child: line) : (_opens(r) ? InkWell(key: Key('orb-open-$key'), onTap: () => _openRow(r), child: line) : line),
-      ),
-      if (open)
-        for (final c in r.sources)
-          Padding(
-            padding: const EdgeInsets.only(left: 18, bottom: 2),
-            child: InkWell(
-              onTap: _opens(c) ? () => _openRow(c) : null,
-              child: Row(children: [
-                Expanded(child: Text(c.label, style: const TextStyle(color: _quiet, fontSize: 12))),
-                if (c.value.isNotEmpty) Text(c.value, style: const TextStyle(color: _quiet, fontSize: 12)),
-                if (_opens(c)) const Icon(Icons.chevron_right, size: 14, color: _quiet),
-              ]),
-            ),
-          ),
-      if (open && _opens(r)) TextButton(key: Key('orb-open-$key'), onPressed: () => _openRow(r), child: const Text('Open it')),
-    ]);
-  }
+  /// Where it is typed: always in sight under the talk, however long the answer is.
+  Widget _box(PageInfo page) => Row(children: [
+        Expanded(child: TextField(key: const Key('orb-typed'), controller: _typed, focusNode: _typing, enabled: !_loading, minLines: 1, maxLines: 3, keyboardType: TextInputType.text, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(page), decoration: InputDecoration(hintText: page.kind == 'business' ? 'Or type it here' : 'Ask this, or anything', isDense: true))),
+        IconButton(key: const Key('orb-send'), tooltip: 'Send', onPressed: _loading ? null : () => _send(page), icon: const Icon(Icons.arrow_upward, size: 20)),
+      ]);
 
   /// The one unprompted line: what it noticed, with its evidence, and a way to say not now. Dismissing twice stops that kind until the owner asks for it.
   Widget _emberLine(Ember e) => Padding(
@@ -364,7 +296,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
                 Container(
                   key: const Key('orb-panel'),
                   width: 320,
-                  constraints: BoxConstraints(maxHeight: (MediaQuery.of(context).size.height - keyboard) * 0.6),
+                  constraints: BoxConstraints(maxHeight: (MediaQuery.of(context).size.height - keyboard) * 0.68),
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(20), border: Border.all(color: OfficeColors.line), boxShadow: const [BoxShadow(color: Color(0x1F2B2623), blurRadius: 24, offset: Offset(0, 8))]),
@@ -372,7 +304,11 @@ class _OrbOverlayState extends State<OrbOverlay> {
                     canRequestFocus: false,
                     skipTraversal: true,
                     onFocusChange: (within) { _within = within; if (mounted) _redraw.poke(); },
-                    child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) _emberLine(e), _panel(page)])),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      _head(page),
+                      Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) _emberLine(e), _talk(page)]))),
+                      if (_way(page) != null) _box(page),
+                    ]),
                   ),
                 ),
               Semantics(

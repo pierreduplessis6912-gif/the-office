@@ -81,6 +81,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     final c = m == null ? null : m['capability'];
     if (m == null || c is! String) continue;
     final a = _read(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': c}, 'result': m['result']});
+    if (a?.go != null) return a;   // a page was asked for: it is opened, and nothing else is said
     if (a == null || a.views.isEmpty) continue;
     views.addAll(a.views);
     print = a.print ?? print;

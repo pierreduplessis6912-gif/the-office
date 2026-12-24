@@ -23,7 +23,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const yb = S.yearBefore({ from: '2028-02-01', to: '2028-02-29' }); check(yb.from === '2027-02-01' && yb.to === '2027-02-28' && S.yearBefore({ from: '2026-01-01', to: '2026-10-03' }).to === '2025-10-03', 'and is held against the same days a year before, never against a whole year');
 
   // ---- a business with a history ----
-  const NEW = ['reports.spend', 'party.statement', 'payment.reminder', 'reminders.find', 'reports.product_sales', 'party.story', 'records.find'];
+  const NEW = ['reports.spend', 'party.statement', 'payment.reminder', 'page.open', 'reminders.find', 'reports.product_sales', 'party.story', 'records.find'];
   const AV = [...kit.ALL_CAPABILITIES, ...NEW, 'party.create', 'item.create', 'location.create', 'stock.receive', 'stock.issue', 'invoice.issue', 'payment.record', 'expense.record', 'expense.void', 'supplier_invoice.record', 'memory.note', 'memory.recall', 'parties.find', 'receivables.query', 'inbox.find', 'party.edit', 'credit_note.issue', 'jobs.find', 'job.create'];
   const line = (description, q, price, itemId) => ({ description, quantityMilli: q, unit: itemId ? 'm2' : 'job', unitPriceMinor: price, taxBp: 1500, ...(itemId ? { itemId } : {}) });
   const drafts = [[2, '2025-08-10', [line('Oak vinyl', 10000, 30000, 1)]], [2, '2026-08-12', [line('Oak vinyl', 20000, 35000, 1), line('Grey vinyl', 5000, 20000, 2)]], [3, '2026-09-01', [line('Oak vinyl', 10000, 35000, 1), line('Fitting', 1000, 100000)]], [2, '2025-12-20', [line('Oak vinyl', 1000, 30000, 1)]], [3, '2026-09-20', [line('Vinyl offcuts', 1000, 5000)]]];
@@ -69,7 +69,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const st = r.result || {}, kinds = (st.lines || []).map((l) => l.what).join();
   check(st.customer === 'Dube Interiors' && st.from === '2026-08-01' && st.openingMinor === 379500 && kinds === 'invoice,payment' && st.lines[0].balanceMinor === st.openingMinor + st.lines[0].chargeMinor && st.closingMinor === st.lines[1].balanceMinor, `a statement brings forward what was owed before and carries the balance line by line (${JSON.stringify(st).slice(0, 500)})`);
   const owed = await ask('What does Dube owe us?', [quick('receivables.query', { customer: 'Dube' })]);
-  check(put2.some((x) => x.includes('R9 545')) && !put2.some((x) => /Minor/.test(x)), 'the words of a quick answer are written from rand, never from cents');
+  check(put2.some((x) => x.includes('R9,545')) && !put2.some((x) => /Minor/.test(x)), 'the words of a quick answer are written from rand, never from cents');
   check(owed.layer === 'quick' && owed.result && owed.result.totalMinor === st.closingMinor && st.closingMinor === 379500 + 920000 - 345000, `and closes on exactly what the ledger says they owe (${JSON.stringify(owed).slice(0,300)} against ${st.closingMinor})`);
   const over = [...W, { method: 'POST', path: '/engine/proposals', role: 'owner', body: { capability: 'payment.record', payload: { partyId: 6, amountMinor: 50000, currency: 'ZAR', occurredOn: '2026-10-01', allocate: 'oldest_first' }, transcript: 'x' } }, { method: 'POST', path: `/actions/${n + 1}/confirm`, role: 'owner', body: {} }];
   r = await ask('Generate a statement for Sipho', [quick('party.statement', { customer: 'Sipho' })], { before: over });
@@ -131,7 +131,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   const invoicePage = { body: { scope: { kind: 'invoice', id: invId } } };
   r = await ask('lets send him a reminder', [talk([tool('reminder.add', { items: [{ what: 'send him a reminder' }] }), tool('payment.reminder', {}), words("I've sent him a reminder."), words('The reminder to Dube is ready to check and send.')])], invoicePage);
   const letter = ((r.reads || []).find((x) => x.capability === 'payment.reminder') || {}).result || {};
-  check(r.layer === 'conversation' && added(r, 'eng_reminder') === 0 && letter.measure === 'payment_reminder' && letter.record === `document/${invId}` && new RegExp(`Hi ${letter.name}`).test(letter.message) && /friendly reminder that R[\d ]+/.test(letter.message) && !/Minor|undefined|null/.test(letter.message), `"send him a reminder" on an invoice writes to the customer and puts nothing on the person's own list (${JSON.stringify([added(r, 'eng_reminder'), letter])})`);
+  check(r.layer === 'conversation' && added(r, 'eng_reminder') === 0 && letter.measure === 'payment_reminder' && letter.record === `document/${invId}` && new RegExp(`Hi ${letter.name}`).test(letter.message) && /friendly reminder that R[\d,]+/.test(letter.message) && !/Minor|undefined|null/.test(letter.message), `"send him a reminder" on an invoice writes to the customer and puts nothing on the person's own list (${JSON.stringify([added(r, 'eng_reminder'), letter])})`);
   check(r.reply && r.reply.text === 'The reminder to Dube is ready to check and send.' && (r.held || []).length === 0, `and it is never said to be sent (${JSON.stringify(r.reply)})`);
   check(Object.keys(r.wrote).filter((t) => added(r, t) > 0).every((t) => ['captures', 'eng_interpretation', 'eng_observation'].includes(t)), 'writing the message records nothing');
   r = await ask('Send Dube a payment reminder', [quick('payment.reminder', { customer: 'Dube' })]);
@@ -147,12 +147,30 @@ module.exports = kit.guard('ask', async ({ check }) => {
   r = await ask('we need to order trims for this', [talk([tool('reminder.add', { items: [{ what: 'order trims' }] }), words('It is waiting for your approval.')])], invoicePage);
   check(r.reply === null, 'said twice, the words are dropped: the figures stand alone');
 
+  // ---- "can we open the full debtors page" (Pierre on his phone, 2026-12-24) ----
+  const A2 = kit.bundle('engine/ask.ts', 'ask-open');
+  check(!A2 || ['can we open the full debtors page', 'Open Dube', 'take me to the bank', "let's open invoice 4"].every((t) => A2.wayFor(t, [], { kind: 'invoice', id: 4 }) === 'quick'), 'asking for a page goes the short way, also from a page');
+  r = await ask('can we open the full debtors page', [quick('page.open', { page: 'debtors' })], invoicePage);
+  check(r.result && r.result.measure === 'open_page' && r.result.room === 'debtors' && r.result.title === 'Who owes you', `the debtors page is opened (${JSON.stringify(r).slice(0, 260)})`);
+  r = await ask('Open Dube', [quick('page.open', { who: 'Dube' })]);
+  check(r.result && r.result.ref && r.result.ref.kind === 'party' && r.result.ref.id === duId, `a customer by name (${JSON.stringify(r.result)})`);
+  r = await ask('Open invoice 4', [quick('page.open', { paper: 'invoice', number: 4 })]);
+  check(r.result && r.result.ref && r.result.ref.kind === 'document' && r.result.ref.id === 4 && /#4$/.test(r.result.title), `a paper by its number (${JSON.stringify(r.result)})`);
+  r = await ask('Open invoice 987654', [quick('page.open', { paper: 'invoice', number: 987654 }), talk([words('There is no such invoice.')])]);
+  check(!r.result, 'and nothing is opened for a number that is not there');
+  r = await ask('Who owes us?', [quick('page.open', { page: 'debtors' }), talk([words('Dube does.')])]);
+  check(!r.result && r.reply && r.reply.text === 'Dube does.', 'a question is answered, never sent off to a page');
+  r = await ask('compare them, then open the debtors page', [talk([tool('page.open', { page: 'debtors' }), words('must not be needed')])]);
+  check(r.reply && r.reply.text === 'Opening Who owes you.' && r.reads[0].result.room === 'debtors', 'inside a longer talk it opens at once');
+  const X0 = kit.bundle('engine/explain.ts', 'explain-fit'), long = { total: 'R9,200', rows: Array.from({ length: 300 }, (_, k) => ({ name: `Customer ${k}`, items: [1, 2, 3] })) }, cut = X0.fitted(long, 2000);
+  check(cut.length <= 2000 && JSON.parse(cut).rows[0].name === 'Customer 0' && /already cover all of it/.test(cut) && !/cut short/.test(cut) && X0.fitted({ a: 1 }, 50) === '{"a":1}', 'a long list is shown by its first entries and stays whole, so nobody is told there may be others behind the biggest');
+
   // ---- a figure is said in rand or not at all (real run 51444862930 said 920000 for R9 200) ----
   const X = kit.bundle('engine/explain.ts', 'explain'), owes = { totalMinor: 920000, on: '2026-04-07', quantityMilli: 2500, documents: [{ number: 4, outstandingMinor: 920000 }] };
   check(X.grounded('Dube owes R9 200 on invoice 4, from 7 April 2026.', owes) && X.grounded('That is 2.5 m2.', owes), 'rand, a date said as people say it, and a quantity in its own unit are fine');
   check(!X.grounded('Dube owes 920000 ZAR.', owes) && !X.grounded('Dube owes 920,000.', owes) && !X.grounded('That is 2500 m2.', owes), 'the cents an amount is kept in are never a figure to say, nor thousandths');
   const shown = JSON.stringify(X.readable({ ...owes, creditMinor: -5050, marginPercent: 42.9 }));
-  check(shown.includes('"total":"R9 200"') && shown.includes('"credit":"-R50.50"') && shown.includes('"quantity":2.5') && shown.includes('42.9') && !/Minor|Milli|920000/.test(shown), `and a model is never shown them (${shown})`);
+  check(shown.includes('"total":"R9,200"') && shown.includes('"credit":"-R50.50"') && shown.includes('"quantity":2.5') && shown.includes('42.9') && !/Minor|Milli|920000/.test(shown), `and a model is never shown them (${shown})`);
   seen.length = 0; let tries = 0;
   r = await ask('And who else owes us?', [talk([tool('reports.aged_receivables'), () => { tries += 1; return words(tries === 1 ? 'They owe R123 456 789.' : 'Dube owes the most.'); }, () => words('Dube owes the most.')], seen)], { history: said });
   check(r.reply && r.reply.text === 'Dube owes the most.', `words with a figure nobody gave are asked for once more, not just dropped (${JSON.stringify(r.reply)})`);

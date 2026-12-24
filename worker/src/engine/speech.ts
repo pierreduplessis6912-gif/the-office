@@ -106,8 +106,8 @@ export interface Speech {
   notWhen?: readonly RegExp[];
   /** NOT held for approval: a direct action that is the engine's own working copy or memory, answered in words */
   direct?: (values: Record<string, string | number | boolean>, ctx: BuildContext) => Promise<ReadOutcome | ReturnType<typeof askInstead>>;
-  /** what a direct entry leaves behind, so nobody is told the wrong thing about it: "done" has already been recorded and waits for no approval; "ready" is something for the person to check and send themselves, neither sent nor recorded */
-  outcome?: "done" | "ready";
+  /** what a direct entry leaves behind, so nobody is told the wrong thing about it: "done" has already been recorded and waits for no approval; "ready" is something for the person to check and send themselves, neither sent nor recorded; "opened" is a page the app opens by itself */
+  outcome?: "done" | "ready" | "opened";
   write?: { build: (values: Record<string, string | number | boolean>, ctx: BuildContext) => unknown | Promise<unknown> };
   /** a write the sentence itself must say (a model never acts on a sentence that only asked) */
   mustSay?: RegExp;
@@ -492,7 +492,7 @@ export const SPEECH: readonly Speech[] = [
   { id: "reports.margin_suggestions", describes: "What could be done to improve the margin on the sale the person is looking at (\"what can we do to increase this?\", \"anything I should look at on this job?\", \"any advice on this one?\", \"is there anything I should do about it?\", \"what should I change?\"): advice as short suggestions from the business's own history, each with its evidence. Only when they are on an invoice or a job.", arguments: {}, slots: {}, asOf: true, scope: { invoice: "documentId", job: "jobId" } },
   { id: "reports.price_change", describes: "Whether what suppliers charge has gone up or down: each product's latest buying price against the time before, per supplier (\"has the price of vinyl gone up?\", \"which supplier prices changed?\").",
     arguments: { item: "a product, only if the person named one" }, slots: { item: { kind: "item", optional: true } } },
-  { id: "reports.aged_receivables", tryIt: { say: "Who is late paying me?", after: "invoice" }, describes: "Who owes the business money across the whole business, by how late it is (not due, 1 to 30 days, 31 to 60, 61 to 90, over 90), per customer, with the invoices behind each (\"who is overdue?\", \"how old is what we are owed?\"). For one named customer use receivables.query.", arguments: {}, slots: {}, asOf: true },
+  { id: "reports.aged_receivables", tryIt: { say: "Who is late paying me?", after: "invoice" }, describes: "Who owes the business money across the whole business, by how late it is (not due, 1 to 30 days, 31 to 60, 61 to 90, over 90), per customer, the one who owes most first, with the invoices behind each (\"who is overdue?\", \"how old is what we are owed?\"). For one named customer use receivables.query.", arguments: {}, slots: {}, asOf: true },
   { id: "reports.aged_payables", describes: "What the business owes its suppliers across the whole business, by how late it is, per supplier, with the bills behind each (\"what do we owe suppliers?\", \"which bills are overdue?\").", arguments: {}, slots: {}, asOf: true },
   { id: "reports.job_profit", describes: "What every job earned and cost, and its margin, across the whole business (\"which jobs made money?\", \"profit by job\"). For the margin of one invoice or job the person is looking at use reports.margin.", arguments: {}, slots: {}, asOf: true },
   { id: "reports.change", describes: "This month so far (or last month) against the month before: what came in, what went out and the profit, and how each moved (\"how are we doing against last month?\", \"is this month better?\").", arguments: { period: "this_month or last_month; leave it out for this month so far" }, slots: { period: { kind: "month", optional: true } } },

@@ -9,16 +9,26 @@ import 'data/phone_calendar_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
 import 'data/step_up.dart';
+import 'core/orb_answer.dart' show GoDoor, OrbGo;
 import 'core/page_scope.dart';
+import 'core/ui/calendar_page.dart';
+import 'core/ui/found_list.dart' show FoundDoor;
 import 'core/ui/office_rooms.dart';
+import 'core/ui/papers_page.dart';
 import 'core/ui/room_page.dart';
+import 'core/ui/todo_page.dart';
+import 'data/calendar.dart';
 import 'data/finder.dart';
 import 'data/orb_asker.dart';
+import 'data/reminders.dart' show RemindersApi;
 import 'engine/attention_room.dart';
+import 'engine/bank_room.dart';
+import 'engine/books_room.dart';
 import 'engine/daily_summary.dart';
 import 'engine/daily_summary_platform.dart';
 import 'engine/engine_api.dart';
 import 'engine/http_engine_api.dart';
+import 'engine/insights_room.dart';
 import 'engine/memory_room.dart';
 import 'engine/pack_rooms.dart' show InboxRoom;
 import 'engine/print_button.dart' show openPrinted, sendLetter;
@@ -27,7 +37,9 @@ import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
 import 'features/glossary/glossary_page.dart';
 import 'features/jobs/jobs_page.dart';
+import 'features/money/aged_page.dart';
 import 'features/money/money_page.dart';
+import 'features/orb_loop/approvals_page.dart';
 import 'features/orb_loop/loop_screen.dart';
 import 'features/people/people_page.dart';
 import 'features/quoting/quotes_page.dart';
@@ -63,24 +75,69 @@ class LiveHome {
     _speech ??= DeviceSpeechInput();
     final api = _engine(officeApiBase, token);
     final found = foundDoorFor(api);
-    pages.house = OrbHouse(
-      ask: (page) => OrbAsker.at(api, page.scope).ask,
-      speech: _speech,
-      open: (context, row) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => found(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label)))),
-      print: (context, ask) => openPrinted(context, api, ask),
-      send: (letter, message, {required copy}) => sendLetter(api, letter, message, copy: copy),
-    );
     void leave() {
       pages.house = null;
       onSignOut();
     }
 
+    final rooms = officeRooms(api, summary: _summary, onSignOut: leave), go = pageDoor(api, rooms, found);
+    pages.house = OrbHouse(
+      ask: (page) => OrbAsker.at(api, page.scope).ask,
+      speech: _speech,
+      open: (context, row) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => found(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label)))),
+      print: (context, ask) => openPrinted(context, api, ask),
+      go: go,
+      send: (letter, message, {required copy}) => sendLetter(api, letter, message, copy: copy),
+    );
     return WelcomeGate(
       api: api,
-      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: officeRooms(api, summary: _summary, onSignOut: leave), record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
+      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
     );
   }
 }
+
+/// The page the orb was asked to open, by its key (worker/src/engine/page-open.ts OPENS; tools/engine-page.test.js fails when one is missing here), or the page of one record.
+GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go) {
+      final to = go.record, key = go.room;
+      if (to != null) return found(FoundRecord(kind: to.kind, id: to.id, title: go.title));
+      void push(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
+      void record(BuildContext c, String kind, int id) {
+        final page = recordDoorFor(api)(kind, id);
+        if (page != null) push(c, page);
+      }
+
+      Widget room(RoomBuilder make) => Builder(builder: (c) => make(api, RoomWays(find: () => push(c, FindPage(api: api, door: found)), start: key)));
+      Widget todo() => Builder(builder: (_) => TodoPage(api: api as RemindersApi));
+      void entry(BuildContext c, CalendarEntry e) {
+        final kind = e.refKind, id = e.refId;
+        if (e.kind != CalendarKind.reminder && kind != null && id != null) {
+          record(c, kind, id);
+        } else if (api is RemindersApi) {
+          push(c, todo());
+        }
+      }
+
+      return switch (key) {
+        'debtors' || 'creditors' => AgedPage(api: api, door: found, owe: key == 'creditors', from: 'Back'),
+        'people' || 'customers' || 'suppliers' || 'leads' || 'cases' => room(rooms.people),
+        'quotes' => room(rooms.quotes),
+        'jobs' || 'off' || 'assets' => room(rooms.jobs),
+        'invoices' || 'bills' || 'expenses' || 'payments' || 'credits' => room(rooms.money),
+        'the_bank' => RoomPage(name: 'The bank', from: 'Back', tabs: [RoomTab('the_bank', 'The bank', (_) => BankRoom(api: api))]),
+        'the_books' => RoomPage(name: 'The books', from: 'Back', tabs: [RoomTab('the_books', 'The books', (_) => BooksRoom(api: api))]),
+        'insights' => RoomPage(name: 'Insights', from: 'Back', tabs: [RoomTab('insights', 'Insights', (_) => InsightsRoom(api: api))]),
+        'items' || 'orders' || 'deliveries' => room(rooms.stock),
+        'inbox' => room(rooms.inbox),
+        'papers' => Builder(builder: (c) => PapersPage(api: api, onOpen: (kind, id) => record(c, kind, id))),
+        'calendar' when api is CalendarApi => Builder(builder: (c) => CalendarPage(api: api as CalendarApi, onOpen: (e) => entry(c, e))),
+        'to_do' when api is RemindersApi => todo(),
+        'approve' => ApprovalsPage(api: api),
+        'attention' => room(rooms.attention),
+        'settings' => room(rooms.settings),
+        'find' => FindPage(api: api, door: found),
+        _ => null,
+      };
+    };
 
 /// Every room behind Everything. There is no other list of the app's pages: what is not reached from here, from Find or from Home cannot be reached at all.
 OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required VoidCallback onSignOut}) {
@@ -88,11 +145,11 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required 
   Widget addList(BuildContext _) => RoomPage(name: 'Add a list', from: 'Back', tabs: [RoomTab('import', 'Add a list', (_) => ImportPage(api: api))]);
   void open(BuildContext c, WidgetBuilder page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: page));
   return OfficeRooms(
-    people: (a, _) => PeoplePage(api: a, door: door, addList: addList),
+    people: (a, ways) => PeoplePage(api: a, door: door, addList: addList, start: ways.start),
     quotes: (a, _) => QuotesPage(api: a, door: door),
-    jobs: (a, _) => JobsPage(api: a, door: door),
-    money: (a, ways) => MoneyPage(api: a, door: door, onFind: ways.find),
-    stock: (a, ways) => StockRoomPage(api: a, door: door, onCount: ways.count),
+    jobs: (a, ways) => JobsPage(api: a, door: door, start: ways.start),
+    money: (a, ways) => MoneyPage(api: a, door: door, onFind: ways.find, start: ways.start),
+    stock: (a, ways) => StockRoomPage(api: a, door: door, onCount: ways.count, start: ways.start),
     inbox: (a, _) => RoomPage(name: 'Inbox', tabs: [
       RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
     ]),

@@ -21,3 +21,12 @@ Pierre, 2026-12-24: "the orb should be persistent on all pages or rooms and be a
 - The waiting approvals, the settings and what is behind them can be asked from, but the orb cannot read what they show.
 - A list longer than 40 is seen as its first 40, and the conversation is told there is more.
 - It does not act on "open the second one" by voice; its lines are tapped.
+
+## 5. Opening a page by saying so
+Pierre on his phone, 2026-12-24: "can we open the full debtors page". There was no such page in the new app, and the orb could not open any. Now:
+- **Who owes whom** is a page in Money (`app/lib/features/money/aged_page.dart`): everybody, the largest first, how late, the papers behind each name, only what is late, and a PDF; the same for what the business owes.
+- `page.open` (`worker/src/engine/page-open.ts`): the engine says which page is meant, by a short key, a customer or supplier, or a paper's number; the app opens it and the panel makes way. Only a sentence that asks for a page opens one; a question is answered. A test fails when the engine names a page the app cannot open.
+- Tapping the orb with words waiting in its box sends them; it used to listen over them and say it had heard nothing.
+- The box stays in sight under a long answer, and the page's own questions step aside once something was asked.
+- A list too long for the model is shortened to its first entries and stays whole (`fitted`). It used to be cut in the middle, and the answer then said "there may be others behind it" about a total that was complete.
+- Amounts in The Office's sentences are written as on the pages (R14,375).

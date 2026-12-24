@@ -5,11 +5,14 @@ import '../../engine/engine_api.dart';
 
 /// What a room may ask the home screen to open.
 class RoomWays {
-  const RoomWays({required this.find, this.count});
+  const RoomWays({required this.find, this.count, this.start});
   final VoidCallback find;
 
   /// The daily count, when the app has one.
   final VoidCallback? count;
+
+  /// The list in the room to begin on.
+  final String? start;
 }
 
 typedef RoomBuilder = Widget Function(EngineApi api, RoomWays ways);

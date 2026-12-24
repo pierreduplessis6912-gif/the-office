@@ -705,6 +705,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [2. What was decided on the orb being everywhere](docs/decisions/orb-everywhere.md) (new)
 - [3. What fails when a page is left out](docs/decisions/orb-everywhere.md) (new)
 - [4. Not built yet on pages](docs/decisions/orb-everywhere.md) (new)
+- [5. Opening a page by saying so](docs/decisions/orb-everywhere.md) (new)
 - [1. Why papers](docs/decisions/papers.md) (new)
 - [2. The rule that changed](docs/decisions/papers.md) (new)
 - [3. What was decided on papers](docs/decisions/papers.md) (new)

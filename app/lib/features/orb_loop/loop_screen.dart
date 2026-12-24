@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
+import '../../core/orb_answer.dart' show GoDoor, OrbGo;
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
@@ -35,7 +36,10 @@ import 'loop_controller.dart';
 import 'thinking_view.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.alerts, this.phoneCalendar, this.record, this.found, this.find});
+  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.alerts, this.phoneCalendar, this.record, this.found, this.find, this.go});
+
+  /// The page the person asked to have opened, by its key or its record; given by the app's joining file.
+  final GoDoor? go;
   final EngineApi api;
 
   /// The rooms behind Everything, handed in by the app (a feature may not import another feature). Null: only the ones this screen has itself.
@@ -64,7 +68,7 @@ class LoopScreen extends StatefulWidget {
 }
 
 class _LoopScreenState extends State<LoopScreen> {
-  late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech);
+  late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech, onGo: _goTo);
   List<AttentionEntry> _attention = <AttentionEntry>[];
 
   /// The phone's alarms, THEN its calendar, one after the other: each may ask Android for a permission, and Android answers only one such question at a time (asked together, the second came back "not determined").
@@ -160,6 +164,14 @@ class _LoopScreenState extends State<LoopScreen> {
     final kind = i.refKind, id = i.refId;
     final page = kind == null || id == null ? null : widget.record?.call(kind, id);
     page == null ? _everything() : _open(page);
+  }
+
+  /// "Open the debtors page": straight there. False when there is no such page here, and the words are shown instead.
+  bool _goTo(OrbGo go) {
+    final page = widget.go?.call(go);
+    if (page == null || !mounted) return false;
+    _open(page);
+    return true;
   }
 
   void _papers() => _open(PapersPage(api: widget.api, onOpen: (kind, id) {

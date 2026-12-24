@@ -12,7 +12,10 @@ import '../../engine/stock_forms.dart';
 import '../../engine/stocktake_page.dart';
 
 class StockRoomPage extends StatelessWidget {
-  const StockRoomPage({super.key, required this.api, required this.door, this.onCount});
+  const StockRoomPage({super.key, required this.api, required this.door, this.onCount, this.start});
+
+  /// The list to begin on.
+  final String? start;
   final EngineApi api;
   final FoundDoor door;
 
@@ -32,7 +35,7 @@ class StockRoomPage extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => RoomPage(name: 'Stock', tabs: [
+  Widget build(BuildContext context) => RoomPage(name: 'Stock', start: start, tabs: [
         RoomTab('items', 'Items', _items),
         RoomTab('orders', 'Orders', (_) => OrdersRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'orders', box: 'A supplier, a number or an item', empty: 'No orders yet.'), allWords: 'Arrived and cancelled ones too'),
         RoomTab('deliveries', 'Deliveries', (_) => FoundScroll(api: api, door: door, kind: 'deliveries', box: 'A supplier, a number or an item', empty: 'No deliveries yet.')),

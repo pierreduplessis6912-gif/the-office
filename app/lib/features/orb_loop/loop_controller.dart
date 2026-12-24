@@ -11,7 +11,10 @@ enum LoopPhase { resting, listening, thinking, answer, unclear }
 typedef EmbersLoader = Future<List<EmberCount>> Function();
 
 class LoopController extends ChangeNotifier {
-  LoopController({required this.loadEmbers, required this.ask, this.speech});
+  LoopController({required this.loadEmbers, required this.ask, this.speech, this.onGo});
+
+  /// Opens a page that was asked for; false when it cannot be opened from here.
+  final bool Function(OrbGo go)? onGo;
 
   final EmbersLoader loadEmbers;
   final OrbAsk ask;
@@ -99,7 +102,13 @@ class LoopController extends ChangeNotifier {
       why = 'the question did not get through: ${_short(e)}';
     }
     if (turn != _turn || _gone) return;
-    if (a == null) {
+    final go = a?.go;
+    if (go != null && onGo != null && onGo!(go)) {
+      answer = null;
+      heard = '';
+      _previous = null;
+      phase = LoopPhase.resting;
+    } else if (a == null) {
       why ??= OrbAsker.lastNote ?? 'no answer came back';
       phase = LoopPhase.unclear;
     } else {

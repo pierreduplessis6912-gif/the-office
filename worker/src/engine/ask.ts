@@ -9,7 +9,7 @@ import { VENTS } from "./moments";
 import { speechFor } from "./speech";
 
 /** A sentence that tells The Office to do something: read by the quick reader first, whatever else is in it ("remind me to compare the quotes"). */
-const TELLS = /^\s*(?:please\s+|can you\s+|could you\s+)?(?:remind|remember|note|record|add|book|issue|spent|paid|received|move|count|reserve|register|log)\b/i;
+const TELLS = /^\s*(?:please\s+|(?:can|could) (?:you|we|i)\s+(?:please\s+)?|let'?s\s+)?(?:open|go to|take me to|bring up|pull up|remind|remember|note|record|add|book|issue|spent|paid|received|move|count|reserve|register|log)\b/i;
 const OPEN = /\b(?:why|how come|compare[ds]?|comparison|versus|vs|what happened|what went wrong|should (?:we|i)|what do you think|what would you|advice|advise|suggest(?:ion)?s?|recommend|explain|reason|worth (?:it|keeping)|better off|chase first|what if|tell me more)\b/i;
 /** Two questions in one: a joining word followed by another asking word, or two question marks. */
 const TWO = /\?.+\?|\b(?:and|then|also)\b[^?]*\b(?:who|what|which|how|where|when|list|show|rank)\b/i;

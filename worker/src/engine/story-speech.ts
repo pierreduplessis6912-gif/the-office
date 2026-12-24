@@ -1,8 +1,11 @@
 // The words for the reads behind open questions (story-capability.ts) and for searching everything recorded: declared as data like every other entry (speech.ts), run by the same runner.
 import { invokeRead } from "./operations";
+import { OPENS, PAPERS } from "./page-open";
 import { askInstead, type Speech } from "./speech";
 import { PERIOD_WORDS, SALES_SORTS } from "./story";
 
+/** Only a sentence that asks for a page to be opened opens one. */
+const OPEN_WORDS = /\b(?:open|go to|go back to|take me|bring up|pull up|show me|let me see|see the|jump to)\b/i;
 const PERIOD_SAYS = `one of ${PERIOD_WORDS.join(", ")}, only if the person said or clearly meant one`;
 interface Hit { ref: { kind: string; id: number }; title: string; who: string; where?: string }
 /** A looser hit has to START a word of what is shown ("merwe" never means Builders Warehouse through "der"); a document may hold the word on one of its lines, which is not shown. */
@@ -12,6 +15,14 @@ export const STORY_SPEECH: readonly Speech[] = [
     arguments: { supplier: "the supplier's or shop's name, only if the person gave one", period: PERIOD_SAYS }, slots: { supplier: { kind: "supplier", optional: true }, period: { kind: "period", optional: true } } },
   { id: "party.statement", tryIt: { say: "Make a statement for Naidoo Interiors", after: "invoice" }, describes: "A customer's STATEMENT of account: every invoice, credit and payment with the balance, ready to open as a PDF (\"generate a statement for Bon Hotel\"). The last three months when no period is said.",
     arguments: { customer: "the customer's name as the person said it", period: PERIOD_SAYS }, slots: { customer: { kind: "customer", param: "partyId" }, period: { kind: "period", optional: true } } },
+  { id: "page.open", anyOf: ["party.read", "job.read"], tryIt: { say: "Open the debtors page" }, describes: "OPEN a page of the app for the person, only when they ask to open it, go to it or be taken to it (\"open the debtors page\", \"take me to the bank\", \"open Dube\", \"open invoice 8\"). Not for a question that wants an answer.",
+    arguments: { page: `a list or room, one of: ${Object.entries(OPENS).map(([k, w]) => `${k} (${w})`).join(", ")}; debtors is everybody who owes the business`, who: "the customer's or supplier's name, only to open that one's own page", paper: `one of ${Object.keys(PAPERS).join(", ")}, only with its number`, number: "the paper's number, only if the person said it" },
+    slots: { page: { kind: "enum", param: "page", values: Object.keys(OPENS), optional: true }, who: { kind: "party", param: "partyId", optional: true }, paper: { kind: "enum", param: "paper", values: Object.keys(PAPERS), optional: true }, number: { kind: "whole", min: 1, max: 9_999_999, optional: true } },
+    mustSay: OPEN_WORDS, outcome: "opened",
+    direct: async (v, { env, member }) => {
+      const ask = v.paper !== undefined && v.number !== undefined ? { paper: v.paper, number: v.number } : v.who !== undefined ? { partyId: v.who } : v.page !== undefined ? { page: v.page } : null;
+      return ask === null ? askInstead("invalid_input", "Say which page to open, for example the debtors, the bank, a customer, or invoice 8.") : invokeRead(env, member, "page.open", ask as Record<string, unknown>);
+    } },
   { id: "payment.reminder", tryIt: { say: "Send Naidoo Interiors a payment reminder", after: "invoice" }, describes: "Write a message to a CUSTOMER asking them to PAY what they owe, ready for the person to check and send (\"send him a reminder\", \"remind Dube to pay\", \"chase them for the money\"). It goes to the customer: it is NOT a to-do for the person themselves (reminder.add is).",
     arguments: { customer: "the customer's name, only if the person said one; leave it out for him, her or them on the page they are on" }, slots: { customer: { kind: "customer", param: "partyId", optional: true } },
     notWhen: [/\b(?:remind|send) (?:me|us|myself)\b/i], outcome: "ready",

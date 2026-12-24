@@ -8,12 +8,15 @@ import '../../engine/jobs_room.dart';
 import '../../engine/pack_rooms.dart' show AssetsRoom, CapacityRoom;
 
 class JobsPage extends StatelessWidget {
-  const JobsPage({super.key, required this.api, required this.door});
+  const JobsPage({super.key, required this.api, required this.door, this.start});
+
+  /// The list to begin on.
+  final String? start;
   final EngineApi api;
   final FoundDoor door;
 
   @override
-  Widget build(BuildContext context) => RoomPage(name: 'Jobs', tabs: [
+  Widget build(BuildContext context) => RoomPage(name: 'Jobs', start: start, tabs: [
         RoomTab('jobs', 'Jobs', (_) => JobsRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'jobs', box: 'A customer, an address or the work', empty: 'No jobs yet.'), allWords: 'Every job, cancelled ones too'),
         RoomTab('off', 'Who is off', (_) => CapacityRoom(api: api)),
         RoomTab('assets', 'Vehicles and tools', (_) => AssetsRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'assets', empty: 'No vehicles or tools yet.'), allWords: 'Retired ones too'),

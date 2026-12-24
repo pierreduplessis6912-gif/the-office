@@ -24,19 +24,22 @@ class RoomTab {
 }
 
 class RoomPage extends StatefulWidget {
-  const RoomPage({super.key, required this.name, required this.tabs, this.from = 'Everything'});
+  const RoomPage({super.key, required this.name, required this.tabs, this.from = 'Everything', this.start});
   final String name;
 
   /// Where the way back leads.
   final String from;
   final List<RoomTab> tabs;
 
+  /// The list to begin on, by its id; the first when there is none of that name.
+  final String? start;
+
   @override
   State<RoomPage> createState() => _RoomPageState();
 }
 
 class _RoomPageState extends State<RoomPage> {
-  int _at = 0;
+  late int _at = widget.tabs.indexWhere((t) => t.id == widget.start).clamp(0, widget.tabs.length - 1);
   bool _all = false;
 
   @override

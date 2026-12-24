@@ -15,7 +15,9 @@ import 'package:the_office/engine/daily_summary.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/data/orb_reply.dart';
 import 'package:the_office/features/finding/find_page.dart';
+import 'package:the_office/features/money/aged_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
+import 'package:the_office/features/records/record_door.dart';
 import 'package:the_office/live_home.dart';
 
 class _Mic implements SpeechInput {
@@ -37,8 +39,25 @@ class _Office extends FixtureEngineApi implements FinderApi {
   _Office() : super(const <String, EngineResponse>{});
 
   @override
+  Future<EngineResponse> read(String path) async => switch (path) {
+        '/engine/reports/aged-receivables' => const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'totalMinor': 2357500, 'buckets': <String, Object?>{'notDue': 920000, 'd31to60': 1437500}, 'rows': <Object?>[
+              <String, Object?>{'partyId': 7, 'partyName': 'Nkosi Properties', 'totalMinor': 1437500, 'items': <Object?>[<String, Object?>{'ref': <String, Object?>{'kind': 'document', 'id': 6}, 'number': 6, 'dueOn': '2026-11-02', 'daysLate': 52, 'outstandingMinor': 1437500}]},
+              <String, Object?>{'partyId': 2, 'partyName': 'Dube Interiors', 'totalMinor': 920000, 'items': <Object?>[<String, Object?>{'ref': <String, Object?>{'kind': 'document', 'id': 4}, 'number': 4, 'dueOn': '2027-01-02', 'daysLate': 0, 'outstandingMinor': 920000}]},
+            ]}}),
+        '/engine/reports/aged-payables' => const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'totalMinor': 0, 'buckets': <String, Object?>{}, 'rows': <Object?>[]}}),
+        _ => super.read(path),
+      };
+
+  @override
   Future<EngineResponse> find({String text = '', String? kind, int? party, String? role, bool open = false, int offset = 0}) async =>
       const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'records': <Object?>[], 'more': false, 'openMinor': null}});
+}
+
+Future<void> go0(WidgetTester t, PageScopeRegistry pages) async {
+  unawaited(pages.navigator!.push(MaterialPageRoute<void>(builder: (_) => const Scaffold(body: Text('a page')))));
+  await t.pump();
+  await t.pump(const Duration(seconds: 1));
+  await t.pump();
 }
 
 void main() {
@@ -205,6 +224,51 @@ void main() {
     await settle(t);
     expect(sent, <(String, bool)>[('Hi Thandi', false)], reason: 'what was changed is what goes, also after the keyboard went down');
     expect(find.text('WhatsApp is open.'), findsOneWidget);
+  });
+
+  testWidgets('"open the debtors page": it is opened, and the panel makes way', (t) async {
+    await start(t);
+    final api = _Office(), found = foundDoorFor(api);
+    final go = pageDoor(api, officeRooms(api, summary: const NoDailySummary(), onSignOut: () {}), found);
+    var room = 'debtors';
+    pages.house = OrbHouse(
+      speech: mic,
+      go: go,
+      ask: (page) => (s, _) async {
+        asked.add((s, page.scope));
+        return parseOrbReply(200, <String, Object?>{'status': 'ok', 'understood': const <String, Object?>{'capability': 'page.open'}, 'result': <String, Object?>{'measure': 'open_page', 'title': 'Who owes you', 'room': room}});
+      },
+    );
+    await go0(t, pages);
+    await t.tap(orb);
+    await t.pump();
+    // he typed it and tapped the orb instead of the arrow: the words are sent, not listened over
+    await t.enterText(find.byKey(const Key('orb-typed')), 'can we open the full debtors page');
+    await t.pump();
+    await t.tap(orb);
+    await settle(t);
+    expect(asked.single.$1, 'can we open the full debtors page');
+    expect(find.byType(AgedPage), findsOneWidget);
+    expect(find.byKey(const Key('orb-panel')), findsNothing);
+    expect(pages.current!.scope!['key'], 'debtors');
+    expect(find.text('R14,375.00'), findsWidgets);
+    expect(find.text('52 days late'), findsOneWidget);
+    await t.tap(find.byKey(const Key('aged-7')));
+    await t.pump();
+    expect(find.byKey(const Key('aged-doc-6')), findsOneWidget);
+    await t.tap(find.byKey(const Key('aged-late')));
+    await t.pump();
+    expect(find.text('Dube Interiors'), findsNothing, reason: 'not late yet');
+    await t.tap(find.byKey(const Key('room-creditors')));
+    await settle(t);
+    expect(find.text('You owe nobody.'), findsOneWidget);
+    // each of these opens a page that knows where it is
+    for (final (key, at) in const <(String, String)>[('customers', 'customers'), ('payments', 'payments'), ('orders', 'orders'), ('assets', 'assets'), ('the_bank', 'the_bank'), ('find', 'find'), ('settings', 'settings')]) {
+      unawaited(pages.navigator!.push(MaterialPageRoute<void>(builder: (_) => go(OrbGo.room(key, key))!)));
+      await settle(t);
+      expect(pages.current!.scope!['key'], at);
+    }
+    expect(go(const OrbGo.room('no_such_page', 'x')), isNull);
   });
 
   test('what was put on the list is never said to be unrecorded', () {
