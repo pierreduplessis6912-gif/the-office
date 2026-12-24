@@ -24,7 +24,8 @@ class ListeningView extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        // as wide as the screen, or the column shrinks to its words and the orb stands to the left
+        child: SizedBox(width: double.infinity, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           VoicePulse(mic: mic, listening: !thinking, child: OrbView(state: thinking ? OrbState.thinking : OrbState.listening, size: 200, onTap: thinking ? null : onOrb)),
           const SizedBox(height: 28),
           if (!thinking) LiveWords(mic: mic, textAlign: TextAlign.center, maxHeight: 230, style: words),
@@ -40,7 +41,7 @@ class ListeningView extends StatelessWidget {
           const SizedBox(height: 14),
           Semantics(liveRegion: true, child: Text(thinking ? 'Reading your records…' : 'Listening… tap the orb when you are done', textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
           if (voice != null) Padding(padding: const EdgeInsets.only(top: 18), child: VoiceSwitch(voice: voice)),
-        ]),
+        ])),
       ),
     );
   }

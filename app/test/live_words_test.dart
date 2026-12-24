@@ -58,6 +58,12 @@ void main() {
     expect(scale(t), 1);
   });
 
+  testWidgets('the orb stands in the middle, however short the words are, also while the screens change over', (t) async {
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: AnimatedSwitcher(duration: const Duration(milliseconds: 200), layoutBuilder: (now, before) => Stack(children: <Widget>[...before, if (now != null) now]), child: ListeningView(mic: _LiveMic(), thinking: true, heard: 'open Pierre', onOrb: () {})))));
+    await t.pump(const Duration(milliseconds: 300));
+    expect((t.getCenter(find.text('“open Pierre”')).dx - t.getSize(find.byType(Scaffold)).width / 2).abs(), lessThan(1));
+  });
+
   testWidgets('two minutes of talking fits the screen, and the newest words stay in sight', (t) async {
     final mic = _LiveMic();
     await t.pumpWidget(home(mic));

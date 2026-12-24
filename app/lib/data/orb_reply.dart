@@ -27,6 +27,9 @@ OrbAnswer? _drawn(int status, Object? body) {
   if (b == null) return null;
   if (status == 409 && b['error'] == 'needs_page') return OrbAnswer('Open a page first', const <AnswerView>[], <String>['${b['message'] ?? 'Open the invoice or the job you mean, and ask again from there.'}']);
   if (status == 422 && b['error'] == 'not_understood') return OrbAnswer('Not understood', const <AnswerView>[], <String>['${b['message'] ?? 'I did not understand that. Nothing was done.'}']);
+  // the engine's own reason is the answer ("There is no customer called Pierce. Did you mean Pierre's Plumbing?"): said, never hidden behind a number
+  final why = b['message'];
+  if (status != 200 && why is String && why.trim().isNotEmpty && const <String>['not_found', 'invalid_input', 'not_permitted', 'capability_unavailable'].contains(b['error'])) return OrbAnswer(b['error'] == 'not_found' ? 'Not found' : 'Not done', const <AnswerView>[], <String>[why.trim()]);
   if (status == 200 && b['status'] == 'held') {
     final m = b['message'];
     final id = b['actionId'];

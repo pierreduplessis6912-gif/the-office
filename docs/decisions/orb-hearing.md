@@ -30,8 +30,18 @@ Pierre, 2026-12-24, 19:31: "I want a similar feel to using claude when talking";
 - **The phone's own voice** (`flutter_tts`), South African English when the phone is in English and has it. The words are not sent to a voice service by The Office; whether the phone's own voice uses the network is the phone's setting.
 - **The screen stays on** for three minutes after the last thing said (`wakelock_plus`), because a locked phone would end the talk. Another app in front, or a locked screen, silences it at once.
 
-## 4. Not decided on hearing
+## 4. Names as they are heard
 
-- **Names.** Phones and models get names wrong ("Sipho" was heard as "Sipo", "Sepo" and "Cpol"). A hint list helps, on the phone (a later version of the plugin, Android 13 and up) or on Cloudflare, but it sends customers' names along with the request. Pierre's decision.
+Pierre, 2026-12-24, 22:49, after trying it: voice mode "is awesome", but "Pierre's plumbing is a challenge on voice". His phone wrote "Pierce plumbing", and he saw "the engine answered 404". He had to ask for "invoices made out to a plumbing store", and was then told there was one invoice when there are five. Fixed (`worker/src/engine/names.ts`):
+
+- **A name nobody has is held against the names the business does have,** by sound (Soundex, as the older app did) and by how many letters differ. Nothing leaves the business for this.
+- **Looking up and opening may go on with it** when exactly one name fits every word, and the answer says so first: "I took "Pierce plumbing" as Pierre's Plumbing."
+- **Nothing is recorded, noted or sent on a sound.** It asks "Did you mean Pierre's Plumbing?", and a yes makes the card, which still waits for approval.
+- **A customer described in words** ("a plumbing store") gives everything of theirs of the kind asked for. A search by words now says it holds only what has every word, so the model no longer calls it the only one.
+- **The app says the engine's reason** in words, never "the engine answered 404". The listening screen stands in the middle again, and a long answer is written smaller.
+
+## 5. Not decided on hearing
+
+- **Names, before they are heard wrong.** Section 4 mends most of it afterwards. A hint list would help earlier, on the phone (a later version of the plugin, Android 13 and up) or on Cloudflare, but it sends customers' names along with the request. Pierre's decision.
 - **Another model for the orb itself.** To be chosen on about 20 real sentences in his own voice, with names, amounts, Afrikaans words and site noise, not on sellers' own tests.
 - **A better voice than the phone's own,** and cutting in by talking.

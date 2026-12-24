@@ -1,4 +1,4 @@
-// SHORT LINKS TO A CUSTOMER'S DOCUMENT (docs/decisions/printing.md, "A link a customer will trust"). Pierre, 2026-12-24: "it sends a massive suspicious looking link". The long signed link stays exactly what it was; this only gives it a name a person can read:
+// SHORT LINKS TO A CUSTOMER'S DOCUMENT (docs/decisions/platform-and-operations.md, "A link a customer will trust"). Pierre, 2026-12-24: "it sends a massive suspicious looking link". The long signed link stays exactly what it was; this only gives it a name a person can read:
 //   https://office.websitehub.co.za/d/invoice-56-k7mq2xp9wd
 // The code is ten random letters and digits (about 50 bits), kept in the SHARED database with the long link it stands for, because the front door has to find it before it knows which business it belongs to. Opening one is the same as opening the long one: the request is
 // handed on with the long address, so the signature, the business, the recorded share, stopping it and its end date are all checked where they always were. Nothing about the document or the customer is kept here.

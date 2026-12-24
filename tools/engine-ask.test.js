@@ -184,6 +184,33 @@ module.exports = kit.guard('ask', async ({ check }) => {
   check(r.layer === 'conversation' && r.reads[0].result.totalMinor === 99900 && seen[0].messages[1].content.includes('spend at Builders this month') && r.reply.text === 'R999 there last month.', `a follow-up is read with what was just said (${JSON.stringify([r.reads[0].result.totalMinor, seen[0] && seen[0].messages[1]])})`);
   check((await ask('hello', [], { body: { history: 'x' } })).http === 422 && (await ask('hello', [], { body: { scope: { kind: 'spaceship', id: 1 } } })).http === 422, 'a history or a page that is not one is refused');
   check(Object.keys(r.wrote).filter((t) => ((r.wrote[t] || {}).added || []).length > 0).every((t) => ['captures', 'eng_interpretation', 'eng_observation'].includes(t)), 'asking records no business fact');
+
+  // ---- names as they are heard (names.ts; Pierre, 2026-12-24: "Pierre's plumbing is a challenge on voice") ----
+  const N = eng.names, book = ["Pierre's Plumbing", 'Sipho Ndlela', 'Bon Hotel', 'Andre Botha', 'Juandre Lotriet', 'Builders Warehouse', 'Builders Merchant', 'Naidoo Interiors', 'Dhabi Trading', 'P4 Tiles'].map((name, id) => ({ id, name }));
+  const sure = (t) => N.near(t, book).sure.map((p) => p.name).join(), maybe = (t) => N.near(t, book).maybe.map((p) => p.name).join();
+  for (const t of ['Pierce plumbing', 'pierres plumbing', 'Pierre plumbing', 'peers plumbing', 'a plumbing store', 'the plumbing company']) check(sure(t) === "Pierre's Plumbing", `heard as "${t}": Pierre's Plumbing (${sure(t)})`);
+  for (const [t, is] of [['Sipo', 'Sipho Ndlela'], ['Sepo', 'Sipho Ndlela'], ['Bonn hotel', 'Bon Hotel'], ['Naidu', 'Naidoo Interiors'], ['Andre', 'Andre Botha']]) check(sure(t) === is, `heard as "${t}": ${is} (${sure(t)})`);
+  check(['Dube', 'Khumalo', 'P5 tiles', '', 'the shop'].every((t) => sure(t) === ''), 'a name that is only a little like one is nobody, and so is a name with another number in it');
+  check(sure('Builders') === 'Builders Warehouse,Builders Merchant' && sure('peace plumbing') === '' && maybe('peace plumbing') === "Pierre's Plumbing" && maybe('Dube') === '', 'two that fit are both named, and one telling word is only a maybe');
+  person("Pierre's Plumbing", ['customer'], {});
+  const found = await run({ before: W, method: 'GET', path: '/engine/parties?name=plumbing', role: 'owner' }), plumbId = (((body(found).result || {}).parties || [])[0] || {}).id;
+  const D0 = drafts.length, seedMore = (db) => { seed(db); db.exec('PRAGMA foreign_keys = OFF'); ['Tiles for the storeroom', 'Office blinds', 'Floor repair'].forEach((what) => db.prepare("INSERT INTO eng_draft (kind, direction, party_id, payload_json, version) VALUES ('invoice', 'sell', ?, ?, 1)").run(plumbId, JSON.stringify({ currency: 'ZAR', issuedOn: '2026-09-10', dueOn: null, lines: [line(what, 1000, 100000)] }))); db.exec('PRAGMA foreign_keys = ON'); };
+  for (const k of [1, 2, 3]) put('invoice.issue', { draftId: D0 + k, expectedVersion: 1 });
+  const more = { seed: seedMore };
+  r = await ask('open Pierce plumbing', [quick('page.open', { who: 'Pierce plumbing' })], more);
+  check(r.layer === 'quick' && r.result && r.result.title === "Pierre's Plumbing" && r.result.ref.id === plumbId, `his own words on his phone open the page (${JSON.stringify(r).slice(0, 200)})`);
+  r = await ask('What does Pierce plumbing owe us?', [quick('receivables.query', { customer: 'Pierce plumbing' })], more);
+  check(r.result && r.told && r.told.text.startsWith('I took "Pierce plumbing" as Pierre\'s Plumbing.') && r.told.text.endsWith('Here it is.'), `a question is answered, and says first who it was taken to be (${JSON.stringify(r).slice(0, 200)})`);
+  r = await ask('Pierce plumbing paid R500', [quick('payment.record', { customer: 'Pierce plumbing', amountCents: 50000 })], more);
+  check(!r.actionId && /There is no customer called Pierce plumbing\. Did you mean Pierre's Plumbing\?/.test(r.message || ''), `money is never put against a name on its sound: it asks (${JSON.stringify(r).slice(0, 200)})`);
+  r = await ask('yes', [talk([tool('payment.record', { customer: "Pierre's Plumbing", amountCents: 50000 }), words("The R500 from Pierre's Plumbing waits for your approval.")])], { ...more, history: [{ role: 'person', text: 'Pierce plumbing paid R500' }, { role: 'office', text: "There is no customer called Pierce plumbing. Did you mean Pierre's Plumbing?" }] });
+  check(r.layer === 'conversation' && (r.held || []).length === 1, `and "yes" makes the card, still to be approved (${JSON.stringify(r).slice(0, 260)})`);
+  r = await ask('Remember that Pierce plumbing wants grey', [quick('memory.note', { text: 'wants grey', about: 'Pierce plumbing' }), talk([words('Did you mean them?')])], more);
+  check(!(r.result && r.result.nameTakenAs), 'nor is a note kept against a name on its sound');
+  r = await ask('show me invoices made out to a plumbing store', [quick('records.find', { words: 'plumbing store' })], more);
+  check(r.result && r.result.everythingOf === "Pierre's Plumbing" && r.result.records.length === 3 && r.result.records.every((x) => /^Invoice/.test(x.title)), `all three of their invoices, not only the one with "storeroom" on a line (${JSON.stringify(r).slice(0, 260)})`);
+  r = await ask('Who is in the golf estate?', [quick('records.find', { words: 'golf' })], more);
+  check(r.result && /never say these are the only ones/.test(r.result.note || ''), `a search by words says it is only what holds them (${JSON.stringify(r).slice(0, 160)})`);
 });
 
 if (require.main === module) kit.standalone(module.exports);

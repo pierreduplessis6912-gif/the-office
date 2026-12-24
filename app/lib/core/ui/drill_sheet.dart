@@ -127,7 +127,7 @@ class DrillStory extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 18), child: Text(text, style: officeFigure(size: 22).copyWith(fontWeight: FontWeight.w500, height: 1.3)));
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 18), child: Text(text, style: officeFigure(size: text.length > 140 ? 17 : 22).copyWith(fontWeight: FontWeight.w500, height: 1.35)));
 }
 
 /// One hairline-ruled line: a quiet label, the value at the right. Optional bold for a total.

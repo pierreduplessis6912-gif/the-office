@@ -85,4 +85,13 @@ void main() {
       expect(parseOrbReply(200, <String, Object?>{'status': 'held', 'actionId': 7})!.notes.first, 'This is waiting for your approval.');
     });
   });
+
+  test("the engine's own reason is said, never a number (his phone, 2026-12-24: 'the engine answered 404')", () {
+    final a = parseOrbReply(404, <String, Object?>{'error': 'not_found', 'message': "There is no customer called Pierce plumbing. Did you mean Pierre's Plumbing?"})!;
+    expect(a.title, 'Not found');
+    expect(a.notes.single, endsWith("Did you mean Pierre's Plumbing?"));
+    expect(parseOrbReply(403, <String, Object?>{'error': 'not_permitted', 'message': 'You may not see that.'})!.notes.single, 'You may not see that.');
+    expect(parseOrbReply(404, <String, Object?>{'error': 'not_found'}), isNull);
+    expect(parseOrbReply(503, <String, Object?>{'error': 'model_unavailable', 'message': 'x'}), isNull);
+  });
 }

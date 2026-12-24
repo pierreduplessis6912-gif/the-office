@@ -1,4 +1,4 @@
-// THE MESSAGE THAT GOES WITH A DOCUMENT, and who it goes to (docs/decisions/printing.md): "Hi Pierre's Plumbing. Here is invoice #56 from Zululand Flooring. R5,548.75 is still to be paid." The words are made here, from the record; the person presses send themselves.
+// THE MESSAGE THAT GOES WITH A DOCUMENT, and who it goes to (docs/decisions/platform-and-operations.md): "Hi Pierre's Plumbing. Here is invoice #56 from Zululand Flooring. R5,548.75 is still to be paid." The words are made here, from the record; the person presses send themselves.
 // The number is the customer's own, and is only given to somebody who may see that customer.
 import type { Env } from "../types";
 import { recordedDueOn } from "./attention";

@@ -409,6 +409,12 @@ const MUTATIONS = [
   { name: 'interpreter: a new party defaults to a person', suite: INTERP, file: E('interpret.ts'), find: 'kind: (args.kind as string) ?? "organisation"', replace: 'kind: (args.kind as string) ?? "person"' },
   { name: 'interpreter: the prompt no longer says never to assume VAT', suite: INTERP, file: E('interpret.ts'), find: 'Never assume VAT: say whether', replace: 'Be helpful: say whether' },
   { name: 'interpreter: the model\'s raw reply is shown outside a rehearsal', suite: INTERP, file: E('routes.ts'), find: '(env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";', replace: 'true;' },
+  // names as they are heard (names.ts) and the logo under a customer's link (preview-picture.ts)
+  { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: money goes against a name on its sound', find: 'const mayTake = !s.write && (', replace: 'const mayTake = true || (' },
+  { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: nobody is told who they were taken to be', find: 'const told = opts?.explain && took &&', replace: 'const told = false && took &&' },
+  { suite: 'engine-ask.test.js', file: 'worker/src/engine/names.ts', name: 'by ear: sound alone is enough, however far apart', find: ' && d <= longest / 2)', replace: ')' },
+  { suite: 'engine-ask.test.js', file: 'worker/src/engine/story-speech.ts', name: 'by ear: a shop described in words gives only what holds every word', find: 'if ((kind || none) && words1.trim()', replace: 'if (none && words1.trim()' },
+  { suite: 'engine-print.test.js', file: 'worker/src/engine-print.ts', name: 'logo card: fetching the picture counts as the customer opening it', find: 'userAgent: wantsPicture ? null : userAgent', replace: 'userAgent' },
   // the engine's MCP door (engine-mcp.test.js): the same door as a member; propose only, never approve
   { suite: 'engine-mcp.test.js', file: 'worker/src/engine/interpret.ts', name: 'outside ask: a question may hold a change', find: 'if (s.write) return may === "propose";', replace: 'if (s.write) return true;', also: [{ file: 'worker/src/engine/operations.ts', find: 'if (member.outside === "look") return', replace: 'if (false) return' }] },
   { suite: 'engine-mcp.test.js', file: 'worker/src/engine/interpret.ts', name: 'outside ask: whatever acts at once is let through', find: 'return !s.direct || OUTSIDE_LOOKS', replace: 'return true || OUTSIDE_LOOKS' },

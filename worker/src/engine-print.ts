@@ -12,6 +12,7 @@ import type { Env } from "./types";
 import type { Member } from "./engine/operations";
 import { looksLikePreview } from "./engine/shares";
 import { shorten } from "./short-links";
+import { CARD, previewPicture } from "./preview-picture";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
   const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
@@ -49,17 +50,23 @@ export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
 }
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-function previewCard(model: PrintModel): Response {
+function previewCard(model: PrintModel, picture: string | null): Response {
   const title = model.subtitle ? `${model.title} ${model.subtitle}` : model.title, from = model.business.name.trim();
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website">${from ? `<meta property="og:site_name" content="${esc(from)}">` : ""}${picture ? `<meta property="og:image" content="${esc(picture)}">${model.brand.logo?.format === "jpeg" ? "" : `<meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}">`}<meta property="og:image:alt" content="${esc(from || "Logo")}">` : ""}</head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
 export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null): Promise<Response> {
-  const o = await openShareLink(env, url.pathname, { userAgent });
+  const wantsPicture = url.searchParams.get("picture") === "1";
+  const o = await openShareLink(env, url.pathname, { userAgent: wantsPicture ? null : userAgent });   // fetching the logo is not the customer opening the document
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
+  const mark = o.model.brand.logo;
+  if (wantsPicture) {
+    const bytes = mark ? await logoBytes(env, mark.key).catch(() => null) : null, drawn = mark && bytes ? await previewPicture(bytes, mark.format, !!mark.pale, o.model.brand.accent).catch(() => null) : null;
+    return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
+  }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
-  const r = looksLikePreview(userAgent) ? previewCard(o.model) : await pdfResponse(o.model, env);
+  const r = looksLikePreview(userAgent) ? previewCard(o.model, mark ? `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1` : null) : await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

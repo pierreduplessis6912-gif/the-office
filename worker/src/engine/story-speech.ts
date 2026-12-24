@@ -1,4 +1,5 @@
 // The words for the reads behind open questions (story-capability.ts) and for searching everything recorded: declared as data like every other entry (speech.ts), run by the same runner.
+import { nearParties } from "./names";
 import { invokeRead } from "./operations";
 import { OPENS, PAPERS } from "./page-keys";
 import { askInstead, type Speech } from "./speech";
@@ -10,6 +11,8 @@ const PERIOD_SAYS = `one of ${PERIOD_WORDS.join(", ")}, only if the person said 
 interface Hit { ref: { kind: string; id: number }; title: string; who: string; where?: string }
 /** A looser hit has to START a word of what is shown ("merwe" never means Builders Warehouse through "der"); a document may hold the word on one of its lines, which is not shown. */
 const starts = (x: Hit, w: string): boolean => x.ref.kind === "document" || `${x.title} ${x.who} ${x.where ?? ""}`.toLowerCase().split(/[^a-z0-9]+/).some((p) => p.startsWith(w));
+/** The kind of record a sentence asks for, in the words of finder.ts. */
+const KINDS_SAID: ReadonlyArray<readonly [RegExp, string]> = [[/\binvoices?\b/i, "invoices"], [/\b(?:quotes?|quotations?)\b/i, "quotes"], [/\bpayments?\b/i, "payments"], [/\bcredit notes?\b/i, "credits"], [/\borders?\b/i, "orders"], [/\bbills?\b/i, "bills"], [/\bjobs?\b/i, "jobs"], [/\bdeliver(?:y|ies)\b/i, "deliveries"], [/\bexpenses?\b/i, "expenses"]];
 export const STORY_SPEECH: readonly Speech[] = [
   { id: "reports.spend", tryIt: { say: "How much did we spend at Builders this month?", after: "supplier" }, describes: "How much the business SPENT, by supplier, for a period: bills and paid expenses together (\"how much did we spend at Builders this month?\", \"where does our money go?\"). This month when no period is said.",
     arguments: { supplier: "the supplier's or shop's name, only if the person gave one", period: PERIOD_SAYS }, slots: { supplier: { kind: "supplier", optional: true }, period: { kind: "period", optional: true } } },
@@ -39,9 +42,17 @@ export const STORY_SPEECH: readonly Speech[] = [
   { id: "records.find", anyOf: ["party.read", "job.read"], describes: "SEARCH everything recorded for a person, a place or a thing half remembered: a customer by where they live or what was done for them, a document by its number, amount or a word on it (\"the customer in the golf estate\", \"that invoice for R345\"). Give only the telling words, not the whole sentence.",
     arguments: { words: "one to four telling words to look for, such as a place, a name, a product, a number or an amount (golf estate)" }, slots: { words: { kind: "text", param: "text", max: 80 } },
     // every word first; when nothing holds them all, whatever holds one of them, and the answer says it is only that
-    direct: async (v, { env, member }) => {
+    direct: async (v, { env, member, text: sentence }) => {
       const text = String(v.words), whole = await invokeRead(env, member, "records.find", { text, limit: 10 });
-      if (whole.status !== "ok" || (whole.result as { records: unknown[] }).records.length > 0) return whole;
+      if (whole.status !== "ok") return whole;
+      const none = (whole.result as { records: unknown[] }).records.length === 0, kind = KINDS_SAID.find(([re]) => re.test(sentence))?.[1];
+      // the words are somebody's name ("a plumbing store" is Pierre's Plumbing): everything of theirs, of the kind that was asked for, not only what happens to hold every word
+      const words1 = kind ? text.replace(KINDS_SAID.find(([, k]) => k === kind)![0], " ") : text;
+      if ((kind || none) && words1.trim() && (await invokeRead(env, member, "parties.find", { name: words1.trim() })).status === "ok") {
+        const who = (await nearParties(env, words1)).sure;
+        if (who.length === 1) { const theirs = await invokeRead(env, member, "records.find", { party: who[0].id, ...(kind ? { kind } : {}), limit: 20 }); if (theirs.status === "ok" && (theirs.result as { records: unknown[] }).records.length > 0) return { status: "ok", result: { ...(theirs.result as object), everythingOf: who[0].name, ...(kind ? { only: kind } : {}) } }; }
+      }
+      if (!none) return { status: "ok", result: { ...(whole.result as object), holdingEveryWord: text, note: "Only the records that hold every one of these words. There may be others: never say these are the only ones." } };
       const words = [...new Set(text.toLowerCase().split(/\s+/).filter((w) => w.length >= 4).map((w) => w.replace(/s$/, "")))]; if (words.length === 0) return whole;
       const seen = new Map<string, unknown>();
       for (const w of words.slice(0, 4)) { const r = await invokeRead(env, member, "records.find", { text: w, limit: 5 }); if (r.status === "ok") for (const x of (r.result as { records: Hit[] }).records) if (starts(x, w)) seen.set(`${x.ref.kind}${x.ref.id}`, x); }
