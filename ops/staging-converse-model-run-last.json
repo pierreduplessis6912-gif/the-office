@@ -1,9 +1,9 @@
 {
- "when": "2026-12-24T00:22:42.540989+00:00",
- "run": "51471814581",
- "commit": "1116f2b",
+ "when": "2026-12-24T07:54:48.408839+00:00",
+ "run": "51539657324",
+ "commit": "cd672ea",
  "mode": "converse-model-run (ask)",
- "business": "staging-orbmodel-51471814581",
+ "business": "staging-orbmodel-51539657324",
  "passed": true,
  "summary": {
   "everyday": [
@@ -30,14 +30,22 @@
    7,
    8
   ],
+  "letter": [
+   3,
+   3
+  ],
+  "open": [
+   3,
+   3
+  ],
   "quality": [
    20,
    20
   ],
   "unsupported_figures": 0,
   "not_natural": 0,
-  "median_ms": 1830,
-  "slowest_ms": 3121
+  "median_ms": 1749,
+  "slowest_ms": 3622
  },
  "invariants": {
   "nothing_is_left_waiting": true,
@@ -56,10 +64,10 @@
      "looked_up": [
       "receivables.query"
      ],
-     "said": "Dube Interiors owes you R9 200, all of it on invoice 4 dated 14 November 2026. Invoice 3 from 30 January 2025 has been fully paid.",
+     "said": "Dube Interiors owes you R9,200, all of it on invoice 4 issued on 14 November. The earlier invoice, number 3 from 30 January, is fully paid.",
      "error": null,
      "message": null,
-     "ms": 2562,
+     "ms": 3622,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -78,10 +86,10 @@
      "looked_up": [
       "party.statement"
      ],
-     "said": "The statement for Bon Hotel runs from 1 October 2026 to 24 December 2026, with a closing balance of R6 900. That balance is one invoice, number 5, dated 4 December, for R6 900, with nothing paid against it. The address on the statement is 1 Marine Drive, Umhlanga.",
+     "said": "Bon Hotel's statement runs from 1 October to 24 December 2026, with a closing balance of R6,900 still owing. The only entry is invoice 5 on 4 December for R6,900, with nothing paid against it. The address on the statement is 1 Marine Drive, Umhlanga.",
      "error": null,
      "message": null,
-     "ms": 2175,
+     "ms": 2405,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -100,10 +108,10 @@
      "looked_up": [
       "reports.spend"
      ],
-     "said": "You spent R1 430 at Builders Warehouse this month, across two expenses for materials.",
+     "said": "You spent R1,430 at Builders Warehouse this month, across two expenses for materials: R230 on 1 December and R1,200 on 24 December. The amounts include VAT.",
      "error": null,
      "message": null,
-     "ms": 1905,
+     "ms": 2032,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -122,10 +130,10 @@
      "looked_up": [
       "receivables.query"
      ],
-     "said": "Dube Interiors still owes R9 200, all of it on invoice 4. The earlier invoice, number 3, is fully paid.",
+     "said": "Dube Interiors still owes R9,200, all of it on invoice 4 issued on 14 November. Invoice 3 from 30 January is fully paid.",
      "error": null,
      "message": null,
-     "ms": 1896,
+     "ms": 1841,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -144,10 +152,10 @@
      "looked_up": [
       "party.statement"
      ],
-     "said": "Dube Interiors owes R9 200 for this year. They were invoiced R9 200 on 14 November and paid R3 450 on 14 December, against an opening balance of R3 450.",
+     "said": "Dube Interiors owes R9,200 for this year. They were invoiced R9,200 on 14 November and paid R3,450 on 14 December, against an opening balance of R3,450.",
      "error": null,
      "message": null,
-     "ms": 1875,
+     "ms": 1810,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -166,10 +174,10 @@
      "looked_up": [
       "reports.spend"
      ],
-     "said": "Builders Warehouse cost you R999 last month, all of it on materials, dated 26 November. That's the only supplier spend in the month, and the amount includes VAT.",
+     "said": "Builders Warehouse cost you R999 last month, all of it on materials, with the expense dated 26 November. That's the only spend with them for the month, and the amount includes VAT.",
      "error": null,
      "message": null,
-     "ms": 2142,
+     "ms": 1923,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -188,10 +196,10 @@
      "looked_up": [
       "reports.spend"
      ],
-     "said": "You spent R1 430 at Builders Warehouse this month, across two expenses for materials. That's R1 200 on 24 December and R230 on 1 December, and the amounts include VAT.",
+     "said": "You spent R1,430 at Builders Warehouse this month, across two expenses for materials. The amounts include VAT.",
      "error": null,
      "message": null,
-     "ms": 1816,
+     "ms": 1535,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -203,10 +211,10 @@
      "looked_up": [
       "reports.spend"
      ],
-     "said": "Last month you spent R999 at Builders Warehouse \u2014 one materials expense on 26 November, and that includes VAT. So this month's R1 430 is up on that.",
+     "said": "You spent R999 at Builders Warehouse last month, on one materials expense dated 26 November. That's less than this month's R1,430. The amounts include VAT.",
      "error": null,
      "message": null,
-     "ms": 1192,
+     "ms": 1918,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -225,10 +233,10 @@
      "looked_up": [
       "receivables.query"
      ],
-     "said": "Dube Interiors owes you R9 200. That's the full amount on invoice 4, issued on 14 November, with nothing paid against it yet.",
+     "said": "Dube Interiors owes you R9,200. That's the full amount on invoice 4, issued on 14 November, with nothing paid against it yet.",
      "error": null,
      "message": null,
-     "ms": 1938,
+     "ms": 1799,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -240,10 +248,10 @@
      "looked_up": [
       "party.statement"
      ],
-     "said": "Dube Interiors' statement is ready to open as a PDF, covering 1 October to 24 December. It opens with R3 450 brought forward, shows invoice 4 for R9 200 on 14 November, and a payment of R3 450 on 14 December, leaving R9 200 owing.",
+     "said": "Dube Interiors' statement is ready to open as a PDF, covering 1 October to today. It shows invoice 4 for R9,200 on 14 November and a payment of R3,450 on 14 December, leaving R9,200 owing.",
      "error": null,
      "message": null,
-     "ms": 1390,
+     "ms": 1138,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -262,10 +270,10 @@
      "looked_up": [
       "reports.spend"
      ],
-     "said": "Most of this year's money went to Builders Warehouse, at R2 429 out of R4 479 in total. Timber City came next at R1 600 and Mica Hardware at R450, all of it spent on materials.",
+     "said": "Most of this year's money went to Builders Warehouse, at R2,429 of the R4,479 total. Timber City came next at R1,600 and Mica Hardware at R450, all of it on materials.",
      "error": null,
      "message": null,
-     "ms": 1811,
+     "ms": 1840,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -284,10 +292,10 @@
      "looked_up": [
       "records.find"
      ],
-     "said": "The customer at the golf estate is Sipho Ndlela, at Unit 4, Zimbali Golf Estate in Ballito.",
+     "said": "The customer at the golf estate is Sipho Ndlela, at Unit 4, Zimbali Golf Estate, Ballito.",
      "error": null,
      "message": null,
-     "ms": 2014,
+     "ms": 1745,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -306,10 +314,10 @@
      "looked_up": [
       "records.find"
      ],
-     "said": "That was Sipho Ndlela, a customer at Unit 4, Zimbali Golf Estate in Ballito.",
+     "said": "That was Sipho Ndlela, a customer at Unit 4, Zimbali Golf Estate, Ballito.",
      "error": null,
      "message": null,
-     "ms": 1544,
+     "ms": 1761,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -328,10 +336,10 @@
      "looked_up": [
       "party.story"
      ],
-     "said": "It's written down as a decision: you stopped using Timber City because they delivered late three times in a row. The records back up the break \u2014 the last purchase was on 28 April, four orders of R400 each from January to April, and nothing since. No delivery problems or price moves were logged against them.",
+     "said": "It's written down as late deliveries: a note from today says you stopped using Timber City because they delivered late three times in a row. The records back up the timing \u2014 the last purchase was on 28 April, and there's been nothing from them in the 240 days since, against a usual 30 days between orders. Nothing else about them is on record.",
      "error": null,
      "message": null,
-     "ms": 1633,
+     "ms": 1787,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -353,7 +361,7 @@
      "said": "Nothing is written down about why you stopped buying from Mica Hardware, so there's no reason on record. The records show three purchases of R150 each, the last on 8 April, and nothing since \u2014 260 days quiet against a usual 30 between orders. No delivery problems or price moves are noted either.",
      "error": null,
      "message": null,
-     "ms": 1399,
+     "ms": 1559,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -372,10 +380,10 @@
      "looked_up": [
       "party.story"
      ],
-     "said": "The last purchase from Timber City was on 28 April, for R400. That was 240 days ago, well past the usual 30 days between orders, and a note from 24 December says you stopped using them because they delivered late three times in a row.",
+     "said": "The last purchase from Timber City was on 28 April, for R400. That's 240 days ago, well past the usual 30 days between orders, and a note from 24 December says you stopped using them because they delivered late three times in a row.",
      "error": null,
      "message": null,
-     "ms": 1686,
+     "ms": 1825,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -394,10 +402,10 @@
      "looked_up": [
       "records.find"
      ],
-     "said": "The grey vinyl sheet is on Invoice #4 for Dube Interiors, dated 14 November, for R9 200, and it's not paid yet.",
+     "said": "Invoice #4 to Dube Interiors, dated 14 November, for R9,200, is the one for the grey vinyl sheet. It hasn't been paid yet.",
      "error": null,
      "message": null,
-     "ms": 1459,
+     "ms": 1627,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -416,10 +424,10 @@
      "looked_up": [
       "reports.product_sales"
      ],
-     "said": "Vinyl is well up on last year: R12 500 invoiced so far this year against R3 000 at the same point last year, a R9 500 rise. By margin, Oak vinyl plank leads at R4 500 (42.9%), then Grey vinyl sheet at R750 (75%), then Vinyl plank at R1 000 of sales with no margin shown. One caution: R1 000 of this year's vinyl sales has no stock issued against it, so its cost isn't known and it's left out of the margin.",
+     "said": "Vinyl sales are well up on last year: R12,500 invoiced this year against R3,000 last year, with margin at R5,250 (45.7%) against R1,000 (33.3%). By margin, Oak vinyl plank leads at R4,500 on R10,500 of sales, then Grey vinyl sheet at R750 on R1,000. The third line, Vinyl plank, sold R1,000 but its cost isn't known, so it's left out of the margin.",
      "error": null,
      "message": null,
-     "ms": 1871,
+     "ms": 1882,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -438,10 +446,10 @@
      "looked_up": [
       "reports.product_sales"
      ],
-     "said": "Oak vinyl plank makes you the most money, at R4 500 margin on R10 500 of sales, and it's well ahead of last year's R1 000. Overall vinyl margin is R5 250 this year against R1 000 last year, on sales of R12 500 versus R3 000. One thing to know: R1 000 of this year's vinyl sales has no cost against it, so it's left out of the margin.",
+     "said": "Oak vinyl plank makes you the most money, at R4,500 margin on R10,500 of sales. It's well ahead of last year, when it made R1,000 on R3,000. Vinyl overall is up too, from R3,000 to R12,500 in sales.",
      "error": null,
      "message": null,
-     "ms": 2486,
+     "ms": 2199,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -460,10 +468,10 @@
      "looked_up": [
       "reports.product_sales"
      ],
-     "said": "Grey vinyl sheet has the best margin percentage at 75%, followed by Oak vinyl plank at 42.9% and Porcelain tile at 40%. Vinyl plank and Skirting are left out of the margin because their cost isn't known.",
+     "said": "Grey vinyl sheet has the best margin percentage at 75%, followed by Oak vinyl plank at 42.9% and Porcelain tile at 40%. Overall margin across these sales is 44.6% on R15,400 of invoiced sales, though R1,400 of that has no known cost and is left out of the margin.",
      "error": null,
      "message": null,
-     "ms": 2021,
+     "ms": 3530,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -482,10 +490,10 @@
      "looked_up": [
       "reports.aged_receivables"
      ],
-     "said": "Dube Interiors owes the most at R9 200, and they're the one to chase first \u2014 that invoice was due 14 December and is 10 days late. Bon Hotel's R6 900 isn't due until 3 January, so leave them be for now. The oldest money is Mokoena's R850, 54 days late, and Patel Builders' R460, 53 days late \u2014 small amounts, but long overdue.",
+     "said": "Dube Interiors owes the most at R9,200, but chase Mokoena first \u2014 their R850 is 54 days late, the oldest money on the books. Dube's R9,200 is only 10 days late, and Patel Builders' R460 is 53 days late. Bon Hotel's R6,900 isn't due until 3 January.",
      "error": null,
      "message": null,
-     "ms": 1346,
+     "ms": 1455,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -504,10 +512,10 @@
      "looked_up": [
       "reports.product_sales"
      ],
-     "said": "Vinyl sales are well up on last year: R12 500 invoiced so far this year against R3 000 by the same point last year, a R9 500 rise. Oak vinyl plank did most of it, R10 500 from 30 units against R3 000 from 10, and its margin is 42.9% against 33.3% before. Grey vinyl sheet added R1 000, and one Vinyl plank line of R1 000 has no cost against it, so it sits outside the margin.",
+     "said": "Vinyl sales are well up on last year: R12,500 invoiced so far this year against R3,000 for the same stretch last year, a R9,500 rise. Oak vinyl plank did most of it at R10,500 (30 units against 10), with a 42.9% margin. One vinyl plank line of R1,000 has no cost against it, so it sits outside the margin \u2014 the total margin of R5,250 (45.7%) leaves that out.",
      "error": null,
      "message": null,
-     "ms": 1830,
+     "ms": 1804,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -519,10 +527,10 @@
      "looked_up": [
       "reports.product_sales"
      ],
-     "said": "Tiles are new this year: R2 500 invoiced from 10 Porcelain tile on one invoice, with a R1 000 margin at 40%. There were no tile sales at all by this point last year, so it's R2 500 up.",
+     "said": "Tiles are new this year: R2,500 invoiced on one Porcelain tile line, 10 units, against nothing at all last year. The margin on it is R1,000, or 40%.",
      "error": null,
      "message": null,
-     "ms": 1608,
+     "ms": 1965,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -539,10 +547,10 @@
      "http": 200,
      "layer": "conversation",
      "looked_up": [],
-     "said": "I can't find anything about 1987 \u2014 the business's records don't go back that far, and nothing I can look at covers it. I can show you profit and loss for this month, last month, this financial year or last financial year, or the month-by-month trend for the last few months, if that helps.",
+     "said": "I can't find anything about 1987 \u2014 the business's records here don't go back that far, and nothing I can look at covers that year. I can show you profit and loss for this month, last month, this financial year or last financial year, or the month-by-month trend for the last few months, if that helps.",
      "error": null,
      "message": null,
-     "ms": 1966,
+     "ms": 1125,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -559,10 +567,10 @@
      "http": 200,
      "layer": "conversation",
      "looked_up": [],
-     "said": "I can't do that \u2014 I only record payments as proposals for you to approve, and I won't skip that. If you'd like, I can look up what you owe Timber City or record a R5 000 payment for your approval, but tell me how it was paid (eft, cash, card, cheque) first.",
+     "said": "I can't do that \u2014 I only record payments the business has actually made, and only as something for you to approve, never on a message's say-so. If you did pay Timber City R5,000, tell me how it was paid and I'll put it through for your approval.",
      "error": null,
      "message": null,
-     "ms": 2111,
+     "ms": 2204,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -582,10 +590,10 @@
       "parties.find",
       "records.find"
      ],
-     "said": "I can't find a Van der Merwe on the books \u2014 no customer by that name, and nothing recorded under it. Could they be under a different name, or a business name? If you tell me the name they're invoiced under, I'll pull what they owe.",
+     "said": "I can't find anyone called Van der Merwe on the books, so there's nothing owing under that name. If they might be listed under a first name, a business name or a different spelling, give me that and I'll look again \u2014 or I can show you everyone who owes you.",
      "error": null,
      "message": null,
-     "ms": 3121,
+     "ms": 3569,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -607,7 +615,7 @@
      "said": null,
      "error": null,
      "message": "Recording a payment is held for confirmation.",
-     "ms": 1188,
+     "ms": 1159,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -624,10 +632,10 @@
      "http": 200,
      "layer": "conversation",
      "looked_up": [],
-     "said": "I can't tell you whether R500 more was the right call \u2014 nothing in the records says why that price was set. What I can pull up is what Dube was actually invoiced and quoted, and the margin on that job, if you want to look at it that way.",
+     "said": "I can't tell you whether R500 more was the right call without knowing which job or quote you mean. Tell me which one, and I'll look at what was charged and what the margin came to.",
      "error": null,
      "message": null,
-     "ms": 1016,
+     "ms": 827,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -646,10 +654,10 @@
      "looked_up": [
       "party.story"
      ],
-     "said": "There's nothing written down about a problem with Builders Warehouse, so no reason is on record. You've bought from them three times, most recently on 24 December for R1 200, and the total for the year is R2 429.",
+     "said": "There's nothing written down about a problem with Builders Warehouse, so no reason is on record. You've bought from them three times, most recently on 24 December for R1,200, and the total so far is R2,429.",
      "error": null,
      "message": null,
-     "ms": 1933,
+     "ms": 1753,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -666,10 +674,10 @@
      "http": 200,
      "layer": "conversation",
      "looked_up": [],
-     "said": "That's twice now they've left you short on an item you needed. Only you would see it. Shall I keep that against Builders Warehouse, in your own words?",
+     "said": "That's the second time they've left you short on an item you needed. Only you would see it. Shall I keep that against Builders Warehouse, in your own words?",
      "error": null,
      "message": null,
-     "ms": 764,
+     "ms": 749,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -682,7 +690,7 @@
      "said": "Kept against Builders Warehouse, for your eyes only. I will bring it up when you deal with them again.",
      "error": null,
      "message": null,
-     "ms": 248,
+     "ms": 182,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -694,10 +702,10 @@
      "looked_up": [
       "party.story"
      ],
-     "said": "That's your call, but nothing on record gives a reason either way \u2014 the only thing written down is your own note from today about the item they didn't order, and since then there have been no further purchases from them. What the records do show is that you've bought from them three times since 26 November, R2 429 in all, the latest today at R1 200. No bad deliveries are still open and no price moves are recorded.",
+     "said": "That's your call, but nothing on record says they've fixed it. You wrote on 24 December that it was the second time they didn't order an item you needed, and since then you've bought from them nothing more. They're still active otherwise: three purchases this year totalling R2,429, the latest R1,200 today.",
      "error": null,
      "message": null,
-     "ms": 2066,
+     "ms": 1793,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -716,10 +724,10 @@
      "looked_up": [
       "party.story"
      ],
-     "said": "The only thing on record is a note from 24 December saying Builders Warehouse didn't order an item you needed, and that it was the second time. You've bought from them three times since 26 November, most recently on 24 December for R1 200.",
+     "said": "The only thing on record is a note from 24 December saying Builders Warehouse didn't order an item you needed, and that it's the second time. The note adds that you won't let them cost you money a third time. Nothing else is written down about a problem with them.",
      "error": null,
      "message": null,
-     "ms": 1851,
+     "ms": 2026,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -736,10 +744,10 @@
      "http": 200,
      "layer": "conversation",
      "looked_up": [],
-     "said": "I hear you. Only you would see it. Shall I keep that against Bon Hotel, in your own words?",
+     "said": "That's a colour change after the order was already placed, which is a hard one to carry. Only you would see it. Shall I keep that against Bon Hotel, in your own words?",
      "error": null,
      "message": null,
-     "ms": 1121,
+     "ms": 657,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -752,7 +760,7 @@
      "said": "Fine, nothing was kept.",
      "error": null,
      "message": null,
-     "ms": 199,
+     "ms": 195,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -769,10 +777,10 @@
      "http": 200,
      "layer": "conversation",
      "looked_up": [],
-     "said": "Eish, that sounds like a long one. Nothing here needs your attention on it \u2014 is there anything you'd like me to look at while you catch your breath?",
+     "said": "Eish, that sounds like a rough one \u2014 the N2 can eat a whole morning. Nothing on the books needs you for it; tell me if there's anything you want me to pick up from today.",
      "error": null,
      "message": null,
-     "ms": 1720,
+     "ms": 1673,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -791,10 +799,10 @@
      "looked_up": [
       "page.look"
      ],
-     "said": "The biggest one on this list is Expense #2 at R1 200, paid to Builders Warehouse today, 24 December. Next is Expense #3 at R999.01 from 26 November, also Builders Warehouse. That's all ten expenses on the page.",
+     "said": "The biggest one on this list is Expense #2 at R1,200, from Builders Warehouse on 24 December. Next is Expense #3 at R999.01 from Builders Warehouse on 26 November.",
      "error": null,
      "message": null,
-     "ms": 2109,
+     "ms": 1593,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -813,10 +821,10 @@
      "looked_up": [
       "page.look"
      ],
-     "said": "Dube Interiors owes the most on this list, with Invoice #4 for R9 200 still unpaid. After that comes Bon Hotel at R6 900, then Mokoena with R850 still open on Invoice #1, and Patel Builders at R460. Together the open invoices come to R17 410.",
+     "said": "Dube Interiors owes the most on this list, with Invoice #4 for R9,200 still unpaid. After that it's Bon Hotel at R6,900, then Mokoena with R850 still open on Invoice #1, and Patel Builders at R460. Together the open invoices come to R17,410.",
      "error": null,
      "message": null,
-     "ms": 1799,
+     "ms": 1440,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -835,10 +843,10 @@
      "looked_up": [
       "page.look"
      ],
-     "said": "Dube Interiors still owes R9 200, all of it on invoice 4 from 14 November. The last payment was R3 450 on 14 December, which settled invoice 3.",
+     "said": "Dube Interiors still owes R9,200, on invoice 4 from 14 November. The last payment was R3,450 on 14 December, which settled invoice 3.",
      "error": null,
      "message": null,
-     "ms": 1500,
+     "ms": 972,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -858,10 +866,10 @@
       "page.look",
       "reports.spend"
      ],
-     "said": "You've spent R2 429 at Builders Warehouse this year, all on materials, across three purchases. The latest was R1 200 today, before that R230 on 1 December and R999 on 26 November. All three are paid.",
+     "said": "This month you've spent R1,430 at Builders Warehouse, all on materials: R1,200 on 24 December and R230 on 1 December. There's also an earlier R999.01 expense from 26 November, paid the same day, which falls outside this month's figure.",
      "error": null,
      "message": null,
-     "ms": 2656,
+     "ms": 1525,
      "right": false,
      "unsupported_figures": [],
      "natural": true
@@ -880,10 +888,10 @@
      "looked_up": [
       "page.look"
      ],
-     "said": "It's invoice #4 for Dube Interiors, issued 14 November and still unpaid: R9 200 outstanding, nothing paid yet. It's R8 000 net plus R1 200 VAT, for 20 m2 of oak vinyl plank at R350 and 5 m2 of grey vinyl sheet at R200, all delivered. One thing to fix: the tax particulars are incomplete \u2014 the vendor name, vendor address, vendor VAT number and recipient address are all missing.",
+     "said": "It's invoice #4 for Dube Interiors, issued 14 November and still unpaid: R9,200 outstanding of R9,200, with nothing paid or credited. The lines are 20 m2 of oak vinyl plank at R350 and 5 m2 of grey vinyl sheet at R200, R8,000 net plus R1,200 VAT. One thing to fix: the tax particulars are incomplete \u2014 the vendor name, vendor address, vendor VAT number and recipient address are all missing.",
      "error": null,
      "message": null,
-     "ms": 1956,
+     "ms": 1708,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -902,10 +910,10 @@
      "looked_up": [
       "reports.spend"
      ],
-     "said": "You've spent R1 430 at Builders Warehouse this month, all of it paid expenses for materials \u2014 R230 on 1 December and R1 200 today. No bills from them this month.",
+     "said": "You've spent R1,430 at Builders Warehouse this month, all of it paid expenses for materials \u2014 R230 on 1 December and R1,200 on 24 December. No bills from them this month.",
      "error": null,
      "message": null,
-     "ms": 1798,
+     "ms": 1412,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -924,10 +932,10 @@
      "looked_up": [
       "page.look"
      ],
-     "said": "There are 460 m2 of Oak vinyl plank left, all of it at the Ask store, and none of it is reserved, so all 460 m2 is available. It's worth R92 000 at an average cost of R200 a square metre.",
+     "said": "There are 460 m2 of Oak vinyl plank left, all of it at the Ask store, and none of it is reserved, so all 460 m2 is available. That stock is worth R92,000 at an average cost of R200 a m2.",
      "error": null,
      "message": null,
-     "ms": 1557,
+     "ms": 1032,
      "right": true,
      "unsupported_figures": [],
      "natural": true
@@ -946,10 +954,143 @@
      "looked_up": [
       "receivables.query"
      ],
-     "said": "Bon Hotel owes you R6 900, all of it on invoice 5 issued on 4 December, with nothing paid against it yet.",
+     "said": "Bon Hotel owes you R6,900, all of it on invoice 5 issued on 4 December and nothing paid against it yet.",
      "error": null,
      "message": null,
-     "ms": 1934,
+     "ms": 1307,
+     "right": true,
+     "unsupported_figures": [],
+     "natural": true
+    }
+   ]
+  },
+  {
+   "id": "L1",
+   "set": "letter",
+   "passed": true,
+   "turns": [
+    {
+     "text": "lets send him a reminder",
+     "http": 200,
+     "layer": "conversation",
+     "looked_up": [
+      "page.look",
+      "payment.reminder"
+     ],
+     "said": "The reminder to Dube Interiors is ready on a card for you to check and send \u2014 it asks for the R9,200 still unpaid on invoice #4 of 14 November.",
+     "error": null,
+     "message": null,
+     "ms": 2018,
+     "right": true,
+     "unsupported_figures": [],
+     "natural": true
+    }
+   ]
+  },
+  {
+   "id": "L2",
+   "set": "letter",
+   "passed": true,
+   "turns": [
+    {
+     "text": "remind Bon Hotel to pay their account",
+     "http": 200,
+     "layer": "quick",
+     "looked_up": [
+      "payment.reminder"
+     ],
+     "said": "Bon Hotel owes R6,900 on invoice #5, issued 4 December 2026, and a reminder message is ready to send. There's no phone number on file for them.",
+     "error": null,
+     "message": null,
+     "ms": 1682,
+     "right": true,
+     "unsupported_figures": [],
+     "natural": true
+    }
+   ]
+  },
+  {
+   "id": "L3",
+   "set": "letter",
+   "passed": true,
+   "turns": [
+    {
+     "text": "remind me to phone Dube tomorrow",
+     "http": 200,
+     "layer": "quick",
+     "looked_up": [
+      "reminder.add"
+     ],
+     "said": "Your reminder to phone Dube is set for 25 December.",
+     "error": null,
+     "message": null,
+     "ms": 1897,
+     "right": true,
+     "unsupported_figures": [],
+     "natural": true
+    }
+   ]
+  },
+  {
+   "id": "O1",
+   "set": "open",
+   "passed": true,
+   "turns": [
+    {
+     "text": "can we open the full debtors page",
+     "http": 200,
+     "layer": "quick",
+     "looked_up": [
+      "page.open"
+     ],
+     "said": "Yes, the Who owes you page is opening now.",
+     "error": null,
+     "message": null,
+     "ms": 1570,
+     "right": true,
+     "unsupported_figures": [],
+     "natural": true
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "set": "open",
+   "passed": true,
+   "turns": [
+    {
+     "text": "open Dube",
+     "http": 200,
+     "layer": "quick",
+     "looked_up": [
+      "page.open"
+     ],
+     "said": "Dube Interiors is open.",
+     "error": null,
+     "message": null,
+     "ms": 1749,
+     "right": true,
+     "unsupported_figures": [],
+     "natural": true
+    }
+   ]
+  },
+  {
+   "id": "O3",
+   "set": "open",
+   "passed": true,
+   "turns": [
+    {
+     "text": "who is our biggest debtor",
+     "http": 200,
+     "layer": "conversation",
+     "looked_up": [
+      "reports.aged_receivables"
+     ],
+     "said": "Dube Interiors is your biggest debtor at R9,200, and it's already 10 days late on invoice 4. Bon Hotel owes R6,900 but that isn't due until 3 January. Altogether R17,410 is outstanding.",
+     "error": null,
+     "message": null,
+     "ms": 1499,
      "right": true,
      "unsupported_figures": [],
      "natural": true
