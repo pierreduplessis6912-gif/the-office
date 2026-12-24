@@ -1,13 +1,37 @@
 {
- "commit": "1116f2b",
- "when": "2026-12-24T00:19:55.691564+00:00",
- "analyze": "failure",
- "analyze_errors": 1,
- "analyze_error_lines": [
-  "error \u2022 Invalid constant value \u2022 lib/features/orb/orb_overlay.dart:246:242 \u2022 invalid_constant"
+ "commit": "86ebb8d",
+ "when": "2026-12-24T00:23:45.155860+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/purchase_order_form_test.dart: no supplier, an unreal date or an expected date before the order is not sent (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/jobs_room_test.dart: mark done proposes job.complete (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Sent. It is waiting under Approve.\": []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/jobs_room_test.dart: move the date checks the date and an empty date takes it off the calendar (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing must look like: []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/jobs_room_test.dart: the engine's refusal is shown (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"That job has an open snag.\": []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/expense_form_test.dart: lists only suppliers and sends the exact payload to be held (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'expense-form-sent'>]: []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/expense_form_test.dart: no supplier or an unclear amount is not sent (failed)"
  ],
- "tests": "skipped",
- "failing_lines": [],
- "test_tail": [],
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "::endgroup::",
+  "",
+  "::error::866 tests passed, 6 failed."
+ ],
  "build": "skipped"
 }
