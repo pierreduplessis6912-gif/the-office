@@ -118,7 +118,7 @@ class _ItemFormState extends State<ItemForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           const Text('Sent', key: Key('item-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. The item appears in Stock once you approve it.')),
           FilledButton(key: const Key('item-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -126,7 +126,7 @@ class _ItemFormState extends State<ItemForm> {
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         const Text('New stock item', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         TextField(key: const Key('item-form-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
         TextField(key: const Key('item-form-sku'), controller: _sku, decoration: const InputDecoration(labelText: 'Code (for example VP-4)')),

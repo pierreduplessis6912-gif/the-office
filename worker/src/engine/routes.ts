@@ -434,7 +434,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const body = (await request.json().catch(() => null)) as { text?: unknown; explain?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const sc = body.scope === undefined ? null : validScope(body.scope);
-    if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be the page the person is on: {kind: invoice, quotation, customer, job or payment, id: its number} or {kind: report, key: the report}" }, { status: 422 });
+    if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be the page the person is on: {kind: invoice, quotation, customer, job, payment, document or item, id: its number} or {kind: report or room, key: its short name}" }, { status: 422 });
     const prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
     const r = await interpretSentence(env, member, body.text, businessToday(), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: sc } : {}) });

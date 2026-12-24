@@ -53,11 +53,15 @@ void main() {
     expect((last.last as Map)['role'], 'office');
   });
 
-  test('a conversation belongs to its page', () async {
+  test('there is one conversation: what was said on one page is known on the next, and the page is told each time', () async {
     final api = _Api((_) => _no, (t) => _words('Answer to $t.'));
-    await OrbAsker.forPage(api, 'job', 9104).ask('first', null);
+    await OrbAsker.forBusiness(api).ask('first', null);
     await OrbAsker.forPage(api, 'job', 9105).ask('second', null);
-    expect((api.conversed.last['history'] as List), isEmpty);
+    expect(((api.conversed.last['history'] as List).first as Map)['text'], 'first');
+    expect(api.conversed.last['scope'], <String, Object?>{'kind': 'job', 'id': 9105});
+    final other = _Api((_) => _no, (t) => _words('Answer to $t.'));
+    await OrbAsker.forPage(other, 'job', 9105).ask('third', null);
+    expect((other.conversed.last['history'] as List), isEmpty, reason: 'somebody else signed in: nothing of the last talk is left');
   });
 
   test('an engine that cannot converse leaves the plain answer: not understood', () async {

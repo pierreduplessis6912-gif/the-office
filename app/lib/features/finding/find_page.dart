@@ -1,4 +1,5 @@
 // Find (docs/decisions/finding.md): one box for anything that was recorded. A name, a number, an amount, a date or a word on a line; or one kind after the other, whatever its state.
+import '../../core/page_scope.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,9 @@ const List<(String?, String)> findKinds = <(String?, String)>[
   (null, 'Everything'), ('invoices', 'Invoices'), ('bills', 'Bills'), ('expenses', 'Expenses'), ('payments', 'Payments'), ('orders', 'Orders'), ('deliveries', 'Deliveries'), ('quotes', 'Quotations'), ('jobs', 'Jobs'),
   ('people', 'Customers and suppliers'), ('items', 'Stock items'), ('credits', 'Credit and debit notes'), ('papers', 'Papers'), ('messages', 'Messages'), ('leads', 'Leads'), ('cases', 'Service cases'), ('assets', 'Vehicles and tools'),
 ];
+
+/// The room the orb is told it is in: the kind chosen, or the whole search.
+String findRoom(String? kind) => kind == null ? 'find' : (kind == 'messages' ? 'inbox' : kind);
 
 class FindPage extends StatefulWidget {
   const FindPage({super.key, required this.api, required this.door});
@@ -60,10 +64,10 @@ class _FindPageState extends State<FindPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PageTag.room(findRoom(_kind), label: _text.isEmpty ? 'everything recorded' : 'what matches “$_text”', text: _text, child: Scaffold(
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
             Crumb(path: const <String>['Everything', 'Find'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 14),
             TextField(
@@ -82,5 +86,5 @@ class _FindPageState extends State<FindPage> {
             FoundList(api: widget.api, door: widget.door, text: _text, kind: _kind, empty: _text.isEmpty ? 'Nothing recorded yet.' : 'Nothing found for “$_text”. Try one word, or only the number.'),
           ]),
         ),
-      );
+      ));
 }

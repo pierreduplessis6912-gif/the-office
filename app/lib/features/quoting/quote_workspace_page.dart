@@ -249,7 +249,7 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> with ReloadOnCh
     final others = view.options.skip(1).toList();
     final picked = others.isEmpty ? null : others[_picked.clamp(0, others.length - 1)];
     final option = (picked != null && _preview != null && _preview!.scenarioId == picked.scenarioId) ? _preview : picked;
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
       Row(children: [
         Expanded(child: Text(widget.title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: _ink))),
         Container(

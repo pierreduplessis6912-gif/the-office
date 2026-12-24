@@ -80,7 +80,7 @@ class _PartyFormState extends State<PartyForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           const Text('Sent', key: Key('party-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is added until you approve it.')),
           FilledButton(key: const Key('party-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -88,7 +88,7 @@ class _PartyFormState extends State<PartyForm> {
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         const Text('New customer, supplier or staff', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         TextField(key: const Key('party-form-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),

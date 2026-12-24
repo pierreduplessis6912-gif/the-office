@@ -104,7 +104,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
       body = Column(children: [for (final q in _rows) _row(q)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         Row(children: [
           const Expanded(child: Text('Quotations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('quotes-add'), tooltip: 'Make a quotation', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),

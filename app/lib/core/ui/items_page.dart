@@ -5,6 +5,7 @@ import '../../data/reminder_offer.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry;
 import '../../slice_model.dart' show randFromMinor;
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
@@ -94,9 +95,9 @@ class _ItemsPageState extends State<ItemsPage> {
           DrillAction(widget.everythingWords, onTap: widget.onEverything),
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
-    return Scaffold(
+    return PageTag.room('attention', label: '${widget.name}: what needs attention', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
-      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: body)),
-    );
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: body)),
+    ));
   }
 }

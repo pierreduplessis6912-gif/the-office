@@ -94,7 +94,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
     if (_rows.isEmpty && _note.isEmpty && _setup == null) return const Center(child: Text('Nothing needs your attention right now.', key: Key('attention-empty')));
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!, onImport: widget.onImport),
         if (_note.isNotEmpty)
           Card(

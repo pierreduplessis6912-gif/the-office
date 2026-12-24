@@ -97,7 +97,7 @@ class _BankRoomState extends State<BankRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         Row(children: [
           const Expanded(child: Text('The bank', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('bank-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),

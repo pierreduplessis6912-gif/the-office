@@ -109,7 +109,7 @@ class _BooksRoomState extends State<BooksRoom> {
             ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         Row(children: [
           const Expanded(child: Text('The books', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('books-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),

@@ -42,7 +42,7 @@ class OptionSheetState extends State<OptionSheet> {
       child: SafeArea(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
-          child: ListView(padding: const EdgeInsets.all(16), shrinkWrap: true, children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), shrinkWrap: true, children: [
             const Text('Try a different product', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: compareInk)),
             const SizedBox(height: 10),
             const Text('Swap out', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: compareSoft)),

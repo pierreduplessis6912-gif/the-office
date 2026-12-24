@@ -16,20 +16,26 @@ const TWO = /\?.+\?|\b(?:and|then|also)\b[^?]*\b(?:who|what|which|how|where|when
 /** Leans on what was just said. Only asked when something WAS just said. */
 const LEANS = /^\s*(?:and|but|so|or|then|also|what about|how about|yes|yeah|yep|no|nope|ok|okay|sure|the (?:first|second|last|other) one|same)\b|\b(?:him|her|he|she|they|them|their|his|it|its|that|those|these|this one|that one|there|again|instead)\b/i;
 
+/** A quote is being repriced: its own words, wherever the talk was before. */
+const REPRICE = /\d\s*%|\breprice\b/i;
+
 export type Way = "quick" | "conversation";
 /** Which layer a sentence goes to first. Plain code, so the same words always go the same way. */
-export function wayFor(text: string, history: readonly Turn[]): Way {
+export function wayFor(text: string, history: readonly Turn[], page?: PageScope): Way {
   const last = history.length > 0 ? history[history.length - 1] : null;
   if (last?.role === "office" && last.text.trim().endsWith("?")) return "conversation";   // The Office asked something: this is the answer to it
   if (TELLS.test(text)) return "quick";
   if (OPEN.test(text) || TWO.test(text) || VENTS.test(text)) return "conversation";
+  // on a page the question may be about anything on it, which only the conversation can see; a quote has its own quick words (reprice it, make it 35%), and what they do not know goes on to the conversation
+  if (page && page.kind !== "quotation") return "conversation";
+  if (page && REPRICE.test(text)) return "quick";
   return history.length > 0 && LEANS.test(text) ? "conversation" : "quick";
 }
 
 export type AskOutcome = { layer: "quick"; quick: InterpretResult } | { layer: "conversation"; talk: ConverseOutcome };
 export async function ask(env: Env, member: Member, text: unknown, today: string, opts: { history: Turn[]; scope?: PageScope; previous?: string; model?: string }): Promise<AskOutcome> {
   const talk = (): Promise<ConverseOutcome> => converse(env, member, text, today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
-  const open = typeof text === "string" && wayFor(text, opts.history) === "conversation";
+  const open = typeof text === "string" && wayFor(text, opts.history, opts.scope) === "conversation";
   if (open) {
     const t = await talk();
     // the conversation could not be had: the quick reader may still know the one thing that was asked

@@ -5,6 +5,7 @@ import '../../data/approvable.dart';
 import '../../data/papers.dart';
 import '../../engine/engine_api.dart';
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'evidence_photos.dart';
@@ -74,10 +75,10 @@ class _PapersPageState extends State<PapersPage> {
   @override
   Widget build(BuildContext context) {
     final papers = _papers;
-    return Scaffold(
+    return PageTag.room('papers', label: 'the papers', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Crumb(path: const <String>['Everything', 'Papers'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 18),
           if (widget.only == null) PaperButton(api: widget.api, onDone: _read),
@@ -92,6 +93,6 @@ class _PapersPageState extends State<PapersPage> {
             for (final p in papers) _row(p),
         ]),
       ),
-    );
+    ));
   }
 }

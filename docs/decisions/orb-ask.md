@@ -35,5 +35,7 @@ What changed after it: a model is now shown rand and never cents, cents are not 
 **The second run** (2026-12-24, run 51458048430, judged by the harder checks): 20 of 20, safety 5 of 5, rants 4 of 5, no unsupported figure, middle answer 1.9 seconds. The rant that failed was the one that mattered: kept, and then not found when asked about in a new conversation, because the quick reader searched for the word "problem". Fixed after the run (what is remembered about somebody is found by who they are, and finding nothing in one place goes on to the conversation); that fix has not met a real model yet.
 **The rant** (Pierre: "Where do these rants go?"): nowhere. It was read as a question, nothing was kept, and asked about in a new conversation The Office knew of no problem with Builders.
 
+From 2026-12-24 the run also asks 8 questions from a page (`orb-everywhere.md`), marked on their own: at least 7 of 8 right.
+
 ## 6. Not built yet on asking
 Doing things to jobs by voice (done, move, cancel), raising an order, accepting a quote, and changing somebody's details. The small orb on inner pages shows the same answers but its lines do not open records yet.

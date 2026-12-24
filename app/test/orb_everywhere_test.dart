@@ -1,0 +1,204 @@
+// The orb goes everywhere (docs/decisions/orb-everywhere.md). Pinned, on the app as live_main.dart joins it: a page nobody tagged has the orb and asks about the business; Home, a dialog and a decision have none; every room, and every list in it, has it and says
+// which room it is; a tap listens, the words heard are asked with the page they were said on, a second tap ends the listening, and what is heard after the page was left is dropped; the panel stays while the orb's own box is typed in, and steps aside for the
+// page's; a line of an answer opens its record.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/core/office_theme.dart';
+import 'package:the_office/core/orb_answer.dart';
+import 'package:the_office/core/page_scope.dart';
+import 'package:the_office/core/ui/office_rooms.dart';
+import 'package:the_office/data/finder.dart';
+import 'package:the_office/data/speech_input.dart';
+import 'package:the_office/engine/daily_summary.dart';
+import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/features/finding/find_page.dart';
+import 'package:the_office/features/orb/orb_overlay.dart';
+import 'package:the_office/live_home.dart';
+
+class _Mic implements SpeechInput {
+  Completer<String?>? _now;
+  int stopped = 0;
+  void hear(String? words) => _now!.complete(words);
+
+  @override
+  Future<String?> listen() => (_now = Completer<String?>()).future;
+
+  @override
+  Future<void> stop() async {
+    stopped += 1;
+    if (!(_now?.isCompleted ?? true)) _now!.complete('so far');
+  }
+}
+
+class _Office extends FixtureEngineApi implements FinderApi {
+  _Office() : super(const <String, EngineResponse>{});
+
+  @override
+  Future<EngineResponse> find({String text = '', String? kind, int? party, String? role, bool open = false, int offset = 0}) async =>
+      const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'records': <Object?>[], 'more': false, 'openMinor': null}});
+}
+
+void main() {
+  final orb = find.byKey(const Key('orb-button'));
+  late PageScopeRegistry pages;
+  late _Mic mic;
+  late List<(String, Map<String, Object?>?)> asked;
+  late List<int> opened;
+
+  Future<void> start(WidgetTester t, {bool ears = true}) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    pages = PageScopeRegistry();
+    mic = _Mic();
+    asked = <(String, Map<String, Object?>?)>[];
+    opened = <int>[];
+    pages.house = OrbHouse(
+      ask: (page) => (s, _) async {
+        asked.add((s, page.scope));
+        return const OrbAnswer('Answer', <AnswerView>[AnswerView('All', 'R9 200', <AnswerRow>[AnswerRow('Invoice #4', 'R9 200', open: (kind: 'document', id: 4))])], <String>[], words: 'Dube owes R9 200.');
+      },
+      speech: ears ? mic : null,
+      open: (_, row) => opened.add(row.open!.id),
+    );
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), navigatorObservers: <NavigatorObserver>[OrbRoutes(pages)], builder: (_, child) => OrbOverlay(pages: pages, child: child!), home: const Scaffold(body: Text('Home'))));
+    await t.pump();
+  }
+
+  Future<void> settle(WidgetTester t) async {
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.pump();
+  }
+
+  Future<void> go(WidgetTester t, Widget page) async {
+    unawaited(pages.navigator!.push(MaterialPageRoute<void>(builder: (_) => page)));
+    await settle(t);
+  }
+
+  testWidgets('a page that says nothing about itself still has the orb; Home and a dialog do not', (t) async {
+    await start(t);
+    expect(orb, findsNothing);
+    await go(t, const Scaffold(body: Text('a form')));
+    expect(orb, findsOneWidget);
+    unawaited(showDialog<void>(context: pages.navigator!.context, builder: (_) => const AlertDialog(title: Text('Sure?'))));
+    await settle(t);
+    expect(orb, findsNothing);
+    pages.navigator!.pop();
+    await settle(t);
+    expect(orb, findsOneWidget);
+    await go(t, const PageTag(kind: 'approval', label: 'Pay', quiet: true, child: Scaffold(body: Text('decide'))));
+    expect(orb, findsNothing);
+    pages.navigator!.popUntil((r) => r.isFirst);
+    await settle(t);
+    expect(orb, findsNothing);
+  });
+
+  testWidgets('every room has the orb, and it knows which one it is in', (t) async {
+    final api = _Office();
+    final rooms = officeRooms(api, summary: const NoDailySummary(), onSignOut: () {});
+    final ways = RoomWays(find: () {}, count: () {});
+    final all = <(RoomBuilder, List<String>, String)>[
+      (rooms.people, <String>['people', 'customers', 'suppliers', 'leads', 'cases'], 'people'),
+      (rooms.quotes, const <String>[], 'quotes'),
+      (rooms.jobs, <String>['jobs', 'off', 'assets'], 'jobs'),
+      (rooms.money, const <String>[], 'invoices'),
+      (rooms.stock, <String>['items', 'orders', 'deliveries'], 'items'),
+      (rooms.inbox, const <String>[], 'inbox'),
+      (rooms.attention, <String>['attention', 'review'], 'attention'),
+      (rooms.settings, const <String>[], 'settings'),
+    ];
+    await start(t);
+    for (final (room, tabs, first) in all) {
+      await go(t, room(api, ways));
+      expect(orb, findsOneWidget, reason: first);
+      expect(pages.current!.scope!['key'], first);
+      for (final tab in tabs) {
+        await t.tap(find.byKey(Key('room-$tab')));
+        await settle(t);
+        expect(pages.current!.scope!['key'], tab);
+        expect(orb, findsOneWidget, reason: tab);
+      }
+      pages.navigator!.pop();
+      await settle(t);
+      expect(orb, findsNothing, reason: 'back at Home from $first');
+    }
+    await go(t, rooms.money(api, ways));
+    for (final kind in const <String>['bills', 'expenses', 'payments', 'credits']) {
+      await t.tap(find.byKey(Key('money-$kind')));
+      await settle(t);
+      expect(pages.current!.scope, <String, Object?>{'kind': 'room', 'key': kind});
+    }
+    await go(t, FindPage(api: api, door: (_) => const SizedBox()));
+    await t.enterText(find.byKey(const Key('find-box')), 'dube');
+    await settle(t);
+    expect(pages.current!.scope, <String, Object?>{'kind': 'room', 'key': 'find', 'text': 'dube'});
+  });
+
+  testWidgets('tap and talk: what is heard is asked with the page it was said on, and a line opens its record', (t) async {
+    await start(t);
+    await go(t, PageTag.room('bills', label: 'Money: Bills', open: true, child: const Scaffold(body: Text('bills'))));
+    await t.tap(orb);
+    await t.pump();
+    expect(find.byKey(const Key('orb-listening')), findsOneWidget);
+    expect(find.text('Asking about Money: Bills'), findsOneWidget);
+    mic.hear('who is the biggest here');
+    await settle(t);
+    expect(asked.single.$1, 'who is the biggest here');
+    expect(asked.single.$2, <String, Object?>{'kind': 'room', 'key': 'bills', 'open': true});
+    expect(find.text('Dube owes R9 200.'), findsOneWidget);
+    expect(find.byKey(const Key('orb-listening')), findsNothing);
+    await t.tap(find.byKey(const Key('orb-open-All/0')));
+    await settle(t);
+    expect(opened, <int>[4]);
+    expect(find.byKey(const Key('orb-panel')), findsNothing, reason: 'the panel makes way for the record');
+    await t.tap(orb);
+    await t.pump();
+    await t.tap(orb);
+    await settle(t);
+    expect(mic.stopped, 1);
+    expect(asked.last.$1, 'so far', reason: 'the second tap ends the listening');
+    await t.tap(orb);
+    await t.pump();
+    mic.hear(null);
+    await settle(t);
+    expect(find.byKey(const Key('orb-unheard')), findsOneWidget);
+  });
+
+  testWidgets('leaving the page while it listens ends it, and nothing is asked', (t) async {
+    await start(t);
+    await go(t, const Scaffold(body: Text('a page')));
+    await t.tap(orb);
+    await t.pump();
+    pages.navigator!.pop();
+    await settle(t);
+    expect(mic.stopped, 1);
+    expect(asked, isEmpty);
+    await go(t, const Scaffold(body: Text('another')));
+    expect(find.byKey(const Key('orb-panel')), findsNothing);
+  });
+
+  testWidgets('with the keyboard up the orb steps aside for the page, and stays for its own box', (t) async {
+    await start(t, ears: false);
+    await go(t, const Scaffold(body: TextField(key: Key('of-the-page'))));
+    await t.showKeyboard(find.byKey(const Key('of-the-page')));
+    t.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await settle(t);
+    expect(orb, findsNothing);
+    t.view.viewInsets = FakeViewPadding.zero;
+    await settle(t);
+    await t.tap(orb);
+    await t.pump();
+    await t.showKeyboard(find.byKey(const Key('orb-typed')));
+    t.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await settle(t);
+    expect(find.byKey(const Key('orb-panel')), findsOneWidget, reason: 'its own box is being typed in');
+    expect(t.getBottomLeft(orb).dy, lessThan(500.0));
+    await t.enterText(find.byKey(const Key('orb-typed')), 'what does dube owe');
+    await t.testTextInput.receiveAction(TextInputAction.send);
+    await settle(t);
+    expect(asked.single, ('what does dube owe', null));
+  });
+}

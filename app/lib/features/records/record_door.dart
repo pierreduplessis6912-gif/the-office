@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/page_scope.dart';
 import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../core/ui/papers_page.dart';
 import '../../core/ui/room_page.dart';
@@ -29,7 +30,7 @@ FoundDoor foundDoorFor(EngineApi api) => (FoundRecord r) => switch (r.kind) {
       'job' => JobDoor(api: api, id: r.id),
       'item' => ItemPage(api: api, itemId: r.id, name: r.title),
       'lead' || 'case' || 'asset' => HistoryPage(api: api, kind: r.kind, id: r.id, name: r.title),
-      'message' => RoomPage(name: 'Message', from: 'Back', tabs: [RoomTab('message', 'Message', (_) => InboxRoom(api: api, only: r.id))]),
+      'message' => RoomPage(name: 'Message', from: 'Back', tabs: [RoomTab('message', 'Message', (_) => PageTag.record('message', r.id, label: 'this message', child: InboxRoom(api: api, only: r.id)))]),
       'paper' => Builder(
           builder: (context) => PapersPage(
             api: api,

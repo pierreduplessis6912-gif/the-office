@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/reminders.dart';
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
@@ -254,9 +255,9 @@ class _TodoPageState extends State<TodoPage> {
     if (widget.onCalendar != null) body.add(DrillAction('Open the calendar', onTap: widget.onCalendar!));
     final note = widget.phoneNote?.call();
     if (note != null) body.add(Padding(padding: const EdgeInsets.only(top: 18), child: Text('Phone calendar: $note', key: const Key('phone-note'), style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))));
-    return Scaffold(
+    return PageTag.room('to_do', label: 'the to-do list', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
-      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: body)),
-    );
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: body)),
+    ));
   }
 }

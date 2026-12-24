@@ -85,7 +85,7 @@ class _BillsRoomState extends State<BillsRoom> {
       body = Column(children: [for (final b in _rows) _row(b)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         Row(children: [
           const Expanded(child: Text('Bills to pay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('bills-pay'), tooltip: 'Pay a supplier', icon: const Icon(Icons.add), onPressed: () => setState(() => _paying = true)),

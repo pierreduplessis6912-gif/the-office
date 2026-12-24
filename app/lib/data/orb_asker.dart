@@ -1,4 +1,4 @@
-// The orb's way of asking a page's question (docs/decisions/orb-conversational-bi.md, "The conversational layer"): the sentence goes to the quick interpreter first (POST /engine/interpret, the page as its scope); only when that does not understand it, and the engine can converse, it goes to the conversational layer (POST /engine/converse) with the last few turns of this page's conversation, which the app holds and the engine never stores. Pinned by app/test/orb_asker_test.dart.
+// The orb's way of asking a page's question (docs/decisions/orb-conversational-bi.md, "The conversational layer"): the sentence goes to the quick interpreter first (POST /engine/interpret, the page as its scope); only when that does not understand it, and the engine can converse, it goes to the conversational layer (POST /engine/converse) with the last few turns of the conversation, which the app holds and the engine never stores. Pinned by app/test/orb_asker_test.dart.
 import '../core/orb_answer.dart';
 import '../engine/engine_api.dart';
 import 'approvable.dart';
@@ -18,33 +18,28 @@ class OrbAsker {
   OrbAsker._(this.api, this.scope);
   final EngineApi api;
   final Map<String, Object?>? scope;
-  final List<Map<String, Object?>> _history = <Map<String, Object?>>[];
-  DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
-  static final Map<String, OrbAsker> _pages = <String, OrbAsker>{};
+  /// ONE conversation, wherever it is held (docs/decisions/orb-everywhere.md): what was said on Home is still known on the invoice it led to. The engine is told with every sentence which page the person is on now.
+  static final List<Map<String, Object?>> _history = <Map<String, Object?>>[];
+  static DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
+  static EngineApi? _of;
   static const int _keep = 6, _clip = 550;
 
   /// What the engine last answered when the orb could not draw it (for the screen that says it did not catch that); null once an answer was drawn.
   static String? lastNote;
   static const Duration _idle = Duration(minutes: 5);
 
-  /// One conversation per page, kept while the app runs and forgotten after five idle minutes: a page rebuilt by the app keeps its conversation.
-  static OrbAsker forPage(EngineApi api, String kind, int id) {
-    final key = '$kind/$id';
-    final held = _pages[key];
-    if (held != null && identical(held.api, api)) return held;
-    return _pages[key] = OrbAsker._(api, <String, Object?>{'kind': kind, 'id': id});
-  }
+  static OrbAsker forPage(EngineApi api, String kind, int id) => OrbAsker._(api, <String, Object?>{'kind': kind, 'id': id});
+
+  /// Whatever page the person is on, as it describes itself; null for the business as a whole.
+  static OrbAsker at(EngineApi api, Map<String, Object?>? scope) => OrbAsker._(api, scope);
 
   /// The business-wide conversation, for questions asked away from any page (the setup card): no page is named.
-  static OrbAsker forBusiness(EngineApi api) {
-    final held = _pages['business'];
-    if (held != null && identical(held.api, api)) return held;
-    return _pages['business'] = OrbAsker._(api, null);
-  }
+  static OrbAsker forBusiness(EngineApi api) => OrbAsker._(api, null);
 
   Future<OrbAnswer?> ask(String sentence, String? previous) async {
     final now = DateTime.now();
-    if (now.difference(_at) > _idle) _history.clear();
+    if (now.difference(_at) > _idle || !identical(_of, api)) _history.clear();
+    _of = api;
     final door = api;
     var r = door is OfficeAsker ? await (door as OfficeAsker).askOffice(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope, previous: previous) : null;
     // an engine from before the one door does not know it: the two steps are then taken here, as they were

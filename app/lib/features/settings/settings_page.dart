@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/page_scope.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/room_page.dart';
 import '../../core/ui/room_row.dart';
@@ -77,10 +78,10 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PageTag.room('settings', label: 'the settings', child: Scaffold(
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
             Crumb(path: const <String>['Everything', 'Settings'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 10),
             for (final e in widget.entries)
@@ -92,5 +93,5 @@ class _SettingsPageState extends State<SettingsPage> {
             RoomRow(label: 'Sign out', onTap: _signOut),
           ]),
         ),
-      );
+      ));
 }

@@ -2,6 +2,7 @@
 // chosen. The engine works out the variances and shows them to the approver; nothing here works out a difference.
 import 'package:flutter/material.dart';
 
+import '../core/page_scope.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
@@ -134,13 +135,13 @@ class _StocktakePageState extends State<StocktakePage> {
     } else if (_failed || _places.isEmpty) {
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('The stock could not be read, or there is no location yet.', key: Key('stocktake-error'))));
     } else if (_sent) {
-      body = ListView(padding: const EdgeInsets.all(16), children: const [
+      body = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: const [
         Text('Sent', key: Key('stocktake-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see the differences the engine worked out. Nothing changes until you approve it. If the stock moves before then, it asks you to count again.')),
       ]);
     } else {
       final here = _rowsHere();
-      body = ListView(padding: const EdgeInsets.all(16), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
         const Text('Count the stock', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         DropdownButtonFormField<int>(
           key: const Key('stocktake-place'),
@@ -174,6 +175,6 @@ class _StocktakePageState extends State<StocktakePage> {
         FilledButton(key: const Key('stocktake-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
       ]);
     }
-    return Scaffold(appBar: AppBar(title: const Text('Stocktake')), body: SafeArea(child: body));
+    return PageTag.room('items', label: 'the stocktake', child: Scaffold(appBar: AppBar(title: const Text('Stocktake')), body: SafeArea(child: body)));
   }
 }

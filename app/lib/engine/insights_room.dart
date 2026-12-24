@@ -277,6 +277,6 @@ class _InsightsRoomState extends State<InsightsRoom> {
         ..add(_jobs == null ? _unreadable('jobs') : _jobBlock(_jobs!));
     }
     if (children.length == 1) children.add(const Padding(padding: EdgeInsets.only(top: 12), child: Text('There is nothing here you may read.', key: Key('insights-none'))));
-    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(12), children: children));
+    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: children));
   }
 }

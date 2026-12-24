@@ -98,7 +98,7 @@ class _GlossaryPageState extends State<GlossaryPage> {
     if (data == null && !_failed) return const Center(child: CircularProgressIndicator());
     if (data == null) return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('I could not load your words just now.')));
     final canWrite = widget.api is GlossaryWriter;
-    return ListView(padding: const EdgeInsets.all(16), children: <Widget>[
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: <Widget>[
       Text('Your words', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 4),
       const Text('What you call things and what you mean by it. When you ask something and I do not know a word, I ask, and it lands here once you agree.'),

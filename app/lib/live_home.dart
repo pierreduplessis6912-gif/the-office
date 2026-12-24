@@ -9,9 +9,11 @@ import 'data/phone_calendar_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
 import 'data/step_up.dart';
+import 'core/page_scope.dart';
 import 'core/ui/office_rooms.dart';
 import 'core/ui/room_page.dart';
 import 'data/finder.dart';
+import 'data/orb_asker.dart';
 import 'engine/attention_room.dart';
 import 'engine/daily_summary.dart';
 import 'engine/daily_summary_platform.dart';
@@ -19,6 +21,7 @@ import 'engine/engine_api.dart';
 import 'engine/http_engine_api.dart';
 import 'engine/memory_room.dart';
 import 'engine/pack_rooms.dart' show InboxRoom;
+import 'engine/print_button.dart' show openPrinted;
 import 'engine/review_room.dart';
 import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
@@ -37,6 +40,10 @@ import 'features/stock/stock_room_page.dart';
 import 'features/team/team_page.dart';
 
 class LiveHome {
+  LiveHome(this.pages);
+
+  /// The orb over every page: it is given its ears and its way to ask here, once somebody is signed in.
+  final PageScopeRegistry pages;
   SpeechInput? _speech;
   final PhoneAlerts _alerts = createPhoneAlerts();
   final PhoneCalendar _phoneCalendar = createPhoneCalendar();
@@ -55,9 +62,21 @@ class LiveHome {
   Widget build(String token, VoidCallback onSignOut) {
     _speech ??= DeviceSpeechInput();
     final api = _engine(officeApiBase, token);
+    final found = foundDoorFor(api);
+    pages.house = OrbHouse(
+      ask: (page) => OrbAsker.at(api, page.scope).ask,
+      speech: _speech,
+      open: (context, row) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => found(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label)))),
+      print: (context, ask) => openPrinted(context, api, ask),
+    );
+    void leave() {
+      pages.house = null;
+      onSignOut();
+    }
+
     return WelcomeGate(
       api: api,
-      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: officeRooms(api, summary: _summary, onSignOut: onSignOut), record: recordDoorFor(api), found: foundDoorFor(api), find: (_) => FindPage(api: api, door: foundDoorFor(api))),
+      child: LoopScreen(api: api, speech: _speech, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: officeRooms(api, summary: _summary, onSignOut: leave), record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../accessibility.dart';
 import '../../data/calendar.dart';
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
@@ -194,6 +195,6 @@ class _CalendarPageState extends State<CalendarPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
     );
     if (widget.embedded) return content;
-    return Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [content])));
+    return PageTag.room('calendar', label: 'the calendar', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [content]))));
   }
 }

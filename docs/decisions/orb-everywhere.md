@@ -1,0 +1,23 @@
+> **Status:** unaudited. **Verified:** 2026-12-24 (against `worker/src/engine/page-look.ts`, `app/lib/core/page_scope.dart`, `tools/engine-page.test.js` and `app/test/orb_everywhere_test.dart`; a scripted model). **Owns:** `worker/src/engine/page-look.ts`, `app/lib/core/page_scope.dart`, `app/lib/features/orb/orb_overlay.dart`.
+
+# The orb on every page
+
+## 1. Why the orb was disappearing
+Pierre, 2026-12-24: "the orb should be persistent on all pages or rooms and be able to answer whats on that page specifically but also anything else in general, I am seeing less and less of the persistence". He was right. A page had the orb only when somebody remembered to tag it, and only four did; every new room, list and Find had none, and on a bill or an order it said it was not connected.
+
+## 2. What was decided on the orb being everywhere
+- **Every page has it, without asking.** `OrbRoutes` watches the navigator, so a page that says nothing about itself still has the orb, asking about the business. It is absent only on Home (which is the orb), the sign-in, a dialog or a sheet, a decision (it never covers Approve), and while the page's own box is typed in.
+- **A page says what it is, never what is on it.** A record gives its kind and number; a room gives its short key, whether only what is open shows, and the words it is narrowed to. No figure is sent from the screen.
+- **The engine looks for itself.** `page.look` (`page-look.ts`) reads the page again through the same reads and the same permissions, so the orb never shows a person what the page would not. Amounts are shown to the model as rand.
+- **The page is a hint, never a fence.** On a page a question goes to the conversation, which may look at the page or use any other read. Something to record ("spent R50 on fuel") and the quick words of a quote still go to the quick reader.
+- **Tap and talk**, as on Home: tap, talk, tap to finish. It can be typed too. A line of the answer opens its record, and a statement opens as a PDF.
+- **One conversation.** What was said on Home is still known on the invoice it led to, for five minutes. Before, each page began again.
+- The last line of every list can be scrolled clear of the orb.
+
+## 3. What fails when a page is left out
+`tools/engine-page.test.js` fails when the app names a room the engine cannot look at; `app/test/orb_everywhere_test.dart` opens every room and every list in it and fails when the orb is not there or does not know where it is.
+
+## 4. Not built yet on pages
+- The waiting approvals, the settings and what is behind them can be asked from, but the orb cannot read what they show.
+- A list longer than 40 is seen as its first 40, and the conversation is told there is more.
+- It does not act on "open the second one" by voice; its lines are tapped.

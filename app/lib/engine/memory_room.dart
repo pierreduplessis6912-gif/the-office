@@ -187,7 +187,7 @@ class _MemoryRoomState extends State<MemoryRoom> {
     return Scaffold(
       appBar: widget.scoped ? AppBar(title: Text(title)) : null,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           Row(children: [
             Expanded(child: TextField(key: const Key('memory-ask'), controller: _ask, textInputAction: TextInputAction.search, decoration: InputDecoration(hintText: widget.scoped ? 'Search these notes' : 'What did we say about…', border: const OutlineInputBorder()), onSubmitted: (v) { _asked = v; _load(); })),
             const SizedBox(width: 8),

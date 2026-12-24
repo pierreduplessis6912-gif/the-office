@@ -21,7 +21,7 @@ class StockRoomPage extends StatelessWidget {
 
   Widget _items(BuildContext context) {
     final stock = api;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 88), children: [
       RoomActions([
         ('New item', () => openForm(context, (close) => ItemForm(api: api, onClose: close))),
         ('New place', () => showNewLocationDialog(context, api)),

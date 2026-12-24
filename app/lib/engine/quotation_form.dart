@@ -104,7 +104,7 @@ class _QuotationFormState extends State<QuotationForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           const Text('Sent', key: Key('quotation-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see the totals the engine worked out. Nothing is made until you approve it.')),
           FilledButton(key: const Key('quotation-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -114,14 +114,14 @@ class _QuotationFormState extends State<QuotationForm> {
     if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           const Text('The customers could not be read. Try again.', key: Key('quotation-form-error')),
           TextButton(key: const Key('quotation-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         const Text('Make a quotation', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(

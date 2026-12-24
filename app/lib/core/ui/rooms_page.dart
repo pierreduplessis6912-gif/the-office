@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'room_row.dart';
 
@@ -52,6 +53,6 @@ class RoomsPage extends StatelessWidget {
       for (final r in rooms) RoomRow(label: r.label, value: r.note, onTap: r.onTap),
     ];
     if (embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
-    return Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: body)));
+    return PageTag.room('everything', label: 'everything', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: body))));
   }
 }

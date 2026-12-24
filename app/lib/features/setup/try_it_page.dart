@@ -43,7 +43,7 @@ class _TryItPageState extends State<TryItPage> {
       return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('I could not load the examples just now.')));
     }
     final sorted = <TryItExample>[...items.where((e) => e.milestone == null), ...items.where((e) => e.milestone != null)];
-    return ListView(padding: const EdgeInsets.all(16), children: <Widget>[
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: <Widget>[
       Text('Things you can say', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 4),
       const Text('Tap the orb and say it in your own words. Anything that changes the books waits for your approval.'),

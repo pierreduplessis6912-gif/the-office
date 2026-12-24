@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/count_plan.dart';
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
@@ -162,6 +163,6 @@ class _CountPageState extends State<CountPage> {
       ],
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
-    return Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: body)));
+    return PageTag.room('items', label: 'the stock being counted', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: body))));
   }
 }

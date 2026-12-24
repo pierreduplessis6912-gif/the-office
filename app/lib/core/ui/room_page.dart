@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/finder.dart';
 import '../office_theme.dart';
+import '../page_scope.dart';
 import 'crumb.dart';
 import 'found_list.dart';
 
@@ -41,7 +42,7 @@ class _RoomPageState extends State<RoomPage> {
   @override
   Widget build(BuildContext context) {
     final tab = widget.tabs[_at], all = tab.all;
-    return Scaffold(
+    return PageTag.room(tab.id, label: widget.tabs.length > 1 ? '${widget.name}: ${tab.words}' : widget.name, open: all != null && !_all, child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -62,7 +63,7 @@ class _RoomPageState extends State<RoomPage> {
           Expanded(child: KeyedSubtree(key: ValueKey<String>('${tab.id}-$_all'), child: Builder(builder: _all && all != null ? all : tab.list))),
         ]),
       ),
-    );
+    ));
   }
 }
 
@@ -119,10 +120,13 @@ class _FoundScrollState extends State<FoundScroll> {
   @override
   Widget build(BuildContext context) {
     final api = widget.api, box = widget.box;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
+    final list = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 88), children: [
       if (widget.actions.isNotEmpty) RoomActions(widget.actions),
       if (box != null) TextField(key: const Key('room-box'), onChanged: _typed, maxLength: 120, decoration: InputDecoration(labelText: box, counterText: '', prefixIcon: const Icon(Icons.search))),
       if (api is FinderApi) FoundList(api: api, door: widget.door, kind: widget.kind, role: widget.role, text: _text, empty: _text.isEmpty ? widget.empty : 'Nothing found for “$_text”.'),
     ]);
+    final key = widget.role == null ? (widget.kind == 'messages' ? 'inbox' : widget.kind) : '${widget.role}s';
+    // narrowed to some words, the orb is told which; always wrapped, so typing never loses its place
+    return key == null ? list : PageTag.room(key, label: _text.isEmpty ? 'the $key' : 'what matches “$_text”', text: _text, child: list);
   }
 }

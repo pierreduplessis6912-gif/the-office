@@ -18,7 +18,10 @@ class LiveApp extends StatefulWidget {
 
   /// Wraps every page (the orb goes here, put in by live_main.dart: one feature does not import another).
   final TransitionBuilder? pageWrapper;
-  const LiveApp({super.key, this.controller, required this.homeBuilder, this.pageWrapper});
+  const LiveApp({super.key, this.controller, required this.homeBuilder, this.pageWrapper, this.observers = const <NavigatorObserver>[]});
+
+  /// What watches the pages come and go (the orb, so that it is on every one).
+  final List<NavigatorObserver> observers;
 
   @override
   State<LiveApp> createState() => _LiveAppState();
@@ -49,6 +52,7 @@ class _LiveAppState extends State<LiveApp> {
         debugShowCheckedModeBanner: false,
         theme: officeTheme(),
         builder: widget.pageWrapper,
+        navigatorObservers: widget.observers,
         home: ListenableBuilder(
           listenable: _auth,
           builder: (context, _) => _auth.phase == AuthPhase.ready ? _home(_auth.token!) : AuthStatusScreen(controller: _auth),

@@ -335,7 +335,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('That record is not available.', key: Key('record-unavailable'))));
     } else {
       final currency = _currency(r);
-      body = ListView(padding: const EdgeInsets.all(16), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
         Text(r.title, key: const Key('record-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         for (final f in r.fields)
@@ -380,6 +380,8 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     final docKind = r?.fields.where((f) => f.key == 'kind').map((f) => f.display.toLowerCase()).firstOrNull;
     final isInvoice = widget.kind == 'document' && docKind == 'invoice';
     return PageTag(kind: widget.kind == 'party' ? 'customer' : (docKind ?? r?.ref.kind ?? widget.kind), id: widget.id, label: r?.title ?? 'this record',
+      // an invoice and a quotation have reads of their own; every other paper is a record the orb can look at
+      scope: <String, Object?>{'kind': switch (widget.kind) { 'party' => 'customer', 'movement' => 'payment', _ => docKind == 'invoice' || docKind == 'quotation' ? docKind : 'document' }, 'id': widget.id},
       questions: isInvoice ? const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?', 'What was the margin on this?')] : const <OrbQuestion>[],
       ask: isInvoice || widget.kind == 'party' ? OrbAsker.forPage(widget.api, widget.kind == 'party' ? 'customer' : 'invoice', widget.id).ask : null,
       child: Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body)));

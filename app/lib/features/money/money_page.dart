@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/page_scope.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/found_list.dart';
@@ -54,7 +55,7 @@ class _MoneyPageState extends State<MoneyPage> {
   }
 
   /// The bank, the books and the insights: each its own page, one tap from here.
-  void _page(String name, Widget child) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: name, from: 'Money', tabs: [RoomTab('page', name, (_) => child)])));
+  void _page(String key, String name, Widget child) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: name, from: 'Money', tabs: [RoomTab(key, name, (_) => child)])));
 
   Widget _total(int minor) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -64,10 +65,10 @@ class _MoneyPageState extends State<MoneyPage> {
   @override
   Widget build(BuildContext context) {
     final api = widget.api;
-    return Scaffold(
+    return PageTag.room(_kind, label: 'Money: ${_kinds.firstWhere((k) => k.$1 == _kind).$2}', open: _open && _mayBeOpen, child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Crumb(path: const <String>['Everything', 'Money'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 4, children: [
@@ -76,9 +77,9 @@ class _MoneyPageState extends State<MoneyPage> {
                 _kind = kind;
                 _open = false;
               })),
-            ActionChip(key: const Key('money-bank'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The bank'), onPressed: () => _page('The bank', BankRoom(api: api))),
-            ActionChip(key: const Key('money-books'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The books'), onPressed: () => _page('The books', BooksRoom(api: api))),
-            ActionChip(key: const Key('money-insights'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Insights'), onPressed: () => _page('Insights', InsightsRoom(api: api))),
+            ActionChip(key: const Key('money-bank'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The bank'), onPressed: () => _page('the_bank', 'The bank', BankRoom(api: api))),
+            ActionChip(key: const Key('money-books'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The books'), onPressed: () => _page('the_books', 'The books', BooksRoom(api: api))),
+            ActionChip(key: const Key('money-insights'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Insights'), onPressed: () => _page('insights', 'Insights', InsightsRoom(api: api))),
           ]),
           const SizedBox(height: 6),
           for (final (words, make) in _forms[_kind] ?? const <(String, _Form)>[]) DrillAction(words, key: Key('money-do-$words'), onTap: () => _form(make)),
@@ -91,6 +92,6 @@ class _MoneyPageState extends State<MoneyPage> {
           DrillAction('Find something else', onTap: widget.onFind),
         ]),
       ),
-    );
+    ));
   }
 }

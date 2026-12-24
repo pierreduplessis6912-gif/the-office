@@ -95,7 +95,7 @@ class _ImportPageState extends State<ImportPage> {
   @override
   Widget build(BuildContext context) {
     final p = _preview;
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
       const Text('Add a list', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
       const Padding(padding: EdgeInsets.only(top: 4, bottom: 8), child: Text('Paste a list with the column names on the first line, or choose a file. I will show what I understood before anything is proposed.')),
       Wrap(spacing: 8, children: [

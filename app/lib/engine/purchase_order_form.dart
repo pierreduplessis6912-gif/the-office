@@ -115,7 +115,7 @@ class _PurchaseOrderFormState extends State<PurchaseOrderForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           const Text('Sent', key: Key('order-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see the totals the engine worked out. Nothing is ordered until you approve it.')),
           FilledButton(key: const Key('order-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -125,14 +125,14 @@ class _PurchaseOrderFormState extends State<PurchaseOrderForm> {
     if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.all(12), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
           const Text('The suppliers could not be read. Try again.', key: Key('order-form-error')),
           TextButton(key: const Key('order-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         const Text('Raise an order', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         if (_suppliers.isEmpty) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('There is no supplier yet. Add one under Customers and suppliers first.', key: Key('order-form-no-suppliers'))),

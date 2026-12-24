@@ -2,6 +2,7 @@
 // nothing here computes a stage, a due date or a clash, and nothing here changes anything (every change is a held action, made by voice or from a form and approved in Pending). A room says plainly when it is empty and when it could not be read.
 import 'package:flutter/material.dart';
 
+import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/message_file_page.dart';
 import '../slice_model.dart' show randFromMinor;
@@ -295,7 +296,7 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
     if (view.rows.isEmpty) return Center(child: Text(widget.emptyText, key: Key('$p-empty')));
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(12), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         if (view.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(view.summary, key: Key('$p-summary'), style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A90)))),
         for (var i = 0; i < view.rows.length; i++)
           Card(
@@ -454,7 +455,7 @@ class _PartyOverviewPageState extends State<PartyOverviewPage> {
   @override
   Widget build(BuildContext context) {
     final view = _view;
-    return Scaffold(
+    return PageTag.record('customer', widget.partyId, label: view?.name ?? widget.name, child: Scaffold(
       appBar: AppBar(title: Text(view?.name ?? widget.name)),
       body: _loading
           ? const Center(child: CircularProgressIndicator(key: Key('overview-loading')))
@@ -466,8 +467,8 @@ class _PartyOverviewPageState extends State<PartyOverviewPage> {
                     _load();
                   }, child: const Text('Try again')),
                 ]))
-              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.all(16), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
-    );
+              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
+    ));
   }
 }
 
@@ -532,7 +533,7 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final entries = _entries;
-    return Scaffold(
+    return PageTag.record(widget.kind, widget.id, label: widget.name, child: Scaffold(
       appBar: AppBar(title: Text(widget.name)),
       body: _loading
           ? const Center(child: CircularProgressIndicator(key: Key('history-loading')))
@@ -544,10 +545,10 @@ class _HistoryPageState extends State<HistoryPage> {
                     _load();
                   }, child: const Text('Try again')),
                 ]))
-              : ListView(key: const Key('history-list'), padding: const EdgeInsets.all(16), children: [
+              : ListView(key: const Key('history-list'), padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
                   for (final e in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(e.text), subtitle: Text(e.by.isEmpty ? e.when : '${e.when} · ${e.by}')),
                 ]),
-    );
+    ));
   }
 }
 

@@ -2,6 +2,7 @@
 // /engine/stock/ledger?itemId, /engine/stock/reservations?itemId) and formats what comes back. A movement that came from a goods receipt opens that document.
 import 'package:flutter/material.dart';
 
+import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show quantityFromMilli;
@@ -152,7 +153,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
     } else if (_failed || it == null) {
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('That item could not be read.', key: Key('item-unavailable'))));
     } else {
-      body = ListView(padding: const EdgeInsets.all(16), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
         Text(widget.name, key: const Key('item-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         if (it['sku'] is String) Text(it['sku'] as String, style: const TextStyle(color: Color(0xFF8A8A90))),
         ..._card(it),
@@ -186,7 +187,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
         for (final mv in _moves) _move(mv, unit),
       ]);
     }
-    return Scaffold(appBar: AppBar(title: Text(widget.name)), body: SafeArea(child: body));
+    return PageTag.record('item', widget.itemId, label: widget.name, child: Scaffold(appBar: AppBar(title: Text(widget.name)), body: SafeArea(child: body)));
   }
 
   Widget _line(String label, String value) => Padding(

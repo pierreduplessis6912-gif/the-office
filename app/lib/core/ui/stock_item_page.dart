@@ -1,6 +1,7 @@
 // One stock item: how much is held and where, what is promised, its reorder level, what it is worth when the person may see money, and every movement of it, newest first, in plain words. Engine figures only.
 import 'package:flutter/material.dart';
 
+import '../page_scope.dart';
 import '../records_changed.dart';
 import '../../data/stock.dart';
 import '../../slice_model.dart' show randFromMinor;
@@ -59,10 +60,10 @@ class _StockItemPageState extends State<StockItemPage> with ReloadOnChange<Stock
   @override
   Widget build(BuildContext context) {
     final i = widget.item, h = _history;
-    return Scaffold(
+    return PageTag.record('item', widget.item.id, label: widget.item.name, child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Crumb(path: <String>['Home', 'Stock', i.name], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 18),
           DrillStory(i.below ? '${i.name} is low: ${i.held}.' : '${i.name}: ${i.held}.'),
@@ -97,6 +98,6 @@ class _StockItemPageState extends State<StockItemPage> with ReloadOnChange<Stock
           ],
         ]),
       ),
-    );
+    ));
   }
 }

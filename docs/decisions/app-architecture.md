@@ -38,7 +38,7 @@
 9. **Measure.** The app times every tap-to-visible and request-to-answer, keeps the figures per screen, and sends them with the next request so a slow screen shows up in the engine's own logs. Budgets live in a table in this file, checked by a test against fixed fake delays.
 
 ## The orb above every screen
-The orb is mounted once, above the navigator, so it floats over every screen; screens do not each add it. A screen tags itself with what it is about ("invoice 4126"); an untagged screen means "the business". The orb hides when the keyboard is up or a form is open. Tagging goes in five screens first (invoice, quotation, customer, job, payment). See `orb-conversational-bi.md` for what an answer returns.
+The orb is mounted once, above the navigator, so it floats over every screen; screens do not each add it. A screen tags itself with what it is about ("invoice 4126"); an untagged screen means "the business" and has the orb all the same (`orb-everywhere.md`). The orb hides when the keyboard is up for the page, and over a dialog or a decision. See `orb-conversational-bi.md` for what an answer returns.
 
 ## Updates and distribution
 - Today the phone gets a new app only by installing a new APK, and engine app changes reach no phone until a merge to `main`. I found no minimum-version check.

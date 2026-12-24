@@ -101,7 +101,7 @@ class _TeamPageState extends State<TeamPage> {
     if (team == null && !_failed) return const Center(child: CircularProgressIndicator());
     if (team == null) return const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('I could not load your team just now. Only the owner can see it.')));
     final canInvite = widget.api is TeamAdmin;
-    return ListView(padding: const EdgeInsets.all(16), children: <Widget>[
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: <Widget>[
       Text('Your team', style: Theme.of(context).textTheme.titleLarge),
       const SizedBox(height: 4),
       const Text('The people who can sign in. You decide who, and what each may see and do.'),

@@ -18,6 +18,7 @@ import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts"
 import { addMemory } from "./facts";
 import { explainRead, type Told } from "./explain";
 import { MEMORY_KINDS, terms } from "./memory";
+import type { PageScope } from "./page-look";
 import { MAX_PER_SENTENCE, MAX_REMINDER_CHARS, isPageKey } from "./reminders";
 import { allJobs } from "./jobs";
 import { JOB_DAY_WORDS, JOB_PERIODS, JOB_WORD, speechFor, type BillLine, type ReminderItem } from "./speech";
@@ -398,7 +399,8 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
             }
           } else if (scope) {
             // on a page, what names nobody belongs to the page; off a page it is general
-            if (scope.kind === "invoice" || scope.kind === "quotation") about = { kind: "document", id: scope.id };
+            if (["room", "item", "lead", "case", "asset", "message"].includes(scope.kind)) about = null;   // a list, a stock item and the like hold no reminders of its own: it is a general one
+            else if (scope.kind === "invoice" || scope.kind === "quotation" || scope.kind === "document") about = { kind: "document", id: scope.id };
             else if (scope.kind === "customer") about = { kind: "party", id: scope.id };
             else if (scope.kind === "job") about = { kind: "job", id: scope.id };
             else if (scope.kind === "report" && scope.key) about = { kind: "page", key: scope.key };
@@ -509,17 +511,8 @@ export async function usable(env: Env, member: Member, opts?: InterpretOptions):
 }
 
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
-/** The page the person is on, passed with the sentence as a hint (never a fence): the kind of record and its number. The route checks its shape; an entry that works from a page (speech.ts `scope`) takes the record from here and never from the model. */
-export interface PageScope { kind: string; id: number; key?: string }
-export const PAGE_KINDS = ["invoice", "quotation", "customer", "job", "payment", "report"] as const;
-/** The shape a page tag must have (both routes use it): a record page names its record by number; a report page names the report by a short key, and has no number. */
-export function validScope(sc: unknown): PageScope | null {
-  if (!sc || typeof sc !== "object") return null;
-  const o = sc as { kind?: unknown; id?: unknown; key?: unknown };
-  if (typeof o.kind !== "string" || !(PAGE_KINDS as readonly string[]).includes(o.kind)) return null;
-  if (o.kind === "report") return isPageKey(o.key) ? { kind: "report", id: 0, key: o.key } : null;
-  return typeof o.id === "number" && Number.isInteger(o.id) && o.id > 0 ? { kind: o.kind, id: o.id } : null;
-}
+/** The page the person is on, passed with the sentence as a hint (never a fence): page-look.ts. */
+export { PAGE_KINDS, validScope, type PageScope } from "./page-look";
 export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {

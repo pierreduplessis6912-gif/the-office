@@ -11,7 +11,7 @@ Warm daylight: a warm paper background, dark warm ink, one red-orange orb, amber
 - **Home** is the orb with four embers. It shows no history and no greeting copy. Its job is to be the place you come back to.
 - **Embers** are quiet doors to lists, not counts or badges: Needs you, Today, Inbox, Capture. An ember glows brighter when something in it needs a person. That is all it says.
 - **A list** opens from an ember. A list item opens **one document** (a room: an invoice, a quotation, a customer).
-- **The small orb** is on every screen except home. It is the voice button: tap, talk, tap to finish. It asks about the page you are on. A back arrow in the top bar goes back; the orb never goes home.
+- **The small orb** is on every screen except home. It is the voice button: tap, talk, tap to finish. It asks about the page you are on, or anything else (`orb-everywhere.md`). A back arrow in the top bar goes back; the orb never goes home.
 - **Typing** is a plain input beside the orb, for when talking is not possible.
 
 ## The browsing door (for people who like to look around)

@@ -367,7 +367,7 @@ class _StationeryRoomState extends State<StationeryRoom> {
       ])));
     }
     final changed = _changes().isNotEmpty;
-    return ListView(padding: const EdgeInsets.all(12), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
       const Text('How your documents look', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
       const Text('Invoices, quotations and reports all use this.', style: TextStyle(color: Color(0xFF8A8A90))),

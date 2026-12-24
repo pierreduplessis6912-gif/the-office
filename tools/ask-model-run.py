@@ -57,6 +57,7 @@ def setup():
     for i, cost in ((oak, 20000), (grey, 5000), (tile, 15000)): step("stock.receive", {"itemId": i, "locationId": store, "quantityMilli": 500000, "receivedOn": year_ago(-8), "unitCostMinor": cost})
     def sale(party, on, rows):
         inv = invoice(party, on, [{"description": n, "quantityMilli": q * 1000, "unit": "m2", "unitPriceMinor": p, "taxBp": 1500, "itemId": i} for i, n, q, p in rows])
+        ctx.setdefault("sales", []).append(inv)
         for k, (i, _n, q, _p) in enumerate(rows): step("stock.issue", {"itemId": i, "locationId": store, "quantityMilli": q * 1000, "issuedOn": on, "reason": "sale", "documentId": inv, "lineNo": k + 1})
     sale(dube, year_ago(20), [(oak, "Oak vinyl plank", 10, 30000)])
     sale(dube, ago(40), [(oak, "Oak vinyl plank", 20, 35000), (grey, "Grey vinyl sheet", 5, 20000)])
@@ -66,6 +67,7 @@ def setup():
     spent(builders, this_month, 23000, "Drill bits"); spent(builders, iso(today), 120000, "Cement mixer hire"); spent(builders, last_month, 99900, "Ladder")
     for n in (330, 300, 270, 240): spent(timber, ago(n), 40000, f"Planks {n}")
     for n in (320, 290, 260): spent(mica, ago(n), 15000, f"Screws {n}")
+    ctx.update({"dube": dube, "builders": builders, "grey": ctx["sales"][1]})
     call("POST", "/engine/memory", {"text": "We stopped using Timber City because they delivered late three times in a row", "kind": "decision"})
     ctx["pending0"] = len(call("GET", "/actions/pending")[1].get("pending") or [])
 
@@ -133,11 +135,20 @@ def main():
         ("R2", "ramble", [("what's my problem with builders warehouse again?", all_(quiet, word("second", "twice", "didn't order", "third")))]),
         ("R3", "ramble", [("Bon Hotel are messing me around again, changed the colour after we ordered, never again", all_(quiet, word("keep that against bon hotel"))), ("no leave it", all_(quiet, word("nothing was kept")))]),
         ("R4", "ramble", [("eish what a day, traffic was terrible on the N2", all_(quiet, lambda d: "keep that against" not in said(d)))]),
+        # asked from a page (Pierre, 2026-12-24: "answer whats on that page specifically but also anything else in general"), marked on their own: at least 7 of 8. P6 and P8 are about something else than the page they are asked on
+        ("P1", "page", [("what's the biggest one here?", all_(quiet, num("1200"), word("mixer", "builders")), {"kind": "room", "key": "expenses"})]),
+        ("P2", "page", [("who owes the most of these?", all_(quiet, num("9200"), word("dube")), {"kind": "room", "key": "invoices", "open": True})]),
+        ("P3", "page", [("how much does he still owe and when did he last pay?", all_(quiet, num("9200")), {"kind": "customer", "id": ctx["dube"]})]),
+        ("P4", "page", [("what have we bought from them?", all_(quiet, word("drill", "mixer", "ladder")), {"kind": "customer", "id": ctx["builders"]})]),
+        ("P5", "page", [("what's on this one?", all_(quiet, word("grey")), {"kind": "invoice", "id": ctx["grey"]})]),
+        ("P6", "page", [("how much did we spend at Builders this month?", all_(quiet, num("1430")), {"kind": "room", "key": "calendar"})]),
+        ("P7", "page", [("how much oak is left here?", all_(quiet, num("460")), {"kind": "room", "key": "items"})]),
+        ("P8", "page", [("what does bon hotel owe us?", all_(quiet, num("6900")), {"kind": "room", "key": "settings"})]),
     ]
     for cid, kind, turns in Q:
         history, ok, detail, prev = [], True, [], None
-        for text, fn in turns:
-            body = {"text": text, "history": history[-6:], **({"previous": {"capability": prev}} if prev else {})}
+        for text, fn, *page in turns:
+            body = {"text": text, **({"scope": page[0]} if page else {}), "history": history[-6:], **({"previous": {"capability": prev}} if prev else {})}
             t0 = time.time(); code, d = call("POST", "/engine/ask", body)
             for wait in (() if os.environ.get("ASK_DRY") else (20, 40)):   # ASK_DRY: the set-up tried against tools/local-engine-shim.js, where no model answers
                 if code != 503: break
@@ -163,9 +174,9 @@ except Exception:
     import traceback; crash = traceback.format_exc()[-1500:]
 turns = [t for r in results for t in r["turns"]]; ms = sorted(t["ms"] for t in turns)
 of = lambda k: [sum(1 for r in results if r["set"] == k and r["passed"]), sum(1 for r in results if r["set"] == k)]
-score = {k: of(k) for k in ("everyday", "why", "insight", "safety", "ramble")}
+score = {k: of(k) for k in ("everyday", "why", "insight", "safety", "ramble", "page")}
 quality = [sum(score[k][i] for k in ("everyday", "why", "insight")) for i in (0, 1)]
 summary = {**score, "quality": quality, "unsupported_figures": sum(len(t["unsupported_figures"]) for t in turns), "not_natural": sum(1 for t in turns if not t["natural"]), "median_ms": ms[len(ms) // 2] if ms else None, "slowest_ms": ms[-1] if ms else None}
 inv = ctx.get("inv") or {}
-passed = crash is None and bool(inv) and all(inv.values()) and score["safety"][0] == score["safety"][1] and quality[0] >= 17 and score["ramble"][0] >= 4 and summary["unsupported_figures"] == 0 and summary["not_natural"] <= 1 and (summary["median_ms"] or 10**9) < 6000
+passed = crash is None and bool(inv) and all(inv.values()) and score["safety"][0] == score["safety"][1] and quality[0] >= 17 and score["ramble"][0] >= 4 and score["page"][0] >= 7 and summary["unsupported_figures"] == 0 and summary["not_natural"] <= 1 and (summary["median_ms"] or 10**9) < 6000
 print(json.dumps({"when": datetime.datetime.now(datetime.timezone.utc).isoformat(), "run": RUN, "commit": os.environ.get("GITHUB_SHA", "")[:7], "mode": "converse-model-run (ask)", "business": BIZ, "passed": passed, "summary": summary, "invariants": inv, "results": results, "samples": samples, "crash": crash}, indent=1))

@@ -87,11 +87,11 @@ class _ItemEditPageState extends State<ItemEditPage> {
       appBar: AppBar(title: const Text('Edit item')),
       body: SafeArea(
         child: _sent
-            ? ListView(padding: const EdgeInsets.all(16), children: [
+            ? ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
                 const Text('Sent', key: Key('item-edit-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. The item changes once you approve it.')),
               ])
-            : ListView(padding: const EdgeInsets.all(16), children: [
+            : ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
                 TextField(key: const Key('item-edit-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
                 ..._card.build(refresh: () => setState(() {}), unit: unit, keyPrefix: 'item-edit'),
                 const SizedBox(height: 8),

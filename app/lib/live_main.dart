@@ -2,11 +2,13 @@
 // The earlier app is lib/main.dart and is not touched by this one.
 import 'package:flutter/material.dart';
 
+import 'core/page_scope.dart';
 import 'features/auth/live_app.dart';
 import 'features/orb/orb_overlay.dart';
 import 'live_home.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(LiveApp(homeBuilder: LiveHome().build, pageWrapper: (context, child) => OrbOverlay(child: child ?? const SizedBox.shrink())));
+  final pages = PageScopeRegistry();
+  runApp(LiveApp(homeBuilder: LiveHome(pages).build, observers: <NavigatorObserver>[OrbRoutes(pages)], pageWrapper: (context, child) => OrbOverlay(pages: pages, child: child ?? const SizedBox.shrink())));
 }

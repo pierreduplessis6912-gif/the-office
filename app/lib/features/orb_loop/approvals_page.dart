@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/page_scope.dart';
 import '../../core/ui/card_lines.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart';
@@ -105,7 +106,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     final item = _items.first;
     final h = item.held;
     final said = h.transcript.isEmpty ? null : (h.transcript.startsWith('Added from the ') ? 'Entered on the screen' : 'You said: “${h.transcript}”');
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 88), children: [
       if (_said != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_said!, key: const Key('approve-said'), style: const TextStyle(color: OfficeColors.quiet))),
       DrillCard(children: [
         DrillStory(item.card.title),
@@ -143,7 +144,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PageTag.room('approve', label: 'what waits for you', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -151,6 +152,6 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           Expanded(child: _body()),
         ]),
       ),
-    );
+    ));
   }
 }

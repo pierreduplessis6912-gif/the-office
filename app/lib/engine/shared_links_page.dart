@@ -128,7 +128,7 @@ class _SharedLinksPageState extends State<SharedLinksPage> {
     } else if (links.isEmpty) {
       body = const Center(child: Text('No link has been sent for this document yet.', key: Key('links-empty')));
     } else {
-      body = ListView(padding: const EdgeInsets.all(12), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
         if (active > 1) Padding(padding: const EdgeInsets.only(bottom: 8), child: OutlinedButton(key: const Key('links-stop-all'), onPressed: _busy ? null : () => _stop(), child: Text('Stop all $active working links'))),
         if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('links-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         for (final l in links) _row(l),
