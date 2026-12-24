@@ -25,3 +25,12 @@ A small page a business sends instead of a paper card: its logo and name, what i
 
 - How often it was opened or saved. A link to it in the invoice message or on the PDF. A photo of the person or of work done. Its own web name.
 - It says South African numbers (+27) until businesses have a country (`claude/COUNTRY_SETTINGS.md`).
+
+## 2026-12-25: every customer link on the staging phone business was dead
+
+Pierre sent the card to himself on WhatsApp: plain text and a link, no card, and the link said "This card is not available". His invoice links did the same.
+
+- **Cause:** the front door opens a signed link only for a business in the shared register (`routing.ts`, `businessExists`). A business that signs up is put there; the staging sample business was made by an administrator and never was. The app worked because a signed-in request does not ask the register.
+- **Fix:** on a rehearsal deployment only, making or refreshing a sample business also registers it (`registerRehearsal`, `debug.ts`). The next staging run does the refresh, so links already sent open again. Production is unchanged.
+- **Why no test saw it:** each step was tested alone. `tools/front-door-links.test.js` now opens a card, its contact and an invoice from the short address through the real front door.
+- **Still open, waiting for his word:** sending the card as a picture with the link under it, instead of a sentence with a link.

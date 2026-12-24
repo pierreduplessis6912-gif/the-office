@@ -74,6 +74,13 @@ import {
 } from "./finance";
 import { runIdempotentMigration, ROLE_CAPABILITIES, getRoleCapabilities } from "./auth";
 
+// A sample business on a rehearsal deployment is put in the shared register, as every business that signs up is (signup.ts). Without it the front door does not know the business, so every link a customer opens without signing in
+// (an invoice, the business card) is refused although the app itself works: found 2026-12-25 on the phone. Never on production (ENGINE_REHEARSAL is not set there), and a business already in the register is left as it is.
+async function registerRehearsal(env: Env, url: URL, reply: Response): Promise<void> {
+  if (env.ENGINE_REHEARSAL !== "1" || !env.SHARED_DB || !env.BUSINESS_ID || !reply.ok || !/^\/admin\/engine\/(provision-sample|refresh-available)$/.test(url.pathname)) return;
+  await createBusiness({ ...env, OFFICE_DB: env.SHARED_DB }, env.BUSINESS_ID, "Sample business");
+}
+
 // The one non-route helper these routes needed, moved with its real
 // callers (/admin/export and /admin/flush) rather than left behind in
 // index.ts pointing at nothing. Not exported -- used only internally,
@@ -186,7 +193,7 @@ if (url.pathname === "/debug/timings" && request.method === "GET") {
     if (backupReply) return backupReply;
     // The engine's two admin routes (engine/admin.ts): a status read, and a privileged sample provisioning that exists only on a rehearsal deployment.
     const engineReply = await engineAdminRoute(request, env, url, { isEmpty: businessIsEmpty });
-    if (engineReply) return engineReply;
+    if (engineReply) { await registerRehearsal(env, url, engineReply); return engineReply; }
 
 // The shared directory (directory.ts): which email belongs to which business. Worker-level admin routes (the shared layer is the Worker's own D1); the two that write are privileged.
 if (url.pathname === "/debug/directory" && request.method === "GET") {

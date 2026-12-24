@@ -416,6 +416,7 @@ const MUTATIONS = [
   { suite: 'engine-card.test.js', file: 'worker/src/card-page.ts', name: 'business card: a name can add a number to the contact', find: '.replace(/\\r?\\n/g, "\\\\n")', replace: '' },
   { suite: 'engine-card.test.js', file: 'worker/src/card-link.ts', name: 'business card: whoever opens it does so with their own sign-in', find: '{ headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } }', replace: '{ headers: request.headers }' },
   { suite: 'engine-card.test.js', file: 'worker/src/engine/card-capability.ts', name: 'business card: field staff can change it', find: 'permissions: ["business.manage"]', replace: 'permissions: []' },
+  { suite: 'front-door-links.test.js', file: 'worker/src/debug.ts', name: 'front door: the staging phone business is in no register, so its links are dead', find: 'await registerRehearsal(env, url, engineReply);', replace: '' },
   // names as they are heard (names.ts) and the logo under a customer's link (preview-picture.ts)
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: money goes against a name on its sound', find: 'const mayTake = !s.write && (', replace: 'const mayTake = true || (' },
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: nobody is told who they were taken to be', find: 'const told = opts?.explain && took &&', replace: 'const told = false && took &&' },
