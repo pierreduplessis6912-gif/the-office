@@ -1,28 +1,18 @@
 {
- "commit": "2c1c3db",
- "when": "2026-12-25T09:01:17.991354+00:00",
+ "commit": "668897c",
+ "when": "2026-12-25T09:10:51.491660+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/own_card_test.dart: a tilted photo comes out as the card and nothing of the table, with its colour (failed)",
-  "Expected: '#1565C0'",
-  "Actual: '#1565BF'",
-  "Which: is different.",
-  "Expected: #1565C0",
-  "Actual: #1565BF",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/own_card_test.dart: the printed card is photographed, made straight, read, and saved like any change (failed)",
-  "Expected: not null",
-  "Actual: <null>"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::913 tests passed, 2 failed."
+  "\ud83c\udf89 916 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
