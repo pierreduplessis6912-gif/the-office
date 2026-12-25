@@ -5,6 +5,7 @@ import '../page_scope.dart';
 import '../records_changed.dart';
 import '../../data/stock.dart';
 import '../office_theme.dart';
+import '../plain_words.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
@@ -68,7 +69,7 @@ class _StockPageState extends State<StockPage> with ReloadOnChange<StockPage> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(i.name, style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
-                Padding(padding: const EdgeInsets.only(top: 2), child: Text(i.held, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
+                Padding(padding: const EdgeInsets.only(top: 2), child: Text(plain(i.held), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
               ]),
             ),
             if (i.below) const Text('Low', key: Key('stock-low'), style: TextStyle(fontSize: 13, color: OfficeColors.orb, fontWeight: FontWeight.w600)),

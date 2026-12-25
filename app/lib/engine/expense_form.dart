@@ -157,7 +157,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
           isExpanded: true, key: const Key('expense-form-category'),
           decoration: const InputDecoration(labelText: 'Category'),
           initialValue: _category,
-          items: [for (final c in categories) DropdownMenuItem<String>(value: c, child: Text(c.replaceAll('_', ' ')))],
+          items: [for (final c in categories) DropdownMenuItem<String>(value: c, child: Text(choiceWords(c)))],
           onChanged: (c) => setState(() => _category = c ?? 'other'),
         ),
         DropdownButtonFormField<String>(

@@ -13,6 +13,6 @@ class QuotesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RoomPage(name: 'Quotes', tabs: [
-        RoomTab('quotes', 'Quotations', (_) => QuotesRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'quotes', box: 'A customer, a number or an amount', empty: 'No quotations yet.'), allWords: 'Every quotation, replaced ones too'),
+        RoomTab('quotes', 'Quotations', (_) => QuotesRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'quotes', box: 'A customer, a number or an amount', empty: 'No quotations yet.'), allWords: 'Replaced ones too'),
       ]);
 }

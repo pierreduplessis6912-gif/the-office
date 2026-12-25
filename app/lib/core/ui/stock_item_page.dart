@@ -6,6 +6,7 @@ import '../records_changed.dart';
 import '../../data/stock.dart';
 import '../../slice_model.dart' show randFromMinor;
 import '../office_theme.dart';
+import '../plain_words.dart';
 import 'crumb.dart';
 import 'drill_sheet.dart';
 import 'orb_view.dart';
@@ -55,7 +56,7 @@ class _StockItemPageState extends State<StockItemPage> with ReloadOnChange<Stock
         ]),
       );
 
-  String _qty(int milli) => '${qtyText(milli)}${widget.item.unit.isEmpty ? '' : ' ${widget.item.unit}'}';
+  String _qty(int milli) => plain('${qtyText(milli)}${widget.item.unit.isEmpty ? '' : ' ${widget.item.unit}'}');
 
   @override
   Widget build(BuildContext context) {

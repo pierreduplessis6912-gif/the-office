@@ -149,6 +149,8 @@ void main() {
     }
     await go(t, rooms.money(api, ways));
     for (final kind in const <String>['bills', 'expenses', 'payments', 'credits']) {
+      await t.ensureVisible(find.byKey(Key('money-$kind')));
+      await settle(t);
       await t.tap(find.byKey(Key('money-$kind')));
       await settle(t);
       expect(pages.current!.scope, <String, Object?>{'kind': 'room', 'key': kind});

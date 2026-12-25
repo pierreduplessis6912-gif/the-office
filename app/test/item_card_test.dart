@@ -60,8 +60,8 @@ void main() {
     expect(find.text('6001234567890'), findsOneWidget);
     expect(find.text('FL-VP4'), findsOneWidget);
     expect(find.text('South Africa'), findsOneWidget);
-    expect(find.textContaining('Box · 2.6 m2 · 6001234567891'), findsOneWidget);
-    expect(find.textContaining('Pallet · 78 m2'), findsOneWidget);
+    expect(find.textContaining('Box · 2.6 m² · 6001234567891'), findsOneWidget);
+    expect(find.textContaining('Pallet · 78 m²'), findsOneWidget);
     expect(find.byKey(const Key('item-edit')), findsOneWidget);
   });
 

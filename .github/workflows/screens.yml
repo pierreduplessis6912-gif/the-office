@@ -57,5 +57,5 @@ jobs:
           cp /tmp/sheets/* . ; cp /tmp/screens/report.json . 2>/dev/null || true
           printf 'Pictures of the screens of %s, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.\n' "${GITHUB_SHA::7}" > README.md
           git add -A; git commit -qm "Screens of ${GITHUB_SHA::7}"; git push -q origin HEAD:refs/heads/screens
-      - name: Nothing may be too wide or too tall
-        run: python3 -c "import json,sys;r=json.load(open('/tmp/screens/report.json'));w=[x for x in r if x['wrong']];[print(x) for x in w];print(len(r),'screens looked at');sys.exit(bool(w) or not r)"
+      - name: Nothing too wide or too tall, and no page without its picture
+        run: python3 -c "import json,sys;r=json.load(open('/tmp/screens/report.json'));[print(x) for x in r];print(len(r),'pages with something wrong');sys.exit(bool(r))"

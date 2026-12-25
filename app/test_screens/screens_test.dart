@@ -109,9 +109,9 @@ class Camera {
   }
 
   Future<void> tap(Finder f) async {
-    await t.ensureVisible(f.first);
+    if (f.hitTestable().evaluate().isEmpty) await t.ensureVisible(f.first);
     await t.pump(const Duration(milliseconds: 250));
-    await t.tap(f.first, warnIfMissed: false);
+    await t.tap(f.hitTestable().evaluate().isEmpty ? f.first : f.hitTestable().first, warnIfMissed: false);
     await settle();
   }
 }

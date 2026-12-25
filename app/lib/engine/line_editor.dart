@@ -190,9 +190,9 @@ class LineEditor extends StatelessWidget {
           Row(children: [
             Expanded(child: TextField(key: Key('$keyPrefix-line-$i-quantity'), controller: r.quantity, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Quantity'))),
             const SizedBox(width: 8),
-            Expanded(child: TextField(key: Key('$keyPrefix-line-$i-unit'), controller: r.unit, decoration: const InputDecoration(labelText: 'Unit (m², each)'))),
+            Expanded(child: TextField(key: Key('$keyPrefix-line-$i-unit'), controller: r.unit, decoration: const InputDecoration(labelText: 'Unit'))),
             const SizedBox(width: 8),
-            Expanded(child: TextField(key: Key('$keyPrefix-line-$i-price'), controller: r.price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price (rand)'))),
+            Expanded(child: TextField(key: Key('$keyPrefix-line-$i-price'), controller: r.price, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Price'))),
           ]),
           if (controller.packsOf(i).isNotEmpty)
             Padding(
