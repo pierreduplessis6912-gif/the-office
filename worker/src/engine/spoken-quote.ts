@@ -59,6 +59,7 @@ function unitOf(v: unknown): string | null {
   const s = v.trim(); return UNITS.find(([re]) => re.test(s))?.[1] ?? s.toLowerCase();
 }
 const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+const SMALL = new Set(["and", "the", "for", "of", "van", "der", "den", "de", "du", "le", "la", "von", "da"]);
 const MAX_LINES = 12, MAX_CENTS = 1_000_000_000;
 
 /** The things with their own price, as a model read them, held against the sentence. A price the sentence does not hold counts as not said (it is asked on the card); a quantity it does not hold is asked for at once, because a guess there changes the whole quote. */
@@ -93,7 +94,8 @@ export async function pricesAreFrom(env: Env, vat: unknown, text: string): Promi
 /** Somebody nobody on the books is called: the name must be in the sentence. Already there under another role: chosen. One that sounds like a customer: asked. */
 export async function newCustomerFrom(env: Env, named: string, text: string, phone?: string, email?: string): Promise<NewCustomer | null> {
   const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
-  const name = squash(named).split(" ").map((w) => (/^[a-z]/.test(w) && w.length > 2 && !["and", "the", "for"].includes(w) ? capital(w) : w)).join(" ");
+  // a phone may write a name without capitals; one that has any is left exactly as it is ("Johan van Wyk")
+  const given = squash(named), name = given !== given.toLowerCase() ? given : given.split(" ").map((w, i) => (i > 0 && SMALL.has(w) ? w : capital(w))).join(" ");
   if (!plain(name) || !plain(text).includes(plain(name)) || !checkName(name).ok) return null;
   const there = (await allProfiles(env)).find((p) => sameName(p.name, name)), near = there ? null : await nearParties(env, name, "customer");
   const close = near ? (near.sure.length ? near.sure : near.maybe) : [];
@@ -112,6 +114,8 @@ export async function spokenChoices(env: Env, q: SpokenQuote, fields: CardField[
   }
   return fields.map((f) => (f.kind !== "choice" ? f : { ...f, options: f.path === "newCustomer.on" ? who : Object.entries(PRICES_ARE).filter(([v]) => v !== "" || q.pricesAre === "").map(([value, label]) => ({ value, label })) }));
 }
+/** "40 m²", "8 hours", and just "3" for things that are counted. */
+const unitWords = (l: SaidLine): string => (!l.unit || l.unit === "each" ? "" : ` ${l.unit}${["hour", "day"].includes(l.unit) && l.quantityMilli !== 1000 ? "s" : ""}`);
 interface Line { label: string; value: string; at?: string }
 /** The lines of the card. [money] and [day] are the card's own way of writing them. */
 export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[]; issuedOn: string; validUntil?: string; reference?: string; totals?: Totals }, customer: string, money: (minor: number) => string, day: (iso: string) => string): Promise<Line[]> {
@@ -126,7 +130,7 @@ export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[];
   if (p.validUntil) out.push({ label: "Valid until", value: day(p.validUntil), at: "validUntil" });
   if (p.reference) out.push({ label: "Reference", value: p.reference, at: "reference" });
   p.lines.forEach((l, i) => {
-    const q = l.quantityMilli === 1000 && !l.unit ? "" : `${l.quantityMilli / 1000}${l.unit ? ` ${l.unit}` : ""}`, price = l.unitPriceMinor === 0 ? "price not said yet" : money(l.unitPriceMinor);
+    const q = l.quantityMilli === 1000 && (!l.unit || l.unit === "each") ? "" : `${l.quantityMilli / 1000}${unitWords(l)}`, price = l.unitPriceMinor === 0 ? "price not said yet" : money(l.unitPriceMinor);
     out.push({ label: l.description, value: q ? (l.unitPriceMinor === 0 ? `${q}, ${price}` : `${q} at ${price}`) : price, at: `lines.${i}` });
   });
   if (are !== undefined) out.push({ label: "The prices", value: PRICES_ARE[are], at: "pricesAre" });

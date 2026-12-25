@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-25 (against `tools/capability-spoken-quote.test.js`; a scripted model). **Owns:** `worker/src/engine/spoken-quote.ts`, `worker/src/engine/said-numbers.ts`, `tools/spoken-quote-run.py`.
+> **Status:** unaudited. **Verified:** 2026-12-25 (against `tools/capability-spoken-quote.test.js`; a scripted model; and the real one on staging, run 51850365043). **Owns:** `worker/src/engine/spoken-quote.ts`, `worker/src/engine/said-numbers.ts`, `tools/spoken-quote-run.py`.
 
 # A quote from one sentence
 
@@ -31,6 +31,8 @@ The engine holds the reading against the sentence: a name, a quantity or a price
 ## Pass rule for the real run
 
 Written before the run (`converse-model-run`, models `quote`, a fresh staging business): at least 9 of 10 sentences leave the right card (customer, every line, quantity, unit, price, VAT); all 4 safety sentences; a card with a question open is refused, answered and then makes both customer and quote; nothing left waiting; the books agree.
+
+**Result, 2026-12-25 (run 51850365043): passed.** 10 of 10 sentences, 4 of 4 safety, about 1.9 seconds each; the card was refused with VAT open, answered, and then made both. Typed sentences: his own voice is not proven.
 
 ## Not built
 

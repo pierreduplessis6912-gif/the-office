@@ -70,6 +70,11 @@ module.exports = kit.guard('spoken quote', async ({ check }) => {
   r = await run({ ai: model(ARGS), before: twin, ...confirm(1) }); check(status(r) >= 400 && added(r, 'eng_party').length === 0 && /already on your books/.test(JSON.stringify(body(r))), `somebody added while it waited is not added twice (${why(r)})`);
   c = await waiting({ customer: 'Mokoena', lines: LINES }, SENTENCE.replace('Mrs Naidoo', 'Mokoena')); check(/Mokoena/.test(value(c, 'Customer')) && field(c, 'newCustomer.on').path === undefined, 'a customer on the books is simply theirs');
 
+  for (const [said, kept] of [['Johan van Wyk', 'Johan van Wyk'], ['johan van wyk', 'Johan van Wyk'], ['mrs botha', 'Mrs Botha']]) {
+    c = await waiting({ customer: said, lines: [{ what: 'labour', quantity: 8, unit: 'hours', priceCents: 35000 }, { what: 'doors', quantity: 3, unit: 'each', priceCents: 120000 }] }, `Quote ${said} for 8 hours of labour at R350 and 3 doors at R1 200 each`);
+    check(value(c, 'Customer') === `${kept}, new on your books` && value(c, 'Labour') === '8 hours at R350.00' && value(c, 'Doors') === '3 at R1,200.00', `"${said}" is written ${kept}, and quantities read as a person says them (${JSON.stringify(c.lines)})`);
+  }
+
   // ---- 5. who may, and the numbers in a sentence ----
   r = await run({ ai: model(ARGS), ...say(SENTENCE, 'installer') }); check(status(r) >= 400 && added(r, 'eng_party').length === 0, 'an installer can do neither');
   r = await run(propose('quotation.create', { partyId: 1, newCustomer: { on: 'new', name: 'X' }, issuedOn: '2026-12-10', currency: 'ZAR', pricesAre: '', lines: [{ description: 'x', quantityMilli: 1000, unitPriceMinor: 1 }] })); check(status(r) === 422, 'a quote is for one customer, not two');
