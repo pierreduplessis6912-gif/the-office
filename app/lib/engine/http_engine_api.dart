@@ -97,7 +97,7 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   Future<EngineResponse> receivables(String party) => _get('/engine/receivables?party=${Uri.encodeQueryComponent(party)}');
 
   @override
-  Future<EngineResponse> record(String kind, int id) async => !_safeSegment.hasMatch(kind) || id < 1 ? _notFound : _get('/engine/records/$kind/$id');
+  Future<EngineResponse> record(String kind, int id) => !_safeSegment.hasMatch(kind) || id < 1 ? Future<EngineResponse>.value(_notFound) : _get('/engine/records/$kind/$id');
 
   @override
   Future<EngineResponse> proposePayment(Map<String, Object?> payload, String transcript) =>
