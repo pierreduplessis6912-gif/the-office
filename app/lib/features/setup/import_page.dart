@@ -1,10 +1,11 @@
 // Importing a list of customers, suppliers or products (docs/decisions/engine-onboarding.md, O3b): paste the list or pick a file, see which column was taken for what and which rows will not be added and why, then propose the rows that will.
 // The proposal is ONE held item the owner approves; nothing is recorded here. The rows proposed are exactly the rows shown.
-import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
-import '../core/plain_words.dart';
 import 'dart:convert';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+
+import '../../core/plain_words.dart';
 import '../../core/ui/approval_here.dart';
 import '../../data/import_preview.dart';
 import '../../engine/engine_api.dart';
