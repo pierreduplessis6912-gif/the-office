@@ -153,7 +153,7 @@ module.exports = kit.guard('model routes', async ({ check, srcDir }) => {
   check(!/env\.AI\.run\(\s*"@cf\/(moonshotai|deepseek-ai)/.test(aiText) && (aiText.match(/askChat\(env, "/g) || []).length === 26, 'ai.ts asks its 26 chat questions only through the router (askChat), none directly');
   const importers = files.filter((f) => /from\s+["'](\.\.?\/)+model-routes["']/.test(f.text)).map((f) => f.rel);
   const engineImporters = importers.filter((rel) => rel.startsWith('engine/'));
-  check(JSON.stringify(engineImporters) === JSON.stringify(['engine/converse.ts', 'engine/explain.ts', 'engine/interpret.ts', 'engine/paper-read.ts', 'engine/review.ts']), `of the engine files only the conversation, the explanation, the interpreter, the paper reader and the review import the router [seen: ${engineImporters.join(', ')}]`);
+  check(JSON.stringify(engineImporters) === JSON.stringify(['engine/card-read.ts', 'engine/converse.ts', 'engine/explain.ts', 'engine/interpret.ts', 'engine/paper-read.ts', 'engine/review.ts']), `of the engine files only the reader of a business's own card, the conversation, the explanation, the interpreter, the paper reader and the review import the router [seen: ${engineImporters.join(', ')}]`);
   const rev = files.find((f) => f.rel === 'engine/review.ts').text;
   check(!/\.AI\b|MOONSHOT_API_KEY|fetch\(/.test(rev) && /chat\(env, "review.suggest"/.test(rev), 'the review reaches a model only through the router (route "review.suggest")');
   const interp = files.find((f) => f.rel === 'engine/interpret.ts').text;

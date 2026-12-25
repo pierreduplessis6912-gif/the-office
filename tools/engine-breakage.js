@@ -417,6 +417,12 @@ const MUTATIONS = [
   { suite: 'engine-card.test.js', file: 'worker/src/card-link.ts', name: 'business card: whoever opens it does so with their own sign-in', find: '{ headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } }', replace: '{ headers: request.headers }' },
   { suite: 'engine-card.test.js', file: 'worker/src/engine/card-capability.ts', name: 'business card: field staff can change it', find: 'permissions: ["business.manage"]', replace: 'permissions: []' },
   { suite: 'front-door-links.test.js', file: 'worker/src/debug.ts', name: 'front door: the staging phone business is in no register, so its links are dead', find: 'await registerRehearsal(env, url, engineReply);', replace: '' },
+  // somebody else's business card, and the business's own printed one
+  { suite: 'capability-contact-card.test.js', file: 'worker/src/engine/contact-card.ts', name: 'contact card: a photo replaces a number on the books', find: 'if (!there) contact[k] = v; else', replace: 'contact[k] = v; if (there)' },
+  { suite: 'capability-contact-card.test.js', file: 'worker/src/engine/contact-card.ts', name: 'contact card: the same name is added twice', find: 'if (near.sure.some((x) => sameName(x.name, name)))', replace: 'if (false)' },
+  { suite: 'capability-contact-card.test.js', file: 'worker/src/engine/contact-card.ts', name: 'contact card: nobody asks whether they are a customer or a supplier', find: 'if (w.as === "" && has === "")', replace: 'if (false)' },
+  { suite: 'engine-card.test.js', file: 'worker/src/engine/card.ts', name: 'business card: any picture can be called their printed card', find: '/^cards\\/[a-z0-9-]{1,60}\\/\\d{10,16}\\.jpg$/.test(v.key)', replace: 'true' },
+  { suite: 'engine-card.test.js', file: 'worker/src/engine-card.ts', name: 'business card: field staff can send a photo of a card', find: 'if (!permissionsFor(member.caps).has("business.manage"))', replace: 'if (false)' },
   // names as they are heard (names.ts) and the logo under a customer's link (preview-picture.ts)
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: money goes against a name on its sound', find: 'const mayTake = !s.write && (', replace: 'const mayTake = true || (' },
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: nobody is told who they were taken to be', find: 'const told = opts?.explain && took &&', replace: 'const told = false && took &&' },

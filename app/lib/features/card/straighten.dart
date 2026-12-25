@@ -152,9 +152,8 @@ class _StraightenPageState extends State<StraightenPage> {
             if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('straighten-problem'), style: const TextStyle(color: OfficeColors.orb))),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Row(children: [
+              child: Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
                 TextButton(key: const Key('straighten-whole'), onPressed: _busy ? null : () => setState(() => _corners = _start(0)), child: const Text('Use the whole picture')),
-                const Spacer(),
                 FilledButton(key: const Key('straighten-use'), onPressed: _busy ? null : _use, style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 48)), child: Text(_busy ? 'One moment…' : 'This is my card')),
               ]),
             ),
