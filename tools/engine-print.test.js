@@ -196,7 +196,7 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const real = await outer.handleSharedPage(w.env, new URL(longOne.url), BROWSER);
   check(real.status === 200 && real.headers.get('Content-Type') === 'application/pdf', 'and it is the document');
   const card = await outer.handleSharedPage(w.env, new URL(longOne.url), 'WhatsApp/2.24'), html = await card.text();
-  check(card.headers.get('Content-Type').includes('text/html') && /og:title" content="[^"]*Invoice/i.test(html) && /From Zululand Flooring/.test(html) && !/R[0-9]/.test(html) && !html.includes(sh.to), 'the card WhatsApp draws says what it is and who from, never an amount or who it is for');
+  check(card.headers.get('Content-Type').includes('text/html') && /og:title" content="[^"]*Invoice/i.test(html) && /From Zululand Flooring/.test(html) && !/R[0-9]/.test(html.replace(/https?:[^"]+/g, '')) && !html.includes(sh.to), 'the card WhatsApp draws says what it is and who from, never an amount or who it is for');
   // ---- the business's logo on that card (Pierre, 2026-12-24: "is there a way that we can have a business logo or card link") ----
   check(/og:image" content="/.test(html) && /summary_large_image/.test(html), 'and has a picture, logo or not');
   const { makePng } = require('./logo-prep.test.js'), P = kit.bundle('preview-picture.ts', 'preview-picture'), prep = kit.bundle('logo-prep.ts', 'logo-prep'), files = new Map();

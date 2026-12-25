@@ -21,9 +21,9 @@ export const isCardDoor = (path: string): boolean => path === "/engine/card";
 function pictureOf(env: Env, card: BusinessCard): Promise<{ bytes: Uint8Array; type: string } | null> {
   return keptPicture(env, ["card", card], async () => {
     const images = (env as unknown as { IMAGES?: ImagesLike }).IMAGES, own = card.picture ? await logoBytes(env, card.picture.key).catch(() => null) : null;
-    if (own) return { bytes: await ownPicture(own, images), type: "image/jpeg" };
+    if (own) return { bytes: await ownPicture(own, images), type: "image/jpeg", whole: true };
     const bytes = card.logo ? await logoBytes(env, card.logo.key).catch(() => null) : null, drawn = await cardPicture(card, card.logo && bytes ? { bytes, format: card.logo.format, pale: !!card.logo.pale } : null, images);
-    return drawn && { bytes: drawn, type: "image/png" };
+    return drawn && { bytes: drawn, type: "image/png", whole: !card.picture && (!card.logo || !!bytes) };
   });
 }
 

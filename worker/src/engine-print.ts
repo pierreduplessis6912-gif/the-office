@@ -29,7 +29,7 @@ function pictureOf(env: Env, m: PrintModel): Promise<{ bytes: Uint8Array; type: 
   const mark = m.brand.logo;
   return keptPicture(env, ["document", m.title, m.subtitle, m.business.name, m.brand.accent, m.meta, mark?.key, mark?.pale], async () => {
     const bytes = mark ? await logoBytes(env, mark.key).catch(() => null) : null, drawn = await documentPicture(m, mark && bytes ? { bytes, format: mark.format, pale: !!mark.pale } : null, (env as unknown as { IMAGES?: ImagesLike }).IMAGES);
-    return drawn && { bytes: drawn, type: "image/png" };
+    return drawn && { bytes: drawn, type: "image/png", whole: !mark || !!bytes };
   });
 }
 

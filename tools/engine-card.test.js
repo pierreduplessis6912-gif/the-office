@@ -54,7 +54,7 @@ module.exports = kit.guard('business card', async ({ check }) => {
   check((await door('logo')).status === 404 && (await door('picture')).headers.get('Content-Type') === 'image/png' && (await D.handlePublicCard(w.env, new URL('https://x.example/engine/card/page/pdf?at=//evil.example'))).status === 404, 'with no logo the card is still drawn, and the address inside the page is never somebody else\'s');
   const { makePng } = require('./logo-prep.test.js'), png = new Uint8Array(makePng(300, 100, 6, (x) => (x > 50 && x < 250 ? [200, 40, 40, 255] : [0, 0, 0, 0])));
   await facts.setBrand(w.env, { logo: { key: 'logos/a/1.png', originalKey: null, format: 'png', width: 300, height: 100, bytes: 900, crop: null, quality: 'ok' } }, CTX);
-  const files = { ...w.env, OFFICE_VAULT: { get: async () => ({ arrayBuffer: async () => png.slice().buffer }) } };
+  const files = { ...w.env, OFFICE_VAULT: { get: async (k) => (k.startsWith('previews/') ? null : { arrayBuffer: async () => png.slice().buffer }), put: async () => undefined } };
   check((await door('logo', files)).headers.get('Content-Type') === 'image/png' && (await door('picture', files)).status === 200 && /og:image" content="https:\/\/x\.example\/c\//.test((await (await door('page', files)).text()).replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n))), 'with a logo it is on the card, and under the link');
   const seenAs = async (caps) => D.handleCardDoor({ ...env }, new URL('https://x.example/engine/card'), { email: 'a@example.com', caps });
   const mine = await (await seenAs(['can_manage_settings'])).json();
