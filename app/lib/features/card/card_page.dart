@@ -187,7 +187,10 @@ class _CardPageState extends State<CardPage> {
     } catch (_) {}
   }
 
-  void _say(String words) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(words)));
+  /// The newest words at once, not after the ones before them.
+  void _say(String words) => ScaffoldMessenger.maybeOf(context)
+    ?..clearSnackBars()
+    ..showSnackBar(SnackBar(content: Text(words)));
 
   CardPicturePainter _picture(CardState on, CardForm form, {bool tap = false}) => CardPicturePainter(name: on.name, form: form, url: on.url, address: on.address, logo: _drawn, tap: tap);
 
