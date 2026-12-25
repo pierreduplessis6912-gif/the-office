@@ -84,3 +84,5 @@ Pierre, 2026-12-25, 15:43: "The invoice link doesnt show a pic". The words had c
 - A picture is now drawn when the link is made, or when the card's screen is opened, and kept (`worker/src/kept-picture.ts`). When the chat asks, it is only handed over.
 - It is kept under a name made from everything that is on it: a new due date, name, logo or colour asks for a new one.
 - A link's picture has a short address too: the link with `/picture` behind it.
+
+Also on 2026-12-25 ("Yes" to it): invoice 54's message said "due on 14 January 2027" and neither the invoice nor its picture did. A document's own page now carries the due date of an invoice and the last day of a quotation, so the PDF, the picture under the link and the screen all say it. Only a date that was recorded is shown: where none was given, none is made up.
