@@ -48,7 +48,11 @@ class ListeningView extends StatelessWidget {
 }
 
 class UnclearView extends StatelessWidget {
-  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack, this.why});
+  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack, this.why, this.kept, this.onSendAgain});
+
+  /// The words that did not get through, when only the connection was at fault.
+  final String? kept;
+  final VoidCallback? onSendAgain;
   final String? why;
   final bool canSpeak;
   final VoidCallback onTryAgain;
@@ -62,9 +66,13 @@ class UnclearView extends StatelessWidget {
         child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Center(child: OrbView(size: 140)),
           const SizedBox(height: 28),
-          const DrillStory('I did not catch that. Nothing was done.'),
-          if (why != null) Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text('($why)', key: const Key('unclear-why'), style: const TextStyle(fontSize: 13, color: Color(0xFF6B635C)))),
-          if (canSpeak) DrillAction('Try again', onTap: onTryAgain),
+          DrillStory(kept == null ? 'I did not catch that. Nothing was done.' : 'I could not reach your Office.'),
+          if (kept != null) ...[
+            Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text('“$kept”', key: const Key('kept-words'), maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.4, color: OfficeColors.ink))),
+            const Padding(padding: EdgeInsets.only(bottom: 6), child: Text('Your words are kept. Sending them again never does anything twice.', style: TextStyle(fontSize: 14, height: 1.4, color: OfficeColors.quiet))),
+            DrillAction('Send it again', onTap: onSendAgain ?? onBack),
+          ] else if (why != null) Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text('($why)', key: const Key('unclear-why'), style: const TextStyle(fontSize: 13, color: Color(0xFF6B635C)))),
+          if (canSpeak) DrillAction(kept == null ? 'Try again' : 'Say something else', onTap: onTryAgain),
           DrillAction('Back', onTap: onBack),
         ]),
       ),

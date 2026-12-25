@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/reminders.dart';
+import '../../data/sent_once.dart';
 import '../office_theme.dart';
 import '../page_scope.dart';
 import 'crumb.dart';
@@ -92,8 +93,8 @@ class _TodoPageState extends State<TodoPage> {
         if (mounted) setState(() => _note = b is Map && b['message'] is String ? b['message'] as String : 'That did not go through. Nothing changed.');
         return;
       }
-    } catch (_) {
-      if (mounted) setState(() => _note = 'I could not reach your Office just now. Nothing changed.');
+    } catch (e) {
+      if (mounted) setState(() => _note = noAnswerWords(e, other: 'I could not reach your Office just now. Try again.'));
       return;
     }
     if (!mounted) return;
@@ -123,7 +124,7 @@ class _TodoPageState extends State<TodoPage> {
           _note = 'That did not go through. Nothing changed.';
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           if (undo) {
@@ -131,7 +132,7 @@ class _TodoPageState extends State<TodoPage> {
           } else {
             _ticked.remove(r.id);
           }
-          _note = 'I could not reach your Office just now. Nothing changed.';
+          _note = noAnswerWords(e, other: 'I could not reach your Office just now. Try again.');
         });
       }
     }
@@ -148,8 +149,8 @@ class _TodoPageState extends State<TodoPage> {
         if (mounted) setState(() => _note = b is Map && b['message'] is String ? b['message'] as String : 'That did not go through. Nothing was added.');
         return;
       }
-    } catch (_) {
-      if (mounted) setState(() => _note = 'I could not reach your Office just now. Nothing was added.');
+    } catch (e) {
+      if (mounted) setState(() => _note = noAnswerWords(e, other: 'I could not reach your Office just now. Try again.'));
       return;
     }
     _field.clear();

@@ -3,6 +3,7 @@ import '../core/orb_answer.dart';
 import '../engine/engine_api.dart';
 import 'approvable.dart';
 import 'orb_reply.dart';
+import 'sent_once.dart';
 
 /// An engine that can hold a conversation (the real one over HTTP; the recorded demo cannot, and the orb then says it did not understand).
 abstract class Converser {
@@ -28,6 +29,9 @@ class OrbAsker {
   static String? lastNote;
   static const Duration _idle = Duration(minutes: 5);
 
+  /// What was asked and never answered, exactly as it went: said again, it is the same request, however long ago that was, so nothing in it is done twice.
+  static ({String sentence, List<Map<String, Object?>> history, Map<String, Object?>? scope, String? previous})? _unanswered;
+
   static OrbAsker forPage(EngineApi api, String kind, int id) => OrbAsker._(api, <String, Object?>{'kind': kind, 'id': id});
 
   /// Whatever page the person is on, as it describes itself; null for the business as a whole.
@@ -41,7 +45,15 @@ class OrbAsker {
     if (now.difference(_at) > _idle || !identical(_of, api)) _history.clear();
     _of = api;
     final door = api;
-    var r = door is OfficeAsker ? await (door as OfficeAsker).askOffice(sentence, history: List<Map<String, Object?>>.of(_history), scope: scope, previous: previous) : null;
+    final kept = _unanswered?.sentence == sentence ? _unanswered! : (sentence: sentence, history: List<Map<String, Object?>>.of(_history), scope: scope, previous: previous);
+    _unanswered = null;
+    EngineResponse? r;
+    try {
+      r = door is OfficeAsker ? await (door as OfficeAsker).askOffice(sentence, history: kept.history, scope: kept.scope, previous: kept.previous) : null;
+    } on NoAnswer {
+      _unanswered = kept;
+      rethrow;
+    }
     // an engine from before the one door does not know it: the two steps are then taken here, as they were
     if (r == null || r.status == 404 && r.body is Map && (r.body as Map)['message'] == 'There is no such engine route.') r = await api.interpret(sentence, previous: previous, scope: scope);
     final body = r.body;

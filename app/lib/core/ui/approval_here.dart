@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/approvable.dart';
 import '../../data/held_card.dart';
+import '../../data/sent_once.dart';
 import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show parseProposal;
 import '../office_theme.dart';
@@ -184,8 +185,9 @@ Future<Sent> sendAndDecide(BuildContext context, EngineApi api, String capabilit
     final actionId = p.actionId;
     if (!p.held || actionId == null) return Sent(problem: p.message ?? failed, said: p.message ?? failed, refused: p.error);
     id = actionId;
-  } catch (_) {
-    return Sent(problem: failed, said: failed);
+  } catch (e) {
+    final words = noAnswerWords(e, other: failed);
+    return Sent(problem: words, said: words);
   }
   if (!context.mounted) return const Sent(waiting: true, said: sentToWait);
   return decideHere(context, api, id, keepsInput: keepsInput);

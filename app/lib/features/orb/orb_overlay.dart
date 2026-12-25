@@ -11,6 +11,7 @@ import '../../core/ui/voice_switch.dart';
 import '../../core/spoken_answer.dart';
 import '../../core/unprompted.dart';
 import '../../core/voice_mode.dart';
+import '../../data/sent_once.dart' show NoAnswer;
 import '../../data/speech_input.dart';
 import '../../accessibility.dart' show reducedMotion;
 import 'orb_answer_view.dart';
@@ -171,6 +172,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
   }
 
   final TextEditingController _typed = TextEditingController();
+  bool _lost = false;     // the last thing said never got its answer: it is back in the box
   String? _last;          // the capability that answered the last question on this page
   DateTime? _lastAt;
 
@@ -182,10 +184,12 @@ class _OrbOverlayState extends State<OrbOverlay> {
     final q = sentence;
     setState(() { _asked = q; _answer = null; _loading = true; _failed = false; _unheard = false; });
     OrbAnswer? got;
+    var lost = false;
     try {
       got = await ask(q, _lastAt != null && DateTime.now().difference(_lastAt!) < const Duration(minutes: 5) ? _last : null);
-    } catch (_) {
+    } catch (e) {
       got = null;
+      lost = e is NoAnswer;
     }
     if (!mounted || _forPage != key || _asked != q) return;
     final go = got?.go, door = _registry.house?.go, nav = _registry.navigator, to = go == null || nav == null ? null : door?.call(go);
@@ -198,8 +202,9 @@ class _OrbOverlayState extends State<OrbOverlay> {
     }
     _last = got?.capability;
     _lastAt = got?.capability == null ? null : DateTime.now();
-    setState(() { _answer = got; _failed = got == null; _loading = false; });
-    if (spoken) await (got == null ? _voice?.say('I could not answer that. Tap the orb to try again.') : _sayIt(page));
+    if (lost && _typed.text.trim().isEmpty) _typed.text = q;   // the words are kept where they can be sent again with one tap
+    setState(() { _answer = got; _failed = got == null; _lost = lost; _loading = false; });
+    if (spoken) await (got == null ? _voice?.say(lost ? 'I could not reach your Office. Your words are kept. Tap the orb to send them again.' : 'I could not answer that. Tap the orb to try again.') : _sayIt(page));
   }
 
   @override
@@ -268,7 +273,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
           if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: _grey)),
           if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
-          if (_failed) const Text('I could not read that just now. Try again.', key: Key('orb-failed'), style: _grey),
+          if (_failed) Text(_lost ? 'I could not reach your Office. Your words are kept below: tap the orb to send them again. Nothing is done twice.' : 'I could not read that just now. Try again.', key: const Key('orb-failed'), style: _grey),
           if (_answer != null) OrbAnswerView(key: ValueKey(_answer), answer: _answer!, house: _registry.navigator == null ? null : _registry.house, navigator: _registry.navigator, onOpen: _openRow)
           else if (!_loading)
             for (final q in page.questions)

@@ -8,6 +8,7 @@ import 'data/phone_alerts.dart';
 import 'data/phone_alerts_platform.dart';
 import 'data/phone_calendar.dart';
 import 'data/phone_calendar_platform.dart';
+import 'data/problem_report.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
 import 'features/business/details_page.dart';
@@ -78,7 +79,9 @@ class LiveHome {
       _stepUp = StepUp(base, token);
       _stepUpToken = token;
     }
-    return HttpEngineApi(baseUrl: base, sessionToken: token, stepUpPass: _stepUp!.pass);
+    final api = HttpEngineApi(baseUrl: base, sessionToken: token, stepUpPass: _stepUp!.pass);
+    ProblemReports.instance.api = api;   // what breaks can now be told
+    return api;
   }
 
   Widget build(String token, VoidCallback onSignOut) {

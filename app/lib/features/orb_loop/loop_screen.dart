@@ -240,7 +240,7 @@ class _LoopScreenState extends State<LoopScreen> {
       case LoopPhase.answer:
         return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, voice: _c.voice, mic: _c.speech, listening: _c.again, onVoice: _c.sayIt, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
       case LoopPhase.unclear:
-        return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why);
+        return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why, kept: _c.lost ? _c.heard : null, onSendAgain: _c.sendAgain);
     }
   }
 

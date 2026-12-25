@@ -7,7 +7,7 @@
 export type AdminTier = "read" | "schema" | "write" | "privileged";
 
 export const ADMIN_ROUTE_TIERS: Readonly<Record<string, AdminTier>> = {
-  // ---- read (64): Looks at data and changes nothing, spends nothing.
+  // ---- read (65): Looks at data and changes nothing, spends nothing.
   "GET /debug/directory/plans": "read",
   "GET /admin/health": "read",
   "GET /admin/engine/status": "read",
@@ -72,6 +72,7 @@ export const ADMIN_ROUTE_TIERS: Readonly<Record<string, AdminTier>> = {
   "GET /debug/tasks": "read",
   "GET /debug/tasks-list": "read",
   "GET /debug/timings": "read",
+  "GET /debug/app-problems": "read",
   "GET /debug/variance-dispositions": "read",
   // ---- schema (39): Idempotent set-up of a table or a column. Changes the shape of the database, never its contents.
   "POST /debug/init-indexes": "schema",

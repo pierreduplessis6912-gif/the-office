@@ -15,6 +15,7 @@
 // are NOT imported here beyond what a route genuinely reads directly
 // (like ROLE_CAPABILITIES, to validate a role name) — the actual
 // gating already ran in index.ts before this function is ever called.
+import { listProblems } from "./app-problems";
 import { recordDevice } from "./devices";
 import { issueForCode } from "./mcp-oauth-issue";
 import { atomically } from "./atomic";
@@ -113,6 +114,9 @@ export async function handleDebugRoute(
   ctx: ExecutionContext
 ): Promise<Response | null> {
 // Where the time goes, per route (timing.ts). Admin key, like every /debug route that is not one of the app's own.
+if (url.pathname === "/debug/app-problems" && request.method === "GET") {   // what broke lately, on a phone or here (app-problems.ts)
+      return Response.json({ problems: await listProblems(env) });
+    }
 if (url.pathname === "/debug/timings" && request.method === "GET") {
       return Response.json(await timingsSummary(env));
     }

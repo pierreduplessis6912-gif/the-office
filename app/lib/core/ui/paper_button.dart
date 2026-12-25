@@ -32,13 +32,18 @@ mixin _Files<T extends StatefulWidget> on State<T> {
   bool _reading = false;
   String? _said;
 
+  /// What did not get through, kept with its pages and its key: sending it again can never file it twice.
+  VoidCallback? _again;
+
   Future<void> _file(EngineApi api, Future<EngineResponse> Function() send, VoidCallback? onDone) async {
     if (_reading) return;
     setState(() {
       _reading = true;
       _said = null;
+      _again = null;
     });
     String? said;
+    VoidCallback? again;
     var kept = false;
     int? held;
     try {
@@ -54,12 +59,14 @@ mixin _Files<T extends StatefulWidget> on State<T> {
       }
     } catch (_) {
       // it may have arrived all the same: its card would then be waiting
-      said = 'The Office did not answer in time. If the paper arrived, its card is waiting under Approve on Home.';
+      said = 'The Office did not answer in time. Your photos are still here: send them again, and it will not be filed twice.';
+      again = () => _file(api, send, onDone);
     }
     if (!mounted) return;
     setState(() {
       _reading = false;
       _said = said;
+      _again = again;
     });
     if (kept) onDone?.call();
     if (held == null) return;
@@ -69,7 +76,10 @@ mixin _Files<T extends StatefulWidget> on State<T> {
     if (sent.approved) onDone?.call();
   }
 
-  Widget _words() => _said == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 6), child: Text(_said!, key: const Key('paper-said'), style: const TextStyle(color: OfficeColors.quiet)));
+  Widget _words() => _said == null ? const SizedBox.shrink() : Padding(padding: const EdgeInsets.only(top: 6), child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(_said!, key: const Key('paper-said'), style: const TextStyle(color: OfficeColors.quiet)),
+        if (_again != null) TextButton(key: const Key('paper-again'), onPressed: _reading ? null : _again, child: const Text('Send it again')),
+      ]));
 }
 
 class _PaperButtonState extends State<PaperButton> with _Files<PaperButton> {

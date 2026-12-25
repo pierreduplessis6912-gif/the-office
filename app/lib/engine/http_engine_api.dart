@@ -20,15 +20,18 @@ import '../data/approvable.dart' show HeldEdits, PendingOne;
 import '../data/finder.dart';
 import '../data/own_card.dart';
 import '../data/papers.dart';
+import '../data/problem_report.dart';
 import '../data/read_cache.dart';
+import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi {
+class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
   final Duration timeout;
+  final SentOnce once;
 
   /// Memory-only last answers (cleared by every write) and request timings. Both optional; a client without them behaves as before.
   final ReadCache? cache;
@@ -38,8 +41,9 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   final Future<String?> Function()? stepUpPass;
 
   /// [baseUrl] must be https (or a local address for development); a token is never sent in the clear to anywhere else.
-  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20), this.cache, this.timings, this.stepUpPass})
-      : baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
+  HttpEngineApi({required String baseUrl, required this.sessionToken, http.Client? client, this.timeout = const Duration(seconds: 20), this.cache, this.timings, this.stepUpPass, SentOnce? once})
+      : once = once ?? SentOnce(),
+        baseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl,
         client = client ?? http.Client() {
     final secure = baseUrl.startsWith('https://');
     final local = baseUrl.startsWith('http://localhost') || baseUrl.startsWith('http://127.0.0.1');
@@ -76,28 +80,24 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   @override
   EngineResponse? peekRecord(String kind, int id) => _safeSegment.hasMatch(kind) && id >= 1 ? cache?.peek('/engine/records/$kind/$id')?.response : null;
 
-  Future<EngineResponse> _put(String path, Object body) async {
-    cache?.clear();
-    return _putSent(path, body);
+  Future<EngineResponse> _put(String path, Object body) => _change('PUT', path, body);
+  Future<EngineResponse> _post(String path, Object body) => _change('POST', path, body);
+  Future<EngineResponse> _change(String method, String path, Object body, {Duration? wait}) { cache?.clear(); return _postSent(path, body, method: method, first: wait); }
+
+  /// Everything sent goes through here: a dropped connection never makes it happen twice (data/sent_once.dart).
+  Future<EngineResponse> _postSent(String path, Object body, {String? stepUp, String method = 'POST', Duration? first}) async {
+    final said = jsonEncode(body), send = method == 'PUT' ? client.put : client.post;
+    return _wrap(await once.send('$method $path ${stepUp ?? ''} $said', first ?? timeout, (key, wait) => send(Uri.parse('$baseUrl$path'), headers: <String, String>{..._headers(json: true, stepUp: stepUp), 'X-Sent-Once': key}, body: said).timeout(wait)));
   }
 
-  Future<EngineResponse> _putSent(String path, Object body) async => _wrap(await client.put(Uri.parse('$baseUrl$path'), headers: _headers(json: true), body: jsonEncode(body)).timeout(timeout));
-
-  Future<EngineResponse> _post(String path, Object body) async {
-    cache?.clear();
-    return _postSent(path, body);
-  }
-
-  Future<EngineResponse> _postSent(String path, Object body, {String? stepUp}) async => _wrap(await client.post(Uri.parse('$baseUrl$path'), headers: _headers(json: true, stepUp: stepUp), body: jsonEncode(body)).timeout(timeout));
+  @override
+  Future<EngineResponse> reportProblem(Map<String, Object?> report) async => _wrap(await client.post(Uri.parse('$baseUrl/engine/problem'), headers: _headers(json: true), body: jsonEncode(report)).timeout(timeout));
 
   @override
   Future<EngineResponse> receivables(String party) => _get('/engine/receivables?party=${Uri.encodeQueryComponent(party)}');
 
   @override
-  Future<EngineResponse> record(String kind, int id) async {
-    if (!_safeSegment.hasMatch(kind) || id < 1) return _notFound;
-    return _get('/engine/records/$kind/$id');
-  }
+  Future<EngineResponse> record(String kind, int id) async => !_safeSegment.hasMatch(kind) || id < 1 ? _notFound : _get('/engine/records/$kind/$id');
 
   @override
   Future<EngineResponse> proposePayment(Map<String, Object?> payload, String transcript) =>
@@ -314,11 +314,7 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   }
 
   @override
-  Future<EngineResponse> fileMessage(int messageId, {int? file}) async {
-    cache?.clear();
-    final r = await client.post(Uri.parse('$baseUrl/engine/inbox/paper'), headers: _headers(json: true), body: jsonEncode(<String, Object?>{'messageId': messageId, if (file != null) 'file': file})).timeout(const Duration(seconds: 150));
-    return _wrap(r);
-  }
+  Future<EngineResponse> fileMessage(int messageId, {int? file}) => _change('POST', '/engine/inbox/paper', <String, Object?>{'messageId': messageId, if (file != null) 'file': file}, wait: const Duration(seconds: 150));
 
   @override
   Future<EngineResponse> find({String text = '', String? kind, int? party, String? role, bool open = false, int offset = 0}) => _get(Uri(path: '/engine/find', queryParameters: <String, String>{'offset': '$offset', if (text.isNotEmpty) 'text': text, if (kind != null) 'kind': kind, if (party != null) 'party': '$party', if (role != null) 'role': role, if (open) 'open': '1'}).toString());

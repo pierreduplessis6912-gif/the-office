@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'held_context.dart';
+import '../data/approvable.dart' show unsure;
+import '../data/sent_once.dart';
 
 class _Row {
   final HeldAction held;
@@ -70,8 +72,8 @@ class _PendingRoomState extends State<PendingRoom> {
     try {
       final response = confirm ? await widget.api.confirm(row.held.id) : await widget.api.reject(row.held.id);
       outcome = parseDecision(response.status, response.body, confirmed: confirm);
-    } catch (_) {
-      outcome = const AssistantOutcome(ok: false, message: 'The Office could not be reached. Nothing was changed.');
+    } catch (e) {
+      outcome = AssistantOutcome(ok: false, message: noAnswerWords(e, other: unsure));
     }
     if (!mounted) return;
     setState(() {

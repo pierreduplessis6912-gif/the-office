@@ -1,14 +1,7 @@
 // A link a customer opens, from the address in the message to the page, through the REAL front door (worker/src/index.ts, its default export): the short address, the register of businesses, the business's own object and its database.
 // Every other suite tests one of those steps. Nothing tested them together, and on 2026-12-25 every such link on the staging phone business was dead: the business worked in the app and was in no register, so the door refused it.
-const { DatabaseSync } = require('node:sqlite');
 const kit = require('./engine-kit.js');
-
-const objectState = (id) => {
-  const db = new DatabaseSync(':memory:'), plain = (r) => ({ ...r }); let alarm = null;
-  const sql = { exec(q, ...b) { const s = db.prepare(q); const rows = /^\s*(select|with|pragma|values)\b/i.test(q) || /\breturning\b/i.test(q) ? s.all(...b).map(plain) : (s.run(...b), []); return { toArray: () => rows, rowsRead: rows.length, rowsWritten: 0, [Symbol.iterator]: () => rows[Symbol.iterator]() }; } };
-  const storage = { sql, transactionSync(fn) { db.exec('BEGIN'); try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } }, getAlarm: async () => alarm, setAlarm: async (t) => { alarm = t; } };
-  return { id: { name: `business-${id}` }, storage, blockConcurrencyWhile: (fn) => fn(), waitUntil: (p) => { Promise.resolve(p).catch(() => undefined); } };
-};
+const { objectState } = require('./front-door-world.js');
 
 module.exports = kit.guard('front door links', async ({ check }) => {
   const app = kit.bundle('index.ts', 'front-door'), shared = kit.makeWorld(), objects = new Map(), B = 'sample-co';

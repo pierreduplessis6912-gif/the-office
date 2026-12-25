@@ -479,6 +479,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [8. The picture under a link, and a card that opens when it is tapped](docs/decisions/business-card.md) (new)
 - [9. The picture is ready before the chat is open](docs/decisions/business-card.md) (new)
 
+### [reliability](docs/decisions/reliability.md): Nothing done twice, words kept, and what breaks reports itself (3 sections, listed 2026-12-25)
+
+- [Sent twice, done once](docs/decisions/reliability.md) (new)
+- [A lost connection keeps your words](docs/decisions/reliability.md) (new)
+- [What breaks reports itself](docs/decisions/reliability.md) (new)
+
 ### [engine-mcp](docs/decisions/engine-mcp.md): The outside-assistant (MCP) door for an engine business (5 sections, listed 2026-11-28)
 
 - [The rule](docs/decisions/engine-mcp.md) (new)

@@ -5,6 +5,7 @@ import '../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../engine/engine_api.dart';
 import '../engine/held_context.dart';
 import 'papers.dart';
+import 'sent_once.dart';
 
 /// An engine that can read ONE waiting action (the real one over HTTP). Without it the whole list is read.
 abstract class PendingOne {
@@ -19,6 +20,9 @@ abstract class HeldEdits {
   /// A photo kept with a delivery; null when there is none to show.
   Future<List<int>?> evidencePhoto(int photoId);
 }
+
+/// Said when something broke before the answer could be read. It never claims that nothing happened: nobody knows that yet.
+const String unsure = 'I could not read the answer. Open this again to see how it stands.';
 
 /// What became of a correction: the card as it now stands, or why nothing was changed.
 class CardEdit {
@@ -63,8 +67,8 @@ class Approvable {
       final body = r.body;
       final said = body is Map ? body['message'] : null;
       return CardEdit(problem: said is String && said.isNotEmpty ? said : 'That could not be changed. Try again.');
-    } catch (_) {
-      return const CardEdit(problem: 'The Office could not be reached. Nothing was changed.');
+    } catch (e) {
+      return CardEdit(problem: noAnswerWords(e, other: unsure));
     }
   }
 
@@ -109,8 +113,8 @@ class Approvable {
               ? await (engine as HeldEdits).confirmSeen(actionId, seen)
               : await api.confirm(actionId);
       out = parseDecision(r.status, r.body, confirmed: approve);
-    } catch (_) {
-      out = const AssistantOutcome(ok: false, message: 'The Office could not be reached. Nothing was changed.');
+    } catch (e) {
+      out = AssistantOutcome(ok: false, message: noAnswerWords(e, other: unsure));
     }
     if (out.ok && approve) RecordsChanged.instance.tell();
     return out;

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/page_scope.dart';
+import 'core/ui/trouble.dart';
 import 'features/auth/live_app.dart';
 import 'features/orb/orb_overlay.dart';
 import 'live_home.dart';
@@ -10,5 +11,6 @@ import 'live_home.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final pages = PageScopeRegistry();
+  watchForTrouble(page: () => pages.current?.kind);
   runApp(LiveApp(homeBuilder: LiveHome(pages).build, observers: <NavigatorObserver>[OrbRoutes(pages)], pageWrapper: (context, child) => OrbOverlay(pages: pages, child: child ?? const SizedBox.shrink())));
 }

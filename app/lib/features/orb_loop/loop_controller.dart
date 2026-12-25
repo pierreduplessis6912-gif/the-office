@@ -5,6 +5,7 @@ import '../../core/orb_answer.dart';
 import '../../core/spoken_answer.dart';
 import '../../core/voice_mode.dart';
 import '../../data/orb_asker.dart';
+import '../../data/sent_once.dart';
 import '../../data/speech_input.dart';
 import 'embers.dart';
 
@@ -57,6 +58,15 @@ class LoopController extends ChangeNotifier {
   /// Why the last try ended on the 'did not catch that' screen, in plain words, so it is not a guess.
   String? why;
 
+  /// The words are fine, the connection was not: they are kept, and can be sent again as they are ([sendAgain]).
+  bool lost = false;
+  bool _aloud = false;
+
+  Future<void> sendAgain() async {
+    if (!lost || phase != LoopPhase.unclear || heard.isEmpty) return;
+    await _think(heard, ++_turn, spoken: _aloud);
+  }
+
   Future<void> speak({bool byItself = false}) async {
     final mic = speech;
     if (mic == null) return;
@@ -71,6 +81,7 @@ class LoopController extends ChangeNotifier {
     if (byItself) { again = true; } else { phase = LoopPhase.listening; }
     heard = '';
     why = null;
+    lost = false;
     _tell();
     String? words;
     try {
@@ -123,6 +134,9 @@ class LoopController extends ChangeNotifier {
 
   Future<void> _think(String sentence, int turn, {bool spoken = false}) async {
     heard = sentence;
+    _aloud = spoken;
+    lost = false;
+    why = null;
     phase = LoopPhase.thinking;
     _tell();
     OrbAnswer? a;
@@ -130,6 +144,7 @@ class LoopController extends ChangeNotifier {
       a = await ask(sentence, _previous);
     } catch (e) {
       a = null;
+      lost = e is NoAnswer;
       why = 'the question did not get through: ${_short(e)}';
     }
     if (turn != _turn || _gone) return;
@@ -152,7 +167,7 @@ class LoopController extends ChangeNotifier {
     if (phase == LoopPhase.answer) {
       await sayIt();
     } else {
-      await voice?.say(go != null && phase == LoopPhase.resting ? 'Here is ${go.title}.' : 'I could not answer that. Tap the orb to try again.');
+      await voice?.say(go != null && phase == LoopPhase.resting ? 'Here is ${go.title}.' : lost ? 'I could not reach your Office. Your words are kept.' : 'I could not answer that. Tap the orb to try again.');
     }
   }
 

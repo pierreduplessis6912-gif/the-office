@@ -30,6 +30,8 @@ import { handleWhatsapp } from "./engine/whatsapp";
 import { handleSms } from "./engine/sms";
 import { handleEmail } from "./engine/email";
 import { handleEngineRoute } from "./engine/routes";
+import { REPLAY, SENT_ONCE, sentOnce } from "./sent-once";
+import { handleProblem, serverFailed } from "./app-problems";
 import { withCards } from "./engine/held-card";
 import { editHeld } from "./engine/held-edit";
 import { CHANGED_SINCE, seenMark } from "./engine/seen";
@@ -504,6 +506,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     // business the engine's own routes are. Everything the engine does not touch (reads, the platform routes, the held-action lifecycle) falls through unchanged.
     const modeGate = await engineModeGate(request, env, url);
     if (modeGate) return modeGate;
+    // Sent twice, done once (sent-once.ts): behind the gates, so an answer that was kept is only given to somebody who may still ask for it.
+    if (request.headers.has(SENT_ONCE)) { const once = await sentOnce(request, env, (again) => handleRequest(again, env, ctx, requestId)); if (once) return once; }
     // A ten-minute printed page, opened by a signed link (the Worker's gate has already checked the signature against this exact path): no sign-in, the link carries who it was made for (engine/print-door.ts).
     if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     // A customer's page, opened by a 60-day signed link: one document, no sign-in, nothing about who made it (engine/print-door.ts).
@@ -517,6 +521,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
       if (request.method === "GET" && isCardDoor(url.pathname)) return handleCardDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // the business card and its address (engine-card.ts)
+      if (url.pathname === "/engine/problem" && request.method === "POST") return handleProblem(request, env);   // a screen that broke says so itself, with nothing of the business in it (app-problems.ts)
       if (request.method === "GET" && url.pathname === "/engine/business/place") return handlePlace(url, { email: engineMember.email, caps: engineMember.caps });   // the spot a pasted map link stands for (map-place.ts)
       if (isCardPhotoDoor(url.pathname)) return handleCardPhoto(request, env, { email: engineMember.email, caps: engineMember.caps });   // the photo of their own printed card (engine-card.ts)
       if (isBrandLogoDoor(url.pathname)) return handleBrandLogo(request, env, { email: engineMember.email, caps: engineMember.caps });   // the logo picture (engine-brand.ts)
@@ -4226,11 +4231,13 @@ export async function serveRequest(request: Request, env: Env, ctx: ExecutionCon
   const decision = await mcpDecision(request, env);
   if (decision) env = decision.env;
   const response = cap.block ?? (await runGuarded(request, requestId, () => handleRequest(request, timingOn ? instrumentEnv(env, tally) : meterOn ? instrumentEnv(env, tally, "ai") : env, ctx, requestId), log));
-  if (decision) await decision.finish(response);
+  const replayed = response.headers.has(REPLAY);   // the answer to something already done (sent-once.ts): it is not decided, counted or tagged a second time
+  if (decision && !replayed) await decision.finish(response);
+  if (response.status === 500 && !isAdminPath(url.pathname)) ctx.waitUntil(serverFailed(env, request.method, url.pathname).catch(() => undefined));
   if (cap.countable && cap.over && !cap.block) response.headers.set("X-Usage-Warning", cap.over === "messages" ? "daily-message-limit" : "daily-spend-limit");
   if (cap.countable && !cap.block && isCountable(response)) ctx.waitUntil(capAfter(env, cap).catch(() => undefined));
     // A decision on a held action (confirm, reject, edit-field) is recorded with who and the outcome, from the response STATUS alone; swallowed, so it can never change a response.
-    if (decisionOf(request.method, new URL(request.url).pathname)) {
+    if (!replayed && decisionOf(request.method, new URL(request.url).pathname)) {
       try { const { email } = await resolveCapabilities(request, env); await recordDecision(env, { method: request.method, pathname: new URL(request.url).pathname, status: response.status, actorEmail: email }); } catch { /* never changes a response */ }
     }
   const totalMs = Date.now() - startedAt;
