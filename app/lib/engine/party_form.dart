@@ -83,7 +83,7 @@ class _PartyFormState extends State<PartyForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('Sent', key: Key('party-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is added until you approve it.')),
           FilledButton(key: const Key('party-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -91,7 +91,7 @@ class _PartyFormState extends State<PartyForm> {
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         const Text('New customer, supplier or staff', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         TextField(key: const Key('party-form-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
@@ -102,7 +102,7 @@ class _PartyFormState extends State<PartyForm> {
           selected: <bool>{_organisation},
           onSelectionChanged: (s) => setState(() => _organisation = s.first),
         ),
-        Row(children: [
+        Wrap(children: [
           FilterChip(key: const Key('party-form-customer'), label: const Text('Customer'), selected: _customer, onSelected: (v) => setState(() => _customer = v)),
           const SizedBox(width: 8),
           FilterChip(key: const Key('party-form-supplier'), label: const Text('Supplier'), selected: _supplier, onSelected: (v) => setState(() => _supplier = v)),

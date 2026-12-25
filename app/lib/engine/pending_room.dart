@@ -96,7 +96,7 @@ class _PendingRoomState extends State<PendingRoom> {
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(heldHeading(held), style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (held.transcript.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(held.transcript.startsWith('Added from the ') ? 'Entered on the screen' : 'You said: “${held.transcript}”', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+          if (held.transcript.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2), child: Text(held.transcript.startsWith('Added from the ') ? 'Entered on the screen' : 'You said: “${held.transcript}”', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
           const SizedBox(height: 6),
           for (final l in heldLines(held, names: row.names, draft: row.draft))
             Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l.label), Flexible(child: Text(l.value, textAlign: TextAlign.end))])),
@@ -118,7 +118,7 @@ class _PendingRoomState extends State<PendingRoom> {
   Widget build(BuildContext context) {
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The list could not be read. Try again.', key: Key('pending-error')));
     } else if (_rows.isEmpty) {
@@ -127,7 +127,7 @@ class _PendingRoomState extends State<PendingRoom> {
       body = Column(children: [for (final r in _rows) _card(r)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
           const Expanded(child: Text('Approve', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('pending-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),

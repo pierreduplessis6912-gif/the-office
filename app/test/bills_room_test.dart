@@ -47,7 +47,7 @@ void main() {
     expect(find.byKey(const Key('bill-row-2')), findsOneWidget);
     expect(find.textContaining('Timber Supplies'), findsOneWidget);
     expect(find.textContaining('INV-1'), findsOneWidget);
-    expect(find.textContaining('2026-12-01'), findsOneWidget);
+    expect(find.textContaining('1 Dec 2026'), findsOneWidget);
     expect(find.text('R1,150.00 owed'), findsOneWidget);
     expect(find.text('R725.00 owed'), findsOneWidget);
     expect(find.textContaining('of R1,725.00'), findsOneWidget);

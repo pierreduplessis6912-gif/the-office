@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/page_scope.dart';
+import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show quantityFromMilli;
@@ -113,7 +114,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
     ];
     return [
       const SizedBox(height: 8),
-      if (lines.isEmpty && packs.isEmpty) const Text('No details yet: add a description, barcode or pack sizes with Edit.', key: Key('item-no-card'), style: TextStyle(color: Color(0xFF8A8A90))),
+      if (lines.isEmpty && packs.isEmpty) const Text('No details yet: add a description, barcode or pack sizes with Edit.', key: Key('item-no-card'), style: TextStyle(color: Color(0xFF6B625B))),
       for (final l in lines) _line(l.key, l.value),
       if (packs.isNotEmpty) _line('Pack sizes', packs.join('\n')),
     ];
@@ -121,7 +122,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
 
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
-        child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600)),
+        child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600)),
       );
 
   String _kindWord(Object? kind, Object? reason) {
@@ -153,9 +154,9 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
     } else if (_failed || it == null) {
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('That item could not be read.', key: Key('item-unavailable'))));
     } else {
-      body = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Text(widget.name, key: const Key('item-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
-        if (it['sku'] is String) Text(it['sku'] as String, style: const TextStyle(color: Color(0xFF8A8A90))),
+        if (it['sku'] is String) Text(it['sku'] as String, style: const TextStyle(color: Color(0xFF6B625B))),
         ..._card(it),
         const SizedBox(height: 12),
         _line('On hand', '${_q(it['quantityMilli'])}$unit'),
@@ -187,13 +188,13 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
         for (final mv in _moves) _move(mv, unit),
       ]);
     }
-    return PageTag.record('item', widget.itemId, label: widget.name, child: Scaffold(appBar: AppBar(title: Text(widget.name)), body: SafeArea(child: body)));
+    return PageTag.record('item', widget.itemId, label: widget.name, child: Scaffold(appBar: AppBar(), body: SafeArea(child: body)));
   }
 
   Widget _line(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          SizedBox(width: 140, child: Text(label, style: const TextStyle(color: Color(0xFF8A8A90)))),
+          SizedBox(width: 140, child: Text(label, style: const TextStyle(color: Color(0xFF6B625B)))),
           Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
         ]),
       );
@@ -208,12 +209,12 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${_kindWord(mv['kind'], mv['reason'])}$job', style: const TextStyle(fontWeight: FontWeight.w500)),
-            Text('${mv['occurredOn'] ?? ''} · ${mv['locationName'] ?? ''}${doc is int ? ' · from a goods receipt (tap to open)' : ''}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+            Text(plain('${mv['occurredOn'] ?? ''} · ${mv['locationName'] ?? ''}${doc is int ? ' · from a goods receipt (tap to open)' : ''}'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
           ]),
         ),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
           Text('$sign${_q(mv['quantityMilli'])}$unit'),
-          if (mv['valueMinor'] is int) Text(_m(mv['valueMinor']), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+          if (mv['valueMinor'] is int) Text(_m(mv['valueMinor']), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
         ]),
       ]),
     );

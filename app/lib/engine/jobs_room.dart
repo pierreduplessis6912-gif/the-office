@@ -2,6 +2,7 @@
 // someone or cancelled through a held proposal the person approves. "Overdue" is the engine's own flag; the groups are only where a row is shown, nothing here changes a date.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -62,7 +63,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
   }
 
   Widget _row(JobEntry j) {
-    const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+    const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     return InkWell(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobPage(api: widget.api, job: j))), child: Card(
       key: Key('job-row-${j.id}'),
       child: Padding(
@@ -89,7 +90,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
                 },
                 itemBuilder: (_) => [for (final a in JobAction.values) PopupMenuItem<JobAction>(key: Key('job-menu-${j.id}-${a.name}'), value: a, child: Text(jobActionLabel(a)))],
               ),
-            Text(j.scheduledOn.isEmpty ? 'No date yet' : j.scheduledOn, style: j.overdue ? const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : null),
+            Text(plain(j.scheduledOn.isEmpty ? 'No date yet' : j.scheduledOn), style: j.overdue ? const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : null),
             if (j.overdue) const Text('Overdue', style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))),
           ]),
         ]),
@@ -100,7 +101,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
   List<Widget> _group(String key, String title, List<JobEntry> rows) {
     if (rows.isEmpty) return <Widget>[];
     return <Widget>[
-      Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(title, key: Key('jobs-group-$key'), style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF8A8A90)))),
+      Padding(padding: const EdgeInsets.only(top: 12, bottom: 4), child: Text(title, key: Key('jobs-group-$key'), style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF6B625B)))),
       for (final j in rows) _row(j),
     ];
   }
@@ -116,7 +117,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
     final undated = _rows.where((j) => j.scheduledOn.isEmpty).toList();
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The jobs could not be read. Try again.', key: Key('jobs-error')));
     } else if (_rows.isEmpty) {
@@ -130,10 +131,10 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
-          const Expanded(child: Text('Jobs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
-          IconButton(key: const Key('jobs-add'), tooltip: 'Make a job', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),
+          ActionChip(key: const Key('jobs-add'), avatar: const Icon(Icons.add), label: const Text('New job'), onPressed: () => setState(() => _adding = true)),
+          const Spacer(),
           IconButton(key: const Key('jobs-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),
         Wrap(spacing: 8, children: [

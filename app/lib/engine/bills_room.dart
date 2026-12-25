@@ -2,6 +2,7 @@
 // total. It only READS; a bill is recorded or paid through a held proposal the person approves. Nothing here computes a figure.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -49,7 +50,7 @@ class _BillsRoomState extends State<BillsRoom> {
   }
 
   Widget _row(AssistantBill b) {
-    const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+    const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     final ref = b.invoiceNumber.isEmpty ? b.supplier : '${b.supplier} · ${b.invoiceNumber}';
     return openable(context, widget.api, b.id, Card(
       key: Key('bill-row-${b.id}'),
@@ -59,7 +60,7 @@ class _BillsRoomState extends State<BillsRoom> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(ref, style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (b.dueOn.isNotEmpty) Text('Due ${b.dueOn}', style: grey),
+              if (b.dueOn.isNotEmpty) Text(plain('Due ${b.dueOn}'), style: grey),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -76,7 +77,7 @@ class _BillsRoomState extends State<BillsRoom> {
     if (_paying) return SupplierPaymentForm(key: const ValueKey<String>('supplier-payment-form'), api: widget.api, onClose: () { setState(() => _paying = false); _load(); });
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The bills could not be read. Try again.', key: Key('bills-error')));
     } else if (_rows.isEmpty) {
@@ -85,7 +86,7 @@ class _BillsRoomState extends State<BillsRoom> {
       body = Column(children: [for (final b in _rows) _row(b)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
           const Expanded(child: Text('Bills to pay', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('bills-pay'), tooltip: 'Pay a supplier', icon: const Icon(Icons.add), onPressed: () => setState(() => _paying = true)),

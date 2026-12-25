@@ -106,8 +106,8 @@ class _SharedLinksPageState extends State<SharedLinksPage> {
               Expanded(child: Text(opensWords(l), key: Key('link-opens-${l.shareId}'))),
             ]),
             const SizedBox(height: 4),
-            Text('Made ${shortTime(l.createdAt)}${l.createdBy == null ? '' : ' by ${l.createdBy}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
-            if (l.status == 'revoked') Text('Stopped ${shortTime(l.revokedAt ?? '')}${l.revokedBy == null ? '' : ' by ${l.revokedBy}'}${l.reason == null ? '' : ' · ${l.reason}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+            Text('Made ${shortTime(l.createdAt)}${l.createdBy == null ? '' : ' by ${l.createdBy}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
+            if (l.status == 'revoked') Text('Stopped ${shortTime(l.revokedAt ?? '')}${l.revokedBy == null ? '' : ' by ${l.revokedBy}'}${l.reason == null ? '' : ' · ${l.reason}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
             if (l.active) Align(alignment: Alignment.centerRight, child: TextButton(key: Key('link-stop-${l.shareId}'), onPressed: _busy ? null : () => _stop(shareId: l.shareId), child: const Text('Stop this link'))),
           ]),
         ),
@@ -128,7 +128,7 @@ class _SharedLinksPageState extends State<SharedLinksPage> {
     } else if (links.isEmpty) {
       body = const Center(child: Text('No link has been sent for this document yet.', key: Key('links-empty')));
     } else {
-      body = ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         if (active > 1) Padding(padding: const EdgeInsets.only(bottom: 8), child: OutlinedButton(key: const Key('links-stop-all'), onPressed: _busy ? null : () => _stop(), child: Text('Stop all $active working links'))),
         if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('links-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         for (final l in links) _row(l),

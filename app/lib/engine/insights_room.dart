@@ -2,6 +2,7 @@
 // here. Each section can say how its figure is defined (the engine's own wording), and each row opens the invoice, bill or document behind it. A section the member may not read is simply not shown; an unreadable one says so.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'engine_api.dart';
 import 'print_button.dart';
@@ -139,7 +140,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
               dense: true,
               contentPadding: const EdgeInsets.only(left: 12),
               title: Text('${it['number'] == null ? 'Document' : '#${it['number']}'} · ${_m(it['outstandingMinor'])}'),
-              subtitle: Text(_n(it['daysLate']) == 0 ? 'Due ${it['dueOn']}${it['dueRecorded'] == true ? '' : ' (30 days after issue)'}' : '${it['daysLate']} days late · due ${it['dueOn']}${it['dueRecorded'] == true ? '' : ' (30 days after issue)'}'),
+              subtitle: Text(plain(_n(it['daysLate']) == 0 ? 'Due ${it['dueOn']}${it['dueRecorded'] == true ? '' : ' (30 days after issue)'}' : '${it['daysLate']} days late · due ${it['dueOn']}${it['dueRecorded'] == true ? '' : ' (30 days after issue)'}')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => _open((it['ref'] as Map)['id'] as int),
             ),
@@ -160,26 +161,26 @@ class _InsightsRoomState extends State<InsightsRoom> {
       final up = c['direction'] == 'up';
       final down = c['direction'] == 'down';
       // for costs a rise is not good news, for income and profit it is: only the arrow is shown, the colour is left neutral
-      final arrow = up ? '▲' : (down ? '▼' : '–');
+      final arrow = up ? 'up' : (down ? 'down' : '');
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
           Expanded(child: Text(label)),
           Text(_m(ct[key]), key: Key('change-$key'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          SizedBox(width: 110, child: Text('$arrow ${c['percent'] is int ? '${(c['percent'] as int).abs()}%' : _m((c['amountMinor'] as int? ?? 0).abs())}', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF8A8A90)))),
+          SizedBox(width: 110, child: Text('$arrow ${c['percent'] is int ? '${(c['percent'] as int).abs()}%' : _m((c['amountMinor'] as int? ?? 0).abs())}', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF6B625B)))),
         ]),
       );
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${cur['from']} to ${cur['to']}, against ${prev['from']} to ${prev['to']}', style: const TextStyle(color: Color(0xFF8A8A90), fontSize: 12)),
+      Text(plain('${cur['from']} to ${cur['to']}, against ${prev['from']} to ${prev['to']}'), style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12)),
       row('Income', 'incomeMinor', 'income'),
       row('Cost of sales', 'costOfSalesMinor', 'costOfSales'),
       row('Expenses', 'expensesMinor', 'expenses'),
       row('Profit', 'profitMinor', 'profit'),
-      Text('Before: income ${_m(pt['incomeMinor'])}, profit ${_m(pt['profitMinor'])}', style: const TextStyle(color: Color(0xFF8A8A90), fontSize: 12)),
+      Text('Before: income ${_m(pt['incomeMinor'])}, profit ${_m(pt['profitMinor'])}', style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12)),
       const SizedBox(height: 6),
       for (final f in _rows(d['findings'])) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text('${f['statement']}', style: const TextStyle(fontSize: 13))),
-      if (d['notEstablished'] is List) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Not known from the books: ${(d['notEstablished'] as List).join(' ')}', key: const Key('change-not-established'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+      if (d['notEstablished'] is List) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Not known from the books: ${(d['notEstablished'] as List).join(' ')}', key: const Key('change-not-established'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
     ]);
   }
 
@@ -206,7 +207,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
             SizedBox(width: 92, child: Text(_m(m['profitMinor']), key: Key('trend-profit-${m['month']}'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w600, color: _n(m['profitMinor']) < 0 ? const Color(0xFFB3261E) : null))),
           ]),
         ),
-      const Align(alignment: Alignment.centerLeft, child: Text('Green is income, grey is costs, the figure is profit.', style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+      const Align(alignment: Alignment.centerLeft, child: Text('Green is income, grey is costs, the figure is profit.', style: TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
     ]);
   }
 
@@ -217,7 +218,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
     if (rows.isEmpty) return const Text('No jobs yet.', key: Key('insights-no-jobs'));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (shown) Text('Profit so far ${_m(totals['profitMinor'])} on ${_m(totals['incomeMinor'])} invoiced', key: const Key('insights-jobs-total'), style: const TextStyle(fontWeight: FontWeight.w600)),
-      if (!shown) const Text('Costs are not shown to you, so profit is not worked out.', key: Key('insights-jobs-hidden'), style: TextStyle(color: Color(0xFF8A8A90))),
+      if (!shown) const Text('Costs are not shown to you, so profit is not worked out.', key: Key('insights-jobs-hidden'), style: TextStyle(color: Color(0xFF6B625B))),
       for (final r in rows)
         ExpansionTile(
           key: Key('insights-job-${r['jobId']}'),
@@ -226,7 +227,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
           subtitle: Text('${r['partyName']}${r['status'] == 'done' ? ' · done' : ''}'),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(r['profitMinor'] is int ? _m(r['profitMinor']) : _m(r['incomeMinor']), style: TextStyle(fontWeight: FontWeight.w600, color: r['profitMinor'] is int && (r['profitMinor'] as int) < 0 ? const Color(0xFFB3261E) : null)),
-            if (r['marginPercent'] is int) Text('${r['marginPercent']}% margin', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+            if (r['marginPercent'] is int) Text('${r['marginPercent']}% margin', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
           ]),
           children: [
             _line('Invoiced (before VAT)', _m(r['incomeMinor'])),
@@ -243,7 +244,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
     ]);
   }
 
-  Widget _line(String label, String value) => Padding(padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 12), child: Row(children: [Expanded(child: Text(label, style: const TextStyle(color: Color(0xFF8A8A90)))), Text(value)]));
+  Widget _line(String label, String value) => Padding(padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 12), child: Row(children: [Expanded(child: Text(label, style: const TextStyle(color: Color(0xFF6B625B)))), Text(value)]));
 
   Widget _unreadable(String key) => Text('That could not be read just now.', key: Key('insights-$key-error'), style: const TextStyle(color: Color(0xFFB3261E)));
 
@@ -277,6 +278,6 @@ class _InsightsRoomState extends State<InsightsRoom> {
         ..add(_jobs == null ? _unreadable('jobs') : _jobBlock(_jobs!));
     }
     if (children.length == 1) children.add(const Padding(padding: EdgeInsets.only(top: 12), child: Text('There is nothing here you may read.', key: Key('insights-none'))));
-    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: children));
+    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: children));
   }
 }

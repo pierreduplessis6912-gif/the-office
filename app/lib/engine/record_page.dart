@@ -3,12 +3,15 @@
 import 'package:flutter/material.dart';
 
 import '../core/orb_answer.dart';
+import '../core/office_theme.dart';
 import '../core/page_scope.dart';
+import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../core/ui/approval_here.dart';
 import '../core/ui/evidence_photos.dart';
 import '../core/ui/paper_button.dart';
 import '../core/ui/person_records.dart';
+import '../core/ui/record_facts.dart';
 import '../data/approvable.dart' show HeldEdits;
 import '../data/finder.dart' show FinderApi;
 import '../data/orb_asker.dart';
@@ -117,14 +120,6 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     return parts.isEmpty ? '${row['id'] ?? ''}' : parts.join(' · ');
   }
 
-  /// A field as a person reads it: "Part paid", "No". The engine's own words stay as they are everywhere they are compared.
-  static String _shown(SliceField f) => switch (f.display) {
-        'true' => 'Yes',
-        'false' => 'No',
-        final s when RegExp(r'^[a-z]+(_[a-z]+)*$').hasMatch(s) => '${s[0].toUpperCase()}${s.substring(1).replaceAll('_', ' ')}',
-        final s => s,
-      };
-
   String _label(String key) {
     if (key == 'allocations') return widget.kind == 'movement' ? 'Used for' : 'Paid and credited';
     final b = StringBuffer();
@@ -140,6 +135,9 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     return s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
   }
 
+  /// How a bill was matched with its order, line by line: bookkeeping, kept under "More details".
+  static const Set<String> _behind = <String>{'billMatch', 'match'};
+
   SliceRef? _rowRef(Map<String, Object?> row) {
     final doc = row['documentId'];
     if (doc is int) return SliceRef(kind: 'document', id: doc);
@@ -154,7 +152,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
 
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
-        child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600)),
+        child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600)),
       );
 
   String _field(SliceRecord r, String key) {
@@ -257,7 +255,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
                       Row(children: [
                         Expanded(
                           child: DropdownButtonFormField<PackSize?>(
-                            key: Key('receive-pack-${p['lineNo']}'),
+                            isExpanded: true, key: Key('receive-pack-${p['lineNo']}'),
                             decoration: const InputDecoration(labelText: 'Counted in'),
                             initialValue: chosen[p['lineNo'] as int],
                             items: [
@@ -345,21 +343,17 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('That record is not available.', key: Key('record-unavailable'))));
     } else {
       final currency = _currency(r);
-      body = ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 88), children: [
         Text(r.title, key: const Key('record-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
-        for (final f in r.fields)
-          if (f.display.isNotEmpty && f.key != 'currency' && !(widget.kind == 'document' && (f.key == 'kind' || f.key == 'number')))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 3),
-              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 130, child: Text(f.label, style: const TextStyle(color: Color(0xFF8A8A90)))),
-                Expanded(child: Text(_shown(f), style: const TextStyle(fontWeight: FontWeight.w500))),
-              ]),
-            ),
+        RecordFacts(
+          fields: r.fields.where((f) => f.key != 'currency' && !(widget.kind == 'document' && (f.key == 'kind' || f.key == 'number'))).toList(),
+          person: widget.kind == 'party',
+          more: [for (final e in r.collections.entries) if (_behind.contains(e.key)) for (final row in e.value) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text('${_label(e.key)}: ${_rowText(e.key, row, currency)}', style: const TextStyle(color: OfficeColors.quiet)))],
+        ),
         if (_person) PersonRecords(api: widget.api, door: foundDoorFor(widget.api), partyId: widget.id, customer: _field(r, 'roles').toLowerCase().contains('customer'), supplier: _field(r, 'roles').toLowerCase().contains('supplier'), mayChange: r.actions.any((a) => a.capability == 'party.edit' && a.valid)),
         for (final e in r.collections.entries)
-          if (e.value.isNotEmpty && !_person) ...[
+          if (e.value.isNotEmpty && !_person && !_behind.contains(e.key)) ...[
             _heading(_label(e.key).toUpperCase()),
             if (e.key == 'photos' && widget.api is HeldEdits)
               EvidencePhotos(engine: widget.api as HeldEdits, photos: [for (final row in e.value) if (row['photoId'] is int) row['photoId'] as int])
@@ -367,7 +361,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
              for (final row in e.value)
               Builder(builder: (context) {
                 final ref = _rowRef(row);
-                final text = Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(_rowText(e.key, row, currency)));
+                final text = Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text(plain(_rowText(e.key, row, currency))));
                 return ref == null ? text : InkWell(onTap: () => _open(ref), child: text);
               }),
           ],
@@ -379,11 +373,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
         ],
         if (r.history.isNotEmpty) ...[
           _heading('WHAT HAPPENED'),
-          for (final h in r.history)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text('${h.type.replaceAll('_', ' ').replaceAll('.', ' ')} · ${h.at}${h.actor == null ? '' : ' · ${h.actor}'}${h.approvedBy == null ? '' : ' · approved by ${h.approvedBy}'}', style: const TextStyle(fontSize: 13, color: Color(0xFF5F5F66))),
-            ),
+          for (final h in r.history) HistoryLine(h),
         ],
       ]);
     }
@@ -394,6 +384,6 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       scope: <String, Object?>{'kind': switch (widget.kind) { 'party' => 'customer', 'movement' => 'payment', _ => docKind == 'invoice' || docKind == 'quotation' ? docKind : 'document' }, 'id': widget.id},
       questions: isInvoice ? const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?', 'What was the margin on this?')] : const <OrbQuestion>[],
       ask: isInvoice || widget.kind == 'party' ? OrbAsker.forPage(widget.api, widget.kind == 'party' ? 'customer' : 'invoice', widget.id).ask : null,
-      child: Scaffold(appBar: AppBar(title: Text(r?.title ?? 'Record'), actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body)));
+      child: Scaffold(appBar: AppBar(actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body)));
   }
 }

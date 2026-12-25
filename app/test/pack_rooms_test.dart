@@ -217,7 +217,7 @@ void main() {
     expect(find.byKey(const Key('leads-row-0')), findsOneWidget);
     expect(find.byKey(const Key('leads-row-1')), findsNothing, reason: 'a lead with no name is left out');
     expect(find.text('quoted'), findsOneWidget);
-    expect(find.text('new 0 · contacted 0 · quoted 1'), findsOneWidget);
+    expect(find.text('1 quoted'), findsOneWidget);
     expect(find.textContaining('Vinyl in a flat'), findsOneWidget);
   });
 

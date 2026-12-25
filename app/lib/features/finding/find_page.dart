@@ -53,9 +53,8 @@ class _FindPageState extends State<FindPage> {
 
   Widget _chip((String?, String) k) => ChoiceChip(key: Key('find-kind-${k.$1 ?? 'all'}'), label: Text(k.$2), selected: _kind == k.$1, onSelected: (_) => setState(() => _kind = k.$1));
 
-  /// Every kind is in plain sight until something is typed or chosen; then they make room for what was found, the chosen one first.
+  /// The kinds on one line, the chosen one first, so that what was found is in sight at once.
   Widget _kinds() {
-    if (_text.isEmpty && _kind == null) return Wrap(spacing: 8, children: [for (final k in findKinds) _chip(k)]);
     final chosen = findKinds.where((k) => k.$1 == _kind);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

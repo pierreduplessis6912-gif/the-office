@@ -50,12 +50,12 @@ class _FormShellState extends State<_FormShell> {
       appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
         child: _sent
-            ? ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+            ? ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
                 Text('Sent', key: Key('$p-sent'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is recorded until you approve it.')),
                 FilledButton(key: Key('$p-done'), onPressed: () => Navigator.of(context).pop(true), child: const Text('Done')),
               ])
-            : ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+            : ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
                 ...widget.fields(() => setState(() => _problem = null)),
                 if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: Key('$p-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
                 Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(key: Key('$p-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue'))),
@@ -157,7 +157,7 @@ class _CaseFormState extends State<CaseForm> {
       capability: 'case.open',
       fields: (changed) => [
         DropdownButtonFormField<int>(
-          key: const Key('case-customer'),
+          isExpanded: true, key: const Key('case-customer'),
           initialValue: _customer?.id,
           decoration: const InputDecoration(labelText: 'Customer', border: OutlineInputBorder()),
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
@@ -201,7 +201,7 @@ class _AssetFormState extends State<AssetForm> {
         fields: (changed) => [
           _field('asset-name', _name, 'Name, for example the Hilux'),
           DropdownButtonFormField<String>(
-            key: const Key('asset-kind'),
+            isExpanded: true, key: const Key('asset-kind'),
             initialValue: _kind,
             decoration: const InputDecoration(labelText: 'Kind', border: OutlineInputBorder()),
             items: [for (final k in _kinds) DropdownMenuItem<String>(value: k, child: Text(k))],
@@ -289,7 +289,7 @@ class _LeadStageActionState extends State<LeadStageAction> {
         capability: 'lead.advance',
         fields: (changed) => [
           DropdownButtonFormField<String>(
-            key: const Key('lead-stage-pick'),
+            isExpanded: true, key: const Key('lead-stage-pick'),
             initialValue: _stage,
             decoration: const InputDecoration(labelText: 'Where is it now', border: OutlineInputBorder()),
             items: [for (final x in const <String>['new', 'contacted', 'quoted']) DropdownMenuItem<String>(value: x, child: Text(x))],
@@ -362,7 +362,7 @@ class _PickPartyActionState extends State<PickPartyAction> {
       capability: widget.capability,
       fields: (changed) => [
         DropdownButtonFormField<int>(
-          key: Key('$p-pick'),
+          isExpanded: true, key: Key('$p-pick'),
           initialValue: _picked,
           decoration: InputDecoration(labelText: widget.label, border: const OutlineInputBorder()),
           items: [for (final x in _people) DropdownMenuItem<int>(value: x.id, child: Text(x.name))],
@@ -516,7 +516,7 @@ class _AssetEditActionState extends State<AssetEditAction> {
           const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Fill in only what is wrong. Anything left empty stays as it is.')),
           _field('asset-edit-name', _name, 'Name'),
           DropdownButtonFormField<String>(
-            key: const Key('asset-edit-kind'),
+            isExpanded: true, key: const Key('asset-edit-kind'),
             initialValue: _kind,
             decoration: const InputDecoration(labelText: 'Kind (leave to keep)', border: OutlineInputBorder()),
             items: [for (final k in const <String>['vehicle', 'machine', 'tool', 'other']) DropdownMenuItem<String>(value: k, child: Text(k))],

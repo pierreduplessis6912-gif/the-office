@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
 import '../../core/page_scope.dart';
+import '../../core/ui/chip_line.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/found_list.dart';
@@ -75,12 +76,15 @@ class _MoneyPageState extends State<MoneyPage> {
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Crumb(path: const <String>['Everything', 'Money'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 4, children: [
+          ChipLine(at: _kinds.indexWhere((k) => k.$1 == _kind), chips: [
             for (final (kind, words) in _kinds)
               ChoiceChip(key: Key('money-$kind'), label: Text(words), selected: _kind == kind, onSelected: (_) => setState(() {
                 _kind = kind;
                 _open = false;
               })),
+          ]),
+          const SizedBox(height: 4),
+          ChipLine(chips: [
             ActionChip(key: const Key('money-owing'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Who owes whom'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AgedPage(api: api, door: widget.door)))),
             ActionChip(key: const Key('money-bank'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The bank'), onPressed: () => _page('the_bank', 'The bank', BankRoom(api: api))),
             ActionChip(key: const Key('money-books'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The books'), onPressed: () => _page('the_books', 'The books', BooksRoom(api: api))),

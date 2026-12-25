@@ -1,6 +1,8 @@
 // The bank room: whether the bank account agrees with the latest bank statement, what is still open on each side, and this month's cash flow. READ ONLY, and the app works out nothing: every
 // figure arrives from the engine in minor units and is only formatted here; the engine decides which month. Matching a statement line to a payment is approved through the assistant, not here.
 import 'package:flutter/material.dart';
+
+import '../core/plain_words.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -57,7 +59,7 @@ class _BankRoomState extends State<BankRoom> {
         ]),
       );
 
-  List<Widget> _items(List<BankItem> l) => <Widget>[for (final x in l) _row('${x.date}  ${x.what}', x.amountMinor)];
+  List<Widget> _items(List<BankItem> l) => <Widget>[for (final x in l) _row(plain('${x.date}  ${x.what}'), x.amountMinor)];
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +74,7 @@ class _BankRoomState extends State<BankRoom> {
         if (_accounts.length > 1) ...[
           _heading('Bank accounts'),
           for (final x in _accounts) Padding(key: Key('bank-account-${x.id}'), padding: const EdgeInsets.symmetric(vertical: 2), child: Row(children: [Expanded(child: Text(x.name)), Text(randFromMinor(x.balanceMinor))])),
-          const Text('The statement check below is for the main account. Ask the assistant about another account, for example "is savings reconciled?".', key: Key('bank-main-only'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+          const Text('The statement check below is for the main account. Ask the assistant about another account, for example "is savings reconciled?".', key: Key('bank-main-only'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
         ],
         if (_noStatement)
           const Padding(key: Key('bank-no-statement'), padding: EdgeInsets.only(top: 12), child: Text('No bank statement has been brought in yet.'))
@@ -87,7 +89,7 @@ class _BankRoomState extends State<BankRoom> {
         ] else
           const Text('The reconciliation could not be read.', key: Key('bank-rec-error')),
         if (f != null) ...[
-          _heading('Cash flow, ${f.from} to ${f.to}'),
+          _heading(plain('Cash flow, ${f.from} to ${f.to}')),
           _row('Opening', f.openingMinor),
           for (final x in f.inflows) _row('In: ${x.name}', x.amountMinor),
           for (final x in f.outflows) _row('Out: ${x.name}', x.amountMinor),
@@ -97,9 +99,9 @@ class _BankRoomState extends State<BankRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
-          const Expanded(child: Text('The bank', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
+          const Spacer(),
           IconButton(key: const Key('bank-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),
         body,

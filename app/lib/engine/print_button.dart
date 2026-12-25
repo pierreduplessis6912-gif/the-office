@@ -145,7 +145,7 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Send ${link.title}', key: const Key('share-title'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('Anyone with this link can open this one document for ${link.days} days. It does not need a sign-in.', key: const Key('share-note'), style: const TextStyle(color: Color(0xFF8A8A90))),
+          Text('Anyone with this link can open this one document for ${link.days} days. It does not need a sign-in.', key: const Key('share-note'), style: const TextStyle(color: Color(0xFF6B625B))),
           const SizedBox(height: 12),
           ListTile(
             key: const Key('share-whatsapp'),

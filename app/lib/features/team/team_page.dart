@@ -133,7 +133,7 @@ class _TeamPageState extends State<TeamPage> {
         TextField(key: const Key('team-email'), controller: _email, enabled: !_busy, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Google email address')),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          key: const Key('team-role'),
+          isExpanded: true, key: const Key('team-role'),
           initialValue: _role,
           decoration: const InputDecoration(labelText: 'What they will do'),
           items: <DropdownMenuItem<String>>[for (final r in team.roles) DropdownMenuItem<String>(value: r, child: Text(_label(r)))],

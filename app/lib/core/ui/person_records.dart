@@ -7,6 +7,7 @@ import '../../engine/engine_api.dart';
 import '../../engine/party_edit_form.dart';
 import '../../slice_model.dart' show randFromMinor;
 import '../office_theme.dart';
+import 'chip_line.dart';
 import 'found_list.dart';
 import 'room_page.dart';
 
@@ -59,7 +60,7 @@ class _PersonRecordsState extends State<PersonRecords> {
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         if (widget.mayChange) Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(key: const Key('person-change'), onPressed: _change, icon: const Icon(Icons.edit_outlined), label: const Text('Change details'))),
         const Padding(padding: EdgeInsets.only(top: 20, bottom: 6), child: Text('WHAT WAS RECORDED', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: OfficeColors.quiet, fontWeight: FontWeight.w600))),
-        Wrap(spacing: 8, children: [
+        ChipLine(chips: [
           for (final (kind, words) in _kinds)
             if (_offered(kind)) ChoiceChip(key: Key('person-${kind ?? 'all'}'), label: Text(words), selected: _kind == kind, onSelected: (_) => setState(() => _kind = kind)),
         ]),

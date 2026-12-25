@@ -107,8 +107,8 @@ class CardFields {
     return [
       for (final e in textKeys.entries)
         TextField(key: Key('$keyPrefix-${e.key}'), controller: _text[e.key], maxLines: e.key == 'description' ? 2 : 1, decoration: InputDecoration(labelText: e.value)),
-      const Padding(padding: EdgeInsets.only(top: 16, bottom: 4), child: Text('PACK SIZES', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600))),
-      if (_packs.isEmpty) const Text('For example a Box that holds 2.6 m², or a Pallet that holds 78 m².', style: TextStyle(color: Color(0xFF8A8A90))),
+      const Padding(padding: EdgeInsets.only(top: 16, bottom: 4), child: Text('PACK SIZES', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600))),
+      if (_packs.isEmpty) const Text('For example a Box that holds 2.6 m², or a Pallet that holds 78 m².', style: TextStyle(color: Color(0xFF6B625B))),
       for (var i = 0; i < _packs.length; i++)
         Padding(
           padding: const EdgeInsets.only(top: 6),

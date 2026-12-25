@@ -118,7 +118,7 @@ class _ItemFormState extends State<ItemForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('Sent', key: Key('item-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. The item appears in Stock once you approve it.')),
           FilledButton(key: const Key('item-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -126,7 +126,7 @@ class _ItemFormState extends State<ItemForm> {
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         const Text('New stock item', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         TextField(key: const Key('item-form-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
         TextField(key: const Key('item-form-sku'), controller: _sku, decoration: const InputDecoration(labelText: 'Code (for example VP-4)')),
@@ -135,7 +135,7 @@ class _ItemFormState extends State<ItemForm> {
         TextField(key: const Key('item-form-reorder'), controller: _reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Reorder this much (optional)')),
         if (_suppliers.isNotEmpty)
           DropdownButtonFormField<int?>(
-            key: const Key('item-form-supplier'),
+            isExpanded: true, key: const Key('item-form-supplier'),
             decoration: const InputDecoration(labelText: 'Usual supplier (optional)'),
             initialValue: _supplier,
             items: [
@@ -144,7 +144,7 @@ class _ItemFormState extends State<ItemForm> {
             ],
             onChanged: (id) => setState(() => _supplier = id),
           ),
-        const Padding(padding: EdgeInsets.only(top: 16), child: Text('MORE ABOUT THIS ITEM (all optional)', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600))),
+        const Padding(padding: EdgeInsets.only(top: 16), child: Text('MORE ABOUT THIS ITEM (all optional)', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600))),
         ..._card.build(refresh: () => setState(() {}), unit: _unit.text.trim(), keyPrefix: 'item-form'),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
         const SizedBox(height: 12),
@@ -170,7 +170,7 @@ Future<void> showNewLocationDialog(BuildContext context, EngineApi api) async {
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(key: const Key('location-name'), controller: name, decoration: const InputDecoration(labelText: 'Name (for example Van 2)')),
           DropdownButtonFormField<String>(
-            key: const Key('location-kind'),
+            isExpanded: true, key: const Key('location-kind'),
             decoration: const InputDecoration(labelText: 'What kind of place'),
             initialValue: kind,
             items: const [
@@ -219,7 +219,7 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<int>(
-              key: const Key('issue-from'),
+              isExpanded: true, key: const Key('issue-from'),
               decoration: const InputDecoration(labelText: 'Take it from'),
               initialValue: from,
               items: [for (final s in here) DropdownMenuItem<int>(value: s.id, child: Text('${s.name} (${quantityFromMilli(s.quantityMilli)} $unit)'))],
@@ -227,7 +227,7 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
             ),
             TextField(key: const Key('issue-quantity'), controller: qty, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: 'How much ($unit)')),
             DropdownButtonFormField<String>(
-              key: const Key('issue-reason'),
+              isExpanded: true, key: const Key('issue-reason'),
               decoration: const InputDecoration(labelText: 'What for'),
               initialValue: reason,
               items: const [
@@ -272,14 +272,14 @@ Future<void> showMoveDialog(BuildContext context, EngineApi api, {required int i
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             DropdownButtonFormField<int>(
-              key: const Key('move-from'),
+              isExpanded: true, key: const Key('move-from'),
               decoration: const InputDecoration(labelText: 'From'),
               initialValue: from,
               items: [for (final s in here) DropdownMenuItem<int>(value: s.id, child: Text('${s.name} (${quantityFromMilli(s.quantityMilli)} $unit)'))],
               onChanged: (v) => setInner(() => from = v ?? from),
             ),
             DropdownButtonFormField<int>(
-              key: const Key('move-to'),
+              isExpanded: true, key: const Key('move-to'),
               decoration: const InputDecoration(labelText: 'To'),
               initialValue: to,
               items: [for (final p in places) DropdownMenuItem<int>(value: p.id, child: Text(p.name))],
@@ -340,7 +340,7 @@ Future<void> showJobStockDialog(BuildContext context, EngineApi api, {required J
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               DropdownButtonFormField<int>(
-                key: const Key('jobstock-item'),
+                isExpanded: true, key: const Key('jobstock-item'),
                 decoration: const InputDecoration(labelText: 'Which item'),
                 initialValue: itemId,
                 items: [for (final x in usable) DropdownMenuItem<int>(value: x['itemId'] as int, child: Text('${x['name']} (${quantityFromMilli((issue ? x['quantityMilli'] : x['availableMilli']) as int)} ${x['unit'] ?? ''})'))],
@@ -351,7 +351,7 @@ Future<void> showJobStockDialog(BuildContext context, EngineApi api, {required J
               ),
               if (issue && spots.isNotEmpty)
                 DropdownButtonFormField<int>(
-                  key: const Key('jobstock-from'),
+                  isExpanded: true, key: const Key('jobstock-from'),
                   decoration: const InputDecoration(labelText: 'Take it from'),
                   initialValue: from,
                   items: [for (final l in spots) DropdownMenuItem<int>(value: l['locationId'] as int, child: Text('${l['locationName']} (${quantityFromMilli(l['quantityMilli'] as int)} $unit)'))],
@@ -398,7 +398,7 @@ Future<void> showWriteDownDialog(BuildContext context, EngineApi api, {required 
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(key: const Key('writedown-amount'), controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'By how much (rand)')),
             DropdownButtonFormField<String>(
-              key: const Key('writedown-reason'),
+              isExpanded: true, key: const Key('writedown-reason'),
               decoration: const InputDecoration(labelText: 'Why'),
               initialValue: reason,
               items: const [
@@ -457,7 +457,7 @@ Future<void> showLogTimeDialog(BuildContext context, EngineApi api, {required Jo
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (staff.isNotEmpty)
               DropdownButtonFormField<int?>(
-                key: const Key('time-worker'),
+                isExpanded: true, key: const Key('time-worker'),
                 initialValue: who?.id,
                 decoration: const InputDecoration(labelText: 'Who did the work'),
                 items: [

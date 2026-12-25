@@ -300,7 +300,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
 
   Widget _card(_Turn t) {
     final turn = t.turn;
-    if (turn == null) return const Padding(padding: EdgeInsets.all(12), child: Text('Reading that…', style: TextStyle(color: Color(0xFF8A8A90))));
+    if (turn == null) return const Padding(padding: EdgeInsets.all(12), child: Text('Reading that…', style: TextStyle(color: Color(0xFF6B625B))));
     switch (turn.kind) {
       case AssistantKind.parties:
       case AssistantKind.ambiguous:
@@ -320,7 +320,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           row('Input tax', v.inputTaxMinor),
           row('Net VAT', v.netVatMinor),
           if (v.incompleteDocuments > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${v.incompleteDocuments} document(s) still lack tax particulars.', style: const TextStyle(color: Color(0xFFC9A227)))),
-          for (final n in v.notes) Padding(padding: const EdgeInsets.only(top: 4), child: Text(n, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+          for (final n in v.notes) Padding(padding: const EdgeInsets.only(top: 4), child: Text(n, style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
         ]));
       case AssistantKind.expenses:
         if (turn.expenses.isEmpty) return const Padding(padding: EdgeInsets.all(12), child: Text('No expenses match.'));
@@ -332,7 +332,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         return Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(held == null ? 'Waiting for your approval' : heldHeading(held), style: const TextStyle(fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          const Text('Nothing is recorded until you approve it.', style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+          const Text('Nothing is recorded until you approve it.', style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
           if (held != null) for (final l in heldLines(held, names: t.names, draft: t.draft)) Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(l.label), Flexible(child: Text(l.value, textAlign: TextAlign.right))])),
           if (t.decision != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(t.decision!, key: const Key('decision-line'))),
           if (held != null && !t.decided) Padding(padding: const EdgeInsets.only(top: 8), child: Row(children: [
@@ -369,10 +369,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
         OutlinedButton(key: const Key('capture-receipt'), onPressed: _asking ? null : () => _capture('Receipt photo', 'expense'), child: const Text('Record a receipt')),
         OutlinedButton(key: const Key('capture-bill'), onPressed: _asking ? null : () => _capture('Supplier bill photo', 'supplier_bill'), child: const Text('Record a bill')),
       ])),
-      if (widget.footnote != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Align(alignment: Alignment.centerLeft, child: Text(widget.footnote!, style: const TextStyle(fontSize: 11, color: Color(0xFF8A8A90))))),
+      if (widget.footnote != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Align(alignment: Alignment.centerLeft, child: Text(widget.footnote!, style: const TextStyle(fontSize: 11, color: Color(0xFF6B625B))))),
       Expanded(child: ListView(padding: const EdgeInsets.all(12), children: [
         for (final t in _turns) Card(key: ValueKey<_Turn>(t), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: Text(t.said, style: const TextStyle(color: Color(0xFF8A8A90), fontSize: 12))),
+          Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 0), child: Text(t.said, style: const TextStyle(color: Color(0xFF6B625B), fontSize: 12))),
           if (t.turn?.told != null && t.turn!.kind != AssistantKind.explained) Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 0), child: Text(t.turn!.told!, key: const Key('told-line'))),
           _card(t),
         ])),

@@ -2,6 +2,7 @@
 // nothing here computes a stage, a due date or a clash, and nothing here changes anything (every change is a held action, made by voice or from a form and approved in Pending). A room says plainly when it is empty and when it could not be read.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/message_file_page.dart';
@@ -100,7 +101,8 @@ PackView? parseLeads(int status, Object? body) {
     final parts = <String>[];
     for (final stage in const ['new', 'contacted', 'quoted']) {
       final p = pipeline[stage];
-      if (p is Map) parts.add('$stage ${_i(p['count']) ?? 0}');
+      final n = p is Map ? _i(p['count']) ?? 0 : 0;
+      if (n > 0) parts.add('$n $stage');
     }
     summary = parts.join(' · ');
   }
@@ -117,7 +119,7 @@ PackView? parseCases(int status, Object? body) {
     if (description.isEmpty) continue;
     final assignee = _s(c['assigneeName']);
     final days = _i(c['daysOpen']);
-    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : '$days days open']), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId']), recordId: _i(c['id'])));
+    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : switch (days) { <= 0 => 'since today', 1 => 'since yesterday', _ => '$days days open' }]), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId']), recordId: _i(c['id'])));
   }
   return PackView(rows, truncated: r['truncated'] == true);
 }
@@ -257,7 +259,7 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
   }
 
   Widget? _trailing(PackRow row, int i) {
-    final tag = row.tag.isEmpty ? null : Text(row.tag, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)));
+    final tag = row.tag.isEmpty ? null : Text(row.tag, style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)));
     final list = widget.actions == null || row.recordId == null ? const <PackAction>[] : widget.actions!(row);
     if (list.isEmpty) return tag;
     return Row(mainAxisSize: MainAxisSize.min, children: [
@@ -293,23 +295,23 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
         ]),
       );
     }
-    if (view.rows.isEmpty) return Center(child: Text(widget.emptyText, key: Key('$p-empty')));
+    if (view.rows.isEmpty) return Align(alignment: Alignment.topLeft, child: Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), child: Text(widget.emptyText, key: Key('$p-empty'), style: const TextStyle(color: Color(0xFF6B625B)))));
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
-        if (view.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(view.summary, key: Key('$p-summary'), style: const TextStyle(fontSize: 13, color: Color(0xFF8A8A90)))),
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+        if (view.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(view.summary, key: Key('$p-summary'), style: const TextStyle(fontSize: 13, color: Color(0xFF6B625B)))),
         for (var i = 0; i < view.rows.length; i++)
           Card(
             key: Key('$p-row-$i'),
             child: ListTile(
-              leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFFB3261E) : const Color(0xFF8A8A90)),
-              title: Text(view.rows[i].title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: view.rows[i].detail.isEmpty ? null : Text(view.rows[i].detail),
+              leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFFB3261E) : const Color(0xFF6B625B)),
+              title: Text(plain(view.rows[i].title), style: const TextStyle(fontWeight: FontWeight.w600)),
+              subtitle: view.rows[i].detail.isEmpty ? null : Text(plain(view.rows[i].detail)),
               trailing: _trailing(view.rows[i], i),
               onTap: view.rows[i].matchMessageId != null ? () => _match(view.rows[i].matchMessageId!) : view.rows[i].partyId == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartyOverviewPage(api: widget.api, partyId: view.rows[i].partyId!, name: view.rows[i].title))),
             ),
           ),
-        if (view.truncated) Padding(padding: const EdgeInsets.all(8), child: Text('Showing the first part of the list.', key: Key('$p-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+        if (view.truncated) Padding(padding: const EdgeInsets.all(8), child: Text('Showing the first part of the list.', key: Key('$p-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
       ]),
     );
   }
@@ -467,7 +469,7 @@ class _PartyOverviewPageState extends State<PartyOverviewPage> {
                     _load();
                   }, child: const Text('Try again')),
                 ]))
-              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
+              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
     ));
   }
 }
@@ -545,8 +547,8 @@ class _HistoryPageState extends State<HistoryPage> {
                     _load();
                   }, child: const Text('Try again')),
                 ]))
-              : ListView(key: const Key('history-list'), padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
-                  for (final e in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(e.text), subtitle: Text(e.by.isEmpty ? e.when : '${e.when} · ${e.by}')),
+              : ListView(key: const Key('history-list'), padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+                  for (final e in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(plain(e.text)), subtitle: Text(plain(e.by.isEmpty ? e.when : '${e.when} · ${e.by}'))),
                 ]),
     ));
   }

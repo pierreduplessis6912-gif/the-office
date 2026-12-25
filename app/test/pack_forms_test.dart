@@ -288,7 +288,7 @@ void main() {
     expect(api.asked, contains('/engine/history?kind=lead&id=11'));
     expect(find.text('Noted as a lead: Zandile'), findsOneWidget);
     expect(find.text('Details corrected: phone'), findsOneWidget);
-    expect(find.text('2026-12-02 · clerk@example.com'), findsOneWidget);
+    expect(find.text('2 Dec 2026 · clerk@example.com'), findsOneWidget);
     expect(api.sent, isEmpty);
     await _menu(tester, AssetsRoom(api: api), 'assets', 0);
     expect(api.asked, contains('/engine/history?kind=asset&id=31'));

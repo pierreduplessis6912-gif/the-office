@@ -36,7 +36,8 @@ const suggestionText = (kind: AttentionKind, title: string): string | null => {
 
 const addDays = (iso: string, n: number): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const daysBetween = (from: string, to: string): number => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-const rand = (minor: number): string => `R${(minor / 100).toLocaleString("en-ZA", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, " ")}`;
+const rand = (minor: number): string => { const [whole, rest] = (Math.abs(minor) / 100).toFixed(2).split("."); return `${minor < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`; };   // as every other amount in The Office is written
+const ago = (days: number): string => days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
 const ORDER: AttentionKind[] = ["bill_overdue", "invoice_late", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
 
@@ -59,8 +60,8 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
         if (dueOn >= today) continue;
         const name = `Invoice${d.number === null ? "" : ` #${d.number}`}`;
         const detail = recorded !== null
-          ? `${name} was due ${recorded}, ${daysBetween(recorded, today)} days ago.`
-          : `${name} was issued ${d.issuedOn}, ${daysBetween(d.issuedOn, today)} days ago. No due date was recorded, so ${INVOICE_GRACE_DAYS} days after issue is used.`;
+          ? `${name} was due ${recorded}, ${ago(daysBetween(recorded, today))}.`
+          : `${name} was issued ${d.issuedOn}, ${ago(daysBetween(d.issuedOn, today))}. No due date was recorded, so ${INVOICE_GRACE_DAYS} days after issue is used.`;
         out.push({ kind: "invoice_late", title: `${p.name} still owes ${rand(d.outstandingMinor)}`, detail, ref: { kind: "document", id: d.id }, dueOn, amountMinor: d.outstandingMinor });
       }
     }
@@ -70,7 +71,7 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     for (const b of await allBills(env, { status: "outstanding" })) {
       if (b.dueOn === null || b.outstandingMinor <= 0) continue;
       const who = b.supplierName ?? `Supplier #${b.supplierId}`;
-      if (b.dueOn < today) out.push({ kind: "bill_overdue", title: `${who}'s bill is overdue: ${rand(b.outstandingMinor)}`, detail: `Bill ${b.supplierInvoiceNumber} was due ${b.dueOn}, ${daysBetween(b.dueOn, today)} days ago.`, ref: b.ref, dueOn: b.dueOn, amountMinor: b.outstandingMinor });
+      if (b.dueOn < today) out.push({ kind: "bill_overdue", title: `${who}'s bill is overdue: ${rand(b.outstandingMinor)}`, detail: `Bill ${b.supplierInvoiceNumber} was due ${b.dueOn}, ${ago(daysBetween(b.dueOn, today))}.`, ref: b.ref, dueOn: b.dueOn, amountMinor: b.outstandingMinor });
       else if (b.dueOn <= addDays(today, BILL_SOON_DAYS)) out.push({ kind: "bill_due_soon", title: `${who}'s bill is due ${b.dueOn}: ${rand(b.outstandingMinor)}`, detail: `Bill ${b.supplierInvoiceNumber} falls due within ${BILL_SOON_DAYS} days.`, ref: b.ref, dueOn: b.dueOn, amountMinor: b.outstandingMinor });
     }
   }
@@ -85,7 +86,7 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
 
   if (may("cases.find", "job.read")) {
     for (const k of (await allCases(env, { status: "open", limit: 100 }, today)).cases) {
-      out.push({ kind: "case_open", title: `${k.partyName}: ${k.description}`, detail: `Reported ${k.daysOpen ?? 0} days ago; ${k.assigneeName === null ? "nobody is on it yet" : `${k.assigneeName} is on it`}.`, ref: { kind: "case", id: k.id }, dueOn: null, amountMinor: null });
+      out.push({ kind: "case_open", title: `${k.partyName}: ${k.description}`, detail: `Reported ${ago(k.daysOpen ?? 0)}; ${k.assigneeName === null ? "nobody is on it yet" : `${k.assigneeName} is on it`}.`, ref: { kind: "case", id: k.id }, dueOn: null, amountMinor: null });
     }
   }
 

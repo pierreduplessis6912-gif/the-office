@@ -155,11 +155,11 @@ class _MemoryRoomState extends State<MemoryRoom> {
             Row(children: [
               Chip(label: Text(kindWords(m.kind), key: Key('memory-kind-${m.id}'))),
               const SizedBox(width: 8),
-              Expanded(child: Text('${shortTime(m.at)}${m.author == null ? '' : ' · ${m.author}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+              Expanded(child: Text('${shortTime(m.at)}${m.author == null ? '' : ' · ${m.author}'}', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
             ]),
             const SizedBox(height: 6),
             Text(m.text, key: Key('memory-text-${m.id}')),
-            if (!widget.scoped) Padding(padding: const EdgeInsets.only(top: 4), child: Text(aboutWords(m), style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+            if (!widget.scoped) Padding(padding: const EdgeInsets.only(top: 4), child: Text(aboutWords(m), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
             if (m.active) Align(alignment: Alignment.centerRight, child: TextButton(key: Key('memory-withdraw-${m.id}'), onPressed: _busy ? null : () => _withdraw(m), child: const Text('Withdraw'))),
           ]),
         ),
@@ -187,7 +187,7 @@ class _MemoryRoomState extends State<MemoryRoom> {
     return Scaffold(
       appBar: widget.scoped ? AppBar(title: Text(title)) : null,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Row(children: [
             Expanded(child: TextField(key: const Key('memory-ask'), controller: _ask, textInputAction: TextInputAction.search, decoration: InputDecoration(hintText: widget.scoped ? 'Search these notes' : 'What did we say about…', border: const OutlineInputBorder()), onSubmitted: (v) { _asked = v; _load(); })),
             const SizedBox(width: 8),

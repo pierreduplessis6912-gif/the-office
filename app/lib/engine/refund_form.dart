@@ -110,17 +110,17 @@ class _RefundFormState extends State<RefundForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('Sent', key: Key('refund-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is paid out until you approve it.')),
           FilledButton(key: const Key('refund-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
     }
-    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90)))));
+    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('The payments could not be read. Try again.', key: Key('refund-form-error')),
           TextButton(key: const Key('refund-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
@@ -128,14 +128,14 @@ class _RefundFormState extends State<RefundForm> {
     }
     if (_payments.isEmpty) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('No payment has money left to refund.', key: Key('refund-form-none')),
           TextButton(key: const Key('refund-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         const Text('Refund an overpayment', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
@@ -149,7 +149,7 @@ class _RefundFormState extends State<RefundForm> {
         TextField(key: const Key('refund-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount to refund (rand)')),
         TextField(key: const Key('refund-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date refunded (YYYY-MM-DD)')),
         DropdownButtonFormField<String>(
-          key: const Key('refund-form-method'),
+          isExpanded: true, key: const Key('refund-form-method'),
           decoration: const InputDecoration(labelText: 'How it is paid back'),
           initialValue: _method,
           items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
@@ -157,7 +157,7 @@ class _RefundFormState extends State<RefundForm> {
         ),
         if (_accounts.length > 1 && _method != 'cash')
           DropdownButtonFormField<int>(
-            key: const Key('refund-form-account'),
+            isExpanded: true, key: const Key('refund-form-account'),
             decoration: const InputDecoration(labelText: 'Paid back from which bank account'),
             initialValue: _bankAccountId ?? _accounts.firstWhere((a) => a.isDefault, orElse: () => _accounts.first).id,
             items: [for (final a in _accounts) DropdownMenuItem<int>(value: a.id, child: Text(a.name))],

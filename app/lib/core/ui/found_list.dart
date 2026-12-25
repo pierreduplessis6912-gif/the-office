@@ -4,16 +4,11 @@ import 'package:flutter/material.dart';
 import '../../data/finder.dart';
 import '../../slice_model.dart' show randFromMinor;
 import '../office_theme.dart';
+import '../plain_words.dart';
 import '../records_changed.dart';
 
 /// The page of one found record.
 typedef FoundDoor = Widget Function(FoundRecord record);
-
-const List<String> _months = <String>['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-String dayWords(String iso) {
-  final d = DateTime.tryParse(iso);
-  return d == null ? iso : '${d.day} ${_months[d.month - 1]} ${d.year}';
-}
 
 class FoundList extends StatefulWidget {
   const FoundList({super.key, required this.api, required this.door, this.text = '', this.kind, this.party, this.role, this.open = false, this.empty = 'Nothing yet.', this.header});

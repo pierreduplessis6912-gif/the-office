@@ -1,6 +1,8 @@
 // The books room: this month's profit and loss, what the business owns and owes today, and whether the books agree with the records. READ ONLY, and the app works out nothing:
 // every figure arrives from the engine in minor units and is only formatted here; the engine decides which month and which day. An unreadable answer says so.
 import 'package:flutter/material.dart';
+
+import '../core/plain_words.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -74,7 +76,7 @@ class _BooksRoomState extends State<BooksRoom> {
           ? const Padding(key: Key('books-empty'), padding: EdgeInsets.all(16), child: Text('Nothing has been booked yet.'))
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (p != null) ...[
-                _heading('Profit and loss, ${p.from} to ${p.to}'),
+                _heading(plain('Profit and loss, ${p.from} to ${p.to}')),
                 ..._lines(p.income),
                 _row('Income', p.incomeMinor, bold: true),
                 ..._lines(p.costOfSales),
@@ -84,7 +86,7 @@ class _BooksRoomState extends State<BooksRoom> {
               ] else
                 const Text('Profit and loss could not be read.', key: Key('books-profit-error')),
               if (b != null) ...[
-                _heading('What the business owns and owes, ${b.asOf}'),
+                _heading(plain('What the business owns and owes, ${b.asOf}')),
                 ..._lines(b.assets),
                 _row('Owns', b.assetsMinor, bold: true),
                 ..._lines(b.liabilities),
@@ -95,10 +97,10 @@ class _BooksRoomState extends State<BooksRoom> {
                 const Text('The balance sheet could not be read.', key: Key('books-balance-error')),
               if (y != null) ...[
                 _heading('Financial years (the year ends in ${y.monthName})'),
-                Text('This year: ${y.currentFrom} to ${y.currentTo}', key: const Key('books-this-year')),
+                Text(plain('This year: ${y.currentFrom} to ${y.currentTo}'), key: const Key('books-this-year')),
                 for (final c in y.closed) _row('Closed ${c.end}', c.profitMinor),
                 if (y.closed.isEmpty) const Text('No year has been closed yet.', key: Key('books-no-closed')),
-                if (y.nextEnd != null) Text(y.nextEnded ? 'Next to close: the year ending ${y.nextEnd}' : 'Next to close, when it ends: the year ending ${y.nextEnd}', key: const Key('books-next-close')),
+                if (y.nextEnd != null) Text(plain(y.nextEnded ? 'Next to close: the year ending ${y.nextEnd}' : 'Next to close, when it ends: the year ending ${y.nextEnd}'), key: const Key('books-next-close')),
               ],
               if (r != null) ...[
                 _heading('Do the books agree with the records?'),
@@ -109,9 +111,9 @@ class _BooksRoomState extends State<BooksRoom> {
             ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
-          const Expanded(child: Text('The books', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
+          const Spacer(),
           IconButton(key: const Key('books-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),
         body,

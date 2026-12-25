@@ -3,6 +3,7 @@
 // issue stock to the job, or hold stock for it.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
@@ -55,13 +56,13 @@ class _JobView extends StatelessWidget {
 
   Widget _heading(String text) => Padding(
         padding: const EdgeInsets.only(top: 20, bottom: 6),
-        child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF8A8A90), fontWeight: FontWeight.w600)),
+        child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600)),
       );
 
   Widget _line(String label, String value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 130, child: Text(label, style: const TextStyle(color: Color(0xFF8A8A90)))),
+          SizedBox(width: 130, child: Text(label, style: const TextStyle(color: Color(0xFF6B625B)))),
           Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
         ]),
       );
@@ -76,7 +77,7 @@ class _JobView extends StatelessWidget {
   Widget build(BuildContext context) {
     final j = job;
     return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', questions: const <OrbQuestion>[OrbQuestion('margin', 'What is the margin on this job?', 'What is the margin on this job?')], ask: OrbAsker.forPage(api, 'job', j.id).ask, child: Scaffold(
-      appBar: AppBar(title: Text(j.description), actions: [
+      appBar: AppBar(actions: [
         if (j.status == 'open')
           PopupMenuButton<JobAction>(
             key: const Key('job-page-menu'),
@@ -86,7 +87,7 @@ class _JobView extends StatelessWidget {
           ),
       ]),
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Text(j.description, key: const Key('job-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           InkWell(
@@ -95,7 +96,7 @@ class _JobView extends StatelessWidget {
           ),
           _line('Status', j.status),
           if (j.site.isNotEmpty) _line('Site', j.site),
-          if (j.scheduledOn.isNotEmpty) _line('Scheduled', j.scheduledOn),
+          if (j.scheduledOn.isNotEmpty) _line('Scheduled', plain(j.scheduledOn)),
           if (j.assignee.isNotEmpty) _line('With', j.assignee),
           if (j.reference.isNotEmpty) _line('Reference', j.reference),
           if (j.linked > 0) ...[

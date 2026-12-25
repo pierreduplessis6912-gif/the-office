@@ -64,7 +64,7 @@ class _SetupCardState extends State<SetupCard> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(widget.next.title, key: const Key('setup-title'), style: const TextStyle(fontWeight: FontWeight.w600)),
           Padding(padding: const EdgeInsets.only(top: 6), child: Text(widget.next.ask)),
-          if (widget.next.evidence.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.next.evidence, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+          if (widget.next.evidence.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(widget.next.evidence, style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
           if (widget.onCard != null && widget.next.id == 'card') Padding(padding: const EdgeInsets.only(top: 10, bottom: 4), child: FilledButton(key: const Key('setup-make-card'), onPressed: widget.onCard, child: const Text('Make my card'))),
           TextField(key: const Key('setup-input'), controller: _text, enabled: !_busy, minLines: 1, maxLines: 3, textInputAction: TextInputAction.send, onSubmitted: (_) => _send(), decoration: InputDecoration(hintText: widget.next.example)),
           Row(children: [

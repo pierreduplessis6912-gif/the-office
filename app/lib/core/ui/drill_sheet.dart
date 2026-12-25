@@ -170,7 +170,7 @@ class DrillAction extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         onTap: onTap,
-        child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Center(child: Text('$label  →', style: const TextStyle(fontSize: 15, color: OfficeColors.orb, fontWeight: FontWeight.w600))))),
+        child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(8), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Center(widthFactor: 1, child: Text('$label  →', style: const TextStyle(fontSize: 15, color: OfficeColors.orb, fontWeight: FontWeight.w600))))),
       ),
     );
   }

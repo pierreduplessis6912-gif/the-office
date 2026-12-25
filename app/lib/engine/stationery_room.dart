@@ -325,7 +325,7 @@ class _StationeryRoomState extends State<StationeryRoom> {
             Row(children: [
               Chip(key: const Key('logo-quality'), label: Text(qualityWords(held['quality'] as String?))),
               const SizedBox(width: 8),
-              Text('${held['width']} × ${held['height']} px', style: const TextStyle(color: Color(0xFF8A8A90))),
+              Text('${held['width']} × ${held['height']} px', style: const TextStyle(color: Color(0xFF6B625B))),
             ]),
             for (final n in (held['notes'] is List ? (held['notes'] as List).whereType<String>() : const <String>[])) Padding(padding: const EdgeInsets.only(top: 4), child: Text(n, key: const Key('logo-note'))),
             const SizedBox(height: 8),
@@ -336,10 +336,10 @@ class _StationeryRoomState extends State<StationeryRoom> {
             ]),
           ] else ...[
             if (_logoPicture != null) Container(key: const Key('logo-picture'), constraints: const BoxConstraints(maxHeight: 80, maxWidth: 240), alignment: Alignment.centerLeft, child: Image.memory(_logoPicture!, fit: BoxFit.contain)),
-            if (saved != null && saved.hasLogo) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prints: ${qualityWords(saved.logoQuality)}', key: const Key('logo-on-file'), style: const TextStyle(color: Color(0xFF8A8A90)))),
+            if (saved != null && saved.hasLogo) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Prints: ${qualityWords(saved.logoQuality)}', key: const Key('logo-on-file'), style: const TextStyle(color: Color(0xFF6B625B)))),
             const SizedBox(height: 8),
             OutlinedButton.icon(key: const Key('logo-pick'), onPressed: _busy ? null : _pickLogo, icon: const Icon(Icons.image_outlined), label: Text(saved != null && saved.hasLogo ? 'Change logo' : 'Add your logo')),
-            const Padding(padding: EdgeInsets.only(top: 4), child: Text('A PNG or JPEG, at least 600 pixels across, prints sharp. Blank margins are trimmed for you.', style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+            const Padding(padding: EdgeInsets.only(top: 4), child: Text('A PNG or JPEG, at least 600 pixels across, prints sharp. Blank margins are trimmed for you.', style: TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
           ],
         ]),
       ),
@@ -367,10 +367,10 @@ class _StationeryRoomState extends State<StationeryRoom> {
       ])));
     }
     final changed = _changes().isNotEmpty;
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
       const Text('How your documents look', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
-      const Text('Invoices, quotations and reports all use this.', style: TextStyle(color: Color(0xFF8A8A90))),
+      const Text('Invoices, quotations and reports all use this.', style: TextStyle(color: Color(0xFF6B625B))),
       const SizedBox(height: 8),
       _logoCard(),
       _choice('Style', s.templates, _template, (v) => _template = v, 'template', words: (v) => '${titleCaseWord(v)} · ${templateBlurb[v] ?? ''}'),
@@ -401,7 +401,7 @@ class _StationeryRoomState extends State<StationeryRoom> {
       for (final e in wordingFields.entries)
         TextField(key: Key('brand-${e.key}'), controller: _wording[e.key], minLines: 1, maxLines: 5, keyboardType: TextInputType.multiline, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: e.value)),
       SwitchListTile(key: const Key('brand-letterhead'), contentPadding: EdgeInsets.zero, title: const Text('I print on my own letterhead'), subtitle: const Text('Leaves the top and bottom of every page blank for your pre-printed paper.'), value: _letterhead, onChanged: _busy ? null : (v) => setState(() => _letterhead = v)),
-      if (s.gaps.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Still missing: ${s.gaps.join('; ')}.', key: const Key('stationery-gaps'), style: const TextStyle(color: Color(0xFF8A8A90)))),
+      if (s.gaps.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Still missing: ${s.gaps.join('; ')}.', key: const Key('stationery-gaps'), style: const TextStyle(color: Color(0xFF6B625B)))),
       if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('stationery-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
       if (_done != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_done!, key: const Key('stationery-done'))),
       const SizedBox(height: 12),

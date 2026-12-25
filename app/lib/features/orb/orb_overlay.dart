@@ -350,7 +350,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
                     width: 56,
                     height: 56,
                     key: glow ? const Key('orb-ember') : null,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: _orbRed, border: _listening ? Border.all(color: OfficeColors.paper, width: 4) : null, boxShadow: <BoxShadow>[BoxShadow(color: Color(glow || _listening ? 0xAAC0452B : 0x55C0452B), blurRadius: (glow || _listening) && !reducedMotion(context) ? 26 : 14)]),
+                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: const RadialGradient(center: Alignment(-0.35, -0.4), radius: 0.95, colors: [Color(0xFFE2694A), _orbRed, Color(0xFF8E2F1C)], stops: [0, 0.5, 1]), border: _listening ? Border.all(color: OfficeColors.paper, width: 4) : null, boxShadow: <BoxShadow>[BoxShadow(color: Color(glow || _listening ? 0xAAC0452B : 0x55C0452B), blurRadius: (glow || _listening) && !reducedMotion(context) ? 26 : 14)]),
                     child: _listening ? const Icon(Icons.mic, color: OfficeColors.paper, size: 22) : null,
                   )),
                 ),

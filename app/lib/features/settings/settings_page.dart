@@ -85,7 +85,7 @@ class _SettingsPageState extends State<SettingsPage> {
             Crumb(path: const <String>['Everything', 'Settings'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 10),
             for (final e in widget.entries)
-              RoomRow(label: e.label, value: e.note, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: e.label, from: 'Settings', tabs: [RoomTab('page', e.label, e.page)])))),
+              RoomRow(label: e.label, note: e.note, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: e.label, from: 'Settings', tabs: [RoomTab('page', e.label, e.page)])))),
             if (widget.summary.supported) ...[
               SwitchListTile(key: const Key('settings-summary'), contentPadding: EdgeInsets.zero, title: const Text('Daily summary at 06:00'), subtitle: const Text('A notification saying what needs your attention.'), value: _on, onChanged: _switch),
               RoomRow(label: 'Send a test notification', onTap: _test),

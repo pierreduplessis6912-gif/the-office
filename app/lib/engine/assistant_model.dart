@@ -5,7 +5,7 @@
 // THE SCREEN COMPUTES NOTHING. A figure arrives as a whole number of minor units (or a total the ENGINE stamped on the held action) and is only formatted here; no total, tax, balance or status is worked out. Every reader is defensive:
 // it never throws, returns an "unusable" turn for anything it does not understand, and bounds lists and text so a hostile or very large answer cannot make the app do unbounded work. No Flutter import, so it can be tested without a device.
 import 'dart:convert';
-
+import '../core/plain_words.dart';
 import '../data/reminder_offer.dart';
 import '../slice_model.dart' show randFromMinor;
 import '../data/held_card.dart';
@@ -1045,7 +1045,7 @@ class AttentionEntry {
     final kind = m == null ? null : _text(m['kind']);
     final title = m == null ? null : _text(m['title']);
     if (m == null || kind == null || title == null) continue;
-    rows.add(AttentionEntry(kind: kind, title: title, detail: _text(m['detail']) ?? '', amountMinor: _int(m['amountMinor']), offer: parseReminderOffer(m['suggestion']), refKind: _text(_map(m['ref'])?['kind']), refId: _int(_map(m['ref'])?['id'])));
+    rows.add(AttentionEntry(kind: kind, title: plain(title), detail: plain(_text(m['detail']) ?? ''), amountMinor: _int(m['amountMinor']), offer: parseReminderOffer(m['suggestion']), refKind: _text(_map(m['ref'])?['kind']), refId: _int(_map(m['ref'])?['id'])));
   }
   // the engine's own count (it may be more than the rows it sent); never less than the rows
   final said = _int(r['count']);

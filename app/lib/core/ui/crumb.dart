@@ -23,7 +23,7 @@ class Crumb extends StatelessWidget {
           : A11yButton(
               label: 'Back to ${path[i]}',
               onTap: () => onBack(i),
-              child: InkWell(onTap: () => onBack(i), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48, minWidth: 32), child: Center(child: text))),
+              child: InkWell(onTap: () => onBack(i), child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48, minWidth: 32), child: Center(widthFactor: 1, child: i > 0 ? text : Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.arrow_back, size: 18, color: OfficeColors.ink), const SizedBox(width: 8), text])))),
             ));
     }
     return Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: parts);

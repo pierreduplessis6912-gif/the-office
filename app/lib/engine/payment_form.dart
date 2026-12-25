@@ -139,17 +139,17 @@ class _PaymentFormState extends State<PaymentForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('Sent', key: Key('payment-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see which invoices it settles. Nothing is recorded until you approve it.')),
           FilledButton(key: const Key('payment-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
     }
-    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90)))));
+    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('The customers could not be read. Try again.', key: Key('payment-form-error')),
           TextButton(key: const Key('payment-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
@@ -157,11 +157,11 @@ class _PaymentFormState extends State<PaymentForm> {
     }
     final showAccounts = _accounts.length > 1 && _method != 'cash';
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         const Text('Record a payment received', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
-          key: const Key('payment-form-customer'),
+          isExpanded: true, key: const Key('payment-form-customer'),
           decoration: const InputDecoration(labelText: 'Customer'),
           initialValue: _customer?.id,
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
@@ -172,7 +172,7 @@ class _PaymentFormState extends State<PaymentForm> {
         TextField(key: const Key('payment-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (rand)')),
         TextField(key: const Key('payment-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date received (YYYY-MM-DD)')),
         DropdownButtonFormField<String>(
-          key: const Key('payment-form-method'),
+          isExpanded: true, key: const Key('payment-form-method'),
           decoration: const InputDecoration(labelText: 'How it was paid'),
           initialValue: _method,
           items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
@@ -180,7 +180,7 @@ class _PaymentFormState extends State<PaymentForm> {
         ),
         if (showAccounts)
           DropdownButtonFormField<int>(
-            key: const Key('payment-form-account'),
+            isExpanded: true, key: const Key('payment-form-account'),
             decoration: const InputDecoration(labelText: 'Into which bank account'),
             initialValue: _bankAccountId ?? _accounts.firstWhere((a) => a.isDefault, orElse: () => _accounts.first).id,
             items: [for (final a in _accounts) DropdownMenuItem<int>(value: a.id, child: Text(a.name))],

@@ -208,7 +208,7 @@ class _EngineLiveHomeState extends State<EngineLiveHome> {
     }
     Widget tile(String key, IconData icon, String title) => ListTile(key: Key('more-$key'), leading: Icon(icon), title: Text(title), onTap: () => setState(() => _room = key));
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         tile('memory', Icons.psychology_alt_outlined, 'Memory'),
         tile('attention', Icons.notifications_none, _attention > 0 ? 'Needs attention ($_attention)' : 'Needs attention'),
         tile('review', Icons.auto_awesome_outlined, 'Review my business'),

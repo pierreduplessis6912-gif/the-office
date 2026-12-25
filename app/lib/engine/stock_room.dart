@@ -54,7 +54,7 @@ class _StockRoomState extends State<StockRoom> with ReloadOnChange<StockRoom> {
   }
 
   Widget _row(AssistantStockRow r) {
-    const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+    const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     return InkWell(onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemPage(api: widget.api, itemId: r.id, name: r.name))), child: Card(
       key: Key('stock-row-${r.id}'),
       child: Padding(
@@ -81,7 +81,7 @@ class _StockRoomState extends State<StockRoom> with ReloadOnChange<StockRoom> {
     if (_adding) return ItemForm(key: const ValueKey<String>('item-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); });
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The stock could not be read. Try again.', key: Key('stock-error')));
     } else if (_rows.isEmpty) {
@@ -90,7 +90,7 @@ class _StockRoomState extends State<StockRoom> with ReloadOnChange<StockRoom> {
       body = Column(children: [for (final r in _rows) _row(r)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
           const Expanded(child: Text('Stock', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           PopupMenuButton<String>(

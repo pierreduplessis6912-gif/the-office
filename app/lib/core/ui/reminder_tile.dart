@@ -54,7 +54,7 @@ class ReminderTile extends StatelessWidget {
     final words = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       AnimatedDefaultTextStyle(
         duration: fade,
-        style: TextStyle(fontSize: 16, height: 1.3, color: done ? OfficeColors.quiet : OfficeColors.ink, decoration: done ? TextDecoration.lineThrough : TextDecoration.none, decorationColor: OfficeColors.quiet),
+        style: DefaultTextStyle.of(context).style.copyWith(fontSize: 16, height: 1.3, color: done ? OfficeColors.quiet : OfficeColors.ink, decoration: done ? TextDecoration.lineThrough : TextDecoration.none, decorationColor: OfficeColors.quiet),
         child: Text(text),
       ),
       if (where != null || due != null)

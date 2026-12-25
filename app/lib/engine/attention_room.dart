@@ -82,7 +82,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
 
   Color _colour(String kind) => switch (kind) {
         'bill_overdue' || 'invoice_late' || 'job_overdue' || 'job_snag' => const Color(0xFFB3261E),
-        _ => const Color(0xFF8A8A90),
+        _ => const Color(0xFF6B625B),
       };
 
   @override
@@ -97,7 +97,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
     if (_rows.isEmpty && _note.isEmpty && _setup == null) return const Center(child: Text('Nothing needs your attention right now.', key: Key('attention-empty')));
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         if (_setup != null) SetupCard(key: ValueKey<String>('setup-${_setup!.id}'), api: widget.api, next: _setup!, onImport: widget.onImport, onCard: widget.onCard),
         if (_note.isNotEmpty)
           Card(
@@ -118,7 +118,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
               onTap: _tap(_rows[i]),
             ),
           ),
-        if (_truncated) const Padding(padding: EdgeInsets.all(8), child: Text('Showing the first 50.', key: Key('attention-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90)))),
+        if (_truncated) const Padding(padding: EdgeInsets.all(8), child: Text('Showing the first 50.', key: Key('attention-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
       ]),
     );
   }

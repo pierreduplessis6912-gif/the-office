@@ -2,6 +2,7 @@
 // READS; an order is raised, received or cancelled through a held proposal the person approves. Nothing here computes a figure.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -53,7 +54,7 @@ class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom>
   }
 
   Widget _row(AssistantOrder o) {
-    const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+    const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     final title = o.number == null ? o.supplier : '${o.supplier} · #${o.number}';
     return openable(context, widget.api, o.id, Card(
       key: Key('order-row-${o.id}'),
@@ -63,7 +64,7 @@ class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom>
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (o.orderedOn.isNotEmpty) Text('Ordered ${o.orderedOn}', style: grey),
+              if (o.orderedOn.isNotEmpty) Text(plain('Ordered ${o.orderedOn}'), style: grey),
               if (o.expectedOn.isNotEmpty) Text('Expected ${o.expectedOn}', style: grey),
             ]),
           ),
@@ -78,7 +79,7 @@ class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom>
     if (_adding) return PurchaseOrderForm(key: const ValueKey<String>('order-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); });
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The orders could not be read. Try again.', key: Key('orders-error')));
     } else if (_rows.isEmpty) {
@@ -87,10 +88,10 @@ class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom>
       body = Column(children: [for (final o in _rows) _row(o)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
-          const Expanded(child: Text('Orders waiting for goods', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
-          IconButton(key: const Key('orders-add'), tooltip: 'Raise an order', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),
+          ActionChip(key: const Key('orders-add'), avatar: const Icon(Icons.add), label: const Text('New order'), onPressed: () => setState(() => _adding = true)),
+          const Spacer(),
           IconButton(key: const Key('orders-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),
         body,

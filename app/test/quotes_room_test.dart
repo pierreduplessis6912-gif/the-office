@@ -48,8 +48,8 @@ void main() {
     expect(find.byKey(const Key('quote-row-2')), findsOneWidget);
     expect(find.textContaining('Mokoena'), findsOneWidget);
     expect(find.textContaining('#4'), findsOneWidget);
-    expect(find.textContaining('Issued 2026-11-01'), findsOneWidget);
-    expect(find.text('Valid until 2026-11-30'), findsOneWidget);
+    expect(find.textContaining('Issued 1 Nov 2026'), findsOneWidget);
+    expect(find.text('Valid until 30 Nov 2026'), findsOneWidget);
     expect(find.textContaining('Valid until'), findsOneWidget);
     expect(find.text('Open'), findsOneWidget);
     expect(find.text('Accepted'), findsOneWidget);

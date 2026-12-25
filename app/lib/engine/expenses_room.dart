@@ -59,13 +59,13 @@ class _ExpensesRoomState extends State<ExpensesRoom> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(category.isEmpty ? e.supplier : '${e.supplier} · $category', style: const TextStyle(fontWeight: FontWeight.w600)),
               const SizedBox(height: 2),
-              Text(e.incurredOn, style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+              Text(e.incurredOn, style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(e.grossMinor)),
             const SizedBox(height: 2),
-            Text(e.claimable ? 'VAT claimable' : 'VAT not claimable', style: const TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+            Text(e.claimable ? 'VAT claimable' : 'VAT not claimable', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
           ]),
         ]),
       ),
@@ -77,7 +77,7 @@ class _ExpensesRoomState extends State<ExpensesRoom> {
     if (_adding) return ExpenseForm(key: const ValueKey<String>('expense-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); });
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The expenses could not be read. Try again.', key: Key('expenses-error')));
     } else if (_rows.isEmpty) {
@@ -86,7 +86,7 @@ class _ExpensesRoomState extends State<ExpensesRoom> {
       body = Column(children: [for (final e in _rows) _row(e)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
           const Expanded(child: Text('Expenses', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('expenses-add'), tooltip: 'Record an expense', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),

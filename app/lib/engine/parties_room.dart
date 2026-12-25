@@ -2,6 +2,7 @@
 // first slice already uses (parseReceivables); a supplier's bills are in the bills room. It only READS: nothing here computes a figure or changes a party (that is a held proposal the person approves).
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../slice_model.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -74,7 +75,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
     });
   }
 
-  static const _grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+  static const _grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
 
   Widget _row(PartyEntry p) {
     final role = p.isCustomer ? 'Customer' : (p.roles.contains('supplier') ? 'Supplier' : (p.isWorker ? 'Staff' : ''));
@@ -103,7 +104,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
     final read = _owed;
     Widget body;
     if (_owedLoading || read == null) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (read.kind != SliceReadKind.answer || read.answer == null) {
       body = Padding(padding: const EdgeInsets.all(12), child: Text(read.message ?? 'What this customer owes could not be read. Try again.', key: const Key('party-owed-error')));
     } else {
@@ -119,7 +120,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(l.number == null ? _kindWords(l.kind) : '${_kindWords(l.kind)} #${l.number}', style: const TextStyle(fontWeight: FontWeight.w600)),
-                    Text('Issued ${l.issuedOn}', style: _grey),
+                    Text(plain('Issued ${l.issuedOn}'), style: _grey),
                   ]),
                 ),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -132,7 +133,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('party-back'), onPressed: () => setState(() => _open = null), icon: const Icon(Icons.arrow_back), label: const Text('Customers and suppliers'))),
         Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         if (p.hourlyRateMinor.isNotEmpty) Text('Hourly rate: R${(int.parse(p.hourlyRateMinor) / 100).toStringAsFixed(2)}', key: const Key('party-hourly'), style: _grey),
@@ -157,7 +158,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
     if (open != null) return _detail(open);
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The customers and suppliers could not be read. Try again.', key: Key('parties-error')));
     } else if (_rows.isEmpty) {
@@ -166,7 +167,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
       body = Column(children: [for (final p in _rows) _row(p)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
           const Expanded(child: Text('Customers and suppliers', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('parties-add'), tooltip: 'New customer or supplier', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),

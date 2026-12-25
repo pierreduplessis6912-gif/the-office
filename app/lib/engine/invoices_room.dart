@@ -2,6 +2,7 @@
 // a held proposal the person approves. Nothing here computes a figure.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -66,7 +67,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
   }
 
   Widget _row(InvoiceEntry i) {
-    const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+    const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     final title = i.number == null ? i.customer : '${i.customer} · #${i.number}';
     final owing = i.outstandingMinor > 0;
     return openable(context, widget.api, i.id, Card(
@@ -77,8 +78,8 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (i.issuedOn.isNotEmpty) Text('Issued ${i.issuedOn}', style: grey),
-              if (i.dueOn.isNotEmpty) Text(i.overdue ? 'Overdue: was due ${i.dueOn}' : 'Due ${i.dueOn}', key: Key('invoice-due-${i.id}'), style: i.overdue ? const TextStyle(fontSize: 12, color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : grey),
+              if (i.issuedOn.isNotEmpty) Text(plain('Issued ${i.issuedOn}'), style: grey),
+              if (i.dueOn.isNotEmpty) Text(plain(i.overdue ? 'Overdue: was due ${i.dueOn}' : 'Due ${i.dueOn}'), key: Key('invoice-due-${i.id}'), style: i.overdue ? const TextStyle(fontSize: 12, color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : grey),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -98,7 +99,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
     final list = _list;
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed || list == null) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The invoices could not be read. Try again.', key: Key('invoices-error')));
     } else if (list.rows.isEmpty) {
@@ -106,14 +107,14 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
     } else {
       body = Column(children: [
         Padding(padding: const EdgeInsets.only(bottom: 8), child: Align(alignment: Alignment.centerLeft, child: Text('Owing in total: ${randFromMinor(list.owingMinor)}', key: const Key('invoices-owing'), style: const TextStyle(fontWeight: FontWeight.w600)))),
-        if (_refreshing) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Updating…', key: Key('invoices-updating'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))))),
+        if (_refreshing) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Updating…', key: Key('invoices-updating'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))))),
         if (_staleKept) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Could not refresh, showing the last answer.', key: Key('invoices-stale'), style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))))),
         for (final i in list.rows) _row(i),
-        if (list.truncated) const Text('Showing the latest 50.', key: Key('invoices-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF8A8A90))),
+        if (list.truncated) const Text('Showing the latest 50.', key: Key('invoices-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
           const Expanded(child: Text('Invoices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('invoices-add'), tooltip: 'Make an invoice', icon: const Icon(Icons.note_add_outlined), onPressed: () => setState(() => _invoicing = true)),

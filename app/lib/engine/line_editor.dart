@@ -174,7 +174,7 @@ class LineEditor extends StatelessWidget {
         child: Column(children: [
           if (controller.items.isNotEmpty)
             DropdownButtonFormField<int?>(
-              key: ValueKey<String>('$keyPrefix-line-$i-item-${r.itemId}'),
+              isExpanded: true, key: ValueKey<String>('$keyPrefix-line-$i-item-${r.itemId}'),
               decoration: const InputDecoration(labelText: 'Stock item (optional)'),
               initialValue: r.itemId,
               items: [
@@ -200,7 +200,7 @@ class LineEditor extends StatelessWidget {
               child: Row(children: [
                 Expanded(
                   child: DropdownButtonFormField<PackSize?>(
-                    key: ValueKey<String>('$keyPrefix-line-$i-pack-${r.pack?.name}'),
+                    isExpanded: true, key: ValueKey<String>('$keyPrefix-line-$i-pack-${r.pack?.name}'),
                     decoration: const InputDecoration(labelText: 'Quantity is in'),
                     initialValue: r.pack,
                     items: [

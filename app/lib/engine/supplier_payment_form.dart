@@ -102,17 +102,17 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('Sent', key: Key('supplier-payment-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see which bills it settles. Nothing is paid until you approve it.')),
           FilledButton(key: const Key('supplier-payment-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
     }
-    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90)))));
+    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('The suppliers could not be read. Try again.', key: Key('supplier-payment-form-error')),
           TextButton(key: const Key('supplier-payment-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
@@ -120,11 +120,11 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
     }
     final showAccounts = _accounts.length > 1 && _method != 'cash';
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         const Text('Pay a supplier', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
-          key: const Key('supplier-payment-form-supplier'),
+          isExpanded: true, key: const Key('supplier-payment-form-supplier'),
           decoration: const InputDecoration(labelText: 'Supplier'),
           initialValue: _supplier?.id,
           items: [for (final x in _suppliers) DropdownMenuItem<int>(value: x.id, child: Text(x.name))],
@@ -133,7 +133,7 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
         TextField(key: const Key('supplier-payment-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount paid (rand)')),
         TextField(key: const Key('supplier-payment-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date paid (YYYY-MM-DD)')),
         DropdownButtonFormField<String>(
-          key: const Key('supplier-payment-form-method'),
+          isExpanded: true, key: const Key('supplier-payment-form-method'),
           decoration: const InputDecoration(labelText: 'How it was paid'),
           initialValue: _method,
           items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
@@ -141,7 +141,7 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
         ),
         if (showAccounts)
           DropdownButtonFormField<int>(
-            key: const Key('supplier-payment-form-account'),
+            isExpanded: true, key: const Key('supplier-payment-form-account'),
             decoration: const InputDecoration(labelText: 'Paid from which bank account'),
             initialValue: _bankAccountId ?? _accounts.firstWhere((a) => a.isDefault, orElse: () => _accounts.first).id,
             items: [for (final a in _accounts) DropdownMenuItem<int>(value: a.id, child: Text(a.name))],

@@ -9,6 +9,10 @@ class OfficeColors {
   static const Color line = Color(0xFFE4DACB);
   static const Color orb = Color(0xFFC0452B);
   static const Color ember = Color(0xFFD9892B);
+
+  /// What is chosen: the orb's colour, very light.
+  static const Color chosen = Color(0xFFF7E0D6);
+  static const Color edge = Color(0xFFCFC2B1);
 }
 
 const List<String> _sansFallback = <String>['DM Sans', 'Roboto', 'Helvetica', 'Arial'];
@@ -21,9 +25,43 @@ ThemeData officeTheme() {
   final base = ThemeData(useMaterial3: true, brightness: Brightness.light, fontFamily: 'DM Sans', fontFamilyFallback: _sansFallback);
   return base.copyWith(
     scaffoldBackgroundColor: OfficeColors.daylight,
-    colorScheme: base.colorScheme.copyWith(primary: OfficeColors.orb, onPrimary: Colors.white, surface: OfficeColors.paper, onSurface: OfficeColors.ink, secondary: OfficeColors.ember),
-    appBarTheme: const AppBarTheme(backgroundColor: OfficeColors.daylight, foregroundColor: OfficeColors.ink, elevation: 0, scrolledUnderElevation: 0),
-    cardTheme: const CardThemeData(color: OfficeColors.paper, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)), side: BorderSide(color: OfficeColors.line))),
+    colorScheme: base.colorScheme.copyWith(
+      primary: OfficeColors.orb,
+      onPrimary: Colors.white,
+      primaryContainer: OfficeColors.chosen,
+      onPrimaryContainer: OfficeColors.ink,
+      secondary: OfficeColors.ember,
+      secondaryContainer: OfficeColors.chosen,
+      onSecondaryContainer: OfficeColors.ink,
+      surface: OfficeColors.paper,
+      onSurface: OfficeColors.ink,
+      onSurfaceVariant: OfficeColors.quiet,
+      surfaceTint: Colors.transparent,
+      surfaceContainerLowest: OfficeColors.paper,
+      surfaceContainerLow: OfficeColors.paper,
+      surfaceContainer: OfficeColors.paper,
+      surfaceContainerHigh: OfficeColors.paper,
+      surfaceContainerHighest: OfficeColors.line,
+      outline: OfficeColors.edge,
+      outlineVariant: OfficeColors.line,
+    ),
+    // one shape for everything that is chosen or tapped, and the warm colours of the rest instead of the framework's own lilac
+    chipTheme: const ChipThemeData(
+      backgroundColor: OfficeColors.paper,
+      selectedColor: OfficeColors.chosen,
+      showCheckmark: false,
+      side: BorderSide(color: OfficeColors.line),
+      shape: StadiumBorder(),
+      labelStyle: TextStyle(fontFamily: 'DM Sans', fontSize: 14, color: OfficeColors.ink),
+      iconTheme: IconThemeData(color: OfficeColors.orb, size: 18),
+      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: OutlinedButton.styleFrom(foregroundColor: OfficeColors.orb, backgroundColor: OfficeColors.paper, side: const BorderSide(color: OfficeColors.line), minimumSize: const Size(48, 48))),
+    inputDecorationTheme: const InputDecorationTheme(enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: OfficeColors.edge)), labelStyle: TextStyle(color: OfficeColors.quiet), hintStyle: TextStyle(color: OfficeColors.quiet)),
+    dialogTheme: const DialogThemeData(backgroundColor: OfficeColors.paper),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating, backgroundColor: OfficeColors.ink),
+    appBarTheme: const AppBarTheme(backgroundColor: OfficeColors.daylight, foregroundColor: OfficeColors.ink, elevation: 0, scrolledUnderElevation: 0, titleSpacing: 0, titleTextStyle: TextStyle(fontFamily: 'DM Sans', fontSize: 17, fontWeight: FontWeight.w600, color: OfficeColors.ink)),
+    cardTheme: const CardThemeData(margin: EdgeInsets.symmetric(vertical: 5), color: OfficeColors.paper, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(14)), side: BorderSide(color: OfficeColors.line))),
     textTheme: base.textTheme.apply(bodyColor: OfficeColors.ink, displayColor: OfficeColors.ink),
     dividerColor: OfficeColors.line,
   );

@@ -2,6 +2,7 @@
 // READS; a quotation is made, accepted or changed through a held proposal the person approves. Nothing here computes a figure.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -67,7 +68,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
   }
 
   Widget _row(AssistantQuote q) {
-    const grey = TextStyle(fontSize: 12, color: Color(0xFF8A8A90));
+    const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     final title = q.number == null ? q.customer : '${q.customer} · #${q.number}';
     return InkWell(onTap: () => _open(q, title), child: Card(
       key: Key('quote-row-${q.id}'),
@@ -77,8 +78,8 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (q.issuedOn.isNotEmpty) Text('Issued ${q.issuedOn}', style: grey),
-              if (q.validUntil.isNotEmpty) Text('Valid until ${q.validUntil}', style: grey),
+              if (q.issuedOn.isNotEmpty) Text(plain('Issued ${q.issuedOn}'), style: grey),
+              if (q.validUntil.isNotEmpty) Text(plain('Valid until ${q.validUntil}'), style: grey),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -95,7 +96,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     if (_adding) return QuotationForm(key: const ValueKey<String>('quotation-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); });
     Widget body;
     if (_loading) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90))));
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
     } else if (_failed) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The quotations could not be read. Try again.', key: Key('quotes-error')));
     } else if (_rows.isEmpty) {
@@ -104,10 +105,10 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
       body = Column(children: [for (final q in _rows) _row(q)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
-          const Expanded(child: Text('Quotations', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
-          IconButton(key: const Key('quotes-add'), tooltip: 'Make a quotation', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),
+          ActionChip(key: const Key('quotes-add'), avatar: const Icon(Icons.add), label: const Text('New quotation'), onPressed: () => setState(() => _adding = true)),
+          const Spacer(),
           IconButton(key: const Key('quotes-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),
         body,

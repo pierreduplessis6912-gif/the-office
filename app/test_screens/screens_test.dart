@@ -12,6 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
+import 'package:the_office/core/ui/drill_sheet.dart' show DrillAction;
 import 'package:the_office/core/ui/orb_view.dart';
 import 'package:the_office/core/ui/trouble.dart';
 import 'package:the_office/data/phone_alerts.dart';
@@ -90,16 +91,13 @@ class Camera {
   }
 
   Future<void> room(String key) => _push(pages.house!.go!(OrbGo.room(key, key)));
-  Future<void> record(String kind, String id) => _push(pages.house!.go!(OrbGo.record((kind: kind, id: ids[id]! as int), id)));
+  Future<void> record(String kind, String id) => _push(pages.house!.go!(OrbGo.record((kind: kind, id: ids[id]! as int), id == 'item' ? 'Click vinyl plank, natural weathered oak, 5 mm' : id == 'lead' ? 'Ngcobo Hardware' : id)));
   Future<void> _push(Widget? page) async {
     pages.navigator!.push(MaterialPageRoute<void>(builder: (_) => page!));
     await settle();
   }
 
-  Future<void> back() async {
-    pages.navigator!.pop();
-    await settle(6);
-  }
+  void home() => pages.navigator!.popUntil((r) => r.isFirst);
 
   /// The rest of a long page.
   Future<void> lower() async {
@@ -133,15 +131,20 @@ Future<void> paper(Camera c, String kind, String id) async {
 
 /// Every form that can be started from a list.
 Future<void> forms(Camera c, String key) async {
+  // three ways a form starts: a chip on a room, a line on the money page, and the add button of a list
+  final starts = find.byWidgetPredicate((w) => RegExp(r"room-do-|money-do-|-add'").hasMatch('${w.key}') && (w is ActionChip || w is ButtonStyleButton || w is IconButton || w is DrillAction));
   await c.room(key);
-  final starts = find.byWidgetPredicate((w) => w is ActionChip && '${w.key}'.contains('room-do-'));
-  for (var i = 0; i < starts.evaluate().length; i++) {
-    final words = ((starts.evaluate().elementAt(i).widget as ActionChip).label as Text).data!;
-    await c.t.tap(starts.at(i), warnIfMissed: false);
-    await c.settle();
+  final many = starts.evaluate().length;
+  expect(many, greaterThan(0), reason: 'nothing can be started from $key, or its buttons have other names now');
+  for (var i = 0; i < many; i++) {
+    c.home();
+    await c.settle(6);
+    await c.room(key);
+    final w = starts.evaluate().elementAt(i).widget;
+    final words = w is ActionChip ? (w.label as Text).data! : w is DrillAction ? w.label : (w is IconButton ? w.tooltip ?? 'add' : 'add');
+    await c.tap(starts.at(i));
     await c.shoot(words);
     await c.lower();
-    await c.back();
   }
 }
 

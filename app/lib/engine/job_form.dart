@@ -101,28 +101,28 @@ class _JobFormState extends State<JobForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('Sent', key: Key('job-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is made until you approve it.')),
           FilledButton(key: const Key('job-form-done'), onPressed: widget.onClose, child: const Text('Done')),
         ]),
       );
     }
-    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF8A8A90)))));
+    if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           const Text('The customers could not be read. Try again.', key: Key('job-form-error')),
           TextButton(key: const Key('job-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(12, 12, 12, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         const Text('Make a job', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(
-          key: const Key('job-form-customer'),
+          isExpanded: true, key: const Key('job-form-customer'),
           decoration: const InputDecoration(labelText: 'Customer'),
           initialValue: _customer?.id,
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
@@ -133,7 +133,7 @@ class _JobFormState extends State<JobForm> {
         TextField(key: const Key('job-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date (YYYY-MM-DD, optional)')),
         if (_installers.isNotEmpty)
           DropdownButtonFormField<int>(
-            key: const Key('job-form-installer'),
+            isExpanded: true, key: const Key('job-form-installer'),
             decoration: const InputDecoration(labelText: 'Who does it (optional)'),
             initialValue: _installer?.id,
             items: [for (final c in _installers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],

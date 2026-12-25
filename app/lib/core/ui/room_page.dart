@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../../data/finder.dart';
 import '../office_theme.dart';
 import '../page_scope.dart';
+import 'chip_line.dart';
 import 'crumb.dart';
 import 'found_list.dart';
 
@@ -53,13 +54,15 @@ class _RoomPageState extends State<RoomPage> {
           if (widget.tabs.length > 1 || all != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-              child: Wrap(spacing: 8, children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (widget.tabs.length > 1)
-                  for (final (i, t) in widget.tabs.indexed)
-                    ChoiceChip(key: Key('room-${t.id}'), label: Text(t.words), selected: i == _at, onSelected: (_) => setState(() {
-                      _at = i;
-                      _all = false;
-                    })),
+                  ChipLine(at: _at, chips: [
+                    for (final (i, t) in widget.tabs.indexed)
+                      ChoiceChip(key: Key('room-${t.id}'), label: Text(t.words), selected: i == _at, onSelected: (_) => setState(() {
+                        _at = i;
+                        _all = false;
+                      })),
+                  ]),
                 if (all != null) FilterChip(key: const Key('room-all'), label: Text(tab.allWords), selected: _all, onSelected: (v) => setState(() => _all = v)),
               ]),
             ),
@@ -78,7 +81,7 @@ class RoomActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Wrap(spacing: 8, children: [for (final (words, onTap) in actions) ActionChip(key: Key('room-do-$words'), avatar: const Icon(Icons.add, size: 18), label: Text(words), onPressed: onTap)]),
+        child: ChipLine(chips: [for (final (words, onTap) in actions) ActionChip(key: Key('room-do-$words'), avatar: const Icon(Icons.add, size: 18), label: Text(words), onPressed: onTap)]),
       );
 }
 
