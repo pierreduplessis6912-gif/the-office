@@ -59,7 +59,13 @@ import 'features/stock/stock_room_page.dart';
 import 'features/team/team_page.dart';
 
 class LiveHome {
-  LiveHome(this.pages);
+  /// The rest is for the pictures of the screens (app/test_screens): another way to the engine, and stand-ins for what only a phone has.
+  LiveHome(this.pages, {this.engine, SpeechInput? speech, PhoneAlerts? alerts, PhoneCalendar? phoneCalendar, DailySummary? summary})
+      : _speech = speech,
+        _alerts = alerts ?? createPhoneAlerts(),
+        _phoneCalendar = phoneCalendar ?? createPhoneCalendar(),
+        _summary = summary ?? createDailySummary();
+  final EngineApi Function(String token)? engine;
 
   /// The orb over every page: it is given its ears and its way to ask here, once somebody is signed in.
   final PageScopeRegistry pages;
@@ -68,9 +74,9 @@ class LiveHome {
 
   /// Nothing is said, and nothing listened to, once another app is in front or the screen is locked.
   AppLifecycleListener? _front;
-  final PhoneAlerts _alerts = createPhoneAlerts();
-  final PhoneCalendar _phoneCalendar = createPhoneCalendar();
-  late final DailySummary _summary = createDailySummary();
+  final PhoneAlerts _alerts;
+  final PhoneCalendar _phoneCalendar;
+  final DailySummary _summary;
   StepUp? _stepUp;
   String? _stepUpToken;
 
@@ -88,7 +94,7 @@ class LiveHome {
     _speech ??= DeviceSpeechInput();
     final voice = _voice ??= VoiceMode(DeviceSpeechOutput(), awake: DeviceScreenAwake());
     _front ??= AppLifecycleListener(onHide: () { voice.away(true); unawaited(_speech?.stop()); }, onShow: () => voice.away(false));
-    final api = _engine(officeApiBase, token);
+    final api = engine?.call(token) ?? _engine(officeApiBase, token);
     final found = foundDoorFor(api);
     void leave() {
       if (voice.on) voice.flip();

@@ -1,0 +1,58 @@
+name: Screens
+
+# PICTURES OF EVERY MAIN SCREEN (docs/decisions/screens.md): the real app against the real engine, both on this runner only, with a made-up business. It deploys nothing and holds no secret. The pictures are put together in sheets and
+# committed to the branch "screens" (which holds nothing else), so they can be looked at before a staging run.
+on:
+  push:
+    branches-ignore: [main, screens]
+    paths:
+      - "app/lib/**"
+      - "app/test_screens/**"
+      - "app/pubspec.yaml"
+      - "tools/screens/**"
+      - ".github/workflows/screens.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: screens
+  cancel-in-progress: true
+
+jobs:
+  pictures:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Get packages
+        run: |
+          (cd worker && npm ci --no-audit --no-fund >/dev/null)
+          (cd app && flutter pub get >/dev/null)
+      - name: Start the made-up office
+        run: |
+          NODE_PATH=$PWD/worker/node_modules nohup node tools/screens/office.js 8790 >/dev/null 2>/tmp/office.err &
+          for i in $(seq 1 60); do [ -f /tmp/screens-office.json ] && break; sleep 1; done
+          python3 -c "import json;d=json.load(open('/tmp/screens-office.json'));d.pop('token');print(json.dumps(d,indent=1))" || (cat /tmp/office.err; exit 1)
+      - name: Take the pictures
+        run: |
+          cd app
+          flutter test test_screens --concurrency=1 2>&1 | tail -40
+          ls /tmp/screens/*.png | wc -l
+      - name: Put them together and keep them
+        if: always()
+        run: |
+          sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
+          python3 tools/screens/sheets.py /tmp/screens /tmp/sheets
+          git config user.name "screens-workflow"; git config user.email "noreply@github.com"
+          rm -rf /tmp/keep; git fetch -q origin screens 2>/dev/null && git worktree add -q /tmp/keep origin/screens --detach || (git worktree add -q --detach /tmp/keep && cd /tmp/keep && git checkout -q --orphan screens-new && git rm -rfq . )
+          cd /tmp/keep; find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp /tmp/sheets/* . ; cp /tmp/screens/report.json . 2>/dev/null || true
+          printf 'Pictures of the screens of %s, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.\n' "${GITHUB_SHA::7}" > README.md
+          git add -A; git commit -qm "Screens of ${GITHUB_SHA::7}"; git push -q origin HEAD:refs/heads/screens

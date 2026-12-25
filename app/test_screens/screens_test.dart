@@ -1,0 +1,251 @@
+// PICTURES OF EVERY MAIN SCREEN (docs/decisions/screens.md): the real app, against the real engine on this machine (tools/screens/office.js), on a small phone, a large phone, and a small phone with large letters. Every picture is looked
+// at before a staging run; anything that does not fit is also written down (report.json). Not in test/, so the ordinary test run leaves it alone. Run: tools/screens/office.js first, then flutter test test_screens.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:the_office/core/office_theme.dart';
+import 'package:the_office/core/orb_answer.dart';
+import 'package:the_office/core/page_scope.dart';
+import 'package:the_office/core/ui/orb_view.dart';
+import 'package:the_office/core/ui/trouble.dart';
+import 'package:the_office/data/phone_alerts.dart';
+import 'package:the_office/data/phone_calendar.dart';
+import 'package:the_office/data/speech_input.dart';
+import 'package:the_office/engine/daily_summary.dart';
+import 'package:the_office/engine/http_engine_api.dart';
+import 'package:the_office/features/orb/orb_overlay.dart';
+import 'package:the_office/features/orb_loop/thinking_view.dart';
+import 'package:the_office/live_home.dart';
+
+final Map<String, Object?> office = jsonDecode(File(Platform.environment['SCREENS_OFFICE'] ?? '/tmp/screens-office.json').readAsStringSync()) as Map<String, Object?>;
+final Map<String, Object?> ids = office['ids']! as Map<String, Object?>;
+final Directory out = Directory(Platform.environment['SCREENS_DIR'] ?? '/tmp/screens')..createSync(recursive: true);
+final List<Map<String, Object?>> report = <Map<String, Object?>>[];
+
+/// Asks the engine at once, so that a picture never waits for the clock of a test.
+class _Now extends http.BaseClient {
+  static int _n = 0;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest q) async {
+    final body = await q.finalize().toBytes(), at = '${out.path}/.${_n++}';
+    File('$at.q').writeAsBytesSync(body);
+    final r = Process.runSync('curl', <String>['-s', '-m', '20', '-X', q.method, '-o', '$at.r', '-w', '%{http_code} %{content_type}', for (final h in q.headers.entries) ...['-H', '${h.key}: ${h.value}'], if (body.isNotEmpty) ...['--data-binary', '@$at.q'], '${q.url}']);
+    final said = '${r.stdout}'.split(' '), got = File('$at.r');
+    final bytes = got.existsSync() ? got.readAsBytesSync() : Uint8List(0);
+    for (final f in <File>[File('$at.q'), got]) {
+      if (f.existsSync()) f.deleteSync();
+    }
+    return http.StreamedResponse(Stream<List<int>>.value(bytes), int.tryParse(said.first) ?? 0, headers: <String, String>{'content-type': said.skip(1).join(' ')});
+  }
+}
+
+class _Ears implements SpeechInput {
+  @override
+  Future<String?> listen() async => 'Who owes us money?';
+  @override
+  Future<void> stop() async {}
+}
+
+class _Phone {
+  const _Phone(this.name, this.size, this.letters);
+  final String name;
+  final Size size;
+  final double letters;
+}
+
+const List<_Phone> phones = <_Phone>[_Phone('small', Size(360, 640), 1), _Phone('large', Size(412, 892), 1), _Phone('letters', Size(360, 740), 1.3)];
+
+class Camera {
+  Camera(this.t, this.phone, this.name);
+  final WidgetTester t;
+  final _Phone phone;
+  final String name;
+  final PageScopeRegistry pages = PageScopeRegistry();
+  int _shots = 0;
+
+  Future<void> settle([int times = 12]) async {
+    for (var i = 0; i < times; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));   // pictures are decoded in real time
+    await t.pump(const Duration(milliseconds: 50));
+  }
+
+  Future<void> shoot([String? of]) async {
+    final file = '${phone.name}--${name.replaceAll(' ', '-')}${of == null ? '' : '-${of.toLowerCase().replaceAll(RegExp('[^a-z0-9]+'), '-')}'}';
+    final view = t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('camera')));
+    await t.runAsync(() async {
+      final image = await view.toImage(pixelRatio: 1.25);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('${out.path}/$file.png').writeAsBytesSync(png!.buffer.asUint8List());
+      image.dispose();
+    });
+    _shots++;
+  }
+
+  Future<void> room(String key) => _push(pages.house!.go!(OrbGo.room(key, key)));
+  Future<void> record(String kind, String id) => _push(pages.house!.go!(OrbGo.record((kind: kind, id: ids[id]! as int), id)));
+  Future<void> _push(Widget? page) async {
+    pages.navigator!.push(MaterialPageRoute<void>(builder: (_) => page!));
+    await settle();
+  }
+
+  Future<void> back() async {
+    pages.navigator!.pop();
+    await settle(6);
+  }
+
+  /// The rest of a long page.
+  Future<void> lower() async {
+    final lists = find.byType(Scrollable).evaluate().where((e) => e.widget is Scrollable && (e.widget as Scrollable).axis == Axis.vertical && (e as StatefulElement).state is ScrollableState).map((e) => (e as StatefulElement).state as ScrollableState).where((s) => s.position.hasContentDimensions && s.position.maxScrollExtent > 40).toList();
+    if (lists.isEmpty) return;
+    lists.last.position.jumpTo(lists.last.position.maxScrollExtent);
+    await settle(4);
+    await shoot('end');
+  }
+
+  Future<void> tap(Finder f) async {
+    await t.ensureVisible(f.first);
+    await t.tap(f.first, warnIfMissed: false);
+    await settle();
+  }
+}
+
+typedef Scene = Future<void> Function(Camera c);
+
+Future<void> page(Camera c, String key) async {
+  await c.room(key);
+  await c.shoot();
+  await c.lower();
+}
+
+Future<void> paper(Camera c, String kind, String id) async {
+  await c.record(kind, id);
+  await c.shoot();
+  await c.lower();
+}
+
+/// Every form that can be started from a list.
+Future<void> forms(Camera c, String key) async {
+  await c.room(key);
+  final starts = find.byWidgetPredicate((w) => w is ActionChip && '${w.key}'.contains('room-do-'));
+  for (var i = 0; i < starts.evaluate().length; i++) {
+    final words = ((starts.evaluate().elementAt(i).widget as ActionChip).label as Text).data!;
+    await c.t.tap(starts.at(i), warnIfMissed: false);
+    await c.settle();
+    await c.shoot(words);
+    await c.lower();
+    await c.back();
+  }
+}
+
+final Map<String, Scene> scenes = <String, Scene>{
+  '01 home': (c) => c.shoot(),
+  '02 home typing': (c) async {
+    await c.tap(find.byTooltip('Type instead'));
+    await c.shoot();
+  },
+  '03 answer': (c) async {
+    await c.tap(find.byType(OrbView));
+    await c.shoot();
+    await c.lower();
+  },
+  '04 everything': (c) async {
+    await c.tap(find.textContaining('Everything'));
+    await c.shoot();
+    await c.lower();
+  },
+  for (final (i, k) in const <String>['approve', 'to_do', 'attention', 'calendar', 'find', 'customers', 'suppliers', 'leads', 'cases', 'quotes', 'jobs', 'off', 'assets', 'invoices', 'bills', 'expenses', 'payments', 'credits', 'debtors', 'creditors', 'the_bank', 'the_books', 'insights', 'items', 'orders', 'deliveries', 'inbox', 'papers', 'settings', 'business_card', 'business_details'].indexed)
+    '${10 + i} $k': (c) => page(c, k),
+  '50 customer': (c) => paper(c, 'party', 'customer'),
+  '51 supplier': (c) => paper(c, 'party', 'supplier'),
+  '52 quote': (c) => paper(c, 'document', 'quote'),
+  '53 invoice': (c) => paper(c, 'document', 'invoice'),
+  '54 bill': (c) => paper(c, 'document', 'bill'),
+  '55 order': (c) => paper(c, 'document', 'order'),
+  '56 expense': (c) => paper(c, 'document', 'expense'),
+  '57 credit note': (c) => paper(c, 'document', 'credit'),
+  '58 job': (c) => paper(c, 'job', 'job'),
+  '59 item': (c) => paper(c, 'item', 'item'),
+  '60 lead': (c) => paper(c, 'lead', 'lead'),
+  for (final (i, k) in const <String>['customers', 'suppliers', 'leads', 'quotes', 'jobs', 'invoices', 'bills', 'expenses', 'payments', 'items', 'orders'].indexed) '${70 + i} new from $k': (c) => forms(c, k),
+  for (final (i, e) in const <String>['Logo and documents', 'Your team', 'Memory', 'Your words', 'What you can say', 'Add a list'].indexed)
+    '${82 + i} settings ${e.toLowerCase()}': (c) async {
+      await c.room('settings');
+      await c.tap(find.text(e));
+      await c.shoot();
+      await c.lower();
+    },
+  '90 small orb': (c) async {
+    await c.record('document', 'invoice');
+    await c.tap(find.byKey(const Key('orb-button')));
+    await c.shoot();
+  },
+  '91 words kept': (c) => c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: UnclearView(canSpeak: true, onTryAgain: () {}, onBack: () {}, kept: 'Quote Mrs Naidoo for forty square metres of vinyl in the lounge at R385 a metre, plus fitting', onSendAgain: () {}))).then((_) => c.shoot()),
+  '92 broken part': (c) => c._push(const Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: TroubleView()))).then((_) => c.shoot()),
+};
+
+void main() {
+  setUpAll(() async {
+    final manifest = jsonDecode(await rootBundle.loadString('FontManifest.json')) as List<Object?>;
+    for (final f in manifest.cast<Map<String, Object?>>()) {
+      final loader = FontLoader(f['family']! as String);
+      for (final a in (f['fonts']! as List<Object?>).cast<Map<String, Object?>>()) {
+        loader.addFont(rootBundle.load(a['asset']! as String));
+      }
+      await loader.load();
+    }
+  });
+  tearDownAll(() => File('${out.path}/report.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report)));
+
+  for (final phone in phones) {
+    for (final MapEntry(key: name, value: scene) in scenes.entries) {
+      testWidgets('${phone.name}: $name', (t) async {
+        t.view.physicalSize = phone.size;
+        t.view.devicePixelRatio = 1;
+        t.view.padding = const FakeViewPadding(top: 28, bottom: 20);
+        t.platformDispatcher.textScaleFactorTestValue = phone.letters;
+        addTearDown(t.view.reset);
+        addTearDown(t.platformDispatcher.clearAllTestValues);
+        final was = FlutterError.onError;
+        final said = <String>{};
+        FlutterError.onError = (d) => said.add('${d.exceptionAsString().split('\n').first}${RegExp(r'\n\s*(\S+:file:\S+)').firstMatch(d.toString()) case final m? ? ' ${m[1]!.replaceAll(RegExp(r'file:.*/lib/'), 'lib/')}' : ''}');
+        debugDisableShadows = false;
+        Object? stopped;
+        final c = Camera(t, phone, name);
+        try {
+          final home = LiveHome(c.pages, engine: (token) => HttpEngineApi(baseUrl: office['base']! as String, sessionToken: token, client: _Now()), speech: _Ears(), alerts: const NoPhoneAlerts(), phoneCalendar: const NoPhoneCalendar(), summary: const NoDailySummary());
+          await t.pumpWidget(RepaintBoundary(
+            key: const Key('camera'),
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: officeTheme(),
+              navigatorObservers: <NavigatorObserver>[OrbRoutes(c.pages)],
+              builder: (context, child) => OrbOverlay(pages: c.pages, child: child ?? const SizedBox.shrink()),
+              home: home.build(office['token']! as String, () {}),
+            ),
+          ));
+          await c.settle();
+          await scene(c);
+        } catch (e) {
+          stopped = e;
+          try { await c.shoot('stopped'); } catch (_) {}
+        }
+        await t.pumpWidget(const SizedBox.shrink());
+        await t.pump(const Duration(seconds: 25));
+        debugDisableShadows = true;
+        FlutterError.onError = was;
+        for (Object? e = t.takeException(); e != null; e = t.takeException()) {
+          said.add('$e'.split('\n').first);
+        }
+        if (said.isNotEmpty || stopped != null || c._shots == 0) report.add(<String, Object?>{'phone': phone.name, 'screen': name, 'wrong': said.toList(), if (stopped != null) 'stopped': '$stopped'.split('\n').take(3).join(' ')});
+      });
+    }
+  }
+}
