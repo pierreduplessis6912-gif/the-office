@@ -215,7 +215,10 @@ void main() {
         addTearDown(t.platformDispatcher.clearAllTestValues);
         final was = FlutterError.onError;
         final said = <String>{};
-        FlutterError.onError = (d) => said.add('${d.exceptionAsString().split('\n').first}${RegExp(r'\n\s*(\S+:file:\S+)').firstMatch(d.toString()) case final m? ? ' ${m[1]!.replaceAll(RegExp(r'file:.*/lib/'), 'lib/')}' : ''}');
+        FlutterError.onError = (d) {
+          final where = RegExp(r'(\S+):file:\S*/lib/(\S+)').firstMatch(d.toString());
+          said.add('${d.exceptionAsString().split('\n').first}${where == null ? '' : ' at ${where[1]} ${where[2]}'}');
+        };
         debugDisableShadows = false;
         Object? stopped;
         final c = Camera(t, phone, name);

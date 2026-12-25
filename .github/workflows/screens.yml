@@ -51,7 +51,7 @@ jobs:
           sudo apt-get install -y -q imagemagick >/dev/null 2>&1 || true
           python3 tools/screens/sheets.py /tmp/screens /tmp/sheets
           git config user.name "screens-workflow"; git config user.email "noreply@github.com"
-          rm -rf /tmp/keep; git fetch -q origin screens 2>/dev/null && git worktree add -q /tmp/keep origin/screens --detach || (git worktree add -q --detach /tmp/keep && cd /tmp/keep && git checkout -q --orphan screens-new && git rm -rfq . )
+          rm -rf /tmp/keep; git fetch -q origin screens 2>/dev/null && git worktree add -q --detach /tmp/keep FETCH_HEAD || (git worktree add -q --detach /tmp/keep && cd /tmp/keep && git checkout -q --orphan screens-new && git rm -rfq . )
           cd /tmp/keep; find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp /tmp/sheets/* . ; cp /tmp/screens/report.json . 2>/dev/null || true
           printf 'Pictures of the screens of %s, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.\n' "${GITHUB_SHA::7}" > README.md

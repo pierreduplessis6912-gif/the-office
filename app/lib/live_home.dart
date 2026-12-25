@@ -65,7 +65,7 @@ class LiveHome {
         _alerts = alerts ?? createPhoneAlerts(),
         _phoneCalendar = phoneCalendar ?? createPhoneCalendar(),
         _summary = summary ?? createDailySummary();
-  final EngineApi Function(String token)? engine;
+  final HttpEngineApi Function(String token)? engine;
 
   /// The orb over every page: it is given its ears and its way to ask here, once somebody is signed in.
   final PageScopeRegistry pages;
