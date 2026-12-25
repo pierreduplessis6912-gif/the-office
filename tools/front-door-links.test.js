@@ -35,6 +35,8 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   check(page.status === 200 && /Sample Floors and Blinds/.test(html) && /og:title/.test(html), `a stranger opens the card (${page.status})`);
   const contact = await call(path + '/contact.vcf'); check(contact.status === 200 && /BEGIN:VCARD/.test(await contact.text()), `and saves it as a contact (${contact.status})`);
 
+  const face = await call(path + '/picture?v=1'); check(face.status === 200 && face.headers.get('Content-Type') === 'image/png' && face.headers.get('Cache-Control').includes('public'), `a chat app fetches the card itself, to show under the link (${face.status})`);
+
   // ---- an invoice link ----
   const doc = await json(await call('/engine/export/share?record=document/1', { headers: me })), found = JSON.stringify(doc).match(/\/d\/[a-z0-9-]+/);
   if (found) { const inv = await call(found[0]); check(inv.status === 200, `a customer opens an invoice from its short link (${inv.status})`); } else check(false, `no short invoice link: ${JSON.stringify(doc).slice(0, 300)}`);

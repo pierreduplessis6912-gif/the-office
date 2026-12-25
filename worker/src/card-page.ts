@@ -1,5 +1,6 @@
 // THE BUSINESS CARD AS A PAGE (docs/decisions/business-card.md): what a customer sees, and the contact their phone saves. Plain HTML with no script and nothing loaded from anywhere else, so it opens at once on a weak signal and tells nobody who looked. Every word on it is escaped; every address is built here.
 import type { BusinessCard } from "./engine/card";
+import { CARD } from "./preview-picture";
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -13,6 +14,8 @@ export function readable(hex: string): string { let c = rgb(hex), out = hex; for
 export function international(phone: string): string { const d = phone.replace(/\D/g, ""); return phone.trim().startsWith("+") ? d : d.startsWith("00") ? d.slice(2) : d.length === 10 && d.startsWith("0") ? `27${d.slice(1)}` : d; }
 const site = (w: string): string => (/^https?:\/\//i.test(w) ? w : `https://${w}`);
 
+/** A few letters that change when the card does, so a chat app that kept the old picture asks for the new one. */
+const mark36 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 export function cardHtml(c: BusinessCard, at: string, origin: string): string {
   const ink = inkOn(c.accent), strong = readable(c.accent), dark = c.design === "dark", bold = c.design === "bold";
   const mark = c.logo ? `<div class="mark${c.logo.pale ? " pale" : ""}"><img src="${esc(at)}/logo" alt="${esc(c.name)}"></div>` : `<div class="mark letters">${esc(c.name.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => [...w.replace(/[^\p{L}\p{N}]/gu, "")][0].toUpperCase()).join(""))}</div>`;
@@ -22,7 +25,7 @@ export function cardHtml(c: BusinessCard, at: string, origin: string): string {
   const fact = (label: string, v: string | null) => (v ? `<div class="f"><dt>${label}</dt><dd>${esc(v)}</dd></div>` : "");
   const who = [c.person, c.role].filter(Boolean).join(", "), says = c.headline ?? (c.services.length ? c.services.join(", ") : "Tap to see how to reach us.");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(c.name)}</title><meta name="robots" content="noindex"><meta name="theme-color" content="${dark || bold ? c.accent : "#ffffff"}">
-<meta property="og:title" content="${esc(c.name)}"><meta property="og:description" content="${esc(says)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(origin + at)}">${own ? `<meta property="og:image" content="${esc(`${origin}${at}/card.jpg`)}"><meta property="og:image:width" content="${own.width}"><meta property="og:image:height" content="${own.height}"><meta property="og:image:alt" content="${esc(c.name)}">` : c.logo ? `<meta property="og:image" content="${esc(`${origin}${at}/picture`)}"><meta property="og:image:alt" content="${esc(c.name)}">` : ""}
+<meta property="og:title" content="${esc(c.name)}"><meta property="og:description" content="${esc(says)}"><meta property="og:type" content="website"><meta property="og:url" content="${esc(origin + at)}"><meta property="og:image" content="${esc(`${origin}${at}/picture?v=${mark36(JSON.stringify(c))}`)}"><meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}"><meta property="og:image:alt" content="${esc(c.name)}"><meta name="twitter:card" content="summary_large_image">
 <style>*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:${dark ? ink : "#1c1917"};background:${dark ? c.accent : "#f3f1ed"};min-height:100vh}main{max-width:460px;margin:0 auto;padding:${bold ? "0 0 32px" : "32px 0"}}
 .card{background:${dark ? "transparent" : "#fff"};${dark ? "" : "box-shadow:0 1px 3px #0002,0 12px 32px #0001;"}border-radius:${bold ? "0 0 20px 20px" : "20px"};overflow:hidden;margin:0 ${dark ? "8px" : bold ? "0" : "16px"}}
 header{padding:32px 24px ${bold ? "28px" : "8px"};text-align:center;${bold ? `background:${c.accent};color:${ink};` : ""}}.mark{margin:0 auto 18px;max-width:240px}.mark img{display:block;max-width:100%;max-height:110px;margin:0 auto;${bold || dark ? "background:#fff;padding:12px;border-radius:14px;" : ""}}.mark.pale img{background:${bold || dark ? "transparent" : c.accent};padding:14px;border-radius:14px}

@@ -189,15 +189,27 @@ class _CardPageState extends State<CardPage> {
 
   void _say(String words) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(words)));
 
-  CardPicturePainter _picture(CardState on, CardForm form) => CardPicturePainter(name: on.name, form: form, url: on.url, address: on.address, logo: _drawn);
+  CardPicturePainter _picture(CardState on, CardForm form, {bool tap = false}) => CardPicturePainter(name: on.name, form: form, url: on.url, address: on.address, logo: _drawn, tap: tap);
 
-  String _words(String url) => 'Here is our business card. Tap to call, message or save us:\n$url';
+  String _words(String url) => 'Here is our business card. Tap it to call, message or save us:\n$url';
 
-  /// The card itself, as a picture with its link underneath; where a picture cannot be shared, the link alone still goes.
+  bool _unsaved(CardState on) {
+    if (!on.mayChange || _form.changesFrom(on.form).isEmpty) return false;
+    _say('You have changed your card. Save it first, so they get the new one.');
+    return true;
+  }
+
+  /// Its link: a chat draws the card itself under it (worker/src/preview-picture.ts), and tapping the card opens it. A photo in a chat cannot do that.
   Future<void> _send() async {
+    final on = _on;
+    if (on != null && !_unsaved(on)) await _sendLink(copy: false);
+  }
+
+  /// The card as a photo with a code to scan, for where a link shows no picture; where a picture cannot be shared, the link alone still goes.
+  Future<void> _sendPicture() async {
     final on = _on, url = on?.url;
     if (on == null || url == null || _sending) return;
-    if (on.mayChange && _form.changesFrom(on.form).isNotEmpty) return _say('You have changed your card. Save it first, so they get the new one.');
+    if (_unsaved(on)) return;
     setState(() => _sending = true);
     var shared = false;
     try {
@@ -253,10 +265,11 @@ class _CardPageState extends State<CardPage> {
     final url = on.url;
     if (url == null) return Text(on.form.live && on.blocked != null ? on.blocked! : on.mayChange ? 'Nobody can open your card yet. Save it below and it gets its own link.' : 'There is no card to send yet.', key: const Key('card-off'), style: _quiet);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      FilledButton.icon(key: const Key('card-send'), onPressed: _sending ? null : _send, style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send my card')),
-      const Padding(padding: EdgeInsets.only(top: 8), child: Text('Choose WhatsApp, then who it is for. The picture goes with your link under it.', textAlign: TextAlign.center, style: _quiet)),
+      FilledButton.icon(key: const Key('card-send'), onPressed: _send, style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send my card')),
+      const Padding(padding: EdgeInsets.only(top: 8), child: Text('WhatsApp opens. Choose who it is for, wait a moment for your card to appear, then send. When they tap the card, it opens.', textAlign: TextAlign.center, style: _quiet)),
       Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
         TextButton(key: const Key('card-show-code'), onPressed: () => _code(url), child: const Text('Show a code to scan')),
+        TextButton(key: const Key('card-send-picture'), onPressed: _sending ? null : _sendPicture, child: Text(_sending ? 'One moment…' : 'Send it as a photo')),
         TextButton(key: const Key('card-copy'), onPressed: () => _sendLink(copy: true), child: const Text('Copy the link')),
         TextButton(key: const Key('card-look'), onPressed: () => _look(url), child: const Text('See what they see')),
       ]),
@@ -270,7 +283,7 @@ class _CardPageState extends State<CardPage> {
     if (on == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_refused!, key: const Key('card-refused'), textAlign: TextAlign.center), TextButton(onPressed: () { setState(() => _loading = true); _load(); }, child: const Text('Try again'))])));
     final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty, shown = on.mayChange ? form : on.form, own = shown.design == 'own' ? _own : null;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 110), children: [
-      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: own != null ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(own, key: const Key('card-own'), semanticLabel: 'Your printed card', gaplessPlayback: true)) : CardPicture(painter: _picture(on, shown)))),
+      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: own != null ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(own, key: const Key('card-own'), semanticLabel: 'Your printed card', gaplessPlayback: true)) : CardPicture(painter: _picture(on, shown, tap: true)))),
       if (_readOff != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_readOff!, key: const Key('card-read-off'), textAlign: TextAlign.center, style: _quiet)),
       const SizedBox(height: 14),
       _share(on),

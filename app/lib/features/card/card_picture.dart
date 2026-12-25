@@ -23,11 +23,14 @@ List<String> cardPictureLines(CardForm form, {String? address}) {
 }
 
 class CardPicturePainter extends CustomPainter {
-  const CardPicturePainter({required this.name, required this.form, this.url, this.address, this.logo});
+  const CardPicturePainter({required this.name, required this.form, this.url, this.address, this.logo, this.tap = false});
   final String name;
   final CardForm form;
   final String? url, address;
   final ui.Image? logo;
+
+  /// The card as it is under its link, where a tap opens it: it says so, and needs no code to scan.
+  final bool tap;
 
   static const Size size = Size(1120, 640);
   static const double _edge = 52, _split = 604, _code = 156;
@@ -108,13 +111,18 @@ class CardPicturePainter extends CustomPainter {
     // how to reach it, above the code
     final right = dark ? onAccent : _ink, address = url;
     const x = _split + 40, across = 1120 - x - 40;
-    final (ways, _) = _column(size.height - _edge * 2 - (address == null ? 0 : _code + 20), (k) => <(TextPainter, double)>[
+    final (ways, _) = _column(size.height - _edge * 2 - (address == null ? 0 : tap ? 78 : _code + 20), (k) => <(TextPainter, double)>[
           if (form.of('person').isNotEmpty) (_fit(form.of('person'), across, 40 * k, right, weight: FontWeight.w700), form.of('role').isEmpty ? 18 * k : 0),
           if (form.of('role').isNotEmpty) (_fit(form.of('role'), across, 30 * k, right.withAlpha(215)), 18 * k),
           for (final l in cardPictureLines(form, address: this.address)) (_fit(l, across, 32 * k, right), 8 * k),
         ]);
     _write(canvas, ways, x, _edge);
-    if (address != null) {
+    if (address != null && tap) {
+      final back = dark ? onAccent : accent, words = _words('Tap to call or save', 400, 26, dark ? accent : onAccent, weight: FontWeight.w700, lines: 1);
+      final box = Rect.fromLTWH(size.width - 40 - words.width - 52, size.height - _edge - 58, words.width + 52, 58);
+      canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(29)), Paint()..color = back);
+      words.paint(canvas, Offset(box.left + 26, box.center.dy - words.height / 2));
+    } else if (address != null) {
       final box = Rect.fromLTWH(size.width - 40 - _code, size.height - _edge - _code, _code, _code);
       canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(12)), Paint()..color = Colors.white);
       final ink = Paint()

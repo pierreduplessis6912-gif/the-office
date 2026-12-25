@@ -198,7 +198,7 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const card = await outer.handleSharedPage(w.env, new URL(longOne.url), 'WhatsApp/2.24'), html = await card.text();
   check(card.headers.get('Content-Type').includes('text/html') && /og:title" content="[^"]*Invoice/i.test(html) && /From Zululand Flooring/.test(html) && !/R[0-9]/.test(html) && !html.includes(sh.to), 'the card WhatsApp draws says what it is and who from, never an amount or who it is for');
   // ---- the business's logo on that card (Pierre, 2026-12-24: "is there a way that we can have a business logo or card link") ----
-  check(!/og:image/.test(html), 'with no logo the card is only words');
+  check(/og:image" content="/.test(html) && /summary_large_image/.test(html), 'and has a picture, logo or not');
   const { makePng } = require('./logo-prep.test.js'), P = kit.bundle('preview-picture.ts', 'preview-picture'), prep = kit.bundle('logo-prep.ts', 'logo-prep'), files = new Map();
   files.set('logos/eng-a/1.png', new Uint8Array(makePng(600, 200, 6, (x, y) => (x >= 100 && x < 500 && y >= 50 && y < 150 ? [200, 40, 40, 255] : [0, 0, 0, 0]))));
   await eng.facts.setBrand(w.env, { logo: { key: 'logos/eng-a/1.png', originalKey: 'logos/eng-a/1-original.png', format: 'png', width: 600, height: 200, bytes: 900, crop: null, quality: 'ok' } }, CTX);
@@ -207,15 +207,22 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   const card2 = await (await outer.handleSharedPage(withFiles, new URL(longOne.url), 'WhatsApp/2.24')).text(), at = ((card2.match(/og:image" content="([^"]+)"/) || [])[1] || '').replace(/&#38;/g, '&');
   check(at.startsWith('https://x.example/engine/share/') && /og:site_name" content="Zululand/.test(card2), `with a logo the card names a picture and the business (${at.slice(0, 60)})`);
   const pic = await outer.handleSharedPage(withFiles, new URL(at), BROWSER), dots = await prep.decodePng(new Uint8Array(await pic.arrayBuffer()));
-  check(pic.status === 200 && pic.headers.get('Content-Type') === 'image/png' && dots.width === P.CARD.width && dots.height === P.CARD.height && dots.px(400, 210).slice(0, 3).join() === '200,40,40' && dots.px(5, 5).slice(0, 3).join() === '255,255,255', 'it is the logo, in the middle of a plain card');
+  const reds = () => { let n = 0; for (let y = 56; y < 260; y += 4) for (let x = 56; x < 420; x += 4) if (dots.px(x, y).slice(0, 3).join() === '200,40,40') n++; return n; };
+  check(pic.status === 200 && pic.headers.get('Content-Type') === 'image/png' && dots.width === P.CARD.width && dots.height === P.CARD.height && reds() > 100, `the logo is on it (${reds()})`);
+  const inked = (d, x0, x1, y0, y1) => { let n = 0; for (let y = y0; y < y1; y += 2) for (let x = x0; x < x1; x += 2) if (d.px(x, y)[0] < 90) n++; return n; };
+  check(inked(dots, 640, 1150, 60, 150) > 300 && inked(dots, 640, 1150, 230, 320) > 100, 'with what it is and its dates written large');
   check((await openedNow()) === opensBefore, 'and fetching it is not the customer opening the invoice');
   // a link nobody has opened yet: only the picture is fetched, by something that looks like a phone
   const fresh = (await (await outer.handlePrintDoor(w.env, new URL('https://x.example/engine/export/share?record=document/' + inv.id), owner)).json()).result, freshLong = await S.expand(new Request(fresh.url), w.env);
   await outer.handleSharedPage(withFiles, new URL(freshLong.url + '&picture=1'), BROWSER);
   check((await eng.shares.sharesOf(w.env, inv.id)).find((x) => x.shareId === fresh.shareId).opens === 0, 'even when nobody has opened that link before');
-  const pale = await P.previewPicture(new Uint8Array(makePng(300, 100, 6, (x) => (x > 50 && x < 250 ? [255, 255, 255, 255] : [0, 0, 0, 0]))), 'png', true, '#1F3A5F');
-  check((await prep.decodePng(pale.bytes)).px(5, 5).slice(0, 3).join() === '31,58,95', 'a white logo lies on the business\'s own colour');
-  check((await P.previewPicture(new Uint8Array([1, 2, 3]), 'png', false)) === null && (await outer.handleSharedPage({ ...w.env, OFFICE_VAULT: { get: async () => null } }, new URL(at), BROWSER)).status === 404, 'a logo that cannot be read is left out');
+  const M = { title: 'Quotation', subtitle: '#12', business: { name: 'Dube & Sons', lines: [] }, brand: { accent: '#1F3A5F' }, meta: [['Issued', '2026-12-15'], ['Reference', 'For Mrs Naidoo'], ['Valid until', '2027-01-14']] }, asDots = async (b) => prep.decodePng(b), white = makePng(300, 100, 6, (x) => (x > 50 && x < 250 ? [255, 255, 255, 255] : [0, 0, 0, 0]));
+  const d1 = await asDots(await P.documentPicture(M, null)), d2 = await asDots(await P.documentPicture(M, { bytes: new Uint8Array(white), format: 'png', pale: true })), d3 = await asDots(await P.documentPicture(M, { bytes: new Uint8Array([1, 2, 3]), format: 'png', pale: false }));
+  check(d1.px(5, 5).slice(0, 3).join() === '31,58,95' && d1.px(130, 80).slice(0, 3).join() === '255,255,255' && d2.px(120, 100).slice(0, 3).join() === '255,255,255' && d2.px(50, 50).slice(0, 3).join() === '31,58,95', 'the business\'s colour is on it, and a white logo lies on that colour');
+  check(JSON.stringify([d3.px(130, 80), d3.px(130, 130)]) === JSON.stringify([d1.px(130, 80), d1.px(130, 130)]), 'a logo that cannot be read leaves the first letters');
+  const same = async (m) => Buffer.from(await P.documentPicture(m, null)).toString('base64'), plain = await same(M);
+  check((await same({ ...M, meta: M.meta.filter(([k]) => k !== 'Reference') })) === plain && (await same({ ...M, to: { heading: 'Bill to', lines: ['Naidoo'] }, totals: [{ label: 'Total', value: 'R6 670.00' }], notes: ['secret'] })) === plain && (await same({ ...M, subtitle: '#13' })) !== plain, 'nothing but what it is and its dates is on it: no amount, no customer, no reference');
+  check((await P.documentPicture({ ...M, business: { name: '\u4e2d\u6587', lines: [] } }, null)) === null, 'a name it cannot write is left to the words under the picture');
   await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: JSON.stringify({ documentId: inv.id }) }), w.env, owner);
   check((await outer.handleSharedPage(w.env, new URL(longOne.url), BROWSER)).status === 404, 'stopping it stops the short link too');
   check((await outer.handleSharedPage(withFiles, new URL(at), 'WhatsApp/2.24')).status === 404, 'and the picture with it');

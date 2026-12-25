@@ -11,8 +11,8 @@ import { invokeRead, type Member } from "./engine/operations";
 import { permissionsFor } from "./engine/permissions";
 import { bytesToBase64 } from "./ai";
 import { logoBytes } from "./engine-print-logo";
-import { jpegSize } from "./logo-prep";
-import { previewPicture } from "./preview-picture";
+import { type ImagesLike, jpegSize } from "./logo-prep";
+import { cardPicture, ownPicture } from "./preview-picture";
 import type { Env } from "./types";
 
 export const isCardDoor = (path: string): boolean => path === "/engine/card";
@@ -52,9 +52,11 @@ export async function handlePublicCard(env: Env, url: URL): Promise<Response> {
   if (part === "page") return out(cardHtml(card, at, url.origin), "text/html; charset=utf-8", { "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
   if (part === "contact") return out(cardContact(card, `${url.origin}${at}`), "text/vcard; charset=utf-8", { "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${card.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "contact"}.vcf"` });
   if (part === "photo") { const own = card.picture ? await logoBytes(env, card.picture.key).catch(() => null) : null; return own ? out(own, "image/jpeg", { "Cache-Control": "public, max-age=300" }) : cardOff(); }
-  const bytes = card.logo ? await logoBytes(env, card.logo.key).catch(() => null) : null;
-  if (!card.logo || !bytes) return cardOff();
-  if (part === "logo") return out(bytes, card.logo.format === "jpeg" ? "image/jpeg" : "image/png", { "Cache-Control": "public, max-age=300" });
-  const p = await previewPicture(bytes, card.logo.format, !!card.logo.pale, card.accent).catch(() => null);
-  return p ? out(p.bytes, p.type, { "Cache-Control": "public, max-age=300" }) : cardOff();
+  const bytes = card.logo ? await logoBytes(env, card.logo.key).catch(() => null) : null, images = (env as unknown as { IMAGES?: ImagesLike }).IMAGES;
+  if (part === "logo") return card.logo && bytes ? out(bytes, card.logo.format === "jpeg" ? "image/jpeg" : "image/png", { "Cache-Control": "public, max-age=300" }) : cardOff();
+  // the picture under the link, which in a chat IS the card: tapping it opens the page
+  const own = card.picture ? await logoBytes(env, card.picture.key).catch(() => null) : null;
+  if (own) return out(await ownPicture(own, images), "image/jpeg", { "Cache-Control": "public, max-age=300" });
+  const drawn = await cardPicture(card, card.logo && bytes ? { bytes, format: card.logo.format, pale: !!card.logo.pale } : null, images).catch(() => null);
+  return drawn ? out(drawn, "image/png", { "Cache-Control": "public, max-age=300" }) : cardOff();
 }

@@ -66,3 +66,13 @@ Pierre, 2026-12-25: Directions on the card "is an awesome feature however I dont
 - The spot follows the address on the card: a business that does not show its address does not show its spot, on the page or in the saved contact.
 - The phone app now asks for location, only when "I'm there now" is tapped, once, never in the background (package `geolocator`).
 - Not proven until it is tried: the phone's own location, and a real shared Google Maps link.
+
+## 8. The picture under a link, and a card that opens when it is tapped
+
+Pierre, 2026-12-25, after trying both on his phone: "the link for quotations show only the logo, it looks a little bare. Then on the business card can we look at embedding the link on to card so tapping the actual card opens the options".
+
+- **A photo in a chat cannot carry a link; the picture a chat app shows under a link can be tapped, and opens it.** So "Send my card" sends the link again, and the picture under it is now the card itself, in the look the business chose, with "Tap to call or save" where the photo has its code. Tapping it opens the page with Call, WhatsApp, Email, Directions and Save. "Send it as a photo" stays for where links show no picture, with the code to scan.
+- **Quotes, invoices and other shared documents** get a card of their own under the link: the business's colour, logo or first letters and name, what it is and its number, and its dates. No amount and no customer name is on it: chat apps' own machines fetch it too, and the message says the amount already.
+- Every link has a picture now, with or without a logo. A photographed printed card is shown whole.
+- The Worker draws them itself (`worker/src/preview-picture.ts` on `worker/src/picture.ts`, about 60 ms, under 100 KB), from what is on record when it is asked, with the app's own two typefaces kept as small pictures of letters (`picture-letters.ts`, made by `tools/build/make-letters.py`). A name in an alphabet it does not have is left to the words under the picture.
+- The sender's phone draws the picture, so it needs a moment before Send is pressed, and "Disable link previews" in WhatsApp must be off. A chat may keep an old picture of a link for a while; the picture's address changes with the card to shorten that.

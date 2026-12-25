@@ -58,7 +58,7 @@ export function jpegSize(b: Uint8Array): { width: number; height: number } | nul
 const stream = (b: Uint8Array): ReadableStream => new Blob([b]).stream();
 async function inflate(b: Uint8Array): Promise<Uint8Array> { return new Uint8Array(await new Response(stream(b).pipeThrough(new DecompressionStream("deflate"))).arrayBuffer()); }
 
-interface Decoded { width: number; height: number; px: (x: number, y: number) => [number, number, number, number] }
+export interface Decoded { width: number; height: number; px: (x: number, y: number) => [number, number, number, number] }
 export async function decodePng(b: Uint8Array): Promise<Decoded | null> {
   if (sniff(b) !== "png") return null;
   let i = 8, w = 0, h = 0, depth = 0, ctype = 0, interlace = 0;

@@ -171,7 +171,7 @@ void main() {
     await show(t, api, shared: shared);
     expect(find.byKey(const Key('card-own')), findsOneWidget);
     expect(find.byKey(const Key('card-design-own')), findsOneWidget);
-    await t.tap(find.byKey(const Key('card-send')));
+    await t.tap(find.byKey(const Key('card-send-picture')));
     await settle(t);
     expect(shared.single.$1, api.photo);
     expect(shared.single.$3, 'sample-floors-card.jpg');

@@ -97,7 +97,7 @@ void main() {
   // drawing a picture is real work outside the test's own clock
   Future<void> send(WidgetTester t) async {
     await t.runAsync(() async {
-      await t.tap(find.byKey(const Key('card-send')));
+      await t.tap(find.byKey(const Key('card-send-picture')));
       for (var i = 0; i < 50; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 20));
       }
@@ -105,13 +105,19 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('a card that is on is sent as a picture with its link under it, copied, looked at and scanned', (t) async {
+  testWidgets('a card that is on is sent as its link, or as a photo with the link under it, copied, looked at and scanned', (t) async {
     final opened = <Uri>[], copied = <String>[], shared = <(Uint8List, String, String)>[];
     await show(t, _body(live: true, settings: <String, Object?>{'headline': 'Floors'}), opened: opened, copied: copied, sharer: (png, words, name) async {
       shared.add((png, words, name));
       return true;
     });
     expect(find.byKey(const Key('card-picture')), findsOneWidget);
+    await t.tap(find.byKey(const Key('card-send')));
+    await t.pumpAndSettle();
+    expect(opened.single.host, 'wa.me', reason: 'the card goes as its link, so that a tap on it opens it');
+    expect(opened.single.queryParameters['text'], endsWith('\nhttps://x.example/c/sample-floors-abcdefghjk'));
+    expect(shared, isEmpty);
+    opened.clear();
     await send(t);
     expect(shared.single.$1.sublist(1, 4), 'PNG'.codeUnits);
     expect(shared.single.$2, endsWith('\nhttps://x.example/c/sample-floors-abcdefghjk'));
