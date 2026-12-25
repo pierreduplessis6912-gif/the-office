@@ -1,5 +1,4 @@
 // THE BUSINESS CARD on the phone (docs/decisions/business-card.md): made from what is on record, seen while it is changed, only the changes sent, and shared by its own link. Run in CI.
-import 'dart:convert';   // TEMPORARY-LOOK
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -167,8 +166,6 @@ void main() {
       ]) {
         final png = await CardPicturePainter(name: name, form: form, url: tag == 'bare' ? null : 'https://office.websitehub.co.za/c/sample-floors-and-blinds-htxcq8pkan', logo: mark).png();
         expect(png.length, inInclusiveRange(3000, 600000), reason: tag);
-        final b64 = base64Encode(png);   // TEMPORARY-LOOK
-        for (var i = 0; i < b64.length; i += 4000) { print('PIC $tag ${b64.substring(i, i + 4000 > b64.length ? b64.length : i + 4000)}'); }   // TEMPORARY-LOOK
       }
     });
   });

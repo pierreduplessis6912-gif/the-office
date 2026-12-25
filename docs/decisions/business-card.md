@@ -33,4 +33,13 @@ Pierre sent the card to himself on WhatsApp: plain text and a link, no card, and
 - **Cause (found 2026-12-25):** the front door opens a signed link only for a business in the shared register (`routing.ts`, `businessExists`). A business that signs up is put there; the staging sample business was made by an administrator and never was. The app worked because a signed-in request does not ask the register.
 - **Fix:** on a rehearsal deployment only, making or refreshing a sample business also registers it (`registerRehearsal`, `debug.ts`). The next staging run does the refresh, so links already sent open again. Production is unchanged.
 - **Why no test saw it:** each step was tested alone. `tools/front-door-links.test.js` now opens a card, its contact and an invoice from the short address through the real front door.
-- **Still open, waiting for his word:** sending the card as a picture with the link under it, instead of a sentence with a link.
+
+## 5. The card goes as a picture
+
+Pierre, 2026-12-25, of the first card he sent himself: "Not really the card I was hoping for"; of the drawing of this one: "That looks so smart".
+
+- **Send my card** makes a picture the shape of a printed card (`app/lib/features/card/card_picture.dart`): logo or first letters, name, line, person, phone, WhatsApp when it is another number, email, website, area, and a code to scan. The link goes under it. The three designs, the hidden email and the home address follow the same choices as the page.
+- The same painter draws it on the screen and into the file, at one size on every phone. Long names and addresses are made smaller until they fit whole.
+- It goes through the phone's own share screen (`app/lib/data/share_picture.dart`, package `share_plus`): the person picks WhatsApp and who it is for. A picture cannot be put straight into one customer's chat by a link. Where sharing is not possible, the link alone still goes.
+- An unsaved change must be saved before sending, so the picture and the page say the same.
+- Not proven until he tries it: WhatsApp keeping the words and link under the picture on his phone.
