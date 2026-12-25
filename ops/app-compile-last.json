@@ -1,13 +1,18 @@
 {
- "commit": "4629ac5",
- "when": "2026-12-25T19:50:28.182974+00:00",
- "analyze": "failure",
- "analyze_errors": 1,
- "analyze_error_lines": [
-  "error \u2022 A value of type 'Object?' can't be returned from the method 'listen' because it has a return type of 'Future<String?>' \u2022 lib/data/speech_input_device.dart:102:12 \u2022 return_of_invalid_type"
- ],
- "tests": "skipped",
+ "commit": "e0e051f",
+ "when": "2026-12-25T20:01:30.122084+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "success",
  "failing_lines": [],
- "test_tail": [],
- "build": "skipped"
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "::endgroup::",
+  "",
+  "\ud83c\udf89 940 tests passed."
+ ],
+ "build": "success"
 }
