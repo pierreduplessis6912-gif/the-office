@@ -99,7 +99,8 @@ class DeviceSpeechInput implements SpeechInput, LiveSpeech {
     final failedBefore = _languageFailed;
     var words = await _once();
     if (words == null && _languageFailed && !failedBefore) words = await _once();   // the phone could not use the language asked for
-    return words == null && networkFault(_error) ? _withoutSignal() : words;
+    if (words == null && networkFault(_error)) return _withoutSignal();
+    return words;
   }
 
   /// The phone hears by itself when it has a language on it; otherwise the person is told why nothing was heard.
