@@ -76,3 +76,11 @@ Pierre, 2026-12-25, after trying both on his phone: "the link for quotations sho
 - Every link has a picture now, with or without a logo. A photographed printed card is shown whole.
 - The Worker draws them itself (`worker/src/preview-picture.ts` on `worker/src/picture.ts`, about 60 ms, under 100 KB), from what is on record when it is asked, with the app's own two typefaces kept as small pictures of letters (`picture-letters.ts`, made by `tools/build/make-letters.py`). A name in an alphabet it does not have is left to the words under the picture.
 - The sender's phone draws the picture, so it needs a moment before Send is pressed, and "Disable link previews" in WhatsApp must be off. A chat may keep an old picture of a link for a while; the picture's address changes with the card to shorten that.
+
+## 9. The picture is ready before the chat is open
+
+Pierre, 2026-12-25, 15:43: "The invoice link doesnt show a pic". The words had come under the link without it. The server answered with the right picture when asked the way WhatsApp asks, but drew it only then, his logo of 1024 x 2000 dots included. A chat app gives it a moment and then goes without. (That it was the time and not something else is the most likely reading, not proven.)
+
+- A picture is now drawn when the link is made, or when the card's screen is opened, and kept (`worker/src/kept-picture.ts`). When the chat asks, it is only handed over.
+- It is kept under a name made from everything that is on it: a new due date, name, logo or colour asks for a new one.
+- A link's picture has a short address too: the link with `/picture` behind it.

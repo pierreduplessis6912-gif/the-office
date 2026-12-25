@@ -13,6 +13,8 @@ const objectState = (id) => {
 module.exports = kit.guard('front door links', async ({ check }) => {
   const app = kit.bundle('index.ts', 'front-door'), shared = kit.makeWorld(), objects = new Map(), B = 'sample-co';
   const env = { ...shared.env, BUSINESS_ID: undefined, BUSINESS_MODE: 'object', ENGINE_REHEARSAL: '1', SESSION_SECRET: 's'.repeat(40), ADMIN_KEY: 'k-admin', ADMIN_CONFIRM_KEY: 'k-confirm', ENVIRONMENT: 'staging' };
+  const vault = new Map(), reads = [], copy = (v) => new Uint8Array(v).slice().buffer;
+  env.OFFICE_VAULT = { get: async (k) => { reads.push(k); return vault.has(k) ? { arrayBuffer: async () => copy(vault.get(k)) } : null; }, put: async (k, v) => { vault.set(k, copy(v)); }, head: async () => null, delete: async (k) => { vault.delete(k); }, list: async () => ({ objects: [], truncated: false }) };
   env.BUSINESS = { idFromName: (n) => n, get: (n) => { if (!objects.has(n)) objects.set(n, new app.BusinessObject(objectState(n.replace(/^business-/, '')), env)); return objects.get(n); } };
   const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} };
   const call = (path, { method = 'GET', body, headers = {} } = {}) => app.default.fetch(new Request('https://office.example' + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), env, ctx);
@@ -40,6 +42,15 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   // ---- an invoice link ----
   const doc = await json(await call('/engine/export/share?record=document/1', { headers: me })), found = JSON.stringify(doc).match(/\/d\/[a-z0-9-]+/);
   if (found) { const inv = await call(found[0]); check(inv.status === 200, `a customer opens an invoice from its short link (${inv.status})`); } else check(false, `no short invoice link: ${JSON.stringify(doc).slice(0, 300)}`);
+
+  // ---- the picture under it, as a chat app fetches it: ready before anybody asks (2026-12-25: an invoice reached WhatsApp without one) ----
+  const robot = { headers: { 'User-Agent': 'WhatsApp/2.24.25 A' } }, kept = () => [...vault.keys()].filter((k) => k.includes('previews/')), before = kept();
+  check(before.length === 2, `the card's picture and the invoice's are kept before either is sent (${JSON.stringify(before)})`);
+  const page1 = await (await call(found[0], robot)).text(), img = ((page1.match(/og:image" content="([^"]+)"/) || [])[1] || '').replace(/&#38;/g, '&').replace('https://office.example', '');
+  reads.length = 0; const shot = await call(img, robot), size = (await shot.arrayBuffer()).byteLength;
+  check(shot.status === 200 && shot.headers.get('Content-Type') === 'image/png' && size > 10000 && JSON.stringify(kept()) === JSON.stringify(before) && !reads.some((k) => k.includes('logos/')), `it is handed over, not drawn again (${shot.status} ${size})`);
+  check((await call(found[0] + '/picture')).headers.get('Content-Type') === 'image/png', 'and it has a short address of its own');
+  await propose('business.profile.set', { legalName: 'Renamed Floors' }); await call(img, robot); check(kept().length === 3, 'when what is on it changes, a new one is drawn');
 
   // ---- the register ----
   const rows = () => shared.db.prepare('SELECT id, name, status FROM businesses').all();

@@ -12,6 +12,7 @@ import type { Env } from "./types";
 import type { Member } from "./engine/operations";
 import { looksLikePreview } from "./engine/shares";
 import { shorten } from "./short-links";
+import { keptPicture } from "./kept-picture";
 import type { ImagesLike } from "./logo-prep";
 import { CARD, documentPicture } from "./preview-picture";
 
@@ -23,12 +24,22 @@ const statusFor = (code: string): number => (code === "not_permitted" ? 403 : co
 const refusal = (o: { status: string; code?: string; message?: string; candidates?: unknown }): Response =>
   o.status === "ambiguous" ? Response.json({ status: "ambiguous", candidates: o.candidates }) : Response.json({ error: o.code, message: o.message }, { status: statusFor(o.code ?? "") });
 
+/** The picture under a document's link: kept, or drawn now. */
+function pictureOf(env: Env, m: PrintModel): Promise<{ bytes: Uint8Array; type: string } | null> {
+  const mark = m.brand.logo;
+  return keptPicture(env, ["document", m.title, m.subtitle, m.business.name, m.brand.accent, m.meta, mark?.key, mark?.pale], async () => {
+    const bytes = mark ? await logoBytes(env, mark.key).catch(() => null) : null, drawn = await documentPicture(m, mark && bytes ? { bytes, format: mark.format, pale: !!mark.pale } : null, (env as unknown as { IMAGES?: ImagesLike }).IMAGES);
+    return drawn && { bytes: drawn, type: "image/png" };
+  });
+}
+
 export const isPrintDoor = (path: string): boolean => path === "/engine/export" || path === "/engine/export/link" || path === "/engine/export/share";
 
 export async function handlePrintDoor(env: Env, url: URL, member: Member): Promise<Response> {
   if (url.pathname === "/engine/export/share") {
     const made = await makeShare(env, member, url.searchParams.get("record"), CUSTOMER_LINK_TTL_MS);
     if (made.status !== "ok") return refusal(made);
+    try { const o = await openShareLink(env, made.path); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* the link is worth sending without a picture */ }   // ready before the chat is open
     const sig = await signDocumentPath(env, made.path, CUSTOMER_LINK_TTL_MS);
     const long = `${made.path}?sig=${sig}`, short = await shorten(env, long, made.title, CUSTOMER_LINK_TTL_MS);
     return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message: made.to.message, shareId: made.shareId, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
@@ -53,7 +64,7 @@ export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function previewCard(model: PrintModel, picture: string): Response {
   const title = model.subtitle ? `${model.title} ${model.subtitle}` : model.title, from = model.business.name.trim();
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website">${from ? `<meta property="og:site_name" content="${esc(from)}">` : ""}<meta property="og:image" content="${esc(picture)}"><meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}"><meta property="og:image:alt" content="${esc(from ? `${title}, ${from}` : title)}"><meta name="twitter:card" content="summary_large_image"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website">${from ? `<meta property="og:site_name" content="${esc(from)}">` : ""}<meta property="og:image" content="${esc(picture)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}"><meta property="og:image:alt" content="${esc(from ? `${title}, ${from}` : title)}"><meta name="twitter:card" content="summary_large_image"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
@@ -61,10 +72,9 @@ export async function handleSharedPage(env: Env, url: URL, userAgent: string | n
   const wantsPicture = url.searchParams.get("picture") === "1";
   const o = await openShareLink(env, url.pathname, { userAgent: wantsPicture ? null : userAgent });   // fetching the picture is not the customer opening the document
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
-  const mark = o.model.brand.logo;
   if (wantsPicture) {
-    const bytes = mark ? await logoBytes(env, mark.key).catch(() => null) : null, drawn = await documentPicture(o.model, mark && bytes ? { bytes, format: mark.format, pale: !!mark.pale } : null, (env as unknown as { IMAGES?: ImagesLike }).IMAGES).catch(() => null);
-    return drawn ? new Response(drawn, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
+    const drawn = await pictureOf(env, o.model);
+    return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
   const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : await pdfResponse(o.model, env);

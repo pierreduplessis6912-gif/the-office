@@ -32,12 +32,12 @@ export const isShortPath = (path: string): boolean => path.startsWith("/d/");
 
 /** The request a short link stands for, with the long address in place of the short one; null when there is no such link or it has ended. */
 export async function expand(request: Request, env: Env, now = Date.now()): Promise<Request | null> {
-  const url = new URL(request.url), m = url.pathname.match(/^\/d\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10})$/);
+  const url = new URL(request.url), m = url.pathname.match(/^\/d\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10})(\/picture)?$/);
   if (!m || (request.method !== "GET" && request.method !== "HEAD")) return null;
   try {
     const row = await shared(env).prepare("SELECT target FROM short_links WHERE code = ? AND expires_at > ?").bind(m[1], now).first<{ target: string }>();
     // the front door has no session to offer here, and must not pass one on: the document opens for anybody with the link, as itself
-    return row ? new Request(url.origin + row.target, { method: "GET", headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } }) : null;
+    return row ? new Request(`${url.origin}${row.target}${m[2] ? "&picture=1" : ""}`, { method: "GET", headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } }) : null;
   } catch { return null; }   // no table yet: no link was ever made
 }
 

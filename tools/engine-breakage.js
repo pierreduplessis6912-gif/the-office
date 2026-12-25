@@ -430,6 +430,8 @@ const MUTATIONS = [
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: nobody is told who they were taken to be', find: 'const told = opts?.explain && took &&', replace: 'const told = false && took &&' },
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/names.ts', name: 'by ear: sound alone is enough, however far apart', find: ' && d <= longest / 2)', replace: ')' },
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/story-speech.ts', name: 'by ear: a shop described in words gives only what holds every word', find: 'if ((kind || none) && words1.trim()', replace: 'if (none && words1.trim()' },
+  { suite: 'front-door-links.test.js', file: 'worker/src/engine-print.ts', name: 'link picture: it is drawn only when the chat asks for it', find: 'if (o.status === "ok") await pictureOf(env, o.model); }', replace: '}' },
+  { suite: 'front-door-links.test.js', file: 'worker/src/kept-picture.ts', name: 'link picture: an old one is shown after a change', find: 'JSON.stringify([DRAWING, facts])', replace: 'JSON.stringify([DRAWING, (facts as unknown[])[0]])' },
   { suite: 'engine-print.test.js', file: 'worker/src/preview-picture.ts', name: 'link picture: a reference the business typed is on it', find: 'm.meta.filter(([k, v]) => DATED.includes(k) && /^\\d{4}-\\d{2}-\\d{2}/.test(v)).slice(0, 2)', replace: 'm.meta.slice(0, 2)' },
   { suite: 'engine-print.test.js', file: 'worker/src/engine-print.ts', name: 'logo card: fetching the picture counts as the customer opening it', find: 'userAgent: wantsPicture ? null : userAgent', replace: 'userAgent' },
   // the engine's MCP door (engine-mcp.test.js): the same door as a member; propose only, never approve
