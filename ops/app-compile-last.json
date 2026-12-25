@@ -1,27 +1,18 @@
 {
- "commit": "4a85081",
- "when": "2026-12-25T18:10:01.964149+00:00",
+ "commit": "0a04917",
+ "when": "2026-12-25T18:20:15.338251+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/item_card_test.dart: the item page shows the stock card and its pack sizes (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing Box \u00b7 2.6 m2 \u00b7",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/orb_everywhere_test.dart: every room has the orb, and it knows which one it is in (failed)",
-  "Expected: {'kind': 'room', 'key': 'expenses'}",
-  "Actual: {'kind': 'room', 'key': 'bills'}",
-  "Which: at location ['key'] is 'bills' instead of 'expenses'"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::933 tests passed, 2 failed."
+  "\ud83c\udf89 935 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
