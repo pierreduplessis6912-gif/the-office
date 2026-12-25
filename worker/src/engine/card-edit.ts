@@ -12,7 +12,7 @@ const CONTACT = ["contact.contactPerson", "contact.phone", "contact.email", "con
 /** By held action: the fields a person may correct on its card. "*" is any row of a list. */
 export const EDITABLE: Record<string, readonly string[]> = {
   "engine.party.create": ["name", ...CONTACT], "engine.party.edit": ["name", ...CONTACT],
-  "engine.quotation.create": ["issuedOn", "validUntil", "reference", ...PRICED], "engine.quotation.revise": ["issuedOn", "validUntil", "reference", ...PRICED],
+  "engine.quotation.create": ["newCustomer.on", "newCustomer.name", "newCustomer.phone", "newCustomer.email", "issuedOn", "validUntil", "reference", ...PRICED, "pricesAre"], "engine.quotation.revise": ["issuedOn", "validUntil", "reference", ...PRICED],
   "engine.credit_note.issue": ["reason", "issuedOn", "lines.*.quantityMilli", "lines.*.unitPriceMinor"], "engine.debit_note.issue": ["reason", "issuedOn", "lines.*.quantityMilli", "lines.*.unitPriceMinor"],
   "engine.credit_note.void": ["reason", "voidedOn"],
   "engine.payment.record": ["amountMinor", "occurredOn"], "engine.supplier_payment.record": ["amountMinor", "paidOn"], "engine.payment.refund": ["amountMinor", "refundedOn"], "engine.refund.record": ["amountMinor", "refundedOn"],
@@ -34,6 +34,8 @@ export const EDITABLE: Record<string, readonly string[]> = {
 };
 /** A choice from a short list (deliveries.ts fills in the answers), and words that may be left empty: only on a delivery, whose card is also its form. */
 const DELIVERY = "engine.delivery.arrive", CHOICES = ["locationId", "fate"], MAY_BE_EMPTY = ["deliveryNote", "note"];
+/** On a quote said in one sentence (spoken-quote.ts): what the sentence left open is chosen here. */
+const SPOKEN_CHOICES = ["newCustomer.on", "pricesAre"], SPOKEN_EMPTY = ["newCustomer.phone", "newCustomer.email"];
 /** Left out when a stock value is hidden from the person looking: what they may not see they may not change either. */
 const COSTS = ["unitCostMinor", "landedMinor", "amountMinor"];
 
@@ -67,11 +69,11 @@ export function editableFields(type: string, payload: Obj, hideCost: boolean, la
     return out;
   }
   for (const path of (EDITABLE[type] ?? []).flatMap((p) => spread(payload, p))) {
-    const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), choice = type === DELIVERY && CHOICES.includes(key), kind = choice ? "choice" : kindOf(key, v);
+    const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), choice = (type === DELIVERY && CHOICES.includes(key)) || (SPOKEN_CHOICES.includes(path) && v !== undefined), kind = choice ? "choice" : kindOf(key, v);
     if (kind === null || (hideCost && COSTS.includes(key))) continue;
     // a quantity typed in another unit (3 rolls), or one that is really a list of serial numbers, is held as several figures that must agree
     if ((key === "quantityMilli" || key === "unitCostMinor") && !path.includes(".") && (payload.entered !== undefined || payload.serials !== undefined)) continue;
-    out.push({ path, label: label(key), kind, value: v === null ? "" : shown(kind, v), ...(type === DELIVERY && MAY_BE_EMPTY.includes(key) ? { optional: true } : {}) });
+    out.push({ path, label: label(key), kind, value: v === null ? "" : shown(kind, v), ...((type === DELIVERY && MAY_BE_EMPTY.includes(key)) || SPOKEN_EMPTY.includes(path) ? { optional: true } : {}) });
   }
   return out;
 }

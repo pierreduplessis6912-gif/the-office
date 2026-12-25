@@ -9,6 +9,8 @@ if os.environ.get("MODELS", "").strip() == "problems":   # no questions at all: 
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app-problems.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "ask":   # the run for everything a person says to the orb (tools/ask-model-run.py, docs/decisions/orb-ask.md): same mode, same fresh business
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ask-model-run.py"), run_name="__main__"); sys.exit(0)
+if os.environ.get("MODELS", "").strip() == "quote":   # quotes from one sentence (tools/spoken-quote-run.py, docs/decisions/one-sentence-quote.md): same mode, same fresh business
+    import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "spoken-quote-run.py"), run_name="__main__"); sys.exit(0)
 BASE, BIZ, RUN = os.environ["BASE"], os.environ["BIZ"], os.environ["RUN"]
 COOKIE = os.environ["OWNER_C"]
 MODELS = [m for m in os.environ.get("MODELS", "").split() if m]

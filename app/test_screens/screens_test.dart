@@ -187,6 +187,14 @@ final Map<String, Scene> scenes = <String, Scene>{
       await c.shoot();
       await c.lower();
     },
+  '93 one sentence quote': (c) async {
+    await c.tap(find.byTooltip('Type instead'));
+    await c.t.enterText(find.byType(TextField), 'Quote Mrs Botha for forty square metres of click vinyl plank at R385 a metre plus fitting at R95 a metre');
+    await c.tap(find.byTooltip('Send'));
+    await c.settle(20);
+    await c.shoot();
+    await c.lower();
+  },
   '90 small orb': (c) async {
     await c.record('document', 'invoice');
     await c.tap(find.byKey(const Key('orb-button')));

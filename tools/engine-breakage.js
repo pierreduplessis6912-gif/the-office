@@ -11,6 +11,14 @@ const PLAN = 'capability-stock-count-plan.test.js', ISTOCK = 'engine-interpret-s
 
 const MUTATIONS = [
   // sent twice, done once, and what broke (reliability.md)
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: VAT that was not said is taken from the model', find: "&& /\\b(?:vat|v\\.a\\.t|tax", replace: "|| /\\b(?:vat|v\\.a\\.t|tax" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a price that was not said is filled in', find: "says(text, p / 100) ? p : 0", replace: "true ? p : 0" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a quantity that was not said is taken', find: "q !== 1 && !says(text, q)", replace: "q !== 1 && false" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a sound is taken for a new customer', find: "close.length > 0 ? \"\" : \"new\"", replace: "false ? \"\" : \"new\"" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a name that was not said becomes a customer', find: "!plain(text).includes(plain(name))", replace: "false" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: the same customer is added twice', find: "if (w.on === \"new\" && same)", replace: "if (false && same)" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a price with VAT in it is quoted as if before VAT', find: "are === \"incl_vat\" ? Math.round", replace: "false ? Math.round" },
+  { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/capabilities.ts', name: 'spoken quote: it is approved with something still to say', find: "if (needs.length) throw new EngineError(\"invalid_state\", `Before this can be approved, say:", replace: "if (false) throw new EngineError(\"invalid_state\", `Before this can be approved, say:" },
   { suite: 'sent-once.test.js', file: 'worker/src/sent-once.ts', name: 'sent once: a repeat is done again', find: "  if (before) {", replace: "  if (false) {" },
   { suite: 'sent-once.test.js', file: 'worker/src/sent-once.ts', name: 'sent once: another session gets the kept answer', find: "[getSessionToken(request), request.method", replace: "[request.method" },
   { suite: 'sent-once.test.js', file: 'worker/src/sent-once.ts', name: 'sent once: a corrected form gets the old answer', find: "request.headers.get(\"X-Step-Up\"), body]", replace: "request.headers.get(\"X-Step-Up\")]" },

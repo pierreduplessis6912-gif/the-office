@@ -27,6 +27,7 @@ import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } f
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
 import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
+import { kindOfName, partyOf, type NewCustomer } from "./spoken-quote";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
 import { arrivalOf, billOf, expenseOf, picturesOf, placeOf, planPages, stampPaper, type PaperInput } from "./papers";
 import { planBill, planBillVoid, planSupplierPayment, type BillInput, type PaymentInput } from "./bills";
@@ -320,6 +321,15 @@ export async function recordParty(env: Env, input: { kind: string; name: string;
     for (const role of roles) await run(tx, "INSERT INTO eng_party_role (party_id, role, event_id) VALUES (?, ?, ?)", row!.id, role, eventId);
     return { id: Number(row!.id), eventId };
   });
+}
+
+/** The customer of a quote said in one sentence: added, or taken from the books (and then also a customer). Runs in the quote's own transaction, so there is never one without the other. */
+export async function customerForQuote(env: Env, w: NewCustomer, ctx: Ctx): Promise<number> {
+  const contact = { ...(w.phone ? { phone: w.phone } : {}), ...(w.email ? { email: w.email } : {}) }, there = partyOf(w.on), p = there === null ? null : await partyProfile(env, there);
+  if (p === null) return (await recordParty(env, { kind: kindOfName(w.name), name: w.name, roles: ["customer"], ...(Object.keys(contact).length ? { contact } : {}) }, ctx)).id;
+  const missing = Object.fromEntries(Object.entries(contact).filter(([k]) => !(p.contact as Record<string, string>)[k])), addRoles = p.roles.includes("customer") ? [] : ["customer"];
+  if (addRoles.length || Object.keys(missing).length) await reviseParty(env, { partyId: p.id, ...(addRoles.length ? { addRoles } : {}), ...(Object.keys(missing).length ? { contact: missing } : {}) }, ctx);
+  return p.id;
 }
 
 // An EDIT to a party is a NEW FACT, never an update: the party's rows stay as they were created, and a party.revised event carries only what changed. What the party is now is derived from both (parties.ts).

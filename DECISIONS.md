@@ -485,6 +485,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [A lost connection keeps your words](docs/decisions/reliability.md) (new)
 - [What breaks reports itself](docs/decisions/reliability.md) (new)
 
+### [one-sentence-quote](docs/decisions/one-sentence-quote.md): A new customer and their quote from one sentence, and one approval (5 sections, listed 2026-12-25)
+
+- [What one sentence makes](docs/decisions/one-sentence-quote.md) (new)
+- [What was not said is asked on the card](docs/decisions/one-sentence-quote.md) (new)
+- [What a model may not do](docs/decisions/one-sentence-quote.md) (new)
+- [Pass rule for the real run](docs/decisions/one-sentence-quote.md) (new)
+- [Not built](docs/decisions/one-sentence-quote.md) (new)
+
 ### [screens](docs/decisions/screens.md): Every page is looked at before staging, and one look for all of them (4 sections, listed 2026-12-25)
 
 - [The pictures](docs/decisions/screens.md) (new)

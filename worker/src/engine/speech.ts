@@ -26,12 +26,14 @@ import { compareQuote, liveScenarios, marginOk, unlinkedLines } from "./quote-sc
 import { quoteCost } from "./quote-cost";
 import { setScenarioMargin } from "./facts";
 import { STORY_SPEECH } from "./story-speech";
+import { pricesAreFrom, type NewCustomer, type SaidLine } from "./spoken-quote";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
 export type Slot =
   | { kind: "text"; param: string; max?: number; optional?: true; inSentence?: true } // plain words, passed on as a parameter; with inSentence, the words must be IN the sentence (a name or a number is never the model's)
   | { kind: "enum"; param: string; values: readonly string[]; optional?: true; said?: true }   // one of a fixed list; with said, the SENTENCE must also say it (how something was paid is never a guess)
-  | { kind: "customer"; param: "partyId" | "partyName"; optional?: true; addFirst?: true }             // a customer, by name: resolved by the engine (ambiguous: asks; none: says so)
+  | { kind: "priced" }                                                                // what is quoted: [{what, quantity?, unit?, priceCents?, priceIs?}], held against the sentence (spoken-quote.ts)
+  | { kind: "customer"; param: "partyId" | "partyName"; optional?: true; addFirst?: true; orNew?: true }             // a customer, by name: resolved by the engine (ambiguous: asks; none: says so)
   | { kind: "supplier"; optional?: true; addFirst?: true }                                             // a supplier, by name: resolved to supplierId by the engine (ambiguous: asks; none: says so)
   | { kind: "item"; optional?: true }                                                 // a stock item, by name or code: resolved to itemId by the engine (ambiguous: asks; none: says so)
   | { kind: "party"; optional?: true; param?: "partyId" }                                                // a customer OR a supplier, by name (a customer first); resolved to its id
@@ -51,7 +53,7 @@ export type Slot =
   | { kind: "period"; optional?: true }                                               // a stretch of time by its word (story.ts periodOf), worked out from today into {from, to}
   | { kind: "reminders" };                                                            // one or several things the person says they need to do: [{what, about?, onJob?, when?}], at most ten; the words must be the person's own, a name and a day are checked by the engine                                               // a month or a financial year, worked out from the books' own year end
 
-export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; reminders?: ReminderItem[]; scope?: { kind: string; id: number } }
+export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; priced?: SaidLine[]; newCustomer?: NewCustomer; reminders?: ReminderItem[]; scope?: { kind: string; id: number } }
 /** A reminder as the runner worked it out: the person's words, a day the sentence itself said, and the record or page it is about (the page the person is on, unless they named someone else). */
 export interface ReminderItem { text: string; dueOn: string | null; dueTime: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
 export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
@@ -141,6 +143,7 @@ async function theCaseOf(env: Env, partyId: number, today: string, name: string)
 
 /** A question is never a statement that something happened: a write that must be SAID is not made from a sentence that asks. */
 const ASKING = [/\?/, /^\s*(?:when|what|did|does|do|is|are|was|were|how|who|which|has|have|can|could|should|will|would)\b/i] as const;
+const PRICED_LINES = "a list with one {what, quantity, unit, priceCents, priceIs} for each thing that is quoted. what: in a few words (Vinyl, Fitting). quantity: a plain number, only if the person said how many or how much; when one quantity goes for several things (\"40 square metres of vinyl at R385 plus fitting at R95\") give it on each. unit: m2, m, hour, each, box: only if said. priceCents: the price as said, in whole cents (R385 is 38500); leave it out if no price was said for that thing. priceIs: each when the price is for one unit (a metre, each, per hour), total when it is for all of it";
 const PRICE_VAT = "plus_vat if the price is before VAT, incl_vat if it includes VAT, no_vat if there is no VAT: ONLY if the sentence says so, otherwise leave it out";
 const FIN_PERIODS = "this_month, last_month, this_financial_year or last_financial_year: required";
 const CATEGORY_SAYS = `one of ${EXPENSE_CATEGORIES.join(", ")}, only if the person said`;
@@ -236,9 +239,10 @@ export const SPEECH: readonly Speech[] = [
       const found = who.result as { party: { id: number }; currency: string };
       return { partyId: found.party.id, amountMinor: v.amountCents, currency: found.currency, occurredOn: today, allocate: "oldest_first" };
     } } },
-  { id: "quotation.create", tryIt: { say: "Quote Naidoo Interiors R4,500 excluding VAT for a tiled shower", after: "customer" }, describes: "Make a quotation for a customer with one line and one price (it is only proposed; a person approves it).", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being quoted, in a few words" },
-    slots: { amountCents: { kind: "cents" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"] }, description: { kind: "text", param: "description" }, customer: { kind: "customer", param: "partyId", addFirst: true } },
-    write: { build: (v, { today }) => { const l = oneLine(v); return "line" in l ? { partyId: v.customer, currency: "ZAR", issuedOn: today, lines: [l.line] } : l; } } },
+  { id: "quotation.create", tryIt: { say: "Quote Mrs Naidoo for 40 square metres of vinyl at R385", after: "customer" }, describes: "Make a quotation: for a customer, or for somebody new who is not on the books yet; one or several things, each with its quantity and price (\"quote Mrs Naidoo for 40 square metres of vinyl at R385 a metre and fitting at R95\"). It is only proposed; a person approves it. What the sentence leaves out (a price, whether VAT is in it, whether the customer is new) is asked on the card, so choose this even then.",
+    arguments: { customer: "who the quote is for, as the person said it, title and all (Mrs Naidoo)", lines: PRICED_LINES, vat: PRICE_VAT, phone: "their phone number, only if the person said one", email: "their email address, only if the person said one" },
+    slots: { lines: { kind: "priced" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"], optional: true }, phone: { kind: "text", param: "phone", max: 40, optional: true, inSentence: true }, email: { kind: "text", param: "email", max: 120, optional: true }, customer: { kind: "customer", param: "partyId", addFirst: true, orNew: true } },
+    write: { build: async (v, { env, today, text, priced, newCustomer }) => ({ ...(newCustomer ? { newCustomer } : { partyId: v.customer }), currency: "ZAR", issuedOn: today, lines: priced, pricesAre: await pricesAreFrom(env, v.vat, text) }) } },
   { id: "invoice.draft", describes: "Start a draft invoice for a customer with one line and one price. It is only a working copy: nothing is issued or recorded as a sale until it is issued and approved.", arguments: { customer: "the customer's name, as the person said it", amountCents: "the price as a whole number of cents", vat: PRICE_VAT, description: "what is being invoiced, in a few words" },
     permissions: ["drafts.edit"], gate: "invoice.issue",
     slots: { amountCents: { kind: "cents" }, vat: { kind: "enum", param: "vat", values: ["plus_vat", "incl_vat", "no_vat"] }, description: { kind: "text", param: "description" }, customer: { kind: "customer", param: "partyId", addFirst: true } },

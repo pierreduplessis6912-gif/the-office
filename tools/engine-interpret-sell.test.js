@@ -11,13 +11,13 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
   const confirm = (id) => ({ method: 'POST', path: `/actions/${id}/confirm`, role: 'accountant', body: {} });
   const CUSTOMERS = [customer('Naidoo Interiors'), confirm(1), customer('Dube Builders'), confirm(2), customer('Dube Brothers'), confirm(3)];
   const SCRIPT = [
-    say(/Quote Naidoo R10000 plus VAT for the lounge floor/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 1000000, vat: 'plus_vat', description: 'Lounge floor' })),
-    say(/Quote Naidoo R11500 including VAT for the lounge floor/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 1150000, vat: 'incl_vat', description: 'Lounge floor' })),
-    say(/Quote Naidoo R1000 no VAT for the gate/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 100000, vat: 'no_vat', description: 'Gate' })),
-    say(/Quote Naidoo R10000 for the lounge floor, tax not said/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 1000000, description: 'Lounge floor' })),
-    say(/Quote Naidoo R100 including VAT odd/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 10001, vat: 'incl_vat', description: 'Odd' })),
-    say(/Quote Nobody R100 plus VAT/, call('quotation.create', { customer: 'Nobody Ltd', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
-    say(/Quote Dube R100 plus VAT/, call('quotation.create', { customer: 'Dube', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
+    say(/Quote Naidoo R10000 plus VAT for the lounge floor/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'Lounge floor', priceCents: 1000000 }], vat: 'plus_vat' })),
+    say(/Quote Naidoo R11500 including VAT for the lounge floor/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'Lounge floor', priceCents: 1150000 }], vat: 'incl_vat' })),
+    say(/Quote Naidoo R1000 no VAT for the gate/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'Gate', priceCents: 100000 }], vat: 'no_vat' })),
+    say(/Quote Naidoo R10000 for the lounge floor, tax not said/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'Lounge floor', priceCents: 1000000 }] })),
+    say(/Quote Naidoo R100 including VAT odd/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'Odd', priceCents: 10001 }], vat: 'incl_vat' })),
+    say(/Quote Nobody R100 plus VAT/, call('quotation.create', { customer: 'Nobody Ltd', lines: [{ what: 'Thing', priceCents: 10000 }], vat: 'plus_vat' })),
+    say(/Quote Dube R100 plus VAT/, call('quotation.create', { customer: 'Dube', lines: [{ what: 'Thing', priceCents: 10000 }], vat: 'plus_vat' })),
     say(/Issue Naidoo's invoice/, call('invoice.issue', { customer: 'Naidoo Interiors' })),
     say(/Issue Nobody's invoice/, call('invoice.issue', { customer: 'Nobody Ltd' })),
     say(/Issue invoice with a draft id/, JSON.stringify({ capability: 'invoice.issue', arguments: { customer: 'Naidoo Interiors', draftId: 1 } })),
@@ -28,10 +28,10 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
     say(/Invoice Naidoo R10000, tax not said/, call('invoice.draft', { customer: 'Naidoo Interiors', amountCents: 1000000, description: 'Floor' })),
     say(/Invoice Nobody R100 plus VAT/, call('invoice.draft', { customer: 'Nobody Ltd', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
     say(/Invoice Dube R100 plus VAT/, call('invoice.draft', { customer: 'Dube', amountCents: 10000, vat: 'plus_vat', description: 'Thing' })),
-    say(/Quote with a lower case description/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 10000, vat: 'plus_vat', description: 'lounge floor' })),
-    say(/negative quote/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: -100, vat: 'plus_vat', description: 'x' })),
-    say(/quote with a tax rate/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', amountCents: 100, vat: 'plus_vat', description: 'x', taxBp: 0 } })),
-    say(/quote with a customer id/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', partyId: 1, amountCents: 100, vat: 'plus_vat', description: 'x' } })),
+    say(/Quote with a lower case description/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'lounge floor', priceCents: 10000 }], vat: 'plus_vat' })),
+    say(/negative quote/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'x', priceCents: -100 }], vat: 'plus_vat' })),
+    say(/quote with a tax rate/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', lines: [{ what: 'x', priceCents: 100 }], vat: 'plus_vat', taxBp: 0 } })),
+    say(/quote with a customer id/, JSON.stringify({ capability: 'quotation.create', arguments: { customer: 'Naidoo Interiors', lines: [{ what: 'x', priceCents: 100 }], partyId: 1, vat: 'plus_vat' } })),
   ];
   const interpret = (text, opts = {}) => kit.route({ env: ENV_A, ai: opts.ai || SCRIPT, before: [SEED, ...CUSTOMERS, ...(opts.before || [])], method: 'POST', path: '/engine/interpret', role: opts.role || 'accountant', body: { text } });
   const body = (res) => (res.result && res.result.body) || {};
@@ -44,17 +44,20 @@ module.exports = kit.guard('engine interpret (sell)', async ({ check }) => {
   let r = await interpret('Quote Naidoo R10000 plus VAT for the lounge floor');
   check(status(r) === 200 && body(r).status === 'held' && noDocs(r), 'a quotation by sentence is only HELD: no document exists until a person approves it');
   let p = await heldPayload('Quote Naidoo R10000 plus VAT for the lounge floor');
-  check(p && lineOf(p).unitPriceMinor === 1000000 && lineOf(p).taxBp === 1500 && lineOf(p).quantityMilli === 1000 && p.currency === 'ZAR' && /^\d{4}-\d{2}-\d{2}$/.test(p.issuedOn), 'the price before VAT is kept as said, the 15% is worked out by the engine, the date is today');
+  check(p && lineOf(p).unitPriceMinor === 1000000 && p.pricesAre === 'plus_vat' && p.totals.taxMinor === 150000 && lineOf(p).quantityMilli === 1000 && p.currency === 'ZAR' && /^\d{4}-\d{2}-\d{2}$/.test(p.issuedOn), 'the price before VAT is kept as said, the 15% is worked out by the engine, the date is today');
   p = await heldPayload('Quote Naidoo R11500 including VAT for the lounge floor');
-  check(p && lineOf(p).unitPriceMinor === 1000000 && lineOf(p).taxBp === 1500, 'a price including VAT is turned into the price before VAT (R11,500 including VAT is R10,000 plus R1,500)');
+  check(p && lineOf(p).unitPriceMinor === 1150000 && p.pricesAre === 'incl_vat' && p.totals.netMinor === 1000000 && p.totals.taxMinor === 150000, 'a price including VAT is kept as said and turned into the price before VAT (R11,500 including VAT is R10,000 plus R1,500)');
   p = await heldPayload('Quote Naidoo R1000 no VAT for the gate');
-  check(p && lineOf(p).unitPriceMinor === 100000 && lineOf(p).taxBp === 0, 'a price with no VAT carries no tax');
+  check(p && lineOf(p).unitPriceMinor === 100000 && p.pricesAre === 'no_vat' && p.totals.taxMinor === 0, 'a price with no VAT carries no tax');
   r = await interpret('Quote Naidoo R10000 for the lounge floor, tax not said');
-  check(status(r) === 422 && body(r).error === 'not_understood' && noDocs(r), 'a sentence that does not say whether VAT applies is NOT understood: VAT is never assumed');
+  p = await heldPayload('Quote Naidoo R10000 for the lounge floor, tax not said');
+  check(status(r) === 200 && body(r).status === 'held' && noDocs(r) && p.pricesAre === '' && p.totals === undefined, 'a sentence that does not say whether VAT applies is held with that question on its card and no total: VAT is never assumed');
   r = await interpret('Quote Naidoo R100 including VAT odd');
-  check(status(r) >= 400 && noDocs(r) && /price before VAT/.test(JSON.stringify(body(r))), 'a price including VAT that does not split to the cent asks for the price before VAT instead of showing a cent-out quotation');
+  p = await heldPayload('Quote Naidoo R100 including VAT odd');
+  check(status(r) === 200 && noDocs(r) && lineOf(p).unitPriceMinor === 0 && p.totals === undefined, 'a price the sentence does not hold (R100.01 from R100) is not taken from the model: the card asks for it');
   r = await interpret('Quote Nobody R100 plus VAT');
-  check(status(r) >= 400 && /no customer called Nobody/i.test(JSON.stringify(body(r))) && noDocs(r), 'an unknown customer is refused in words, not created');
+  p = await heldPayload('Quote Nobody R100 plus VAT');
+  check(status(r) >= 400 && /no customer called Nobody/i.test(JSON.stringify(body(r))) && noDocs(r) && !p, 'a customer the sentence does not name (Nobody Ltd from Nobody) is refused in words, not created');
   r = await interpret('Quote Dube R100 plus VAT');
   check(status(r) === 200 && body(r).status !== 'held' && noDocs(r), 'a name that fits two customers asks which one and writes no quotation');
   for (const t of ['negative quote', 'quote with a tax rate', 'quote with a customer id']) {

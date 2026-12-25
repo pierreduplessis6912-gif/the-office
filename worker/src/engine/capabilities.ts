@@ -24,6 +24,7 @@ import type { EnginePermission } from "./permissions";
 import { unappliedCreditForParty } from "./ledger";
 import { bankAccounts, checkedBankAccount, checkAddInput, checkBankTransferInput, planBankTransfer, type BankTransferInput, planAdd as planBankAccountAdd } from "./bank-accounts";
 import { allQuotations, checkDate, checkLines, checkReference, planQuotationAcceptance, planQuotationRevision, type QuoteLine } from "./quotations";
+import { checkCustomer, checkNewCustomer, checkPricesAre, quoteLines, quoteTotals, stillToSay, type NewCustomer, type PricesAre } from "./spoken-quote";
 import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
@@ -362,35 +363,50 @@ export const partyEdit: CapabilityContract<PartyEdit> = {
 const QUOTE_STATUS = ["open", "accepted", "superseded", "any"] as const;
 const totalsOf = (lines: QuoteLine[]) => sumTotals(lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp })));
 
-interface QuotationCreate { partyId: number; issuedOn: string; currency: string; validUntil?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
+/** Two ways in: a quote whose lines each carry their own tax rate, or one said in a sentence ([newCustomer], [pricesAre]: spoken-quote.ts), whose card asks what was not said. */
+interface QuotationCreate { partyId?: number; newCustomer?: NewCustomer; pricesAre?: PricesAre; issuedOn: string; currency: string; validUntil?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
 export const quotationCreate: CapabilityContract<QuotationCreate> = {
   id: "quotation.create", heldType: "engine.quotation.create", label: "Making a quotation", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
+  needs: (v) => (v.newCustomer ? ["party.manage"] : []),
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the quotation must be an object" };
-    const s = stray(payload, ["partyId", "issuedOn", "currency", "validUntil", "reference", "lines", "lineItems", "totals"]);
+    const s = stray(payload, ["partyId", "newCustomer", "pricesAre", "issuedOn", "currency", "validUntil", "reference", "lines", "lineItems", "totals"]);
     if (s) return { ok: false, reason: `${s} is not a field of a quotation` };
-    if (!whole(payload.partyId)) return { ok: false, reason: "partyId must be a record number" };
+    if (payload.newCustomer !== undefined ? payload.partyId !== undefined : !whole(payload.partyId)) return { ok: false, reason: "partyId must be a record number" };
     const issued = checkDate(payload.issuedOn, "issuedOn"); if (!issued.ok) return issued;
     if (typeof payload.currency !== "string" || !/^[A-Z]{3}$/.test(payload.currency)) return { ok: false, reason: "currency must be a 3-letter code such as ZAR" };
-    const out: QuotationCreate = { partyId: payload.partyId, issuedOn: issued.value, currency: payload.currency, lines: [] };
+    const out: QuotationCreate = { issuedOn: issued.value, currency: payload.currency, lines: [] };
+    if (payload.newCustomer !== undefined) { const w = checkNewCustomer(payload.newCustomer); if (!w.ok) return w; out.newCustomer = w.value; } else out.partyId = payload.partyId as number;
+    if (payload.pricesAre !== undefined) { if (!checkPricesAre(payload.pricesAre)) return { ok: false, reason: "pricesAre must be plus_vat, incl_vat, no_vat or empty" }; out.pricesAre = payload.pricesAre; }
     if (payload.validUntil !== undefined) { const v = checkDate(payload.validUntil, "validUntil"); if (!v.ok) return v; if (v.value < issued.value) return { ok: false, reason: "validUntil cannot be before the issue date" }; out.validUntil = v.value; }
     if (payload.reference !== undefined) { const r = checkReference(payload.reference); if (!r.ok) return r; out.reference = r.value; }
-    const lines = checkLines(payload.lines); if (!lines.ok) return lines; out.lines = lines.value;
+    const spoken = out.pricesAre !== undefined && Array.isArray(payload.lines);   // as said, a line has no rate of its own: how the prices were meant goes for the whole quote
+    if (spoken && (payload.lines as unknown[]).some((l) => isObj(l) && l.taxBp !== undefined)) return { ok: false, reason: "a line has no taxBp when pricesAre says how the prices were meant" };
+    const lines = checkLines(spoken ? (payload.lines as unknown[]).map((l) => (isObj(l) ? { ...l, taxBp: 0 } : l)) : payload.lines); if (!lines.ok) return lines;
+    out.lines = spoken ? lines.value.map(({ taxBp: _said, ...l }) => l as QuoteLine) : lines.value;
     if (payload.lineItems !== undefined) { const li = checkLineItems(payload.lineItems, lines.value.length); if (!li.ok) return li; out.lineItems = li.value; }   // the items the lines are for, as an order's lines name theirs
     if (payload.totals !== undefined) { const t = payload.totals; if (!isObj(t) || !whole(t.netMinor, 0) || !whole(t.taxMinor, 0) || !whole(t.grossMinor, 0)) return { ok: false, reason: "totals must be the engine's worked-out totals" }; out.totals = { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor }; }
     return { ok: true, value: out };
   },
-  async stamp(_env, value) { return { ...value, totals: totalsOf(value.lines) }; },
+  async stamp(_env, value) {
+    if (value.pricesAre === undefined) return { ...value, totals: totalsOf(value.lines) };
+    const { totals: _old, ...v } = value, t = quoteTotals(value.lines, value.pricesAre);
+    return t && !stillToSay({ pricesAre: value.pricesAre }, value.lines).length ? { ...v, totals: { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor } } : v;
+  },
   async check(env, value) {
     if (value.lineItems) await planLineItems(env, value.lineItems, value.lines);
-    const p = await partyProfile(env, value.partyId);
-    if (!p) throw new EngineError("not_found", "There is no such customer.");
-    if (!p.roles.includes("customer")) throw new EngineError("invalid_state", `${p.name} is not a customer, so they cannot be quoted.`);
-    if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(totalsOf(value.lines))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
+    if (value.newCustomer) await checkCustomer(env, value.newCustomer);
+    const p = value.newCustomer ? null : await partyProfile(env, value.partyId!);
+    if (!value.newCustomer && !p) throw new EngineError("not_found", "There is no such customer.");
+    if (p && !p.roles.includes("customer")) throw new EngineError("invalid_state", `${p.name} is not a customer, so they cannot be quoted.`);
+    if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(value.pricesAre === undefined ? totalsOf(value.lines) : quoteTotals(value.lines, value.pricesAre))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
   },
   async execute(env, v, c) {
-    const r = await facts.recordDocument(env, { kind: "quotation", direction: "sell", partyId: v.partyId, currency: v.currency, reference: v.reference ?? null, issuedOn: v.issuedOn, terms: { ...(v.validUntil ? { validUntil: v.validUntil } : {}), ...(v.lineItems ? { lineItems: v.lineItems } : {}) }, lines: v.lines }, ctxOf(c, "quotation.create"));
-    return { documentId: r.id, number: r.number, eventId: r.eventId };
+    const needs = stillToSay(v, v.lines);
+    if (needs.length) throw new EngineError("invalid_state", `Before this can be approved, say: ${needs.map((n) => n[0].toLowerCase() + n.slice(1)).join("; ")}.`);
+    const partyId = v.newCustomer ? await facts.customerForQuote(env, v.newCustomer, ctxOf(c, "quotation.create")) : v.partyId!;
+    const r = await facts.recordDocument(env, { kind: "quotation", direction: "sell", partyId, currency: v.currency, reference: v.reference ?? null, issuedOn: v.issuedOn, terms: { ...(v.validUntil ? { validUntil: v.validUntil } : {}), ...(v.lineItems ? { lineItems: v.lineItems } : {}) }, lines: v.pricesAre === undefined ? v.lines : quoteLines(v.lines, v.pricesAre)! }, ctxOf(c, "quotation.create"));
+    return { documentId: r.id, number: r.number, eventId: r.eventId, ...(v.newCustomer ? { partyId } : {}) };
   },
 };
 

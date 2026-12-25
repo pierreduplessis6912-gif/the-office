@@ -14,6 +14,7 @@ import { periodOf } from "./story";
 import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { didYouMean, nearParties, type Named } from "./names";
+import { newCustomerFrom, readLines, type NewCustomer, type SaidLine } from "./spoken-quote";
 import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
 import { addMemory } from "./facts";
@@ -286,6 +287,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   const said: Record<string, string> = {};
   let billLines: BillLine[] | undefined;
   let reminderItems: ReminderItem[] | undefined;
+  let priced: SaidLine[] | undefined, newCustomer: NewCustomer | undefined;
   let itemId: number | null = null;
   // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood (real model run 44120067321, S3)
   if (s.write && Object.values(s.slots).some((x) => x.kind === "day") && args.when === undefined && JOB_DATE_TALK.test(text)) return no();
@@ -362,6 +364,12 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         values[name] = v; break;
       }
       case "whole": { if (typeof v !== "number" || !Number.isSafeInteger(v) || v < slot.min || v > slot.max) return no(); values[name] = v; break; }
+      case "priced": {
+        const r = readLines(v, text);
+        if (!r.ok) return r.ask ? refusedAs("invalid_input", r.ask) : no();
+        if (saysNegative(text)) return no();
+        priced = r.lines; break;
+      }
       case "lines": {
         if (!Array.isArray(v) || v.length === 0 || v.length > 30) return no();
         const got: BillLine[] = []; let sum = 0;
@@ -489,6 +497,10 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         }
         const role = slot.kind === "supplier" ? "supplier" : "customer";
         let who = await resolveParty(env, member, named, role), ask = "";
+        if (who.kind === "none" && slot.kind === "customer" && slot.orNew && permissionsFor(member.caps).has("party.manage")) {
+          const w = await newCustomerFrom(env, named, text, values.phone as string | undefined, values.email as string | undefined);
+          if (w) { newCustomer = w; names[name] = w.name; break; }
+        }
         if (who.kind === "none") { const e = await byEar(named, [role]); if ("one" in e) who = { kind: "one", ...e.one }; else ask = e.ask; }
         if (who.kind === "refused") return refusedAs(who.code, who.message);
         if (who.kind === "none") return refusedAs("not_found", `There is no ${role} called ${named}.${ask || (slot.addFirst ? " Add them first." : "")}`);
@@ -497,7 +509,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
       }
     }
   }
-  const ctx = { env, member, today, names, said, text, lines: billLines, reminders: reminderItems, ...(scope ? { scope } : {}) };
+  const ctx = { env, member, today, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
   if (s.direct) {
     try {
       const done = await s.direct(values, ctx);

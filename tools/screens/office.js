@@ -89,6 +89,7 @@ async function main() {
 /** What the reading model would have said to the sentence: the engine does the rest itself. */
 function script(said) {
   if (/owe/i.test(said)) return { capability: 'reports.aged_receivables', arguments: {} };
+  if (/quote/i.test(said)) return { capability: 'quotation.create', arguments: { customer: 'Mrs Botha', lines: [{ what: 'click vinyl plank', quantity: 40, unit: 'm2', priceCents: 38500, priceIs: 'each' }, { what: 'fitting', quantity: 40, unit: 'm2', priceCents: 9500, priceIs: 'each' }] } };
   if (/remind/i.test(said)) return { capability: 'reminder.add', arguments: { text: said } };
   return { capability: null };
 }

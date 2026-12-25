@@ -10,6 +10,8 @@ import { editableFields, type CardField } from "./card-edit";
 import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
 import { PAPER, pagesOf, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
 import { seenMark } from "./seen";
+import { spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
+const QUOTE = "engine.quotation.create";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
 export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
@@ -64,7 +66,7 @@ const LABELS: Record<string, string> = {
   method: "Paid by", allocate: "Pays", taxInvoiceHeld: "Tax invoice held", amountsIncludeTax: "Amounts include VAT", supplierInvoiceNumber: "Their invoice number", receiptRef: "Receipt", vatNumber: "VAT number", vatRegistered: "VAT registered", legalName: "Business name",
   sku: "Code", unitCode: "Standard unit code", paymentTermsDays: "Payment term", serviceEveryDays: "Service every", marginPercent: "Margin", usualMarginPercent: "Usual margin", wastagePercent: "Wastage", siteAddress: "Site", description: "What", addRoles: "Now also", removeRoles: "No longer", roles: "Role",
   tracksLots: "Kept in lots", tracksSerials: "Has serial numbers", fromLot: "From lot", toLot: "To lot", complete: "Counted everything here", varianceAccepted: "Difference accepted", evidence: "What shows it", identifier: "Registration or serial number", creditNote: "Credit note", capital: "Bought to keep (an asset)",
-  contactPerson: "Person to ask for", mapPin: "The exact spot on the map", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
+  pricesAre: "The prices", name: "Name", phone: "Phone", email: "Email", contactPerson: "Person to ask for", mapPin: "The exact spot on the map", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
   picture: "Your printed card", live: "Can be opened by anybody with the link", headline: "The line under the name", area: "Where you work", hours: "When you are open", person: "Person", role: "What they do", whatsapp: "WhatsApp number", showAddress: "Show the business address", hideEmail: "Leave the email off", accentColour: "Colour",
   replacement: "Change to", direction: "Change", carriedFromMinor: "Worth before", carriedToMinor: "Worth after", shareMinor: "Down by", moveId: "Movement", issueMoveId: "Taken out", allocationId: "Payment", timeId: "Time logged", bookMilli: "The books say", stage: "Now", companions: "Goes with", listName: "List", supplierCode: "Their code", packs: "Pack sizes", minutes: "Time", inUnit: "Counted in",
 };
@@ -291,6 +293,10 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     const p = payload as unknown as PaperInput, into = p.delivery?.locationId ?? null;
     return { title: p.what === "card" ? "Somebody's business card" : "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos };
   }
+  if (type === QUOTE && (payload.newCustomer !== undefined || payload.pricesAre !== undefined)) {   // said in one sentence: the card also asks what was not said
+    const q = payload as unknown as Parameters<typeof spokenCard>[1];
+    return { title, lines: await spokenCard(env, q, isInt(payload.partyId) ? (await names.party(payload.partyId)) ?? `#${payload.partyId}` : "", (minor) => money(minor, payload.currency), dateWords) };
+  }
   if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
     // the card is also the form: what may still be said about it is on it, empty or not
     const a = payload as unknown as Required<ArrivalInput>;
@@ -307,6 +313,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
 /** What may be corrected on this action's card, with the answers each choice allows. */
 export async function fieldsFor(env: Env, type: string, payload: Obj, perms: Set<EnginePermission>): Promise<CardField[]> {
   const fields = editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf);
+  if (type === QUOTE && (payload.newCustomer !== undefined || payload.pricesAre !== undefined)) return spokenChoices(env, payload as SpokenQuote, fields);
   return type === PAPER ? paperChoices(env, payload as unknown as PaperInput, fields, (p) => perms.has(p)) : fillChoices(env, fields);
 }
 
