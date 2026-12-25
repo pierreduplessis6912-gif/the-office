@@ -1,15 +1,13 @@
 {
- "commit": "53bb2d5",
- "when": "2026-12-25T11:20:02.793080+00:00",
+ "commit": "c885168",
+ "when": "2026-12-25T11:29:18.843048+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/business_card_test.dart: a card that is on is sent as its link, or as a photo with the link under it, copied, looked at and scanned (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing Save it first: []>",
-  "Which: means none were found but one was expected"
+  "'package:flutter/src/material/scaffold.dart': Failed assertion: line 451 pos 16: 'mounted': is not"
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
