@@ -1,5 +1,6 @@
 // THE BUSINESS CARD (docs/decisions/business-card.md): made in a minute from what the business already has, changed with the card itself in view, and sent on WhatsApp or scanned from this screen. A change is held and approved on the spot like any other; the engine decides what may be on it.
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +11,12 @@ import '../../core/orb_answer.dart' show OrbLetter;
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/qr_code.dart';
 import '../../data/business_card.dart';
+import '../../data/share_picture.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show Copier, LinkOpener, sendLetter;
 import '../../engine/stationery_room.dart' show StationeryRoom, accentChoices;
 import 'card_face.dart';
+import 'card_picture.dart';
 
 /// The card on a page of its own, wherever it is opened from.
 class CardScreen extends StatelessWidget {
@@ -25,10 +28,11 @@ class CardScreen extends StatelessWidget {
 }
 
 class CardPage extends StatefulWidget {
-  const CardPage({super.key, required this.api, this.opener, this.copier});
+  const CardPage({super.key, required this.api, this.opener, this.copier, this.sharer});
   final EngineApi api;
   final LinkOpener? opener;
   final Copier? copier;
+  final PictureSharer? sharer;
 
   @override
   State<CardPage> createState() => _CardPageState();
@@ -42,14 +46,26 @@ class _CardPageState extends State<CardPage> {
   final TextEditingController _services = TextEditingController();
   CardState? _on;
   Uint8List? _logo;
+  ui.Image? _drawn;   // the same logo, ready to be drawn on the picture
   String? _refused, _problem;
-  bool _loading = true, _busy = false, _live = true, _address = false, _noEmail = false;
+  bool _loading = true, _busy = false, _sending = false, _live = true, _address = false, _noEmail = false;
   String _design = 'clean', _accent = '#1F3A5F';
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// The logo as it can be drawn; one that cannot be read is left off, and the first letters stand there.
+  static Future<ui.Image?> _drawable(List<int>? bytes) async {
+    if (bytes == null) return null;
+    try {
+      final codec = await ui.instantiateImageCodec(Uint8List.fromList(bytes));
+      return (await codec.getNextFrame()).image;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -69,6 +85,7 @@ class _CardPageState extends State<CardPage> {
       got = parseCard(r.status, r.body);
       if (got.state?.hasLogo ?? false) picture = await widget.api.brandLogo();
     } catch (_) {}
+    final drawn = await _drawable(picture);
     if (!mounted) return;
     final s = got.state;
     setState(() {
@@ -76,6 +93,7 @@ class _CardPageState extends State<CardPage> {
       _on = s;
       _refused = s == null ? got.message ?? 'I could not read your card just now.' : null;
       _logo = picture == null ? null : Uint8List.fromList(picture);
+      _drawn = drawn;
       if (s == null) return;
       for (final k in CardForm.fields) {
         _text[k]!.text = s.form.of(k);
@@ -124,21 +142,44 @@ class _CardPageState extends State<CardPage> {
     // what was typed here stays: only the logo and the colour are read again
     try {
       final r = await widget.api.read('/engine/card'), now = parseCard(r.status, r.body).state, picture = (now?.hasLogo ?? false) ? await widget.api.brandLogo() : null;
+      final drawn = await _drawable(picture);
       if (!mounted || now == null) return;
       setState(() {
         if (_accent == _on?.form.accent) _accent = now.form.accent;
         _on = now;
         _logo = picture == null ? null : Uint8List.fromList(picture);
+        _drawn = drawn;
       });
     } catch (_) {}
   }
 
   void _say(String words) => ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(words)));
 
-  Future<void> _send({required bool copy}) async {
+  CardPicturePainter _picture(CardState on, CardForm form) => CardPicturePainter(name: on.name, form: form, url: on.url, address: on.address, logo: _drawn);
+
+  String _words(String url) => 'Here is our business card. Tap to call, message or save us:\n$url';
+
+  /// The card itself, as a picture with its link underneath; where a picture cannot be shared, the link alone still goes.
+  Future<void> _send() async {
     final on = _on, url = on?.url;
-    if (on == null || url == null) return;
-    _say(await sendLetter(widget.api, OrbLetter(to: '', message: copy ? url : 'Hi, here is the business card of ${on.name}. You can call, message or save us from it.\n\n$url'), copy ? url : 'Hi, here is the business card of ${on.name}. You can call, message or save us from it.\n\n$url', copy: copy, opener: widget.opener, copier: widget.copier));
+    if (on == null || url == null || _sending) return;
+    if (on.mayChange && _form.changesFrom(on.form).isNotEmpty) return _say('You have changed your card. Save it first, so they get the new one.');
+    setState(() => _sending = true);
+    var shared = false;
+    try {
+      final file = on.name.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '').toLowerCase();
+      shared = await (widget.sharer ?? sharePicture)(await _picture(on, on.form).png(), _words(url), '${file.isEmpty ? 'business' : file}-card.png');
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (!shared) await _sendLink(copy: false);
+  }
+
+  Future<void> _sendLink({required bool copy}) async {
+    final url = _on?.url;
+    if (url == null) return;
+    final words = copy ? url : _words(url);
+    _say(await sendLetter(widget.api, OrbLetter(to: '', message: words), words, copy: copy, opener: widget.opener, copier: widget.copier));
   }
 
   Future<void> _look(String url) async {
@@ -178,10 +219,11 @@ class _CardPageState extends State<CardPage> {
     final url = on.url;
     if (url == null) return Text(on.form.live && on.blocked != null ? on.blocked! : on.mayChange ? 'Nobody can open your card yet. Save it below and it gets its own link.' : 'There is no card to send yet.', key: const Key('card-off'), style: _quiet);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      FilledButton.icon(key: const Key('card-send'), onPressed: () => _send(copy: false), style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send on WhatsApp')),
+      FilledButton.icon(key: const Key('card-send'), onPressed: _sending ? null : _send, style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send my card')),
+      const Padding(padding: EdgeInsets.only(top: 8), child: Text('Choose WhatsApp, then who it is for. The picture goes with your link under it.', textAlign: TextAlign.center, style: _quiet)),
       Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
         TextButton(key: const Key('card-show-code'), onPressed: () => _code(url), child: const Text('Show a code to scan')),
-        TextButton(key: const Key('card-copy'), onPressed: () => _send(copy: true), child: const Text('Copy the link')),
+        TextButton(key: const Key('card-copy'), onPressed: () => _sendLink(copy: true), child: const Text('Copy the link')),
         TextButton(key: const Key('card-look'), onPressed: () => _look(url), child: const Text('See what they see')),
       ]),
     ]);
@@ -192,11 +234,12 @@ class _CardPageState extends State<CardPage> {
     if (_loading) return const Center(child: CircularProgressIndicator(key: Key('card-loading')));
     final on = _on;
     if (on == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_refused!, key: const Key('card-refused'), textAlign: TextAlign.center), TextButton(onPressed: () { setState(() => _loading = true); _load(); }, child: const Text('Try again'))])));
-    final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty;
+    final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty, shown = on.mayChange ? form : on.form;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 110), children: [
-      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: CardFace(name: on.name, form: on.mayChange ? form : on.form, logo: _logo))),
+      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: CardPicture(painter: _picture(on, shown)))),
       const SizedBox(height: 14),
       _share(on),
+      _part('When they tap the link', [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: CardFace(name: on.name, form: shown, logo: _logo)))]),
       if (on.mayChange) ...[
         if (empty && on.starters.isNotEmpty)
           _part('What do you do?', [

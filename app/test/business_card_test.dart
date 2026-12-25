@@ -1,5 +1,10 @@
 // THE BUSINESS CARD on the phone (docs/decisions/business-card.md): made from what is on record, seen while it is changed, only the changes sent, and shared by its own link. Run in CI.
+import 'dart:convert';   // TEMPORARY-LOOK
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/ui/qr_code.dart';
@@ -7,6 +12,7 @@ import 'package:the_office/data/business_card.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/features/card/card_face.dart';
 import 'package:the_office/features/card/card_page.dart';
+import 'package:the_office/features/card/card_picture.dart';
 
 Map<String, Object?> _body({bool live = false, bool may = true, Map<String, Object?> settings = const <String, Object?>{}, String? blocked}) => <String, Object?>{
       'status': 'ok',
@@ -35,8 +41,8 @@ class _Api extends FixtureEngineApi {
 }
 
 void main() {
-  Future<_Api> show(WidgetTester t, Map<String, Object?> body, {List<Uri>? opened, List<String>? copied}) async {
-    t.view.physicalSize = const Size(1080, 9000);
+  Future<_Api> show(WidgetTester t, Map<String, Object?> body, {List<Uri>? opened, List<String>? copied, Future<bool> Function(Uint8List, String, String)? sharer}) async {
+    t.view.physicalSize = const Size(1080, 10800);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     final api = _Api(body);
@@ -51,6 +57,7 @@ void main() {
             return true;
           },
           copier: (s) async => copied?.add(s),
+          sharer: sharer,
         ),
       ),
     ));
@@ -88,13 +95,33 @@ void main() {
     expect(find.descendant(of: face, matching: find.text('Leaks fixed today')), findsOneWidget, reason: 'nothing typed is lost when it is refused');
   });
 
-  testWidgets('a card that is on is sent, copied, looked at and scanned', (t) async {
-    final opened = <Uri>[], copied = <String>[];
-    await show(t, _body(live: true, settings: <String, Object?>{'headline': 'Floors'}), opened: opened, copied: copied);
-    await t.tap(find.byKey(const Key('card-send')));
+  // drawing a picture is real work outside the test's own clock
+  Future<void> send(WidgetTester t) async {
+    await t.runAsync(() async {
+      await t.tap(find.byKey(const Key('card-send')));
+      for (var i = 0; i < 50; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    });
     await t.pumpAndSettle();
-    expect(opened.single.host, 'wa.me');
-    expect(opened.single.queryParameters['text'], allOf(contains('Sample Floors'), endsWith('https://x.example/c/sample-floors-abcdefghjk')));
+  }
+
+  testWidgets('a card that is on is sent as a picture with its link under it, copied, looked at and scanned', (t) async {
+    final opened = <Uri>[], copied = <String>[], shared = <(Uint8List, String, String)>[];
+    await show(t, _body(live: true, settings: <String, Object?>{'headline': 'Floors'}), opened: opened, copied: copied, sharer: (png, words, name) async {
+      shared.add((png, words, name));
+      return true;
+    });
+    expect(find.byKey(const Key('card-picture')), findsOneWidget);
+    await send(t);
+    expect(shared.single.$1.sublist(1, 4), 'PNG'.codeUnits);
+    expect(shared.single.$2, endsWith('\nhttps://x.example/c/sample-floors-abcdefghjk'));
+    expect(shared.single.$3, 'sample-floors-card.png');
+    expect(opened, isEmpty, reason: 'the picture went, so the plain link is not opened as well');
+    await t.enterText(find.byKey(const Key('card-headline')), 'Floors and blinds');
+    await send(t);
+    expect(shared, hasLength(1), reason: 'an unsaved change is saved first: the picture and the page must say the same');
+    expect(find.textContaining('Save it first'), findsOneWidget);
     await t.tap(find.byKey(const Key('card-copy')));
     await t.pumpAndSettle();
     expect(copied, <String>['https://x.example/c/sample-floors-abcdefghjk']);
@@ -105,6 +132,45 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(QrCode), findsOneWidget);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('where a picture cannot be shared, the link still goes', (t) async {
+    final opened = <Uri>[];
+    await show(t, _body(live: true), opened: opened, sharer: (_, __, ___) async => false);
+    await send(t);
+    expect(opened.single.host, 'wa.me');
+    expect(opened.single.queryParameters['text'], endsWith('https://x.example/c/sample-floors-abcdefghjk'));
+  });
+
+  test('the picture says only what the card shows', () {
+    const form = CardForm(text: <String, String>{'phone': '035 789 1234', 'whatsapp': '035 789 1234', 'email': 'a@b.co', 'website': 'https://www.x.co.za/'}, hideEmail: true);
+    expect(cardPictureLines(form, address: '1 Home Street'), <String>['035 789 1234', 'x.co.za'], reason: 'a hidden email and a home address stay off');
+    expect(cardPictureLines(const CardForm(showAddress: true, text: <String, String>{'whatsapp': '082 111 2222'}), address: '1 Shop\nStreet'), <String>['WhatsApp 082 111 2222', '1 Shop Street']);
+  });
+
+  testWidgets('the picture draws in every design, short or full to the brim, with or without a logo', (t) async {
+    await t.runAsync(() async {
+      for (final (family, file) in <(String, String)>[('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'), ('DM Sans', 'assets/fonts/DMSans-Variable.ttf')]) {
+        await (FontLoader(family)..addFont(rootBundle.load(file))).load();
+      }
+      final r = ui.PictureRecorder();
+      Canvas(r).drawRect(const Rect.fromLTWH(0, 0, 600, 200), Paint()..color = const Color(0xFFB3261E));
+      final logo = await r.endRecording().toImage(600, 200);
+      const full = <String, String>{'headline': 'Floors, blinds and shutters, supplied and fitted in homes, shops and guest houses', 'person': 'Nombuso Priyadarshini van der Westhuizen', 'role': 'Owner and head of installations', 'phone': '035 789 1234', 'whatsapp': '082 111 2222', 'email': 'installations@samplefloorsandblinds.co.za', 'website': 'https://www.samplefloorsandblinds.co.za', 'area': 'Richards Bay, Empangeni, Mtunzini and the whole north coast'};
+      const plain = <String, String>{'headline': 'Floors and blinds, supplied and fitted', 'person': 'Priya Naidoo', 'role': 'Owner', 'phone': '035 789 1234', 'email': 'info@samplefloors.co.za', 'area': 'Richards Bay and surrounds'};
+      for (final (tag, name, form, mark) in <(String, String, CardForm, ui.Image?)>[
+        ('bold', 'Sample Floors and Blinds', const CardForm(design: 'bold', text: plain), null),
+        ('clean', 'Sample Floors and Blinds', const CardForm(text: plain, accent: '#F2C94C'), logo),
+        ('dark', 'Sample Floors and Blinds', const CardForm(design: 'dark', text: plain, accent: '#0F6B4F'), logo),
+        ('full', 'Zululand Commercial and Residential Flooring Installations (Pty) Ltd', const CardForm(design: 'bold', text: full), logo),
+        ('bare', 'Dube', const CardForm(design: 'dark'), null),
+      ]) {
+        final png = await CardPicturePainter(name: name, form: form, url: tag == 'bare' ? null : 'https://office.websitehub.co.za/c/sample-floors-and-blinds-htxcq8pkan', logo: mark).png();
+        expect(png.length, inInclusiveRange(3000, 600000), reason: tag);
+        final b64 = base64Encode(png);   // TEMPORARY-LOOK
+        for (var i = 0; i < b64.length; i += 4000) { print('PIC $tag ${b64.substring(i, i + 4000 > b64.length ? b64.length : i + 4000)}'); }   // TEMPORARY-LOOK
+      }
+    });
   });
 
   testWidgets('field staff can send it and cannot change it; a home address is off until asked', (t) async {
