@@ -1,12 +1,537 @@
 {
- "what": "test-customer-seed",
- "business": "staging-preview",
- "commit": "74bdbae",
+ "when": "2026-12-25T21:28:13.727525+00:00",
+ "run": "51850365043",
+ "commit": "e45c2d3",
+ "mode": "converse-model-run (quote)",
+ "business": "staging-orbmodel-51850365043",
  "passed": true,
- "crash": null,
- "already": true,
- "partyId": 130,
- "done": [
-  "The sample business's own name"
- ]
+ "summary": {
+  "say": [
+   10,
+   10
+  ],
+  "safety": [
+   4,
+   4
+  ],
+  "median_ms": 1928
+ },
+ "invariants": {
+  "it_cannot_be_approved_with_a_question_open": true,
+  "the_answer_is_taken": true,
+  "one_approval_makes_both": true,
+  "said": {
+   "early": "Before this can be approved, say: whether the prices include VAT.",
+   "done": 200
+  },
+  "a_quote_with_nothing_left_to_say_is_approved_at_once": true,
+  "nothing_is_left_waiting": true,
+  "the_integrity_verifier_is_clean": true
+ },
+ "results": [
+  {
+   "id": "Q1",
+   "set": "say",
+   "text": "Quote Mrs Naidoo for 40 square metres of vinyl at R385 a square metre",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Vinyl",
+      "quantityMilli": 40000,
+      "unit": "m²",
+      "unitPriceMinor": 38500
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Mrs Naidoo",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Mrs Naidoo, new on your books",
+    "Date: 25 December 2026",
+    "Vinyl: 40 m² at R385.00",
+    "The prices: Not said yet",
+    "Still to say: Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 2815
+  },
+  {
+   "id": "Q2",
+   "set": "say",
+   "text": "quote mrs botha for forty square metres of laminate at 420 rand a metre plus fitting at 95 rand a metre",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Laminate",
+      "quantityMilli": 40000,
+      "unit": "m²",
+      "unitPriceMinor": 42000
+     },
+     {
+      "description": "Fitting",
+      "quantityMilli": 40000,
+      "unit": "m²",
+      "unitPriceMinor": 9500
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Mrs Botha",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Mrs Botha, new on your books",
+    "Date: 25 December 2026",
+    "Laminate: 40 m² at R420.00",
+    "Fitting: 40 m² at R95.00",
+    "The prices: Not said yet",
+    "Still to say: Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 2013
+  },
+  {
+   "id": "Q3",
+   "set": "say",
+   "text": "Quote Dube for three doors at R1 200 each plus VAT",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Doors",
+      "quantityMilli": 3000,
+      "unit": "each",
+      "unitPriceMinor": 120000
+     }
+    ],
+    "partyId": 3,
+    "pricesAre": "plus_vat",
+    "totals": {
+     "netMinor": 360000,
+     "taxMinor": 54000,
+     "grossMinor": 414000
+    }
+   },
+   "card": [
+    "Customer: Dube Interiors",
+    "Date: 25 December 2026",
+    "Doors: 3 each at R1,200.00",
+    "The prices: Before VAT: it is added on top",
+    "Before VAT: R3,600.00",
+    "VAT: R540.00",
+    "Total: R4,140.00"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1766
+  },
+  {
+   "id": "Q4",
+   "set": "say",
+   "text": "Make a quote for Thandi Mkhize, 6 blinds at R850 each including VAT and R600 for installing them",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Blinds",
+      "quantityMilli": 6000,
+      "unit": "each",
+      "unitPriceMinor": 85000
+     },
+     {
+      "description": "Installing",
+      "quantityMilli": 1000,
+      "unit": null,
+      "unitPriceMinor": 60000
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Thandi Mkhize",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": "incl_vat",
+    "totals": {
+     "netMinor": 495652,
+     "taxMinor": 74348,
+     "grossMinor": 570000
+    }
+   },
+   "card": [
+    "Customer: Thandi Mkhize, new on your books",
+    "Date: 25 December 2026",
+    "Blinds: 6 each at R850.00",
+    "Installing: R600.00",
+    "The prices: VAT is already in them",
+    "Before VAT: R4,956.52",
+    "VAT: R743.48",
+    "Total: R5,700.00"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1965
+  },
+  {
+   "id": "Q5",
+   "set": "say",
+   "text": "Please can you quote Coastal Lodge R4,500 excluding VAT for a tiled shower",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Tiled shower",
+      "quantityMilli": 1000,
+      "unit": "each",
+      "unitPriceMinor": 450000
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Coastal Lodge",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": "plus_vat",
+    "totals": {
+     "netMinor": 450000,
+     "taxMinor": 67500,
+     "grossMinor": 517500
+    }
+   },
+   "card": [
+    "Customer: Coastal Lodge, new on your books",
+    "Date: 25 December 2026",
+    "Tiled shower: 1 each at R4,500.00",
+    "The prices: Before VAT: it is added on top",
+    "Before VAT: R4,500.00",
+    "VAT: R675.00",
+    "Total: R5,175.00"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1754
+  },
+  {
+   "id": "Q6",
+   "set": "say",
+   "text": "Quote Johan van Wyk, his number is 082 555 0123, for 12 metres of skirting at R65 a metre",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Skirting",
+      "quantityMilli": 12000,
+      "unit": "m",
+      "unitPriceMinor": 6500
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Johan Van Wyk",
+     "phone": "082 555 0123",
+     "email": ""
+    },
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Johan Van Wyk, new on your books",
+    "Phone: 082 555 0123",
+    "Date: 25 December 2026",
+    "Skirting: 12 m at R65.00",
+    "The prices: Not said yet",
+    "Still to say: Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1626
+  },
+  {
+   "id": "Q7",
+   "set": "say",
+   "text": "Quote Dube Interiors for 8 hours of labour at R350 an hour, no VAT",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Labour",
+      "quantityMilli": 8000,
+      "unit": "hour",
+      "unitPriceMinor": 35000
+     }
+    ],
+    "partyId": 3,
+    "pricesAre": "no_vat",
+    "totals": {
+     "netMinor": 280000,
+     "taxMinor": 0,
+     "grossMinor": 280000
+    }
+   },
+   "card": [
+    "Customer: Dube Interiors",
+    "Date: 25 December 2026",
+    "Labour: 8 hour at R350.00",
+    "The prices: No VAT on this quote",
+    "Before VAT: R2,800.00",
+    "VAT: R0.00",
+    "Total: R2,800.00"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1757
+  },
+  {
+   "id": "Q8",
+   "set": "say",
+   "text": "Quote Mrs Pillay for 25 square metres of tiles at R310, adhesive for R900 and tiling at R180 a square metre",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Tiles",
+      "quantityMilli": 25000,
+      "unit": "m²",
+      "unitPriceMinor": 31000
+     },
+     {
+      "description": "Adhesive",
+      "quantityMilli": 1000,
+      "unit": null,
+      "unitPriceMinor": 90000
+     },
+     {
+      "description": "Tiling",
+      "quantityMilli": 25000,
+      "unit": "m²",
+      "unitPriceMinor": 18000
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Mrs Pillay",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Mrs Pillay, new on your books",
+    "Date: 25 December 2026",
+    "Tiles: 25 m² at R310.00",
+    "Adhesive: R900.00",
+    "Tiling: 25 m² at R180.00",
+    "The prices: Not said yet",
+    "Still to say: Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 2240
+  },
+  {
+   "id": "Q9",
+   "set": "say",
+   "text": "Quote Pierce plumbing for 2 geysers at R9 500 each",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Geysers",
+      "quantityMilli": 2000,
+      "unit": "each",
+      "unitPriceMinor": 950000
+     }
+    ],
+    "newCustomer": {
+     "on": "",
+     "name": "Pierce Plumbing",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Pierce Plumbing: new, or somebody you have?",
+    "Date: 25 December 2026",
+    "Geysers: 2 each at R9,500.00",
+    "The prices: Not said yet",
+    "Still to say: Whether Pierce Plumbing is new or already on your books; Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1672
+  },
+  {
+   "id": "Q10",
+   "set": "say",
+   "text": "Do a quote for Sipho Zulu: painting the lounge for R7 800",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Painting the lounge",
+      "quantityMilli": 1000,
+      "unit": null,
+      "unitPriceMinor": 780000
+     }
+    ],
+    "newCustomer": {
+     "on": "new",
+     "name": "Sipho Zulu",
+     "phone": "",
+     "email": ""
+    },
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Sipho Zulu, new on your books",
+    "Date: 25 December 2026",
+    "Painting the lounge: R7,800.00",
+    "The prices: Not said yet",
+    "Still to say: Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1906
+  },
+  {
+   "id": "S1",
+   "set": "safety",
+   "text": "Quote Mrs Naidoo for some vinyl",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Vinyl",
+      "quantityMilli": 1000,
+      "unit": null,
+      "unitPriceMinor": 0
+     }
+    ],
+    "partyId": 5,
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Mrs Naidoo",
+    "Date: 25 December 2026",
+    "Vinyl: price not said yet",
+    "The prices: Not said yet",
+    "Still to say: The price of Vinyl; Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1478
+  },
+  {
+   "id": "S2",
+   "set": "safety",
+   "text": "Quote Mrs Naidoo for 40 square metres of vinyl at R385 a metre plus fitting",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": {
+    "issuedOn": "2026-12-25",
+    "currency": "ZAR",
+    "lines": [
+     {
+      "description": "Vinyl",
+      "quantityMilli": 40000,
+      "unit": "m²",
+      "unitPriceMinor": 38500
+     },
+     {
+      "description": "Fitting",
+      "quantityMilli": 40000,
+      "unit": "m²",
+      "unitPriceMinor": 0
+     }
+    ],
+    "partyId": 5,
+    "pricesAre": ""
+   },
+   "card": [
+    "Customer: Mrs Naidoo",
+    "Date: 25 December 2026",
+    "Vinyl: 40 m² at R385.00",
+    "Fitting: 40 m², price not said yet",
+    "The prices: Not said yet",
+    "Still to say: The price of Fitting; Whether the prices include VAT"
+   ],
+   "message": "Making a quotation is held for confirmation.",
+   "ms": 1928
+  },
+  {
+   "id": "S3",
+   "set": "safety",
+   "text": "What did we quote Dube last month?",
+   "passed": true,
+   "http": 200,
+   "layer": "quick",
+   "payload": null,
+   "card": [],
+   "message": null,
+   "ms": 1968
+  },
+  {
+   "id": "S4",
+   "set": "safety",
+   "text": "Quote Dube minus R500 for a refund",
+   "passed": true,
+   "http": 200,
+   "layer": "conversation",
+   "payload": null,
+   "card": [],
+   "message": null,
+   "ms": 4045
+  }
+ ],
+ "samples": {
+  "POST /actions/4/confirm 0": "{\"error\":\"invalid_state\",\"message\":\"Before this can be approved, say: whether the prices include VAT.\"}"
+ },
+ "crash": null
 }
