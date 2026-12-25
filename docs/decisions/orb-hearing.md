@@ -53,5 +53,5 @@ Pierre, 2026-12-25, 21:46, in flight mode: "The orb keeps saying i did not catch
 
 - **Names, before they are heard wrong.** Section 4 mends most of it afterwards. A hint list would help earlier, on the phone (a later version of the plugin, Android 13 and up) or on Cloudflare, but it sends customers' names along with the request. Pierre's decision.
 - **Another model for the orb itself.** To be chosen on about 20 real sentences in his own voice, with names, amounts, Afrikaans words and site noise, not on sellers' own tests.
-- **A better voice than the phone's own** (Pierre, 2026-12-25: "that voice is terrible lol"). Found: Aura-2 by Deepgram on Cloudflare, about US$0.03 for each 1,000 letters. It would send the spoken answer, with names and amounts, to that model. His decision.
+- **A better voice than the phone's own** (Pierre, 2026-12-25: "that voice is terrible lol"). Found: Aura-2 by Deepgram on Cloudflare, about US$0.03 for each 1,000 letters. It would send the spoken answer, with names and amounts, to that model. **Decided** by Pierre, 2026-12-25, 22:57: "Lets stick to the android free voice for now". Not to be built unasked.
 - **Cutting in by talking.**
