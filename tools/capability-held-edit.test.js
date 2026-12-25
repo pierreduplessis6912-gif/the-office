@@ -29,7 +29,7 @@ module.exports = kit.guard('correcting a card', async ({ check }) => {
   const contracts = Object.fromEntries(eng.capabilities.ENGINE_CONTRACTS.map((c) => [c.heldType, c]));
   check(Object.keys(EDITABLE).every((t) => contracts[t]), 'every editable action exists');
   check(Object.entries(EDITABLE).filter(([t]) => t !== 'engine.delivery.arrive').flatMap(([, ps]) => ps).every((p) => !/Id$|currency|totals|valueMinor|basedOn|taxBp|roles|kind|method|category|direction/.test(p)), 'who or what a record is about, a choice from a list and a worked out figure are never editable (a delivery, whose card is its form, also offers its place and what happened to damaged goods)');
-  for (const [type, samples] of Object.entries(SAMPLES)) if (!['engine.delivery.arrive', 'engine.paper.record'].includes(type)) for (const sample of samples) for (const f of editableFields(type, sample, false, (k) => k)) {
+  for (const [type, samples] of Object.entries(SAMPLES)) if (!['engine.delivery.arrive', 'engine.paper.record'].includes(type)) for (const sample of samples) for (const f of editableFields(type, sample, false, (k) => k).filter((x) => x.kind !== 'choice')) {   // a choice is pinned where its answers are
     const next = JSON.parse(JSON.stringify(sample)), typed = typedValue(f, f.kind === 'date' ? '2026-12-24' : f.kind === 'text' ? 'corrected@example.com' : '3');
     if (typed.ok) writePath(next, f.path, typed.value);
     const v = contracts[type].validate(next);

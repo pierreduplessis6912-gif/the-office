@@ -12,7 +12,7 @@ module.exports = kit.guard('engine journey', async ({ check }) => {
   const say = (re, reply) => ({ match: re, reply: () => reply });
   const SCRIPT = [
     say(/My business is Zulu Interiors/, call('business.profile.set', { name: 'Zulu Interiors', address: '12 Main Road Empangeni' })),
-    say(/Quote Naidoo R10000 plus VAT for the lounge floor/, call('quotation.create', { customer: 'Naidoo Interiors', amountCents: 1000000, vat: 'plus_vat', description: 'Lounge floor' })),
+    say(/Quote Naidoo R10000 plus VAT for the lounge floor/, call('quotation.create', { customer: 'Naidoo Interiors', lines: [{ what: 'Lounge floor', priceCents: 1000000 }], vat: 'plus_vat' })),
     say(/Invoice Naidoo R10000 plus VAT for the lounge floor/, call('invoice.draft', { customer: 'Naidoo Interiors', amountCents: 1000000, vat: 'plus_vat', description: 'Lounge floor' })),
     say(/Issue Naidoo's invoice/, call('invoice.issue', { customer: 'Naidoo Interiors' })),
     say(/Naidoo paid R11500 by EFT/, call('payment.record', { customer: 'Naidoo Interiors', amountCents: 1150000 })),
