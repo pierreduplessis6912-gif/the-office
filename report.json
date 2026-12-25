@@ -1,1 +1,26 @@
-[]
+[
+ {
+  "phone": "small",
+  "screen": "75 new from invoices",
+  "wrong": [],
+  "stopped": "RangeError (index): Index out of range: index should be less than 1: 1"
+ },
+ {
+  "phone": "small",
+  "screen": "78 new from payments",
+  "wrong": [],
+  "stopped": "RangeError (index): Index out of range: index should be less than 2: 2"
+ },
+ {
+  "phone": "letters",
+  "screen": "75 new from invoices",
+  "wrong": [],
+  "stopped": "RangeError (index): Index out of range: index should be less than 1: 1"
+ },
+ {
+  "phone": "letters",
+  "screen": "78 new from payments",
+  "wrong": [],
+  "stopped": "RangeError (index): Index out of range: index should be less than 1: 2"
+ }
+]
