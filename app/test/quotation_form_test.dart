@@ -8,6 +8,8 @@ import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/quotes_room.dart';
 import 'package:the_office/engine/quotation_form.dart';
 
+import 'set_day.dart';
+
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
 
 
@@ -75,7 +77,7 @@ void main() {
     await tester.tap(find.text('Mokoena').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('quotation-form-reference')), 'Lounge floor');
-    await tester.enterText(find.byKey(const Key('quotation-form-valid')), '2026-12-17');
+    await setDay(tester, 'quotation-form-valid', '2026-12-17');
     await _fill(tester, 0);
     await _send(tester);
     expect(api.proposed.length, 1);

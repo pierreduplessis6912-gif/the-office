@@ -64,7 +64,7 @@ void main() {
     expect(find.text('65% margin'), findsOneWidget);
     await tester.tap(find.byKey(const Key('owed-party-9')));
     await tester.pumpAndSettle();
-    expect(find.textContaining('60 days late · due 2026-10-01 (30 days after issue)'), findsOneWidget);
+    expect(find.textContaining('60 days late · due 1 Oct 2026 (30 days after issue)'), findsOneWidget);
   });
 
   testWidgets('without permission to see costs the room says so and shows no profit', (tester) async {
@@ -114,8 +114,8 @@ void main() {
     await _show(tester, <String, EngineResponse>{'/engine/reports/change': change, '/engine/reports/monthly?months=6': trend, '/engine/reports/aged-receivables': _ok(_aged()), '/engine/reports/aged-payables': _ok(_aged()), '/engine/reports/job-profit': _ok(jobs), '/engine/measures': measures});
     expect(find.byKey(const Key('change-profitMinor')), findsOneWidget);
     expect(find.text('R3,500.00'), findsWidgets);
-    expect(find.text('▲ 75%'), findsOneWidget);
-    expect(find.text('▼ 25%'), findsOneWidget);
+    expect(find.text('up 75%'), findsOneWidget);
+    expect(find.text('down 25%'), findsOneWidget);
     expect(find.textContaining('Income went up by R1,000.00'), findsOneWidget);
     expect(find.byKey(const Key('change-not-established')), findsOneWidget);
     expect(find.byKey(const Key('trend-profit-2026-11')), findsOneWidget);

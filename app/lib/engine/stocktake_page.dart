@@ -2,6 +2,7 @@
 // chosen. The engine works out the variances and shows them to the approver; nothing here works out a difference.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
 import '../core/page_scope.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart' show quantityFromMilli;
@@ -156,7 +157,7 @@ class _StocktakePageState extends State<StocktakePage> {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(children: [
-              Expanded(child: Text('${r['name']}\nBooks: ${quantityFromMilli(r['quantityMilli'] as int)} ${r['unit'] ?? ''}')),
+              Expanded(child: Text(plain('${r['name']}\nBooks: ${quantityFromMilli(r['quantityMilli'] as int)} ${r['unit'] ?? ''}'))),
               SizedBox(
                 width: 110,
                 child: TextField(

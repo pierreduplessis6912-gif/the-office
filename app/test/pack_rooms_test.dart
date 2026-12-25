@@ -251,10 +251,10 @@ void main() {
       }),
       (api) => AssetsRoom(api: api),
     );
-    expect(find.textContaining('Service was due 2026-07-01'), findsOneWidget);
+    expect(find.textContaining('Service was due 1 Jul 2026'), findsOneWidget);
     expect(find.textContaining('ND 123-456'), findsOneWidget);
     expect(find.textContaining('No service schedule'), findsOneWidget);
-    expect(find.textContaining('Service due 2026-12-10 (in 5 days)'), findsOneWidget);
+    expect(find.textContaining('Service due 10 Dec 2026 (in 5 days)'), findsOneWidget);
   });
 
   testWidgets('capacity: clashes first, then who is off', (tester) async {
@@ -277,10 +277,10 @@ void main() {
       }),
       (api) => CapacityRoom(api: api),
     );
-    expect(find.text('Themba Fitter on 2026-12-08'), findsOneWidget);
+    expect(find.text('Themba Fitter on 8 Dec 2026'), findsOneWidget);
     expect(find.text('Booked on a day off'), findsOneWidget);
     expect(find.text('Two jobs on one day'), findsOneWidget);
-    expect(find.textContaining('Off on 2026-12-08'), findsOneWidget);
+    expect(find.textContaining('Off on 8 Dec 2026'), findsOneWidget);
     expect(find.text('2 clashes · 1 dated job with nobody on them'), findsOneWidget);
   });
 

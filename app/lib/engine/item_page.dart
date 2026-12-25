@@ -98,7 +98,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
   /// The stock card: what the item is, where it comes from and how it is packed, only the parts that have been filled in.
   List<Widget> _card(Map<String, Object?> it) {
     final c = it['card'] is Map ? Map<String, Object?>.from(it['card'] as Map) : <String, Object?>{};
-    final unit = it['unit'] is String ? ' ${it['unit']}' : '';
+    final unit = it['unit'] is String ? plain(' ${it['unit']}') : '';
     final packs = <String>[
       if (c['packs'] is List)
         for (final p in c['packs'] as List)
@@ -147,7 +147,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
   @override
   Widget build(BuildContext context) {
     final it = _item;
-    final unit = it == null || it['unit'] is! String ? '' : ' ${it['unit']}';
+    final unit = it == null || it['unit'] is! String ? '' : plain(' ${it['unit']}');
     final Widget body;
     if (_loading) {
       body = const Center(child: Text('Reading…'));

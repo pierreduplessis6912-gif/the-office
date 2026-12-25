@@ -8,6 +8,8 @@ import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/purchase_order_form.dart';
 import 'package:the_office/engine/quotation_form.dart';
 
+import 'set_day.dart';
+
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
 
 class _Api extends FixtureEngineApi {
@@ -61,7 +63,7 @@ void main() {
     expect(find.text('Mokoena'), findsNothing);
     await tester.tap(find.text('Floor Supplies SA').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('order-form-expected')), '2026-12-06');
+    await setDay(tester, 'order-form-expected', '2026-12-06');
     await tester.ensureVisible(find.byType(DropdownButtonFormField<int?>));
     await tester.tap(find.byType(DropdownButtonFormField<int?>));
     await tester.pumpAndSettle();
@@ -103,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Floor Supplies SA').last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('order-form-expected')), '2026-11-01');
+    await setDay(tester, 'order-form-expected', '2026-11-01');
     await tester.ensureVisible(find.byKey(const Key('order-form-send')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('order-form-send')));

@@ -35,7 +35,7 @@ class Ember extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 6),
-            Text(label, style: TextStyle(fontSize: 13, color: lit ? OfficeColors.ink : OfficeColors.quiet)),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: TextStyle(fontSize: 13, color: lit ? OfficeColors.ink : OfficeColors.quiet))),
           ]),
         ),
       ),

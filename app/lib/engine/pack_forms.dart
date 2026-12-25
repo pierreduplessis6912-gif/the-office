@@ -1,6 +1,7 @@
 // THE PACK FORMS: note a lead, open a service case, register a vehicle or tool. Each fills exactly the payload the assistant would (lead.create, case.open, asset.register) and sends it to be HELD; nothing is recorded until the owner approves it in Pending.
 // The engine checks the payload as it checks a sentence and its own reason is shown when it refuses. The app only trims text, turns a typed rand amount into cents (money_input.dart) and refuses what is plainly empty.
 import 'package:flutter/material.dart';
+import '../core/ui/day_field.dart';
 
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
@@ -213,7 +214,7 @@ class _AssetFormState extends State<AssetForm> {
           const SizedBox(height: 10),
           _field('asset-identifier', _identifier, 'Registration or serial number (optional)'),
           _field('asset-every', _every, 'Service every how many days (optional)', type: TextInputType.number),
-          _field('asset-since', _since, 'Last serviced on, as 2026-11-30 (optional)'),
+          DayField(key: const Key('asset-since'), controller: _since, label: 'Last serviced on', optional: true), const SizedBox(height: 10),
         ],
         build: () {
           final name = _name.text.trim();
@@ -415,7 +416,7 @@ class _AssetServiceActionState extends State<AssetServiceAction> {
         keyPrefix: 'asset-service',
         title: 'Record a service',
         capability: 'asset.service',
-        fields: (_) => [_field('asset-service-on', _on, 'Serviced on'), _field('asset-service-note', _note, 'Note (optional)')],
+        fields: (_) => [DayField(key: const Key('asset-service-on'), controller: _on, label: 'Serviced on'), const SizedBox(height: 10), _field('asset-service-note', _note, 'Note (optional)')],
         build: () {
           final on = _on.text.trim();
           if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(on)) return (payload: null, missing: 'Type the date as 2026-11-30.');

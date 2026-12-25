@@ -71,6 +71,8 @@ void main() {
     final api = _Finder();
     await t.pumpWidget(MaterialApp(home: FindPage(api: api, door: door)));
     await t.pumpAndSettle();
+    await t.ensureVisible(find.byKey(const Key('find-kind-bills')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('find-kind-bills')));
     await t.pumpAndSettle();
     expect(api.asked.last, '|bills|false|0');

@@ -49,7 +49,7 @@ void main() {
     expect(find.byKey(const Key('attention-row-1')), findsOneWidget);
     expect(find.byKey(const Key('attention-row-2')), findsNothing, reason: 'an item without a title is left out');
     expect(find.text("Tile Co's bill is overdue: R575.00"), findsOneWidget);
-    expect(find.text('Bill B-LATE was due 2026-11-10, 7 days ago.'), findsOneWidget);
+    expect(find.text('Bill B-LATE was due 10 Nov 2026, 7 days ago.'), findsOneWidget);
     expect(find.byKey(const Key('attention-truncated')), findsNothing);
   });
 

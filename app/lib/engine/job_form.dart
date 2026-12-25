@@ -2,6 +2,7 @@
 // person (optional) from the installers. The engine refuses the same work twice for a customer and shows its own reason. The app only turns what was typed into the engine's shapes.
 import 'package:flutter/material.dart';
 
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -130,7 +131,7 @@ class _JobFormState extends State<JobForm> {
         ),
         TextField(key: const Key('job-form-what'), controller: _what, decoration: const InputDecoration(labelText: 'The work (for example, lounge floor)')),
         TextField(key: const Key('job-form-site'), controller: _site, decoration: const InputDecoration(labelText: 'Site address (optional)')),
-        TextField(key: const Key('job-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date (YYYY-MM-DD, optional)')),
+        DayField(key: const Key('job-form-date'), controller: _date, label: 'Date', optional: true),
         if (_installers.isNotEmpty)
           DropdownButtonFormField<int>(
             isExpanded: true, key: const Key('job-form-installer'),

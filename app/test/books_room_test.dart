@@ -63,9 +63,9 @@ void main() {
     });
     await _open(tester, _BooksApi(engineResponsesFrom(engineFixtureJson), _profit, _balance, _agree, yearsAnswer: years));
     expect(find.byKey(const Key('books-this-year')), findsOneWidget);
-    expect(find.text('Closed 2025-02-28'), findsOneWidget);
+    expect(find.text('Closed 28 Feb 2025'), findsOneWidget);
     expect(find.text('R800.00'), findsWidgets);
-    expect(find.textContaining('the year ending 2026-02-28'), findsOneWidget);
+    expect(find.textContaining('the year ending 28 Feb 2026'), findsOneWidget);
     expect(find.byKey(const Key('books-no-closed')), findsNothing);
   });
 

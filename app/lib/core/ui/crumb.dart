@@ -16,7 +16,7 @@ class Crumb extends StatelessWidget {
     final parts = <Widget>[];
     for (var i = 0; i < path.length; i++) {
       final here = i == path.length - 1;
-      if (i > 0) parts.add(const Padding(padding: EdgeInsets.symmetric(horizontal: 2), child: Text('›', style: TextStyle(color: OfficeColors.quiet))));
+      if (i > 0) parts.add(const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('›', style: TextStyle(color: OfficeColors.quiet))));
       final text = Text(path[i], style: TextStyle(fontSize: 14, fontWeight: here ? FontWeight.w600 : FontWeight.w400, color: here ? OfficeColors.ink : OfficeColors.quiet));
       parts.add(here
           ? Semantics(label: 'You are in ${path[i]}', excludeSemantics: true, child: text)

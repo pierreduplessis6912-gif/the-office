@@ -61,6 +61,8 @@ void main() {
       expect(find.text(name), findsWidgets);
       for (final tab in tabs.isEmpty ? <String?>[null] : tabs) {
         if (tab != null) {
+          await t.ensureVisible(find.byKey(Key('room-$tab')));
+          await settle(t);
           await t.tap(find.byKey(Key('room-$tab')));
           await settle(t);
         }
@@ -77,6 +79,8 @@ void main() {
   testWidgets('customers and suppliers are asked for apart, and the box narrows the list', (t) async {
     final api = _Office();
     await show(t, rooms(api).people(api, ways));
+    await t.ensureVisible(find.byKey(const Key('room-suppliers')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('room-suppliers')));
     await settle(t);
     expect(api.asked.last, 'people supplier');
@@ -92,6 +96,8 @@ void main() {
     await show(t, person(customer: true, supplier: false));
     expect(api.asked, <String>['all party 4']);
     expect(find.byKey(const Key('person-bills')), findsNothing);
+    await t.ensureVisible(find.byKey(const Key('person-invoices')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const Key('person-invoices')));
     await settle(t);
     expect(api.asked.last, 'invoices party 4');

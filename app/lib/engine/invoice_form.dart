@@ -3,6 +3,7 @@
 // shown. Currency is rand. The app only turns what was typed into the engine's shapes and refuses what is plainly empty.
 import 'package:flutter/material.dart';
 
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -177,8 +178,8 @@ class _InvoiceFormState extends State<InvoiceForm> {
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
           onChanged: (id) => setState(() => _customer = id == null ? null : _customers.firstWhere((c) => c.id == id)),
         ),
-        TextField(key: const Key('invoice-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date (YYYY-MM-DD)')),
-        TextField(key: const Key('invoice-form-due'), controller: _due, decoration: const InputDecoration(labelText: 'Due date (optional, YYYY-MM-DD)')),
+        DayField(key: const Key('invoice-form-date'), controller: _date, label: 'Date'),
+        DayField(key: const Key('invoice-form-due'), controller: _due, label: 'Due date', optional: true),
         TextField(key: const Key('invoice-form-reference'), controller: _reference, decoration: const InputDecoration(labelText: 'Reference (optional)')),
         const SizedBox(height: 8),
         LineEditor(controller: _lines, keyPrefix: 'invoice-form'),

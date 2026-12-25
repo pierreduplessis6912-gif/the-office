@@ -110,6 +110,7 @@ class Camera {
 
   Future<void> tap(Finder f) async {
     await t.ensureVisible(f.first);
+    await t.pump(const Duration(milliseconds: 250));
     await t.tap(f.first, warnIfMissed: false);
     await settle();
   }

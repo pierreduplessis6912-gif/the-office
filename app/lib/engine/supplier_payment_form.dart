@@ -2,6 +2,8 @@
 // otherwise the assistant names them. Currency is rand; the engine refuses a bill in another currency and says why. The app only turns the typed amount into cents and refuses what is plainly empty.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
+import '../core/ui/day_field.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -131,12 +133,12 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
           onChanged: (id) => setState(() => _supplier = id == null ? null : _suppliers.firstWhere((x) => x.id == id)),
         ),
         TextField(key: const Key('supplier-payment-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount paid (rand)')),
-        TextField(key: const Key('supplier-payment-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date paid (YYYY-MM-DD)')),
+        DayField(key: const Key('supplier-payment-form-date'), controller: _date, label: 'Date paid'),
         DropdownButtonFormField<String>(
           isExpanded: true, key: const Key('supplier-payment-form-method'),
           decoration: const InputDecoration(labelText: 'How it was paid'),
           initialValue: _method,
-          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
+          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(choiceWords(m)))],
           onChanged: (m) => setState(() => _method = m ?? 'eft'),
         ),
         if (showAccounts)

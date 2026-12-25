@@ -8,6 +8,8 @@ import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/invoices_room.dart';
 import 'package:the_office/engine/invoice_form.dart';
 
+import 'set_day.dart';
+
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
 
 
@@ -124,17 +126,17 @@ void main() {
     await tester.pumpAndSettle();
     await _fill(tester, 0);
     await tester.ensureVisible(find.byKey(const Key('invoice-form-due')));
-    await tester.enterText(find.byKey(const Key('invoice-form-due')), '2026-02-30');
+    await setDay(tester, 'invoice-form-due', '2026-02-30');
     await _send(tester);
     await tester.ensureVisible(find.byKey(const Key('invoice-form-problem')));
     expect(find.byKey(const Key('invoice-form-problem')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('invoice-form-due')));
-    await tester.enterText(find.byKey(const Key('invoice-form-due')), '2026-11-01');
+    await setDay(tester, 'invoice-form-due', '2026-11-01');
     await _send(tester);
     expect(find.byKey(const Key('invoice-form-problem')), findsOneWidget);
     expect(api.drafted, isEmpty, reason: 'nothing was opened or saved for a bad due date');
     await tester.ensureVisible(find.byKey(const Key('invoice-form-due')));
-    await tester.enterText(find.byKey(const Key('invoice-form-due')), '2026-12-15');
+    await setDay(tester, 'invoice-form-due', '2026-12-15');
     await _send(tester);
     final save = api.drafted.last;
     expect((save['payload'] as Map)['terms'], <String, Object?>{'dueOn': '2026-12-15'});

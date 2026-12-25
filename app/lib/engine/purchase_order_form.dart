@@ -2,6 +2,7 @@
 // so what arrives can go into stock and what is still on order counts towards a reorder. The engine works the totals out and refuses a supplier that is not one; its own reason is shown. Currency is rand.
 import 'package:flutter/material.dart';
 
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -143,8 +144,8 @@ class _PurchaseOrderFormState extends State<PurchaseOrderForm> {
           items: [for (final c in _suppliers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
           onChanged: (id) => setState(() => _supplier = id == null ? null : _suppliers.firstWhere((c) => c.id == id)),
         ),
-        TextField(key: const Key('order-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Order date (YYYY-MM-DD)')),
-        TextField(key: const Key('order-form-expected'), controller: _expected, decoration: const InputDecoration(labelText: 'Expected on (YYYY-MM-DD, optional)')),
+        DayField(key: const Key('order-form-date'), controller: _date, label: 'Order date'),
+        DayField(key: const Key('order-form-expected'), controller: _expected, label: 'Expected on', optional: true),
         TextField(key: const Key('order-form-reference'), controller: _reference, decoration: const InputDecoration(labelText: 'Reference (optional)')),
         const SizedBox(height: 8),
         LineEditor(controller: _lines, keyPrefix: 'order-form'),

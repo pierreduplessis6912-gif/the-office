@@ -2,6 +2,7 @@
 // approval and checks every rule when it is approved); the app turns what was chosen or typed into the engine's payload and shows the engine's own reason on a refusal.
 import 'package:flutter/material.dart';
 
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -22,13 +23,13 @@ String jobActionLabel(JobAction a) => switch (a) {
 Future<String?> sendJobProposal(BuildContext context, EngineApi api, String capability, Map<String, Object?> payload) async =>
     context.mounted ? (await sendAndDecide(context, api, capability, payload, 'Added from the Jobs screen')).said : null;
 
-Future<String?> _ask(BuildContext context, String title, String label, {String? initial, String hint = ''}) {
+Future<String?> _ask(BuildContext context, String title, String label, {String? initial, String hint = '', bool day = false}) {
   final c = TextEditingController(text: initial ?? '');
   return showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text(title),
-      content: TextField(key: const Key('job-action-text'), controller: c, autofocus: true, decoration: InputDecoration(labelText: label, hintText: hint)),
+      content: day ? DayField(key: const Key('job-action-text'), controller: c, label: label, optional: true) : TextField(key: const Key('job-action-text'), controller: c, autofocus: true, decoration: InputDecoration(labelText: label, hintText: hint)),
       actions: [
         TextButton(key: const Key('job-action-cancel'), onPressed: () => Navigator.of(ctx).pop(), child: const Text('Back')),
         FilledButton(key: const Key('job-action-ok'), onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Continue')),
@@ -90,7 +91,7 @@ Future<String?> runJobAction(BuildContext context, EngineApi api, JobEntry job, 
       if (id == null) return null;
       return sendJobProposal(context, api, 'job.snag_close', <String, Object?>{'jobId': job.id, 'snagId': id});
     case JobAction.move:
-      final date = await _ask(context, 'Move the date', 'New date (YYYY-MM-DD, empty for no date)', initial: job.scheduledOn);
+      final date = await _ask(context, 'Move the date', 'New date', initial: job.scheduledOn, day: true);
       if (date == null) return null;
       if (date.isNotEmpty && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) return 'The date must look like 2026-11-20, or be left empty.';
       return sendJobProposal(context, api, 'job.schedule', <String, Object?>{'jobId': job.id, 'scheduledOn': date.isEmpty ? null : date});

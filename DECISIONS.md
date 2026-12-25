@@ -485,6 +485,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [A lost connection keeps your words](docs/decisions/reliability.md) (new)
 - [What breaks reports itself](docs/decisions/reliability.md) (new)
 
+### [screens](docs/decisions/screens.md): Every page is looked at before staging, and one look for all of them (4 sections, listed 2026-12-25)
+
+- [The pictures](docs/decisions/screens.md) (new)
+- [One look](docs/decisions/screens.md) (new)
+- [One way to write things](docs/decisions/screens.md) (new)
+- [Bookkeeping comes second](docs/decisions/screens.md) (new)
+
 ### [engine-mcp](docs/decisions/engine-mcp.md): The outside-assistant (MCP) door for an engine business (5 sections, listed 2026-11-28)
 
 - [The rule](docs/decisions/engine-mcp.md) (new)

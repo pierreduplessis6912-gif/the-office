@@ -98,7 +98,7 @@ class _BooksRoomState extends State<BooksRoom> {
               if (y != null) ...[
                 _heading('Financial years (the year ends in ${y.monthName})'),
                 Text(plain('This year: ${y.currentFrom} to ${y.currentTo}'), key: const Key('books-this-year')),
-                for (final c in y.closed) _row('Closed ${c.end}', c.profitMinor),
+                for (final c in y.closed) _row(plain('Closed ${c.end}'), c.profitMinor),
                 if (y.closed.isEmpty) const Text('No year has been closed yet.', key: Key('books-no-closed')),
                 if (y.nextEnd != null) Text(plain(y.nextEnded ? 'Next to close: the year ending ${y.nextEnd}' : 'Next to close, when it ends: the year ending ${y.nextEnd}'), key: const Key('books-next-close')),
               ],

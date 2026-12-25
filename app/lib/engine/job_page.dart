@@ -94,7 +94,7 @@ class _JobView extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'party', id: j.partyId))),
             child: _line('Customer', '${j.customer}  ›'),
           ),
-          _line('Status', j.status),
+          _line('Status', choiceWords(j.status)),
           if (j.site.isNotEmpty) _line('Site', j.site),
           if (j.scheduledOn.isNotEmpty) _line('Scheduled', plain(j.scheduledOn)),
           if (j.assignee.isNotEmpty) _line('With', j.assignee),

@@ -273,7 +273,7 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
   }
 
   Widget _addButton() => Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
         child: Align(alignment: Alignment.centerLeft, child: OutlinedButton.icon(key: Key('${widget.keyPrefix}-add'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => widget.addForm!(widget.api))), icon: const Icon(Icons.add), label: Text(widget.addLabel!))),
       );
 

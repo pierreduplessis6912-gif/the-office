@@ -3,6 +3,8 @@
 // customers, what each owes and the bank accounts, and refuses what is plainly empty.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import '../slice_model.dart' show parseReceivables, SliceReadKind, randFromMinor;
 import 'assistant_model.dart';
@@ -170,12 +172,12 @@ class _PaymentFormState extends State<PaymentForm> {
         if (_owedMinor != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Owes ${randFromMinor(_owedMinor!, currency: _currency ?? 'ZAR')}', key: const Key('payment-form-owes'))),
         if (_owedUnknown) const Padding(padding: EdgeInsets.only(top: 4), child: Text('What they owe could not be read.', key: Key('payment-form-owes-unknown'))),
         TextField(key: const Key('payment-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount (rand)')),
-        TextField(key: const Key('payment-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date received (YYYY-MM-DD)')),
+        DayField(key: const Key('payment-form-date'), controller: _date, label: 'Date received'),
         DropdownButtonFormField<String>(
           isExpanded: true, key: const Key('payment-form-method'),
           decoration: const InputDecoration(labelText: 'How it was paid'),
           initialValue: _method,
-          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
+          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(choiceWords(m)))],
           onChanged: (m) => setState(() => _method = m ?? 'eft'),
         ),
         if (showAccounts)

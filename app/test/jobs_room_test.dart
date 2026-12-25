@@ -10,6 +10,8 @@ import 'package:the_office/engine/job_actions.dart';
 import 'package:the_office/engine/job_form.dart';
 import 'package:the_office/engine/jobs_room.dart';
 
+import 'set_day.dart';
+
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
 
 class _JApi extends FixtureEngineApi {
@@ -139,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('job-form-what')), ' Lounge floor ');
     await tester.enterText(find.byKey(const Key('job-form-site')), '12 Palm Rd');
-    await tester.enterText(find.byKey(const Key('job-form-date')), '2026-11-20');
+    await setDay(tester, 'job-form-date', '2026-11-20');
     await tester.enterText(find.byKey(const Key('job-form-reference')), 'PO-7');
     await tester.ensureVisible(find.byKey(const Key('job-form-installer')));
     await tester.tap(find.byKey(const Key('job-form-installer')));
@@ -171,7 +173,7 @@ void main() {
     await _send(tester);
     expect(find.text('Say what the work is.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('job-form-what')), 'Patio');
-    await tester.enterText(find.byKey(const Key('job-form-date')), '20/11/2026');
+    await setDay(tester, 'job-form-date', '20/11/2026');
     await _send(tester);
     expect(find.textContaining('must look like'), findsOneWidget);
     expect(api.proposed, isEmpty);
@@ -273,17 +275,17 @@ void actionTests() {
     final api = _AApi(fixtures, _held, _jobs);
     await _room(tester, api);
     await _pick(tester, 1, JobAction.move);
-    await tester.enterText(find.byKey(const Key('job-action-text')), '21/11/2026');
+    await setDay(tester, 'job-action-text', '21/11/2026');
     await tester.tap(find.byKey(const Key('job-action-ok')));
     await tester.pumpAndSettle();
     expect(api.proposed, isEmpty);
     expect(find.textContaining('must look like'), findsOneWidget);
     await _pick(tester, 1, JobAction.move);
-    await tester.enterText(find.byKey(const Key('job-action-text')), '2026-11-24');
+    await setDay(tester, 'job-action-text', '2026-11-24');
     await tester.tap(find.byKey(const Key('job-action-ok')));
     await tester.pumpAndSettle();
     await _pick(tester, 1, JobAction.move);
-    await tester.enterText(find.byKey(const Key('job-action-text')), '');
+    await setDay(tester, 'job-action-text', '');
     await tester.tap(find.byKey(const Key('job-action-ok')));
     await tester.pumpAndSettle();
     expect(api.proposed.map((p) => p['payload']).toList(), [<String, Object?>{'jobId': 1, 'scheduledOn': '2026-11-24'}, <String, Object?>{'jobId': 1, 'scheduledOn': null}]);

@@ -3,6 +3,8 @@
 // With more than one bank account it also asks which one the money is paid back from (never for cash). The app only turns the typed amount into cents. A credit note's refund is still said to the assistant.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -147,12 +149,12 @@ class _RefundFormState extends State<RefundForm> {
           onChanged: (id) => _pick(id == null ? null : _payments.firstWhere((p) => p.id == id)),
         ),
         TextField(key: const Key('refund-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount to refund (rand)')),
-        TextField(key: const Key('refund-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date refunded (YYYY-MM-DD)')),
+        DayField(key: const Key('refund-form-date'), controller: _date, label: 'Date refunded'),
         DropdownButtonFormField<String>(
           isExpanded: true, key: const Key('refund-form-method'),
           decoration: const InputDecoration(labelText: 'How it is paid back'),
           initialValue: _method,
-          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
+          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(choiceWords(m)))],
           onChanged: (m) => setState(() => _method = m ?? 'eft'),
         ),
         if (_accounts.length > 1 && _method != 'cash')

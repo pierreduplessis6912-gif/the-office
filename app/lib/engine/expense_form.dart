@@ -3,6 +3,8 @@
 // an expense with several lines is still said to the assistant.
 import 'package:flutter/material.dart';
 
+import '../core/plain_words.dart';
+import '../core/ui/day_field.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -150,7 +152,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
         ),
         TextField(key: const Key('expense-form-amount'), controller: _amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Amount paid (rand)')),
         TextField(key: const Key('expense-form-what'), controller: _what, decoration: const InputDecoration(labelText: 'What it was for (optional)')),
-        TextField(key: const Key('expense-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date paid (YYYY-MM-DD)')),
+        DayField(key: const Key('expense-form-date'), controller: _date, label: 'Date paid'),
         DropdownButtonFormField<String>(
           isExpanded: true, key: const Key('expense-form-category'),
           decoration: const InputDecoration(labelText: 'Category'),
@@ -162,7 +164,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
           isExpanded: true, key: const Key('expense-form-method'),
           decoration: const InputDecoration(labelText: 'How it was paid'),
           initialValue: _method,
-          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(m))],
+          items: [for (final m in _methods) DropdownMenuItem<String>(value: m, child: Text(choiceWords(m)))],
           onChanged: (m) => setState(() => _method = m ?? 'eft'),
         ),
         if (showAccounts)

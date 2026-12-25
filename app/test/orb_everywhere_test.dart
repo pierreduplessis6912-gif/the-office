@@ -136,6 +136,8 @@ void main() {
       expect(orb, findsOneWidget, reason: first);
       expect(pages.current!.scope!['key'], first);
       for (final tab in tabs) {
+        await t.ensureVisible(find.byKey(Key('room-$tab')));
+        await settle(t);
         await t.tap(find.byKey(Key('room-$tab')));
         await settle(t);
         expect(pages.current!.scope!['key'], tab);

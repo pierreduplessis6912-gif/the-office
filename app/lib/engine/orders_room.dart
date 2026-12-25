@@ -65,7 +65,7 @@ class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom>
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
               if (o.orderedOn.isNotEmpty) Text(plain('Ordered ${o.orderedOn}'), style: grey),
-              if (o.expectedOn.isNotEmpty) Text('Expected ${o.expectedOn}', style: grey),
+              if (o.expectedOn.isNotEmpty) Text(plain('Expected ${o.expectedOn}'), style: grey),
             ]),
           ),
           Text(randFromMinor(o.grossMinor)),

@@ -74,8 +74,8 @@ void main() {
       _row(1, 1, 'Sipho', '2026-10-01', 5000, 5000),
     ], 143000));
     await _open(tester, api);
-    expect(find.text('Overdue: was due 2026-11-15'), findsOneWidget);
-    expect(find.text('Due 2026-12-31'), findsOneWidget);
+    expect(find.text('Overdue: was due 15 Nov 2026'), findsOneWidget);
+    expect(find.text('Due 31 Dec 2026'), findsOneWidget);
     expect(find.byKey(const Key('invoice-due-1')), findsNothing, reason: 'no recorded due date, nothing shown and nothing worked out');
     final list = parseInvoiceList(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'invoices': <Object?>[_row(1, 1, 'A', '2026-10-01', 1, 1)], 'owingMinor': 1, 'truncated': false}});
     expect(list!.rows.first.dueOn, '');

@@ -2,6 +2,7 @@
 // works out the totals and refuses a customer that is not one, and its own reason is shown. Currency is rand. The app only turns what was typed into the engine's shapes and refuses what is plainly empty.
 import 'package:flutter/material.dart';
 
+import '../core/ui/day_field.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -131,8 +132,8 @@ class _QuotationFormState extends State<QuotationForm> {
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
           onChanged: (id) => setState(() => _customer = id == null ? null : _customers.firstWhere((c) => c.id == id)),
         ),
-        TextField(key: const Key('quotation-form-date'), controller: _date, decoration: const InputDecoration(labelText: 'Date (YYYY-MM-DD)')),
-        TextField(key: const Key('quotation-form-valid'), controller: _validUntil, decoration: const InputDecoration(labelText: 'Valid until (YYYY-MM-DD, optional)')),
+        DayField(key: const Key('quotation-form-date'), controller: _date, label: 'Date'),
+        DayField(key: const Key('quotation-form-valid'), controller: _validUntil, label: 'Valid until', optional: true),
         TextField(key: const Key('quotation-form-reference'), controller: _reference, decoration: const InputDecoration(labelText: 'Reference (optional)')),
         const SizedBox(height: 8),
         LineEditor(controller: _lines, keyPrefix: 'quotation-form'),

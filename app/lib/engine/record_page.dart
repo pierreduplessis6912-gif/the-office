@@ -190,6 +190,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     return <Widget>[
       _heading('DO SOMETHING'),
       if (out.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: out),
+      if (papers && out.isNotEmpty) const SizedBox(height: 8),
       if (papers) PaperButton(api: widget.api, place: 'order:${r.ref.id}'),
     ];
   }

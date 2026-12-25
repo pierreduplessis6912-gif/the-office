@@ -83,7 +83,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(api.asked, '1');
     expect(find.textContaining('Invoice #12'), findsOneWidget);
-    expect(find.textContaining('2026-11-01'), findsOneWidget);
+    expect(find.textContaining('1 Nov 2026'), findsOneWidget);
     expect(find.text('R2,300.00 owed'), findsNWidgets(2));
     await tester.tap(find.byKey(const Key('party-back')));
     await tester.pump();

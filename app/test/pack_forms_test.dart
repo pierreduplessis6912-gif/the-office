@@ -6,6 +6,8 @@ import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/pack_forms.dart';
 import 'package:the_office/engine/pack_rooms.dart';
 
+import 'set_day.dart';
+
 class _Api extends FixtureEngineApi {
   final EngineResponse answer;
   final List<Map<String, Object?>> sent = <Map<String, Object?>>[];
@@ -127,11 +129,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
     await tester.enterText(find.byKey(const Key('asset-every')), '180');
-    await tester.enterText(find.byKey(const Key('asset-since')), 'last June');
+    await setDay(tester, 'asset-since', 'last June');
     await tester.tap(find.byKey(const Key('asset-form-send')));
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
-    await tester.enterText(find.byKey(const Key('asset-since')), '2026-06-01');
+    await setDay(tester, 'asset-since', '2026-06-01');
     await tester.tap(find.byKey(const Key('asset-form-send')));
     await tester.pumpAndSettle();
     expect(api.sent.single['capability'], 'asset.register');
@@ -228,11 +230,11 @@ void main() {
   testWidgets('vehicle menu: a service needs a real date; retire needs a reason', (tester) async {
     var api = _Api(_held);
     await _menu(tester, AssetsRoom(api: api), 'assets', 2);
-    await tester.enterText(find.byKey(const Key('asset-service-on')), 'yesterday');
+    await setDay(tester, 'asset-service-on', 'yesterday');
     await tester.tap(find.byKey(const Key('asset-service-send')));
     await tester.pumpAndSettle();
     expect(api.sent, isEmpty);
-    await tester.enterText(find.byKey(const Key('asset-service-on')), '2026-12-01');
+    await setDay(tester, 'asset-service-on', '2026-12-01');
     await tester.tap(find.byKey(const Key('asset-service-send')));
     await tester.pumpAndSettle();
     expect(api.sent.single, <String, Object?>{'capability': 'asset.service', 'payload': <String, Object?>{'assetId': 31, 'on': '2026-12-01'}});

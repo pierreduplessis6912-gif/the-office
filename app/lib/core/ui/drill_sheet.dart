@@ -148,7 +148,7 @@ class Ruled extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
           Expanded(child: Text(label, style: TextStyle(fontSize: 14, color: strong ? OfficeColors.ink : OfficeColors.quiet, fontWeight: strong ? FontWeight.w600 : FontWeight.w400))),
           const SizedBox(width: 12),
-          Flexible(child: Text(value, textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: OfficeColors.ink, fontWeight: strong ? FontWeight.w600 : FontWeight.w400))),
+          Expanded(flex: 2, child: Text(value, textAlign: TextAlign.right, style: TextStyle(fontSize: 15, color: OfficeColors.ink, fontWeight: strong ? FontWeight.w600 : FontWeight.w400))),
         ]),
       ),
     );
