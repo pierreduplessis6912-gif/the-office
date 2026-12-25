@@ -143,7 +143,8 @@ Future<void> forms(Camera c, String key) async {
     await c.room(key);
     final w = starts.evaluate().elementAt(i).widget;
     final words = w is ActionChip ? (w.label as Text).data! : w is DrillAction ? w.label : (w is IconButton ? w.tooltip ?? 'add' : 'add');
-    await c.tap(starts.at(i));
+    // such a line is as wide as the page, but only its words can be tapped
+    await c.tap(w is DrillAction ? find.descendant(of: starts.at(i), matching: find.byType(InkWell)) : starts.at(i));
     await c.shoot(words);
     await c.lower();
   }

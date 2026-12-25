@@ -121,7 +121,7 @@ class _CalendarPageState extends State<CalendarPage> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 58, child: Text(e.time ?? 'All day', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
+                  SizedBox(width: MediaQuery.textScalerOf(context).scale(62), child: Text(e.time ?? 'All day', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
                   Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 6, right: 10), decoration: BoxDecoration(shape: BoxShape.circle, color: _dot(e), border: e.kind == CalendarKind.reminder ? Border.all(color: OfficeColors.quiet, width: 1.4) : null)),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

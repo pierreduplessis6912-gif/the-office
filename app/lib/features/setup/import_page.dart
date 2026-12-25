@@ -2,6 +2,7 @@
 // The proposal is ONE held item the owner approves; nothing is recorded here. The rows proposed are exactly the rows shown.
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../core/plain_words.dart';
 import 'dart:convert';
 
 import '../../core/ui/approval_here.dart';
@@ -100,7 +101,7 @@ class _ImportPageState extends State<ImportPage> {
       const Padding(padding: EdgeInsets.only(top: 4, bottom: 8), child: Text('Paste a list with the column names on the first line, or choose a file. I will show what I understood before anything is proposed.')),
       Wrap(spacing: 8, children: [
         for (var i = 0; i < _kinds.length; i++)
-          ChoiceChip(key: Key('import-kind-$i'), label: Text(_kinds[i].$1), selected: _kind == i, onSelected: (_) => setState(() {
+          ChoiceChip(key: Key('import-kind-$i'), label: Text(choiceWords(_kinds[i].$1)), selected: _kind == i, onSelected: (_) => setState(() {
                 _kind = i;
                 _preview = null;
                 _said = null;

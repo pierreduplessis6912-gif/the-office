@@ -67,7 +67,7 @@ class _StockItemPageState extends State<StockItemPage> with ReloadOnChange<Stock
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
           Crumb(path: <String>['Home', 'Stock', i.name], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 18),
-          DrillStory(i.below ? '${i.name} is low: ${i.held}.' : '${i.name}: ${i.held}.'),
+          DrillStory(plain(i.below ? '${i.name} is low: ${i.held}.' : '${i.name}: ${i.held}.')),
           _line('Available now', _qty(i.availableMilli)),
           if (i.reorderLevelMilli != null) _line('Reorder at', _qty(i.reorderLevelMilli!)),
           if (i.reorderQtyMilli != null) _line('Usual reorder', _qty(i.reorderQtyMilli!)),
