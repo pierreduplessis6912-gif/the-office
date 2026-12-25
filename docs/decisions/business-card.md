@@ -43,3 +43,14 @@ Pierre, 2026-12-25, of the first card he sent himself: "Not really the card I wa
 - It goes through the phone's own share screen (`app/lib/data/share_picture.dart`, package `share_plus`): the person picks WhatsApp and who it is for. A picture cannot be put straight into one customer's chat by a link. Where sharing is not possible, the link alone still goes.
 - An unsaved change must be saved before sending, so the picture and the page say the same.
 - Not proven until he tries it: WhatsApp keeping the words and link under the picture on his phone.
+
+## 6. The printed card a business already has
+
+Pierre, 2026-12-25: "what if a new company in onboarding has corporate stationary already can he not take a pic of his business card that becomes the business card on the phone?"
+
+- **Already have a printed card?** on the card's screen (offered while setting up, and later under Settings): photograph it, or choose a picture or PDF from whoever designed it. The person drags a dot onto each corner and the phone makes it straight (`app/lib/features/card/straighten.dart`). Nothing but the straight card is sent.
+- It becomes a fourth look, "My own card" (`design: own`, `picture`): that photo is what goes out in a chat, the picture under the link, and the top of the page behind it, with the buttons below. The other looks stay available.
+- The photo is read once (`worker/src/engine/card-read.ts`, `POST /engine/card/photo`). What it says fills only places that are still empty. A phone, email or website already on record stays, and the screen says where the printed card differs. Its main colour is taken only when no colour was chosen yet.
+- The photo is kept when it is sent, but nothing about the card changes until it is saved and approved.
+- The printed card has no code to scan; the link under it does that work.
+- Not proven until it is tried: a real card read by the real model, and dragging the corners on a real phone.

@@ -467,13 +467,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Built](docs/decisions/engine-gaps.md) (new)
 - [Not built — needs Pierre's decision](docs/decisions/engine-gaps.md) (new)
 
-### [business-card](docs/decisions/business-card.md): The business card a new business makes while setting up (5 sections, listed 2026-12-25)
+### [business-card](docs/decisions/business-card.md): The business card a new business makes while setting up (6 sections, listed 2026-12-25)
 
 - [1. What a business card is here](docs/decisions/business-card.md) (new)
 - [2. The business card while setting up](docs/decisions/business-card.md) (new)
 - [3. Not built for the business card](docs/decisions/business-card.md) (new)
 - [4. Every customer link on the staging phone business was dead](docs/decisions/business-card.md) (new)
 - [5. The card goes as a picture](docs/decisions/business-card.md) (new)
+- [6. The printed card a business already has](docs/decisions/business-card.md) (new)
 
 ### [engine-mcp](docs/decisions/engine-mcp.md): The outside-assistant (MCP) door for an engine business (5 sections, listed 2026-11-28)
 
@@ -731,6 +732,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [9. One bill over several jobs](docs/decisions/papers.md) (new)
 - [10. A page added after approval](docs/decisions/papers.md) (new)
 - [11. Papers not built](docs/decisions/papers.md) (new)
+- [12. Somebody else's business card](docs/decisions/papers.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)

@@ -1,4 +1,4 @@
-// SOMEBODY ELSE'S BUSINESS CARD (docs/decisions/papers.md, section 10). Pierre, 2026-12-25: "What happens if I take a picture of someone elses business card? Can we add them as a supplier or a customer from it?" A card is one more kind of paper: photographed the same way, read once, corrected on the same
+// SOMEBODY ELSE'S BUSINESS CARD (docs/decisions/papers.md, section 12). Pierre, 2026-12-25: "What happens if I take a picture of someone elses business card? Can we add them as a supplier or a customer from it?" A card is one more kind of paper: photographed the same way, read once, corrected on the same
 // approval card, and approved once. Approving adds the person or business with their details, or, when they are already on the books, only fills in what the books do not have yet: a detail the books already hold is never replaced by a photo.
 import type { Env } from "../types";
 import type { PaperInput } from "./papers";

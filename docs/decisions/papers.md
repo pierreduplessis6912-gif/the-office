@@ -53,3 +53,13 @@ Pierre, 2026-12-23: "do the remaining two gaps".
 
 ## 11. Papers not built
 Supplier credits, changing a share after approval, and asking the orb to file a paper. The older receipt and bill buttons still work as before.
+
+## 12. Somebody else's business card
+
+Pierre, 2026-12-25: "What happens if I take a picture of someone elses business card? Can we add them as a supplier or a customer from it?" Until then such a photo was only kept as "Something else".
+
+- A business card is one more kind of paper (`what: card`, `worker/src/engine/contact-card.ts`): photographed anywhere a paper is, or with "From a business card" in the People room, which already knows whether customers or suppliers were on the screen. The back can be photographed as a second page.
+- One card to check: business, person, phone, email, address, what they are (customer, supplier or both), and whether they are already on the books. What the photo does not say is asked. One approval adds them; no money is touched.
+- Somebody already on the books is found by name, or by the same phone or email. Then only what the books do not have is added. A detail the books already hold is never replaced by a photo: the card says so, and it is changed on their own page. "New, add them" is there for when it is somebody else. The same name is never added twice.
+- The photo stays with them, on their page and among the papers. A customer or supplier now also has a "person to ask for" (`contactPerson`).
+- Not proven until it is tried: a real card read by the real model. Only one phone number is kept; the photo holds the rest.

@@ -1,13 +1,8 @@
 // A business's own printed card on the phone (docs/decisions/business-card.md, section 6): made straight, sent, read back into the screen, saved as any other change, and sent on as the picture it is. And adding somebody from THEIR card. Run in CI.
-import 'dart:convert';   // TEMPORARY-LOOK
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;   // TEMPORARY-LOOK
-import 'package:flutter/services.dart' show FontLoader, rootBundle;   // TEMPORARY-LOOK
-import 'package:the_office/engine/http_engine_api.dart';   // TEMPORARY-LOOK
-import 'package:the_office/features/people/from_card.dart';   // TEMPORARY-LOOK
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/ui/evidence_photos.dart';
@@ -31,7 +26,6 @@ Future<ui.Image> _table() {
   return r.endRecording().toImage(400, 300);
 }
 
-Future<void> _wait(WidgetTester t) async { for (var i = 0; i < 12; i++) { await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60))); await t.pump(const Duration(milliseconds: 60)); } }   // TEMPORARY-LOOK
 Future<Uint8List> _png(ui.Image i) async => (await i.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 
 class _Api extends FixtureEngineApi implements OwnCardApi {
@@ -77,34 +71,6 @@ class _Api extends FixtureEngineApi implements OwnCardApi {
 }
 
 void main() {
-  testWidgets('LOOK', (t) async {   // TEMPORARY-LOOK
-    late ui.Image photo;
-    final api = _Api(own: true);
-    await t.runAsync(() async {
-      for (final (family, file) in <(String, String)>[('Fraunces', 'assets/fonts/Fraunces-Variable.ttf'), ('DM Sans', 'assets/fonts/DMSans-Variable.ttf')]) {
-        await (FontLoader(family)..addFont(rootBundle.load(file))).load();
-      }
-      photo = await _table();
-      api.photo = (await straightened(photo, _tilted)).jpeg;
-    });
-    t.view.devicePixelRatio = 2;
-    addTearDown(t.view.reset);
-    for (final (tag, h, page) in <(String, double, Widget)>[('straighten', 740, StraightenPage(photo: photo)), ('page', 1500, Scaffold(body: CardPage(api: api))), ('fromcard', 740, Scaffold(body: SafeArea(child: FromCardForm(api: HttpEngineApi(baseUrl: 'https://x.example', sessionToken: 't'), onClose: () {}))))]) {
-      t.view.physicalSize = Size(720, h * 2);
-      final k = GlobalKey();
-      await t.pumpWidget(RepaintBoundary(key: k, child: MaterialApp(debugShowCheckedModeBanner: false, theme: officeTheme(), home: page)));
-      await _wait(t);
-      if (tag == 'straighten') {
-        final g = await t.startGesture(t.getTopLeft(find.byKey(const Key('straighten'))) + const Offset(40, 30));
-        await g.moveBy(const Offset(20, 10));
-        await _wait(t);
-      }
-      await t.runAsync(() async {
-        final b = base64Encode(await _png(await (k.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 2)));
-        for (var i = 0; i < b.length; i += 4000) { print('PIC $tag ${b.substring(i, i + 4000 > b.length ? b.length : i + 4000)}'); }
-      });
-    }
-  });   // TEMPORARY-END
   /// Real work (pictures, a second isolate) goes on outside the test's own clock.
   Future<void> settle(WidgetTester t) async {
     for (var i = 0; i < 15; i++) {

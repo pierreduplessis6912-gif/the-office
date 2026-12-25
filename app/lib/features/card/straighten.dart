@@ -118,7 +118,7 @@ class _StraightenPageState extends State<StraightenPage> {
         appBar: AppBar(title: const Text('Your printed card'), actions: [TextButton(key: const Key('straighten-turn'), onPressed: _busy ? null : _turn, child: const Text('Turn it'))]),
         body: SafeArea(
           child: Column(children: [
-            const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 10), child: Text('Drag each dot onto a corner of the card. I make it straight.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: OfficeColors.quiet))),
+            const Padding(padding: EdgeInsets.fromLTRB(20, 4, 20, 10), child: Text('Drag each dot onto a corner of the card. I\'ll make it straight.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: OfficeColors.quiet))),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),

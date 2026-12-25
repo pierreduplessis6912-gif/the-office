@@ -1,4 +1,4 @@
-// SOMEBODY ELSE'S BUSINESS CARD (docs/decisions/papers.md, section 10; worker/src/engine/contact-card.ts). TEST through the real routes, no model is called: the reading is written here. Pinned: one photo makes one card; nobody is added before it is approved; whoever is already on the books is found and only
+// SOMEBODY ELSE'S BUSINESS CARD (docs/decisions/papers.md, section 12; worker/src/engine/contact-card.ts). TEST through the real routes, no model is called: the reading is written here. Pinned: one photo makes one card; nobody is added before it is approved; whoever is already on the books is found and only
 // what the books do not have is added; a detail on the books is never replaced by a photo; what the card does not say is asked; the photo stays with them.
 const kit = require('./engine-kit.js');
 

@@ -1,4 +1,4 @@
-// Adding a customer or supplier from their business card (docs/decisions/papers.md, section 10): one photo, one card to check, one approval.
+// Adding a customer or supplier from their business card (docs/decisions/papers.md, section 12): one photo, one card to check, one approval.
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
