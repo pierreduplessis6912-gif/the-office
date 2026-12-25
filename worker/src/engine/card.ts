@@ -5,8 +5,11 @@ import type { Env } from "../types";
 import { applyBrand, checkBrandChange, currentBrand, DEFAULT_ACCENT, type BrandChange, type BrandSettings, type LogoFact } from "./brand";
 import { businessProfile } from "./business";
 
-export const DESIGNS = ["clean", "bold", "dark"] as const;
-export const DESIGN_WORDS: Record<(typeof DESIGNS)[number], string> = { clean: "White and quiet", bold: "Your colour across the top", dark: "Your colour all over" };
+export const DESIGNS = ["clean", "bold", "dark", "own"] as const;
+export const DESIGN_WORDS: Record<(typeof DESIGNS)[number], string> = { clean: "White and quiet", bold: "Your colour across the top", dark: "Your colour all over", own: "The printed card you already have" };
+/** A photograph of the business's own printed card, straightened on the phone (features/card/straighten.dart): what is sent, and the top of the page behind the link. */
+export interface CardPhoto { key: string; width: number; height: number }
+export const checkPhoto = (v: unknown): v is CardPhoto => isObj(v) && Object.keys(v).length === 3 && typeof v.key === "string" && /^cards\/[a-z0-9-]{1,60}\/\d{10,16}\.jpg$/.test(v.key) && [v.width, v.height].every((n) => typeof n === "number" && Number.isInteger(n) && n >= 200 && n <= 4000);
 export interface CardSettings {
   live?: true;                     // the link opens; without it nobody can see the card
   design?: (typeof DESIGNS)[number];
@@ -14,6 +17,7 @@ export interface CardSettings {
   whatsapp?: string;               // only when it is not the phone number
   showAddress?: true;              // off unless asked: for many the business address is their home
   hideEmail?: true;
+  picture?: CardPhoto;             // used only by the design "own"
 }
 export type CardChange = { [K in keyof CardSettings]?: CardSettings[K] | null | false };
 /** The parts of the brand that can be filled in on the card's own screen, so a new business does not have to look for another one. */
@@ -25,7 +29,7 @@ const parse = (s: string): Record<string, unknown> => { try { const v = JSON.par
 
 const TEXT_MAX: Record<string, number> = { headline: 80, area: 80, hours: 80, person: 60, role: 60 };
 export const MAX_SERVICES = 8, MAX_SERVICE = 40;
-export const CARD_FIELDS = ["live", "design", "headline", "services", "area", "hours", "person", "role", "whatsapp", "showAddress", "hideEmail"] as const;
+export const CARD_FIELDS = ["live", "design", "headline", "services", "area", "hours", "person", "role", "whatsapp", "showAddress", "hideEmail", "picture"] as const;
 const PHONE = /^\+?[0-9][0-9 ()-]{3,34}[0-9]$/;
 
 function checkCard(v: Record<string, unknown>): Checked<CardChange> {
@@ -35,6 +39,7 @@ function checkCard(v: Record<string, unknown>): Checked<CardChange> {
     if (x === undefined) continue;
     if (k === "live" || k === "showAddress" || k === "hideEmail") { if (x !== null && typeof x !== "boolean") return { ok: false, reason: `${k} must be true or false` }; out[k] = x ? true : null; continue; }
     if (x === null) { out[k] = null; continue; }
+    if (k === "picture") { if (!checkPhoto(x)) return { ok: false, reason: "picture must be a card that was photographed on the card's own screen" }; out[k] = { key: x.key, width: x.width, height: x.height }; continue; }
     if (k === "services") {
       if (!Array.isArray(x) || x.some((s) => typeof s !== "string")) return { ok: false, reason: "services must be a list of words" };
       const list = (x as string[]).map((s) => s.trim().replace(/\s+/g, " ")).filter((s, i, all) => s !== "" && all.findIndex((o) => o.toLowerCase() === s.toLowerCase()) === i);
@@ -76,10 +81,10 @@ export async function currentCard(env: Env): Promise<CardSettings> {
 }
 
 /** The card as a customer sees it: only what the business chose to show. */
-export interface BusinessCard { name: string; design: (typeof DESIGNS)[number]; accent: string; headline: string | null; person: string | null; role: string | null; services: string[]; area: string | null; hours: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null; address: string | null; logo: LogoFact | null }
+export interface BusinessCard { name: string; design: (typeof DESIGNS)[number]; accent: string; headline: string | null; person: string | null; role: string | null; services: string[]; area: string | null; hours: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null; address: string | null; logo: LogoFact | null; picture: CardPhoto | null }
 function drawn(card: CardSettings, brand: BrandSettings, name: string, address: string | undefined): BusinessCard {
   const t = (v: string | undefined) => v ?? null;
-  return { name, design: card.design ?? "clean", accent: brand.accentColour ?? DEFAULT_ACCENT, headline: t(card.headline), person: t(card.person), role: t(card.role), services: card.services ?? [], area: t(card.area), hours: t(card.hours), phone: t(brand.phone), whatsapp: card.whatsapp ?? t(brand.phone), email: card.hideEmail ? null : t(brand.email), website: t(brand.website), address: card.showAddress ? t(address) : null, logo: brand.logo ?? null };
+  return { name, design: card.design === "own" && !card.picture ? "clean" : card.design ?? "clean", accent: brand.accentColour ?? DEFAULT_ACCENT, headline: t(card.headline), person: t(card.person), role: t(card.role), services: card.services ?? [], area: t(card.area), hours: t(card.hours), phone: t(brand.phone), whatsapp: card.whatsapp ?? t(brand.phone), email: card.hideEmail ? null : t(brand.email), website: t(brand.website), address: card.showAddress ? t(address) : null, logo: brand.logo ?? null, picture: card.design === "own" ? card.picture ?? null : null };
 }
 
 /** What stands in the way of sending the card, in words; null when it may be sent. */
@@ -90,6 +95,7 @@ export async function planCard(env: Env, v: Record<string, unknown>): Promise<{ 
   const nextCard = fold(card, change.card), b = Object.keys(change.brand).length ? applyBrand(brand, change.brand) : null, nextBrand = b?.ok ? b.next : brand;
   const same = (a: unknown, z: unknown) => JSON.stringify(Object.entries(a as object).sort()) === JSON.stringify(Object.entries(z as object).sort()), cardChanged = !same(card, nextCard);
   if (!cardChanged && !b?.ok) return { ok: false, reason: "That would change nothing." };
+  if (nextCard.design === "own" && !nextCard.picture) return { ok: false, reason: "Photograph your printed card first, or choose one of the other looks." };
   const no = nextCard.live ? blocked(drawn(nextCard, nextBrand, p.tradingName || p.legalName || "", p.address)) : null;
   return no ? { ok: false, reason: no } : { ok: true, card: cardChanged ? change.card : null, brand: b?.ok ? change.brand : null };
 }

@@ -12,10 +12,13 @@ Color inkOn(Color c) => c.computeLuminance() < 0.18 ? Colors.white : const Color
 String cardLetters(String name) => name.split(RegExp(r'\s+')).map((w) => w.replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '')).where((w) => w.isNotEmpty).take(2).map((w) => String.fromCharCode(w.runes.first).toUpperCase()).join();
 
 class CardFace extends StatelessWidget {
-  const CardFace({super.key, required this.name, required this.form, this.logo});
+  const CardFace({super.key, required this.name, required this.form, this.logo, this.photo});
   final String name;
   final CardForm form;
   final Uint8List? logo;
+
+  /// Their own printed card, which then is the top of the page.
+  final Uint8List? photo;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +47,7 @@ class CardFace extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: dark ? accent : Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x14000000))),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Container(
+          if (photo != null) Image.memory(photo!, fit: BoxFit.fitWidth, gaplessPlayback: true) else Container(
             color: bold ? accent : null,
             padding: EdgeInsets.fromLTRB(20, 24, 20, bold ? 22 : 6),
             child: Column(children: [

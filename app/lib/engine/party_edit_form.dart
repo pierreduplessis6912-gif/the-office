@@ -22,6 +22,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
   late final _name = TextEditingController(text: widget.party.name);
   late final _phone = TextEditingController(text: widget.party.phone);
   late final _email = TextEditingController(text: widget.party.email);
+  late final _person = TextEditingController(text: widget.party.contactPerson);
   late final _address = TextEditingController(text: widget.party.address);
   late final _terms = TextEditingController(text: widget.party.paymentTermsDays);
   late final _hourly = TextEditingController(text: widget.party.hourlyRateMinor.isEmpty ? '' : (int.parse(widget.party.hourlyRateMinor) / 100).toStringAsFixed(2));
@@ -34,6 +35,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
     _name.dispose();
     _phone.dispose();
     _email.dispose();
+    _person.dispose();
     _address.dispose();
     _terms.dispose();
     _hourly.dispose();
@@ -63,6 +65,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
       }
     }
 
+    detail('contactPerson', _person.text.trim(), p.contactPerson);
     detail('phone', _phone.text.trim(), p.phone);
     detail('email', _email.text.trim(), p.email);
     detail('address', _address.text.trim(), p.address);
@@ -104,6 +107,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
         const Text('Change customer or supplier', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         TextField(key: const Key('party-edit-name'), controller: _name, decoration: const InputDecoration(labelText: 'Name')),
+        TextField(key: const Key('party-edit-person'), controller: _person, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Person to ask for')),
         TextField(key: const Key('party-edit-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
         TextField(key: const Key('party-edit-email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
         TextField(key: const Key('party-edit-address'), controller: _address, decoration: const InputDecoration(labelText: 'Address')),

@@ -112,7 +112,7 @@ class _WelcomePageState extends State<WelcomePage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
         if (_named) ...[
           Text('$proposed is on record.', key: const Key('welcome-named'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w600)),
-          const Padding(padding: EdgeInsets.only(top: 12, bottom: 20), child: Text('Want a business card to go with it? It is a small page with your name, logo and numbers, to send on WhatsApp. It takes a minute, and you can change it whenever you like.')),
+          const Padding(padding: EdgeInsets.only(top: 12, bottom: 20), child: Text('Want a business card to go with it? It is a small page with your name, logo and numbers, to send on WhatsApp. It takes a minute, or photograph the printed card you already have. You can change it whenever you like.')),
           Row(children: [
             TextButton(key: const Key('welcome-card-later'), onPressed: widget.onDone, child: const Text('Not now')),
             const Spacer(),

@@ -1,6 +1,7 @@
 // ONE paper over several pages (docs/decisions/papers.md, section 5): what separate readings of its pages say together, and a page photographed after its card was made. What a person already corrected on the card always stands: a new page only
 // adds its lines, fills what is still empty, and brings the printed total, which stands on the last page.
 import type { Env } from "../types";
+import { joinWho } from "./contact-card";
 import { EngineError } from "./errors";
 import { orderProgress } from "./purchasing";
 import { matchLine, MAX_LINES, MAX_PAGES, type PaperInput, type PaperLine, type PaperStart } from "./papers";
@@ -15,9 +16,10 @@ const together = (a: PaperLine[], b: PaperLine[]): PaperLine[] => (b.length ? [.
 /** Every value of [a] that is empty takes [b]'s. */
 function fill<T extends object>(a: T, b: PaperStart): T {
   const out = { ...a } as Record<string, unknown>;
-  for (const [k, v] of Object.entries(b)) if (!["lines", "printedTotalMinor", "what", "taxInvoice"].includes(k) && (out[k] === undefined || out[k] === "") && v !== "") out[k] = v;
+  for (const [k, v] of Object.entries(b)) if (!["who", "lines", "printedTotalMinor", "what", "taxInvoice"].includes(k) && (out[k] === undefined || out[k] === "") && v !== "") out[k] = v;
   if (b.taxInvoice === "yes") out.taxInvoice = "yes";
   if (b.printedTotalMinor) out.printedTotalMinor = b.printedTotalMinor;
+  if (b.who) out.who = joinWho(out.who as PaperStart["who"], b.who);
   if (out.what === "other" && b.what) out.what = b.what;
   return out as T;
 }

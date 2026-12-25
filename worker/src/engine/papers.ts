@@ -3,6 +3,7 @@
 import type { Env } from "../types";
 import { planBill, type BillInput } from "./bills";
 import type { CardField } from "./card-edit";
+import { AS, checkWho, planWho, startWho, whoChoices, whoLines, WHO_PATHS, type WhoCard, type WhoPlan } from "./contact-card";
 import { arrivalWords, checkArrival, FATES, MAX_PHOTOS, planArrival, requirePhotos, sentBy, type ArrivalInput, type ArrivalLine, type ArrivalPlanLine } from "./deliveries";
 import { EngineError } from "./errors";
 import { docLinesOf, EXPENSE_CATEGORIES, EXPENSE_METHODS, planExpense, type ExpenseInput } from "./expenses";
@@ -23,7 +24,7 @@ const norm = (s: string): string => s.trim().replace(/\s+/g, " ").toLowerCase();
 const rand = (minor: number): string => `R${(minor / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
 
 export const PAPER = "engine.paper.record";
-export const WHAT: Record<string, string> = { slip: "Shop slip, already paid", bill: "Supplier's bill, still to pay", delivery: "Delivery note", other: "Something else, just keep it" };
+export const WHAT: Record<string, string> = { slip: "Shop slip, already paid", bill: "Supplier's bill, still to pay", delivery: "Delivery note", card: "Business card, add who it is", other: "Something else, just keep it" };
 export const VAT: Record<string, string> = { "": "Not said yet", included: "Included in the prices", added: "Added to the prices", none: "None charged" };
 const METHODS: Record<string, string> = { "": "Not said yet", eft: "EFT", cash: "Cash", card: "Card", cheque: "Cheque", other: "Another way" };
 const TAX: Record<string, string> = { yes: "Yes", no: "No" };
@@ -39,8 +40,10 @@ export interface PaperInput {
   /** The pages after the first, in order, and how many pages nobody could read. [photos] are other pictures put with it (the damage on a delivery). */
   pages: number[]; notRead: number;
   delivery?: { orderId: number; locationId: number | null; lines: ArrivalLine[] }; plan?: PaperPlan;
+  /** Only on a business card: who it is for (contact-card.ts). */
+  who?: WhoCard;
 }
-export interface PaperPlan { supplierId: number | null; needs: string[]; problem: string; totals: Totals | null; comesTo: number; match: string[]; arrival: ArrivalPlanLine[] | null; notOnOrder: string[]; sentBy: string; jobs: PaperJob[] }
+export interface PaperPlan { supplierId: number | null; needs: string[]; problem: string; totals: Totals | null; comesTo: number; match: string[]; arrival: ArrivalPlanLine[] | null; notOnOrder: string[]; sentBy: string; jobs: PaperJob[]; who?: WhoPlan }
 export interface PaperJob extends JobShare { name: string }
 export const MAX_PAGES = 10, MAX_LINES = 100;
 export const pagesOf = (p: PaperInput): number[] => [p.captureId, ...(p.pages ?? [])];
@@ -49,11 +52,11 @@ export const picturesOf = (p: PaperInput): number[] => [...pagesOf(p), ...p.phot
 const TEXTS: Array<[keyof PaperInput, number]> = [["supplierName", 80], ["number", 60], ["note", 300]];
 const placeOf = (place: string): { kind: "general" } | { kind: "split" } | { kind: "order" | "job"; id: number } => { const m = /^(order|job):(\d{1,12})$/.exec(place); return m ? { kind: m[1] as "order" | "job", id: Number(m[2]) } : { kind: place === "split" ? "split" : "general" }; };
 /** Where each kind of paper can live. A bill or a slip is a cost; a delivery is always against an order. */
-const LIVES: Record<string, readonly string[]> = { slip: ["general", "job", "split"], bill: ["general", "order", "job", "split"], delivery: ["general", "order"], other: ["general", "order", "job"] };
+const LIVES: Record<string, readonly string[]> = { slip: ["general", "job", "split"], bill: ["general", "order", "job", "split"], delivery: ["general", "order"], card: ["general"], other: ["general", "order", "job"] };
 
 export function checkPaper(v: unknown): Checked<PaperInput> {
   if (!isObj(v)) return { ok: false, reason: "the paper must be an object" };
-  const known = ["captureId", "what", "place", "supplierName", "number", "date", "dueOn", "vat", "method", "category", "taxInvoice", "lines", "printedTotalMinor", "note", "photos", "pages", "notRead", "delivery", "plan"], stray = Object.keys(v).find((k) => !known.includes(k));
+  const known = ["captureId", "what", "place", "supplierName", "number", "date", "dueOn", "vat", "method", "category", "taxInvoice", "lines", "printedTotalMinor", "note", "photos", "pages", "notRead", "delivery", "plan", "who"], stray = Object.keys(v).find((k) => !known.includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a paper` };
   if (!whole(v.captureId, 1)) return { ok: false, reason: "captureId must be a kept photo" };
   if (typeof v.what !== "string" || !Object.hasOwn(WHAT, v.what)) return { ok: false, reason: `what must be one of ${Object.keys(WHAT).join(", ")}` };
@@ -82,6 +85,7 @@ export function checkPaper(v: unknown): Checked<PaperInput> {
     const c = checkArrival({ orderId: d.orderId, receivedOn: "2026-01-01", locationId: d.locationId, lines: d.lines }); if (!c.ok) return c;
     out.delivery = { orderId: c.value.orderId, locationId: c.value.locationId, lines: c.value.lines ?? [] };
   }
+  if (v.who !== undefined) { const w = checkWho(v.who); if (!w.ok) return w; out.who = w.value; }
   if (v.plan !== undefined) out.plan = v.plan as PaperPlan;   // shown to the approver, never trusted: worked out again at approval
   return { ok: true, value: out };
 }
@@ -147,6 +151,11 @@ export async function stampPaper(env: Env, input: PaperInput): Promise<PaperInpu
   const at = placeOf(p.place), order = at.kind === "order" ? await orderSummary(env, at.id) : null;
   if (at.kind === "order" && !order) throw new EngineError("not_found", "There is no such order.");
   if (at.kind === "job" && (await jobOrThrow(env, at.id)).cancelled) throw new EngineError("invalid_state", "That job was cancelled, so nothing can be tied to it.");
+  if (p.what === "card") {
+    delete p.delivery; const { needs, problem, match, ...who } = await planWho(env, p);
+    p.plan = { supplierId: null, needs, problem, totals: null, comesTo: 0, match, arrival: null, notOnOrder: [], sentBy: await sentBy(env, p.captureId), jobs: [], who: { ...who, needs: [], problem: "", match: [] } };
+    return p;
+  }
   const supplier = order ? { id: order.supplierId, name: (await allProfiles(env)).find((x) => x.id === order.supplierId)?.name ?? p.supplierName } : await supplierNamed(env, p.supplierName);
   if (supplier) p.supplierName = supplier.name;
   const needs: string[] = [], notOnOrder: string[] = [], match: string[] = []; let totals: Totals | null = null, arrival: ArrivalPlanLine[] | null = null, problem = "", comesTo = 0;
@@ -208,11 +217,12 @@ export function followPaper(p: PaperInput, paths: readonly string[]): void {
 // ---- the card ----
 export interface PaperCardLine { label: string; value: string; at?: string }
 export function paperCard(p: PaperInput, placeName: string, locationName: string): PaperCardLine[] {
-  const plan = p.plan, out: PaperCardLine[] = [{ label: "What it is", value: WHAT[p.what], at: "what" }, { label: "Where it belongs", value: placeName, at: "place" }];
+  const plan = p.plan, out: PaperCardLine[] = [{ label: "What it is", value: WHAT[p.what], at: "what" }, ...(p.what === "card" ? [] : [{ label: "Where it belongs", value: placeName, at: "place" }])];
   for (const n of plan?.needs ?? []) out.push({ label: "Still to say", value: n });
   if (plan?.problem) out.push({ label: "Look at this", value: plan.problem });
   if (p.notRead > 0) out.push({ label: "Look at this", value: `${p.notRead === 1 ? "One page" : `${p.notRead} pages`} could not be read, so check the lines against the paper` });
   for (const m of plan?.match ?? []) out.push({ label: "Look at this", value: m });
+  if (p.what === "card") return [...out, ...whoLines(p), ...(plan?.sentBy ? [{ label: "Sent by", value: plan.sentBy }] : []), { label: "Note", value: p.note || "None", at: "note" }];
   const split = placeOf(p.place).kind === "split", money = p.what === "slip" || p.what === "bill", day = p.date ? p.date.split("-").reverse().map(Number) : null;
   const date = (d: string): string => { const [y, m, n] = d.split("-").map(Number); return `${n} ${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} ${y}`; };
   if (p.what !== "delivery" || placeOf(p.place).kind !== "order") out.push({ label: "From", value: p.supplierName ? `${p.supplierName}${money && plan && plan.supplierId === null ? " (new, will be added)" : ""}` : "Not said", at: "supplierName" });
@@ -236,6 +246,7 @@ export function paperCard(p: PaperInput, placeName: string, locationName: string
 export function paperPaths(p: PaperInput): string[] {
   const each = (list: string, n: number, keys: string[]) => Array.from({ length: n }, (_x, i) => keys.map((k) => `${list}.${i}.${k}`)).flat(), top = ["what", "place", "date", "number", "note"];
   if (p.what === "delivery") return [...top, ...(placeOf(p.place).kind === "order" ? [] : ["supplierName"]), ...(p.delivery ? ["delivery.locationId", ...each("delivery.lines", p.delivery.lines.length, ["arrivedMilli", "badMilli", "fate", "note"])] : [])];
+  if (p.what === "card") return ["what", "supplierName", ...WHO_PATHS, "note"];
   if (p.what === "other") return [...top, "supplierName", ...each("lines", p.lines.length, ["description"])];
   return [...top, "supplierName", "vat", "category", "taxInvoice", ...(p.what === "bill" ? ["dueOn"] : ["method"]), ...each("lines", p.lines.length, p.what === "bill" ? ["description", "quantityMilli", "unitPriceMinor"] : ["description", "amountMinor"]), ...(placeOf(p.place).kind === "split" ? p.lines.flatMap((l, i) => [`lines.${i}.forJob`, `lines.${i}.${l.quantityMilli === 1000 ? "apartMinor" : "apartMilli"}`]) : [])];
 }
@@ -261,7 +272,7 @@ export async function placeLabel(env: Env, p: PaperInput): Promise<string> {
   const j = await jobOrThrow(env, at.id); return `Job: ${j.description}`;
 }
 export async function paperChoices(env: Env, p: PaperInput, fields: CardField[], can: (perm: EnginePermission) => boolean): Promise<CardField[]> {
-  const of: Record<string, Array<{ value: string; label: string }>> = { what: options(WHAT), vat: options(VAT), method: options(METHODS), taxInvoice: options(TAX), category: EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY(c) })), fate: options(FATES), ...(fields.some((f) => f.path.endsWith(".forJob")) ? { forJob: [{ value: "", label: "Not said yet" }, { value: "none", label: "No job, a general expense" }, ...(can("job.manage") ? await jobChoices(env) : [])] } : {}) }, out: CardField[] = [];
+  const of: Record<string, Array<{ value: string; label: string }>> = { what: options(WHAT), vat: options(VAT), method: options(METHODS), taxInvoice: options(TAX), category: EXPENSE_CATEGORIES.map((c) => ({ value: c, label: CATEGORY(c) })), fate: options(FATES), as: options(AS), ...(p.what === "card" ? { on: await whoChoices(env, p) } : {}), ...(fields.some((f) => f.path.endsWith(".forJob")) ? { forJob: [{ value: "", label: "Not said yet" }, { value: "none", label: "No job, a general expense" }, ...(can("job.manage") ? await jobChoices(env) : [])] } : {}) }, out: CardField[] = [];
   for (const f of fields) {
     if (f.kind !== "choice") { out.push(f); continue; }
     const key = f.path.slice(f.path.lastIndexOf(".") + 1), list = key === "place" ? await places(env, p, can) : key === "locationId" ? (await allLocations(env)).map((l) => ({ value: String(l.id), label: l.name })) : of[key];
@@ -269,14 +280,17 @@ export async function paperChoices(env: Env, p: PaperInput, fields: CardField[],
   }
   return out;
 }
-export const PAPER_CHOICES = ["what", "place", "vat", "method", "category", "taxInvoice", "fate", "locationId", "forJob"];
-export const PAPER_EMPTY = ["supplierName", "number", "note", "date", "dueOn"], PAPER_DATES = ["date", "dueOn"];
-export const PAPER_LABELS: Record<string, string> = { what: "What it is", place: "Where it belongs", supplierName: "From", number: "Number", date: "Date", dueOn: "Due", vat: "VAT", method: "Paid by", category: "For", taxInvoice: "Is it a tax invoice", forJob: "For which job", apartMilli: "Move this many to a line of their own", apartMinor: "Move this amount to a line of its own" };
+export const PAPER_CHOICES = ["what", "place", "vat", "method", "category", "taxInvoice", "fate", "locationId", "forJob", "as", "on"];
+export const PAPER_EMPTY = ["supplierName", "number", "note", "date", "dueOn", "person", "phone", "email", "address"], PAPER_DATES = ["date", "dueOn"];
+export const PAPER_LABELS: Record<string, string> = { what: "What it is", place: "Where it belongs", supplierName: "From", number: "Number", date: "Date", dueOn: "Due", vat: "VAT", method: "Paid by", category: "For", taxInvoice: "Is it a tax invoice", forJob: "For which job", person: "Person", phone: "Phone", email: "Email", address: "Address", as: "They are", on: "On your books", apartMilli: "Move this many to a line of their own", apartMinor: "Move this amount to a line of its own" };
 export { placeOf };
 
 // ---- the first reading ----
 /** The first card from what was read ([read] may be nothing at all), and from where the person stood when they took it. Everything here is a starting answer, shown and correctable. */
-export async function firstPaper(env: Env, captureId: number, read: PaperStart | null, from: { kind: "order" | "job"; id: number } | null): Promise<PaperInput> {
+export async function firstPaper(env: Env, captureId: number, read: PaperStart | null, from: { kind: "order" | "job"; id: number } | null, as = ""): Promise<PaperInput> {
+  if (read?.what === "card" || (as !== "" && (!read || read.what === "other"))) {   // photographed from the list of customers or suppliers, it is a business card unless it plainly is something else
+    const p = { ...(await firstPaper(env, captureId, { ...read, what: undefined, supplierName: undefined }, null)), what: "card", supplierName: read?.supplierName ?? "", lines: [], printedTotalMinor: 0, date: "", number: "" } as PaperInput; await startWho(env, p, as === "customer" || as === "supplier" ? as : ""); return p;
+  }
   const { orderNumber, ...r } = read ?? {}, like = r.supplierName ? await supplierLike(env, r.supplierName) : null, name = like?.name ?? r.supplierName ?? "";
   let what = r.what ?? "other", place = "general";
   if (from) { if (from.kind === "order" && what === "slip") what = "bill"; place = `${from.kind}:${from.id}`; }   // where they stood wins: an order is paid through a bill
@@ -289,7 +303,7 @@ export async function firstPaper(env: Env, captureId: number, read: PaperStart |
 export type PaperStart = Partial<Omit<PaperInput, "captureId" | "plan" | "delivery" | "place" | "photos" | "pages" | "notRead">> & { orderNumber?: number };
 
 // ---- reading (derived from paper.recorded) ----
-export interface KeptPaper { eventId: number; captureId: number; what: string; from: string; number: string; date: string; note: string; photos: number[]; pages: number; documentId: number | null; orderId: number | null; jobId: number | null; jobIds: number[]; at: string; eventIds: number[] }
+export interface KeptPaper { eventId: number; captureId: number; what: string; from: string; number: string; date: string; note: string; photos: number[]; pages: number; documentId: number | null; orderId: number | null; jobId: number | null; jobIds: number[]; partyId?: number | null; at: string; eventIds: number[] }
 /** Each paper as it was approved, with the pages photographed since (paper.page_added) after its own. */
 async function kept(env: Env, where: string, ...binds: unknown[]): Promise<KeptPaper[]> {
   const rows = (await env.OFFICE_DB.prepare(`SELECT id, occurred_at, payload_json FROM eng_event WHERE type = 'paper.recorded' ${where}`).bind(...binds).all<{ id: number; occurred_at: string; payload_json: string }>()).results ?? []; if (rows.length === 0) return [];
@@ -312,8 +326,12 @@ const pictures = (papers: KeptPaper[]) => papers.flatMap((p) => p.photos.map((ph
 /** The photos of the papers behind one record: its own, and for an order every paper that belongs to it. */
 export const paperPhotos = async (env: Env, ref: { documentId: number }): Promise<Array<{ photoId: number; on: string }>> => pictures(await kept(env, "AND (json_extract(payload_json, '$.documentId') = ? OR json_extract(payload_json, '$.orderId') = ?) ORDER BY id", ref.documentId, ref.documentId));
 export const paperEventIds = async (env: Env, documentId: number): Promise<number[]> => (await kept(env, "AND json_extract(payload_json, '$.documentId') = ? ORDER BY id", documentId)).flatMap((p) => p.eventIds);
+/** The business cards photographed for one customer or supplier. */
+const cardsOf = (env: Env, partyId: number) => kept(env, "AND json_extract(payload_json, '$.partyId') = ? ORDER BY id", partyId);
+export const partyPhotos = async (env: Env, partyId: number): Promise<Array<{ photoId: number; on: string }>> => pictures(await cardsOf(env, partyId));
+export const partyPaperEvents = async (env: Env, partyId: number): Promise<number[]> => (await cardsOf(env, partyId)).flatMap((p) => p.eventIds);
 /** Whether someone may see one kind of kept paper: whoever may see the record it belongs to. */
-const maySee = (p: KeptPaper, has: (perm: EnginePermission) => boolean): boolean => (p.what === "slip" ? has("expense.read") || has("expense.record") : p.what === "bill" ? has("bill.read") : p.what === "delivery" ? has("purchase.read") : p.orderId !== null ? has("purchase.read") : p.jobId !== null ? has("job.read") : has("expense.record"));
+const maySee = (p: KeptPaper, has: (perm: EnginePermission) => boolean): boolean => (p.what === "slip" ? has("expense.read") || has("expense.record") : p.what === "bill" ? has("bill.read") : p.what === "delivery" ? has("purchase.read") : p.what === "card" ? has("party.read") : p.orderId !== null ? has("purchase.read") : p.jobId !== null ? has("job.read") : has("expense.record"));
 export async function allPapers(env: Env, has: (perm: EnginePermission) => boolean, most = 200): Promise<Array<Omit<KeptPaper, "eventId" | "eventIds"> & { id: number; whatWords: string; title: string }>> {
   return (await kept(env, "ORDER BY id DESC LIMIT ?", most)).filter((p) => maySee(p, has)).map(({ eventId, eventIds: _all, ...p }) => ({ id: eventId, ...p, whatWords: WHAT[p.what].split(",")[0], title: [WHAT[p.what].split(",")[0], p.from].filter(Boolean).join(", ") }));
 }

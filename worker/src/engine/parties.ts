@@ -5,8 +5,8 @@ import type { Env } from "../types";
 
 export const PARTY_ROLES = ["customer", "supplier", "worker", "installer"] as const;
 export type PartyRole = (typeof PARTY_ROLES)[number];
-export interface Contact { email?: string; phone?: string; address?: string; vatNumber?: string; paymentTermsDays?: string; hourlyRateMinor?: string }
-export const CONTACT_FIELDS = ["email", "phone", "address", "vatNumber", "paymentTermsDays", "hourlyRateMinor"] as const;
+export interface Contact { contactPerson?: string; email?: string; phone?: string; address?: string; vatNumber?: string; paymentTermsDays?: string; hourlyRateMinor?: string }
+export const CONTACT_FIELDS = ["contactPerson", "email", "phone", "address", "vatNumber", "paymentTermsDays", "hourlyRateMinor"] as const;
 export interface PartyProfile { id: number; kind: string; name: string; roles: string[]; contact: Contact; revisionEventIds: number[] }
 export interface Revision { name?: string; addRoles?: string[]; removeRoles?: string[]; contact?: Record<string, string | null> }
 
@@ -31,6 +31,7 @@ export function checkRoles(v: unknown, label: string, min: number): Checked<stri
   return { ok: true, value: v as string[] };
 }
 const CHECKS: Record<(typeof CONTACT_FIELDS)[number], (s: string) => string | null> = {
+  contactPerson: (s) => (s.length <= 80 ? null : "contactPerson must be at most 80 characters"),
   email: (s) => (s.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? null : "email must look like name@example.com"),
   phone: (s) => (/^\+?[0-9][0-9 ()-]{3,28}[0-9]$/.test(s) ? null : "phone must be a phone number"),
   address: (s) => (s.length <= 300 ? null : "address must be at most 300 characters"),
@@ -42,7 +43,7 @@ const CHECKS: Record<(typeof CONTACT_FIELDS)[number], (s: string) => string | nu
 export function checkContact(v: unknown, allowNull: boolean): Checked<Record<string, string | null>> {
   if (!isObj(v)) return { ok: false, reason: "contact must be an object" };
   const stray = Object.keys(v).find((k) => !(CONTACT_FIELDS as readonly string[]).includes(k));
-  if (stray) return { ok: false, reason: `${stray} is not a contact field (email, phone, address, vatNumber, paymentTermsDays, hourlyRateMinor)` };
+  if (stray) return { ok: false, reason: `${stray} is not a contact field (contactPerson, email, phone, address, vatNumber, paymentTermsDays, hourlyRateMinor)` };
   const out: Record<string, string | null> = {};
   for (const k of CONTACT_FIELDS) {
     const x = v[k];

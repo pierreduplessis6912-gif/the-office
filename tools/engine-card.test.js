@@ -62,6 +62,18 @@ module.exports = kit.guard('business card', async ({ check }) => {
   await facts.setCard(w.env, { live: false }, CTX);
   check((await C.publicCard(w.env)) === null && (await door('page')).status === 404 && (await door('contact')).status === 404 && (await door('logo', files)).status === 404, 'switched off, nothing of it opens any more');
 
+  // ---- their own printed card ----
+  const Rd = kit.bundle('engine/card-read.ts', 'card-read'), got = Rd.ownCardFields('Here: {"person":"Priya Naidoo","role":"Owner","phone":"035 789 1234","whatsapp":"ask me","email":"Priya@X.co.za","website":"www.x.co.za","services":["Tiles",7,"Blinds"],"headline":"","live":true,"accentColour":"#000000"}');
+  check(JSON.stringify(got) === JSON.stringify({ person: 'Priya Naidoo', role: 'Owner', phone: '035 789 1234', email: 'priya@x.co.za', website: got.website, services: ['Tiles', 'Blinds'] }) && Rd.ownCardFields('sorry') === null, `what it says is held to the rules of typed words, and nothing else gets through (${JSON.stringify(got)})`);
+  const photo = { key: 'cards/eng-a/1798155769162.jpg', width: 1680, height: 940 };
+  check(/Photograph your printed card first/.test(await no({ design: 'own' })), 'the look of their own card needs the card');
+  for (const bad of ['logos/eng-a/1798155769162.jpg', 'cards/eng-a/../x.jpg', 'cards/eng-a/1.png', 'https://evil.example/1798155769162.jpg']) check(C.checkCardInput({ picture: { ...photo, key: bad } }).ok === false, `not a photo of a card: ${bad}`);
+  await facts.setCard(w.env, { live: true, design: 'own', picture: photo }, CTX);
+  const printed = await (await door('page', files)).text(), shot = await door('photo', files);
+  check(/<img class="own" src="&#47;|<img class="own" src="\/c\//.test(printed) && !/<h1>/.test(printed) && /tel:\+/.test(printed) && /og:image" content="https:\/\/x\.example\/c\/[^"]*card\.jpg"/.test(printed) && shot.headers.get('Content-Type') === 'image/jpeg', 'their card is the top of the page and the picture under the link, with the buttons below it');
+  check(new URL((await open(path1 + '/card.jpg')).url).pathname === '/engine/card/photo/pdf', 'and has its own address');
+  await facts.setCard(w.env, { design: 'bold' }, CTX); check((await door('photo', files)).status === 404 && /<h1>/.test(await (await door('page', files)).text()), 'with another look the photo is not shown to anybody');
+
   // ---- through the real routes: held, approved, opened ----
   const ENV = { BUSINESS_ID: 'eng-a', ENGINE_REHEARSAL: '1' }, P0 = { admin: true, method: 'POST', path: '/admin/engine/provision-sample', body: { confirm: 'eng-a' } };
   const put = (payload, role = 'owner') => ({ method: 'POST', path: '/engine/proposals', role, body: { capability: 'business.card.set', payload, transcript: 'the card' } }), yes = (n) => ({ method: 'POST', path: `/actions/${n}/confirm`, role: 'owner', body: {} });
@@ -71,6 +83,15 @@ module.exports = kit.guard('business card', async ({ check }) => {
   const read = await kit.route({ env: ENV, before: [P0, name, yes(1), put({ live: true, phone: '035 789 1234' }), yes(2)], method: 'GET', path: '/engine/card', role: 'installer' });
   check(read.result.status === 200 && read.result.body.result.live === true && read.result.body.result.mayChange === false && /\/c\/zulu-interiors-/.test(read.result.body.result.url || ''), `approved, anybody in the business can send it, field staff too (${JSON.stringify(read.result.body).slice(0, 200)})`);
   check((await kit.route({ env: ENV, before: [P0, name, yes(1)], ...put({ live: true, phone: '035 789 1234' }, 'installer') })).result.status === 403, 'but only whoever manages the business changes it');
+  // a photo is kept and read, and changes nothing; the file is made of plain bytes a form can carry
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 3, 0xac, 6, 0x90, 3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1, 0xff, 0xd9]), stored = new Map(), role = (caps) => ({ email: 'a@b.co', caps });
+  const own = { ...w.env, BUSINESS_ID: 'eng-a', OFFICE_VAULT: { put: async (k, v) => { stored.set(k, v); }, get: async (k) => (stored.has(k) ? { arrayBuffer: async () => stored.get(k) } : null) } };
+  const put1 = (bytes, caps = ['can_manage_settings']) => { const f = new FormData(); f.set('photo', new File([bytes], 'c.jpg', { type: 'image/jpeg' })); return D.handleCardPhoto(new Request('https://x.example/engine/card/photo', { method: 'POST', body: f }), own, role(caps)); };
+  const events = () => w.db.prepare('SELECT COUNT(*) AS n FROM eng_event').get().n, was = events(), up = await put1(jpeg), pic = (await up.json()).result;
+  check(up.status === 200 && pic.picture.width === 1680 && pic.picture.height === 940 && C.checkCardInput({ picture: pic.picture }).ok && stored.size === 1 && events() === was, `the photo is kept and measured, records nothing, and is one the card accepts (${JSON.stringify(pic)})`);
+  check((await put1(new TextEncoder().encode('hello'))).status === 422 && (await put1(jpeg, [])).status === 403 && stored.size === 1, 'only a photo, and only from whoever manages the business');
+  await facts.setCard(own, { design: 'own', picture: pic.picture }, CTX);
+  check((await D.handleCardPhoto(new Request('https://x.example/engine/card/photo'), own, role([]))).status === 200, 'anybody in the business can see it, to send it');
   const spoken = await kit.route({ env: ENV, ai: [{ match: /./, reply: () => JSON.stringify({ capability: 'business.card.set', arguments: { area: 'Zululand' } }) }], before: [P0, name, yes(1)], method: 'POST', path: '/engine/interpret', role: 'owner', body: { text: 'Put on my business card that we work in Zululand' } });
   check(spoken.result.body.status === 'held', `it can be said (${JSON.stringify(spoken.result.body).slice(0, 160)})`);
 });

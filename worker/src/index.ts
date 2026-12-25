@@ -45,7 +45,7 @@ import { adminTargetBusiness, callBusiness, forwardToBusiness, routeRequest } fr
 import { isBusinessId, lookupAccessForEmail, normaliseEmail } from "./directory";
 import { expand, isShortPath, linkEnded } from "./short-links";
 import { cardOff, expandCard, isCardPath } from "./card-link";
-import { handleCardDoor, handlePublicCard, isCardDoor, isPublicCard } from "./engine-card";
+import { handleCardDoor, handleCardPhoto, handlePublicCard, isCardDoor, isCardPhotoDoor, isPublicCard } from "./engine-card";
 import { handleJoinPost, handleSignupPost, handleUnknownAccount, maybeHandoverPage } from "./signup";
 import { cancelledPage, createOrder, handleNotification, payPage, returnPage } from "./billing";
 import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
@@ -516,6 +516,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
       if (request.method === "GET" && isCardDoor(url.pathname)) return handleCardDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // the business card and its address (engine-card.ts)
+      if (isCardPhotoDoor(url.pathname)) return handleCardPhoto(request, env, { email: engineMember.email, caps: engineMember.caps });   // the photo of their own printed card (engine-card.ts)
       if (isBrandLogoDoor(url.pathname)) return handleBrandLogo(request, env, { email: engineMember.email, caps: engineMember.caps });   // the logo picture (engine-brand.ts)
       if (request.method === "GET" && isPrintDoor(url.pathname)) return handlePrintDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // a printed page, or a link to one (engine-print.ts)
       if (url.pathname === "/engine/inbox/file" && request.method === "GET") return engineMessageFile(env, { email: engineMember.email, caps: engineMember.caps }, url);   // the kept voice note or photo (engine-capture.ts)

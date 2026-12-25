@@ -20,7 +20,7 @@ import { orderLineItems as namedLineItems } from "./purchasing";
 import { deliveryStory } from "./deliveries";
 import { sharesOf } from "./job-shares";
 import { jobOrThrow } from "./jobs";
-import { paperEventIds, paperPhotos } from "./papers";
+import { paperEventIds, paperPhotos, partyPaperEvents, partyPhotos } from "./papers";
 import { billEventIds, billInfo, billInputTax } from "./bills";
 import { listVsOrder } from "./supplier-prices";
 import { cancellationOf, orderEventIds, orderProgress, orderSummary, receiptInfo } from "./purchasing";
@@ -192,15 +192,15 @@ export async function recordView(env: Env, viewer: ViewerContext, ref: RecordRef
     const roles = p.roles;
     const acct = await outstandingForParty(env, p.id);
     const moves = await many<{ id: number; direction: string; amount_minor: number; occurred_on: string; event_id: number }>(env, "SELECT id, direction, amount_minor, occurred_on, event_id FROM eng_money_movement WHERE party_id = ? ORDER BY id", p.id);
-    const payments: Array<Record<string, unknown>> = [];
+    const cards = may(viewer, "papers.find", "party.read") ? await partyPhotos(env, p.id) : [], payments: Array<Record<string, unknown>> = [];   // the business cards photographed for them
     for (const m of moves) payments.push({ id: m.id, direction: m.direction, amountMinor: m.amount_minor, occurredOn: m.occurred_on, unallocatedMinor: await unallocatedForMovement(env, m.id), effective: await isEffective(env, "movement", m.id) });
     return {
       ref, version: await versionOf(env, ref), title: p.name,
-      fields: [{ key: "name", label: "Name", value: p.name }, { key: "kind", label: "Kind", value: p.kind }, { key: "roles", label: "Roles", value: roles.join(", ") }, { key: "email", label: "Email", value: p.contact.email ?? null }, { key: "phone", label: "Phone", value: p.contact.phone ?? null }, { key: "address", label: "Address", value: p.contact.address ?? null }, { key: "vatNumber", label: "VAT number", value: p.contact.vatNumber ?? null }, { key: "outstandingMinor", label: "Outstanding", value: acct.totalMinor, derivedBy: "ledger.outstandingForParty" }, { key: "unappliedCreditMinor", label: "Credit owed back", value: await unappliedCreditForParty(env, p.id), derivedBy: "ledger.unappliedCreditForParty" }],
-      collections: { documents: acct.documents.map((d) => ({ ...d })), payments },
+      fields: [{ key: "name", label: "Name", value: p.name }, { key: "kind", label: "Kind", value: p.kind }, { key: "roles", label: "Roles", value: roles.join(", ") }, ...(p.contact.contactPerson ? [{ key: "contactPerson", label: "Person to ask for", value: p.contact.contactPerson }] : []), { key: "email", label: "Email", value: p.contact.email ?? null }, { key: "phone", label: "Phone", value: p.contact.phone ?? null }, { key: "address", label: "Address", value: p.contact.address ?? null }, { key: "vatNumber", label: "VAT number", value: p.contact.vatNumber ?? null }, { key: "outstandingMinor", label: "Outstanding", value: acct.totalMinor, derivedBy: "ledger.outstandingForParty" }, { key: "unappliedCreditMinor", label: "Credit owed back", value: await unappliedCreditForParty(env, p.id), derivedBy: "ledger.unappliedCreditForParty" }],
+      collections: { documents: acct.documents.map((d) => ({ ...d })), payments, ...(cards.length ? { photos: cards.map((x) => ({ ...x })) } : {}) },
       relations: [...acct.documents.map((d) => ({ role: "invoice", ref: { kind: "document" as const, id: d.id }, label: `${d.kind} ${d.number ?? ""}`.trim() })), ...moves.map((m) => ({ role: "payment", ref: { kind: "movement" as const, id: m.id }, label: `Payment ${m.id}` }))],
       actions: [...(may(viewer, "party.edit", "party.manage") ? [{ capability: "party.edit", label: "Change this " + (roles.includes("supplier") && !roles.includes("customer") ? "supplier" : "customer"), valid: true, reason: null }] : []), ...(may(viewer, "payment.record", "payment.record") ? [{ capability: "payment.record", label: "Record a payment", valid: true, reason: null }] : [])],
-      history: await history(env, [(await one<{ event_id: number }>(env, "SELECT event_id FROM eng_party WHERE id = ?", p.id))!.event_id, ...p.revisionEventIds, ...(await messageEventIds(env, p.id)), ...moves.map((m) => m.event_id)]), exports: EXPORTS,
+      history: await history(env, [(await one<{ event_id: number }>(env, "SELECT event_id FROM eng_party WHERE id = ?", p.id))!.event_id, ...p.revisionEventIds, ...(await messageEventIds(env, p.id)), ...(await partyPaperEvents(env, p.id)), ...moves.map((m) => m.event_id)]), exports: EXPORTS,
     };
   }
 

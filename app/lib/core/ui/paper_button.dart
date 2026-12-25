@@ -12,10 +12,12 @@ import 'evidence_photos.dart';
 import 'paper_pages.dart';
 
 class PaperButton extends StatefulWidget {
-  const PaperButton({super.key, required this.api, this.place, this.onDone});
+  const PaperButton({super.key, required this.api, this.place, this.onDone, this.words = 'Photograph a paper', this.choose = 'Choose a photo or PDF', this.reading = 'Reading the paper…'});
   final EngineApi api;
 
-  /// "order:3" or "job:7"; null when it is not taken from a record's page.
+  final String words, choose, reading;
+
+  /// "order:3" or "job:7", or "people:supplier" from a list of people; null when it is not taken from a record's page.
   final String? place;
 
   /// After a card was approved.
@@ -92,9 +94,9 @@ class _PaperButtonState extends State<PaperButton> with _Files<PaperButton> {
           key: const Key('paper-take'),
           onPressed: _reading ? null : () => _take(true),
           icon: const Icon(Icons.photo_camera_outlined),
-          label: Text(_reading ? 'Reading the paper…' : 'Photograph a paper'),
+          label: Text(_reading ? widget.reading : widget.words),
         ),
-        if (!_reading) TextButton(key: const Key('paper-choose'), onPressed: () => _take(false), child: const Text('Choose a photo or PDF')),
+        if (!_reading) TextButton(key: const Key('paper-choose'), onPressed: () => _take(false), child: Text(widget.choose)),
       ]),
       _words(),
     ]);

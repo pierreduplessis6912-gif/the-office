@@ -18,12 +18,13 @@ import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/approvable.dart' show HeldEdits, PendingOne;
 import '../data/finder.dart';
+import '../data/own_card.dart';
 import '../data/papers.dart';
 import '../data/read_cache.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi {
+class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -269,13 +270,24 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   Future<EngineResponse> withdrawMemory({required int memoryId, String? reason}) => _post('/engine/memory/void', <String, Object?>{'memoryId': memoryId, if (reason != null) 'reason': reason});
 
   @override
-  Future<List<int>?> brandLogo() async {
+  Future<List<int>?> brandLogo() => _bytes('/engine/brand/logo');
+  @override
+  Future<List<int>?> cardPhoto() => _bytes('/engine/card/photo');
+  Future<List<int>?> _bytes(String path) async {
     try {
-      final response = await client.get(Uri.parse('$baseUrl/engine/brand/logo'), headers: _headers()).timeout(timeout);
+      final response = await client.get(Uri.parse('$baseUrl$path'), headers: _headers()).timeout(timeout);
       return response.statusCode == 200 && response.bodyBytes.isNotEmpty ? response.bodyBytes : null;
     } catch (_) {
       return null;
     }
+  }
+
+  @override
+  Future<EngineResponse> sendCardPhoto(List<int> jpeg) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/card/photo'))
+      ..headers['Authorization'] = 'Bearer $sessionToken'
+      ..files.add(http.MultipartFile.fromBytes('photo', jpeg, filename: 'card.jpg', contentType: MediaType('image', 'jpeg')));
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 90))));
   }
 
   @override

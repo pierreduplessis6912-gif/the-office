@@ -64,8 +64,8 @@ const LABELS: Record<string, string> = {
   method: "Paid by", allocate: "Pays", taxInvoiceHeld: "Tax invoice held", amountsIncludeTax: "Amounts include VAT", supplierInvoiceNumber: "Their invoice number", receiptRef: "Receipt", vatNumber: "VAT number", vatRegistered: "VAT registered", legalName: "Business name",
   sku: "Code", unitCode: "Standard unit code", paymentTermsDays: "Payment term", serviceEveryDays: "Service every", marginPercent: "Margin", usualMarginPercent: "Usual margin", wastagePercent: "Wastage", siteAddress: "Site", description: "What", addRoles: "Now also", removeRoles: "No longer", roles: "Role",
   tracksLots: "Kept in lots", tracksSerials: "Has serial numbers", fromLot: "From lot", toLot: "To lot", complete: "Counted everything here", varianceAccepted: "Difference accepted", evidence: "What shows it", identifier: "Registration or serial number", creditNote: "Credit note", capital: "Bought to keep (an asset)",
-  arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
-  live: "Can be opened by anybody with the link", headline: "The line under the name", area: "Where you work", hours: "When you are open", person: "Person", role: "What they do", whatsapp: "WhatsApp number", showAddress: "Show the business address", hideEmail: "Leave the email off", accentColour: "Colour",
+  contactPerson: "Person to ask for", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
+  picture: "Your printed card", live: "Can be opened by anybody with the link", headline: "The line under the name", area: "Where you work", hours: "When you are open", person: "Person", role: "What they do", whatsapp: "WhatsApp number", showAddress: "Show the business address", hideEmail: "Leave the email off", accentColour: "Colour",
   replacement: "Change to", direction: "Change", carriedFromMinor: "Worth before", carriedToMinor: "Worth after", shareMinor: "Down by", moveId: "Movement", issueMoveId: "Taken out", allocationId: "Payment", timeId: "Time logged", bookMilli: "The books say", stage: "Now", companions: "Goes with", listName: "List", supplierCode: "Their code", packs: "Pack sizes", minutes: "Time", inUnit: "Counted in",
 };
 const words = (key: string): string => {
@@ -244,6 +244,7 @@ async function linesOf(names: Names, p: Obj, w: Where, base = ""): Promise<CardL
       continue;
     }
     if (isObj(v)) {
+      if (k === "picture") { out.push({ label: "Your printed card", value: "The photo you took of it" }); continue; }
       if (typeof v.code === "string") { out.push({ label: labelOf(k), value: v.code + (typeof v.expiresOn === "string" ? `, use by ${dateWords(v.expiresOn)}` : "") }); continue; }
       out.push(...await linesOf(names, v, w, `${base}${k}.`));
       continue;
@@ -287,7 +288,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   }
   if (type === PAPER) {
     const p = payload as unknown as PaperInput, into = p.delivery?.locationId ?? null;
-    return { title: "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos };
+    return { title: p.what === "card" ? "Somebody's business card" : "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos };
   }
   if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
     // the card is also the form: what may still be said about it is on it, empty or not

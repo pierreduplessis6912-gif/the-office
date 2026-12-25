@@ -11,12 +11,14 @@ import '../../core/orb_answer.dart' show OrbLetter;
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/qr_code.dart';
 import '../../data/business_card.dart';
+import '../../data/own_card.dart';
 import '../../data/share_picture.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show Copier, LinkOpener, sendLetter;
 import '../../engine/stationery_room.dart' show StationeryRoom, accentChoices;
 import 'card_face.dart';
 import 'card_picture.dart';
+import 'own_card.dart';
 
 /// The card on a page of its own, wherever it is opened from.
 class CardScreen extends StatelessWidget {
@@ -45,7 +47,9 @@ class _CardPageState extends State<CardPage> {
   final Map<String, TextEditingController> _text = <String, TextEditingController>{for (final k in CardForm.fields) k: TextEditingController()};
   final TextEditingController _services = TextEditingController();
   CardState? _on;
-  Uint8List? _logo;
+  Uint8List? _logo, _own;   // the logo, and the photo of their own printed card
+  CardPhoto? _ownAt;
+  String? _readOff;
   ui.Image? _drawn;   // the same logo, ready to be drawn on the picture
   String? _refused, _problem;
   bool _loading = true, _busy = false, _sending = false, _live = true, _address = false, _noEmail = false;
@@ -85,7 +89,11 @@ class _CardPageState extends State<CardPage> {
       got = parseCard(r.status, r.body);
       if (got.state?.hasLogo ?? false) picture = await widget.api.brandLogo();
     } catch (_) {}
-    final drawn = await _drawable(picture);
+    final drawn = await _drawable(picture), api = widget.api;
+    List<int>? own;
+    try {
+      if (got.state?.form.picture != null && api is OwnCardApi) own = await (api as OwnCardApi).cardPhoto();
+    } catch (_) {}
     if (!mounted) return;
     final s = got.state;
     setState(() {
@@ -94,12 +102,15 @@ class _CardPageState extends State<CardPage> {
       _refused = s == null ? got.message ?? 'I could not read your card just now.' : null;
       _logo = picture == null ? null : Uint8List.fromList(picture);
       _drawn = drawn;
+      _own = own == null ? null : Uint8List.fromList(own);
+      _readOff = null;
       if (s == null) return;
       for (final k in CardForm.fields) {
         _text[k]!.text = s.form.of(k);
       }
       _services.text = s.form.services.join('\n');
       _design = s.form.design;
+      _ownAt = s.form.picture;
       _accent = s.form.accent;
       _address = s.form.showAddress;
       _noEmail = s.form.hideEmail;
@@ -108,7 +119,23 @@ class _CardPageState extends State<CardPage> {
     });
   }
 
-  CardForm get _form => CardForm(live: _live, design: _design, accent: _accent, text: <String, String>{for (final e in _text.entries) e.key: e.value.text}, services: servicesFrom(_services.text), showAddress: _address, hideEmail: _noEmail);
+  CardForm get _form => CardForm(live: _live, design: _design, accent: _accent, text: <String, String>{for (final e in _text.entries) e.key: e.value.text}, services: servicesFrom(_services.text), showAddress: _address, hideEmail: _noEmail, picture: _ownAt);
+
+  /// Their own card is the card now, and what it says is filled in where nothing stood.
+  void _took(OwnCard card) {
+    final got = fillFrom(card.read, _form);
+    setState(() {
+      _own = card.jpeg;
+      _ownAt = card.picture;
+      _design = 'own';
+      for (final e in got.text.entries) {
+        _text[e.key]!.text = e.value;
+      }
+      if (got.services.isNotEmpty) _services.text = got.services.join('\n');
+      if (card.colour != null && _accent == '#1F3A5F') _accent = card.colour!;   // only when no colour was chosen yet
+      _readOff = <String>[if (got.text.isEmpty && got.services.isEmpty) 'This is your card now.' else 'This is your card now, and I filled in what it says.', ...got.differs, 'Check the words below, then save.'].join(' ');
+    });
+  }
 
   Future<void> _save() async {
     final on = _on;
@@ -167,8 +194,8 @@ class _CardPageState extends State<CardPage> {
     setState(() => _sending = true);
     var shared = false;
     try {
-      final file = on.name.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '').toLowerCase();
-      shared = await (widget.sharer ?? sharePicture)(await _picture(on, on.form).png(), _words(url), '${file.isEmpty ? 'business' : file}-card.png');
+      final own = on.form.design == 'own' ? _own : null, file = on.name.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '').toLowerCase();
+      shared = await (widget.sharer ?? sharePicture)(own ?? await _picture(on, on.form).png(), _words(url), '${file.isEmpty ? 'business' : file}-card.${own == null ? 'png' : 'jpg'}');
     } catch (_) {}
     if (!mounted) return;
     setState(() => _sending = false);
@@ -234,12 +261,14 @@ class _CardPageState extends State<CardPage> {
     if (_loading) return const Center(child: CircularProgressIndicator(key: Key('card-loading')));
     final on = _on;
     if (on == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_refused!, key: const Key('card-refused'), textAlign: TextAlign.center), TextButton(onPressed: () { setState(() => _loading = true); _load(); }, child: const Text('Try again'))])));
-    final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty, shown = on.mayChange ? form : on.form;
+    final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty, shown = on.mayChange ? form : on.form, own = shown.design == 'own' ? _own : null;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 110), children: [
-      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: CardPicture(painter: _picture(on, shown)))),
+      Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: own != null ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(own, key: const Key('card-own'), semanticLabel: 'Your printed card', gaplessPlayback: true)) : CardPicture(painter: _picture(on, shown)))),
+      if (_readOff != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_readOff!, key: const Key('card-read-off'), textAlign: TextAlign.center, style: _quiet)),
       const SizedBox(height: 14),
       _share(on),
-      _part('When they tap the link', [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: CardFace(name: on.name, form: shown, logo: _logo)))]),
+      _part('When they tap the link', [Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 380), child: CardFace(name: on.name, form: shown, logo: _logo, photo: own)))]),
+      if (on.mayChange && widget.api is OwnCardApi) _part(_ownAt == null ? 'Already have a printed card?' : 'Your printed card', [OwnCardOffer(api: widget.api, has: _ownAt != null, onCard: _took)]),
       if (on.mayChange) ...[
         if (empty && on.starters.isNotEmpty)
           _part('What do you do?', [
@@ -248,8 +277,8 @@ class _CardPageState extends State<CardPage> {
             Wrap(spacing: 8, children: [for (final s in on.starters) if (s.headline.isNotEmpty) ActionChip(key: Key('card-start-${s.label}'), label: Text(s.label), onPressed: () => _start(s))]),
           ]),
         _part('The look', [
-          for (final d in on.designs.entries)
-            RadioListTile<String>(key: Key('card-design-${d.key}'), contentPadding: EdgeInsets.zero, value: d.key, groupValue: _design, onChanged: (v) => setState(() => _design = v!), title: Text('${d.key[0].toUpperCase()}${d.key.substring(1)}'), subtitle: Text(d.value)),
+          for (final d in on.designs.entries.where((d) => d.key != 'own' || _ownAt != null))
+            RadioListTile<String>(key: Key('card-design-${d.key}'), contentPadding: EdgeInsets.zero, value: d.key, groupValue: _design, onChanged: (v) => setState(() => _design = v!), title: Text(d.key == 'own' ? 'My own card' : '${d.key[0].toUpperCase()}${d.key.substring(1)}'), subtitle: Text(d.value)),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final c in <String>{_accent, ...accentChoices})
               Semantics(

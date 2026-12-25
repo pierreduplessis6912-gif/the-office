@@ -860,11 +860,16 @@ export async function recordArrival(env: Env, input: ArrivalInput, ctx: Ctx): Pr
 }
 
 // A PAPER (papers.ts): one approval records what the paper is by that thing's own rules, adds a supplier that is new, ties it to a job if it says so, and keeps the photo with all of it. All of it or none.
-export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promise<{ eventId: number; documentId: number | null; orderId: number | null; jobId: number | null; supplierId: number | null }> {
+export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promise<{ eventId: number; documentId: number | null; orderId: number | null; jobId: number | null; supplierId: number | null; partyId?: number }> {
   return inTransaction(env, async (tx) => {
     const p = await stampPaper(tx, input), plan = p.plan!, at = placeOf(p.place), jobId = at.kind === "job" ? at.id : null, orderId = at.kind === "order" ? at.id : null;
     if (plan.needs.length > 0) throw new EngineError("invalid_state", `Before this can be approved, say: ${plan.needs.map((n) => n[0].toLowerCase() + n.slice(1)).join("; ")}.`);
-    let supplierId = plan.supplierId, documentId: number | null = null;
+    let supplierId = plan.supplierId, documentId: number | null = null, partyId: number | null = null;
+    if (p.what === "card") {   // somebody's business card (contact-card.ts): added, or only what the books did not have yet
+      const w = plan.who!, some = Object.keys(w.contact).length > 0; if (plan.problem) throw new EngineError("invalid_state", plan.problem);
+      partyId = w.partyId ?? (await recordParty(tx, { kind: p.supplierName ? "organisation" : "person", name: w.name, roles: w.addRoles, ...(some ? { contact: w.contact } : {}) }, ctx)).id;
+      if (w.partyId !== null && (w.addRoles.length > 0 || some)) await reviseParty(tx, { partyId, ...(w.addRoles.length ? { addRoles: w.addRoles } : {}), ...(some ? { contact: w.contact } : {}) }, ctx);
+    }
     if ((p.what === "slip" || p.what === "bill") && supplierId === null) {
       const same = (await allProfiles(tx)).find((x) => x.name.trim().toLowerCase() === p.supplierName.toLowerCase());   // already there as a customer: the same business, now also a supplier
       if (same) { await reviseParty(tx, { partyId: same.id, addRoles: ["supplier"] }, ctx); supplierId = same.id; } else supplierId = (await recordParty(tx, { kind: "organisation", name: p.supplierName, roles: ["supplier"] }, ctx)).id;
@@ -875,8 +880,8 @@ export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promis
     if (jobId !== null && documentId !== null) await linkToJob(tx, { jobId, documentId }, ctx);
     const jobIds = jobId !== null ? [jobId] : plan.jobs.map((j) => j.jobId);
     if (at.kind === "split" && documentId !== null && plan.jobs.length > 0) await appendEvent(tx, "job.shared", ctx, { documentId, kind: p.what === "slip" ? "expense" : "supplier_invoice", shares: plan.jobs.map(({ name: _name, ...s }) => s) });
-    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.supplierName, number: p.number, date: p.date, note: p.note, pages: 1 + p.pages.length, photos: picturesOf(p), sentBy: plan.sentBy, documentId, orderId, jobId, jobIds });
-    return { eventId, documentId, orderId, jobId, supplierId };
+    const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.what === "card" ? plan.who!.name : p.supplierName, number: p.number, date: p.date, note: p.note, pages: 1 + p.pages.length, photos: picturesOf(p), sentBy: plan.sentBy, documentId, orderId, jobId, jobIds, ...(partyId !== null ? { partyId } : {}) });
+    return { eventId, documentId, orderId, jobId, supplierId, ...(partyId !== null ? { partyId } : {}) };
   });
 }
 

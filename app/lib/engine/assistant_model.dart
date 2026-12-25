@@ -263,7 +263,7 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
     if (roles.isNotEmpty) out.add(HeldLine('Role', roles));
     final contact = _map(p['contact']);
     if (contact != null) {
-      for (final k in const <String>['email', 'phone', 'address', 'vatNumber']) {
+      for (final k in const <String>['contactPerson', 'email', 'phone', 'address', 'vatNumber']) {
         final v = _text(contact[k]);
         if (v != null) out.add(HeldLine(_titleCase(k), v));
       }
@@ -279,7 +279,7 @@ List<HeldLine> heldLines(HeldAction a, {Map<int, String> names = const <int, Str
     if (name != null) out.add(HeldLine('New name', name));
     final contact = _map(p['contact']);
     if (contact != null) {
-      for (final k in const <String>['email', 'phone', 'address', 'vatNumber', 'paymentTermsDays', 'hourlyRateMinor']) {
+      for (final k in const <String>['contactPerson', 'email', 'phone', 'address', 'vatNumber', 'paymentTermsDays', 'hourlyRateMinor']) {
         if (!contact.containsKey(k)) continue;
         final v = _text(contact[k]);
         final label = k == 'paymentTermsDays' ? 'Payment term' : (k == 'hourlyRateMinor' ? 'Hourly rate' : _titleCase(k));
@@ -718,7 +718,7 @@ class PartyEntry {
   final List<String> roles;
   final String email;
   final String phone;
-  final String address;
+  final String address, contactPerson;   // the person to ask for at a business
   final String vatNumber;
 
   /// The customer's default payment term in whole days, as the engine holds it ('' when none).
@@ -726,7 +726,7 @@ class PartyEntry {
 
   /// A worker's own hourly cost in whole cents ('' when none is on file, or when the viewer may not see costs).
   final String hourlyRateMinor;
-  const PartyEntry({required this.id, required this.name, required this.roles, required this.email, required this.phone, this.address = '', this.vatNumber = '', this.paymentTermsDays = '', this.hourlyRateMinor = ''});
+  const PartyEntry({required this.id, required this.name, required this.roles, required this.email, required this.phone, this.address = '', this.contactPerson = '', this.vatNumber = '', this.paymentTermsDays = '', this.hourlyRateMinor = ''});
 
   bool get isCustomer => roles.contains('customer');
   bool get isWorker => roles.contains('worker');
@@ -782,7 +782,7 @@ List<PartyEntry>? parsePartyList(int status, Object? body) {
     final name = m == null ? null : _text(m['name']);
     if (m == null || id == null || name == null) continue;
     final contact = _map(m['contact']);
-    rows.add(PartyEntry(id: id, name: name, roles: <String>[for (final x in _list(m['roles'])) if (_text(x) != null) _text(x)!], email: contact == null ? '' : (_text(contact['email']) ?? ''), phone: contact == null ? '' : (_text(contact['phone']) ?? ''), address: contact == null ? '' : (_text(contact['address']) ?? ''), vatNumber: contact == null ? '' : (_text(contact['vatNumber']) ?? ''), paymentTermsDays: contact == null ? '' : (_text(contact['paymentTermsDays']) ?? ''), hourlyRateMinor: contact == null ? '' : (_text(contact['hourlyRateMinor']) ?? '')));
+    rows.add(PartyEntry(id: id, name: name, roles: <String>[for (final x in _list(m['roles'])) if (_text(x) != null) _text(x)!], email: contact == null ? '' : (_text(contact['email']) ?? ''), phone: contact == null ? '' : (_text(contact['phone']) ?? ''), address: contact == null ? '' : (_text(contact['address']) ?? ''), contactPerson: contact == null ? '' : (_text(contact['contactPerson']) ?? ''), vatNumber: contact == null ? '' : (_text(contact['vatNumber']) ?? ''), paymentTermsDays: contact == null ? '' : (_text(contact['paymentTermsDays']) ?? ''), hourlyRateMinor: contact == null ? '' : (_text(contact['hourlyRateMinor']) ?? '')));
   }
   return rows;
 }

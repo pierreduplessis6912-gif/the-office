@@ -6,6 +6,7 @@ import '../../core/ui/room_page.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/pack_rooms.dart' show CasesRoom, LeadsRoom;
 import '../../engine/party_form.dart';
+import 'from_card.dart';
 
 class PeoplePage extends StatelessWidget {
   const PeoplePage({super.key, required this.api, required this.door, required this.addList, this.start});
@@ -29,6 +30,7 @@ class PeoplePage extends StatelessWidget {
           empty: 'Nobody here yet.',
           actions: [
             ('New customer or supplier', () => openForm(c, (close) => PartyForm(api: api, onClose: close))),
+            ('From a business card', () => openForm(c, (close) => FromCardForm(api: api, role: role, onClose: close))),
             ('Add a list', () => Navigator.of(c).push(MaterialPageRoute<void>(builder: addList))),
           ],
         );

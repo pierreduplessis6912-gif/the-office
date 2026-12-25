@@ -1,8 +1,17 @@
 // The business card as the engine gives it (GET /engine/card, worker/src/engine/card.ts), and what a person changed on the screen. Pure: no widgets, no network.
 
+/// The photo of a printed card, as the engine keeps it.
+class CardPhoto {
+  const CardPhoto(this.key, this.width, this.height);
+  final String key;
+  final int width, height;
+  static CardPhoto? from(Object? v) => v is Map && v['key'] is String && v['width'] is int && v['height'] is int ? CardPhoto(v['key'] as String, v['width'] as int, v['height'] as int) : null;
+  Map<String, Object?> get json => <String, Object?>{'key': key, 'width': width, 'height': height};
+}
+
 /// Everything the card's screen can change, in the engine's own field names.
 class CardForm {
-  const CardForm({this.live = false, this.design = 'clean', this.accent = '#1F3A5F', this.text = const <String, String>{}, this.services = const <String>[], this.showAddress = false, this.hideEmail = false});
+  const CardForm({this.live = false, this.design = 'clean', this.accent = '#1F3A5F', this.text = const <String, String>{}, this.services = const <String>[], this.showAddress = false, this.hideEmail = false, this.picture});
   final bool live;
   final String design, accent;
 
@@ -10,6 +19,9 @@ class CardForm {
   final Map<String, String> text;
   final List<String> services;
   final bool showAddress, hideEmail;
+
+  /// Their own printed card, for the look "own".
+  final CardPhoto? picture;
 
   static const List<String> fields = <String>['headline', 'area', 'hours', 'person', 'role', 'phone', 'whatsapp', 'email', 'website'];
   String of(String k) => (text[k] ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -24,6 +36,7 @@ class CardForm {
         if (services.join('\n') != saved.services.join('\n')) 'services': services.isEmpty ? null : services,
         if (showAddress != saved.showAddress) 'showAddress': showAddress,
         if (hideEmail != saved.hideEmail) 'hideEmail': hideEmail,
+        if (picture != null && picture!.key != saved.picture?.key) 'picture': picture!.json,
       };
 }
 
@@ -78,6 +91,7 @@ class CardState {
         services: list(s['services']),
         showAddress: s['showAddress'] == true,
         hideEmail: s['hideEmail'] == true,
+        picture: CardPhoto.from(s['picture']),
       ),
       mayChange: r['mayChange'] == true,
       hasAddress: r['hasAddress'] == true,

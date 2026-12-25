@@ -857,6 +857,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "POST", path: /^\/engine\/shares\/revoke$/ },   // any member who can see the document (checked when it runs): stopping a link is protective, so it is never held for approval
   { method: "GET", path: /^\/engine\/shares$/ },
   { method: "GET", path: /^\/engine\/card$/ },   // any member may see and send the business card: it is made to be handed out; changing it is a held change (business.manage)
+  { method: "GET", path: /^\/engine\/card\/photo$/ },   // the photo of the business's own printed card, seen by whoever may send it
   { method: "GET", path: /^\/engine\/glossary$/ },   // any member: the business's own words
   { method: "POST", path: /^\/engine\/glossary$/ },   // a member's own act, direct and attributed, like any memory
   { method: "GET", path: /^\/engine\/memory$/ },   // any member: each memory is shown only to someone who may see the record it is about (checked when it runs)
@@ -927,6 +928,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/reports\/aged-payables$/, anyOf: ["can_manage_invoices", "can_know_supplier_balances"] },
   { method: "GET", path: /^\/engine\/reports\/job-profit$/, anyOf: ["can_know_jobs"] },
   { method: "GET", path: /^\/engine\/brand$/, anyOf: ["can_manage_settings"] },
+  { method: "POST", path: /^\/engine\/card\/photo$/, anyOf: ["can_manage_settings"] },
   { method: "GET", path: /^\/engine\/brand\/logo$/, anyOf: ["can_manage_settings"] },
   { method: "POST", path: /^\/engine\/brand\/logo$/, anyOf: ["can_manage_settings"] },
   { method: "GET", path: /^\/engine\/reports\/change$/, anyOf: ["can_know_profit"] },

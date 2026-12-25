@@ -13,7 +13,7 @@ export const paperRecord: CapabilityContract<PaperInput> = {
   stamp: (env, value) => stampPaper(env, value),
   // a card that still has questions on it may wait and be corrected; what it may not do is change under the approver
   async check(env, value) {
-    const now = (await stampPaper(env, value)).plan!, shown = value.plan, of = (p: typeof now) => JSON.stringify([p.needs, p.problem, p.totals, p.comesTo, p.match, p.arrival, p.jobs]);
+    const now = (await stampPaper(env, value)).plan!, shown = value.plan, of = (p: typeof now) => JSON.stringify([p.needs, p.problem, p.totals, p.comesTo, p.match, p.arrival, p.jobs, p.who]);
     if (shown && of(shown) !== of(now)) throw new EngineError("stale", "What this paper would do has changed since the card was made. Open any line, save it, and look at the card again.");
   },
   async execute(env, v, c) {

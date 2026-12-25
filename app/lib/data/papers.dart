@@ -15,7 +15,7 @@ abstract class PapersApi {
 }
 
 class KeptPaper {
-  const KeptPaper({required this.id, required this.title, required this.date, required this.number, required this.photos, this.documentId, this.orderId, this.jobId, this.jobIds = const <int>[], this.pages = 1});
+  const KeptPaper({required this.id, required this.title, required this.date, required this.number, required this.photos, this.documentId, this.orderId, this.jobId, this.jobIds = const <int>[], this.pages = 1, this.partyId});
   final int id;
   final String title;
   final String date;
@@ -25,12 +25,15 @@ class KeptPaper {
   final int? orderId;
   final int? jobId;
 
+  /// Whose business card it is.
+  final int? partyId;
+
   /// Every job it counts on: one, or several when a bill is shared between them.
   final List<int> jobIds;
   final int pages;
 
   /// The record it belongs to, as (kind, id); null for a paper that was only kept.
-  (String, int)? get home => documentId != null ? ('document', documentId!) : (orderId != null ? ('document', orderId!) : (jobId != null ? ('job', jobId!) : null));
+  (String, int)? get home => documentId != null ? ('document', documentId!) : (orderId != null ? ('document', orderId!) : (jobId != null ? ('job', jobId!) : (partyId != null ? ('party', partyId!) : null)));
 }
 
 /// Null when the answer could not be read.
@@ -52,6 +55,7 @@ List<KeptPaper>? parsePapers(int status, Object? body) {
           documentId: whole(p['documentId']),
           orderId: whole(p['orderId']),
           jobId: whole(p['jobId']),
+          partyId: whole(p['partyId']),
           jobIds: p['jobIds'] is List ? (p['jobIds'] as List).whereType<int>().toList() : const <int>[],
           pages: whole(p['pages']) ?? 1,
         ),

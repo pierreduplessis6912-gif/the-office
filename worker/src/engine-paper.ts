@@ -42,9 +42,9 @@ async function read(env: Env, member: Member, ids: readonly number[], pages: rea
 }
 
 /** Holds the one card for a paper that is already kept. */
-async function makeCard(env: Env, member: Member, ids: number[], pages: readonly Page[], from: Place, note: string, said: string): Promise<Record<string, unknown>> {
+async function makeCard(env: Env, member: Member, ids: number[], pages: readonly Page[], from: Place, note: string, said: string, as = ""): Promise<Record<string, unknown>> {
   const captureId = ids[0], got = await read(env, member, ids, pages), who = { ...member, captureId }, asks = !mayRecord(member);
-  const hold = async (r: typeof got.read, at: Place) => proposeCapability(env, { capability: "paper.record", payload: { ...(await firstPaper(env, captureId, r, at)), pages: ids.slice(1), notRead: got.notRead, note }, transcript: said, source: "photo", interpreter: "model", member: who, asks });
+  const hold = async (r: typeof got.read, at: Place) => proposeCapability(env, { capability: "paper.record", payload: { ...(await firstPaper(env, captureId, r, at, as)), pages: ids.slice(1), notRead: got.notRead, note }, transcript: said, source: "photo", interpreter: "model", member: who, asks });
   let held = await hold(got.read, from);
   if (held.status === "refused" && ["invalid_payload", "not_found", "invalid_state", "not_permitted"].includes(held.code)) held = await hold(null, null);   // nothing the reading or the place got wrong may cost the person their card
   if (held.status === "refused") return { status: "captured", captureId, message: `Your paper was kept. ${held.message}` };
@@ -62,8 +62,8 @@ export async function engineCapturePaper(request: Request, env: Env, member: Mem
   if (files.some((f) => f.size === 0)) return refuse(422, "invalid_payload", "One of the pages is empty, so nothing was done.");
   if (files.some((f) => f.size > MAX_PAGE_BYTES) || files.reduce((n, f) => n + f.size, 0) > MAX_PAPER_BYTES) return refuse(413, "too_large", "The pages are too large to send together, so nothing was done.");
   if (files.some((f) => !okType(f.type))) return refuse(415, "unsupported_type", "A page must be a photo or a PDF, so nothing was done.");
-  const place = /^(?:(order|job):([1-9]\d{0,8}))?$/.exec(String(form.get("place") ?? ""));   // the order or job the person was looking at
-  if (!place) return refuse(422, "invalid_payload", "The place must be an order or a job, so nothing was done.");
+  const place = /^(?:(order|job):([1-9]\d{0,8})|people:(customer|supplier|any))?$/.exec(String(form.get("place") ?? ""));   // the order or job the person was looking at
+  if (!place) return refuse(422, "invalid_payload", "The place must be an order, a job or a list of people, so nothing was done.");
   const note = String(form.get("note") ?? "").trim().slice(0, 300), addTo = String(form.get("addTo") ?? ""), seen = String(form.get("seen") ?? "");
   const recorded = String(form.get("paper") ?? "");
   let action: { id: number; type: string; payload: string } | null = null;
@@ -95,7 +95,7 @@ export async function engineCapturePaper(request: Request, env: Env, member: Mem
     const got = await read(env, member, ids, pages), out = await editHeld(env, action, member, { seen, changes: [] }, { ids, read: got.read, notRead: got.notRead });
     return finish(out.status, out.body);
   }
-  return finish(200, await makeCard(env, member, ids, pages, place[1] ? { kind: place[1] as "order" | "job", id: Number(place[2]) } : null, note, `A paper of ${ids.length} ${ids.length === 1 ? "page" : "pages"}`));
+  return finish(200, await makeCard(env, member, ids, pages, place[1] ? { kind: place[1] as "order" | "job", id: Number(place[2]) } : null, note, `A paper of ${ids.length} ${ids.length === 1 ? "page" : "pages"}`, place[3] ?? ""));
 }
 
 /** A file that came with a message (an emailed bill, a photo) is filed as a paper. Whether this member may see the message is decided where every message file is (inbox.file); the same file never makes a second card. */

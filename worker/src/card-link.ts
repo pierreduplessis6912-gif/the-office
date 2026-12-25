@@ -7,7 +7,7 @@ import type { Env } from "./types";
 
 const TABLE = "CREATE TABLE IF NOT EXISTS card_links (code TEXT PRIMARY KEY, business_id TEXT NOT NULL UNIQUE)";
 const shared = (env: Env): D1Database => (env.SHARED_DB ?? env.OFFICE_DB) as D1Database;
-export const CARD_PARTS = { "": "page", "/contact.vcf": "contact", "/logo": "logo", "/picture": "picture" } as const;
+export const CARD_PARTS = { "": "page", "/contact.vcf": "contact", "/logo": "logo", "/picture": "picture", "/card.jpg": "photo" } as const;
 
 /** The business's own card address, made the first time it is asked for. Null when it could not be kept. */
 export async function cardPath(env: Env, name: string): Promise<string | null> {
@@ -23,7 +23,7 @@ export async function cardPath(env: Env, name: string): Promise<string | null> {
 export const isCardPath = (path: string): boolean => path.startsWith("/c/");
 /** The request a card address stands for; null when there is no such card. No session is ever passed on. */
 export async function expandCard(request: Request, env: Env): Promise<Request | null> {
-  const url = new URL(request.url), m = url.pathname.match(/^(\/c\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10}))(\/contact\.vcf|\/logo|\/picture)?$/);
+  const url = new URL(request.url), m = url.pathname.match(/^(\/c\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10}))(\/contact\.vcf|\/logo|\/picture|\/card\.jpg)?$/);
   if (!m || (request.method !== "GET" && request.method !== "HEAD")) return null;
   let row: { business_id: string } | null;
   try { row = await shared(env).prepare("SELECT business_id FROM card_links WHERE code = ?").bind(m[2]).first<{ business_id: string }>(); } catch { return null; }   // no table yet: no card was ever made

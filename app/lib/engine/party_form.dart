@@ -18,6 +18,7 @@ class PartyForm extends StatefulWidget {
 
 class _PartyFormState extends State<PartyForm> {
   final _name = TextEditingController();
+  final _person = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _terms = TextEditingController();
@@ -33,6 +34,7 @@ class _PartyFormState extends State<PartyForm> {
   @override
   void dispose() {
     _name.dispose();
+    _person.dispose();
     _phone.dispose();
     _email.dispose();
     _terms.dispose();
@@ -51,6 +53,7 @@ class _PartyFormState extends State<PartyForm> {
     if (_customer && terms.isNotEmpty && !RegExp(r'^(0|[1-9][0-9]{0,2})$').hasMatch(terms)) return setState(() => _problem = 'The payment term is a whole number of days, like 30.');
     if (_customer && terms.isNotEmpty && int.parse(terms) > 365) return setState(() => _problem = 'The payment term can be at most 365 days.');
     final contact = <String, Object?>{
+      if (_organisation && _person.text.trim().isNotEmpty) 'contactPerson': _person.text.trim(),
       if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(),
       if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
       if (_customer && terms.isNotEmpty) 'paymentTermsDays': terms,
@@ -106,6 +109,7 @@ class _PartyFormState extends State<PartyForm> {
           const SizedBox(width: 8),
           FilterChip(key: const Key('party-form-worker'), label: const Text('Staff'), selected: _worker, onSelected: (v) => setState(() => _worker = v)),
         ]),
+        if (_organisation) TextField(key: const Key('party-form-person'), controller: _person, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Person to ask for (optional)')),
         TextField(key: const Key('party-form-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)')),
         TextField(key: const Key('party-form-email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (optional)')),
         if (_customer) TextField(key: const Key('party-form-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days (optional)')),

@@ -8,7 +8,7 @@ export type EditKind = "text" | "date" | "money" | "quantity" | "number" | "choi
 export interface CardField { path: string; label: string; kind: EditKind; value: string; options?: Array<{ value: string; label: string }>; optional?: boolean }
 
 const PRICED = ["lines.*.description", "lines.*.quantityMilli", "lines.*.unitPriceMinor"];
-const CONTACT = ["contact.phone", "contact.email", "contact.address", "contact.paymentTermsDays"];
+const CONTACT = ["contact.contactPerson", "contact.phone", "contact.email", "contact.address", "contact.paymentTermsDays"];
 /** By held action: the fields a person may correct on its card. "*" is any row of a list. */
 export const EDITABLE: Record<string, readonly string[]> = {
   "engine.party.create": ["name", ...CONTACT], "engine.party.edit": ["name", ...CONTACT],
