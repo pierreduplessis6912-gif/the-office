@@ -64,7 +64,7 @@ const LABELS: Record<string, string> = {
   method: "Paid by", allocate: "Pays", taxInvoiceHeld: "Tax invoice held", amountsIncludeTax: "Amounts include VAT", supplierInvoiceNumber: "Their invoice number", receiptRef: "Receipt", vatNumber: "VAT number", vatRegistered: "VAT registered", legalName: "Business name",
   sku: "Code", unitCode: "Standard unit code", paymentTermsDays: "Payment term", serviceEveryDays: "Service every", marginPercent: "Margin", usualMarginPercent: "Usual margin", wastagePercent: "Wastage", siteAddress: "Site", description: "What", addRoles: "Now also", removeRoles: "No longer", roles: "Role",
   tracksLots: "Kept in lots", tracksSerials: "Has serial numbers", fromLot: "From lot", toLot: "To lot", complete: "Counted everything here", varianceAccepted: "Difference accepted", evidence: "What shows it", identifier: "Registration or serial number", creditNote: "Credit note", capital: "Bought to keep (an asset)",
-  contactPerson: "Person to ask for", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
+  contactPerson: "Person to ask for", mapPin: "The exact spot on the map", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
   picture: "Your printed card", live: "Can be opened by anybody with the link", headline: "The line under the name", area: "Where you work", hours: "When you are open", person: "Person", role: "What they do", whatsapp: "WhatsApp number", showAddress: "Show the business address", hideEmail: "Leave the email off", accentColour: "Colour",
   replacement: "Change to", direction: "Change", carriedFromMinor: "Worth before", carriedToMinor: "Worth after", shareMinor: "Down by", moveId: "Movement", issueMoveId: "Taken out", allocationId: "Payment", timeId: "Time logged", bookMilli: "The books say", stage: "Now", companions: "Goes with", listName: "List", supplierCode: "Their code", packs: "Pack sizes", minutes: "Time", inUnit: "Counted in",
 };
@@ -134,6 +134,7 @@ const COSTS = ["valueMinor", "unitCostMinor", "landedMinor", "amountMinor", "cos
 
 /** One plain value. */
 async function valueOf(names: Names, key: string, v: unknown, w: Where): Promise<string> {
+  if (v === null && key === "mapPin") return "Taken off. Set it again under Your business details";
   if (v === null) return key === "assigneeId" ? "Nobody" : key === "scheduledOn" ? "No date" : /\.(edit|revise|correct)$/.test(w.type) ? "Cleared" : "None";
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "number") {

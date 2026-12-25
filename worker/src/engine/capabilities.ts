@@ -655,6 +655,11 @@ export const creditNoteIssue: CapabilityContract<CreditNoteIssue> = {
 export const businessProfileSet: CapabilityContract<ProfileChange> = {
   id: "business.profile.set", heldType: "engine.business.profile.set", label: "Setting the business details", requires: [], permissions: ["business.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkProfileChange(payload); },
+  // a new address with nothing said about the spot takes the old spot off, on the card the person approves: customers must not be sent to where the business used to be
+  async stamp(env, value) {
+    const now = await businessProfile(env), moved = typeof value.address === "string" && now.address !== undefined && value.address.toLowerCase() !== now.address.toLowerCase();
+    return moved && now.mapPin && value.mapPin === undefined ? { ...value, mapPin: null } : value;
+  },
   async check(env, value) {
     const a = applyProfile(await businessProfile(env), value);
     if (!a.ok) throw new EngineError("invalid_state", a.reason);

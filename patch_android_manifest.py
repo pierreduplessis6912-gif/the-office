@@ -27,6 +27,8 @@ PERMISSIONS = [
     "android.permission.USE_EXACT_ALARM",   # granted at install for an app whose job is reminders: without it Android 14 leaves exact alarms OFF, and a reminder only came when the app was opened
     "android.permission.RECEIVE_BOOT_COMPLETED",   # phone alerts survive a restart of the phone
     "android.permission.VIBRATE",
+    "android.permission.ACCESS_COARSE_LOCATION",   # "I'm there now" on the business details: where the phone is, once, when the owner taps it; never in the background
+    "android.permission.ACCESS_FINE_LOCATION",
 ]
 
 # Real, exact XML required by flutter_web_auth_2 to catch the

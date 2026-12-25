@@ -10,6 +10,7 @@ import 'data/phone_calendar.dart';
 import 'data/phone_calendar_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
+import 'features/business/details_page.dart';
 import 'features/card/card_page.dart';
 import 'data/speech_output_device.dart';
 import 'data/step_up.dart';
@@ -104,11 +105,13 @@ class LiveHome {
     );
     return WelcomeGate(
       api: api,
-      card: (_) => CardScreen(api: api),
+      card: (_) => CardScreen(api: api, details: (_) => _details(api)),
       child: LoopScreen(api: api, speech: _speech, voice: voice, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
     );
   }
 }
+
+Widget _details(EngineApi api) => Scaffold(appBar: AppBar(title: const Text('Your business details')), body: SafeArea(child: BusinessDetailsPage(api: api)));
 
 /// The page the orb was asked to open, by its key (worker/src/engine/page-keys.ts OPENS; tools/engine-page.test.js fails when one is missing here), or the page of one record.
 GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go) {
@@ -149,7 +152,8 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'approve' => ApprovalsPage(api: api),
         'attention' => room(rooms.attention),
         'settings' => room(rooms.settings),
-        'business_card' => CardScreen(api: api),
+        'business_card' => CardScreen(api: api, details: (_) => _details(api)),
+        'business_details' => _details(api),
         'find' when api is FinderApi => find(),
         _ => null,
       };
@@ -170,12 +174,13 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required 
       RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
     ]),
     attention: (a, _) => RoomPage(name: 'What needs attention', tabs: [
-      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a)), onOpen: (i) => open(c, (_) => door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
+      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
       RoomTab('review', 'Review my business', (_) => ReviewRoom(api: a)),
     ]),
     settings: (a, _) => SettingsPage(api: a, summary: summary, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [
-      SettingsEntry('Your business and logo', (_) => StationeryRoom(api: a)),
-      SettingsEntry('Your business card', (_) => CardPage(api: a), note: 'A page to send instead of a paper card'),
+      SettingsEntry('Your business details', (_) => BusinessDetailsPage(api: a), note: 'Name, address, where it is on the map, VAT'),
+      SettingsEntry('Logo and documents', (_) => StationeryRoom(api: a), note: 'How your quotes and invoices look'),
+      SettingsEntry('Your business card', (_) => CardPage(api: a, details: (_) => _details(a)), note: 'A page to send instead of a paper card'),
       SettingsEntry('Your team', (_) => TeamPage(api: a)),
       SettingsEntry('Memory', (_) => MemoryRoom(api: a), note: 'What The Office remembers'),
       SettingsEntry('Your words', (_) => GlossaryPage(api: a)),

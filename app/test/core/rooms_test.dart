@@ -106,7 +106,7 @@ void main() {
     var out = 0;
     final api = _Office();
     await show(t, rooms(api, out: () => out++).settings(api, ways));
-    for (final row in const <String>['Your business and logo', 'Your team', 'Memory', 'Your words', 'What you can say', 'Add a list']) {
+    for (final row in const <String>['Your business details', 'Logo and documents', 'Your team', 'Memory', 'Your words', 'What you can say', 'Add a list']) {
       await t.tap(find.text(row));
       await settle(t);
       expect(find.byType(RoomPage), findsOneWidget, reason: row);

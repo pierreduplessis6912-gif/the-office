@@ -480,6 +480,18 @@
   "class": "owner only"
  },
  {
+  "route": "GET /engine/business/place",
+  "pattern": "/engine/business/place",
+  "how": "exact path, any method",
+  "none": 401,
+  "owner": "A",
+  "accountant": 403,
+  "installer": 403,
+  "sales": 403,
+  "admin": 403,
+  "class": "owner only"
+ },
+ {
   "route": "GET /engine/capture/photo",
   "pattern": "/engine/capture/photo",
   "how": "exact path, any method",
@@ -1214,6 +1226,18 @@
  {
   "route": "POST /engine",
   "pattern": "/engine",
+  "how": "exact path, any method",
+  "none": 401,
+  "owner": "A",
+  "accountant": 403,
+  "installer": 403,
+  "sales": 403,
+  "admin": 403,
+  "class": "owner only"
+ },
+ {
+  "route": "POST /engine/business/place",
+  "pattern": "/engine/business/place",
   "how": "exact path, any method",
   "none": 401,
   "owner": "A",

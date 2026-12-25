@@ -22,19 +22,23 @@ import 'own_card.dart';
 
 /// The card on a page of its own, wherever it is opened from.
 class CardScreen extends StatelessWidget {
-  const CardScreen({super.key, required this.api});
+  const CardScreen({super.key, required this.api, this.details});
   final EngineApi api;
+  final WidgetBuilder? details;
 
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Your business card')), body: SafeArea(child: CardPage(api: api)));
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Your business card')), body: SafeArea(child: CardPage(api: api, details: details)));
 }
 
 class CardPage extends StatefulWidget {
-  const CardPage({super.key, required this.api, this.opener, this.copier, this.sharer});
+  const CardPage({super.key, required this.api, this.opener, this.copier, this.sharer, this.details});
   final EngineApi api;
   final LinkOpener? opener;
   final Copier? copier;
   final PictureSharer? sharer;
+
+  /// The page where the business's address and its spot on the map are set.
+  final WidgetBuilder? details;
 
   @override
   State<CardPage> createState() => _CardPageState();
@@ -163,8 +167,11 @@ class _CardPageState extends State<CardPage> {
         _services.text = s.services.join('\n');
       });
 
-  Future<void> _logoPage() async {
-    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => Scaffold(appBar: AppBar(title: const Text('Your business and logo')), body: SafeArea(child: StationeryRoom(api: widget.api)))));
+  Future<void> _logoPage() => _visit((_) => Scaffold(appBar: AppBar(title: const Text('Logo and documents')), body: SafeArea(child: StationeryRoom(api: widget.api))));
+
+  /// Opens a page that changes what the card is made from, and reads that again afterwards.
+  Future<void> _visit(WidgetBuilder page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: page));
     if (!mounted) return;
     // what was typed here stays: only the logo and the colour are read again
     try {
@@ -306,7 +313,8 @@ class _CardPageState extends State<CardPage> {
           _box('website', type: TextInputType.url),
           const Text('The phone, email and website are the same ones your invoices show.', style: _quiet),
           if (form.of('email').isNotEmpty) SwitchListTile(key: const Key('card-no-email'), contentPadding: EdgeInsets.zero, value: !_noEmail, onChanged: (v) => setState(() => _noEmail = !v), title: const Text('Show the email')),
-          if (on.hasAddress) SwitchListTile(key: const Key('card-address'), contentPadding: EdgeInsets.zero, value: _address, onChanged: (v) => setState(() => _address = v), title: const Text('Show the business address'), subtitle: const Text('Leave this off if you work from home')),
+          if (on.hasAddress) SwitchListTile(key: const Key('card-address'), contentPadding: EdgeInsets.zero, value: _address, onChanged: (v) => setState(() => _address = v), title: const Text('Show the business address'), subtitle: Text(on.pinned ? 'Directions go to the exact spot you set. Leave this off if you work from home' : 'Leave this off if you work from home')),
+          if (widget.details != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('card-place'), onPressed: () => _visit(widget.details!), icon: const Icon(Icons.place_outlined), label: Text(on.hasAddress ? 'Change the address or the spot on the map' : 'Add your address and the spot on the map'))),
           SwitchListTile(key: const Key('card-live'), contentPadding: EdgeInsets.zero, value: _live, onChanged: (v) => setState(() => _live = v), title: const Text('Anybody with the link can open my card'), subtitle: const Text('Switched off, the link stops working until you switch it on again')),
         ]),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('card-problem'), style: const TextStyle(color: OfficeColors.orb))),

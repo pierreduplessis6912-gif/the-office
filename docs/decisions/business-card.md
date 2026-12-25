@@ -54,3 +54,15 @@ Pierre, 2026-12-25: "what if a new company in onboarding has corporate stationar
 - The photo is kept when it is sent, but nothing about the card changes until it is saved and approved.
 - The printed card has no code to scan; the link under it does that work.
 - Not proven until it is tried: a real card read by the real model, and dragging the corners on a real phone.
+
+## 7. Where the business is: its details, and Directions to the door
+
+Pierre, 2026-12-25: Directions on the card "is an awesome feature however I dont see business address field in the main business setting so the map opens as close to but not exact". True twice: the address could only be told to the orb, and maps was given words to search for.
+
+- **Your business details** (`app/lib/features/business/details_page.dart`), first under Settings, from the card's screen, and by asking the orb: name, trading name, address, VAT, company registration, and the exact spot. "Your business and logo" is now called "Logo and documents", which is what it holds.
+- **The exact spot** (`mapPin` on the business profile, "latitude,longitude") is set by standing there and tapping "I'm there now", or by pasting what Google Maps copies: numbers or a link. It can be looked at on the map before it is saved. With a spot, Directions start a route to it; without one, the address is searched for as before.
+- A pasted link is read by the server (`worker/src/map-place.ts`), which follows only Google's own map addresses. A link that only says what part of the map was on the screen is refused, because that is only close by.
+- A new address takes the old spot off, and the approval card says so, unless the spot is said again. The details page says it again, because the person sees both.
+- The spot follows the address on the card: a business that does not show its address does not show its spot, on the page or in the saved contact.
+- The phone app now asks for location, only when "I'm there now" is tapped, once, never in the background (package `geolocator`).
+- Not proven until it is tried: the phone's own location, and a real shared Google Maps link.

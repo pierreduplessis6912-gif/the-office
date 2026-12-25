@@ -81,10 +81,10 @@ export async function currentCard(env: Env): Promise<CardSettings> {
 }
 
 /** The card as a customer sees it: only what the business chose to show. */
-export interface BusinessCard { name: string; design: (typeof DESIGNS)[number]; accent: string; headline: string | null; person: string | null; role: string | null; services: string[]; area: string | null; hours: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null; address: string | null; logo: LogoFact | null; picture: CardPhoto | null }
-function drawn(card: CardSettings, brand: BrandSettings, name: string, address: string | undefined): BusinessCard {
+export interface BusinessCard { name: string; design: (typeof DESIGNS)[number]; accent: string; headline: string | null; person: string | null; role: string | null; services: string[]; area: string | null; hours: string | null; phone: string | null; whatsapp: string | null; email: string | null; website: string | null; address: string | null; pin: string | null; logo: LogoFact | null; picture: CardPhoto | null }
+function drawn(card: CardSettings, brand: BrandSettings, name: string, address: string | undefined, pin: string | undefined): BusinessCard {
   const t = (v: string | undefined) => v ?? null;
-  return { name, design: card.design === "own" && !card.picture ? "clean" : card.design ?? "clean", accent: brand.accentColour ?? DEFAULT_ACCENT, headline: t(card.headline), person: t(card.person), role: t(card.role), services: card.services ?? [], area: t(card.area), hours: t(card.hours), phone: t(brand.phone), whatsapp: card.whatsapp ?? t(brand.phone), email: card.hideEmail ? null : t(brand.email), website: t(brand.website), address: card.showAddress ? t(address) : null, logo: brand.logo ?? null, picture: card.design === "own" ? card.picture ?? null : null };
+  return { name, design: card.design === "own" && !card.picture ? "clean" : card.design ?? "clean", accent: brand.accentColour ?? DEFAULT_ACCENT, headline: t(card.headline), person: t(card.person), role: t(card.role), services: card.services ?? [], area: t(card.area), hours: t(card.hours), phone: t(brand.phone), whatsapp: card.whatsapp ?? t(brand.phone), email: card.hideEmail ? null : t(brand.email), website: t(brand.website), address: card.showAddress ? t(address) : null, pin: card.showAddress ? t(pin) : null, logo: brand.logo ?? null, picture: card.design === "own" ? card.picture ?? null : null };
 }
 
 /** What stands in the way of sending the card, in words; null when it may be sent. */
@@ -96,7 +96,7 @@ export async function planCard(env: Env, v: Record<string, unknown>): Promise<{ 
   const same = (a: unknown, z: unknown) => JSON.stringify(Object.entries(a as object).sort()) === JSON.stringify(Object.entries(z as object).sort()), cardChanged = !same(card, nextCard);
   if (!cardChanged && !b?.ok) return { ok: false, reason: "That would change nothing." };
   if (nextCard.design === "own" && !nextCard.picture) return { ok: false, reason: "Photograph your printed card first, or choose one of the other looks." };
-  const no = nextCard.live ? blocked(drawn(nextCard, nextBrand, p.tradingName || p.legalName || "", p.address)) : null;
+  const no = nextCard.live ? blocked(drawn(nextCard, nextBrand, p.tradingName || p.legalName || "", p.address, p.mapPin)) : null;
   return no ? { ok: false, reason: no } : { ok: true, card: cardChanged ? change.card : null, brand: b?.ok ? change.brand : null };
 }
 
@@ -114,8 +114,8 @@ export const STARTERS: ReadonlyArray<{ key: string; label: string; headline: str
 ];
 
 export async function cardStatus(env: Env): Promise<{ card: BusinessCard; settings: CardSettings; live: boolean; blocked: string | null; hasAddress: boolean; shared: { phone: string | null; email: string | null; website: string | null; accentColour: string } }> {
-  const settings = await currentCard(env), p = await businessProfile(env), brand = await currentBrand(env), card = drawn(settings, brand, p.tradingName || p.legalName || "", p.address), no = blocked(card);
-  return { card, settings, live: settings.live === true && no === null, blocked: no, hasAddress: !!p.address, shared: { phone: brand.phone ?? null, email: brand.email ?? null, website: brand.website ?? null, accentColour: brand.accentColour ?? DEFAULT_ACCENT } };
+  const settings = await currentCard(env), p = await businessProfile(env), brand = await currentBrand(env), card = drawn(settings, brand, p.tradingName || p.legalName || "", p.address, p.mapPin), no = blocked(card);
+  return { card, settings, live: settings.live === true && no === null, blocked: no, hasAddress: !!p.address || !!p.mapPin, shared: { phone: brand.phone ?? null, email: brand.email ?? null, website: brand.website ?? null, accentColour: brand.accentColour ?? DEFAULT_ACCENT } };
 }
 /** The card for a stranger with the link, or null when it is switched off. */
 export async function publicCard(env: Env): Promise<BusinessCard | null> { const s = await cardStatus(env); return s.live ? s.card : null; }

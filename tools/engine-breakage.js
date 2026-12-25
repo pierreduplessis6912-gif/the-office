@@ -423,6 +423,8 @@ const MUTATIONS = [
   { suite: 'capability-contact-card.test.js', file: 'worker/src/engine/contact-card.ts', name: 'contact card: nobody asks whether they are a customer or a supplier', find: 'if (w.as === "" && has === "")', replace: 'if (false)' },
   { suite: 'engine-card.test.js', file: 'worker/src/engine/card.ts', name: 'business card: any picture can be called their printed card', find: '/^cards\\/[a-z0-9-]{1,60}\\/\\d{10,16}\\.jpg$/.test(v.key)', replace: 'true' },
   { suite: 'engine-card.test.js', file: 'worker/src/engine-card.ts', name: 'business card: field staff can send a photo of a card', find: 'if (!permissionsFor(member.caps).has("business.manage"))', replace: 'if (false)' },
+  { suite: 'engine-card.test.js', file: 'worker/src/engine/card.ts', name: 'business card: the spot of a home is shown without being asked', find: 'pin: card.showAddress ? t(pin) : null', replace: 'pin: t(pin)' },
+  { suite: 'engine-card.test.js', file: 'worker/src/map-place.ts', name: 'business card: a pasted link can make the server open any address', find: 'at = HOSTS.test(next.hostname) ? next : null;', replace: 'at = next;' },
   // names as they are heard (names.ts) and the logo under a customer's link (preview-picture.ts)
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: money goes against a name on its sound', find: 'const mayTake = !s.write && (', replace: 'const mayTake = true || (' },
   { suite: 'engine-ask.test.js', file: 'worker/src/engine/interpret.ts', name: 'by ear: nobody is told who they were taken to be', find: 'const told = opts?.explain && took &&', replace: 'const told = false && took &&' },

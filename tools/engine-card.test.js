@@ -74,6 +74,21 @@ module.exports = kit.guard('business card', async ({ check }) => {
   check(new URL((await open(path1 + '/card.jpg')).url).pathname === '/engine/card/photo/pdf', 'and has its own address');
   await facts.setCard(w.env, { design: 'bold' }, CTX); check((await door('photo', files)).status === 404 && /<h1>/.test(await (await door('page', files)).text()), 'with another look the photo is not shown to anybody');
 
+  // ---- the exact spot: where Directions go ----
+  const M = kit.bundle('map-place.ts', 'map-place'), PIN = '-28.783112,32.037654', url3d = 'https://www.google.com/maps/place/Zulu/@-28.70,32.00,17z/data=!3m1!4b1!4m6!3m5!1s0x1!8m2!3d-28.783112!4d32.037654!16s';
+  for (const t of ['-28.783112, 32.037654', '(-28.783112,32.037654)', url3d, 'https://www.google.com/maps/search/?api=1&query=-28.783112%2C32.037654', 'https://maps.google.com/?q=-28.783112,32.037654', 'https://www.google.com/maps/search/-28.783112,+32.037654?entry=tts']) check(M.spotIn(t) === PIN, `the spot is read from: ${t.slice(0, 70)}`);
+  for (const t of ['https://www.google.com/maps/@-28.783112,32.037654,17z', '-28.78, 32.03', '12 Main Road', '-98.783112, 32.037654']) check(M.spotIn(t) === null, `not an exact spot: ${t}`);
+  const asked = [], web = (map) => async (u) => { asked.push(u); return { headers: new Headers(map[u] ? { Location: map[u] } : {}) }; };
+  check((await M.findSpot('Our shop https://maps.app.goo.gl/abc123?g_st=ac', web({ 'https://maps.app.goo.gl/abc123?g_st=ac': url3d }))) === PIN && asked.length === 1, 'a shared short link is followed to the place');
+  asked.length = 0; check((await M.findSpot('https://evil.example/maps', web({}))) === null && (await M.findSpot('https://maps.app.goo.gl/x', web({ 'https://maps.app.goo.gl/x': 'http://169.254.169.254/latest' }))) === null && asked.length === 1, 'nothing but Google\'s map addresses is ever opened');
+  check((await M.handlePlace(new URL('https://x.example/engine/business/place?text=' + encodeURIComponent('-28.783112, 32.037654')), { email: 'a@b.co', caps: [] })).status === 403, 'only whoever manages the business sets it');
+  await facts.setBusinessProfile(w.env, { address: '12 Main Road, Empangeni', mapPin: PIN }, CTX); await facts.setCard(w.env, { live: true, showAddress: true }, CTX);
+  let at2 = await (await door('page', files)).text(); check(/maps\/dir\/\?api=1&#38;destination=-28\.783112%2C32\.037654"/.test(at2) && !/maps\/search/.test(at2) && /GEO:-28\.783112;32\.037654/.test(await (await door('contact', files)).text()), 'Directions go to the spot itself, and the saved contact holds it');
+  await facts.setCard(w.env, { showAddress: false }, CTX); at2 = await (await door('page', files)).text(); check(!/28\.783/.test(at2) && !/28\.783/.test(await (await door('contact', files)).text()), 'a business that does not show its address does not show the spot either');
+  const set = kit.loadEngine().capabilities.ENGINE_CONTRACTS.find((c) => c.id === 'business.profile.set');
+  check((await set.stamp(w.env, { address: '99 Other Road' })).mapPin === null && (await set.stamp(w.env, { address: '99 Other Road', mapPin: PIN })).mapPin === PIN && !('mapPin' in (await set.stamp(w.env, { address: '12 main road, empangeni' }))) && !('mapPin' in (await set.stamp(w.env, { legalName: 'X' }))), 'a new address takes the old spot off, unless the spot is said again');
+  await facts.setBusinessProfile(w.env, { mapPin: null }, CTX); await facts.setCard(w.env, { showAddress: true }, CTX); check(/maps\/search\/\?api=1/.test(await (await door('page', files)).text()), 'with no spot the address is looked for, as before');
+
   // ---- through the real routes: held, approved, opened ----
   const ENV = { BUSINESS_ID: 'eng-a', ENGINE_REHEARSAL: '1' }, P0 = { admin: true, method: 'POST', path: '/admin/engine/provision-sample', body: { confirm: 'eng-a' } };
   const put = (payload, role = 'owner') => ({ method: 'POST', path: '/engine/proposals', role, body: { capability: 'business.card.set', payload, transcript: 'the card' } }), yes = (n) => ({ method: 'POST', path: `/actions/${n}/confirm`, role: 'owner', body: {} });

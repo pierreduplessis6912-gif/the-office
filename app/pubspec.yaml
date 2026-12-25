@@ -20,6 +20,7 @@ dependencies:
   google_fonts: ^6.2.1
   url_launcher: ^6.3.0
   image_picker: ^1.1.2
+  geolocator: ^14.0.2   # the exact spot of the business, once, when the owner asks for it (lib/data/whereabouts.dart)
   share_plus: ^12.0.0   # sends the business card as a picture through the phone's own share screen (lib/data/share_picture.dart)
   record: ^6.0.0   # 5.2.x resolves record_linux 0.7.2, which no longer compiles against record_platform_interface 1.6 (found by the Android build check)
   audioplayers: ^6.1.0   # plays a kept voice note in the inbox (lib/engine/voice_player_device.dart)

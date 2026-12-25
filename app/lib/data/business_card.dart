@@ -57,10 +57,13 @@ class CardStarter {
 }
 
 class CardState {
-  const CardState({required this.name, required this.form, required this.mayChange, required this.hasAddress, required this.hasLogo, this.url, this.blocked, this.address, this.starters = const <CardStarter>[], this.designs = const <String, String>{}});
+  const CardState({required this.name, required this.form, required this.mayChange, required this.hasAddress, required this.hasLogo, this.pinned = false, this.url, this.blocked, this.address, this.starters = const <CardStarter>[], this.designs = const <String, String>{}});
   final String name;
   final CardForm form;
   final bool mayChange, hasAddress, hasLogo;
+
+  /// Directions go to an exact spot, not to whatever the map makes of the address.
+  final bool pinned;
 
   /// Its address, when the card is on.
   final String? url;
@@ -96,6 +99,7 @@ class CardState {
       mayChange: r['mayChange'] == true,
       hasAddress: r['hasAddress'] == true,
       hasLogo: card['logo'] is Map,
+      pinned: card['pin'] is String,
       url: some(r['url']),
       blocked: some(r['blocked']),
       address: some(card['address']),
