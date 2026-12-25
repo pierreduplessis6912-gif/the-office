@@ -1,14 +1,18 @@
 {
- "commit": "fc3aeff",
- "when": "2026-12-25T18:22:36.804970+00:00",
- "analyze": "failure",
- "analyze_errors": 2,
- "analyze_error_lines": [
-  "error \u2022 Target of URI doesn't exist: '../core/plain_words.dart'. Try creating the file referenced by the URI, or try using a URI for a file that does exist \u2022 lib/features/setup/import_page.dart:5:8 \u2022 ",
-  "error \u2022 The method 'choiceWords' isn't defined for the type '_ImportPageState'. Try correcting the name to the name of an existing method, or defining a method named 'choiceWords' \u2022 lib/features/setup"
- ],
- "tests": "skipped",
+ "commit": "2ffac35",
+ "when": "2026-12-25T18:31:10.540934+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "success",
  "failing_lines": [],
- "test_tail": [],
- "build": "skipped"
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "::endgroup::",
+  "",
+  "\ud83c\udf89 935 tests passed."
+ ],
+ "build": "success"
 }
