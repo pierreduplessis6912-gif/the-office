@@ -1,41 +1,19 @@
 {
- "commit": "b734293",
- "when": "2026-12-25T18:01:10.959542+00:00",
+ "commit": "4a85081",
+ "when": "2026-12-25T18:10:01.964149+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/insights_room_test.dart: aged balances and job profit are shown as the engine worked them out, and open to the records behind them (failed)",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/item_card_test.dart: the item page shows the stock card and its pack sizes (failed)",
   "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing 60 days late \u00b7 due",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/insights_room_test.dart: this period against the last, the monthly trend, and the double-count warning are shown as the engine gave them (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"\u25b2 75%\": []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/orders_room_test.dart: each order shows supplier, number, dates and total; a missing expected date is simply not shown (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing Ordered 2026-11-01: []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/invoices_room_test.dart: shows the due date, and says overdue only when the engine does (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Overdue: was due 2026-11-15\": []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/books_room_test.dart: shows the financial years: this year, closed years and the next to close (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing the year ending",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/attention_room_test.dart: shows each item in the engine order with its reason (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Bill B-LATE was due 2026-11-10, 7 days",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/parties_room_test.dart: tapping a customer shows what they owe, invoice by invoice, and back returns to the list (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing 2026-11-01: []>",
+  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing Box \u00b7 2.6 m2 \u00b7",
   "Which: means none were found but one was expected",
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/orb_everywhere_test.dart: every room has the orb, and it knows which one it is in (failed)",
-  "Expected: 'suppliers'"
+  "Expected: {'kind': 'room', 'key': 'expenses'}",
+  "Actual: {'kind': 'room', 'key': 'bills'}",
+  "Which: at location ['key'] is 'bills' instead of 'expenses'"
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
@@ -43,7 +21,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::917 tests passed, 13 failed."
+  "::error::933 tests passed, 2 failed."
  ],
  "build": "skipped"
 }
