@@ -1,18 +1,13 @@
 {
- "commit": "e697ec8",
- "when": "2026-12-25T17:26:58.194884+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 930 tests passed."
+ "commit": "04e5cc6",
+ "when": "2026-12-25T17:44:36.167503+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 The argument type 'EngineApi' can't be assigned to the parameter type 'FinderApi'.  \u2022 lib/live_home.dart:118:205 \u2022 argument_type_not_assignable"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
