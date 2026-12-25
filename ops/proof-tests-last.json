@@ -1,62 +1,27 @@
 {
- "commit": "0977da9",
- "when": "2026-12-25T17:22:29.593099+00:00",
+ "commit": "04e5cc6",
+ "when": "2026-12-25T17:43:56.044280+00:00",
  "node": "v22.24.0",
  "typecheck": "success",
- "role_matrix_default": "failure",
+ "role_matrix_default": "cancelled",
  "role_matrix_default_detail": {
-  "decisions_correct": 14903,
-  "decisions_total": 14905,
-  "failing_checks": 2,
-  "failing": [
-   "FAIL  the request must be handled only through the front door (handleRequest is defined once and called once, inside it)",
-   "FAIL  every lazily-created table is classified (bookkeeping the platform writes, or data the owner's activity writes). UNCLASSIFIED: app_problems: decide which, then add it to emptiness.ts or to this "
-  ],
+  "decisions_correct": null,
+  "decisions_total": null,
+  "failing_checks": 0,
+  "failing": [],
   "tail": [
-   "{\"timestamp\":\"2026-12-25T17:20:43.443Z\",\"level\":\"info\",\"requestId\":\"635d9fb4-5c79-4aa8-afba-efd49a248806\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/directory/start-engine-business\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.444Z\",\"level\":\"info\",\"requestId\":\"635d9fb4-5c79-4aa8-afba-efd49a248806\",\"message\":\"request end\",\"status\":409,\"durationMs\":1}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.455Z\",\"level\":\"info\",\"requestId\":\"d0a42858-3b05-4c5c-8b72-2628866fe54b\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/directory/start-engine-business\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.456Z\",\"level\":\"info\",\"requestId\":\"d510257e-6205-4f40-8805-0c5695228885\",\"message\":\"request start\",\"method\":\"GET\",\"path\":\"/debug/membership-check\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.456Z\",\"level\":\"info\",\"requestId\":\"d510257e-6205-4f40-8805-0c5695228885\",\"message\":\"request end\",\"status\":200,\"durationMs\":0}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.456Z\",\"level\":\"info\",\"requestId\":\"bb30e5cf-9d1a-439f-9015-a1601c700f5a\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/create-membership\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.457Z\",\"level\":\"info\",\"requestId\":\"bb30e5cf-9d1a-439f-9015-a1601c700f5a\",\"message\":\"request end\",\"status\":200,\"durationMs\":1}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.457Z\",\"level\":\"info\",\"requestId\":\"4a34d4b9-2e18-4e52-9dd4-ce7084c41311\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/seed-business-name\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.458Z\",\"level\":\"info\",\"requestId\":\"4a34d4b9-2e18-4e52-9dd4-ce7084c41311\",\"message\":\"request end\",\"status\":200,\"durationMs\":1}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.458Z\",\"level\":\"info\",\"requestId\":\"86faa2dd-b1e4-4b0c-b309-6fe794682c40\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/admin/engine/start\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.459Z\",\"level\":\"info\",\"requestId\":\"86faa2dd-b1e4-4b0c-b309-6fe794682c40\",\"message\":\"request end\",\"status\":409,\"durationMs\":1}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.459Z\",\"level\":\"info\",\"requestId\":\"d0a42858-3b05-4c5c-8b72-2628866fe54b\",\"message\":\"request end\",\"status\":409,\"durationMs\":4}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.459Z\",\"level\":\"info\",\"requestId\":\"b009839b-98f9-4cb9-8506-8917596f7a79\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/directory/start-engine-business\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.473Z\",\"level\":\"info\",\"requestId\":\"1d330420-7d82-419a-98bf-4c5d91abff5c\",\"message\":\"request start\",\"method\":\"GET\",\"path\":\"/debug/membership-check\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.473Z\",\"level\":\"info\",\"requestId\":\"1d330420-7d82-419a-98bf-4c5d91abff5c\",\"message\":\"request end\",\"status\":200,\"durationMs\":0}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.473Z\",\"level\":\"info\",\"requestId\":\"a30a4b52-1bab-428b-9cc3-6ccfd7154784\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/create-membership\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.474Z\",\"level\":\"info\",\"requestId\":\"a30a4b52-1bab-428b-9cc3-6ccfd7154784\",\"message\":\"request end\",\"status\":200,\"durationMs\":1}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.474Z\",\"level\":\"info\",\"requestId\":\"ae8b86bb-40bf-4a3f-845e-6799d29b99d6\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/debug/seed-business-name\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.475Z\",\"level\":\"info\",\"requestId\":\"ae8b86bb-40bf-4a3f-845e-6799d29b99d6\",\"message\":\"request end\",\"status\":200,\"durationMs\":1}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.475Z\",\"level\":\"info\",\"requestId\":\"280be99c-b093-4cdc-adb4-9aebc30b59ca\",\"message\":\"request start\",\"method\":\"POST\",\"path\":\"/admin/engine/start\"}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.480Z\",\"level\":\"info\",\"requestId\":\"280be99c-b093-4cdc-adb4-9aebc30b59ca\",\"message\":\"request end\",\"status\":200,\"durationMs\":5}",
-   "{\"timestamp\":\"2026-12-25T17:20:43.480Z\",\"level\":\"info\",\"requestId\":\"b009839b-98f9-4cb9-8506-8917596f7a79\",\"message\":\"request end\",\"status\":200,\"durationMs\":21}",
-   "capability contract: the failure-injection loop needs transactions, so it runs on the Durable Object adapter step only",
-   "",
-   "14903/14905 decisions correct  \u2014  2 WRONG"
+   "(node:2706) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
+   "(Use `node --trace-warnings ...` to show where the warning was created)",
+   "{\"event\":\"team_log_failed\",\"what\":\"added\",\"message\":\"the log could not be written\"}",
+   "{\"event\":\"team_log_failed\",\"what\":\"sign_in\",\"message\":\"no database\"}"
   ]
  },
- "role_matrix_do_adapter": "cancelled",
+ "role_matrix_do_adapter": "skipped",
  "role_matrix_do_adapter_detail": {
   "decisions_correct": null,
   "decisions_total": null,
-  "failing_checks": 2,
-  "failing": [
-   "FAIL  the request must be handled only through the front door (handleRequest is defined once and called once, inside it)",
-   "FAIL  every lazily-created table is classified (bookkeeping the platform writes, or data the owner's activity writes). UNCLASSIFIED: app_problems: decide which, then add it to emptiness.ts or to this "
-  ],
-  "tail": [
-   "(node:4570) ExperimentalWarning: SQLite is an experimental feature and might change at any time",
-   "(Use `node --trace-warnings ...` to show where the warning was created)",
-   "FAIL  the request must be handled only through the front door (handleRequest is defined once and called once, inside it)",
-   "{\"event\":\"team_log_failed\",\"what\":\"added\",\"message\":\"the log could not be written\"}",
-   "{\"event\":\"team_log_failed\",\"what\":\"sign_in\",\"message\":\"no database\"}",
-   "FAIL  every lazily-created table is classified (bookkeeping the platform writes, or data the owner's activity writes). UNCLASSIFIED: app_problems: decide which, then add it to emptiness.ts or to this ",
-   "recorded: one sentence sent in 3 pieces -> 3 conversational replies, 0 failure texts in the last piece (the first two pieces: Go on, I am listening. / Take your time.)"
-  ]
+  "failing_checks": 0,
+  "failing": [],
+  "tail": []
  }
 }
