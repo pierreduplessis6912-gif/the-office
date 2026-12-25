@@ -11,6 +11,7 @@ import '../../core/ui/voice_switch.dart';
 import '../../core/spoken_answer.dart';
 import '../../core/unprompted.dart';
 import '../../core/voice_mode.dart';
+import '../../data/no_signal.dart';
 import '../../data/sent_once.dart' show NoAnswer;
 import '../../data/speech_input.dart';
 import '../../accessibility.dart' show reducedMotion;
@@ -84,6 +85,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
 
   bool _listening = false;
   bool _unheard = false;
+  bool _deaf = false;     // nothing was heard because there is no signal
   int _turn = 0;          // a question asked, or a page left, since: what comes back late is dropped
   final FocusNode _typing = FocusNode();
   bool _ours = false;     // the keyboard came up for the panel: it stays until the keyboard is down again, so nothing typed on a card is lost between
@@ -113,16 +115,17 @@ class _OrbOverlayState extends State<OrbOverlay> {
     _voice?.hush();   // a tap while it talks: it stops, and listens
     _voice?.stir();
     _typing.unfocus();
-    setState(() { _open = true; _listening = true; _unheard = false; _failed = false; });
+    setState(() { _open = true; _listening = true; _unheard = false; _failed = false; _deaf = false; });
     String? words;
     try {
       words = await mic.listen();
-    } catch (_) {
+    } catch (e) {
       words = null;
+      _deaf = e is NoSignalToHear;
     }
     if (!mounted || turn != _turn || _registry.current?.at != page.at) return;
     final heard = words?.trim() ?? '';
-    setState(() { _listening = false; _unheard = heard.isEmpty && !byItself; });
+    setState(() { _listening = false; _unheard = heard.isEmpty && (!byItself || _deaf); });
     if ((_voice?.on ?? false) && endsTheTalk(heard)) return _close();
     if (heard.isNotEmpty) await _ask(page, heard, spoken: true);
   }
@@ -270,7 +273,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
           if (_listening) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Listening. Tap the orb when you are done.', key: Key('orb-listening'), style: TextStyle(color: _orbRed, fontSize: 14))),
           if (_listening) Padding(padding: const EdgeInsets.only(bottom: 8), child: LiveWords(mic: _registry.house?.speech, style: const TextStyle(color: _ink, fontSize: 16, height: 1.35))),
           if (_voice != null) ListenableBuilder(listenable: _voice!, builder: (_, __) => _voice!.speaking ? const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Speaking. Tap the orb to cut in.', key: Key('orb-speaking'), style: TextStyle(color: _orbRed, fontSize: 14))) : const SizedBox.shrink()),
-          if (_unheard) const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('I did not hear anything. Tap the orb to try again, or type it.', key: Key('orb-unheard'), style: _grey)),
+          if (_unheard) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_deaf ? 'There is no signal, so I cannot hear you. Type it below, and I keep it until you have signal.' : 'I did not hear anything. Tap the orb to try again, or type it.', key: const Key('orb-unheard'), style: _grey)),
           if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
           if (_failed) Text(_lost ? 'I could not reach your Office. Your words are kept below: tap the orb to send them again. Nothing is done twice.' : 'I could not read that just now. Try again.', key: const Key('orb-failed'), style: _grey),

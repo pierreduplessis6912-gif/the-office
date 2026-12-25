@@ -48,7 +48,10 @@ class ListeningView extends StatelessWidget {
 }
 
 class UnclearView extends StatelessWidget {
-  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack, this.why, this.kept, this.onSendAgain});
+  const UnclearView({super.key, required this.canSpeak, required this.onTryAgain, required this.onBack, this.why, this.kept, this.onSendAgain, this.onType});
+
+  /// Given when there is no signal to hear with: the words are typed here, and kept until they get through.
+  final void Function(String words)? onType;
 
   /// The words that did not get through, when only the connection was at fault.
   final String? kept;
@@ -63,18 +66,23 @@ class UnclearView extends StatelessWidget {
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Center(child: OrbView(size: 140)),
+        child: Center(child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Center(child: OrbView(size: onType == null ? 140 : 100)),
           const SizedBox(height: 28),
-          DrillStory(kept == null ? 'I did not catch that. Nothing was done.' : 'I could not reach your Office.'),
-          if (kept != null) ...[
+          DrillStory(onType != null ? 'There is no signal, so I cannot hear you.' : kept == null ? 'I did not catch that. Nothing was done.' : 'I could not reach your Office.'),
+          if (onType != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 10),
+              child: TextField(key: const Key('no-signal-type'), textInputAction: TextInputAction.send, minLines: 1, maxLines: 4, keyboardType: TextInputType.text, onSubmitted: onType, decoration: const InputDecoration(labelText: 'Type it here', helperText: 'I keep it on this screen, to send when you have signal.', helperMaxLines: 2)),
+            )
+          else if (kept != null) ...[
             Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text('“$kept”', key: const Key('kept-words'), maxLines: 6, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.4, color: OfficeColors.ink))),
             const Padding(padding: EdgeInsets.only(bottom: 6), child: Text('Your words are kept. Sending them again never does anything twice.', style: TextStyle(fontSize: 14, height: 1.4, color: OfficeColors.quiet))),
             DrillAction('Send it again', onTap: onSendAgain ?? onBack),
           ] else if (why != null) Padding(padding: const EdgeInsets.only(top: 10, bottom: 6), child: Text('($why)', key: const Key('unclear-why'), style: const TextStyle(fontSize: 13, color: Color(0xFF6B635C)))),
           if (canSpeak) DrillAction(kept == null ? 'Try again' : 'Say something else', onTap: onTryAgain),
           DrillAction('Back', onTap: onBack),
-        ]),
+        ]))),
       ),
     );
   }

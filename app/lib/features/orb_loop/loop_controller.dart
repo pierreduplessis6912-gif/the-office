@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/orb_answer.dart';
 import '../../core/spoken_answer.dart';
 import '../../core/voice_mode.dart';
+import '../../data/no_signal.dart';
 import '../../data/orb_asker.dart';
 import '../../data/sent_once.dart';
 import '../../data/speech_input.dart';
@@ -60,6 +61,9 @@ class LoopController extends ChangeNotifier {
 
   /// The words are fine, the connection was not: they are kept, and can be sent again as they are ([sendAgain]).
   bool lost = false;
+
+  /// Nothing was heard because there is no signal: the words can be typed instead.
+  bool deaf = false;
   bool _aloud = false;
 
   Future<void> sendAgain() async {
@@ -82,10 +86,13 @@ class LoopController extends ChangeNotifier {
     heard = '';
     why = null;
     lost = false;
+    deaf = false;
     _tell();
     String? words;
     try {
       words = await mic.listen();
+    } on NoSignalToHear {
+      deaf = true;
     } catch (e) {
       words = null;
       why = 'the microphone step stopped: ${_short(e)}';
@@ -94,11 +101,11 @@ class LoopController extends ChangeNotifier {
     again = false;
     if ((voice?.on ?? false) && words != null && endsTheTalk(words)) return rest();
     if (words == null || words.trim().isEmpty) {
-      if (byItself) return _tell();   // nothing more was asked: the answer stays, and a tap goes on
-      why ??= 'the phone heard no words';
+      if (byItself && !deaf) return _tell();   // nothing more was asked: the answer stays, and a tap goes on
+      if (!deaf) why ??= 'the phone heard no words';
       phase = LoopPhase.unclear;
       _tell();
-      await voice?.say('I did not catch that. Tap the orb to try again.');
+      await voice?.say(deaf ? 'There is no signal, so I cannot hear you. You can type it.' : 'I did not catch that. Tap the orb to try again.');
       return;
     }
     await _think(words.trim(), turn, spoken: true);
@@ -136,6 +143,7 @@ class LoopController extends ChangeNotifier {
     heard = sentence;
     _aloud = spoken;
     lost = false;
+    deaf = false;
     why = null;
     phase = LoopPhase.thinking;
     _tell();

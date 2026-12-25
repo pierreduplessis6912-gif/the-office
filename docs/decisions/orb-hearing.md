@@ -27,7 +27,7 @@ Pierre, 2026-12-24, 19:31: "I want a similar feel to using claude when talking";
 - **It listens again by itself** after speaking, with the answer still there. Silence ends that round and a tap goes on; "that's all" or "stop" ends the talk.
 - **It never listens for a yes.** Where something must be approved or a message sent, it says so and waits for a tap.
 - **A tap cuts it off** and listens. Cutting in by talking is not built: the phone would hear its own voice.
-- **The phone's own voice** (`flutter_tts`), South African English when the phone is in English and has it. The words are not sent to a voice service by The Office; whether the phone's own voice uses the network is the phone's setting.
+- **The phone's own voice** (`flutter_tts`): the best English voice installed on it, the one nearest home among equals (`best_voice.dart`, 2026-12-25). Never one that needs the phone maker's network, because answers hold names and amounts. The words are not sent to a voice service by The Office; whether the phone's own voice uses the network is the phone's setting.
 - **The screen stays on** for three minutes after the last thing said (`wakelock_plus`), because a locked phone would end the talk. Another app in front, or a locked screen, silences it at once.
 
 ## 4. Names as they are heard
@@ -40,8 +40,18 @@ Pierre, 2026-12-24, 22:49, after trying it: voice mode "is awesome", but "Pierre
 - **A customer described in words** ("a plumbing store") gives everything of theirs of the kind asked for. A search by words now says it holds only what has every word, so the model no longer calls it the only one.
 - **The app says the engine's reason** in words, never "the engine answered 404". The listening screen stands in the middle again, and a long answer is written smaller.
 
-## 5. Not decided on hearing
+## 5. Without signal
+
+Pierre, 2026-12-25, 21:46, in flight mode: "The orb keeps saying i did not catch that in flight mode, so orb is totally dead with no connection". The phone's hearing goes through the network, and the app hid that. Now (`app/lib/data/no_signal.dart`):
+
+- **The phone is asked to hear by itself** when it cannot find The Office's address, or the recogniser reports a network fault. This works when an English language pack is on the phone. The words are then kept, with "Send it again".
+- **Otherwise it says why:** "There is no signal, so I cannot hear you", with a box to type in. What is typed is kept in the same way.
+- **Not built:** answering without signal, recording a voice note to send later, and keeping words after the app is closed.
+- **Not proven:** hearing without signal on a real phone.
+
+## 6. Not decided on hearing
 
 - **Names, before they are heard wrong.** Section 4 mends most of it afterwards. A hint list would help earlier, on the phone (a later version of the plugin, Android 13 and up) or on Cloudflare, but it sends customers' names along with the request. Pierre's decision.
 - **Another model for the orb itself.** To be chosen on about 20 real sentences in his own voice, with names, amounts, Afrikaans words and site noise, not on sellers' own tests.
-- **A better voice than the phone's own,** and cutting in by talking.
+- **A better voice than the phone's own** (Pierre, 2026-12-25: "that voice is terrible lol"). Found: Aura-2 by Deepgram on Cloudflare, about US$0.03 for each 1,000 letters. It would send the spoken answer, with names and amounts, to that model. His decision.
+- **Cutting in by talking.**

@@ -5,6 +5,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'best_voice.dart';
 import 'speech_output.dart';
 
 class DeviceSpeechOutput implements SpeechOutput {
@@ -27,7 +28,10 @@ class DeviceSpeechOutput implements SpeechOutput {
     _tts.setCancelHandler(() => _over(false));
     _tts.setErrorHandler((_) => _over(false));
     try {
-      if (PlatformDispatcher.instance.locale.languageCode == 'en' && await _tts.isLanguageAvailable(language) == true) await _tts.setLanguage(language);
+      if (PlatformDispatcher.instance.locale.languageCode != 'en') return;
+      if (await _tts.isLanguageAvailable(language) == true) await _tts.setLanguage(language);
+      final all = await _tts.getVoices, voice = all is Iterable ? bestVoice(all.cast<Object?>()) : null;
+      if (voice != null) await _tts.setVoice(voice);
     } catch (_) {
       // the phone's own choice of voice
     }

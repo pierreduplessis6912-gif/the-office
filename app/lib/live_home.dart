@@ -91,7 +91,7 @@ class LiveHome {
   }
 
   Widget build(String token, VoidCallback onSignOut) {
-    _speech ??= DeviceSpeechInput();
+    _speech ??= DeviceSpeechInput(host: Uri.tryParse(officeApiBase)?.host ?? '');
     final voice = _voice ??= VoiceMode(DeviceSpeechOutput(), awake: DeviceScreenAwake());
     _front ??= AppLifecycleListener(onHide: () { voice.away(true); unawaited(_speech?.stop()); }, onShow: () => voice.away(false));
     final api = engine?.call(token) ?? _engine(officeApiBase, token);
