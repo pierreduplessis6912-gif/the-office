@@ -73,7 +73,7 @@ export function checkDraftInput(v: unknown): Checked<DraftInput> {
   return { ok: true, value: out };
 }
 
-const WHY: Record<NoCostReason, string> = { no_item: "no cost known", item_missing: "the product no longer exists", unit_unknown: "no cost in this unit", no_preferred_supplier: "no supplier's price for it yet, or more than one and none preferred", no_listed_cost: "its supplier has no listed cost for it" };
+const WHY: Record<NoCostReason, string> = { no_item: "no cost known", item_missing: "the product no longer exists", unit_unknown: "no cost in this unit", no_preferred_supplier: "more than one supplier lists it and none is preferred", no_listed_cost: "its supplier has no listed cost for it" };
 export type PriceFrom = "typed" | "margin" | "list" | "usual" | "none";
 export interface DraftRow {
   key: string; of?: string; itemId: number | null; description: string; unit: string | null; askedMilli: number; quantityMilli: number; unitPriceMinor: number | null; netMinor: number; priceFrom: PriceFrom;
@@ -111,7 +111,7 @@ export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) 
     const row: DraftRow = { ...base, itemId: item.id, unitPriceMinor: price, netMinor: net, priceFrom: from };
     if (seeCost) {
       row.costed = c.ok; if (usual !== null && usual !== undefined) row.usualMarginPercent = usual;
-      if (c.ok) { row.supplierName = c.supplierName; row.costMinor = c.costMinor; row.costEachMinor = wantedFor(c.perLineUnitMilli, 1000, 0).unitPriceMinor; if (price !== null) { row.profitMinor = net - c.costMinor; row.marginPercent = marginOf(net, c.costMinor); } } else row.costWhy = WHY[c.reason];
+      if (c.ok) { row.supplierName = c.supplierName; row.costMinor = c.costMinor; row.costEachMinor = wantedFor(c.perLineUnitMilli, 1000, 0).unitPriceMinor; if (price !== null) { row.profitMinor = net - c.costMinor; row.marginPercent = marginOf(net, c.costMinor); } } else if (c.reason !== "no_preferred_supplier" || cache.get(item.id)?.prices.length) row.costWhy = WHY[c.reason];   // work of one's own has no supplier, and needs no reason
     }
     if (c.ok) perUnit.set(row.key, c.perLineUnitMilli);
     rows.push(row); return row;

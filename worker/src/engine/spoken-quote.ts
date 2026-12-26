@@ -115,7 +115,12 @@ export async function spokenChoices(env: Env, q: SpokenQuote, fields: CardField[
   return fields.map((f) => (f.kind !== "choice" ? f : { ...f, options: f.path === "newCustomer.on" ? who : Object.entries(PRICES_ARE).filter(([v]) => v !== "" || q.pricesAre === "").map(([value, label]) => ({ value, label })) }));
 }
 /** "40 m²", "8 hours", and just "3" for things that are counted. */
-const unitWords = (l: SaidLine): string => (!l.unit || l.unit === "each" ? "" : ` ${l.unit}${["hour", "day"].includes(l.unit) && l.quantityMilli !== 1000 ? "s" : ""}`);
+const unitWords = (l: SaidLine): string => {
+  if (!l.unit || l.unit === "each") return "";
+  if (/^m[23]$/.test(l.unit)) return ` m${l.unit === "m2" ? "²" : "³"}`;
+  if (!/^[a-z]{3,}$/i.test(l.unit) || l.quantityMilli === 1000 || /s$/i.test(l.unit)) return ` ${l.unit}`;
+  return ` ${l.unit}${/(?:x|ch|sh)$/i.test(l.unit) ? "es" : "s"}`;
+};
 interface Line { label: string; value: string; at?: string }
 /** The lines of the card. [money] and [day] are the card's own way of writing them. */
 export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[]; issuedOn: string; validUntil?: string; reference?: string; totals?: Totals }, customer: string, money: (minor: number) => string, day: (iso: string) => string): Promise<Line[]> {

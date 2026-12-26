@@ -24,7 +24,7 @@ String eachOf(String money, String? unit) => unit == null || unit.isEmpty || uni
 /// "Azura R200.00 a m², 19 boxes".
 String costWords(DraftRow r, String Function(int) money) {
   final packs = r.packUnit == null || r.packCount < 1 ? '' : ', ${r.packCount} ${many(r.packUnit!, r.packCount * 1000)}';
-  if (!r.costed) return '${(r.costWhy ?? 'no cost known').replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase())}$packs';
+  if (!r.costed) return '${(r.costWhy ?? 'your own price').replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase())}$packs';
   final each = r.costEachMinor == null ? '' : eachOf(money(r.costEachMinor!), r.unit);
   return '${r.supplierName ?? 'Cost'} $each$packs';
 }

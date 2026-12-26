@@ -105,7 +105,7 @@ Future<void> _open(WidgetTester t, _Api api, [_Memory? memory]) async {
 
 Future<void> _tap(WidgetTester t, String key) async {
   await t.ensureVisible(find.byKey(Key(key)));
-  await t.pump();
+  await t.pumpAndSettle();
   await t.tap(find.byKey(Key(key)));
   await _wait(t);
 }
@@ -129,7 +129,7 @@ void main() {
     await _tap(t, 'maker-found-1');
     expect(find.byKey(const Key('maker-row-l1')), findsOneWidget);
     expect(find.byKey(const Key('maker-row-l1-2')), findsOneWidget);
-    expect(find.text('Turn the wheel to set your margin'), findsOneWidget);
+    expect(find.textContaining('Turn the wheel to set your margin'), findsOneWidget);
     expect(find.text('1 m², no price yet'), findsOneWidget);
   });
 
@@ -161,7 +161,7 @@ void main() {
     await _tap(t, 'margin-plus');
     await _tap(t, 'maker-row-l1-2');
     expect(api.asked.last['wheel'], 'l1-2');
-    expect((t.widget<Text>(find.byKey(const Key('maker-about'))).textSpan! as TextSpan).toPlainText(), 'Underlay: 31.0%');
+    expect((t.widget<Text>(find.byKey(const Key('maker-about'))).textSpan! as TextSpan).toPlainText(), '31.0% margin on Underlay');
     await _tap(t, 'margin-plus');
     final sent = _maps(api.asked.last['lines']).single;
     expect(sent['marginPercent'], 31.0);

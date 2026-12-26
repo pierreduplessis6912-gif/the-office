@@ -62,7 +62,7 @@ class MakerDock extends StatelessWidget {
               SizedBox(
                 height: 44,
                 child: Row(children: [
-                  Expanded(child: Text.rich(TextSpan(text: percent == null ? 'Turn the wheel to set your margin' : '${about ?? 'Whole quote'}: ', children: [if (percent != null) TextSpan(text: '${percent!.toStringAsFixed(1)}%', style: const TextStyle(color: OfficeColors.ink, fontWeight: FontWeight.w700))]), key: const Key('maker-about'), maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
+                  Expanded(child: Text.rich(TextSpan(children: [if (percent != null) TextSpan(text: '${percent!.toStringAsFixed(1)}%', style: const TextStyle(color: OfficeColors.ink, fontWeight: FontWeight.w700)), TextSpan(text: percent == null ? 'Turn the wheel to set your margin' : ' margin on ${about ?? 'the whole quote'}')]), key: const Key('maker-about'), maxLines: 1, overflow: TextOverflow.ellipsis, style: quiet)),
                   if (about != null) TextButton(key: const Key('maker-whole-quote'), onPressed: onWhole, child: const Text('Whole quote')),
                 ]),
               ),
