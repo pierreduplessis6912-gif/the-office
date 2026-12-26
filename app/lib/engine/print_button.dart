@@ -121,8 +121,8 @@ Future<String> sendLetter(EngineApi api, OrbLetter letter, String message, {requ
   return opened ? 'WhatsApp is open with your message. Press send there.$missing' : 'WhatsApp could not be opened. Copy it instead.';
 }
 
-/// Answers whether it was handed on: to WhatsApp or to the clipboard.
-Future<bool> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId}) async {
+/// Answers what became of it when it was handed on, to WhatsApp or to the clipboard; null when it went nowhere. A page that says this itself passes [quiet], so that no bar covers its buttons.
+Future<String?> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId, bool quiet = false}) async {
   final messenger = ScaffoldMessenger.of(context);
   ({ShareLink? link, String? problem}) made;
   try {
@@ -134,10 +134,10 @@ Future<bool> openShareSheet(BuildContext context, EngineApi api, String record, 
   final link = made.link;
   if (link == null) {
     messenger.showSnackBar(SnackBar(content: Text(made.problem ?? 'That could not be shared.')));
-    return false;
+    return null;
   }
-  if (!context.mounted) return false;
-  Future<bool>? handed;
+  if (!context.mounted) return null;
+  Future<String?>? handed;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -161,7 +161,7 @@ Future<bool> openShareSheet(BuildContext context, EngineApi api, String record, 
                   opened = await (opener ?? _openOutside)(whatsAppTo(link.phone, link.message));
                 } catch (_) {}
                 if (!opened) messenger.showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened. Copy the link instead.')));
-                return opened;
+                return opened ? 'WhatsApp is open with it. Press send there.' : null;
               }();
               Navigator.of(ctx).pop();
             },
@@ -173,8 +173,9 @@ Future<bool> openShareSheet(BuildContext context, EngineApi api, String record, 
             onTap: () {
               handed = () async {
                 await (copier ?? _copyToClipboard)(link.message);
-                messenger.showSnackBar(const SnackBar(content: Text('Link copied. Paste it into a message.')));
-                return true;
+                const said = 'Link copied. Paste it into a message.';
+                if (!quiet) messenger.showSnackBar(const SnackBar(content: Text(said)));
+                return said;
               }();
               Navigator.of(ctx).pop();
             },
@@ -193,7 +194,7 @@ Future<bool> openShareSheet(BuildContext context, EngineApi api, String record, 
       ),
     ),
   );
-  return handed == null ? false : await handed!;
+  return handed == null ? null : await handed!;
 }
 
 class ShareButton extends StatelessWidget {

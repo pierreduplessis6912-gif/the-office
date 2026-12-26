@@ -293,9 +293,9 @@ class Making extends ChangeNotifier {
     return true;
   }
 
-  Future<void> wentOut() async {
+  Future<void> wentOut(String words) async {
     handedOn = true;
     await load();
-    tell('Off to $who. Come back here when there is an answer.');
+    tell(words);
   }
 }

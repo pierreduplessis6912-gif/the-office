@@ -162,8 +162,8 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
   Future<void> _send() async {
     final id = _m.made?.id;
     if (id == null) return;
-    final went = await openShareSheet(context, widget.api, 'document/$id', documentId: id);
-    if (went && mounted) await _m.wentOut();
+    final went = await openShareSheet(context, widget.api, 'document/$id', documentId: id, quiet: true);
+    if (went != null && mounted) await _m.wentOut(went);
   }
 
   Future<void> _accepted() async {

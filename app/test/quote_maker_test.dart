@@ -436,7 +436,7 @@ void main() {
     await t.pumpAndSettle();
     await _tap(t, 'share-copy');
     await t.pumpAndSettle();
-    expect(_words(t, 'maker-said-words'), 'Off to Mokoena. Come back here when there is an answer.');
+    expect(_words(t, 'maker-said-words'), 'Link copied. Paste it into a message.');
     expect(_words(t, 'maker-stage-2'), 'Sent');
     expect(_words(t, 'maker-next'), 'Mark it accepted');
     expect(find.byKey(const Key('maker-send-again')), findsOneWidget);
