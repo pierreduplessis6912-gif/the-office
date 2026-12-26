@@ -1,31 +1,12 @@
 {
- "commit": "b9ff843",
- "when": "2026-12-26T07:42:41.712759+00:00",
+ "commit": "1820b5f",
+ "when": "2026-12-26T07:48:09.093956+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: a few letters find the product with its cost, and it brings what goes with it (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"1 m\u00b2, no price yet\": []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: a line in their own words needs a price, a new customer is given on the spot, and one proposal carries the engine's own lines (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: the customer's side shows no cost and nothing kept (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: New quotation in the quotes room opens the page (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'maker-who'>]: []>",
-  "Which: means none were found but one was expected",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: quantities read the way people write them (failed)",
-  "Expected: '45.6 m\u00b2'",
-  "Actual: '45.6 m2'",
-  "Which: is different.",
-  "Expected: 45.6 m\u00b2",
-  "Actual: 45.6 m2",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/auth/live_app_test.dart: signed out shows the sign-in button; signing in opens the engine; signing out returns (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'sign-in'>]: []>",
-  "Which: means none were found but one was expected"
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: a line in their own words needs a price, a new customer is given on the spot, and one proposal carries the engine's own lines (failed)"
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
@@ -33,7 +14,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::946 tests passed, 6 failed."
+  "::error::951 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
