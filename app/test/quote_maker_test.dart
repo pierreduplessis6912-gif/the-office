@@ -1,6 +1,7 @@
 // The page a quote is made on (docs/decisions/quote-page.md). Pinned: the first product brings its cost, what goes with it and the total; the wheel shows the engine's own figure for where it stands and asks nothing while it turns; let go, the margin is kept on the
 // product and what goes with it follows; a new line asks how much; every tap says what it did and can be taken back; the red button says what comes next, through approval, sending and the customer's yes; a made quote opens on the same page and is changed there; what is sent is the engine's lines at the engine's prices for one approval; nothing half made is lost.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/data/approvable.dart' show PendingOne;
 import 'package:the_office/data/draft_keeper.dart';
@@ -410,6 +411,8 @@ void main() {
   });
 
   testWidgets('the red button leads all the way: approve, send, a change, send again, accepted', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async => null);
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     final api = _Books(), memory = _Memory(<String, Object?>{'customer': <String, Object?>{'id': 3, 'name': 'Mokoena'}, 'options': <Object?>[<Object?>[<String, Object?>{'key': 'l1', 'itemId': 1, 'quantityMilli': 40000, 'marginPercent': 35}]]});
     await _open(t, api, memory);
     await _tap(t, 'maker-make');
@@ -431,8 +434,9 @@ void main() {
     expect(_words(t, 'maker-next'), 'Send to Mokoena', reason: 'a link that went nowhere is not sent');
     await _tap(t, 'maker-make');
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('share-copy')));
+    await _tap(t, 'share-copy');
     await t.pumpAndSettle();
+    expect(_words(t, 'maker-said-words'), 'Off to Mokoena. Come back here when there is an answer.');
     expect(_words(t, 'maker-stage-2'), 'Sent');
     expect(_words(t, 'maker-next'), 'Mark it accepted');
     expect(find.byKey(const Key('maker-send-again')), findsOneWidget);
@@ -458,7 +462,7 @@ void main() {
 
     await _tap(t, 'maker-make');
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const Key('share-copy')));
+    await _tap(t, 'share-copy');
     await t.pumpAndSettle();
     await _tap(t, 'maker-make');
     await t.pumpAndSettle();

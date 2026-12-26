@@ -118,8 +118,8 @@ export async function spokenChoices(env: Env, q: SpokenQuote, fields: CardField[
 const unitWords = (l: SaidLine): string => {
   if (!l.unit || l.unit === "each") return "";
   if (/^m[23]$/.test(l.unit)) return ` m${l.unit === "m2" ? "²" : "³"}`;
-  if (!/^[a-z]{3,}$/i.test(l.unit) || l.quantityMilli === 1000 || /s$/i.test(l.unit)) return ` ${l.unit}`;
-  return ` ${l.unit}${/(?:x|ch|sh)$/i.test(l.unit) ? "es" : "s"}`;
+  if (!/^[a-z]{3,}$/i.test(l.unit) || l.quantityMilli === 1000 || /s$/i.test(l.unit)) return ` ${/^[a-z]{3,}$/i.test(l.unit) ? l.unit.toLowerCase() : l.unit}`;
+  return ` ${l.unit.toLowerCase()}${/(?:x|ch|sh)$/i.test(l.unit) ? "es" : "s"}`;
 };
 /** "44 m² at R391.48", "3 rolls at R747.59", or only the price of a single thing. */
 export function lineWords(l: SaidLine, price: string | null): string {
