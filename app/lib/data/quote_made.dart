@@ -8,11 +8,11 @@ abstract class QuoteReopenApi {
 }
 
 class MadeQuote {
-  const MadeQuote({required this.id, required this.number, required this.accepted, required this.issuedOn, required this.linked, required this.opens, required this.earlierSent});
+  const MadeQuote({required this.id, required this.number, required this.accepted, required this.issuedOn, this.validUntil = '', this.reference = '', required this.linked, required this.opens, required this.earlierSent});
   final int id;
   final int? number;
   final bool accepted;
-  final String issuedOn;
+  final String issuedOn, validUntil, reference;
 
   /// A link to this version was made for the customer, and how often it was opened.
   final bool linked;
@@ -34,7 +34,7 @@ class MadeQuote {
   String text(Object? v) => v is String ? v : '';
   final issued = text(q['issuedOn']);
   return (
-    made: MadeQuote(id: id, number: q['number'] is int ? q['number']! as int : null, accepted: q['status'] == 'accepted', issuedOn: issued, linked: sent is Map, opens: sent is Map && sent['opens'] is int ? sent['opens']! as int : 0, earlierSent: r['earlierSent'] == true),
+    made: MadeQuote(id: id, number: q['number'] is int ? q['number']! as int : null, accepted: q['status'] == 'accepted', issuedOn: issued, validUntil: text(q['validUntil']), reference: text(q['reference']), linked: sent is Map, opens: sent is Map && sent['opens'] is int ? sent['opens']! as int : 0, earlierSent: r['earlierSent'] == true),
     quote: DraftQuote(customer: DraftCustomer.known(who, name), options: <DraftOption>[DraftOption(read)], issuedOn: issued, validUntil: text(q['validUntil']), reference: text(q['reference']), pricesAre: are),
   );
 }
@@ -45,6 +45,7 @@ Map<String, Object?> revisionOf(MadeQuote made, DraftQuote quote, DraftView view
       'pricesAre': view.pricesAre,
       ...quote.linesOf(view),
       if (quote.issuedOn.isNotEmpty) 'issuedOn': quote.issuedOn,
-      'validUntil': quote.validUntil.isEmpty ? null : quote.validUntil,
-      'reference': quote.reference.trim().isEmpty ? null : quote.reference.trim(),
+      // only what changed is said, so that the card does not speak of what was never there
+      if (quote.validUntil != made.validUntil) 'validUntil': quote.validUntil.isEmpty ? null : quote.validUntil,
+      if (quote.reference.trim() != made.reference) 'reference': quote.reference.trim().isEmpty ? null : quote.reference.trim(),
     };

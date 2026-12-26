@@ -456,6 +456,7 @@ void main() {
     expect(_maps(sent['lines']).first['quantityMilli'], 60000);
     expect(_maps(sent['lines']).first['unitPriceMinor'], 15385, reason: 'what the customer was quoted a metre does not move');
     expect(sent.containsKey('partyId'), isFalse);
+    expect(sent.containsKey('validUntil') || sent.containsKey('reference'), isFalse, reason: 'what was not touched is not spoken of');
     await _tap(t, 'here-approve');
     await t.pumpAndSettle();
     expect(_words(t, 'maker-next'), 'Send the new one');
