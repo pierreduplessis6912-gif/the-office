@@ -231,7 +231,7 @@ final Map<String, Scene> scenes = <String, Scene>{
   },
   '95 price list': (c) async {
     pickListFile = () async => ('Floornet July 2026.pdf', File('../tools/fixtures/price-lists/two-tables.pdf').readAsBytesSync());
-    await c.room('stock');
+    await c.room('items');
     await c.tap(find.byKey(const Key('room-do-Price list')));
     await c.tap(find.byKey(const Key('list-supplier')));
     await c.shoot('whose');

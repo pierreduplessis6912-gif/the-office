@@ -1296,6 +1296,18 @@
   "class": "any member"
  },
  {
+  "route": "POST /engine/price-lists/read",
+  "pattern": "/engine/price-lists/read",
+  "how": "exact path",
+  "none": 401,
+  "owner": "A",
+  "accountant": "A",
+  "installer": 403,
+  "sales": 403,
+  "admin": "A",
+  "class": "some roles"
+ },
+ {
   "route": "POST /engine/problem",
   "pattern": "/engine/problem",
   "how": "exact path",

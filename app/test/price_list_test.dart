@@ -64,7 +64,7 @@ class _Api extends FixtureEngineApi implements PriceListApi, QuoteDraftApi {
       });
 
   @override
-  Future<EngineResponse> read(String path) async => path.startsWith('/engine/item-systems') ? _ok(<String, Object?>{'systems': <Object?>[if (system != null) system]}) : super.read(path);
+  Future<EngineResponse> read(String path) async => path.startsWith('/engine/item-systems') ? _ok(<String, Object?>{'systems': <Object?>[if (system != null) system]}) : await super.read(path);
 
   @override
   Future<EngineResponse> parties({String? role}) async => _ok(<String, Object?>{'parties': <Object?>[<String, Object?>{'id': 2, 'name': 'Azura', 'kind': 'organisation', 'roles': <Object?>['supplier']}]});

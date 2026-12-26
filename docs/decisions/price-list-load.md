@@ -24,4 +24,5 @@ On the product's page and from a line on a quote: the extra for cutting, and wha
 - A PDF that is a picture (a scan) is not read, nor an old .xls or a file with a password: each says what to ask the supplier for. A photograph of a list is not read either.
 - Proven on made-up lists in five layouts, not yet on a real supplier's file. A layout that is not a table (prices in running text, a price per colour across the page) may come out wrong; it is seen before approval.
 - VAT is taken out at the standard rate. A business that is not registered still pays that VAT, and its cost is then a little higher than shown.
+- What goes with a product is worked out from what must be bought, cutting included. That is right for underlay and adhesive; labour should be charged on the measured floor, so it is better put on the quote as its own line.
 - Not built: saying either of these to the orb; suggestions of what others often add.

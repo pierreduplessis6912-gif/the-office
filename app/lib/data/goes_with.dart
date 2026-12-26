@@ -26,7 +26,8 @@ class GoesAlong {
   /// A product just chosen. One sold in a roll that is measured the way the main product is needs nothing typed: the roll says how much it covers.
   factory GoesAlong.fresh(DraftProduct p, String mainUnit) {
     final pack = p.unit == mainUnit ? p.holds.entries.firstOrNull : null;
-    return GoesAlong(itemId: p.itemId, name: p.name, unit: pack?.key ?? p.unit, by: GoesBy.coverage, milli: pack?.value, units: p.units, holds: p.holds);
+    final same = pack == null && p.unit == mainUnit;   // measured like the product itself: as much of it as of the product
+    return GoesAlong(itemId: p.itemId, name: p.name, unit: pack?.key ?? p.unit, by: same ? GoesBy.perMain : GoesBy.coverage, milli: same ? 1000 : pack?.value, units: p.units, holds: p.holds);
   }
 
   static GoesAlong? read(Object? v) {
