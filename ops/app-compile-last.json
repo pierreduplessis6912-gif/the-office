@@ -1,18 +1,21 @@
 {
- "commit": "e5f199e",
- "when": "2026-12-26T07:53:30.412733+00:00",
+ "commit": "9f34311",
+ "when": "2026-12-26T10:35:27.392855+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/price_list_test.dart (failed)",
+  "Failed to load \"/home/runner/work/the-office/the-office/app/test/price_list_test.dart\":"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 952 tests passed."
+  "::error::952 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
