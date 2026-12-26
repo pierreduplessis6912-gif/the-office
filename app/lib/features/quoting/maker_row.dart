@@ -121,7 +121,7 @@ class _MakerToolsState extends State<MakerTools> {
 
   @override
   Widget build(BuildContext context) {
-    final r = widget.row, unit = r.unit == null ? '' : plain(r.unit!);
+    final r = widget.row, unit = r.unit == null ? '' : unitWord(r.unit!);
     InputDecoration box(String label) => InputDecoration(labelText: label, isDense: true);
     const digits = TextInputType.numberWithOptions(decimal: true);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

@@ -38,7 +38,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> {
   /// What the wheel that came with [_view] turns: a line, or all of it.
   String _wheelFor = 'all';
   double? _turning;
-  bool _ready = false, _asking = false, _sending = false, _stale = false, _forCustomer = false, _more = false, _carried = false;
+  bool _asking = false, _sending = false, _stale = false, _forCustomer = false, _more = false, _carried = false;
   String? _problem;
   Timer? _wait;
   int _seq = 0;
@@ -67,10 +67,8 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> {
 
   Future<void> _begin() async {
     final kept = await widget.keeper.read();
-    if (!mounted) return;
+    if (!mounted || kept == null || kept.isEmpty || !_quote.isEmpty) return;   // never over something already started
     setState(() {
-      _ready = true;
-      if (kept == null || kept.isEmpty) return;
       _carried = true;
       _quote = kept;
       _until.text = kept.validUntil;
@@ -335,13 +333,12 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> {
             padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
             child: Row(children: [
               Expanded(child: Crumb(path: const <String>['Quotes', 'New'], onBack: (_) => Navigator.of(context).maybePop())),
-              if (view != null) TextButton(key: const Key('maker-customer-sees'), onPressed: () => setState(() => _forCustomer = !_forCustomer), child: Text(_forCustomer ? 'Back to the office' : 'Customer sees')),
+              if (view != null) FilterChip(key: const Key('maker-customer-sees'), label: const Text('Customer sees'), selected: _forCustomer, onSelected: (v) => setState(() => _forCustomer = v)),
             ]),
           ),
           Expanded(
-            child: !_ready
-                ? const SizedBox.shrink()
-                : ListView(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 260 : 24), children: [
+            // all of it stays built, so what is typed in the search is not lost when it scrolls away
+            child: SingleChildScrollView(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 260 : 24), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     InkWell(
                       key: const Key('maker-who'),
                       onTap: _forCustomer ? null : _customer,
@@ -358,7 +355,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> {
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_problem ?? '', key: const Key('maker-problem'), style: const TextStyle(color: OfficeColors.orb)), TextButton(key: const Key('maker-again'), onPressed: _ask, child: const Text('Try again'))]),
                       ),
-                  ]),
+                  ])),
           ),
           if (view != null)
             MakerDock(

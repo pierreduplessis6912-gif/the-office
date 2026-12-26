@@ -108,7 +108,7 @@ class _MakerFindState extends State<MakerFind> {
       if (p.costMinor != null) 'Costs ${randFromMinor(p.costMinor!)}${p.supplierName == null ? '' : ', ${p.supplierName}'}',
       if (p.goesWith.isNotEmpty) 'with ${p.goesWith.map((g) => g.toLowerCase()).join(', ')}',
     ].join('\n');
-    return _hit(Key('maker-found-${p.itemId}'), plain(p.name), below, p.unitPriceMinor == null ? '' : randFromMinor(p.unitPriceMinor!), p.unit.isEmpty || p.unit == 'each' ? '' : 'a ${many(plain(p.unit), 1000)}', () => _done(() => widget.onProduct(p)));
+    return _hit(Key('maker-found-${p.itemId}'), plain(p.name), below, p.unitPriceMinor == null ? '' : randFromMinor(p.unitPriceMinor!), p.unit.isEmpty || p.unit == 'each' ? '' : 'a ${many(unitWord(p.unit), 1000)}', () => _done(() => widget.onProduct(p)));
   }
 
   @override

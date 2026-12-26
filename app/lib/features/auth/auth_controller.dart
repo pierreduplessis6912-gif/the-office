@@ -1,4 +1,6 @@
 // What the app knows about who is signed in. The only place that decides which screen the person sees first.
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/app_build.dart';
@@ -49,7 +51,7 @@ class AuthController extends ChangeNotifier {
 
   Future<void> signOut() async {
     await store.clear();
-    await const PhoneDraftKeeper().forget();   // a quote half made is not left for the next person
+    unawaited(const PhoneDraftKeeper().forget());   // a quote half made is not left for the next person
     token = null;
     notice = null;
     _set(AuthPhase.signedOut);
