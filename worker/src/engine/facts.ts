@@ -16,6 +16,7 @@ import { documentTotals as sumTotals, positiveMinor, wholeNumber, type Totals } 
 import { readConfig } from "./config";
 import { isEffective, outstandingForDocument, unallocatedForMovement } from "./ledger";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, partyProfile } from "./parties";
+import { madeCarried, type Made } from "./quote-reopen";
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, type ReceiptLineInput } from "./purchasing";
@@ -397,7 +398,7 @@ export async function recordDocument(env: Env, input: DocumentInput, ctx: Ctx): 
 }
 
 // A REVISION of a quotation is a NEW document (its own number) plus a quotation.revised event saying which one it replaces; the old document is never touched. Customer, currency and direction stay as they were.
-export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; validUntil?: string | null; reference?: string | null; issuedOn?: string }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; made?: Made[]; validUntil?: string | null; reference?: string | null; issuedOn?: string }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const quotationId = id(input.quotationId, "quotation");
   return inTransaction(env, async (tx) => {
     const naming = (x: Array<{ lineNo: number; itemId: number }>) => JSON.stringify([...x].sort((a, b) => a.lineNo - b.lineNo).map((e) => [e.lineNo, e.itemId]));
@@ -406,7 +407,8 @@ export async function reviseQuotation(env: Env, input: { quotationId: number; li
     // item naming: new lines carry only what the revision says they name (the old line numbers may not mean the same lines now); lines left alone carry the old naming forward
     const lineItems: OrderLineItem[] = input.lines !== undefined ? (input.lineItems ?? []) : await quotationLineItems(tx, quotationId);
     if (input.lineItems && input.lines) await planLineItems(tx, input.lineItems, input.lines.map((l) => ({ unit: l.unit ?? null })));
-    const doc = await recordDocument(tx, { kind: "quotation", direction: plan.direction, partyId: plan.old.partyId, currency: plan.old.currency, reference: plan.reference, issuedOn: plan.issuedOn, terms: { ...(plan.validUntil ? { validUntil: plan.validUntil } : {}), ...(lineItems.length ? { lineItems } : {}) }, lines: plan.lines }, ctx);
+    const made = input.made ?? await madeCarried(tx, quotationId, plan.lines);
+    const doc = await recordDocument(tx, { kind: "quotation", direction: plan.direction, partyId: plan.old.partyId, currency: plan.old.currency, reference: plan.reference, issuedOn: plan.issuedOn, terms: { ...(plan.validUntil ? { validUntil: plan.validUntil } : {}), ...(lineItems.length ? { lineItems } : {}), ...(made.length ? { made } : {}) }, lines: plan.lines }, ctx);
     const eventId = await appendEvent(tx, "quotation.revised", ctx, { documentId: doc.id, supersedes: quotationId });
     return { documentId: doc.id, number: doc.number, eventId, totals: doc.totals };
   });

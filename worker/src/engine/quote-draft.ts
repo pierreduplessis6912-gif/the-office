@@ -21,7 +21,7 @@ const ceilDiv = (n: bigint, d: bigint): bigint => (n + d - 1n) / d;
 /** How a line gets its price: said outright, or by the margin to keep. Neither: the price list, then what is usually made on the product. */
 interface Priced { marginPercent?: number; unitPriceMinor?: number }
 export interface DraftCompanion extends Priced { itemId: number; off?: boolean; quantityMilli?: number }
-export interface DraftLine extends Priced { key: string; itemId?: number; description?: string; unit?: string; quantityMilli: number; wholePacks?: boolean; companions?: DraftCompanion[] }
+export interface DraftLine extends Priced { key: string; itemId?: number; description?: string; unit?: string; quantityMilli: number; wholePacks?: boolean; /** The amount stands as it is: no wastage, no whole packs, nothing brought along (a line opened again as it was quoted). */ exact?: boolean; companions?: DraftCompanion[] }
 export interface DraftInput { lines: DraftLine[]; marginPercent?: number; pricesAre?: PricesAre; asOf?: string; wheel?: string }
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
@@ -43,7 +43,7 @@ export function checkDraftInput(v: unknown): Checked<DraftInput> {
   for (const [i, l] of v.lines.entries()) {
     const at = `lines[${i}]`;
     if (!isObj(l)) return { ok: false, reason: `${at} must be an object` };
-    const x = Object.keys(l).find((k) => !["key", "itemId", "description", "unit", "quantityMilli", "wholePacks", "marginPercent", "unitPriceMinor", "companions"].includes(k)); if (x) return { ok: false, reason: `${at}: ${x} is not a field of a line` };
+    const x = Object.keys(l).find((k) => !["key", "itemId", "description", "unit", "quantityMilli", "wholePacks", "marginPercent", "unitPriceMinor", "companions", "exact"].includes(k)); if (x) return { ok: false, reason: `${at}: ${x} is not a field of a line` };
     if (typeof l.key !== "string" || !/^[a-z0-9]{1,20}$/i.test(l.key) || keys.has(l.key)) return { ok: false, reason: `${at}: key must be a short name of its own` }; keys.add(l.key);
     if (!whole(l.quantityMilli, 1, MAX_MILLI)) return { ok: false, reason: `${at}: quantityMilli must be a whole number of thousandths, 1 or more` };
     const p = readPriced(l, at); if (!p.ok) return p;
@@ -54,9 +54,10 @@ export function checkDraftInput(v: unknown): Checked<DraftInput> {
       if (typeof l.description !== "string" || !l.description.trim() || l.description.trim().length > 200) return { ok: false, reason: `${at}: a line with no product needs its words` };
       line.description = l.description.trim();
       if (line.marginPercent !== undefined) return { ok: false, reason: `${at}: a line with no product has no cost, so it takes a price and not a margin` };
-      if (l.companions !== undefined || l.wholePacks !== undefined) return { ok: false, reason: `${at}: only a product has packs and things that go with it` };
+      if (l.companions !== undefined || l.wholePacks !== undefined || l.exact !== undefined) return { ok: false, reason: `${at}: only a product has packs and things that go with it` };
     }
     if (l.wholePacks !== undefined) { if (typeof l.wholePacks !== "boolean") return { ok: false, reason: `${at}: wholePacks must be true or false` }; line.wholePacks = l.wholePacks; }
+    if (l.exact !== undefined) { if (l.exact !== true || l.companions !== undefined || l.wholePacks !== undefined) return { ok: false, reason: `${at}: exact is true or left out, and stands alone` }; line.exact = true; }
     if (l.companions !== undefined) {
       if (!Array.isArray(l.companions) || l.companions.length > 12) return { ok: false, reason: `${at}: companions must be a list of at most 12` };
       line.companions = [];
@@ -124,9 +125,10 @@ export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) 
     }
     const item = await itemProfile(env, l.itemId); if (!item) throw new EngineError("not_found", "One of these products no longer exists.");
     const u = l.unit === undefined ? "stock" : resolveUnit(item, l.unit); if (u === null) throw new EngineError("invalid_input", `${item.name} has no unit called ${l.unit} (${unitsOf(item)}).`);
-    const sys = await systemOf(env, item.id), wastageBp = sys?.wastageBp ?? 0;
+    const sys = l.exact ? null : await systemOf(env, item.id), wastageBp = sys?.wastageBp ?? 0;
     let qty = ceilDiv(BigInt(l.quantityMilli) * BigInt(10_000 + wastageBp), 10_000n), packs: DraftRow["packs"];
-    if (u !== "stock") qty = ceilDiv(qty, 1000n) * 1000n;   // asked for by the box or the roll: whole ones
+    if (l.exact) qty = BigInt(l.quantityMilli);
+    else if (u !== "stock") qty = ceilDiv(qty, 1000n) * 1000n;   // asked for by the box or the roll: whole ones
     else {
       const pack = packOf(item);
       if (pack) {

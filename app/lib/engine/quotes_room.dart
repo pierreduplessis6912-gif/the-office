@@ -13,6 +13,7 @@ import '../features/quoting/quote_maker_page.dart';
 import '../features/quoting/quote_workspace_page.dart';
 import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/quote_draft.dart' show QuoteDraftApi;
+import '../data/quote_made.dart' show QuoteReopenApi;
 
 class QuotesRoom extends StatefulWidget {
   final EngineApi api;
@@ -63,10 +64,11 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     return status;
   }
 
-  /// A quotation opens as the quote workspace (the quote, its options, the dial) when the engine can compare; otherwise as the plain record.
-  void _open(AssistantQuote q, String title) {
-    final page = widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  /// A quotation opens on the page it was made on, to go on with it. An engine that cannot open it again shows the quote workspace, or the plain record.
+  Future<void> _open(AssistantQuote q, String title) async {
+    final page = widget.api is QuoteReopenApi && widget.api is QuoteDraftApi ? QuoteMakerPage(api: widget.api, quotationId: q.id, title: title) : widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) await _load();
   }
 
   /// A quote is made on its own page, where its cost and margin are; without an engine that can work it out (the recorded demo) the plain form stands in.

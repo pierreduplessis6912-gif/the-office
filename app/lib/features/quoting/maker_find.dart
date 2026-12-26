@@ -19,10 +19,13 @@ class MakerFind extends StatefulWidget {
   final ValueChanged<String> onWords;
 
   @override
-  State<MakerFind> createState() => _MakerFindState();
+  State<MakerFind> createState() => MakerFindState();
 }
 
-class _MakerFindState extends State<MakerFind> {
+class MakerFindState extends State<MakerFind> {
+  /// The red button leads here when there is nothing on the quote yet.
+  void start() => _at.requestFocus();
+
   final TextEditingController _words = TextEditingController();
   final FocusNode _at = FocusNode();
   List<DraftProduct> _found = const <DraftProduct>[];

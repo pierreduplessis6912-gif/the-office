@@ -30,7 +30,7 @@ class DraftCompanion {
 }
 
 class DraftLine {
-  DraftLine({required this.key, this.itemId, this.description, this.unit, this.quantityMilli = 1000, this.wholePacks, this.marginPercent, this.unitPriceMinor, List<DraftCompanion>? companions}) : companions = companions ?? <DraftCompanion>[];
+  DraftLine({required this.key, this.itemId, this.description, this.unit, this.quantityMilli = 1000, this.wholePacks, this.marginPercent, this.unitPriceMinor, this.exact = false, List<DraftCompanion>? companions}) : companions = companions ?? <DraftCompanion>[];
   final String key;
   final int? itemId;
   final String? description;
@@ -40,6 +40,9 @@ class DraftLine {
   double? marginPercent;
   int? unitPriceMinor;
   final List<DraftCompanion> companions;
+
+  /// The amount stands as it is: nothing added for cutting, nothing brought along. A line opened again that is only known as it was quoted.
+  final bool exact;
 
   DraftCompanion companion(int itemId) {
     for (final c in companions) {
@@ -56,16 +59,17 @@ class DraftLine {
         if (itemId == null) 'description': description,
         if (unit != null) 'unit': unit,
         'quantityMilli': quantityMilli,
-        if (wholePacks != null) 'wholePacks': wholePacks,
+        if (wholePacks != null && !exact) 'wholePacks': wholePacks,
+        if (exact) 'exact': true,
         if (marginPercent != null) 'marginPercent': marginPercent,
         if (unitPriceMinor != null) 'unitPriceMinor': unitPriceMinor,
-        if (companions.isNotEmpty) 'companions': <Object?>[for (final c in companions) c.toJson()],
+        if (companions.isNotEmpty && !exact) 'companions': <Object?>[for (final c in companions) c.toJson()],
       };
 
   static DraftLine? read(Object? v) {
     final m = _map(v), key = _text(m['key']), q = _int(m['quantityMilli']), item = _int(m['itemId']), words = _text(m['description']);
     if (key == null || q == null || q < 1 || (item == null && words == null)) return null;
-    return DraftLine(key: key, itemId: item, description: words, unit: _text(m['unit']), quantityMilli: q, wholePacks: m['wholePacks'] is bool ? m['wholePacks'] as bool : null, marginPercent: _num(m['marginPercent']), unitPriceMinor: _int(m['unitPriceMinor']), companions: <DraftCompanion>[
+    return DraftLine(key: key, itemId: item, description: words, unit: _text(m['unit']), quantityMilli: q, wholePacks: m['wholePacks'] is bool ? m['wholePacks'] as bool : null, marginPercent: _num(m['marginPercent']), unitPriceMinor: _int(m['unitPriceMinor']), exact: m['exact'] == true, companions: <DraftCompanion>[
       for (final c in _list(m['companions']).map(_map))
         if (_int(c['itemId']) != null) DraftCompanion(_int(c['itemId'])!, off: c['off'] == true, quantityMilli: _int(c['quantityMilli']), marginPercent: _num(c['marginPercent']), unitPriceMinor: _int(c['unitPriceMinor'])),
     ]);
@@ -155,9 +159,22 @@ class DraftQuote {
         'pricesAre': view.pricesAre,
         if (validUntil.isNotEmpty) 'validUntil': validUntil,
         if (reference.trim().isNotEmpty) 'reference': reference.trim(),
-        'lines': <Object?>[for (final r in view.rows) <String, Object?>{'description': r.description, 'quantityMilli': r.quantityMilli, 'unit': r.unit, 'unitPriceMinor': r.unitPriceMinor ?? 0}],
-        if (view.rows.any((r) => r.itemId != null)) 'lineItems': <Object?>[for (final (i, r) in view.rows.indexed) if (r.itemId != null) <String, Object?>{'lineNo': i + 1, 'itemId': r.itemId}],
+        ...linesOf(view),
       };
+
+  /// The lines, which product each is, and a note of what was asked for (40 m² measured, underlay along with it), so that the quote opens again the way it was made.
+  Map<String, Object?> linesOf(DraftView view) {
+    final note = <Object?>[
+      for (final (i, r) in view.rows.indexed)
+        if (r.itemId != null && line(r.of ?? r.key)?.exact != true)
+          <String, Object?>{'lineNo': i + 1, 'askedMilli': r.askedMilli, if (r.of != null) 'of': view.rows.indexWhere((x) => x.key == r.of) + 1, if (r.of == null && r.packUnit != null) 'wholePacks': r.packsWhole},
+    ];
+    return <String, Object?>{
+      'lines': <Object?>[for (final r in view.rows) <String, Object?>{'description': r.description, 'quantityMilli': r.quantityMilli, 'unit': r.unit, 'unitPriceMinor': r.unitPriceMinor ?? 0}],
+      if (view.rows.any((r) => r.itemId != null)) 'lineItems': <Object?>[for (final (i, r) in view.rows.indexed) if (r.itemId != null) <String, Object?>{'lineNo': i + 1, 'itemId': r.itemId}],
+      if (note.isNotEmpty) 'made': note,
+    };
+  }
 }
 
 // ---- what the engine says of it ----

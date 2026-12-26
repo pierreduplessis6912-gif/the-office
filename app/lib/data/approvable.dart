@@ -32,9 +32,12 @@ class CardEdit {
 }
 
 class Approvable {
-  const Approvable(this.api, this.actionId);
+  Approvable(this.api, this.actionId);
   final EngineApi api;
   final int actionId;
+
+  /// The document an approval made, once it is approved.
+  int? documentId;
 
   /// The card, or null when this person cannot see it here (someone else approves it) or it could not be read.
   Future<HeldCard?> card() async {
@@ -113,6 +116,8 @@ class Approvable {
               ? await (engine as HeldEdits).confirmSeen(actionId, seen)
               : await api.confirm(actionId);
       out = parseDecision(r.status, r.body, confirmed: approve);
+      final body = r.body, came = body is Map ? body['outcome'] : null, id = came is Map ? came['documentId'] : null;
+      if (out.ok && approve && id is int) documentId = id;
     } catch (e) {
       out = AssistantOutcome(ok: false, message: noAnswerWords(e, other: unsure));
     }

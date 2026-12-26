@@ -108,6 +108,7 @@ class _ApprovalHereState extends State<ApprovalHere> {
     ]);
     final buttons = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('here-note'), style: const TextStyle(color: OfficeColors.orb))),
+      if (widget.sheet) for (final l in card.lines.where((l) => l.label == 'Total').take(1)) Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [const Expanded(child: Text('Total', style: quiet)), Text(l.value, key: const Key('here-total'), style: officeFigure(size: 22))])),   // what is approved is in view beside Approve, however long the card
       const SizedBox(height: 14),
       Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         FilledButton(
@@ -157,7 +158,7 @@ Future<ApprovalChoice> showApproval(BuildContext context, Approvable approvable,
 
 /// What became of something sent from a form or a page.
 class Sent {
-  const Sent({this.problem, this.waiting = false, this.settled = false, this.approved = false, this.said, this.refused});
+  const Sent({this.problem, this.waiting = false, this.settled = false, this.approved = false, this.said, this.refused, this.documentId});
 
   /// The engine's reason (or ours) when it was not taken.
   final String? problem;
@@ -174,6 +175,9 @@ class Sent {
 
   /// The engine's code for why it was not taken (for example not_permitted).
   final String? refused;
+
+  /// The document the approval made.
+  final int? documentId;
 }
 
 /// Sends a proposal and offers it for approval on the spot. With [keepsInput] the page still holds what was typed, so "no" is "Change it" and nothing is lost.
@@ -200,7 +204,7 @@ Future<Sent> decideHere(BuildContext context, EngineApi api, int id, {bool keeps
   if (card == null || !context.mounted) return const Sent(waiting: true, said: sentToWait);
   switch (await showApproval(context, approvable, card, no: keepsInput ? 'Change it' : 'Decline')) {
     case ApprovalChoice.approved:
-      return const Sent(settled: true, approved: true, said: 'Done: it is now recorded.');
+      return Sent(settled: true, approved: true, said: 'Done: it is now recorded.', documentId: approvable.documentId);
     case ApprovalChoice.later:
       return const Sent(settled: true, said: keptForLater);
     case ApprovalChoice.notDone:

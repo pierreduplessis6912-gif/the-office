@@ -50,6 +50,7 @@ Legend for the columns: **E** engine, **C** CI-tested, **R** real platform, **V*
 | Supplier prices at goods received and bill: above-list advice | Inventory / Purchasing | ✓ | ✓ | ✓ | - |
 | Loading a supplier's price list (price_list.check, price_list.load): a file read into lines, set beside the books, new products and prices in one approval | Stock | ✓ | ✓ | ✓ | - |
 | A quote while it is being made (quotes.draft, quotes.products): products, what goes with them, cost, margin wheel, totals; nothing kept | Quoting | ✓ | ✓ | ✓ | - |
+| A made quote opened again on the page it was made on (quotes.reopen), changed by quotation.revise | Quoting | ✓ | ✓ | ✓ | - |
 | Quote cost and margin per line (quotes.cost), wanted-margin price | Quoting / Inventory | ✓ | ✓ | ✓ | - |
 | Product systems (item.system.set, item_systems.find/build): companions, wastage, whole-unit rounding | Quoting / Inventory | ✓ | ✓ | ✓ | - |
 | Quote scenarios (what-if options on a finished quote) and quotes.compare side-by-side | Quoting | ✓ | ✓ | ✓ | - |

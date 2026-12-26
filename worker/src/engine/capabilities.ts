@@ -25,10 +25,11 @@ import { unappliedCreditForParty } from "./ledger";
 import { bankAccounts, checkedBankAccount, checkAddInput, checkBankTransferInput, planBankTransfer, type BankTransferInput, planAdd as planBankAccountAdd } from "./bank-accounts";
 import { allQuotations, checkDate, checkLines, checkReference, planQuotationAcceptance, planQuotationRevision, type QuoteLine } from "./quotations";
 import { checkListInput, checkPriceList, checkPriceListInput, planPriceList, type ListCheckInput, type PriceListInput } from "./price-list";
+import { checkMade, checkQuoteReopen, reopenQuote, type Made } from "./quote-reopen";
 import { checkDraftInput, checkProductsInput, quoteDraft, quoteProducts, type DraftInput, type ProductsInput } from "./quote-draft";
 import { checkCustomer, checkNewCustomer, checkPricesAre, quoteLines, quoteTotals, stillToSay, type NewCustomer, type PricesAre } from "./spoken-quote";
 import { documentTotals as sumTotals } from "./money";
-import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
+import { STANDARD_RATE_BP, applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
 import { movementAvailable, planPaymentAllocation, planPaymentRefund, refundMovementOrThrow } from "./credits";
 import { allWriteDowns, checkWriteDownInput, planWriteDown, rollforward, valuationAsAt, type WriteDownInput } from "./stock";
 import { morningNote } from "./morning";
@@ -366,13 +367,13 @@ const QUOTE_STATUS = ["open", "accepted", "superseded", "any"] as const;
 const totalsOf = (lines: QuoteLine[]) => sumTotals(lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp })));
 
 /** Two ways in: a quote whose lines each carry their own tax rate, or one said in a sentence ([newCustomer], [pricesAre]: spoken-quote.ts), whose card asks what was not said. */
-interface QuotationCreate { partyId?: number; newCustomer?: NewCustomer; pricesAre?: PricesAre; issuedOn: string; currency: string; validUntil?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
+interface QuotationCreate { partyId?: number; newCustomer?: NewCustomer; pricesAre?: PricesAre; issuedOn: string; currency: string; validUntil?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; made?: Made[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
 export const quotationCreate: CapabilityContract<QuotationCreate> = {
   id: "quotation.create", heldType: "engine.quotation.create", label: "Making a quotation", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
   needs: (v) => (v.newCustomer ? ["party.manage"] : []),
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the quotation must be an object" };
-    const s = stray(payload, ["partyId", "newCustomer", "pricesAre", "issuedOn", "currency", "validUntil", "reference", "lines", "lineItems", "totals"]);
+    const s = stray(payload, ["partyId", "newCustomer", "pricesAre", "issuedOn", "currency", "validUntil", "reference", "lines", "lineItems", "made", "totals"]);
     if (s) return { ok: false, reason: `${s} is not a field of a quotation` };
     if (payload.newCustomer !== undefined ? payload.partyId !== undefined : !whole(payload.partyId)) return { ok: false, reason: "partyId must be a record number" };
     const issued = checkDate(payload.issuedOn, "issuedOn"); if (!issued.ok) return issued;
@@ -387,6 +388,7 @@ export const quotationCreate: CapabilityContract<QuotationCreate> = {
     const lines = checkLines(spoken ? (payload.lines as unknown[]).map((l) => (isObj(l) ? { ...l, taxBp: 0 } : l)) : payload.lines); if (!lines.ok) return lines;
     out.lines = spoken ? lines.value.map(({ taxBp: _said, ...l }) => l as QuoteLine) : lines.value;
     if (payload.lineItems !== undefined) { const li = checkLineItems(payload.lineItems, lines.value.length); if (!li.ok) return li; out.lineItems = li.value; }   // the items the lines are for, as an order's lines name theirs
+    if (payload.made !== undefined) { const m = checkMade(payload.made, lines.value.length); if (!m.ok) return m; out.made = m.value; }
     if (payload.totals !== undefined) { const t = payload.totals; if (!isObj(t) || !whole(t.netMinor, 0) || !whole(t.taxMinor, 0) || !whole(t.grossMinor, 0)) return { ok: false, reason: "totals must be the engine's worked-out totals" }; out.totals = { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor }; }
     return { ok: true, value: out };
   },
@@ -407,22 +409,26 @@ export const quotationCreate: CapabilityContract<QuotationCreate> = {
     const needs = stillToSay(v, v.lines);
     if (needs.length) throw new EngineError("invalid_state", `Before this can be approved, say: ${needs.map((n) => n[0].toLowerCase() + n.slice(1)).join("; ")}.`);
     const partyId = v.newCustomer ? await facts.customerForQuote(env, v.newCustomer, ctxOf(c, "quotation.create")) : v.partyId!;
-    const r = await facts.recordDocument(env, { kind: "quotation", direction: "sell", partyId, currency: v.currency, reference: v.reference ?? null, issuedOn: v.issuedOn, terms: { ...(v.validUntil ? { validUntil: v.validUntil } : {}), ...(v.lineItems ? { lineItems: v.lineItems } : {}) }, lines: v.pricesAre === undefined ? v.lines : quoteLines(v.lines, v.pricesAre)! }, ctxOf(c, "quotation.create"));
+    const r = await facts.recordDocument(env, { kind: "quotation", direction: "sell", partyId, currency: v.currency, reference: v.reference ?? null, issuedOn: v.issuedOn, terms: { ...(v.validUntil ? { validUntil: v.validUntil } : {}), ...(v.lineItems ? { lineItems: v.lineItems } : {}), ...(v.made?.length ? { made: v.made } : {}) }, lines: v.pricesAre === undefined ? v.lines : quoteLines(v.lines, v.pricesAre)! }, ctxOf(c, "quotation.create"));
     return { documentId: r.id, number: r.number, eventId: r.eventId, ...(v.newCustomer ? { partyId } : {}) };
   },
 };
 
-interface QuotationRevise { quotationId: number; lines?: QuoteLine[]; lineItems?: OrderLineItem[]; validUntil?: string | null; reference?: string | null; issuedOn?: string; basedOn?: { quotationVersion: number }; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
+interface QuotationRevise { quotationId: number; lines?: QuoteLine[]; lineItems?: OrderLineItem[]; made?: Made[]; validUntil?: string | null; reference?: string | null; issuedOn?: string; basedOn?: { quotationVersion: number }; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
 export const quotationRevise: CapabilityContract<QuotationRevise> = {
   id: "quotation.revise", heldType: "engine.quotation.revise", label: "Revising a quotation", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the revision must be an object" };
-    const s = stray(payload, ["quotationId", "lines", "lineItems", "validUntil", "reference", "issuedOn", "basedOn", "totals"]);
+    const s = stray(payload, ["quotationId", "lines", "lineItems", "made", "pricesAre", "validUntil", "reference", "issuedOn", "basedOn", "totals"]);
     if (s) return { ok: false, reason: `${s} is not a field of a revision` };
     if (!whole(payload.quotationId)) return { ok: false, reason: "quotationId must be a record number" };
     const out: QuotationRevise = { quotationId: payload.quotationId };
-    if (payload.lines !== undefined) { const l = checkLines(payload.lines); if (!l.ok) return l; out.lines = l.value; }
+    // from the page a quote is worked on: VAT is said once for the whole quote, and becomes the rate of every line here
+    if (payload.pricesAre !== undefined && ((payload.pricesAre !== "plus_vat" && payload.pricesAre !== "no_vat") || !Array.isArray(payload.lines) || (payload.lines as unknown[]).some((l) => isObj(l) && l.taxBp !== undefined))) return { ok: false, reason: "pricesAre is plus_vat or no_vat, with lines that have no taxBp of their own" };
+    const given = payload.pricesAre === undefined ? payload.lines : (payload.lines as unknown[]).map((l) => (isObj(l) ? { ...l, taxBp: payload.pricesAre === "no_vat" ? 0 : STANDARD_RATE_BP } : l));
+    if (given !== undefined) { const l = checkLines(given); if (!l.ok) return l; out.lines = l.value; }
     if (payload.lineItems !== undefined) { if (out.lines === undefined) return { ok: false, reason: "lineItems goes with lines: say the lines they name" }; const li = checkLineItems(payload.lineItems, out.lines.length); if (!li.ok) return li; out.lineItems = li.value; }
+    if (payload.made !== undefined) { if (out.lines === undefined) return { ok: false, reason: "made goes with lines: say the lines it is about" }; const m = checkMade(payload.made, out.lines.length); if (!m.ok) return m; out.made = m.value; }
     if (payload.validUntil !== undefined) { if (payload.validUntil === null) out.validUntil = null; else { const v = checkDate(payload.validUntil, "validUntil"); if (!v.ok) return v; out.validUntil = v.value; } }
     if (payload.reference !== undefined) { if (payload.reference === null) out.reference = null; else { const r = checkReference(payload.reference); if (!r.ok) return r; out.reference = r.value; } }
     if (payload.issuedOn !== undefined) { const d = checkDate(payload.issuedOn, "issuedOn"); if (!d.ok) return d; out.issuedOn = d.value; }
@@ -442,7 +448,7 @@ export const quotationRevise: CapabilityContract<QuotationRevise> = {
     if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(totalsOf(plan.lines))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
   },
   async execute(env, v, c) {
-    const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems, validUntil: v.validUntil, reference: v.reference, issuedOn: v.issuedOn }, ctxOf(c, "quotation.revise"));
+    const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems, made: v.made, validUntil: v.validUntil, reference: v.reference, issuedOn: v.issuedOn }, ctxOf(c, "quotation.revise"));
     return { documentId: r.documentId, number: r.number, eventId: r.eventId };
   },
 };
@@ -2354,12 +2360,17 @@ export const quotesDraft: ReadCapability<DraftInput> = {
   validate: (params) => checkDraftInput(params),
   async run(env, viewer, v) { return { ...(await quoteDraft(env, v, showValue(viewer))), derivedBy: "quote-draft.quoteDraft" }; },
 };
+export const quotesReopen: ReadCapability<{ quotationId: number }> = {
+  id: "quotes.reopen", label: "A made quote, opened again to work on", permissions: ["quotation.manage"],
+  validate: (params) => checkQuoteReopen(params),
+  async run(env, _viewer, v) { return { ...(await reopenQuote(env, v.quotationId)), derivedBy: "quote-reopen.reopenQuote" }; },
+};
 export const quotesProducts: ReadCapability<ProductsInput> = {
   id: "quotes.products", label: "Finding a product to quote", permissions: ["quotation.manage"],
   validate: (params) => checkProductsInput(params),
   async run(env, viewer, v) { return { ...(await quoteProducts(env, v, showValue(viewer))), derivedBy: "quote-draft.quoteProducts" }; },
 };
-export const READS: readonly ReadCapability<any>[] = [priceListCheck, quotesDraft, quotesProducts, recordsFind, ...STORY_READS, businessCardRead, papersFind, quotesCompare, itemSystemsFind, itemSystemsBuild, quotesCost, supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [priceListCheck, quotesDraft, quotesReopen, quotesProducts, recordsFind, ...STORY_READS, businessCardRead, papersFind, quotesCompare, itemSystemsFind, itemSystemsBuild, quotesCost, supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

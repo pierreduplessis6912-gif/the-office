@@ -5,6 +5,7 @@ import { saidBefore } from "./moments";
 import type { Env } from "../types";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { bankAccounts } from "./bank-accounts";
+import { STANDARD_RATE_BP, businessProfile } from "./business";
 import { readDraft } from "./drafts";
 import { editableFields, type CardField } from "./card-edit";
 import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
@@ -14,6 +15,7 @@ import type { PriceListInput } from "./price-list";
 import { priceListCard, systemCard } from "./product-cards";
 import type { SystemInput } from "./product-systems";
 import { spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
+import { quotationSummary } from "./quotations";
 const QUOTE = "engine.quotation.create";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
@@ -26,7 +28,7 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 
 /** Bookkeeping: version stamps the engine checks for itself, rounding left over from a unit (the entered and the stock quantity are both drawn), and the indexes that tie a line to an item or to an order line (the lines themselves, and any difference from the order, are drawn). */
-export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineItems", "listedPrice", "orderLineNo", "roundingMicro", "costRoundingMicro", "currency"];
+export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineItems", "made", "listedPrice", "orderLineNo", "roundingMicro", "costRoundingMicro", "currency"];
 /** Per action: a field that is not drawn because another field of the same payload says the same thing more fully. */
 export const SHOWN_BY: Record<string, Record<string, string>> = {
   "engine.stock.count": { lines: "variances" },
@@ -268,6 +270,12 @@ async function linesOf(names: Names, p: Obj, w: Where, base = ""): Promise<CardL
   return out;
 }
 
+/** A quote with no VAT on it, from a business that is registered: what it costs them is said to them alone (the VAT Act takes any price a vendor charges to have the VAT in it). It stops nothing. */
+async function vatInside(env: Env, totals: unknown, currency: unknown): Promise<CardLine[]> {
+  if (!isObj(totals) || totals.taxMinor !== 0 || !isInt(totals.grossMinor) || totals.grossMinor <= 0 || (await businessProfile(env)).vatRegistered !== true) return [];
+  return [{ label: "Only you see this", value: `You are registered for VAT, so SARS still counts ${money(Math.round((totals.grossMinor * STANDARD_RATE_BP) / (10_000 + STANDARD_RATE_BP)), currency)} of this price as VAT` }];
+}
+
 /** The card for one held action. [can] is what the person looking may see in the engine. */
 export async function heldCard(env: Env, type: string, payload: Obj, can: (p: EnginePermission) => boolean): Promise<HeldCard> {
   const names = new Names(env, can);
@@ -300,7 +308,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   if (type === "engine.item.system") return { title, lines: await systemCard(env, payload as unknown as SystemInput) };
   if (type === QUOTE && (payload.newCustomer !== undefined || payload.pricesAre !== undefined)) {   // said in one sentence: the card also asks what was not said
     const q = payload as unknown as Parameters<typeof spokenCard>[1];
-    return { title, lines: await spokenCard(env, q, isInt(payload.partyId) ? (await names.party(payload.partyId)) ?? `#${payload.partyId}` : "", (minor) => money(minor, payload.currency), dateWords) };
+    return { title, lines: [...await spokenCard(env, q, isInt(payload.partyId) ? (await names.party(payload.partyId)) ?? `#${payload.partyId}` : "", (minor) => money(minor, payload.currency), dateWords), ...await vatInside(env, payload.totals, payload.currency)] };
   }
   if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
     // the card is also the form: what may still be said about it is on it, empty or not
@@ -312,6 +320,8 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     return { title, lines, photos: a.photos };
   }
   lines.push(...await linesOf(names, payload, where));
+  // a change to what a customer was quoted says what the total was, beside what it becomes
+  if ((type === "engine.quotation.revise" || type === "engine.quotation.reprice") && documentId !== null && isObj(payload.totals)) { const was = (await quotationSummary(env, documentId))?.grossMinor; if (was !== undefined && was !== payload.totals.grossMinor) lines.push({ label: "The total was", value: money(was, payload.currency) }); lines.push(...await vatInside(env, payload.totals, payload.currency)); }
   return { title, lines };
 }
 

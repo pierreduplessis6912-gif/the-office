@@ -121,7 +121,8 @@ Future<String> sendLetter(EngineApi api, OrbLetter letter, String message, {requ
   return opened ? 'WhatsApp is open with your message. Press send there.$missing' : 'WhatsApp could not be opened. Copy it instead.';
 }
 
-Future<void> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId}) async {
+/// Answers whether it was handed on: to WhatsApp or to the clipboard.
+Future<bool> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId}) async {
   final messenger = ScaffoldMessenger.of(context);
   ({ShareLink? link, String? problem}) made;
   try {
@@ -133,9 +134,10 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
   final link = made.link;
   if (link == null) {
     messenger.showSnackBar(SnackBar(content: Text(made.problem ?? 'That could not be shared.')));
-    return;
+    return false;
   }
-  if (!context.mounted) return;
+  if (!context.mounted) return false;
+  Future<bool>? handed;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -152,23 +154,29 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
             leading: const Icon(Icons.chat_outlined),
             title: const Text('Send on WhatsApp'),
             subtitle: Text(link.opensAt, key: const Key('share-to')),
-            onTap: () async {
+            onTap: () {
+              handed = () async {
+                var opened = false;
+                try {
+                  opened = await (opener ?? _openOutside)(whatsAppTo(link.phone, link.message));
+                } catch (_) {}
+                if (!opened) messenger.showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened. Copy the link instead.')));
+                return opened;
+              }();
               Navigator.of(ctx).pop();
-              var opened = false;
-              try {
-                opened = await (opener ?? _openOutside)(whatsAppTo(link.phone, link.message));
-              } catch (_) {}
-              if (!opened) messenger.showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened. Copy the link instead.')));
             },
           ),
           ListTile(
             key: const Key('share-copy'),
             leading: const Icon(Icons.link),
             title: const Text('Copy the link'),
-            onTap: () async {
+            onTap: () {
+              handed = () async {
+                await (copier ?? _copyToClipboard)(link.message);
+                messenger.showSnackBar(const SnackBar(content: Text('Link copied. Paste it into a message.')));
+                return true;
+              }();
               Navigator.of(ctx).pop();
-              await (copier ?? _copyToClipboard)(link.message);
-              messenger.showSnackBar(const SnackBar(content: Text('Link copied. Paste it into a message.')));
             },
           ),
           if (documentId != null)
@@ -185,6 +193,7 @@ Future<void> openShareSheet(BuildContext context, EngineApi api, String record, 
       ),
     ),
   );
+  return handed == null ? false : await handed!;
 }
 
 class ShareButton extends StatelessWidget {

@@ -16,6 +16,7 @@ import '../data/stock.dart' show StockApi;
 import '../data/price_list.dart' show PriceListApi;
 import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/quote_draft.dart' show QuoteDraftApi;
+import '../data/quote_made.dart' show QuoteReopenApi;
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/approvable.dart' show HeldEdits, PendingOne;
@@ -28,7 +29,7 @@ import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, QuoteDraftApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
+class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, QuoteDraftApi, QuoteReopenApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -244,16 +245,15 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   @override
   Future<EngineResponse> quoteDraft(Map<String, Object?> draft) => _postSent('/engine/quotes/draft', draft);
   @override
+  Future<EngineResponse> quoteReopen(int quotationId) => _postSent('/engine/quotes/reopen', <String, Object?>{'quotationId': quotationId});
+  @override
   Future<EngineResponse> quoteProducts(String text, {double? marginPercent}) => _postSent('/engine/quotes/products', <String, Object?>{'text': text, if (marginPercent != null) 'marginPercent': marginPercent});
   @override
   Future<EngineResponse> attention() => _get('/engine/attention');
-
   @override
   Future<EngineResponse> jobs({String? status}) => _get(status == null ? '/engine/jobs' : '/engine/jobs?status=${Uri.encodeQueryComponent(status)}');
-
   @override
   Future<EngineResponse> parties({String? role}) => _get(role == null ? '/engine/parties' : '/engine/parties?role=${Uri.encodeQueryComponent(role)}');
-
   @override
   Future<EngineResponse> revokeShares({required int documentId, String? shareId}) => _post('/engine/shares/revoke', <String, Object?>{'documentId': documentId, if (shareId != null) 'shareId': shareId});
 

@@ -1,7 +1,9 @@
 // The words of a quote being made: how much, of what, at what. Every figure arrives from the engine and is only written out here.
+import '../../core/plain_words.dart';
 import '../../core/unit_words.dart';
 import '../../data/quote_draft.dart';
 import '../../data/stock.dart' show qtyText;
+import '../../slice_model.dart' show randFromMinor;
 
 export '../../core/unit_words.dart';
 
@@ -22,5 +24,29 @@ String costWords(DraftRow r, String Function(int) money) {
   final each = r.costEachMinor == null ? '' : eachOf(money(r.costEachMinor!), r.unit);
   return '${r.supplierName ?? 'Cost'} $each$packs';
 }
+
+/// "40 measured + 5.6 for cutting", or nothing when no more is bought than was asked for.
+String cutWords(DraftRow r) => r.of != null || r.quantityMilli <= r.askedMilli ? '' : '${qtyText(r.askedMilli)} measured + ${qtyText(r.quantityMilli - r.askedMilli)} for cutting';
+
+/// What became of a line: "Oak laminate: 40 m² plus 5.6 for cutting, R14,030.66. 4 rolls of underlay came with it."
+String lineSaid(DraftView v, String key, {bool came = false}) {
+  final r = v.row(key);
+  if (r == null) return 'Changed.';
+  final more = r.of == null && r.quantityMilli > r.askedMilli;
+  final much = more ? '${howMuch(r.askedMilli, r.unit)} plus ${qtyText(r.quantityMilli - r.askedMilli)} for cutting' : howMuch(r.quantityMilli, r.unit);
+  final along = !came ? '' : v.rows.where((x) => x.of == key).map((x) => ' ${howMuch(x.quantityMilli, x.unit)}${x.unit == null || x.unit == 'each' ? '' : ' of'} ${plain(x.description).toLowerCase()} came with it.').join();
+  return '${plain(r.description)}: $much, ${r.unitPriceMinor == null ? 'no price yet' : randFromMinor(r.netMinor)}.$along';
+}
+
+String vatSaid(DraftView v) => '${v.pricesAre == 'no_vat' ? 'No VAT on this quote.' : 'VAT is on.'} The total is ${randFromMinor(v.grossMinor ?? v.netMinor)}.';
+
+/// "Whole quote at 30.0%. You keep R4,149.06."
+String marginSaid(DraftView v, DraftRow? line) {
+  final m = line == null ? v.marginPercent : line.marginPercent;
+  return '${line == null ? 'Whole quote' : plain(line.description)}${m == null ? '' : ' at ${m.toStringAsFixed(1)}%'}. You keep ${randFromMinor(v.profitMinor)}.';
+}
+
+/// A name short enough for a button.
+String whoShort(String? name) => name == null || name.length > 16 ? 'the customer' : name;
 
 String percentWords(double? m) => m == null ? '' : m < 0 ? 'loses ${(-m).toStringAsFixed(1)}%' : 'keeps ${m.toStringAsFixed(1)}%';

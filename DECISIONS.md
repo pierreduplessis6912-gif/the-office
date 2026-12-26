@@ -768,9 +768,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What goes with a product](docs/decisions/price-list-load.md) (new)
 - [Limits](docs/decisions/price-list-load.md) (new)
 
-### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (8 sections, listed 2026-12-26)
+### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (10 sections, listed 2026-12-26)
 
 - [What is built](docs/decisions/quote-page.md) (new)
+- [One page for the whole life of a quote](docs/decisions/quote-page.md) (new)
+- [Opening a made quote again](docs/decisions/quote-page.md) (new)
 - [Where a price comes from](docs/decisions/quote-page.md) (new)
 - [The cost behind a line](docs/decisions/quote-page.md) (new)
 - [Whole boxes](docs/decisions/quote-page.md) (new)

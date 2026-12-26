@@ -1,29 +1,43 @@
-// Where a quote is made (docs/decisions/quote-page.md): making it IS working on it. Products from the books and the suppliers' lists, what goes with them, what they cost, the margin wheel and the total are on one page from the first line,
-// and one approval at the end makes the quote. The page holds what the person chose; every figure is the engine's. What is half made is kept on the phone until it is made or started over.
+// The one page of a quote (docs/decisions/quote-page.md), from its first line until the customer agrees: making it, changing it later, approving, sending. Products from the books and the suppliers' lists, what goes with them, what they cost, the margin wheel and
+// the total are there from the first line; every tap says what it did, with the way back; and the red button always says what comes next. What was chosen and what happens is in [Making]; every figure is the engine's.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
+import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/goes_with.dart' show GoesWithPage;
 import '../../data/draft_keeper.dart';
-import '../../data/quote_compare.dart' show refusalWords;
+import '../../data/orb_asker.dart';
+import '../../data/quote_compare.dart' show QuoteCompareApi;
 import '../../data/quote_draft.dart';
-import '../../data/sent_once.dart';
+import '../../data/quote_made.dart';
 import '../../engine/engine_api.dart';
+import '../../engine/print_button.dart' show openShareSheet;
+import '../../engine/record_page.dart' show RecordPage;
 import 'maker_customer.dart';
 import 'maker_details.dart';
 import 'maker_dock.dart';
 import 'maker_find.dart';
+import 'maker_fresh.dart';
 import 'maker_row.dart';
+import 'maker_said.dart';
+import 'making.dart';
+import 'making_next.dart';
+import 'quote_workspace_page.dart';
 
 class QuoteMakerPage extends StatefulWidget {
-  const QuoteMakerPage({super.key, required this.api, this.keeper = const PhoneDraftKeeper(), this.clock});
+  const QuoteMakerPage({super.key, required this.api, this.quotationId, this.title = '', this.keeper = const PhoneDraftKeeper(), this.clock});
   final EngineApi api;
+
+  /// The quote to work on; null to make a new one.
+  final int? quotationId;
+  final String title;
   final DraftKeeper keeper;
   final DateTime Function()? clock;
 
@@ -31,363 +45,300 @@ class QuoteMakerPage extends StatefulWidget {
   State<QuoteMakerPage> createState() => _QuoteMakerPageState();
 }
 
-class _QuoteMakerPageState extends State<QuoteMakerPage> {
-  DraftQuote _quote = DraftQuote();
-  DraftView? _view;
-  String? _open;
-
-  /// What the wheel that came with [_view] turns: a line, or all of it.
-  String _wheelFor = 'all';
-  double? _turning;
-  bool _asking = false, _sending = false, _stale = false, _forCustomer = false, _more = false, _carried = false;
-  String? _problem;
-  Timer? _wait;
-  int _seq = 0;
+class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<QuoteMakerPage> {
+  late final Making _m = Making(api: widget.api, keeper: widget.keeper, madeId: widget.quotationId);
+  bool _forCustomer = false, _more = false, _filling = false;
   final TextEditingController _date = TextEditingController(), _until = TextEditingController(), _reference = TextEditingController();
-
-  QuoteDraftApi get _api => widget.api as QuoteDraftApi;
+  final GlobalKey<MakerFindState> _find = GlobalKey<MakerFindState>();
+  final GlobalKey<MakerFreshState> _fresh = GlobalKey<MakerFreshState>();
 
   @override
   void initState() {
     super.initState();
     final d = (widget.clock ?? DateTime.now)();
-    _date.text = '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
-    _until.addListener(_facts);
-    _reference.addListener(_facts);
-    _begin();
+    if (widget.quotationId == null) _m.quote.issuedOn = '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}';
+    _fill();
+    for (final c in <TextEditingController>[_date, _until, _reference]) {
+      c.addListener(_facts);
+    }
+    _m.addListener(_drawn);
+    unawaited(_m.begin());
   }
 
   @override
   void dispose() {
-    _wait?.cancel();
+    _m
+      ..removeListener(_drawn)
+      ..dispose();
     _date.dispose();
     _until.dispose();
     _reference.dispose();
     super.dispose();
   }
 
-  Future<void> _begin() async {
-    final kept = await widget.keeper.read();
-    if (!mounted || kept == null || kept.isEmpty || !_quote.isEmpty) return;   // never over something already started
-    setState(() {
-      _carried = true;
-      _quote = kept;
-      _until.text = kept.validUntil;
-      _reference.text = kept.reference;
-    });
-    if (_quote.lines.isNotEmpty) unawaited(_ask());
+  void _drawn() {
+    _fill();
+    if (mounted) setState(() {});
+  }
+
+  /// The boxes show what the quote says, after it was opened, put back or started over.
+  void _fill() {
+    _filling = true;
+    for (final (c, v) in <(TextEditingController, String)>[(_date, _m.quote.issuedOn), (_until, _m.quote.validUntil), (_reference, _m.quote.reference)]) {
+      if (c.text != v) c.text = v;
+    }
+    _filling = false;
   }
 
   void _facts() {
-    if (_quote.validUntil == _until.text && _quote.reference == _reference.text) return;
-    _quote
-      ..validUntil = _until.text
-      ..reference = _reference.text;
-    _keep();
+    if (!_filling) _m.facts(issuedOn: _date.text, until: _until.text, reference: _reference.text);
   }
 
-  void _keep() => unawaited(widget.keeper.keep(_quote));
+  /// Something was recorded elsewhere (the orb did it, or a card): read the quote again, unless the person is in the middle of changing it.
+  @override
+  void reload() {
+    if (_m.made != null && !_m.changed && !_m.sending && !_m.loading) unawaited(_m.load());
+  }
 
-  /// Something on the quote changed: keep it, and have it worked out again. [soon]: while typing, after a short breath.
-  void _changed({bool soon = false}) {
-    _keep();
-    _problem = null;
-    _wait?.cancel();
-    if (soon) {
-      _seq++;   // what is on its way is about the quote as it was
-      setState(() => _asking = true);
-      _wait = Timer(const Duration(milliseconds: 350), _ask);
-    } else {
-      unawaited(_ask());
+  // ---- the next step ----
+
+  Future<void> _next() async {
+    if (_m.pending == null) {
+      _m.finish();
+      await _m.settled();   // closing a line can set the engine working: the step is about the quote as it then stands
+      if (!mounted || _m.stale) return;
+    }
+    final step = _m.next.step;
+    switch (step) {
+      case NextStep.first:
+        _find.currentState?.start();
+      case NextStep.amount:
+        _fresh.currentState?.show();
+      case NextStep.price:
+        final r = _m.bare;
+        if (r == null) return;
+        _m.choose(r.key);
+        _m.busy(false, why: 'Type a price for ${plain(r.description)}${r.costed ? ', or turn the wheel' : ''}.');
+      case NextStep.customer:
+        await _customer();
+      case NextStep.vat:
+        _m.busy(false, why: 'Is VAT added to these prices? Choose it under the lines.');
+      case NextStep.check:
+      case NextStep.changes:
+        await _approve();
+      case NextStep.send:
+        await _send();
+      case NextStep.accepted:
+        await _accepted();
+      case NextStep.done:
+        await Navigator.of(context).maybePop();
     }
   }
-
-  Future<void> _ask() async {
-    _wait?.cancel();
-    final mine = ++_seq;
-    if (_quote.lines.isEmpty) {
-      return setState(() {
-        _view = null;
-        _turning = null;
-        _asking = _stale = false;
-      });
-    }
-    setState(() => _asking = true);
-    DraftView? got;
-    String? problem;
-    var turns = 'all';
-    try {
-      // the wheel turns the line that is open; where that has no cost it turns the whole quote
-      for (final wheel in <String>[if (_open != null) _open!, 'all']) {
-        turns = wheel;
-        final seen = _view?.costShown ?? true;
-        var r = await _api.quoteDraft(_quote.ask(wheel: seen ? wheel : null));
-        if (r.status != 200 && _view == null) r = await _api.quoteDraft(_quote.ask());   // somebody who may not see costs has no wheel
-        got = parseDraft(r.status, r.body);
-        if (got == null) problem = refusalWords(r.body, 'The quote could not be worked out just now.');
-        if (got == null || got.wheel != null || !got.costShown || got.costedLines == 0 || mine != _seq) break;
-      }
-    } on Object catch (e) {
-      got = null;
-      problem = noAnswerWords(e, other: 'The quote could not be worked out just now.');
-    }
-    if (!mounted || mine != _seq) return;
-    setState(() {
-      _asking = false;
-      _stale = got == null;
-      _problem = got == null ? problem : null;
-      if (got != null) {
-        _view = got;
-        _wheelFor = turns;
-        _turning = null;
-      }
-    });
-  }
-
-  // ---- the lines ----
-
-  void _add(DraftLine line) {
-    setState(() {
-      _quote.lines.add(line);
-      _open = line.key;
-      _carried = false;
-    });
-    _changed();
-  }
-
-  void _addProduct(DraftProduct p) {
-    // a room is measured once: the next thing sold by the same measure starts at the same amount
-    final same = _view?.rows.where((r) => r.of == null && r.unit == p.unit && r.unit != 'each').lastOrNull;
-    _add(DraftLine(key: _quote.freshKey(), itemId: p.itemId, quantityMilli: same?.askedMilli ?? 1000, marginPercent: p.priceFrom == 'margin' ? _view?.marginPercent : null));
-  }
-
-  void _remove(DraftRow r) {
-    setState(() {
-      if (r.of == null) {
-        _quote.lines.removeWhere((l) => l.key == r.key);
-      } else {
-        _quote.line(r.of!)?.companion(r.itemId!).off = true;
-      }
-      _open = null;
-    });
-    _changed();
-  }
-
-  void _setPrice(DraftRow r, int minor) {
-    final line = _quote.line(r.of ?? r.key);
-    if (line == null) return;
-    if (r.of == null) {
-      line
-        ..unitPriceMinor = minor
-        ..marginPercent = null;
-    } else {
-      line.companion(r.itemId!)
-        ..unitPriceMinor = minor
-        ..marginPercent = null;
-    }
-    _changed(soon: true);
-  }
-
-  void _setQuantity(DraftRow r, int milli) {
-    final line = _quote.line(r.of ?? r.key);
-    if (line == null) return;
-    r.of == null ? line.quantityMilli = milli : line.companion(r.itemId!).quantityMilli = milli;
-    _changed(soon: true);
-  }
-
-  // ---- the wheel ----
-
-  DraftRow? get _about {
-    final r = _wheelFor == _open ? _view?.row(_open) : null;
-    return r != null && r.costed ? r : null;
-  }
-
-  double? get _percent => _turning ?? (_about == null ? _view?.marginPercent : _about!.marginPercent);
-
-  void _let(double v) {
-    final view = _view, wheel = view?.wheel;
-    if (view == null || wheel == null) return;
-    _quote.turn(view.rows.where((r) => wheel.keys.contains(r.key)), v);
-    setState(() => _turning = v);
-    _changed();
-  }
-
-  // ---- making it ----
 
   Future<void> _customer() async {
     final c = await chooseCustomer(context, widget.api);
-    if (c == null || !mounted) return;
-    setState(() {
-      _quote.customer = c;
-      _problem = null;
-    });
-    _keep();
+    if (c != null && mounted) _m.setCustomer(c);
   }
 
-  Future<void> _make() async {
-    if (_quote.customer == null) await _customer();
-    final view = _view;
-    if (!mounted || _quote.customer == null || view == null || _asking) return;
-    final bare = view.rows.where((r) => r.unitPriceMinor == null).firstOrNull;
-    if (bare != null) {
-      return setState(() {
-        _open = bare.key;
-        _problem = 'Give ${plain(bare.description)} a price first.';
-      });
-    }
-    setState(() {
-      _sending = true;
-      _problem = null;
-    });
-    _quote.issuedOn = _date.text;
-    final sent = await sendForm(context, widget.api, 'quotation.create', _quote.proposal(view), 'Made on the quote page');
+  Future<void> _approve() async {
+    if (_m.view == null) return;
+    _m
+      ..hush()
+      ..busy(true);
+    final p = _m.proposal, messenger = ScaffoldMessenger.maybeOf(context);
+    final sent = await sendAndDecide(context, widget.api, p.capability, p.payload, 'Made on the quote page', keepsInput: true);
     if (!mounted) return;
-    setState(() {
-      _sending = false;
-      _problem = sent.problem;
-    });
+    _m.busy(false, why: sent.problem);
     if (!sent.settled && !sent.waiting) return;
-    await widget.keeper.forget();
+    final id = sent.documentId ?? _m.made?.id;
+    if (sent.approved && id != null && await _m.becomes(id)) return;
+    // left for later, or somebody else approves it: this page is finished with
+    if (_m.made == null) await widget.keeper.forget();
     if (!mounted) return;
-    if (sent.waiting) ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(content: Text(sentToWait)));
+    messenger?.showSnackBar(SnackBar(content: Text(sent.said ?? sentToWait)));
     Navigator.of(context).pop();
   }
 
-  void _over() {
-    setState(() {
-      _quote = DraftQuote();
-      _open = null;
-      _carried = _more = false;
-      _until.clear();
-      _reference.clear();
-    });
-    unawaited(widget.keeper.forget());
-    _ask();
+  Future<void> _send() async {
+    final id = _m.made?.id;
+    if (id == null) return;
+    final went = await openShareSheet(context, widget.api, 'document/$id', documentId: id);
+    if (went && mounted) await _m.wentOut();
+  }
+
+  Future<void> _accepted() async {
+    final id = _m.made?.id;
+    if (id == null) return;
+    _m
+      ..hush()
+      ..busy(true);
+    final sent = await sendAndDecide(context, widget.api, 'quotation.accept', <String, Object?>{'quotationId': id}, 'The customer agreed');
+    if (!mounted) return;
+    _m.busy(false, why: sent.problem);
+    if (sent.approved && await _m.load()) {
+      _m.tell('Accepted. Well done.');
+    } else if (sent.said != null && sent.problem == null) {
+      _m.tell(sent.said!);
+    }
+  }
+
+  // ---- leaving ----
+
+  Future<void> _leave() async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Leave without these changes?'),
+        content: const Text('The quote stays as it was approved.'),
+        actions: [
+          TextButton(key: const Key('maker-leave'), onPressed: () => Navigator.of(c).pop(true), child: const Text('Leave', style: TextStyle(color: OfficeColors.quiet))),
+          TextButton(key: const Key('maker-stay'), onPressed: () => Navigator.of(c).pop(false), child: const Text('Keep working')),
+        ],
+      ),
+    );
+    if (go == true && mounted) Navigator.of(context).pop();
+  }
+
+  /// The orb on a made quote answers about that quote; whatever it did, the page reads the quote again.
+  Future<OrbAnswer?> _ask(String sentence, String? previous) async {
+    final answer = await OrbAsker.forPage(widget.api, 'quotation', _m.made!.id).ask(sentence, previous);
+    if (mounted) reload();
+    return answer;
+  }
+
+  void _workspace({bool instead = false}) {
+    final id = _m.made?.id ?? widget.quotationId;
+    if (id == null) return;
+    final route = MaterialPageRoute<void>(builder: (_) => widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: id, title: widget.title.isEmpty ? _m.quote.customer?.name ?? 'Quote' : widget.title) : RecordPage(api: widget.api, kind: 'document', id: id));
+    instead ? Navigator.of(context).pushReplacement(route) : Navigator.of(context).push(route);
   }
 
   // ---- the page ----
 
   Widget _row(DraftRow r) {
-    final w = _view!.wheel, turned = _turning != null && w != null && w.keys.contains(r.key), at = turned ? w.step(_turning!) : 0, open = _open == r.key && !_forCustomer;
-    final each = turned ? w.unitPrices[r.key]![at] : r.unitPriceMinor, line = _quote.line(r.key);
+    final view = _m.view!, w = view.wheel, turned = _m.turning != null && w != null && w.keys.contains(r.key), at = turned ? w.step(_m.turning!) : 0, open = _m.open == r.key && !_forCustomer;
+    final each = turned ? w.unitPrices[r.key]![at] : r.unitPriceMinor, line = _m.quote.line(r.key);
     return MakerRow(
       row: r,
       open: open,
       forCustomer: _forCustomer,
-      costShown: _view!.costShown,
+      costShown: view.costShown,
       unitPriceMinor: each,
       netMinor: turned ? w.lineNets[r.key]![at] : r.netMinor,
-      marginPercent: turned ? _turning : r.marginPercent,
-      onTap: _forCustomer ? null : () {
+      marginPercent: turned ? _m.turning : r.marginPercent,
+      onTap: _forCustomer || _m.locked ? null : () {
         FocusManager.instance.primaryFocus?.unfocus();
-        setState(() => _open = open ? null : r.key);
-        unawaited(_ask());
+        open ? _m.finish() : _m.choose(r.key);
       },
       tools: !open ? null : MakerTools(
         key: ValueKey<String>('tools-${r.key}'),
         row: r,
         unitPriceMinor: each,
-        onQuantity: (q) => _setQuantity(r, q),
-        onPrice: (p) => _setPrice(r, p),
-        onRemove: () => _remove(r),
-        onWhole: r.of != null || line == null ? null : (v) {
-          line.wholePacks = v;
-          _changed();
+        onQuantity: (q) => _m.setQuantity(r, q),
+        onPrice: (p) => _m.setPrice(r, p),
+        onRemove: () => _m.remove(r),
+        onDone: () {
+          FocusManager.instance.primaryFocus?.unfocus();
+          _m.finish();
         },
-        onGoesWith: r.of != null || r.itemId == null || !_view!.costShown ? null : () async {
+        onWhole: r.of != null || line == null || line.exact ? null : (v) => _m.setWhole(r, v),
+        onGoesWith: r.of != null || r.itemId == null || !view.costShown || (line?.exact ?? true) ? null : () async {
           await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoesWithPage(api: widget.api, itemId: r.itemId!, name: plain(r.description), unit: r.unit ?? 'each')));
-          if (mounted) unawaited(_ask());
+          if (mounted) unawaited(_m.ask());
         },
-        onUnit: r.itemId != null || line == null ? null : (u) {
-          line.unit = u.isEmpty ? null : u;
-          _changed(soon: true);
-        },
+        onUnit: r.itemId != null || line == null ? null : (u) => _m.setUnit(r, u),
       ),
     );
   }
 
   List<Widget> _below(DraftView? view) => <Widget>[
-        MakerFind(api: _api, marginPercent: view?.marginPercent == null || view!.marginPercent! < 0 ? null : view.marginPercent, onProduct: _addProduct, onWords: (t) => _add(DraftLine(key: _quote.freshKey(), description: t))),
-        if (view == null && !_asking) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Start typing a product, a supplier or the work to be done. What it costs, what goes with it and the total come up as you go.', style: TextStyle(color: OfficeColors.quiet, height: 1.4))),
+        if (_m.pending != null)
+          MakerFresh(key: _fresh, pending: _m.pending!, same: _m.sameMeasure, onAdd: _m.add, onNotNow: _m.notNow)
+        else if (!_m.locked)
+          MakerFind(key: _find, api: widget.api as QuoteDraftApi, marginPercent: view?.marginPercent == null || view!.marginPercent! < 0 ? null : view.marginPercent, onProduct: (p) => _m.start(Pending.product(p)), onWords: (t) => _m.start(Pending.words(t))),
+        if (view == null && _m.pending == null && !_m.asking) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Start typing a product, a supplier or the work to be done. What it costs, what goes with it and the total come up as you go.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
         MakerDetails(
           open: _more,
+          locked: _m.locked,
           date: _date,
           until: _until,
           reference: _reference,
           // a business that has not said whether it is registered is asked here; nothing is assumed
-          askVat: view != null && (view.vatRegistered == null || _more),
-          pricesAre: _quote.pricesAre ?? view?.pricesAre,
-          onVat: (are) {
-            _quote.pricesAre = are;
-            _changed();
-          },
+          askVat: view != null && view.pricesAre.isEmpty,
+          onVat: _m.setVat,
           onOpen: () => setState(() => _more = !_more),
-          onOver: _quote.isEmpty ? null : _over,
+          onOver: _m.made != null || (_m.quote.isEmpty && _m.pending == null) ? null : _m.startOver,
+          onCompare: _m.made == null || _m.locked || _m.changed || widget.api is! QuoteCompareApi ? null : _workspace,
+          onHistory: _m.made == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: _m.made!.id))),
         ),
       ];
 
+  Widget _shut(String why) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(why, key: const Key('maker-shut'), style: const TextStyle(fontSize: 16, height: 1.4)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            TextButton(key: const Key('maker-read-again'), onPressed: _m.load, child: const Text('Try again')),
+            TextButton(key: const Key('maker-look'), onPressed: () => _workspace(instead: true), child: const Text('Look at the quote')),
+          ]),
+        ]),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final view = _view, who = _quote.customer;
-    return PageTag.room('quotes', label: 'A new quote', child: Scaffold(
-      backgroundColor: OfficeColors.daylight,
-      body: SafeArea(
-        bottom: false,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
-            child: Row(children: [
-              Expanded(child: Crumb(path: const <String>['Quotes', 'New'], onBack: (_) => Navigator.of(context).maybePop())),
-              if (view != null) FilterChip(key: const Key('maker-customer-sees'), label: const Text('Customer sees'), selected: _forCustomer, onSelected: (v) => setState(() => _forCustomer = v)),
-            ]),
-          ),
-          Expanded(
-            // all of it stays built, so what is typed in the search is not lost when it scrolls away
-            child: SingleChildScrollView(padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom > 0 ? 260 : 24), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    InkWell(
-                      key: const Key('maker-who'),
-                      onTap: _forCustomer ? null : _customer,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                        child: Text(who?.name ?? 'Who is it for?', style: officeFigure(size: 24, color: who == null ? OfficeColors.orb : OfficeColors.ink)),
-                      ),
-                    ),
-                    if (_carried) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Carried on from where you left off.', key: Key('maker-carried'), style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
-                    if (view != null) for (final r in view.rows) _row(r),
-                    if (_forCustomer) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Your cost and what you keep are never on the customer’s side.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))) else ..._below(view),
-                    if (view == null && _stale)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_problem ?? '', key: const Key('maker-problem'), style: const TextStyle(color: OfficeColors.orb)), TextButton(key: const Key('maker-again'), onPressed: _ask, child: const Text('Try again'))]),
-                      ),
-                  ])),
-          ),
-          if (view != null)
-            MakerDock(
-              view: view,
-              turning: _turning,
-              percent: _percent,
-              about: _about == null ? null : plain(_about!.description),
-              usual: _about?.usualMarginPercent,
-              forCustomer: _forCustomer,
-              busy: _asking || _sending || _turning != null,
-              stale: _stale,
-              problem: _problem,
-              typing: MediaQuery.viewInsetsOf(context).bottom > 0,
-              onTurn: (v) => setState(() {
-                _seq++;   // an answer about where the wheel was must not pull it back
-                _turning = v;
-              }),
-              onLet: _let,
-              onWhole: () {
-                setState(() => _open = null);
-                _ask();
-              },
-              onMake: _make,
-              onAgain: _ask,
+    final view = _m.view, who = _m.quote.customer, made = _m.made, shut = _m.shut, typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final opening = widget.quotationId != null && made == null, stage = _m.stage;
+    final page = PopScope(
+      canPop: !_m.changed,
+      onPopInvokedWithResult: (gone, _) {
+        if (!gone) unawaited(_leave());
+      },
+      child: Scaffold(
+        backgroundColor: OfficeColors.daylight,
+        body: SafeArea(
+          bottom: false,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+              child: Row(children: [
+                Expanded(child: Crumb(path: <String>['Quotes', made?.number != null ? '#${made!.number}' : widget.quotationId != null ? 'Quote' : 'New'], onBack: (_) => Navigator.of(context).maybePop())),
+                if (view != null) FilterChip(key: const Key('maker-customer-sees'), label: const Text('Customer sees'), selected: _forCustomer, onSelected: (v) => setState(() => _forCustomer = v)),
+              ]),
             ),
-        ]),
+            if (opening)
+              shut == null ? const Padding(padding: EdgeInsets.all(20), child: Text('Reading…', style: TextStyle(color: OfficeColors.quiet))) : _shut(shut)
+            else ...[
+              InkWell(
+                key: const Key('maker-who'),
+                onTap: _forCustomer || made != null ? null : _customer,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                  child: Text(who?.name ?? 'Who is it for?', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.orb : OfficeColors.ink)),
+                ),
+              ),
+              if (!typing) MakerStage(at: stage.at, words: stage.words),
+              Expanded(
+                child: Stack(children: [
+                  // all of it stays built, so what is typed in the search is not lost when it scrolls away
+                  SingleChildScrollView(
+                    padding: EdgeInsets.only(bottom: typing ? 260 : 96),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (_m.carried) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Carried on from where you left off.', key: Key('maker-carried'), style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+                      if (view != null) for (final r in view.rows) _row(r),
+                      if (_forCustomer) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Your cost and what you keep are never on the customer’s side.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))) else ..._below(view),
+                    ]),
+                  ),
+                  if (_m.said != null && !typing) Positioned(left: 0, right: 0, bottom: 0, child: MakerSaid(said: _m.said!, onUndo: _m.undo)),
+                ]),
+              ),
+              MakerDock(making: _m, typing: typing, forCustomer: _forCustomer, onNext: _next, onAgain: _m.next.step == NextStep.accepted ? _send : null),
+            ],
+          ]),
+        ),
       ),
-    ));
+    );
+    if (made == null || _m.changed) return PageTag.room('quotes', label: made == null ? 'A new quote' : 'Quote: ${who?.name ?? ''}', child: page);
+    return PageTag(kind: 'quotation', id: made.id, label: 'Quote: ${who?.name ?? ''}', ask: _ask, child: page);
   }
 }

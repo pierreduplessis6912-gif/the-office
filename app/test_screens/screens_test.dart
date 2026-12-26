@@ -199,27 +199,35 @@ final Map<String, Scene> scenes = <String, Scene>{
   '94 making a quote': (c) async {
     await c.room('quotes');
     await c.tap(find.byKey(const Key('quotes-add')));
-    Future<void> add(String letters, Finder what) async {
+    await c.shoot('empty');
+    Future<void> choose(String letters, Finder what) async {
       await c.t.enterText(find.byKey(const Key('maker-find')), letters);
       await c.settle();
       if (letters == 'weath') await c.shoot('finding');
       await c.tap(what);
     }
 
-    await add('weath', find.textContaining('weathered oak').last);
-    await c.t.enterText(find.byKey(const Key('maker-quantity')), '40');
-    await c.settle();
-    await add('fit', find.text('Fitting labour').last);
-    await add('Move the piano', find.byKey(const Key('maker-as-typed')));
-    await c.t.enterText(find.byKey(const Key('maker-price')), '450');
-    FocusManager.instance.primaryFocus?.unfocus();
-    await c.settle();
-    await c.shoot('a line open');
+    await choose('weath', find.textContaining('weathered oak').last);
+    await c.shoot('how much');
+    await c.t.enterText(find.byKey(const Key('fresh-much')), '40');
+    await c.tap(find.byKey(const Key('fresh-done')));
+    await c.shoot('added');
+    await choose('fit', find.text('Fitting labour').last);
+    await c.shoot('the same measure');
+    await c.tap(find.byKey(const Key('fresh-same')));
+    await choose('Move the piano', find.byKey(const Key('maker-as-typed')));
+    await c.t.enterText(find.byKey(const Key('fresh-price')), '450');
+    await c.shoot('own words');
+    await c.tap(find.byKey(const Key('fresh-done')));
     await c.tap(find.byKey(const Key('maker-row-l1')));
+    await c.shoot('a line open');
+    await c.tap(find.byKey(const Key('maker-aim-line')));
     await c.tap(find.byKey(const Key('margin-plus')));
     await c.shoot('its own margin');
-    await c.tap(find.byKey(const Key('maker-whole-quote')));
-    await c.shoot('whole');
+    await c.tap(find.byKey(const Key('maker-row-l1')));
+    await c.tap(find.byKey(const Key('maker-vat')));
+    await c.shoot('no vat');
+    await c.tap(find.byKey(const Key('maker-undo')));
     await c.lower();
     await c.tap(find.byKey(const Key('maker-customer-sees')));
     await c.shoot('customer sees');
@@ -227,7 +235,37 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('maker-make')));
     await c.shoot('who');
     await c.tap(find.text('Mrs Naidoo').last);
+    await c.shoot('ready');
+    await c.tap(find.byKey(const Key('maker-make')));
     await c.shoot('approve');
+    await c.tap(find.byKey(const Key('here-approve')));
+    await c.settle(20);
+    await c.shoot('approved');
+    await c.tap(find.byKey(const Key('maker-make')));
+    await c.shoot('send');
+    await c.t.tapAt(const Offset(20, 40));
+    await c.settle();
+    await c.tap(find.byKey(const Key('maker-row-l1')));
+    await c.t.enterText(find.byKey(const Key('maker-quantity')), '60');
+    await c.settle();
+    await c.tap(find.byKey(const Key('maker-done')));
+    await c.shoot('changed');
+    await c.tap(find.byKey(const Key('maker-make')));
+    await c.shoot('the change');
+    await c.tap(find.byKey(const Key('here-no')));
+    await c.tap(find.text('Quotes').last);
+    await c.shoot('leaving');
+    await c.tap(find.byKey(const Key('maker-leave')));
+  },
+  '97 comparing on a made quote': (c) async {
+    await c.room('quotes');
+    await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-')).first);
+    await c.settle(20);
+    await c.shoot('the quote');
+    await c.tap(find.byKey(const Key('maker-compare')));
+    await c.settle(20);
+    await c.shoot();
+    await c.lower();
   },
   '95 price list': (c) async {
     pickListFile = () async => ('Floornet July 2026.pdf', File('../tools/fixtures/price-lists/two-tables.pdf').readAsBytesSync());

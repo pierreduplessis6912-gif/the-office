@@ -50,6 +50,7 @@ class MakerRow extends StatelessWidget {
                   Expanded(child: Text(priced ? '${howMuch(row.quantityMilli, row.unit)} at ${randFromMinor(unitPriceMinor!)}' : '${howMuch(row.quantityMilli, row.unit)}, no price yet', style: priced ? quiet : quiet.copyWith(color: OfficeColors.orb))),
                   if (kept.isNotEmpty) Text(kept, style: quiet.copyWith(color: !row.costed || m == null ? OfficeColors.quiet : m < 0 ? OfficeColors.orb : _good)),
                 ]),
+                if (!forCustomer && cutWords(row).isNotEmpty) Text(cutWords(row), style: quiet),
                 if (costShown && !forCustomer && row.itemId != null) Text(costWords(row, randFromMinor), style: quiet),
               ]),
             ),
@@ -63,12 +64,12 @@ class MakerRow extends StatelessWidget {
 
 /// What can be changed about a line. What was typed is sent on after a short breath; the figures come back from the engine.
 class MakerTools extends StatefulWidget {
-  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, this.onWhole, this.onUnit, this.onGoesWith});
+  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, required this.onDone, this.onWhole, this.onUnit, this.onGoesWith});
   final DraftRow row;
   final int? unitPriceMinor;
   final ValueChanged<int> onQuantity;
   final ValueChanged<int> onPrice;
-  final VoidCallback onRemove;
+  final VoidCallback onRemove, onDone;
 
   /// Whole boxes or rolls, for a product that comes in them.
   final ValueChanged<bool>? onWhole;
@@ -132,7 +133,7 @@ class _MakerToolsState extends State<MakerTools> {
         IconButton(key: const Key('maker-less'), tooltip: 'One less', onPressed: _milli > 1000 ? () => _by(-1000) : null, icon: const Icon(Icons.remove)),
         Expanded(
           flex: 4,
-          child: TextField(key: const Key('maker-quantity'), controller: _quantity, focusNode: _quantityAt, keyboardType: digits, textAlign: TextAlign.center, decoration: box(unit.isEmpty ? 'How many' : unit), onTap: () => _quantity.selection = TextSelection(baseOffset: 0, extentOffset: _quantity.text.length), onChanged: (t) {
+          child: TextField(key: const Key('maker-quantity'), controller: _quantity, focusNode: _quantityAt, keyboardType: digits, textAlign: TextAlign.center, decoration: box(unit.isEmpty ? 'How many' : unit == 'm²' && r.of == null ? 'm² measured' : unit), onTap: () => _quantity.selection = TextSelection(baseOffset: 0, extentOffset: _quantity.text.length), onChanged: (t) {
             final q = quantityToMilli(t);
             if (q != null) _set(q);
           }),
@@ -147,14 +148,14 @@ class _MakerToolsState extends State<MakerTools> {
           }),
         ),
       ]),
-      if (r.wastagePercent > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${howMuch(r.askedMilli, r.unit)} measured, plus ${qtyText((r.wastagePercent * 1000).round())}% for cutting', style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
       if (widget.onUnit != null) TextField(key: const Key('maker-unit'), controller: _unit, maxLength: 20, decoration: box('Counted in (m², hours), if anything').copyWith(counterText: ''), onChanged: (t) => widget.onUnit!(t.trim())),
       const SizedBox(height: 6),
       Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (widget.onWhole != null && r.packUnit != null) FilterChip(key: const Key('maker-whole'), label: Text('Whole ${many(r.packUnit!, 2000)}'), selected: r.packsWhole, onSelected: widget.onWhole),
         if (widget.onGoesWith != null) TextButton(key: const Key('maker-goes-with'), onPressed: widget.onGoesWith, child: const Text('What goes with it')),
-        TextButton(key: const Key('maker-remove'), onPressed: widget.onRemove, child: const Text('Remove')),
+        TextButton(key: const Key('maker-remove'), onPressed: widget.onRemove, child: Text(r.of == null ? 'Remove' : 'Leave it out')),
       ]),
+      Align(alignment: Alignment.centerRight, child: FilledButton(key: const Key('maker-done'), style: FilledButton.styleFrom(backgroundColor: OfficeColors.ink, minimumSize: const Size(96, 48)), onPressed: widget.onDone, child: const Text('Done'))),
     ]);
   }
 }
