@@ -9,8 +9,10 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'record_page.dart';
 import 'quotation_form.dart';
+import '../features/quoting/quote_maker_page.dart';
 import '../features/quoting/quote_workspace_page.dart';
 import '../data/quote_compare.dart' show QuoteCompareApi;
+import '../data/quote_draft.dart' show QuoteDraftApi;
 
 class QuotesRoom extends StatefulWidget {
   final EngineApi api;
@@ -67,6 +69,13 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
+  /// A quote is made on its own page, where its cost and margin are; without an engine that can work it out (the recorded demo) the plain form stands in.
+  Future<void> _new() async {
+    if (widget.api is! QuoteDraftApi) return setState(() => _adding = true);
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QuoteMakerPage(api: widget.api)));
+    if (mounted) await _load();
+  }
+
   Widget _row(AssistantQuote q) {
     const grey = TextStyle(fontSize: 12, color: Color(0xFF6B625B));
     final title = q.number == null ? q.customer : '${q.customer} · #${q.number}';
@@ -107,7 +116,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
         Row(children: [
-          ActionChip(key: const Key('quotes-add'), avatar: const Icon(Icons.add), label: const Text('New quotation'), onPressed: () => setState(() => _adding = true)),
+          ActionChip(key: const Key('quotes-add'), avatar: const Icon(Icons.add), label: const Text('New quotation'), onPressed: _new),
           const Spacer(),
           IconButton(key: const Key('quotes-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),
         ]),

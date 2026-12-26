@@ -43,6 +43,11 @@ async function main() {
   if (vinyl && store) { await step('stock', 'stock.receive', { itemId: vinyl, locationId: store, quantityMilli: 84500, receivedOn: day(-20), unitCostMinor: 24350 }); await step('stock', 'stock.receive', { itemId: under, locationId: store, quantityMilli: 12000, receivedOn: day(-20), unitCostMinor: 3100 }); }
   await step('prices', 'item.price', { itemId: vinyl, unitPriceMinor: 38500, currency: 'ZAR', effectiveFrom: day(-60) });
 
+  const roll = await item('UND-ROLL', 'Foam underlay, 3 mm', 'roll', { preferredSupplierId: floornet }), fitting = await item('FIT-1', 'Fitting labour', 'm2');
+  await step('supplier list', 'supplier_prices.import', { supplierId: floornet, effectiveFrom: day(-30), rows: [{ itemId: vinyl, unit: 'm2', costMinor: 24350 }, { itemId: under, unit: 'm2', costMinor: 3100 }, { itemId: roll, unit: 'roll', costMinor: 46500 }] });
+  await step('prices', 'item.price', { itemId: fitting, unitPriceMinor: 9500, currency: 'ZAR', effectiveFrom: day(-60) });
+  await step('what goes with it', 'item.system.set', { itemId: vinyl, wastagePercent: 10, companions: [{ itemId: roll, unit: 'roll', rule: { kind: 'coverage', coverageMilli: 15000 } }] });
+
   const job = (what, party, on, address) => step(what, 'job.create', { partyId: party, description: what, ...(address ? { siteAddress: address } : {}), ...(on ? { scheduledOn: on } : {}) }, ['jobId', 'id']);
   const showroom = ids.job = await job('Vinyl floor in the showroom and the passage behind the reception', dube, day(0), 'Unit 14, The Marina Business Park, Richards Bay');
   const blinds = await job('Block-out blinds, main bedroom', naidoo, day(3), '8 Pelican Crescent, Meerensee');

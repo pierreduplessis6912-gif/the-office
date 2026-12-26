@@ -48,6 +48,7 @@ Legend for the columns: **E** engine, **C** CI-tested, **R** real platform, **V*
 | Supplier price lists, piece A: record, preview and price in force | Inventory / Purchasing | ✓ | ✓ | ✓ | - | ✓ | - | ✓ | Built 2026-12-19, no schema change (event `supplier.priced`). `supplier_prices.preview` (rows against items: new, changed with percent, unchanged, not matched with suggestions, big jumps), `supplier_prices.import` (one held approval per list), `supplier_prices.find` (price in force per supplier, item and unit, as at a date, with history). Cost and recommended retail per unit of the item; no expiry; the supplier's code is remembered. Reading Excel/PDF into rows, the app screens, ordering (B) and quoting (C) not built. tools/capability-supplier-prices.test.js (30), 8 breakages. |
 | Supplier prices, piece B: listed price steers reorder, comparison, order line vs list | Inventory / Purchasing | ✓ | ✓ | ✓ | - |
 | Supplier prices at goods received and bill: above-list advice | Inventory / Purchasing | ✓ | ✓ | ✓ | - |
+| A quote while it is being made (quotes.draft, quotes.products): products, what goes with them, cost, margin wheel, totals; nothing kept | Quoting | ✓ | ✓ | ✓ | - |
 | Quote cost and margin per line (quotes.cost), wanted-margin price | Quoting / Inventory | ✓ | ✓ | ✓ | - |
 | Product systems (item.system.set, item_systems.find/build): companions, wastage, whole-unit rounding | Quoting / Inventory | ✓ | ✓ | ✓ | - |
 | Quote scenarios (what-if options on a finished quote) and quotes.compare side-by-side | Quoting | ✓ | ✓ | ✓ | - |

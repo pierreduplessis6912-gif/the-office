@@ -6,6 +6,7 @@ import '../../data/auth_api.dart';
 import '../../engine/engine_mode.dart';
 import 'session_store.dart';
 import 'sign_in_flow.dart';
+import '../../data/draft_keeper.dart';
 
 enum AuthPhase { starting, signedOut, ready, notEngine, offline, updateRequired }
 
@@ -48,6 +49,7 @@ class AuthController extends ChangeNotifier {
 
   Future<void> signOut() async {
     await store.clear();
+    await const PhoneDraftKeeper().forget();   // a quote half made is not left for the next person
     token = null;
     notice = null;
     _set(AuthPhase.signedOut);

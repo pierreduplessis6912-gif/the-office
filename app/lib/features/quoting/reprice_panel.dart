@@ -9,7 +9,7 @@ import '../../engine/engine_api.dart';
 import '../../core/ui/approval_here.dart';
 import '../../slice_model.dart' show randFromMinor;
 import 'compare_parts.dart';
-import 'margin_dial.dart';
+import 'margin_wheel.dart';
 
 class RepricePanel extends StatefulWidget {
   final EngineApi api;
@@ -116,7 +116,7 @@ class _RepricePanelState extends State<RepricePanel> {
           const Expanded(child: Text('Price the quote at a margin', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: compareInk))),
           TextButton(key: const Key('reprice-close'), onPressed: () => setState(() => _open = false), child: const Text('Close')),
         ]),
-        MarginDial(value: _value, marker: widget.original.marginPercent, enabled: !_sending && !_sent, onChanged: _turned, onEnd: _letGo),
+        MarginWheel(value: _value, marker: widget.original.marginPercent, enabled: !_sending && !_sent, onChanged: _turned, onEnd: _letGo),
         if (shown != null) ...[
           Text(randFromMinor(shown.netMinor), key: const Key('reprice-figure'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: compareInk)),
           Text('before tax \u00B7 cost ${randFromMinor(shown.costMinor)} \u00B7 keeps ${randFromMinor(shown.profitMinor)}', style: const TextStyle(fontSize: 12.5, color: compareSoft)),

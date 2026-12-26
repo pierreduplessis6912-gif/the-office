@@ -24,6 +24,7 @@ import type { EnginePermission } from "./permissions";
 import { unappliedCreditForParty } from "./ledger";
 import { bankAccounts, checkedBankAccount, checkAddInput, checkBankTransferInput, planBankTransfer, type BankTransferInput, planAdd as planBankAccountAdd } from "./bank-accounts";
 import { allQuotations, checkDate, checkLines, checkReference, planQuotationAcceptance, planQuotationRevision, type QuoteLine } from "./quotations";
+import { checkDraftInput, checkProductsInput, quoteDraft, quoteProducts, type DraftInput, type ProductsInput } from "./quote-draft";
 import { checkCustomer, checkNewCustomer, checkPricesAre, quoteLines, quoteTotals, stillToSay, type NewCustomer, type PricesAre } from "./spoken-quote";
 import { documentTotals as sumTotals } from "./money";
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, vatSummary, type ProfileChange } from "./business";
@@ -2336,7 +2337,17 @@ export const quotesCompare: ReadCapability<CompareInput> = {
   validate: (params) => checkCompareInput(params),
   async run(env, _viewer, v) { return { ...(await compareQuote(env, v)), derivedBy: "quote-scenarios.compareQuote" }; },
 };
-export const READS: readonly ReadCapability<any>[] = [recordsFind, ...STORY_READS, businessCardRead, papersFind, quotesCompare, itemSystemsFind, itemSystemsBuild, quotesCost, supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const quotesDraft: ReadCapability<DraftInput> = {
+  id: "quotes.draft", label: "A quote while it is being made", permissions: ["quotation.manage"],
+  validate: (params) => checkDraftInput(params),
+  async run(env, viewer, v) { return { ...(await quoteDraft(env, v, showValue(viewer))), derivedBy: "quote-draft.quoteDraft" }; },
+};
+export const quotesProducts: ReadCapability<ProductsInput> = {
+  id: "quotes.products", label: "Finding a product to quote", permissions: ["quotation.manage"],
+  validate: (params) => checkProductsInput(params),
+  async run(env, viewer, v) { return { ...(await quoteProducts(env, v, showValue(viewer))), derivedBy: "quote-draft.quoteProducts" }; },
+};
+export const READS: readonly ReadCapability<any>[] = [quotesDraft, quotesProducts, recordsFind, ...STORY_READS, businessCardRead, papersFind, quotesCompare, itemSystemsFind, itemSystemsBuild, quotesCost, supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

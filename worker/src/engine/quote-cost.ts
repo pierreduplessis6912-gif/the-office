@@ -32,9 +32,12 @@ export async function costOfLine(env: Env, itemId: number, unit: string | null, 
     const perKit = u === "stock" ? per : (per * BigInt(u.factorMicro)) / 1_000_000n;
     return { ok: true, costMinor: Number(halfUp(perKit * BigInt(quantityMilli), 1_000_000_000_000n)), perLineUnitMilli: perKit, supplierId: 0, supplierName: "the parts' suppliers" };
   }
-  if (item.preferredSupplierId === null) return { ok: false, reason: "no_preferred_supplier" };
   if (!cache.has(itemId)) cache.set(itemId, await comparePrices(env, itemId, asOf));
-  const pref = cache.get(itemId)!.prices.find((p) => p.supplierId === item.preferredSupplierId && p.preferred);
+  const listed = cache.get(itemId)!.prices;
+  // nobody was chosen, but only one supplier lists it: there is nothing to choose between, so that is what it costs. With two or more it is never guessed.
+  const only = item.preferredSupplierId === null && new Set(listed.map((p) => p.supplierId)).size === 1;
+  if (item.preferredSupplierId === null && !only) return { ok: false, reason: "no_preferred_supplier" };
+  const pref = listed.find((p) => only || (p.supplierId === item.preferredSupplierId && p.preferred));
   if (!pref) return { ok: false, reason: "no_listed_cost" };
   const factor = BigInt(u === "stock" ? 1_000_000 : u.factorMicro);
   const perLineUnitMilli = BigInt(pref.costPerStockMilliMinor) * factor;                    // thousandths of a cent per ONE line unit, scaled by 1e6

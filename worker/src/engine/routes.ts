@@ -346,6 +346,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       throw e;
     }
   }
+  if (request.method === "POST" && (path === "/engine/quotes/draft" || path === "/engine/quotes/products")) {   // the page a quote is made on (quote-draft.ts): it only works things out, nothing is kept
+    const b = await request.json().catch(() => null);
+    if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    return answer(await invokeRead(env, member, path.endsWith("/draft") ? "quotes.draft" : "quotes.products", b));
+  }
   if (request.method === "POST" && path === "/engine/quotes/cost") {
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });

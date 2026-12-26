@@ -105,6 +105,12 @@ export interface BuildLine {
 }
 const COST_WHY: Record<NoCostReason, string> = { no_item: "no item", item_missing: "the item no longer exists", unit_unknown: "a unit the item does not have", no_preferred_supplier: "the item has no preferred supplier", no_listed_cost: "the preferred supplier has no listed cost for it" };
 
+/** How much of a companion goes with so much of the main product (thousandths of its own unit), rounded UP to whole units: you buy whole tubs and rolls. */
+export function companionMilli(rule: CompanionRule, mainStockMilli: bigint): number {
+  const raw = rule.kind === "per_main" ? ceilDiv(mainStockMilli * BigInt(rule.perMainMilli), 1000n) : rule.kind === "coverage" ? ceilDiv(mainStockMilli * 1000n, BigInt(rule.coverageMilli)) : BigInt(rule.quantityMilli);
+  return Number(ceilDiv(raw, 1000n) * 1000n);
+}
+
 /** Everything it takes to do `quantity` of a main product: the main product with its wastage (whole packs when asked for in a pack), then each companion worked out from that and rounded up to whole units, each with its listed cost; and, with a margin, the price that keeps it. */
 export async function buildSystem(env: Env, input: BuildInput) {
   const main = await itemProfile(env, input.itemId);
@@ -130,8 +136,7 @@ export async function buildSystem(env: Env, input: BuildInput) {
   for (const c of sys?.companions ?? []) {
     const it = await itemProfile(env, c.itemId);
     if (!it) { lines.push({ role: "companion", itemId: c.itemId, itemName: `item ${c.itemId}`, unit: c.unit, quantityMilli: 0, rule: c.rule, costed: false, costWhy: "the item no longer exists" }); continue; }
-    const raw = c.rule.kind === "per_main" ? ceilDiv(mainStockMilli * BigInt(c.rule.perMainMilli), 1000n) : c.rule.kind === "coverage" ? ceilDiv(mainStockMilli * 1000n, BigInt(c.rule.coverageMilli)) : BigInt(c.rule.quantityMilli);
-    const qty = Number(ceilDiv(raw, 1000n) * 1000n);   // whole units: you buy whole tubs and rolls
+    const qty = companionMilli(c.rule, mainStockMilli);
     await addLine({ role: "companion", itemId: it.id, itemName: it.name, unit: c.unit, quantityMilli: qty, rule: c.rule }, it.id, c.unit, qty);
   }
   if (input.marginPercent !== undefined) for (const [i, l] of lines.entries()) if (l.costed && l.costMinor !== undefined) { const w = wantedFor(perUnit.get(i)!, l.quantityMilli, input.marginPercent); l.wanted = { unitPriceMinor: w.unitPriceMinor, netMinor: w.netMinor, profitMinor: w.netMinor - l.costMinor }; }

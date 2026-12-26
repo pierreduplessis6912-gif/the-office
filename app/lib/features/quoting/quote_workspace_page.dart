@@ -16,7 +16,7 @@ import '../../core/ui/approval_here.dart';
 import '../../engine/record_page.dart' show RecordPage;
 import 'compare_parts.dart';
 import 'link_panel.dart';
-import 'margin_dial.dart';
+import 'margin_wheel.dart';
 import 'option_sheet.dart';
 import 'reprice_panel.dart';
 import 'workspace_parts.dart';
@@ -291,7 +291,7 @@ class _QuoteWorkspacePageState extends State<QuoteWorkspacePage> with ReloadOnCh
         if (picked != null && picked.unavailable.isEmpty) Padding(
           padding: const EdgeInsets.only(top: 12),
           child: Center(
-            child: MarginDial(
+            child: MarginWheel(
               value: _dial ?? picked.priceMarginPercent ?? picked.carriedMarginPercent ?? 30,
               marker: picked.carriedMarginPercent,
               usual: picked.usualMarginPercent,

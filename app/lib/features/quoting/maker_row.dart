@@ -1,0 +1,156 @@
+// One line of a quote being made: what it is, what must be bought, what it sells at and what it keeps. Tapped, it opens in place: how much, a price of one's own, whole boxes, or away with it.
+import 'package:flutter/material.dart';
+
+import '../../core/office_theme.dart';
+import '../../core/plain_words.dart';
+import '../../data/quote_draft.dart';
+import '../../data/stock.dart' show qtyText;
+import '../../engine/money_input.dart';
+import '../../slice_model.dart' show randFromMinor;
+import 'maker_words.dart';
+
+const Color _good = Color(0xFF2F6B46);
+
+class MakerRow extends StatelessWidget {
+  const MakerRow({super.key, required this.row, required this.open, required this.forCustomer, required this.costShown, required this.onTap, required this.unitPriceMinor, required this.netMinor, required this.marginPercent, this.tools});
+  final DraftRow row;
+  final bool open, forCustomer, costShown;
+  final VoidCallback? onTap;
+
+  /// As the wheel stands now.
+  final int? unitPriceMinor;
+  final int netMinor;
+  final double? marginPercent;
+  final Widget? tools;
+
+  @override
+  Widget build(BuildContext context) {
+    const quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.35), strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: OfficeColors.ink, height: 1.3);
+    final priced = unitPriceMinor != null, m = marginPercent;
+    final kept = !costShown || forCustomer ? '' : !row.costed ? 'no cost' : priced ? percentWords(m) : '';
+    return Container(
+      key: Key('maker-row-${row.key}'),
+      decoration: BoxDecoration(color: open ? OfficeColors.paper : null, border: const Border(bottom: BorderSide(color: OfficeColors.line))),
+      padding: EdgeInsets.fromLTRB(row.of == null || forCustomer ? 20 : 36, 0, 20, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Semantics(
+          button: onTap != null,
+          expanded: onTap == null ? null : open,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(plain(row.description), style: strong)),
+                  const SizedBox(width: 12),
+                  Text(priced ? randFromMinor(netMinor) : '', style: strong),
+                ]),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Text(priced ? '${howMuch(row.quantityMilli, row.unit)} at ${randFromMinor(unitPriceMinor!)}' : '${howMuch(row.quantityMilli, row.unit)}, no price yet', style: priced ? quiet : quiet.copyWith(color: OfficeColors.orb))),
+                  if (kept.isNotEmpty) Text(kept, style: quiet.copyWith(color: !row.costed || m == null ? OfficeColors.quiet : m < 0 ? OfficeColors.orb : _good)),
+                ]),
+                if (costShown && !forCustomer && row.itemId != null) Text(costWords(row, randFromMinor), style: quiet),
+              ]),
+            ),
+          ),
+        ),
+        if (open && tools != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: tools),
+      ]),
+    );
+  }
+}
+
+/// What can be changed about a line. What was typed is sent on after a short breath; the figures come back from the engine.
+class MakerTools extends StatefulWidget {
+  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, this.onWhole, this.onUnit});
+  final DraftRow row;
+  final int? unitPriceMinor;
+  final ValueChanged<int> onQuantity;
+  final ValueChanged<int> onPrice;
+  final VoidCallback onRemove;
+
+  /// Whole boxes or rolls, for a product that comes in them.
+  final ValueChanged<bool>? onWhole;
+
+  /// What it is counted in, for a line in the person's own words.
+  final ValueChanged<String>? onUnit;
+
+  @override
+  State<MakerTools> createState() => _MakerToolsState();
+}
+
+class _MakerToolsState extends State<MakerTools> {
+  late int _milli = _asked;
+  late final TextEditingController _quantity = TextEditingController(text: qtyText(_asked)), _price = TextEditingController(text: _rand), _unit = TextEditingController(text: widget.row.unit ?? '');
+  final FocusNode _quantityAt = FocusNode(), _priceAt = FocusNode();
+
+  /// A product is measured before wastage; what goes with it is counted as it is bought.
+  int get _asked => widget.row.of == null ? widget.row.askedMilli : widget.row.quantityMilli;
+  String get _rand => widget.unitPriceMinor == null ? '' : (widget.unitPriceMinor! / 100).toStringAsFixed(2);
+
+  @override
+  void didUpdateWidget(MakerTools old) {
+    super.didUpdateWidget(old);
+    if (!_quantityAt.hasFocus && _asked != _milli) _quantity.text = qtyText(_milli = _asked);
+    if (!_priceAt.hasFocus && _price.text != _rand) _price.text = _rand;
+  }
+
+  @override
+  void dispose() {
+    for (final c in <TextEditingController>[_quantity, _price, _unit]) {
+      c.dispose();
+    }
+    _quantityAt.dispose();
+    _priceAt.dispose();
+    super.dispose();
+  }
+
+  void _set(int milli) {
+    if (milli < 1) return;
+    _milli = milli;
+    widget.onQuantity(milli);
+  }
+
+  void _by(int step) {
+    final next = _milli + step;
+    if (next < 1) return;
+    _quantity.text = qtyText(next);
+    _set(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.row, unit = r.unit == null ? '' : plain(r.unit!);
+    InputDecoration box(String label) => InputDecoration(labelText: label, isDense: true);
+    const digits = TextInputType.numberWithOptions(decimal: true);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        IconButton(key: const Key('maker-less'), tooltip: 'One less', onPressed: _milli > 1000 ? () => _by(-1000) : null, icon: const Icon(Icons.remove)),
+        Expanded(
+          flex: 4,
+          child: TextField(key: const Key('maker-quantity'), controller: _quantity, focusNode: _quantityAt, keyboardType: digits, textAlign: TextAlign.center, decoration: box(unit.isEmpty ? 'How many' : unit), onTap: () => _quantity.selection = TextSelection(baseOffset: 0, extentOffset: _quantity.text.length), onChanged: (t) {
+            final q = quantityToMilli(t);
+            if (q != null) _set(q);
+          }),
+        ),
+        IconButton(key: const Key('maker-more'), tooltip: 'One more', onPressed: () => _by(1000), icon: const Icon(Icons.add)),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 5,
+          child: TextField(key: const Key('maker-price'), controller: _price, focusNode: _priceAt, keyboardType: digits, decoration: box(unit.isEmpty || unit == 'each' ? 'Price, rand' : 'Rand a ${many(unit, 1000)}'), onTap: () => _price.selection = TextSelection(baseOffset: 0, extentOffset: _price.text.length), onChanged: (t) {
+            final p = randToMinor(t);
+            if (p != null && p > 0) widget.onPrice(p);
+          }),
+        ),
+      ]),
+      if (r.wastagePercent > 0) Padding(padding: const EdgeInsets.only(top: 8), child: Text('${howMuch(r.askedMilli, r.unit)} measured, plus ${qtyText((r.wastagePercent * 1000).round())}% for cutting', style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+      if (widget.onUnit != null) TextField(key: const Key('maker-unit'), controller: _unit, maxLength: 20, decoration: box('Counted in (m², hours), if anything').copyWith(counterText: ''), onChanged: (t) => widget.onUnit!(t.trim())),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        if (widget.onWhole != null && r.packUnit != null) FilterChip(key: const Key('maker-whole'), label: Text('Whole ${many(r.packUnit!, 2000)}'), selected: r.packsWhole, onSelected: widget.onWhole),
+        TextButton(key: const Key('maker-remove'), onPressed: widget.onRemove, child: const Text('Remove')),
+      ]),
+    ]);
+  }
+}

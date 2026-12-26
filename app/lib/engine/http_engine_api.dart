@@ -26,7 +26,7 @@ import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
+class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, QuoteDraftApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -242,6 +242,10 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   @override
   Future<EngineResponse> dropQuoteOption(int scenarioId) => _post('/engine/quotes/scenarios/drop', <String, Object?>{'scenarioId': scenarioId});
 
+  @override
+  Future<EngineResponse> quoteDraft(Map<String, Object?> draft) => _postSent('/engine/quotes/draft', draft);
+  @override
+  Future<EngineResponse> quoteProducts(String text, {double? marginPercent}) => _postSent('/engine/quotes/products', <String, Object?>{'text': text, if (marginPercent != null) 'marginPercent': marginPercent});
   @override
   Future<EngineResponse> attention() => _get('/engine/attention');
 

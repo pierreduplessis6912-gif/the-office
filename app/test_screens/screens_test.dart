@@ -195,6 +195,39 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot();
     await c.lower();
   },
+  '94 making a quote': (c) async {
+    await c.room('quotes');
+    await c.tap(find.byKey(const Key('quotes-add')));
+    Future<void> add(String letters, Finder what) async {
+      await c.t.enterText(find.byKey(const Key('maker-find')), letters);
+      await c.settle();
+      if (letters == 'weath') await c.shoot('finding');
+      await c.tap(what);
+    }
+
+    await add('weath', find.textContaining('weathered oak').last);
+    await c.t.enterText(find.byKey(const Key('maker-quantity')), '40');
+    await c.settle();
+    await add('fit', find.text('Fitting labour').last);
+    await add('Move the piano', find.byKey(const Key('maker-as-typed')));
+    await c.t.enterText(find.byKey(const Key('maker-price')), '450');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await c.settle();
+    await c.shoot('a line open');
+    await c.tap(find.byKey(const Key('maker-row-l1')));
+    await c.tap(find.byKey(const Key('margin-plus')));
+    await c.shoot('its own margin');
+    await c.tap(find.byKey(const Key('maker-whole-quote')));
+    await c.shoot('whole');
+    await c.lower();
+    await c.tap(find.byKey(const Key('maker-customer-sees')));
+    await c.shoot('customer sees');
+    await c.tap(find.byKey(const Key('maker-customer-sees')));
+    await c.tap(find.byKey(const Key('maker-make')));
+    await c.shoot('who');
+    await c.tap(find.text('Mrs Naidoo').last);
+    await c.shoot('approve');
+  },
   '90 small orb': (c) async {
     await c.record('document', 'invoice');
     await c.tap(find.byKey(const Key('orb-button')));

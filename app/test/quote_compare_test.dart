@@ -248,8 +248,9 @@ void main() {
     final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
     await _open(tester, api);
     final center = tester.getCenter(find.byKey(const Key('margin-dial')));
-    final gesture = await tester.startGesture(center + const Offset(0, 100));
-    await gesture.moveTo(center + const Offset(-100, 0));
+    final gesture = await tester.startGesture(center);
+    await gesture.moveBy(const Offset(-40, 0));
+    await gesture.moveBy(const Offset(-40, 0));
     await tester.pump(const Duration(milliseconds: 400));
     expect(api.previews, isNotEmpty);
     expect(api.margins, isEmpty);

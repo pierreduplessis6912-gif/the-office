@@ -11,6 +11,15 @@ const PLAN = 'capability-stock-count-plan.test.js', ISTOCK = 'engine-interpret-s
 
 const MUTATIONS = [
   // sent twice, done once, and what broke (reliability.md)
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: a product with no margin said is sold at cost', find: "const m = input.marginPercent ?? fallback ?? undefined;", replace: "const m = input.marginPercent ?? fallback ?? 0;" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: a part box is charged', find: "if (full) qty = ceilDiv(", replace: "if (false) qty = ceilDiv(" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: what goes with it cannot be left off', find: "if (own?.off) continue;", replace: "if (false) continue;" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: somebody who may not see costs may ask for a margin', find: "if (!seeCost && (input.wheel", replace: "if (false && (input.wheel" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: the wheel shows the step before', find: "r.quantityMilli, half / 2)", replace: "r.quantityMilli, Math.max(0, half - 1) / 2)" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: the wheel moves a companion that has its own price', find: "r.of === input.wheel && follows.has(r.key)", replace: "r.of === input.wheel" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: VAT is assumed when nobody said', find: "registered === false ? \"no_vat\" : \"\"", replace: "registered === false ? \"no_vat\" : \"plus_vat\"" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-cost.ts', name: 'quote page: two suppliers and none preferred is guessed', find: "new Set(listed.map((p) => p.supplierId)).size === 1", replace: "listed.length > 0" },
+  { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: a retired product is offered', find: "if (!item || !item.active) continue;", replace: "if (!item) continue;" },
   { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: VAT that was not said is taken from the model', find: "&& /\\b(?:vat|v\\.a\\.t|tax", replace: "|| /\\b(?:vat|v\\.a\\.t|tax" },
   { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a price that was not said is filled in', find: "says(text, p / 100) ? p : 0", replace: "true ? p : 0" },
   { suite: 'capability-spoken-quote.test.js', file: 'worker/src/engine/spoken-quote.ts', name: 'spoken quote: a quantity that was not said is taken', find: "q !== 1 && !says(text, q)", replace: "q !== 1 && false" },

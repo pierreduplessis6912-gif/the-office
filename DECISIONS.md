@@ -759,6 +759,17 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [11. Papers not built](docs/decisions/papers.md) (new)
 - [12. Somebody else's business card](docs/decisions/papers.md) (new)
 
+### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (8 sections, listed 2026-12-26)
+
+- [What is built](docs/decisions/quote-page.md) (new)
+- [Where a price comes from](docs/decisions/quote-page.md) (new)
+- [The cost behind a line](docs/decisions/quote-page.md) (new)
+- [Whole boxes](docs/decisions/quote-page.md) (new)
+- [The wheel](docs/decisions/quote-page.md) (new)
+- [Who sees what](docs/decisions/quote-page.md) (new)
+- [What is half made](docs/decisions/quote-page.md) (new)
+- [Not built](docs/decisions/quote-page.md) (new)
+
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
 - [1. What exists today](docs/decisions/quote-cost.md) (new)
 - [2. Decided by Pierre (2026-12-20)](docs/decisions/quote-cost.md) (new)
