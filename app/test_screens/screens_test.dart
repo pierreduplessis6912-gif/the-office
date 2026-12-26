@@ -224,7 +224,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('maker-aim-line')));
     await c.tap(find.byKey(const Key('margin-plus')));
     await c.shoot('its own margin');
-    await c.tap(find.byKey(const Key('maker-row-l1')));
+    await c.tap(find.byKey(const Key('maker-done')));
     await c.tap(find.byKey(const Key('maker-vat')));
     await c.shoot('no vat');
     await c.tap(find.byKey(const Key('maker-undo')));

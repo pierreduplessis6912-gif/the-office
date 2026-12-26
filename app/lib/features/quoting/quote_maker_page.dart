@@ -329,7 +329,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                       if (_forCustomer) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Your cost and what you keep are never on the customer’s side.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))) else ..._below(view),
                     ]),
                   ),
-                  if (_m.said != null && !typing) Positioned(left: 0, right: 0, bottom: 0, child: MakerSaid(said: _m.said!, onUndo: _m.undo)),
+                  if (_m.said != null && !typing) Positioned(left: 0, right: 0, top: _m.open == null ? null : 0, bottom: _m.open == null ? 0 : null, child: MakerSaid(said: _m.said!, onUndo: _m.undo)),
                 ]),
               ),
               MakerDock(making: _m, typing: typing, forCustomer: _forCustomer, onNext: _next, onAgain: _m.next.step == NextStep.accepted ? _send : null),
