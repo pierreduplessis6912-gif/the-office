@@ -188,7 +188,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Leave without these changes?'),
+        title: Text('Leave without these changes?', style: officeFigure(size: 22)),
         content: const Text('The quote stays as it was approved.'),
         actions: [
           TextButton(key: const Key('maker-leave'), onPressed: () => Navigator.of(c).pop(true), child: const Text('Leave', style: TextStyle(color: OfficeColors.quiet))),

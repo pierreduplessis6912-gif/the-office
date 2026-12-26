@@ -2,7 +2,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
-import '../../core/plain_words.dart';
 import '../../data/quote_draft.dart';
 import '../../slice_model.dart' show randFromMinor;
 import 'making.dart';
@@ -91,7 +90,7 @@ class MakerDock extends StatelessWidget {
           ]),
         ],
       ]),
-      if (!typing && inHouse && w != null && !m.locked) ...[
+      if (!typing && m.pending == null && inHouse && w != null && !m.locked) ...[
         const SizedBox(height: 4),
         if (percent == null)
           const SizedBox(height: 44, child: Align(alignment: Alignment.centerLeft, child: Text('Turn the wheel to set your margin', key: Key('maker-about'), style: quiet)))
@@ -101,7 +100,7 @@ class MakerDock extends StatelessWidget {
             child: ListView(scrollDirection: Axis.horizontal, children: [
               _aim('maker-aim-all', 'Whole quote', m.about == null, percent, () => m.aim(line: false)),
               if (open != null && open.costed) const SizedBox(width: 8),
-              if (open != null && open.costed) _aim('maker-aim-line', 'Only ${plain(open.description)}', m.about != null, percent, () => m.aim(line: true)),
+              if (open != null && open.costed) _aim('maker-aim-line', 'Only this line', m.about != null, percent, () => m.aim(line: true)),
             ]),
           ),
         MarginWheel(value: (percent ?? startAt).clamp(0, wheelMax).toDouble(), usual: m.about?.usualMarginPercent, enabled: !m.stale && !m.sending, showValue: false, onChanged: m.turn, onEnd: m.letGo),

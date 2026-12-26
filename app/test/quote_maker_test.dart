@@ -52,7 +52,7 @@ class _Api extends FixtureEngineApi implements QuoteDraftApi {
       rows.add(<String, Object?>{'key': l['key'], 'itemId': 1, 'description': 'Oak laminate', 'unit': 'm2', 'askedMilli': q, 'quantityMilli': whole, 'unitPriceMinor': p, 'netMinor': p == null ? 0 : p * whole ~/ 1000, 'priceFrom': 'margin', 'costed': true, 'supplierName': 'Azura', 'costEachMinor': 10000, 'marginPercent': m});
       final own = _maps(l['companions']).where((c) => c['itemId'] == 2).firstOrNull;
       if (own?['off'] == true) continue;
-      final cm = (own?['marginPercent'] as num?)?.toDouble() ?? m, cp = cm == null ? null : _at(5000, cm);
+      final cm = (own?['marginPercent'] as num?)?.toDouble() ?? m, cp = own?['unitPriceMinor'] as int? ?? (cm == null ? null : _at(5000, cm));
       rows.add(<String, Object?>{'key': '${l['key']}-2', 'of': l['key'], 'itemId': 2, 'description': 'Underlay', 'unit': 'Roll', 'askedMilli': 1000, 'quantityMilli': 1000, 'unitPriceMinor': cp, 'netMinor': cp ?? 0, 'priceFrom': 'margin', 'costed': true, 'supplierName': 'Azura', 'costEachMinor': 5000, 'marginPercent': cm});
     }
     final net = rows.fold<int>(0, (a, r) => a + (r['netMinor']! as int)), costed = rows.where((r) => r['costed'] == true).toList(), wheel = draft['wheel'];
@@ -225,7 +225,7 @@ void main() {
     expect(api.asked.last['wheel'], 'all', reason: 'opening a line does not change what the wheel means');
     await _tap(t, 'maker-aim-line');
     expect(api.asked.last['wheel'], 'l1-2');
-    expect(_chip(t, 'maker-aim-line'), 'Only Underlay 31.0%');
+    expect(_chip(t, 'maker-aim-line'), 'Only this line 31.0%');
     await _tap(t, 'margin-plus');
     final sent = _maps(api.asked.last['lines']).single;
     expect(sent['marginPercent'], 31.0);
@@ -505,6 +505,11 @@ void main() {
     final q = _Books.quote();
     (q['lines']! as List).add(<String, Object?>{'key': 'l2'});
     expect(parseReopened(200, <String, Object?>{'result': q}), isNull);
+  });
+
+  test('a long product name is short in a message', () {
+    expect(shortName('Click vinyl plank, natural weathered oak, 5 mm'), 'Click vinyl plank');
+    expect(shortName('Underlay'), 'Underlay');
   });
 
   test('quantities read the way people write them', () {

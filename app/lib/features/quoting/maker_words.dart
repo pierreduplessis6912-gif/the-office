@@ -28,14 +28,20 @@ String costWords(DraftRow r, String Function(int) money) {
 /// "40 measured + 5.6 for cutting", or nothing when no more is bought than was asked for.
 String cutWords(DraftRow r) => r.of != null || r.quantityMilli <= r.askedMilli ? '' : '${qtyText(r.askedMilli)} measured + ${qtyText(r.quantityMilli - r.askedMilli)} for cutting';
 
+/// A product's name up to its first comma, for a message: "Click vinyl plank, natural weathered oak, 5 mm" is "Click vinyl plank".
+String shortName(String name) {
+  final first = plain(name).split(',').first.trim();
+  return first.length < 3 ? plain(name) : first;
+}
+
 /// What became of a line: "Oak laminate: 40 m² plus 5.6 for cutting, R14,030.66. 4 rolls of underlay came with it."
 String lineSaid(DraftView v, String key, {bool came = false}) {
   final r = v.row(key);
   if (r == null) return 'Changed.';
   final more = r.of == null && r.quantityMilli > r.askedMilli;
   final much = more ? '${howMuch(r.askedMilli, r.unit)} plus ${qtyText(r.quantityMilli - r.askedMilli)} for cutting' : howMuch(r.quantityMilli, r.unit);
-  final along = !came ? '' : v.rows.where((x) => x.of == key).map((x) => ' ${howMuch(x.quantityMilli, x.unit)}${x.unit == null || x.unit == 'each' ? '' : ' of'} ${plain(x.description).toLowerCase()} came with it.').join();
-  return '${plain(r.description)}: $much, ${r.unitPriceMinor == null ? 'no price yet' : randFromMinor(r.netMinor)}.$along';
+  final along = !came ? '' : v.rows.where((x) => x.of == key).map((x) => ' ${howMuch(x.quantityMilli, x.unit)}${x.unit == null || x.unit == 'each' ? '' : ' of'} ${shortName(x.description).toLowerCase()} came with it.').join();
+  return '${shortName(r.description)}: $much, ${r.unitPriceMinor == null ? 'no price yet' : randFromMinor(r.netMinor)}.$along';
 }
 
 String vatSaid(DraftView v) => '${v.pricesAre == 'no_vat' ? 'No VAT on this quote.' : 'VAT is on.'} The total is ${randFromMinor(v.grossMinor ?? v.netMinor)}.';
@@ -43,7 +49,7 @@ String vatSaid(DraftView v) => '${v.pricesAre == 'no_vat' ? 'No VAT on this quot
 /// "Whole quote at 30.0%. You keep R4,149.06."
 String marginSaid(DraftView v, DraftRow? line) {
   final m = line == null ? v.marginPercent : line.marginPercent;
-  return '${line == null ? 'Whole quote' : plain(line.description)}${m == null ? '' : ' at ${m.toStringAsFixed(1)}%'}. You keep ${randFromMinor(v.profitMinor)}.';
+  return '${line == null ? 'Whole quote' : shortName(line.description)}${m == null ? '' : ' at ${m.toStringAsFixed(1)}%'}. You keep ${randFromMinor(v.profitMinor)}.';
 }
 
 /// A name short enough for a button.

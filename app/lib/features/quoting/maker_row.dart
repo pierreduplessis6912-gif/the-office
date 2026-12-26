@@ -93,6 +93,15 @@ class _MakerToolsState extends State<MakerTools> {
   int get _asked => widget.row.of == null ? widget.row.askedMilli : widget.row.quantityMilli;
   String get _rand => widget.unitPriceMinor == null ? '' : (widget.unitPriceMinor! / 100).toStringAsFixed(2);
 
+  /// What was opened is brought into view, all of it, above the foot of the page.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 200), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+    });
+  }
+
   @override
   void didUpdateWidget(MakerTools old) {
     super.didUpdateWidget(old);

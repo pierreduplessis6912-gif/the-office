@@ -14,7 +14,7 @@ import { seenMark } from "./seen";
 import type { PriceListInput } from "./price-list";
 import { priceListCard, systemCard } from "./product-cards";
 import type { SystemInput } from "./product-systems";
-import { spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
+import { lineWords, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
 import { quotationSummary } from "./quotations";
 const QUOTE = "engine.quotation.create";
 
@@ -136,7 +136,7 @@ async function nameOf(names: Names, key: string, id: number): Promise<string> {
   return (await more[key]?.(id)) ?? number;
 }
 
-interface Where { currency: unknown; unit: string; documentId: number | null; type: string; hideCost: boolean }
+interface Where { currency: unknown; unit: string; documentId: number | null; type: string; hideCost: boolean; /** Every line carries the same VAT, so the totals say it once. */ oneRate?: boolean }
 const COSTS = ["valueMinor", "unitCostMinor", "landedMinor", "amountMinor", "costMinor"];
 
 /** One plain value. */
@@ -172,6 +172,7 @@ const enteredWords = (v: unknown): string => (isObj(v) && isInt(v.quantityMilli)
 /** One row of a list as one line: what it is, then everything the row says about it. */
 async function rowLine(names: Names, row: unknown, index: number, w: Where): Promise<CardLine> {
   if (!isObj(row)) return { label: `${index + 1}`, value: String(row) };
+  if (w.oneRate && typeof row.description === "string" && isInt(row.quantityMilli) && isInt(row.unitPriceMinor)) return { label: row.description, value: lineWords({ description: row.description, quantityMilli: row.quantityMilli, unit: typeof row.unit === "string" ? row.unit : null, unitPriceMinor: row.unitPriceMinor }, money(row.unitPriceMinor, w.currency)) };   // a line of a quote, as people write it
   const used = new Set<string>();
   let label = "", unit = typeof row.unit === "string" ? row.unit : "";
   const take = (k: string): string => { used.add(k); return String(row[k]); };
@@ -283,7 +284,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   const about = ["quotationId", "orderId", "receiptId", "invoiceId", "billId", "expenseId", "creditNoteId", "documentId"].find((k) => isInt(payload[k]));
   const documentId = about === undefined ? null : (payload[about] as number);
   const unit = isInt(payload.itemId) ? ((await names.unit(payload.itemId)) ?? "") : typeof payload.unit === "string" ? payload.unit : "";
-  const where: Where = { currency: payload.currency, unit, documentId, type, hideCost: type.startsWith("engine.stock.") && !can("stock.value") };
+  const where: Where = { currency: payload.currency, unit, documentId, type, hideCost: type.startsWith("engine.stock.") && !can("stock.value"), oneRate: type.startsWith("engine.quotation.") && isObj(payload.totals) && Array.isArray(payload.lines) && new Set(payload.lines.map((l) => (isObj(l) ? l.taxBp : null))).size === 1 };
   const lines: CardLine[] = [];
   // whose document it is: "Quotation #4" alone does not say who
   if (documentId !== null && payload.partyId === undefined && payload.supplierId === undefined) {

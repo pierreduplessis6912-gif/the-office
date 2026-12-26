@@ -121,6 +121,11 @@ const unitWords = (l: SaidLine): string => {
   if (!/^[a-z]{3,}$/i.test(l.unit) || l.quantityMilli === 1000 || /s$/i.test(l.unit)) return ` ${l.unit}`;
   return ` ${l.unit}${/(?:x|ch|sh)$/i.test(l.unit) ? "es" : "s"}`;
 };
+/** "44 m² at R391.48", "3 rolls at R747.59", or only the price of a single thing. */
+export function lineWords(l: SaidLine, price: string | null): string {
+  const q = l.quantityMilli === 1000 && (!l.unit || l.unit === "each") ? "" : `${l.quantityMilli / 1000}${unitWords(l)}`, said = price ?? "price not said yet";
+  return q ? (price === null ? `${q}, ${said}` : `${q} at ${said}`) : said;
+}
 interface Line { label: string; value: string; at?: string }
 /** The lines of the card. [money] and [day] are the card's own way of writing them. */
 export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[]; issuedOn: string; validUntil?: string; reference?: string; totals?: Totals }, customer: string, money: (minor: number) => string, day: (iso: string) => string): Promise<Line[]> {
@@ -135,8 +140,7 @@ export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[];
   if (p.validUntil) out.push({ label: "Valid until", value: day(p.validUntil), at: "validUntil" });
   if (p.reference) out.push({ label: "Reference", value: p.reference, at: "reference" });
   p.lines.forEach((l, i) => {
-    const q = l.quantityMilli === 1000 && (!l.unit || l.unit === "each") ? "" : `${l.quantityMilli / 1000}${unitWords(l)}`, price = l.unitPriceMinor === 0 ? "price not said yet" : money(l.unitPriceMinor);
-    out.push({ label: l.description, value: q ? (l.unitPriceMinor === 0 ? `${q}, ${price}` : `${q} at ${price}`) : price, at: `lines.${i}` });
+    out.push({ label: l.description, value: lineWords(l, l.unitPriceMinor === 0 ? null : money(l.unitPriceMinor)), at: `lines.${i}` });
   });
   if (are !== undefined) out.push({ label: "The prices", value: PRICES_ARE[are], at: "pricesAre" });
   const t = p.totals;

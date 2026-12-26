@@ -39,9 +39,12 @@ extension MakingLines on Making {
   double? get _atMargin => (view?.marginPercent ?? -1) < 0 ? null : view!.marginPercent;
 
   void choose(String key) {
-    final was = open;
+    final was = open, told = was != null && _typed;
     finish();
-    if (was != key) open = key;
+    if (was != key) {
+      open = key;
+      if (!told) hush();   // an older message would cover the line that was just opened
+    }
     _show();
   }
 
@@ -74,7 +77,7 @@ extension MakingLines on Making {
     }
     open = null;
     lineOnly = _typed = false;
-    final words = '${plain(r.description)} ${r.of == null ? 'removed' : 'left out'}.';
+    final words = '${shortName(r.description)} ${r.of == null ? 'removed' : 'left out'}.';
     _changed(tell: (_) => words);
     if (quote.lines.isEmpty) tell(words, undo: true);
   }

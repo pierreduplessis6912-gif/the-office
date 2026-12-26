@@ -290,6 +290,9 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.t.enterText(find.byKey(const Key('maker-find')), 'weath');
     await c.settle();
     await c.tap(find.textContaining('weathered oak').last);
+    await c.t.enterText(find.byKey(const Key('fresh-much')), '40');
+    await c.tap(find.byKey(const Key('fresh-done')));
+    await c.tap(find.byKey(const Key('maker-row-l1')));
     await c.tap(find.byKey(const Key('maker-goes-with')));
     await c.shoot('rules');
     await c.tap(find.byKey(const Key('goes-with-add')));
