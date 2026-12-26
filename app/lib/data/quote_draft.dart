@@ -221,9 +221,9 @@ DraftWheel? _wheel(Object? v) {
   return DraftWheel(_list(m['keys']).whereType<String>().toSet(), units, lines, nets, gross, profits, margins);
 }
 
-DraftView? parseDraft(int status, Map<String, Object?> body) {
-  if (status != 200 || body['result'] is! Map) return null;
-  final m = _map(body['result']), t = _map(m['totals']);
+DraftView? parseDraft(int status, Object? body) {
+  if (status != 200) return null;
+  final m = _map(_map(body)['result']), t = _map(m['totals']);
   if (m['lines'] is! List || t.isEmpty) return null;
   final rows = <DraftRow>[];
   for (final r in _list(m['lines']).map(_map)) {
@@ -245,10 +245,10 @@ class DraftProduct {
   final List<String> goesWith;
 }
 
-List<DraftProduct>? parseProducts(int status, Map<String, Object?> body) {
-  if (status != 200 || body['result'] is! Map) return null;
+List<DraftProduct>? parseProducts(int status, Object? body) {
+  if (status != 200 || _map(body)['result'] is! Map) return null;
   return <DraftProduct>[
-    for (final p in _list(_map(body['result'])['products']).map(_map))
+    for (final p in _list(_map(_map(body)['result'])['products']).map(_map))
       if (_int(p['itemId']) != null && _text(p['name']) != null)
         DraftProduct(itemId: _int(p['itemId'])!, name: _text(p['name'])!, unit: _text(p['unit']) ?? '', unitPriceMinor: _int(p['unitPriceMinor']), priceFrom: _text(p['priceFrom']) ?? 'none', costMinor: _int(p['costMinor']), supplierName: _text(p['supplierName']), goesWith: _list(p['goesWith']).whereType<String>().toList()),
   ];

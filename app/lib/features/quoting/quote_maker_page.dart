@@ -10,6 +10,7 @@ import '../../core/plain_words.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../data/draft_keeper.dart';
+import '../../data/quote_compare.dart' show refusalWords;
 import '../../data/quote_draft.dart';
 import '../../data/sent_once.dart';
 import '../../engine/engine_api.dart';
@@ -124,7 +125,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> {
         var r = await _api.quoteDraft(_quote.ask(wheel: seen ? wheel : null));
         if (r.status != 200 && _view == null) r = await _api.quoteDraft(_quote.ask());   // somebody who may not see costs has no wheel
         got = parseDraft(r.status, r.body);
-        if (got == null) problem = '${r.body['message'] ?? 'The quote could not be worked out just now.'}';
+        if (got == null) problem = refusalWords(r.body, 'The quote could not be worked out just now.');
         if (got == null || got.wheel != null || !got.costShown || got.costedLines == 0 || mine != _seq) break;
       }
     } on Object catch (e) {
