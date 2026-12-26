@@ -1,1 +1,26 @@
-[]
+[
+ {
+  "phone": "small",
+  "screen": "95 price list",
+  "wrong": [
+   "Null check operator used on a null value at Positioned features/orb/orb_overlay.dart:252:22"
+  ],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "large",
+  "screen": "95 price list",
+  "wrong": [
+   "Null check operator used on a null value at Positioned features/orb/orb_overlay.dart:252:22"
+  ],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "letters",
+  "screen": "95 price list",
+  "wrong": [
+   "Null check operator used on a null value at Positioned features/orb/orb_overlay.dart:252:22"
+  ],
+  "stopped": "Bad state: No element"
+ }
+]
