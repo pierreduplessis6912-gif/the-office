@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
 import '../../data/quote_draft.dart';
-import '../../data/stock.dart' show qtyText;
 import '../../engine/money_input.dart';
 import '../../slice_model.dart' show randFromMinor;
 import 'maker_words.dart';

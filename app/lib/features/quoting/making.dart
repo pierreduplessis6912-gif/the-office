@@ -82,7 +82,10 @@ class Making extends ChangeNotifier {
   // ---- opening it ----
 
   Future<void> begin() async {
-    if (madeId != null) return load();
+    if (madeId != null) {
+      await load();
+      return;
+    }
     final kept = await keeper.read();
     if (_gone || kept == null || kept.isEmpty || !quote.isEmpty || pending != null) return;   // never over something already started
     carried = true;
