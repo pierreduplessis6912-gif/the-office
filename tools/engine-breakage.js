@@ -11,6 +11,14 @@ const PLAN = 'capability-stock-count-plan.test.js', ISTOCK = 'engine-interpret-s
 
 const MUTATIONS = [
   // sent twice, done once, and what broke (reliability.md)
+  { suite: 'capability-price-list.test.js', file: 'worker/src/engine/price-list.ts', name: 'price list: two prices on one line are both paid', find: "p.name in l.prices && q.name in l.prices", replace: "false" },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/engine/price-list.ts', name: 'price list: a close name is taken as new', find: "? \"similar\" : \"new\"", replace: "? \"new\" : \"new\"" },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/engine/price-list.ts', name: 'price list: VAT is left in the price', find: "input.vatIncluded ? beforeVat(m) : m", replace: "m" },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/engine/price-list.ts', name: 'price list: a new product has no supplier', find: "unit: l.unit, preferredSupplierId: input.supplierId,", replace: "unit: l.unit," },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/engine/price-list.ts', name: 'price list: two products share a code', find: "taken.has(sku.toLowerCase()); n++", replace: "false; n++" },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/list-file.ts', name: 'price list: a hidden sheet is read', find: "(?:hidden|veryHidden)", replace: "(?:nothing)" },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/list-file.ts', name: 'price list: headings are placed by overlap order only', find: "const at = placeHeadings(l, bands);", replace: "const at = l.map((c) => bands.findIndex((b) => Math.min(b.to, c.to) - Math.max(b.x, c.x) > 0));" },
+  { suite: 'capability-price-list.test.js', file: 'worker/src/engine/price-list.ts', name: 'price list: a line of no price is loaded', find: "if (cost === undefined || cost === 0)", replace: "if (false)" },
   { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: a product with no margin said is sold at cost', find: "const m = input.marginPercent ?? fallback ?? undefined;", replace: "const m = input.marginPercent ?? fallback ?? 0;" },
   { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: a part box is charged', find: "if (full) qty = ceilDiv(", replace: "if (false) qty = ceilDiv(" },
   { suite: 'capability-quote-draft.test.js', file: 'worker/src/engine/quote-draft.ts', name: 'quote page: what goes with it cannot be left off', find: "if (own?.off) continue;", replace: "if (false) continue;" },

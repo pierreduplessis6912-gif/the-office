@@ -13,6 +13,7 @@ import '../data/glossary.dart' show GlossaryWriter;
 import '../data/calendar.dart' show CalendarApi;
 import '../data/count_plan.dart' show CountApi;
 import '../data/stock.dart' show StockApi;
+import '../data/price_list.dart' show PriceListApi;
 import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/quote_draft.dart' show QuoteDraftApi;
 import '../data/reminders.dart' show RemindersApi;
@@ -27,7 +28,7 @@ import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, QuoteDraftApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
+class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, QuoteDraftApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -110,7 +111,6 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
 
   @override
   Future<EngineResponse> credits() => _get('/engine/credits');
-
   @override
   Future<EngineResponse> createDraft(int partyId) => _post('/engine/drafts', <String, Object?>{'kind': 'invoice', 'direction': 'sell', 'partyId': partyId});
 
@@ -176,7 +176,6 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
 
   @override
   Future<EngineResponse> pending() => _get('/actions/pending');
-
   @override
   Future<EngineResponse> pendingOne(int actionId) => _get('/actions/pending?id=$actionId');
 
@@ -286,22 +285,26 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
     }
   }
 
-  @override
-  Future<EngineResponse> sendCardPhoto(List<int> jpeg) async {
-    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/card/photo'))
+  /// One file on its own, sent once.
+  Future<EngineResponse> _file(String path, String field, List<int> bytes, String filename, MediaType type, int seconds) async {
+    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'))
       ..headers['Authorization'] = 'Bearer $sessionToken'
-      ..files.add(http.MultipartFile.fromBytes('photo', jpeg, filename: 'card.jpg', contentType: MediaType('image', 'jpeg')));
-    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 90))));
+      ..files.add(http.MultipartFile.fromBytes(field, bytes, filename: filename, contentType: type));
+    return _wrap(await http.Response.fromStream(await client.send(request).timeout(Duration(seconds: seconds))));
   }
+
+  @override
+  Future<EngineResponse> sendCardPhoto(List<int> jpeg) => _file('/engine/card/photo', 'photo', jpeg, 'card.jpg', MediaType('image', 'jpeg'), 90);
+  @override
+  Future<EngineResponse> readPriceList(List<int> bytes, String filename) => _file('/engine/price-lists/read', 'list', bytes, filename, MediaType('application', 'octet-stream'), 90);
+  @override
+  Future<EngineResponse> checkPriceList(Map<String, Object?> list) => _postSent('/engine/price-lists/check', list);
 
   @override
   Future<EngineResponse> uploadLogo(List<int> bytes, {String filename = 'logo.png', String contentType = 'image/png'}) async {
     if (bytes.isEmpty) return const EngineResponse(422, <String, Object?>{'error': 'invalid_payload', 'message': 'There is no picture to send.'});
-    final request = http.MultipartRequest('POST', Uri.parse('$baseUrl/engine/brand/logo'))
-      ..headers['Authorization'] = 'Bearer $sessionToken'
-      ..files.add(http.MultipartFile.fromBytes('logo', bytes, filename: filename, contentType: MediaType.parse(contentType)));
     cache?.clear();
-    return _wrap(await http.Response.fromStream(await client.send(request).timeout(const Duration(seconds: 60))));
+    return _file('/engine/brand/logo', 'logo', bytes, filename, MediaType.parse(contentType), 60);
   }
 
   /// A paper is read before it is answered, so this waits longer than anything else.
@@ -325,7 +328,6 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
 
   @override
   Future<EngineResponse> papers() => _get('/engine/papers');
-
   @override
   Future<EngineResponse> confirm(int actionId) => _confirm(actionId, const <String, Object?>{});
 
@@ -372,13 +374,10 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   // Reminders (docs/decisions/reminders.md): recorded at once, never held.
   @override
   Future<EngineResponse> stockItems() => _get('/engine/items?active=true');
-
   @override
   Future<EngineResponse> stockLedger(int itemId) => _get('/engine/stock/ledger?itemId=$itemId');
-
   @override
   Future<EngineResponse> countPlan({int? limit}) => _get('/engine/stock/count-plan${limit == null ? '' : '?limit=$limit'}');
-
   @override
   Future<EngineResponse> calendar({required String from, required String to, String? asOf}) => _get('/engine/calendar?from=$from&to=$to${asOf == null ? '' : '&asOf=$asOf'}');
 

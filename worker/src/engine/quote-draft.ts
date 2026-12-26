@@ -205,7 +205,7 @@ export async function quoteProducts(env: Env, input: ProductsInput, seeCost: boo
     const list = await listPrice(env, item, null), usual = item.card.usualMarginPercent ?? undefined, m = usual ?? (seeCost ? input.marginPercent : undefined);
     const price = list ?? (m !== undefined && cost.ok ? wantedFor(cost.perLineUnitMilli, 1000, m).unitPriceMinor : null);
     const sys = await systemOf(env, item.id), goes: string[] = []; for (const c of sys?.companions ?? []) { const it = await itemProfile(env, c.itemId); if (it) goes.push(it.name); }
-    products.push({ itemId: item.id, name: item.name, unit: item.unit, unitPriceMinor: price, priceFrom: (list !== null ? "list" : price === null ? "none" : usual !== undefined ? "usual" : "margin") as PriceFrom, goesWith: goes,
+    products.push({ itemId: item.id, name: item.name, unit: item.unit, units: [item.unit, ...item.card.units.map((u) => u.name)], packs: item.card.units.map((u) => ({ name: u.name, holdsMilli: Math.round(u.factorMicro / 1000) })), unitPriceMinor: price, priceFrom: (list !== null ? "list" : price === null ? "none" : usual !== undefined ? "usual" : "margin") as PriceFrom, goesWith: goes,
       ...(seeCost ? { costMinor: cost.ok ? wantedFor(cost.perLineUnitMilli, 1000, 0).unitPriceMinor : null, supplierName: cost.ok ? cost.supplierName : null, ...(usual !== undefined ? { usualMarginPercent: usual } : {}) } : {}) });
   }
   return { measure: "quote_products", products, more: kept.length > SHOWN || found.length === READ };

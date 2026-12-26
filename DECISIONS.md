@@ -759,6 +759,15 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [11. Papers not built](docs/decisions/papers.md) (new)
 - [12. Somebody else's business card](docs/decisions/papers.md) (new)
 
+### [price-list-load](docs/decisions/price-list-load.md): Loading a supplier's price list, and saying what goes with a product (6 sections, listed 2026-12-26)
+
+- [The list](docs/decisions/price-list-load.md) (new)
+- [What is asked and never guessed](docs/decisions/price-list-load.md) (new)
+- [Beside the books](docs/decisions/price-list-load.md) (new)
+- [What one approval records](docs/decisions/price-list-load.md) (new)
+- [What goes with a product](docs/decisions/price-list-load.md) (new)
+- [Limits](docs/decisions/price-list-load.md) (new)
+
 ### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (8 sections, listed 2026-12-26)
 
 - [What is built](docs/decisions/quote-page.md) (new)

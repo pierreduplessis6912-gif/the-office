@@ -10,6 +10,9 @@ import { editableFields, type CardField } from "./card-edit";
 import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
 import { PAPER, pagesOf, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
 import { seenMark } from "./seen";
+import type { PriceListInput } from "./price-list";
+import { priceListCard, systemCard } from "./product-cards";
+import type { SystemInput } from "./product-systems";
 import { spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
 const QUOTE = "engine.quotation.create";
 
@@ -44,7 +47,7 @@ export const TITLES: Record<string, string> = {
   "engine.purchase_order.cancel": "Cancel an order", "engine.supplier_invoice.record": "Record a supplier bill", "engine.supplier_invoice.void": "Cancel a supplier bill", "engine.supplier_payment.record": "Pay a supplier",
   "engine.stock.count": "Record a stock count", "engine.stock.receive_delivery": "Put a delivery into stock", "engine.stock.write_down": "Write stock down", "engine.job.create": "Make a job", "engine.job.schedule": "Schedule a job",
   "engine.job.assign": "Put someone on a job", "engine.job.cancel": "Cancel a job", "engine.job.complete": "Mark a job done", "engine.job.snag_raise": "Note a snag", "engine.job.log_time": "Log time on a job", "engine.job.time_void": "Remove logged time",
-  "engine.job.snag_close": "Close a snag", "engine.job.link": "Tie money to a job", "engine.supplier_prices.import": "Record a supplier's price list", "engine.item.system": "Record what goes with a product",
+  "engine.job.snag_close": "Close a snag", "engine.job.link": "Tie money to a job", "engine.supplier_prices.import": "Record a supplier's price list", "engine.price_list.load": "Load a supplier's price list", "engine.item.system": "Record what goes with a product",
   "engine.lead.create": "Note a new lead", "engine.lead.advance": "Move a lead along", "engine.lead.win": "A lead became a customer", "engine.lead.lose": "A lead did not go ahead", "engine.lead.edit": "Correct a lead",
   "engine.case.edit": "Correct a service case", "engine.asset.edit": "Correct a vehicle or tool", "engine.case.open": "Open a service case", "engine.case.assign": "Put someone on a service case", "engine.case.resolve": "Close a service case",
   "engine.asset.register": "Add a vehicle or tool", "engine.asset.service": "Record a service", "engine.asset.retire": "A vehicle or tool is gone", "engine.timeoff.record": "Record time off", "engine.timeoff.cancel": "Cancel time off",
@@ -293,6 +296,8 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     const p = payload as unknown as PaperInput, into = p.delivery?.locationId ?? null;
     return { title: p.what === "card" ? "Somebody's business card" : "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos };
   }
+  if (type === "engine.price_list.load") return { title, lines: await priceListCard(env, payload as unknown as PriceListInput, isInt(payload.supplierId) ? (await names.party(payload.supplierId)) ?? `#${payload.supplierId}` : "", (minor) => money(minor, null), dateWords) };
+  if (type === "engine.item.system") return { title, lines: await systemCard(env, payload as unknown as SystemInput) };
   if (type === QUOTE && (payload.newCustomer !== undefined || payload.pricesAre !== undefined)) {   // said in one sentence: the card also asks what was not said
     const q = payload as unknown as Parameters<typeof spokenCard>[1];
     return { title, lines: await spokenCard(env, q, isInt(payload.partyId) ? (await names.party(payload.partyId)) ?? `#${payload.partyId}` : "", (minor) => money(minor, payload.currency), dateWords) };

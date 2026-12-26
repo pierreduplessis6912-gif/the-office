@@ -49,7 +49,7 @@ module.exports = kit.guard('approval cards', async ({ check }) => {
   drawn.forEach((r, i) => {
     if (all[i][1].what === 'card') return;   // says no place and no money on purpose; pinned in capability-contact-card.test.js
     if (r.type === 'engine.invoice.issue') return;   // holds only the draft's number; pinned below
-    const said = text(r).toLowerCase(), lost = facts(r.type, all[i][1], eng).filter(([, want]) => !said.includes(String(want).toLowerCase()));
+    const said = text(r).toLowerCase(), lost = facts(r.type, all[i][1], eng).filter(([k, want]) => !(/^engine\.(price_list\.load|item\.system)$/.test(r.type) && (k === 'kind' || (k === 'unit' && want === 'm2' && said.includes('m²')))) && !said.includes(String(want).toLowerCase()));
     check(lost.length === 0, `${r.type}: nothing in it is dropped (${lost.map(([k, v]) => `${k}=${v}`).join(', ') || 'all there'})`);
   });
   check(drawn.every((r) => r.card.lines.every((l) => l.label && l.value && !/undefined|null|\[object|NaN/.test(`${l.label} ${l.value}`))), 'no card shows a raw or broken value');

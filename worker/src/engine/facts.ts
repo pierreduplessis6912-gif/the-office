@@ -35,6 +35,7 @@ import { planCreditApplication, planCreditNote, planDebitNote, planPaymentAlloca
 import { applyProfile, businessProfile, checkProfileChange, taxLockDate, type ProfileChange } from "./business";
 import { checkDate } from "./quotations";
 import { planSupplierPrices, type SupplierPriceInput } from "./supplier-prices";
+import { planPriceList, type PriceListInput } from "./price-list";
 import { closedYears, yearEndMonth } from "./periods";
 import { planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkedBankAccount, planAdd } from "./bank-accounts";
@@ -911,12 +912,26 @@ export async function setItemPrice(env: Env, input: PriceInput, ctx: Ctx): Promi
   });
 }
 // SUPPLIER PRICES: one supplier.priced event per row of an approved list, all in one transaction (docs/decisions/supplier-prices.md). An event only; the price in force is derived (supplier-prices.ts).
+async function recordSupplierPrices(tx: Env, input: SupplierPriceInput, ctx: Ctx): Promise<{ recorded: number; eventId: number }> {
+  const plan = await planSupplierPrices(tx, input);
+  let last = 0;
+  for (const r of plan.rows) last = await appendEvent(tx, "supplier.priced", ctx, { supplierId: input.supplierId, itemId: r.itemId, unit: r.unitName, factorMicro: r.factorMicro, ...(r.costMinor !== undefined ? { costMinor: r.costMinor } : {}), ...(r.retailMinor !== undefined ? { retailMinor: r.retailMinor } : {}), currency: input.currency, effectiveFrom: input.effectiveFrom, source: input.source, ...(input.listName ? { listName: input.listName } : {}), ...(r.supplierCode ? { supplierCode: r.supplierCode } : {}), ...(r.note ? { note: r.note } : {}) }, input.listName ?? null);
+  return { recorded: plan.rows.length, eventId: last };
+}
 export async function importSupplierPrices(env: Env, input: SupplierPriceInput, ctx: Ctx): Promise<{ recorded: number; eventId: number }> {
+  return inTransaction(env, (tx) => recordSupplierPrices(tx, input, ctx));
+}
+// A WHOLE PRICE LIST (docs/decisions/price-list-load.md): the products the books did not have, each the same fact a single new product is, and every price on the list. All of it or nothing.
+export async function loadPriceList(env: Env, input: PriceListInput, ctx: Ctx): Promise<{ added: number; recorded: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
-    const plan = await planSupplierPrices(tx, input);
-    let last = 0;
-    for (const r of plan.rows) last = await appendEvent(tx, "supplier.priced", ctx, { supplierId: input.supplierId, itemId: r.itemId, unit: r.unitName, factorMicro: r.factorMicro, ...(r.costMinor !== undefined ? { costMinor: r.costMinor } : {}), ...(r.retailMinor !== undefined ? { retailMinor: r.retailMinor } : {}), currency: input.currency, effectiveFrom: input.effectiveFrom, source: input.source, ...(input.listName ? { listName: input.listName } : {}), ...(r.supplierCode ? { supplierCode: r.supplierCode } : {}), ...(r.note ? { note: r.note } : {}) }, input.listName ?? null);
-    return { recorded: plan.rows.length, eventId: last };
+    const plan = await planPriceList(tx, input), ids = new Map<number, number>();
+    for (const { at, item } of plan.items) {
+      await planItem(tx, item);
+      const eventId = await appendEvent(tx, "item.created", ctx, { sku: item.sku, name: item.name, unit: item.unit, preferredSupplierId: item.preferredSupplierId, ...cardOf(item) });
+      ids.set(at, Number((await one<{ id: number }>(tx, "INSERT INTO eng_item (sku, name, unit, event_id) VALUES (?, ?, ?, ?) RETURNING id", item.sku, item.name, item.unit, eventId))!.id));
+    }
+    const r = await recordSupplierPrices(tx, plan.pricesFor(ids), ctx);
+    return { added: plan.items.length, recorded: r.recorded, eventId: r.eventId };
   });
 }
 // A PRODUCT SYSTEM (docs/decisions/quote-cost.md, C2): what one main product needs around it. One event; the latest per item stands.

@@ -26,7 +26,8 @@ Cost, margin, supplier and the wheel need `stock.value`. Somebody without it mak
 Kept on the phone, encrypted, until the quote is made, started over or the person signs out. One at a time. The customer, if new, is recorded only when the quote is approved.
 
 ## Not built
+Teaching what goes with a product and loading a supplier's list are built: price-list-load.md.
 - Swapping a product and keeping both options (the page already holds a list of options, with one in it).
 - Sending both options for the customer to choose on the link.
-- Suggestions of what often goes with a product; products on a supplier's list that are not on the books yet; typing the total; a spoken quote landing on this page.
+- Suggestions of what often goes with a product; typing the total; a spoken quote landing on this page.
 - Prices said with VAT already in them (the approval card can still take them from a sentence).

@@ -365,6 +365,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     return answer(await invokeRead(env, member, "supplier_prices.preview", b));
   }
+  if (request.method === "POST" && path === "/engine/price-lists/check") {   // a supplier's list beside the books, before anything is proposed (price-list.ts)
+    const b = await request.json().catch(() => null);
+    if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
+    return answer(await invokeRead(env, member, "price_list.check", b));
+  }
   if (request.method === "GET" && path === "/engine/prices") {
     const q = (k: string) => url.searchParams.get(k);
     const iid = q("itemId");

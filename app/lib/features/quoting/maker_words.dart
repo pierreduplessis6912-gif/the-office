@@ -1,21 +1,15 @@
 // The words of a quote being made: how much, of what, at what. Every figure arrives from the engine and is only written out here.
+import '../../core/unit_words.dart';
 import '../../data/quote_draft.dart';
 import '../../data/stock.dart' show qtyText;
 
-/// The unit as a person writes it: m2 is m².
-String unitWord(String u) => u == 'm2' ? 'm²' : u == 'm3' ? 'm³' : u;
+export '../../core/unit_words.dart';
 
 /// "2 rolls", "1 roll", "45.6 m²", "3 lengths".
 String howMuch(int milli, String? unit) {
   final n = qtyText(milli), u = unit == null ? '' : unitWord(unit);
   if (u.isEmpty || u == 'each') return n;
   return '$n ${many(u, milli)}';
-}
-
-String many(String unit, int milli) {
-  final u = unit.length <= 2 || unit.contains(RegExp(r'[²³/]')) ? unit : unit.toLowerCase();
-  if (milli == 1000 || u.length <= 2 || u.contains(RegExp(r'[²³/]')) || u.endsWith('s')) return u;
-  return u.endsWith('x') || u.endsWith('ch') || u.endsWith('sh') ? '${u}es' : '${u}s';
 }
 
 /// "R307.69 a m²", "R300.00 a roll", "R450.00" for a thing that is only counted.

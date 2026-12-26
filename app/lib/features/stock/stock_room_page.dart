@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../core/ui/room_page.dart';
 import '../../core/ui/stock_page.dart';
+import '../../data/price_list.dart' show PriceListApi;
 import '../../data/stock.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/item_page.dart';
 import '../../engine/orders_room.dart';
 import '../../engine/stock_forms.dart';
 import '../../engine/stocktake_page.dart';
+import 'price_list_page.dart';
 
 class StockRoomPage extends StatelessWidget {
   const StockRoomPage({super.key, required this.api, required this.door, this.onCount, this.start});
@@ -27,6 +29,7 @@ class StockRoomPage extends StatelessWidget {
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 88), children: [
       RoomActions([
         ('New item', () => openForm(context, (close) => ItemForm(api: api, onClose: close))),
+        if (api is PriceListApi) ('Price list', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PriceListPage(api: api)))),
         ('New place', () => showNewLocationDialog(context, api)),
         ('Count everything', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StocktakePage(api: api)))),
       ]),

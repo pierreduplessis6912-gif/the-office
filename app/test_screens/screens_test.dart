@@ -22,6 +22,7 @@ import 'package:the_office/engine/daily_summary.dart';
 import 'package:the_office/engine/http_engine_api.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
+import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
 import 'package:the_office/live_home.dart';
 
 final Map<String, Object?> office = jsonDecode(File(Platform.environment['SCREENS_OFFICE'] ?? '/tmp/screens-office.json').readAsStringSync()) as Map<String, Object?>;
@@ -227,6 +228,36 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('who');
     await c.tap(find.text('Mrs Naidoo').last);
     await c.shoot('approve');
+  },
+  '95 price list': (c) async {
+    pickListFile = () async => ('Floornet July 2026.pdf', File('../tools/fixtures/price-lists/two-tables.pdf').readAsBytesSync());
+    await c.room('stock');
+    await c.tap(find.byKey(const Key('room-do-Price list')));
+    await c.tap(find.byKey(const Key('list-supplier')));
+    await c.shoot('whose');
+    await c.tap(find.textContaining('Floornet').last);
+    await c.tap(find.byKey(const Key('list-file')));
+    await c.shoot('read');
+    await c.lower();
+    await c.shoot('questions');
+    await c.tap(find.byKey(const Key('list-check')));
+    await c.lower();
+    await c.shoot('checked');
+    await c.tap(find.byKey(const Key('list-load')));
+    await c.shoot('approve');
+  },
+  '96 what goes with it': (c) async {
+    await c.room('quotes');
+    await c.tap(find.byKey(const Key('quotes-add')));
+    await c.t.enterText(find.byKey(const Key('maker-find')), 'weath');
+    await c.settle();
+    await c.tap(find.textContaining('weathered oak').last);
+    await c.tap(find.byKey(const Key('maker-goes-with')));
+    await c.shoot('rules');
+    await c.tap(find.byKey(const Key('goes-with-add')));
+    await c.shoot('finding');
+    await c.tap(find.textContaining('Fitting').last);
+    await c.lower();
   },
   '90 small orb': (c) async {
     await c.record('document', 'invoice');

@@ -9,6 +9,7 @@ import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
+import '../../core/ui/goes_with.dart' show GoesWithPage;
 import '../../data/draft_keeper.dart';
 import '../../data/quote_compare.dart' show refusalWords;
 import '../../data/quote_draft.dart';
@@ -292,6 +293,10 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> {
         onWhole: r.of != null || line == null ? null : (v) {
           line.wholePacks = v;
           _changed();
+        },
+        onGoesWith: r.of != null || r.itemId == null || !_view!.costShown ? null : () async {
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GoesWithPage(api: widget.api, itemId: r.itemId!, name: plain(r.description), unit: r.unit ?? 'each')));
+          if (mounted) unawaited(_ask());
         },
         onUnit: r.itemId != null || line == null ? null : (u) {
           line.unit = u.isEmpty ? null : u;

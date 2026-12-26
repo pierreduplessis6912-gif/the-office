@@ -284,6 +284,9 @@
   {"supplierId":2,"amountMinor":10000,"currency":"ZAR","paidOn":"2026-11-10","method":"eft","allocations":[{"billId":5,"amountMinor":10000}]},
   {"supplierId":3,"amountMinor":50000,"currency":"ZAR","paidOn":"2026-10-03","method":"cheque","allocate":"oldest_first"}
 ],
+"engine.price_list.load": [
+  {"supplierId":2,"effectiveFrom":"2026-07-01","listName":"Azura July 2026","lines":[{"itemId":1,"unit":"m2","costMinor":18500,"retailMinor":26429},{"name":"Grey oak 8 mm","code":"GO-8","unit":"m2","pack":{"name":"Box","factorMicro":2400000},"costMinor":17200},{"name":"Foam underlay","unit":"m2","pack":{"name":"Roll","factorMicro":15000000},"pricedPer":"Roll","costMinor":30000}]}
+],
 "engine.supplier_prices.import": [
   {"supplierId":2,"effectiveFrom":"2026-07-01","source":"list","currency":"ZAR","rows":[{"itemId":1,"costMinor":18500,"retailMinor":26429,"supplierCode":"BELLA NEO"},{"itemId":2,"costMinor":21000,"retailMinor":30000},{"itemId":3,"costMinor":44000,"retailMinor":62857,"unit":"Roll"}],"listName":"FINFloor retail and nett pricelist July 2026"}
 ],

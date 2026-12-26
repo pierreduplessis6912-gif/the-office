@@ -63,7 +63,7 @@ class MakerRow extends StatelessWidget {
 
 /// What can be changed about a line. What was typed is sent on after a short breath; the figures come back from the engine.
 class MakerTools extends StatefulWidget {
-  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, this.onWhole, this.onUnit});
+  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, this.onWhole, this.onUnit, this.onGoesWith});
   final DraftRow row;
   final int? unitPriceMinor;
   final ValueChanged<int> onQuantity;
@@ -75,6 +75,9 @@ class MakerTools extends StatefulWidget {
 
   /// What it is counted in, for a line in the person's own words.
   final ValueChanged<String>? onUnit;
+
+  /// Say once what this product always needs with it.
+  final VoidCallback? onGoesWith;
 
   @override
   State<MakerTools> createState() => _MakerToolsState();
@@ -149,6 +152,7 @@ class _MakerToolsState extends State<MakerTools> {
       const SizedBox(height: 6),
       Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (widget.onWhole != null && r.packUnit != null) FilterChip(key: const Key('maker-whole'), label: Text('Whole ${many(r.packUnit!, 2000)}'), selected: r.packsWhole, onSelected: widget.onWhole),
+        if (widget.onGoesWith != null) TextButton(key: const Key('maker-goes-with'), onPressed: widget.onGoesWith, child: const Text('What goes with it')),
         TextButton(key: const Key('maker-remove'), onPressed: widget.onRemove, child: const Text('Remove')),
       ]),
     ]);

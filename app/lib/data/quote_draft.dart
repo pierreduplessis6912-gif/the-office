@@ -237,12 +237,18 @@ DraftView? parseDraft(int status, Object? body) {
 }
 
 class DraftProduct {
-  const DraftProduct({required this.itemId, required this.name, required this.unit, required this.unitPriceMinor, required this.priceFrom, required this.costMinor, required this.supplierName, required this.goesWith});
+  const DraftProduct({required this.itemId, required this.name, required this.unit, required this.unitPriceMinor, required this.priceFrom, required this.costMinor, required this.supplierName, required this.goesWith, this.units = const <String>[], this.holds = const <String, int>{}});
   final int itemId;
   final String name, unit, priceFrom;
   final int? unitPriceMinor, costMinor;
   final String? supplierName;
   final List<String> goesWith;
+
+  /// Everything it is counted in: its own measure first, then its boxes or rolls.
+  final List<String> units;
+
+  /// How much of its own measure a box or roll of it holds, in thousandths.
+  final Map<String, int> holds;
 }
 
 List<DraftProduct>? parseProducts(int status, Object? body) {
@@ -250,6 +256,6 @@ List<DraftProduct>? parseProducts(int status, Object? body) {
   return <DraftProduct>[
     for (final p in _list(_map(_map(body)['result'])['products']).map(_map))
       if (_int(p['itemId']) != null && _text(p['name']) != null)
-        DraftProduct(itemId: _int(p['itemId'])!, name: _text(p['name'])!, unit: _text(p['unit']) ?? '', unitPriceMinor: _int(p['unitPriceMinor']), priceFrom: _text(p['priceFrom']) ?? 'none', costMinor: _int(p['costMinor']), supplierName: _text(p['supplierName']), goesWith: _list(p['goesWith']).whereType<String>().toList()),
+        DraftProduct(itemId: _int(p['itemId'])!, name: _text(p['name'])!, unit: _text(p['unit']) ?? '', unitPriceMinor: _int(p['unitPriceMinor']), priceFrom: _text(p['priceFrom']) ?? 'none', costMinor: _int(p['costMinor']), supplierName: _text(p['supplierName']), goesWith: _list(p['goesWith']).whereType<String>().toList(), units: _list(p['units']).whereType<String>().toList(), holds: <String, int>{for (final h in _list(p['packs']).map(_map)) if (_text(h['name']) != null && _int(h['holdsMilli']) != null) _text(h['name'])!: _int(h['holdsMilli'])!}),
   ];
 }
