@@ -1,23 +1,17 @@
 {
- "commit": "c801c42",
- "when": "2026-12-26T22:05:43.546703+00:00",
+ "commit": "9ccfba6",
+ "when": "2026-12-26T22:12:39.082637+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: the red button leads all the way: approve, send, a change, send again, accepted (failed)",
-  "Expected: 'Send to Mokoena'",
-  "Actual: 'Give it a price'",
+  "Expected: 'Mark it accepted'",
+  "Actual: 'Send to Mokoena'",
   "Which: is different.",
-  "Expected: Send to Mo ...",
-  "Actual: Give it a  ...",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: a made quote opens as it was made, and is not left with changes by accident (failed)",
-  "Expected: 'Send to Mokoena'",
-  "Actual: 'Give it a price'",
-  "Which: is different.",
-  "Expected: Send to Mo ...",
-  "Actual: Give it a  ..."
+  "Expected: Mark it ac ...",
+  "Actual: Send to Mo ..."
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
@@ -25,7 +19,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::966 tests passed, 2 failed."
+  "::error::968 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
