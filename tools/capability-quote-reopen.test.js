@@ -88,6 +88,8 @@ module.exports = kit.guard('a made quote, opened again', async ({ check }) => {
   check(o.lines.length === 4 && o.lines[1].itemId === 2 && o.lines[1].exact === true && o.lines[1].unit === 'Roll', 'and its underlay is a line of its own');
   await asIs([...made, ...pair(n + 2, 'item.system.set', { itemId: 1, wastagePercent: 25, companions: [{ itemId: 2, unit: 'Roll', rule: { kind: 'coverage', coverageMilli: 15000 } }] })], q1.id, 'the product now needs more for cutting');
   await asIs([...made, ...pair(n + 2, 'item.system.set', { itemId: 1, wastagePercent: 10, companions: [] })], q1.id, 'the underlay no longer goes with it');
+  const odd = await work(made, [{ key: 'a', itemId: 1, quantityMilli: 45000, exact: true, unitPriceMinor: 30000 }]);
+  check(odd.lines.length === 1 && odd.lines[0].quantityMilli === 45000 && odd.lines[0].netMinor === 1350000, `as it was quoted means no whole boxes either (${plain(odd)})`);
   // an amount of underlay the person changed stays theirs
   const three = await work(base, [{ ...said[0], companions: [{ itemId: 2, quantityMilli: 3000 }, { itemId: 3, off: true }] }], { pricesAre: 'plus_vat' });
   o = await reopen([...base, ...pair(n + 1, 'quotation.create', { ...quote, ...send(three) })], q1.id);
