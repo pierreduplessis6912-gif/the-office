@@ -1,18 +1,13 @@
 {
- "commit": "82c8d79",
- "when": "2026-12-26T10:42:18.191240+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 959 tests passed."
+ "commit": "b7c8638",
+ "when": "2026-12-26T22:00:38.752464+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 A value of type 'Future<bool>' can't be returned from the method 'begin' because it has a return type of 'Future<void>' \u2022 lib/features/quoting/making.dart:85:32 \u2022 return_of_invalid_type"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
