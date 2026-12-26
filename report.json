@@ -1,1 +1,14 @@
-[]
+[
+ {
+  "phone": "small",
+  "screen": "94 making a quote",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "letters",
+  "screen": "94 making a quote",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ }
+]
