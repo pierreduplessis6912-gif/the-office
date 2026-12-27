@@ -1,13 +1,17 @@
 {
- "commit": "a5d338a",
- "when": "2026-12-27T17:10:48.077212+00:00",
+ "commit": "48fe980",
+ "when": "2026-12-27T17:15:13.914647+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/after_yes_test.dart (failed)",
-  "Failed to load \"/home/runner/work/the-office/the-office/app/test/after_yes_test.dart\":"
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/after_yes_test.dart: from the yes to the last invoice, one red button after the other (failed)",
+  "Expected: 'Not paid yet, sent'",
+  "Actual: 'Not paid yet, not sent yet'",
+  "Which: is different.",
+  "Expected: ... paid yet, sent",
+  "Actual: ... paid yet, not sent y ..."
  ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
@@ -15,7 +19,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::983 tests passed, 1 failed."
+  "::error::987 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
