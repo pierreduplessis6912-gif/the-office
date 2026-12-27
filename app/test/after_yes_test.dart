@@ -71,7 +71,7 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
   Future<EngineResponse> read(String path) async {
     if (!path.startsWith('/engine/export/share')) return super.read(path);
     if (!path.contains('look=1')) drawn.last['sent'] = true;
-    return _ok(<String, Object?>{'url': 'https://x.example/d/invoice-55-abc', 'title': 'Invoice #55', 'to': 'Naidoo', 'businessName': 'X', 'expiresInSeconds': 5184000});
+    return _ok(<String, Object?>{if (!path.contains('look=1')) 'url': 'https://x.example/d/invoice-55-abc', 'title': 'Invoice #55', 'to': 'Naidoo', 'businessName': 'X', 'expiresInSeconds': 5184000});
   }
 }
 
