@@ -3,6 +3,7 @@
 // every other client: a read is run through invokeRead, a payment is resolved to a customer and PROPOSED through proposeCapabilityAs (validated by its contract, permission-checked, HELD, recorded with an interpretation whose interpreter is 'model'
 // and with the capture), and a person approves it as ever. The model never sees business data, never approves, never answers the sentence, and never writes a word or a figure the person is shown as a fact: what is shown is the engine's.
 // Anything the model returns that is not in the catalogue, or is malformed, is NOT UNDERSTOOD: answered honestly, and only a capture and an observation are written (invariant 12). A model that cannot be reached writes nothing.
+import { quoteForPage, type Said } from "./quote-said";
 import type { Env } from "../types";
 import { isAvailable } from "../capability-contract";
 import { withEngineAvailability } from "./availability";
@@ -528,6 +529,8 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   const withNoteBack = obj !== null && "payload" in obj && "note" in obj;
   const payload = withNoteBack ? obj.payload : built;
   const note = withNoteBack ? String(obj.note) : "";
+  // the asker's own screen can make a quote: it gets what was said, to work on, and nothing is held (quote-said.ts)
+  if (s.id === "quotation.create" && !quiet && member.opens?.includes("quote")) return { kind: "quote", understood, quote: await quoteForPage(env, member, payload as Parameters<typeof quoteForPage>[2]) };
   const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload, transcript: text, source: "app", interpreter: "model" });
   return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: `${proposed.message}${note}` } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
 }
@@ -535,6 +538,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
 export type InterpretOutcome =
   | { kind: "read"; understood: Understood; outcome: ReadOutcome }
   | { kind: "held"; understood: Understood; actionId: number; message: string }
+  | { kind: "quote"; understood: Understood; quote: Said }
   | { kind: "refused"; understood?: Understood; code: string; message: string }
   | { kind: "not_understood"; message: string }
   | { kind: "model_unavailable"; message: string; why: string | null };

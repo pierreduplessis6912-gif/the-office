@@ -920,7 +920,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "POST", path: /^\/engine\/quotes\/compare$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/scenarios(\/drop|\/margin)?$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/cost$/, anyOf: ["can_make_quotes"] },
-  { method: "POST", path: /^\/engine\/quotes\/(draft|products|reopen)$/, anyOf: ["can_make_quotes"] },
+  { method: "POST", path: /^\/engine\/quotes\/(draft|products|reopen|said)$/, anyOf: ["can_make_quotes"] },
   { method: "GET", path: /^\/engine\/quotes\/photos$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/photos$/, anyOf: ["can_make_quotes"] },
   { method: "GET", path: /^\/engine\/supplier-prices$/, anyOf: ["can_manage_invoices"] },

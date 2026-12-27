@@ -8,7 +8,7 @@ import { EngineError } from "./errors";
 import { permissionsFor } from "./permissions";
 import { Ambiguous, CAPABILITY_IDS, READS } from "./capabilities";
 
-export interface Member { email: string | null; caps: readonly string[]; captureId?: number; outside?: "look" | "propose" }   // outside: an assistant over MCP speaks for this member (mcp-ask.ts): "look" can only read, "propose" can also have a change held; captureId: a capture row that already holds what was said (a voice note), so the door does not make a second one
+export interface Member { email: string | null; caps: readonly string[]; captureId?: number; outside?: "look" | "propose"; opens?: readonly string[] }   // outside: an assistant over MCP speaks for this member (mcp-ask.ts): "look" can only read, "propose" can also have a change held; captureId: a capture row that already holds what was said (a voice note), so the door does not make a second one
 export type ReadOutcome =
   | { status: "ok"; result: unknown }
   | { status: "ambiguous"; candidates: Array<{ id: number; name: string }> }

@@ -27,6 +27,7 @@ function shaped(o: AskOutcome, looksOnly: boolean): Said {
   if (q.kind === "model_unavailable") return { ok: false, message: q.message, outcome: "error" };
   if (q.kind === "not_understood") return { ok: true, data: { status: "not_understood", answer: lost } };
   if (q.kind === "refused") return { ok: true, data: { status: "not_done", answer: q.message } };
+  if (q.kind === "quote") return { ok: true, data: { status: "not_done", answer: lost } };   // only a screen of ours is handed a quote to work on, and none is asking here
   if (q.kind === "held") return { ok: true, data: { status: "waiting", answer: q.message, ...waiting([q]) } };
   const r = q.outcome;
   if (r.status === "ambiguous") return { ok: true, data: { status: "which_one", answer: `Which one do you mean: ${r.candidates.slice(0, 5).map((c) => c.name).join(" or ")}?` } };

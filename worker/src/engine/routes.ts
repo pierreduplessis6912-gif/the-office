@@ -13,6 +13,8 @@ import { createDraft, readDraft, saveDraft } from "./drafts";
 import { setPhoto, addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
 import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
 import { checkPhotoAct } from "./quote-photos";
+import { checkDraftInput } from "./quote-draft";
+import { checkSaidInput, quoteSaid } from "./quote-said";
 import { EngineError } from "./errors";
 import { saveTerm } from "./glossary";
 import { permissionsFor } from "./permissions";
@@ -362,6 +364,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       throw e;
     }
   }
+  if (request.method === "POST" && path === "/engine/quotes/said") {   // a sentence on the quote page: what it changes there (quote-said.ts); nothing is kept
+    const b = checkSaidInput(await request.json().catch(() => null), checkDraftInput);
+    if (!b.ok) return Response.json({ error: "invalid_input", message: b.reason }, { status: 422 });
+    const may = await invokeRead(env, member, "quotes.draft", { lines: b.value.lines }); if (may.status !== "ok") return answer(may);
+    return Response.json({ status: "ok", result: await quoteSaid(env, member, b.value) ?? { changes: [], ask: null } });
+  }
   if (request.method === "POST" && path === "/engine/quotes/cost") {
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
@@ -452,25 +460,25 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   }
   if (request.method === "POST" && path === "/engine/interpret") {
     // A model as one more interpreter (engine/interpret.ts): the sentence goes to the model, and what it understood goes through the same door as every other client; nothing here approves anything.
-    const body = (await request.json().catch(() => null)) as { text?: unknown; explain?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { text?: unknown; opens?: unknown; explain?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const sc = body.scope === undefined ? null : validScope(body.scope);
     if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be the page the person is on: {kind: invoice, quotation, customer, job, payment, document or item, id: its number} or {kind: report or room, key: its short name}" }, { status: 422 });
     const prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
-    const r = await interpretSentence(env, member, body.text, businessToday(), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: sc } : {}) });
+    const r = await interpretSentence(env, opening(member, body.opens), body.text, businessToday(), { ...(body.explain === true ? { explain: true } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...((env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1" && isModelName(body.model) ? { model: body.model } : {}), ...(sc ? { scope: sc } : {}) });
     const a = interpretAnswer(r, (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1");
     return Response.json(a.body, { status: a.status });
   }
   if (request.method === "POST" && path === "/engine/ask") {   // what a person says to the orb: ask.ts sends it to the quick reader or the conversation
-    const body = (await request.json().catch(() => null)) as { text?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { text?: unknown; opens?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const sc = body.scope === undefined ? null : validScope(body.scope), history = cleanHistory(body.history), prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number, or {kind: report, key}." }, { status: 422 });
     if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
     const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
-    const r = await ask(env, member, body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
+    const r = await ask(env, opening(member, body.opens), body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
     if (r.layer === "conversation") return talkAnswer(r.talk, rehearsal, { layer: "conversation" });
     const a = interpretAnswer(r.quick, rehearsal);
     return Response.json({ ...(a.body as Record<string, unknown>), layer: "quick" }, { status: a.status });
@@ -490,8 +498,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   return Response.json({ error: "not_found", message: "There is no such engine route." }, { status: 404 });
 }
 
+/** What the asking screen can open and work on by itself: only a quote, so far. An app that does not say so gets the approval card, as before. */
+const opening = (member: Member, opens: unknown): Member => (Array.isArray(opens) && opens.includes("quote") ? { ...member, opens: ["quote"] } : member);
+
 /** What the interpreter's outcome is answered with, shared by the typed route and the voice route (engine-capture.ts): the status and the body, nothing else. The model's own reply is shown ONLY in a rehearsal. */
 export function interpretAnswer(r: Awaited<ReturnType<typeof interpretSentence>>, rehearsal: boolean): { status: number; body: Record<string, unknown> } {
+  if (r.kind === "quote") return { status: 200, body: { status: "quote", quote: r.quote, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } };
   if (r.kind === "held") return { status: 200, body: { status: "held", actionId: r.actionId, message: r.message, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } };
   if (r.kind === "read") return r.outcome.status === "ok" ? { status: 200, body: { status: "ok", result: r.outcome.result, understood: r.understood, ...((r as { told?: Told }).told ? { told: (r as { told?: Told }).told } : {}), ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } } : r.outcome.status === "ambiguous" ? { status: 200, body: { status: "ambiguous", candidates: r.outcome.candidates, understood: r.understood } } : { status: statusFor(r.outcome.code), body: { error: r.outcome.code, message: r.outcome.message } };
   if (r.kind === "refused") return { status: statusFor(r.code), body: { error: r.code, message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
