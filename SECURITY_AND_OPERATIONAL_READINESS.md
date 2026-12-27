@@ -164,3 +164,6 @@ Two engine routes were added to the `auth.ts` allowlist on 2026-12-15, both on t
 ## Progress log
 
 Moved (verbatim) to [docs/archive/SECURITY_PROGRESS_LOG.md](docs/archive/SECURITY_PROGRESS_LOG.md) on 2026-10-25. It holds the dated, live-verified results behind every ticked item above.
+
+## Notifications to a closed app (2026-12-27)
+Any member may give, end and test the notification address of their own signed-in device (`/auth/push`, `worker/src/push.ts`); nobody can see or change another's. Who is told of a customer's yes is decided at that moment by what each active member may do (`quotation.manage`). The service account key is a Worker secret (`FIREBASE_SERVICE_ACCOUNT`), never given to the app, and signs only for sending messages. The news passes through Google and holds a customer's name, what they chose and the quotation number, no amounts or contact details. Rules: `docs/decisions/notifications.md`.

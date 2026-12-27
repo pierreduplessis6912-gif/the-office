@@ -57,7 +57,7 @@ jobs:
               except urllib.error.HTTPError as e: print(act, "status", e.code); sys.exit(1)
               print("takes effect at the next staging deploy")
               sys.exit(0)
-          # NEWS TO A CLOSED APP (worker/src/push.ts): the two Firebase files, whole, from the repo secrets of the same names. Checked here for shape, so a half-pasted file is refused; only the check's outcome is printed, never a value.
+          # NEWS TO A CLOSED APP (docs/decisions/notifications.md): the two Firebase files, whole, from the repo secrets of the same names. Checked here for shape, so a half-pasted file is refused; only the check's outcome is printed, never a value.
           if act in ("news-set", "news-remove"):
               WANT = {"FIREBASE_SERVICE_ACCOUNT": ("project_id", "client_email", "private_key"), "FIREBASE_APP_CONFIG": ("project_info", "client")}
               files = {}
