@@ -1,18 +1,22 @@
 {
- "commit": "d8257b7",
- "when": "2026-12-27T17:49:38.094671+00:00",
+ "commit": "f0623e7",
+ "when": "2026-12-27T18:40:43.652747+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/push_news_test.dart: off stays off at the next start; signing out tells the engine and forgets the choice (failed)",
+  "Expected: (bool, int, List<String>):<(false, 0, [/auth/push phone-1, /auth/push/off])>",
+  "Actual: (bool, int, List<String>):<(false, 0, [/auth/push phone-1, /auth/push/off])>"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 994 tests passed."
+  "::error::1002 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
