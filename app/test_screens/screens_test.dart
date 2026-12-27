@@ -257,6 +257,13 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('no vat');
     await c.tap(find.byKey(const Key('maker-undo')));
     await c.lower();
+    // the first phone asks for one; the others find it there, as the last quote had it
+    final deposit = find.byKey(const Key('maker-deposit-ask')).evaluate().isNotEmpty ? const Key('maker-deposit-ask') : const Key('maker-deposit-change');
+    await c.t.ensureVisible(find.byKey(deposit));
+    await c.tap(find.byKey(deposit));
+    await c.t.ensureVisible(find.byKey(const Key('maker-deposit-none')));
+    await c.settle();
+    await c.shoot('the deposit');
     await c.tap(find.byKey(const Key('maker-customer-sees')));
     await c.shoot('customer sees');
     await c.tap(find.byKey(const Key('maker-customer-sees')));

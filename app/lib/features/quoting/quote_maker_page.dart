@@ -323,7 +323,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         else if (!_m.locked)
           MakerFind(key: _find, api: widget.api as QuoteDraftApi, marginPercent: view?.marginPercent == null || view!.marginPercent! < 0 ? null : view.marginPercent, onProduct: (p) => _m.start(Pending.product(p)), onWords: (t) => _m.start(Pending.words(t))),
         if (view == null && _m.pending == null && !_m.asking) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Start typing a product, a supplier or the work to be done. What it costs, what goes with it and the total come up as you go.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
-        if (view != null) ...[MakerDeposit(making: _m, forCustomer: _forCustomer), MakerPhotos(making: _m, locked: _m.locked)],
+        if (view != null) ...[MakerDeposit(making: _m, forCustomer: false), MakerPhotos(making: _m, locked: _m.locked)],
         MakerDetails(
           open: _more,
           locked: _m.locked,
@@ -382,7 +382,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                       // with the lines, so that on a small phone they do not take the lines' room
                       if (_m.two) MakerTabs(making: _m, chosen: made?.chosen, onBeside: _m.locked || _m.asking || _m.stale ? null : () => lookBeside(context, _m)),
                       if (view != null) for (final r in view.rows) _row(r),
-                      if (_forCustomer) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Your cost and what you keep are never on the customer’s side.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))) else ..._below(view),
+                      if (_forCustomer) ...[MakerDeposit(making: _m, forCustomer: true), const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Your cost and what you keep are never on the customer’s side.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet)))] else ..._below(view),
                     ]),
                   ),
                   if (_m.said != null && !typing) Positioned(left: 0, right: 0, top: _m.open == null ? null : 0, bottom: _m.open == null ? 0 : null, child: MakerSaid(said: _m.said!, onUndo: _m.undo)),
