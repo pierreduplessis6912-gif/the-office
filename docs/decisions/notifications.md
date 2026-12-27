@@ -1,4 +1,4 @@
-> **Status:** built, asleep until the keys exist. **Verified:** 2026-12-27. **Owns:** worker/src/push.ts, app/lib/data/push_news.dart, app/lib/data/push_phone_android.dart, app/lib/features/settings/news_rows.dart
+> **Status:** real. **Verified:** 2026-12-27 (asleep until the keys exist). **Owns:** worker/src/push.ts, app/lib/data/push_news.dart, app/lib/data/push_phone_android.dart, app/lib/features/settings/news_rows.dart
 
 # Notifications while the app is closed
 

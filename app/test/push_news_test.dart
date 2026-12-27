@@ -132,7 +132,8 @@ void main() {
     await n.turn(false);
     await n.start(e);
     await n.sentAQuote(left: false);
-    expect((n.on, p.asked, e.told), (false, 0, <String>['/auth/push phone-1', '/auth/push/off']));
+    expect((n.on, p.asked), (false, 0));
+    expect(e.told, <String>['/auth/push phone-1', '/auth/push/off']);
     expect(await n.turn(true), true);
     await n.leave();
     expect((n.available, e.told.last, p.notes.isEmpty), (false, '/auth/push/off', true));
