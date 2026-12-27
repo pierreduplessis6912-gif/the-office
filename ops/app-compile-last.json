@@ -1,18 +1,25 @@
 {
- "commit": "74036ec",
- "when": "2026-12-27T08:43:20.390806+00:00",
+ "commit": "d466c05",
+ "when": "2026-12-27T09:22:05.723253+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: the wheel turns the whole quote until the person says only the open line (failed)",
+  "Expected: 'all'",
+  "Actual: 'l1-2'",
+  "Which: is different.",
+  "Expected: all",
+  "Actual: l1-2"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 979 tests passed."
+  "::error::980 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
