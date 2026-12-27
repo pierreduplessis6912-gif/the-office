@@ -372,7 +372,6 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                 ),
               ),
               if (!typing) MakerStage(at: stage.at, words: stage.words),
-              if (!typing && _m.two) MakerTabs(making: _m, chosen: made?.chosen, onBeside: _m.locked || _m.asking || _m.stale ? null : () => lookBeside(context, _m)),
               Expanded(
                 child: Stack(children: [
                   // all of it stays built, so what is typed in the search is not lost when it scrolls away
@@ -380,6 +379,8 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                     padding: EdgeInsets.only(bottom: typing ? 260 : 96),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       if (_m.carried) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Carried on from where you left off.', key: Key('maker-carried'), style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+                      // with the lines, so that on a small phone they do not take the lines' room
+                      if (_m.two) MakerTabs(making: _m, chosen: made?.chosen, onBeside: _m.locked || _m.asking || _m.stale ? null : () => lookBeside(context, _m)),
                       if (view != null) for (final r in view.rows) _row(r),
                       if (_forCustomer) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Your cost and what you keep are never on the customer’s side.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))) else ..._below(view),
                     ]),

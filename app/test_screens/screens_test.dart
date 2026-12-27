@@ -284,6 +284,8 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('beside-both')));
     await c.settle(20);
     await c.shoot('two options');
+    await c.t.ensureVisible(find.byKey(const Key('maker-tab-1')));
+    await c.settle();
     await c.tap(find.byKey(const Key('maker-tab-1')));
     await c.settle(20);
     await c.t.ensureVisible(find.byKey(const Key('maker-photo-add')));
