@@ -24,7 +24,7 @@ import '../../data/reminders.dart';
 import '../../data/stock.dart';
 import '../../data/speech_input.dart';
 import '../../core/voice_mode.dart';
-import '../../engine/assistant_model.dart' show AttentionEntry, parseAttention, parseHeldList;
+import '../../engine/assistant_model.dart' show AttentionEntry, HeldAction, parseAttention, parseHeldList;
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openPrinted, sendLetter;
@@ -35,6 +35,7 @@ import 'home_view.dart';
 import '../../core/ui/items_page.dart';
 import 'loop_controller.dart';
 import 'thinking_view.dart';
+import 'yes_card.dart';
 
 class LoopScreen extends StatefulWidget {
   const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.voice, this.alerts, this.phoneCalendar, this.record, this.found, this.find, this.go});
@@ -71,9 +72,9 @@ class LoopScreen extends StatefulWidget {
   State<LoopScreen> createState() => _LoopScreenState();
 }
 
-class _LoopScreenState extends State<LoopScreen> {
+class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech, voice: widget.voice, onGo: _goTo);
-  List<AttentionEntry> _attention = <AttentionEntry>[];
+  List<AttentionEntry> _attention = <AttentionEntry>[], _said = <AttentionEntry>[];
 
   /// The phone's alarms, THEN its calendar, one after the other: each may ask Android for a permission, and Android answers only one such question at a time (asked together, the second came back "not determined").
   Future<void> _phone(List<PlannedAlert> planned) async {
@@ -82,11 +83,11 @@ class _LoopScreenState extends State<LoopScreen> {
   }
 
   Future<List<EmberCount>> _loadEmbers() async {
-    var held = 0;
+    List<HeldAction>? held;
     var attention = <AttentionEntry>[];
     try {
       final r = await widget.api.pending();
-      held = parseHeldList(r.status, r.body).length;
+      if (r.status == 200) held = parseHeldList(r.status, r.body);
     } catch (_) {}
     try {
       final r = await widget.api.attention();
@@ -108,17 +109,26 @@ class _LoopScreenState extends State<LoopScreen> {
       } catch (_) {}
     }
     _attention = attention;
-    return embersFrom(held: held, attention: attention, todo: todo);
+    _said = yesesFrom(attention, held);
+    return embersFrom(held: held?.length ?? 0, attention: attention, todo: todo);
   }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _c.refresh();
+  }
+
+  /// Back in the app after something else: a customer may have said yes meanwhile.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _c.refresh();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _c.dispose();
     super.dispose();
   }
@@ -166,10 +176,12 @@ class _LoopScreenState extends State<LoopScreen> {
 
   /// An attention item's button: the page of the record it is about when there is one, otherwise Everything.
   void _openItem(AttentionEntry i) {
-    final kind = i.refKind, id = i.refId;
-    final page = kind == null || id == null ? null : widget.record?.call(kind, id);
+    final about = i.kind == 'quote_chosen' ? 'quote' : i.kind == 'quote_won' || i.kind == 'balance_to_invoice' ? 'after_yes' : i.refKind;   // a quote opens where the next step is
+    final id = i.refId, page = about == null || id == null ? null : widget.record?.call(about, id);
     page == null ? _everything() : _open(page);
   }
+
+  void _yeses() => _said.length == 1 ? _openItem(_said.single) : _open(ItemsPage(name: 'Quotes', items: _said, onEverything: _everything, onOpen: _openItem));
 
   /// "Open the debtors page": straight there. False when there is no such page here, and the words are shown instead.
   bool _goTo(OrbGo go) {
@@ -233,7 +245,7 @@ class _LoopScreenState extends State<LoopScreen> {
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, said: _said, onSaid: _yeses);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech, voice: _c.voice);

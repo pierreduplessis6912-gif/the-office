@@ -15,10 +15,10 @@ export interface ShareTo { name: string | null; phone: string | null; message: s
 
 /** What a quotation comes to. With two options there is no one total, so both are said, by name. */
 async function quoted(env: Env, documentId: number): Promise<string> {
-  const { other } = await offerOf(env, documentId);
-  if (!other) return ` The total is ${amount((await documentTotals(env, documentId)).grossMinor)}.`;
+  const { other } = await offerOf(env, documentId), asks = (await quotationSummary(env, documentId))?.depositPercent;
+  if (!other) return ` The total is ${amount((await documentTotals(env, documentId)).grossMinor)}${asks ? `, with a deposit of ${asks}% to start` : ""}.`;
   const lines = await quotationLines(env, documentId), first = { lines, made: await madeOf(env, documentId, lines.length) };
-  return ` There are two options:\n\nOption 1: ${optionName(first, other)}, ${amount(totalOf(lines).grossMinor)}\nOption 2: ${optionName(other, first)}, ${amount(totalOf(other.lines).grossMinor)}\n\nOpen it to see both and choose the one you like.`;
+  return ` There are two options:\n\nOption 1: ${optionName(first, other)}, ${amount(totalOf(lines).grossMinor)}\nOption 2: ${optionName(other, first)}, ${amount(totalOf(other.lines).grossMinor)}${asks ? `\n\nA deposit of ${asks}% starts the work.` : ""}\n\nOpen it to see both and choose the one you like.`;
 }
 
 export async function shareMessage(env: Env, member: Member, documentId: number, title: string, businessName: string, today: string): Promise<ShareTo> {

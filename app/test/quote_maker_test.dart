@@ -44,6 +44,9 @@ class _Api extends FixtureEngineApi implements QuoteDraftApi {
   bool down = false, seesCost = true, cutting = false;
   String? vat = 'plus_vat';
 
+  /// What the last quote asked for; null while nobody ever did.
+  int? lastDeposit;
+
   int _at(int cost, double margin) => (cost / (1 - margin / 100)).round();
 
   @override
@@ -68,8 +71,12 @@ class _Api extends FixtureEngineApi implements QuoteDraftApi {
     }
     final net = rows.fold<int>(0, (a, r) => a + (r['netMinor']! as int)), costed = rows.where((r) => r['costed'] == true).toList(), wheel = draft['wheel'];
     final turned = costed.where((r) => wheel == 'all' || r['key'] == wheel || r['of'] == wheel).map((r) => r['key']! as String).toList();
+    final ask = draft['depositPercent'] as int? ?? lastDeposit;
     return _ok(<String, Object?>{
       'lines': rows,
+      'depositPercent': ask,
+      'deposit': ask == null || ask == 0 || net == 0 ? null : <String, Object?>{'percent': ask, 'grossMinor': net * ask ~/ 100, 'restMinor': net - net * ask ~/ 100},
+      'suggestDeposit': 80,
       'pricesAre': draft['pricesAre'] ?? vat ?? '',
       'vatRegistered': vat == null ? null : true,
       'costShown': seesCost,
@@ -521,6 +528,36 @@ void main() {
     expect(_words(t, 'maker-stage-2'), 'Accepted');
     expect(find.byKey(const Key('maker-find')), findsNothing, reason: 'an accepted quote is final');
     expect(find.byKey(const Key('maker-vat')), findsNothing);
+  });
+
+  testWidgets('the deposit is asked for on the quote, once, and the next quote starts with it', (t) async {
+    final api = _Api(), memory = _Memory(<String, Object?>{'customer': <String, Object?>{'id': 3, 'name': 'Mokoena'}, 'options': <Object?>[<Object?>[<String, Object?>{'key': 'l1', 'itemId': 1, 'quantityMilli': 40000, 'marginPercent': 35}]]});
+    await _open(t, api, memory);
+    expect(find.byKey(const Key('maker-deposit')), findsNothing, reason: 'nobody asked for one, so none is put on');
+    await _tap(t, 'maker-deposit-ask');
+    expect(api.asked.last['depositPercent'], 80);
+    expect(_words(t, 'maker-deposit'), 'Deposit 80%: R4,984.73 to start, R1,246.19 when the work is done');
+    await _tap(t, 'yes-less');
+    expect(api.asked.last['depositPercent'], 75);
+    await _tap(t, 'maker-deposit-change');
+    expect(find.byKey(const Key('yes-percent')), findsNothing);
+    await _tap(t, 'maker-make');
+    expect((api.proposed.last['payload']! as Map)['depositPercent'], 75);
+  });
+
+  testWidgets('a deposit the last quote asked for is on the next one, and can be taken off', (t) async {
+    final api = _Api()..lastDeposit = 80, memory = _Memory(<String, Object?>{'customer': <String, Object?>{'id': 3, 'name': 'Mokoena'}, 'options': <Object?>[<Object?>[<String, Object?>{'key': 'l1', 'itemId': 1, 'quantityMilli': 40000, 'marginPercent': 35}]]});
+    await _open(t, api, memory);
+    expect(_words(t, 'maker-deposit'), startsWith('Deposit 80%'));
+    await _tap(t, 'maker-customer-sees');
+    expect(_words(t, 'maker-deposit'), startsWith('Deposit 80%'), reason: 'the customer reads it before saying yes');
+    expect(find.byKey(const Key('maker-deposit-change')), findsNothing);
+    await _tap(t, 'maker-customer-sees');
+    await _tap(t, 'maker-deposit-change');
+    await _tap(t, 'maker-deposit-none');
+    expect(find.byKey(const Key('maker-deposit')), findsNothing);
+    await _tap(t, 'maker-make');
+    expect((api.proposed.last['payload']! as Map)['depositPercent'], 0, reason: 'none was said, so none is what is remembered');
   });
 
   testWidgets('a made quote opens as it was made, and is not left with changes by accident', (t) async {

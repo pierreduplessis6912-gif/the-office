@@ -54,7 +54,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       if (r.status != 200) {
         failed = true;
       } else {
-        for (final h in parseHeldList(r.status, r.body)) {
+        final all = parseHeldList(r.status, r.body);
+        bool yes(HeldAction h) => h.type == 'engine.quotation.accept' && h.transcript.startsWith('[from the customer');
+        for (final h in <HeldAction>[...all.where(yes), ...all.where((h) => !yes(h))]) {   // a customer's yes comes first
           final c = await loadHeldContext(widget.api, h);
           items.add(_Item(h, c.names, c.draft));
         }
@@ -105,7 +107,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     if (_items.isEmpty) return _centre(_said ?? 'Nothing is waiting for your approval.', action: DrillAction('Back home', onTap: () => Navigator.of(context).maybePop()));
     final item = _items.first;
     final h = item.held;
-    final said = h.transcript.isEmpty ? null : (h.transcript.startsWith('Added from the ') ? 'Entered on the screen' : 'You said: “${h.transcript}”');
+    final said = h.transcript.isEmpty ? null : (h.transcript.startsWith('Added from the ') ? 'Entered on the screen' : h.transcript.startsWith('[from the customer') ? 'The customer pressed this on their quote' : 'You said: “${h.transcript}”');
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 88), children: [
       if (_said != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_said!, key: const Key('approve-said'), style: const TextStyle(color: OfficeColors.quiet))),
       DrillCard(children: [

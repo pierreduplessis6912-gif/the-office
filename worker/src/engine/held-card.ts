@@ -69,7 +69,7 @@ const LABELS: Record<string, string> = {
   amountMinor: "Amount", amountPaidMinor: "Amount paid", unitPriceMinor: "Price each", unitCostMinor: "Cost each", costMinor: "Cost", retailMinor: "Retail price", valueMinor: "Value", landedMinor: "Freight and other costs", landedKind: "Kind of cost", bankMinor: "In the bank", cashMinor: "Cash",
   rateMinor: "Rate an hour", hourlyRateMinor: "Costs you an hour", estimateMinor: "Estimate", openingMinor: "Opening balance", closingMinor: "Closing balance", debitMinor: "Debit", creditMinor: "Credit",
   quantityMilli: "Quantity", reorderLevelMilli: "Reorder at", reorderQtyMilli: "Reorder this much", unitsMilli: "Holds", countedMilli: "Counted", coverageMilli: "Covers",
-  issuedOn: "Date", occurredOn: "Date", paidOn: "Date paid", incurredOn: "Date", orderedOn: "Order date", expectedOn: "Expected", receivedOn: "Date", invoicedOn: "Bill date", dueOn: "Due", validUntil: "Valid until", scheduledOn: "On", refundedOn: "Date", countedOn: "Counted on",
+  issuedOn: "Date", occurredOn: "Date", paidOn: "Date paid", incurredOn: "Date", orderedOn: "Order date", expectedOn: "Expected", receivedOn: "Date", invoicedOn: "Bill date", dueOn: "Due", validUntil: "Valid until", depositPercent: "Deposit", scheduledOn: "On", refundedOn: "Date", countedOn: "Counted on",
   voidedOn: "Date", cancelledOn: "Date", appliedOn: "Date", allocatedOn: "Date", movedOn: "Date", adjustedOn: "Date", reversedOn: "Date", releasedOn: "Date", returnedOn: "Date", relottedOn: "Date", writtenDownOn: "Date", reservedOn: "Date", workedOn: "Date", on: "Date", lockDate: "Up to",
   effectiveFrom: "From", from: "From", to: "To", yearEnd: "Year ending", since: "Since", expiresOn: "Use by",
   method: "Paid by", allocate: "Pays", taxInvoiceHeld: "Tax invoice held", amountsIncludeTax: "Amounts include VAT", supplierInvoiceNumber: "Their invoice number", receiptRef: "Receipt", vatNumber: "VAT number", vatRegistered: "VAT registered", legalName: "Business name",
@@ -152,6 +152,7 @@ async function valueOf(names: Names, key: string, v: unknown, w: Where): Promise
     if (w.hideCost && COSTS.includes(key)) return "Not shown to you";
     if (key.endsWith("Minor")) return money(v, w.currency);
     if (key.endsWith("Milli")) return `${amount(v)}${w.unit ? ` ${w.unit}` : ""}`;
+    if (key === "depositPercent") return v === 0 ? "None" : `${v}% to start`;
     if (key.endsWith("Percent")) return `${v}%`;
     if (key.endsWith("Bp")) return v === 0 ? "no VAT" : `VAT ${v / 100}%`;
     if (key.endsWith("Days")) return `${v} days`;

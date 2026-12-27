@@ -52,7 +52,8 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     }
     if (!mounted) return;
     setState(() {
-      _rows = rows ?? <AssistantQuote>[];
+      // what a customer said yes to stands first until it is approved
+      _rows = <AssistantQuote>[...?rows?.where((q) => q.saidYes), ...?rows?.where((q) => !q.saidYes)];
       _failed = rows == null;
       _loading = false;
     });
@@ -95,7 +96,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(q.grossMinor)),
-            if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
+            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
           ]),
         ]),
       ),

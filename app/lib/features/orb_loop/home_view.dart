@@ -4,10 +4,16 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/ui/ember.dart';
 import '../../core/ui/orb_view.dart';
+import '../../engine/assistant_model.dart' show AttentionEntry;
 import 'embers.dart';
+import 'yes_card.dart';
 
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.embers, required this.canSpeak, required this.onOrb, required this.onEmber, required this.onEverything, required this.onType});
+  const HomeView({super.key, required this.embers, required this.canSpeak, required this.onOrb, required this.onEmber, required this.onEverything, required this.onType, this.said = const <AttentionEntry>[], this.onSaid});
+
+  /// Customers who said yes, until something is made of it (yes_card.dart).
+  final List<AttentionEntry> said;
+  final VoidCallback? onSaid;
   final List<EmberCount> embers;
   final bool canSpeak;
   final VoidCallback onOrb;
@@ -45,6 +51,8 @@ class _HomeViewState extends State<HomeView> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(children: [
+          // not while typing: the keyboard needs the room
+          if (widget.said.isNotEmpty && widget.onSaid != null && !_typing) Padding(padding: const EdgeInsets.only(top: 14), child: HomeYesCard(items: widget.said, onTap: widget.onSaid!)),
           const Spacer(flex: 3),
           OrbView(size: 220, onTap: widget.canSpeak ? widget.onOrb : () => setState(() => _typing = true)),
           const SizedBox(height: 22),

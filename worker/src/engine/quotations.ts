@@ -4,12 +4,13 @@
 // alike, so they cannot disagree. VAT is never assumed: every line must carry its own explicit tax rate.
 import type { Env } from "../types";
 import { EngineError } from "./errors";
+import { isDepositPercent } from "./deposit";
 import { documentTotals } from "./ledger";
 
 export interface QuoteLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number; taxBp: number }
 export type QuotationStatus = "open" | "accepted" | "superseded";
 export interface QuotationSummary {
-  id: number; number: number | null; partyId: number; currency: string; issuedOn: string; validUntil: string | null; reference: string | null;
+  id: number; number: number | null; partyId: number; currency: string; issuedOn: string; validUntil: string | null; reference: string | null; /** The deposit it asks for: a percentage, 0 for none, null when nothing was said. */ depositPercent: number | null;
   netMinor: number; taxMinor: number; grossMinor: number; status: QuotationStatus; supersedes: number | null; supersededBy: number | null;
 }
 
@@ -62,8 +63,8 @@ export async function allQuotations(env: Env, filter: { partyId?: number } = {})
     const by = revised.find((r) => Number(r.supersedes) === d.id);
     const from = revised.find((r) => Number(r.documentId) === d.id);
     const t = await documentTotals(env, d.id);
-    const vu = parse(d.terms_json).validUntil;
-    out.push({ id: d.id, number: d.number, partyId: d.party_id, currency: d.currency, issuedOn: d.issued_on, validUntil: typeof vu === "string" ? vu : null, reference: d.reference, netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor,
+    const terms = parse(d.terms_json), vu = terms.validUntil;
+    out.push({ id: d.id, number: d.number, partyId: d.party_id, currency: d.currency, issuedOn: d.issued_on, validUntil: typeof vu === "string" ? vu : null, reference: d.reference, depositPercent: isDepositPercent(terms.depositPercent) ? terms.depositPercent : null, netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor,
       status: by ? "superseded" : accepted.has(d.id) ? "accepted" : "open", supersedes: from ? Number(from.supersedes) : null, supersededBy: by ? Number(by.documentId) : null });
   }
   return out;
@@ -90,7 +91,7 @@ async function requireQuotation(env: Env, id: number): Promise<QuotationSummary>
 }
 
 // What a revision would record, or why it cannot be made: the one place the rules live (the fact layer and the contract both call it).
-export async function planQuotationRevision(env: Env, input: { quotationId: number; lines?: unknown; validUntil?: string | null; reference?: string | null; issuedOn?: string; namingChanged?: boolean }) {
+export async function planQuotationRevision(env: Env, input: { quotationId: number; lines?: unknown; validUntil?: string | null; reference?: string | null; issuedOn?: string; depositPercent?: number; namingChanged?: boolean }) {
   const old = await requireQuotation(env, input.quotationId);
   if (old.status === "superseded") throw new EngineError("invalid_state", "That quotation has already been replaced; revise the current one.");
   if (old.status === "accepted") throw new EngineError("invalid_state", "That quotation has been accepted and is final; make a new quotation instead.");
@@ -101,9 +102,10 @@ export async function planQuotationRevision(env: Env, input: { quotationId: numb
   const validUntil = input.validUntil === undefined ? old.validUntil : input.validUntil === null ? null : (() => { const c = checkDate(input.validUntil, "validUntil"); if (!c.ok) throw new EngineError("invalid_input", c.reason); return c.value; })();
   const reference = input.reference === undefined ? old.reference : input.reference === null ? null : (() => { const c = checkReference(input.reference); if (!c.ok) throw new EngineError("invalid_input", c.reason); return c.value; })();
   if (validUntil !== null && validUntil < issuedOn) throw new EngineError("invalid_input", "validUntil cannot be before the issue date.");
-  const same = JSON.stringify([lines, validUntil, reference, issuedOn]) === JSON.stringify([await quotationLines(env, old.id), old.validUntil, old.reference, old.issuedOn]);
+  const depositPercent = input.depositPercent ?? old.depositPercent;
+  const same = JSON.stringify([lines, validUntil, reference, issuedOn, depositPercent]) === JSON.stringify([await quotationLines(env, old.id), old.validUntil, old.reference, old.issuedOn, old.depositPercent]);
   if (same && !input.namingChanged) throw new EngineError("invalid_input", "That would change nothing.");   // naming a line's product is a change to the quote even when no line's words or price move
-  return { old, direction: doc.direction, lines, validUntil, reference, issuedOn };
+  return { old, direction: doc.direction, lines, validUntil, reference, issuedOn, depositPercent };
 }
 
 export async function planQuotationAcceptance(env: Env, quotationId: number): Promise<QuotationSummary> {

@@ -8,7 +8,9 @@ import { lineNetMinor } from "./money";
 import { allProfiles } from "./parties";
 import { companionMilli, systemOf } from "./product-systems";
 import { costOfLine, isIsoDay, wantedFor, type NoCostReason } from "./quote-cost";
-import { checkPricesAre, quoteTotals, type PricesAre } from "./spoken-quote";
+import { depositOf, isDepositPercent } from "./deposit";
+import { usualDeposit } from "./won";
+import { checkPricesAre, quoteLines, quoteTotals, type PricesAre } from "./spoken-quote";
 import { samplePhotos } from "./quote-photos";
 import { itemProfile, priceHistory, priceInForce, type ItemProfile } from "./stock";
 import { priceInUnit, resolveUnit, unitsOf } from "./units";
@@ -23,7 +25,7 @@ const ceilDiv = (n: bigint, d: bigint): bigint => (n + d - 1n) / d;
 interface Priced { marginPercent?: number; unitPriceMinor?: number }
 export interface DraftCompanion extends Priced { itemId: number; off?: boolean; quantityMilli?: number }
 export interface DraftLine extends Priced { key: string; itemId?: number; description?: string; unit?: string; quantityMilli: number; wholePacks?: boolean; /** The amount stands as it is: no wastage, no whole packs, nothing brought along (a line opened again as it was quoted). */ exact?: boolean; companions?: DraftCompanion[] }
-export interface DraftInput { lines: DraftLine[]; marginPercent?: number; pricesAre?: PricesAre; asOf?: string; wheel?: string }
+export interface DraftInput { lines: DraftLine[]; marginPercent?: number; pricesAre?: PricesAre; asOf?: string; wheel?: string; /** The deposit to ask for: a percentage, or 0 for none. Left out, what the business asked for on its last quote. */ depositPercent?: number }
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 function readPriced(o: Record<string, unknown>, at: string): Checked<Priced> {
@@ -34,11 +36,12 @@ function readPriced(o: Record<string, unknown>, at: string): Checked<Priced> {
 }
 export function checkDraftInput(v: unknown): Checked<DraftInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const s = Object.keys(v).find((k) => !["lines", "marginPercent", "pricesAre", "asOf", "wheel"].includes(k)); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+  const s = Object.keys(v).find((k) => !["lines", "marginPercent", "pricesAre", "asOf", "wheel", "depositPercent"].includes(k)); if (s) return { ok: false, reason: `${s} is not a field of this request` };
   if (!Array.isArray(v.lines) || v.lines.length > MAX_LINES) return { ok: false, reason: `lines must be a list of at most ${MAX_LINES}` };
   const out: DraftInput = { lines: [] }, keys = new Set<string>();
   if (v.marginPercent !== undefined) { if (!isPercent(v.marginPercent)) return { ok: false, reason: "marginPercent must be a percent from 0 up to (not including) 100, with at most 2 decimals" }; out.marginPercent = v.marginPercent; }
   if (v.pricesAre !== undefined) { if (!checkPricesAre(v.pricesAre)) return { ok: false, reason: "pricesAre must be plus_vat, incl_vat, no_vat or empty" }; out.pricesAre = v.pricesAre; }
+  if (v.depositPercent !== undefined) { if (!isDepositPercent(v.depositPercent)) return { ok: false, reason: "depositPercent must be a whole percentage from 1 to 99, or 0 for no deposit" }; out.depositPercent = v.depositPercent; }
   if (v.asOf !== undefined) { if (!isIsoDay(v.asOf)) return { ok: false, reason: "asOf must be a real date (YYYY-MM-DD)" }; out.asOf = v.asOf; }
   if (v.wheel !== undefined) { if (typeof v.wheel !== "string" || v.wheel.length > 40) return { ok: false, reason: "wheel must be all, or the key of a line" }; out.wheel = v.wheel; }
   for (const [i, l] of v.lines.entries()) {
@@ -93,6 +96,12 @@ async function listPrice(env: Env, item: ItemProfile, unit: string | null, asOf?
   const p = priceInForce(await priceHistory(env, item.id), asOf); if (!p || p.unitPriceMinor <= 0) return null;
   const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === null) return null;
   return u === "stock" ? p.unitPriceMinor : priceInUnit(p.unitPriceMinor, u.factorMicro).priceMinor;
+}
+
+/** The deposit on the last quotation that said anything about one, none included; null while nobody ever did: a term nobody chose is never put on a quote. */
+export async function lastAsked(env: Env): Promise<number | null> {
+  const d = await env.OFFICE_DB.prepare("SELECT json_extract(terms_json, '$.depositPercent') AS p FROM eng_document WHERE kind = 'quotation' AND json_extract(terms_json, '$.depositPercent') IS NOT NULL ORDER BY id DESC LIMIT 1").first<{ p: unknown }>();
+  return d && isDepositPercent(d.p) ? d.p : null;
 }
 
 export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) {
@@ -169,8 +178,9 @@ export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) 
       wheel = w;
     }
   }
+  const depositPercent = input.depositPercent ?? await lastAsked(env), said = quoteLines(rows.map((r) => ({ description: r.description, quantityMilli: r.quantityMilli, unit: r.unit, unitPriceMinor: r.unitPriceMinor ?? 0 })), are);
   return {
-    ...(wheel ? { wheel } : {}),
+    ...(wheel ? { wheel } : {}), depositPercent, deposit: said ? depositOf(said, depositPercent) : null, suggestDeposit: depositPercent || await usualDeposit(env),
     measure: "quote_draft", lines: rows, pricesAre: are, vatRegistered: registered ?? null, costShown: seeCost,
     totals: { netMinor: t?.netMinor ?? net, taxMinor: t?.taxMinor ?? null, grossMinor: t?.grossMinor ?? null, unpricedLines: rows.filter((r) => r.unitPriceMinor === null).length, ...(seeCost ? { costMinor: cost, profitMinor: cNet - cost, marginPercent: costed.length ? marginOf(cNet, cost) : null, uncostedNetMinor: rows.filter((r) => !r.costed).reduce((a, r) => a + r.netMinor, 0), costedLines: rows.filter((r) => r.costed).length } : {}) },
   };

@@ -298,6 +298,13 @@ class Making extends ChangeNotifier {
     _changed(tell: (v) => vatSaid(v));
   }
 
+  /// How much is asked for before the work: a percentage, or 0 for none.
+  void setDeposit(int percent) {
+    _mark();
+    quote.depositPercent = percent;
+    _changed(tell: (v) => percent == 0 ? 'No deposit on this quote.' : v.depositMinor == null ? 'A deposit of $percent%.' : 'A deposit of $percent%: ${randFromMinor(v.depositMinor!)} to start.');
+  }
+
   void facts({required String issuedOn, required String until, required String reference}) {
     if (quote.issuedOn == issuedOn && quote.validUntil == until && quote.reference == reference) return;
     quote

@@ -88,7 +88,7 @@ export async function reopenQuote(env: Env, quotationId: number) {
   const who = await partyProfile(env, q.partyId), shares = (await sharesOf(env, q.id)).filter((s) => s.status === "active");
   return {
     measure: "quote_reopened",
-    quotation: { id: q.id, number: q.number, status: q.status, customerId: q.partyId, customer: who?.name ?? "", issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, grossMinor: q.grossMinor },
+    quotation: { id: q.id, number: q.number, status: q.status, customerId: q.partyId, customer: who?.name ?? "", issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, depositPercent: q.depositPercent, grossMinor: q.grossMinor },
     sent: shares.length ? { at: shares[0].createdAt, opens: shares.reduce((n, s) => n + s.opens, 0), lastOpenedAt: shares.map((s) => s.lastOpenedAt).filter((x): x is string => x !== null).sort().at(-1) ?? null } : null,
     earlierSent: await earlierSent(env, q),
     lines: out, other, photos: await may(offer.photos), otherPhotos: await may(offer.other?.photos ?? []), chosen: await chosenOn(env, q.id), pricesAre: rate === 0 ? "no_vat" : "plus_vat",

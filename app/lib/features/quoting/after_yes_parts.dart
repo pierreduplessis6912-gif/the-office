@@ -6,6 +6,7 @@ import '../../core/plain_words.dart';
 import '../../core/ui/day_field.dart';
 import '../../data/after_yes.dart';
 import '../../slice_model.dart' show randFromMinor;
+import 'percent_step.dart';
 
 const Color _good = Color(0xFF2F6B46);
 const TextStyle _quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.35);
@@ -53,7 +54,6 @@ class DepositChoice extends StatefulWidget {
 }
 
 class _DepositChoiceState extends State<DepositChoice> {
-  late final TextEditingController _typed = TextEditingController(text: '${widget.percent ?? ''}');
   final TextEditingController _rand = TextEditingController();
   bool _amount = false;
   int _last = 80;
@@ -66,24 +66,8 @@ class _DepositChoiceState extends State<DepositChoice> {
 
   @override
   void dispose() {
-    _typed.dispose();
     _rand.dispose();
     super.dispose();
-  }
-
-  void _step(int by) {
-    // to the next multiple of five, so that 83 goes to 85 or 80
-    final now = widget.percent ?? _last, to = (by > 0 ? (now ~/ 5 + 1) * 5 : ((now - 1) ~/ 5) * 5).clamp(1, 99);
-    _typed.text = '$to';
-    _last = to;
-    widget.onPercent(to);
-  }
-
-  void _said(String t) {
-    final p = int.tryParse(t.trim());
-    if (p == null || p < 1 || p > 99) return;
-    _last = p;
-    widget.onPercent(p);
   }
 
   void _money(String t) {
@@ -98,26 +82,10 @@ class _DepositChoiceState extends State<DepositChoice> {
       if (_amount)
         TextField(key: const Key('yes-amount'), controller: _rand, autofocus: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: officeFigure(size: 24), decoration: const InputDecoration(labelText: 'Deposit, rand with VAT', prefixText: 'R '), onChanged: _money)
       else
-        Row(children: [
-          _round(const Key('yes-less'), Icons.remove, 'Less deposit', () => _step(-1)),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: MediaQuery.textScalerOf(context).scale(28) * 1.5,
-            child: TextField(
-              key: const Key('yes-percent'),
-              controller: _typed,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.right,
-              style: officeFigure(size: 28),
-              decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 6)),
-              onTap: () => _typed.selection = TextSelection(baseOffset: 0, extentOffset: _typed.text.length),
-              onChanged: _said,
-            ),
-          ),
-          ExcludeSemantics(child: Text('%', style: officeFigure(size: 28))),
-          const SizedBox(width: 16),
-          _round(const Key('yes-more'), Icons.add, 'More deposit', () => _step(1)),
-        ]),
+        PercentStep(percent: widget.percent ?? _last, onPercent: (p) {
+          _last = p;
+          widget.onPercent(p);
+        }),
       const SizedBox(height: 4),
       if (widget.why != null)
         Text(widget.why!, key: const Key('yes-why'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb))
@@ -129,10 +97,7 @@ class _DepositChoiceState extends State<DepositChoice> {
           style: _left,
           onPressed: () {
             setState(() => _amount = !_amount);
-            if (!_amount) {
-              _typed.text = '$_last';
-              widget.onPercent(_last);
-            }
+            if (!_amount) widget.onPercent(_last);
           },
           child: Text(_amount ? 'Use a percentage' : 'Say an amount'),
         ),
@@ -141,8 +106,6 @@ class _DepositChoiceState extends State<DepositChoice> {
       ]),
     ]);
   }
-
-  Widget _round(Key key, IconData icon, String label, VoidCallback onTap) => IconButton.outlined(key: key, tooltip: label, onPressed: onTap, icon: Icon(icon, color: OfficeColors.orb), constraints: const BoxConstraints.tightFor(width: 48, height: 48));
 }
 
 /// An invoice that was made: what it comes to, whether it was sent, seen and paid.

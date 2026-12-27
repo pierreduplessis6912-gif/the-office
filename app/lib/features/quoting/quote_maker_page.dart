@@ -27,6 +27,7 @@ import '../../engine/shared_links_page.dart' show SharedLinksPage;
 import 'after_yes_page.dart';
 import 'maker_beside.dart';
 import 'maker_customer.dart';
+import 'maker_deposit.dart';
 import 'maker_details.dart';
 import 'maker_dock.dart';
 import 'maker_find.dart';
@@ -322,15 +323,14 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         else if (!_m.locked)
           MakerFind(key: _find, api: widget.api as QuoteDraftApi, marginPercent: view?.marginPercent == null || view!.marginPercent! < 0 ? null : view.marginPercent, onProduct: (p) => _m.start(Pending.product(p)), onWords: (t) => _m.start(Pending.words(t))),
         if (view == null && _m.pending == null && !_m.asking) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Start typing a product, a supplier or the work to be done. What it costs, what goes with it and the total come up as you go.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
-        if (view != null) MakerPhotos(making: _m, locked: _m.locked),
+        if (view != null) ...[MakerDeposit(making: _m, forCustomer: _forCustomer), MakerPhotos(making: _m, locked: _m.locked)],
         MakerDetails(
           open: _more,
           locked: _m.locked,
           date: _date,
           until: _until,
           reference: _reference,
-          // a business that has not said whether it is registered is asked here; nothing is assumed
-          askVat: view != null && view.pricesAre.isEmpty,
+          askVat: view != null && view.pricesAre.isEmpty,   // whether it is registered is asked, never assumed
           onVat: _m.setVat,
           onOpen: () => setState(() => _more = !_more),
           onOver: _m.made != null || (_m.quote.isEmpty && _m.pending == null) ? null : _m.startOver,

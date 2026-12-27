@@ -3,6 +3,7 @@
 import type { Env } from "../types";
 import { businessProfile, STANDARD_RATE_BP } from "./business";
 import type { CardField } from "./card-edit";
+import { depositOf } from "./deposit";
 import { EngineError } from "./errors";
 import { documentTotals, type Totals } from "./money";
 import { nearParties } from "./names";
@@ -128,7 +129,7 @@ export function lineWords(l: SaidLine, price: string | null): string {
 }
 interface Line { label: string; value: string; at?: string }
 /** The lines of the card. [money] and [day] are the card's own way of writing them. */
-export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[]; issuedOn: string; validUntil?: string; reference?: string; totals?: Totals }, customer: string, money: (minor: number) => string, day: (iso: string) => string): Promise<Line[]> {
+export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[]; issuedOn: string; validUntil?: string; reference?: string; depositPercent?: number; totals?: Totals }, customer: string, money: (minor: number) => string, day: (iso: string) => string): Promise<Line[]> {
   const out: Line[] = [], w = p.newCustomer, are = p.pricesAre;
   if (w) {
     const id = partyOf(w.on), there = id === null ? null : await partyProfile(env, id);
@@ -142,6 +143,7 @@ export async function spokenCard(env: Env, p: SpokenQuote & { lines: SaidLine[];
   p.lines.forEach((l, i) => {
     out.push({ label: l.description, value: lineWords(l, l.unitPriceMinor === 0 ? null : money(l.unitPriceMinor)), at: `lines.${i}` });
   });
+  if (p.depositPercent !== undefined) { const d = p.totals && are !== undefined && are !== "" ? depositOf(quoteLines(p.lines, are)!, p.depositPercent) : null; out.push({ label: "Deposit", value: p.depositPercent === 0 ? "None" : `${p.depositPercent}%${d ? `, ${money(d.grossMinor)}` : ""} to start` }); }
   if (are !== undefined) out.push({ label: "The prices", value: PRICES_ARE[are], at: "pricesAre" });
   const t = p.totals;
   if (t) {

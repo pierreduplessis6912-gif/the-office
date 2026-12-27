@@ -24,9 +24,12 @@ import 'core/ui/papers_page.dart';
 import 'core/ui/room_page.dart';
 import 'core/ui/todo_page.dart';
 import 'core/voice_mode.dart';
+import 'data/after_yes.dart' show AfterYesApi;
 import 'data/calendar.dart';
 import 'data/finder.dart';
 import 'data/orb_asker.dart';
+import 'data/quote_draft.dart' show QuoteDraftApi;
+import 'data/quote_made.dart' show QuoteReopenApi;
 import 'data/quote_said.dart' show readSaid;
 import 'data/reminders.dart' show RemindersApi;
 import 'engine/attention_room.dart';
@@ -51,6 +54,7 @@ import 'features/money/money_page.dart';
 import 'features/orb_loop/approvals_page.dart';
 import 'features/orb_loop/loop_screen.dart';
 import 'features/people/people_page.dart';
+import 'features/quoting/after_yes_page.dart';
 import 'features/quoting/quote_maker_page.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
@@ -118,10 +122,17 @@ class LiveHome {
     return WelcomeGate(
       api: api,
       card: (_) => CardScreen(api: api, details: (_) => _details(api)),
-      child: LoopScreen(api: api, speech: _speech, voice: voice, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: recordDoorFor(api), found: found, find: (_) => FindPage(api: api, door: found)),
+      child: LoopScreen(api: api, speech: _speech, voice: voice, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: homeDoor(api), found: found, find: (_) => FindPage(api: api, door: found)),
     );
   }
 }
+
+/// What Home opens: a quote where its next step is, everything else on its record.
+RecordDoor homeDoor(EngineApi api) => (kind, id) => switch (kind) {
+      'quote' => api is QuoteReopenApi && api is QuoteDraftApi ? QuoteMakerPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
+      'after_yes' => api is AfterYesApi ? AfterYesPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
+      _ => recordDoorFor(api)(kind, id),
+    };
 
 Widget _details(EngineApi api) => Scaffold(appBar: AppBar(title: const Text('Your business details')), body: SafeArea(child: BusinessDetailsPage(api: api)));
 

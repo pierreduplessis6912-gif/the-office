@@ -116,7 +116,7 @@ class DraftCustomer {
 }
 
 class DraftQuote {
-  DraftQuote({this.customer, List<DraftOption>? options, this.issuedOn = '', this.validUntil = '', this.reference = '', this.pricesAre}) : options = options == null || options.isEmpty ? <DraftOption>[DraftOption()] : options;
+  DraftQuote({this.customer, List<DraftOption>? options, this.issuedOn = '', this.validUntil = '', this.reference = '', this.pricesAre, this.depositPercent}) : options = options == null || options.isEmpty ? <DraftOption>[DraftOption()] : options;
   DraftCustomer? customer;
   final List<DraftOption> options;
 
@@ -126,6 +126,9 @@ class DraftQuote {
 
   /// plus_vat or no_vat when the person said; null leaves it to what the business is registered for.
   String? pricesAre;
+
+  /// The deposit when the person said: a percentage, or 0 for none; null leaves it to what the last quote asked for.
+  int? depositPercent;
 
   DraftOption get option => options[at < options.length ? at : 0];
   List<DraftLine> get lines => option.lines;
@@ -159,7 +162,7 @@ class DraftQuote {
     }
   }
 
-  Map<String, Object?> ask({String? wheel, DraftOption? of}) => <String, Object?>{'lines': <Object?>[for (final l in (of ?? option).lines) l.toJson()], if (pricesAre != null) 'pricesAre': pricesAre, if (wheel != null) 'wheel': wheel};
+  Map<String, Object?> ask({String? wheel, DraftOption? of}) => <String, Object?>{'lines': <Object?>[for (final l in (of ?? option).lines) l.toJson()], if (pricesAre != null) 'pricesAre': pricesAre, if (depositPercent != null) 'depositPercent': depositPercent, if (wheel != null) 'wheel': wheel};
 
   Map<String, Object?> toJson() => <String, Object?>{
         if (customer != null) 'customer': <String, Object?>{if (customer!.id != null) 'id': customer!.id, 'name': customer!.name, 'phone': customer!.phone},
@@ -167,6 +170,7 @@ class DraftQuote {
         'validUntil': validUntil,
         'reference': reference,
         if (pricesAre != null) 'pricesAre': pricesAre,
+        if (depositPercent != null) 'depositPercent': depositPercent,
       };
 
   static DraftQuote read(Object? v) {
@@ -177,6 +181,7 @@ class DraftQuote {
       validUntil: _text(m['validUntil']) ?? '',
       reference: _text(m['reference']) ?? '',
       pricesAre: _text(m['pricesAre']),
+      depositPercent: _int(m['depositPercent']),
     );
   }
 
@@ -188,6 +193,7 @@ class DraftQuote {
         'pricesAre': view.pricesAre,
         if (validUntil.isNotEmpty) 'validUntil': validUntil,
         if (reference.trim().isNotEmpty) 'reference': reference.trim(),
+        if (view.depositPercent != null) 'depositPercent': view.depositPercent,
         ...linesOf(view, options.first),
         if (options.first.photos.isNotEmpty) 'photos': <Object?>[for (final p in options.first.photos) p.toJson()],
         if (second != null) 'other': otherOf(second),
@@ -252,7 +258,7 @@ class DraftWheel {
 }
 
 class DraftView {
-  const DraftView({required this.rows, required this.pricesAre, required this.vatRegistered, required this.costShown, required this.netMinor, required this.taxMinor, required this.grossMinor, required this.unpriced, required this.costMinor, required this.profitMinor, required this.marginPercent, required this.uncostedNetMinor, required this.costedLines, required this.wheel});
+  const DraftView({required this.rows, required this.pricesAre, required this.vatRegistered, required this.costShown, required this.netMinor, required this.taxMinor, required this.grossMinor, required this.unpriced, required this.costMinor, required this.profitMinor, required this.marginPercent, required this.uncostedNetMinor, required this.costedLines, required this.wheel, this.depositPercent, this.depositMinor, this.restMinor, this.suggestDeposit = 80});
   final List<DraftRow> rows;
   final String pricesAre;
   final bool? vatRegistered;
@@ -261,6 +267,10 @@ class DraftView {
   final int? taxMinor, grossMinor;
   final double? marginPercent;
   final DraftWheel? wheel;
+
+  /// The deposit it asks for (0: none, null: nobody ever said), what that comes to now and later, and the one to start from when it is asked for the first time.
+  final int? depositPercent, depositMinor, restMinor;
+  final int suggestDeposit;
 
   DraftRow? row(String? key) => rows.where((r) => r.key == key).firstOrNull;
 }
@@ -287,7 +297,7 @@ DraftView? parseDraft(int status, Object? body) {
         packUnit: _text(packs['unit']), packCount: _int(packs['count']) ?? 0, packsWhole: packs['whole'] == true, wastagePercent: _num(r['wastagePercent']) ?? 0, costed: r['costed'] == true, costWhy: _text(r['costWhy']), supplierName: _text(r['supplierName']), costEachMinor: _int(r['costEachMinor']), marginPercent: _num(r['marginPercent']), usualMarginPercent: _num(r['usualMarginPercent']), photoId: _int(r['photoId'])));
   }
   return DraftView(rows: rows, pricesAre: m['pricesAre'] is String ? m['pricesAre']! as String : '', vatRegistered: m['vatRegistered'] is bool ? m['vatRegistered']! as bool : null, costShown: m['costShown'] == true, netMinor: _int(t['netMinor']) ?? 0, taxMinor: _int(t['taxMinor']), grossMinor: _int(t['grossMinor']), unpriced: _int(t['unpricedLines']) ?? 0,
-      costMinor: _int(t['costMinor']) ?? 0, profitMinor: _int(t['profitMinor']) ?? 0, marginPercent: _num(t['marginPercent']), uncostedNetMinor: _int(t['uncostedNetMinor']) ?? 0, costedLines: _int(t['costedLines']) ?? 0, wheel: _wheel(m['wheel']));
+      costMinor: _int(t['costMinor']) ?? 0, profitMinor: _int(t['profitMinor']) ?? 0, marginPercent: _num(t['marginPercent']), uncostedNetMinor: _int(t['uncostedNetMinor']) ?? 0, costedLines: _int(t['costedLines']) ?? 0, wheel: _wheel(m['wheel']), depositPercent: _int(m['depositPercent']), depositMinor: _int(_map(m['deposit'])['grossMinor']), restMinor: _int(_map(m['deposit'])['restMinor']), suggestDeposit: _int(m['suggestDeposit']) ?? 80);
 }
 
 class DraftProduct {

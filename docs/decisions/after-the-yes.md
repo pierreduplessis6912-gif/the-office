@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2026-12-27. **Owns:** worker/src/engine/won.ts, worker/src/engine/won-capability.ts, app/lib/features/quoting/after_yes_page.dart
+> **Status:** real. **Verified:** 2026-12-27. **Owns:** worker/src/engine/won.ts, worker/src/engine/deposit.ts, worker/src/engine/won-capability.ts, app/lib/features/quoting/after_yes_page.dart
 
 # After the yes: the deposit, the job and the balance
 
@@ -22,6 +22,14 @@ Pierre, 18:51: "What happens after approval". Nothing did: the quote became fina
 
 ## Not built
 - Ordering the material from the quote (what it needs, less what is in stock).
-- Showing the deposit on the quote itself, before they say yes.
 - Splitting it in more than a deposit and a balance.
 - Asking the orb to do any of it.
+
+## The deposit on the quote, and a yes that cannot be missed (2026-12-27, evening)
+Pierre, 19:34: "Do the deposit on the quote first, then I think an approved quote from the customer should go somewhere more prominent so its not forgotten or hidden in approval".
+- **The deposit is said on the quote** (`depositPercent` in its terms: 1 to 99, or 0 for none). It is asked for under the lines of the quote page, and shown on the approval card, the customer's page (for each option), the PDF and the message. The next quote starts with what the last one said, none included. While nobody ever asked for one, none is put on: a term nobody chose is never put on a quote.
+- One file works it out (`worker/src/engine/deposit.ts`), so the deposit invoice is to the cent what the quote told the customer. After the yes the deposit step starts with the quote's own percentage, and a quote with no deposit goes straight to the job.
+- **A customer's yes stands on Home**, in one card above the orb, however many there are. It stays while it waits for approval and, once approved, until a job or an invoice was made. It cannot be waved away. Declining it takes it off. This is the one exception to Home being only the orb, the embers, the keyboard and Everything.
+- It is also first under Approve, first in the list of quotes ("They said yes"), and the first thing under what needs attention. Home reads again whenever the app is opened or come back to.
+- After choosing, the customer can press "Tell them on WhatsApp too". That sends an ordinary message from their own phone to the business's number, so it reaches the owner with the app closed.
+- **Not built:** an alert on the phone while the app is closed. That needs a push service (Firebase), which the app does not have.

@@ -407,7 +407,7 @@ export async function offerChanged(env: Env, input: { quotationId: number; other
   const was = await offerOf(env, input.quotationId), say = (v: unknown) => JSON.stringify(v ?? null);
   return (input.other !== undefined && say(input.other) !== say(was.other)) || (input.photos !== undefined && say(input.photos) !== say(was.photos));
 }
-export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; made?: Made[]; photos?: QuotePhoto[]; other?: OtherOption | null; validUntil?: string | null; reference?: string | null; issuedOn?: string }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; made?: Made[]; photos?: QuotePhoto[]; other?: OtherOption | null; validUntil?: string | null; reference?: string | null; issuedOn?: string; depositPercent?: number }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const quotationId = id(input.quotationId, "quotation");
   return inTransaction(env, async (tx) => {
     const naming = (x: Array<{ lineNo: number; itemId: number }>) => JSON.stringify([...x].sort((a, b) => a.lineNo - b.lineNo).map((e) => [e.lineNo, e.itemId]));
@@ -418,7 +418,7 @@ export async function reviseQuotation(env: Env, input: { quotationId: number; li
     if (input.lineItems && input.lines) await planLineItems(tx, input.lineItems, input.lines.map((l) => ({ unit: l.unit ?? null })));
     const made = input.made ?? await madeCarried(tx, quotationId, plan.lines), was = await offerOf(tx, quotationId);
     const other = input.other === undefined ? was.other : input.other, photos = input.photos ?? was.photos;   // what a change does not speak of stays
-    const doc = await recordDocument(tx, { kind: "quotation", direction: plan.direction, partyId: plan.old.partyId, currency: plan.old.currency, reference: plan.reference, issuedOn: plan.issuedOn, terms: { ...(plan.validUntil ? { validUntil: plan.validUntil } : {}), ...(lineItems.length ? { lineItems } : {}), ...(made.length ? { made } : {}), ...(photos.length ? { photos } : {}), ...(other ? { other } : {}) }, lines: plan.lines }, ctx);
+    const doc = await recordDocument(tx, { kind: "quotation", direction: plan.direction, partyId: plan.old.partyId, currency: plan.old.currency, reference: plan.reference, issuedOn: plan.issuedOn, terms: { ...(plan.validUntil ? { validUntil: plan.validUntil } : {}), ...(plan.depositPercent !== null ? { depositPercent: plan.depositPercent } : {}), ...(lineItems.length ? { lineItems } : {}), ...(made.length ? { made } : {}), ...(photos.length ? { photos } : {}), ...(other ? { other } : {}) }, lines: plan.lines }, ctx);
     const eventId = await appendEvent(tx, "quotation.revised", ctx, { documentId: doc.id, supersedes: quotationId });
     return { documentId: doc.id, number: doc.number, eventId, totals: doc.totals };
   });

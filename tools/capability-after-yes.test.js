@@ -3,7 +3,7 @@
 const kit = require('./engine-kit.js');
 
 module.exports = kit.guard('after the yes', async ({ check }) => {
-  const eng = kit.loadEngine(), { facts } = eng, print = kit.bundle('engine/print.ts', 'print-y'), won = kit.bundle('engine/won.ts', 'won-y'), money = kit.bundle('engine/money.ts', 'money-y'), story = kit.bundle('engine/story.ts', 'story-y'), outer = kit.bundle('engine-print.ts', 'engine-print-y');
+  const eng = kit.loadEngine(), { facts } = eng, print = kit.bundle('engine/print.ts', 'print-y'), won = kit.bundle('engine/won.ts', 'won-y'), money = kit.bundle('engine/money.ts', 'money-y'), split = kit.bundle('engine/deposit.ts', 'deposit-y'), story = kit.bundle('engine/story.ts', 'story-y'), outer = kit.bundle('engine-print.ts', 'engine-print-y');
   const auth = kit.bundle('auth.ts', 'auth-y'), contracts = kit.bundle('capability-contract.ts', 'contract-y'), cards = kit.bundle('engine/held-card.ts', 'held-card-y');
   const w = kit.makeWorld(); w.configure({ mode: 'engine', available: eng.capabilities.CAPABILITY_IDS, currency: 'ZAR' }); w.env.SESSION_SECRET = 's'.repeat(40);
   const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 }, owner = { email: 'owner@example.com', caps: auth.ROLE_CAPABILITIES.owner };
@@ -21,9 +21,9 @@ module.exports = kit.guard('after the yes', async ({ check }) => {
   for (let k = 0; k < 400; k++) {
     const bp = k % 5 === 0 ? 0 : 1500, lines = Array.from({ length: 1 + (k % 6) }, (_, i) => lineOf(101 + ((k * 7919 + i * 104729) % 900000), bp)), t = money.documentTotals(lines), all = t.grossMinor;
     for (const pc of [1, 10, 33, 50, 67, 80, 99]) {
-      const n = won.splitGroup({ taxBp: bp, netMinor: t.netMinor, taxMinor: t.taxMinor }, Math.round(all * pc / 100)), g = n + money.lineTaxMinor(n, bp), rest = won.restOf({ taxBp: bp, netMinor: t.netMinor - n, taxMinor: all - g - (t.netMinor - n) }); tried++;
+      const n = split.splitGroup({ taxBp: bp, netMinor: t.netMinor, taxMinor: t.taxMinor }, Math.round(all * pc / 100)), g = n + money.lineTaxMinor(n, bp), rest = split.restOf({ taxBp: bp, netMinor: t.netMinor - n, taxMinor: all - g - (t.netMinor - n) }); tried++;
       if (g + rest.netMinor + money.lineTaxMinor(rest.netMinor, bp) + rest.roundingMinor !== all) worst++;
-      const named = won.splitGroup({ taxBp: bp, netMinor: t.netMinor, taxMinor: t.taxMinor }, 100000 + k * 100, true), ng = named + money.lineTaxMinor(named, bp); if (all > 200000 && Math.abs(ng - 100000 - k * 100) > 1) worst++;
+      const named = split.splitGroup({ taxBp: bp, netMinor: t.netMinor, taxMinor: t.taxMinor }, 100000 + k * 100, true), ng = named + money.lineTaxMinor(named, bp); if (all > 200000 && Math.abs(ng - 100000 - k * 100) > 1) worst++;
       if (Math.abs(g - all * pc / 100) > 35) worst++;
       if (rest.roundingMinor || rest.netMinor !== t.netMinor - n || money.lineTaxMinor(n, bp) + money.lineTaxMinor(rest.netMinor, bp) !== t.taxMinor) uneven++;
     }
@@ -107,6 +107,34 @@ module.exports = kit.guard('after the yes', async ({ check }) => {
   check(odd === 2, `an amount a person names is what is asked for, and the two still come to the whole (${odd} of 4 needed a cent of rounding)`);
   const p3 = (await doIt('quotation.create', { partyId: cust, issuedOn: today, currency: 'ZAR', lines: mixed })).documentId; await doIt('quotation.accept', { quotationId: p3 });
   check((await read('quotes.next', { quotationId: p3 })).percent === 35, 'the percentage used last is the one it starts with');
+
+  // ---- the deposit said on the quote: every place gives the same amount, and that is what is invoiced
+  const Dr = kit.bundle('engine/quote-draft.ts', 'draft-y'), Sh = kit.bundle('short-links.ts', 'short-y'), Re = kit.bundle('engine/quote-reopen.ts', 'reopen-y'), draft = (more = {}) => Dr.quoteDraft(w.env, { lines: [{ key: 'a', description: 'Floor', quantityMilli: 33333, unitPriceMinor: 38517 }], pricesAre: 'plus_vat', ...more }, false);
+  let d0 = await draft(); check(d0.depositPercent === null && d0.deposit === null && d0.suggestDeposit === 35, `nobody ever asked for one on a quote, so none is put on (${JSON.stringify([d0.depositPercent, d0.deposit, d0.suggestDeposit])})`);
+  const said = { partyId: cust, issuedOn: today, currency: 'ZAR', lines: L('Oak vinyl', 32000), other: { lines: L('Ash laminate', 25033) } };
+  for (const bad of [100, -1, 50.5, '80']) check((await propose('quotation.create', { ...said, depositPercent: bad })).code === 'invalid_payload', `a deposit of ${JSON.stringify(bad)} is refused`);
+  const h1 = await propose('quotation.create', { ...said, depositPercent: 80 }); check(val('Deposit', await cardOf(h1.actionId)) === '80% to start', 'the card says the deposit');
+  const s1 = (await confirm(h1.actionId)).body.outcome.documentId; d0 = await draft(); check(d0.depositPercent === 80 && d0.deposit.grossMinor + d0.deposit.restMinor === d0.totals.grossMinor && (await draft({ depositPercent: 0 })).deposit === null, 'the next quote starts with it, and none can be said');
+  const of1 = split.depositOf(said.lines, 80), of2 = split.depositOf(said.other.lines, 80), pm = (await print.printRecord(w.env, owner, 'document', s1)).model;
+  check(pm.tables[0].foot.some((r) => r[0] === 'Deposit to start (80%)' && r[5] === rand(of1.grossMinor)) && pm.tables[1].foot.some((r) => r[5] === rand(of2.grossMinor)), `the PDF says it for each option (${JSON.stringify(pm.tables.map((t) => t.foot))})`);
+  const mint = (await (await outer.handlePrintDoor(w.env, new URL(`https://x.example/engine/export/share?record=document/${s1}`), owner)).json()).result, link = new URL(mint.url).pathname; check(/A deposit of 80% starts the work\./.test(mint.message), `and the message (${JSON.stringify(mint.message)})`);
+  const visit = async (path, init = {}) => { const r = await Sh.expand(new Request('https://x.example' + path, { ...init, headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0', ...(init.headers || {}) } }), w.env); return outer.handleSharedPage(w.env, new URL(r.url), r.headers.get('User-Agent'), { method: r.method, short: r.headers.get('X-Short-Link') }); };
+  let html = await (await visit(link)).text(); check(html.includes(rand(of1.grossMinor)) && html.includes(rand(of2.restMinor)) && (html.match(/Deposit to start \(80%\)/g) || []).length === 2 && !/WhatsApp/.test(html), 'the customer sees it on both before saying yes');
+
+  // ---- their yes, before anybody approved it
+  await facts.setBrand(w.env, { phone: '082 555 0199' }, CTX);
+  await visit(`${link}/choose`, { method: 'POST', body: 'option=2', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); html = await (await visit(link)).text();
+  check(/href="https:\/\/wa\.me\/27825550199\?text=Hi%2C%20I%20said%20yes%20to%20quotation[^"]*option%202[^"]*" rel="noopener">Tell them on WhatsApp too/.test(html), 'after choosing they can also tell the business on WhatsApp');
+  let news = (await read('attention.find')).items; check(news[0].kind === 'quote_chosen' && news[0].ref.id === s1 && news[0].title === 'Mrs Naidoo said yes to Ash laminate' && news[0].amountMinor === money.documentTotals(said.other.lines).grossMinor, `it is the first thing that needs attention (${JSON.stringify(news[0])})`);
+  check((await read('quotations.find')).quotations.filter((x) => x.saidYes).map((x) => x.id).join() === String(s1), 'and the list of quotes marks it');
+  const waits = await row("SELECT id FROM pending_actions WHERE type = 'engine.quotation.accept' AND status = 'pending' ORDER BY id DESC LIMIT 1"), s2 = (await confirm(waits.id)).body.outcome.documentId; news = (await read('attention.find')).items;
+  check(!news.some((a) => a.kind === 'quote_chosen') && news.some((a) => a.kind === 'quote_won' && a.ref.id === s2) && !(await read('quotations.find')).quotations.some((x) => x.saidYes), 'approved, it is a yes with nothing planned');
+  n = await read('quotes.next', { quotationId: s1 }); check(n.percent === 80 && n.noDeposit === false && n.deposit.grossMinor === of2.grossMinor, `and the deposit asked for is the one the quote said (${JSON.stringify([n.percent, n.deposit, of2])})`);
+  check((await doIt('quotation.invoice', { quotationId: s2, part: 'deposit', percent: 80 })).documentId && (await won.invoicesOf(w.env, s2))[0].grossMinor === of2.grossMinor, 'to the cent');
+  const s3 = (await doIt('quotation.create', { partyId: cust, issuedOn: today, currency: 'ZAR', lines: L('Oak vinyl', 32000), depositPercent: 80 })).documentId, s4 = (await doIt('quotation.revise', { quotationId: s3, reference: 'Lounge' })).documentId;
+  check((await Re.reopenQuote(w.env, s4)).quotation.depositPercent === 80 && (await propose('quotation.revise', { quotationId: s4, depositPercent: 80 })).status === 'refused', 'a change that does not speak of it leaves it');
+  const s5 = (await doIt('quotation.revise', { quotationId: s4, depositPercent: 0 })).documentId; await doIt('quotation.accept', { quotationId: s5 }); n = await read('quotes.next', { quotationId: s5 });
+  check(n.noDeposit === true && !(await print.printRecord(w.env, owner, 'document', s5)).model.totals.some((t) => /Deposit/.test(t.label)) && (await draft()).depositPercent === 0, 'no deposit is remembered as none, and the customer is not told of one');
   check((await eng.verifyIntegrity(w.env)).ok === true, 'the books verify with all of it in them');
 });
 if (require.main === module) kit.standalone(module.exports);

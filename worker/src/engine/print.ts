@@ -11,6 +11,8 @@ import { applyBrand, checkBrandChange, currentBrand, DEFAULT_ACCENT, type LogoFa
 import { documentTotals, lineNetMinor } from "./money";
 import { offerOf, optionName, type OtherOption } from "./quote-other";
 import { madeOf } from "./quote-reopen";
+import { depositOf } from "./deposit";
+import { quotationSummary } from "./quotations";
 import { partWords } from "./won";
 import { invokeRead, type Member, type ReadOutcome } from "./operations";
 import { partyProfile } from "./parties";
@@ -96,13 +98,15 @@ async function documentModel(env: Env, view: RecordLike, id: number, preview?: B
   const totals: PrintTotal[] = [];
   const push = (key: string, label: string, strong = false) => { const v = num(f.get(key)); if (v !== null) totals.push({ label, value: money(v, currency), strong }); };
   push("netMinor", "Subtotal"); push("taxMinor", "VAT"); push("grossMinor", "Total", true);
+  const asks = kind === "quotation" ? (await quotationSummary(env, id))?.depositPercent ?? null : null, asked = (of: OtherOption["lines"]): Array<[string, string]> => { const d = depositOf(of, asks); return d ? [[`Deposit to start (${d.percent}%)`, money(d.grossMinor, currency)], ["When the work is done", money(d.restMinor, currency)]] : []; };
+  for (const [label, value] of asked(lines as unknown as OtherOption["lines"])) totals.push({ label, value });
   if (kind === "invoice" || kind === "supplier_invoice") { push("allocatedMinor", "Paid"); push("outstandingMinor", "Balance due", true); }
   const notes = [text(f.get("note"))].filter(Boolean);
   // a quotation that still stands with two options shows both, each with its own total; once accepted it is the one that was taken
   const offer = kind === "quotation" && f.get("status") === "open" ? (await offerOf(env, id)).other : null;
   if (offer) {
     const both = [{ lines: lines as unknown as OtherOption["lines"], made: await madeOf(env, id, lines.length) }, offer];
-    const tables = both.map((o, i) => { const t = documentTotals(o.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp }))); return table(`Option ${i + 1}: ${optionName(o, both[i === 0 ? 1 : 0])}`, cols, rowsOf(o.lines as unknown as Array<Record<string, unknown>>), [["Subtotal", "", "", "", "", money(t.netMinor, currency)], ["VAT", "", "", "", "", money(t.taxMinor, currency)], ["Total", "", "", "", "", money(t.grossMinor, currency)]]); });
+    const tables = both.map((o, i) => { const t = documentTotals(o.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp }))); return table(`Option ${i + 1}: ${optionName(o, both[i === 0 ? 1 : 0])}`, cols, rowsOf(o.lines as unknown as Array<Record<string, unknown>>), [["Subtotal", "", "", "", "", money(t.netMinor, currency)], ["VAT", "", "", "", "", money(t.taxMinor, currency)], ["Total", "", "", "", "", money(t.grossMinor, currency)], ...asked(o.lines).map(([l, m]) => [l, "", "", "", "", m])]); });
     const no = text(f.get("number"));
     return { title: titleCase(kind), subtitle: no ? `#${no}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables, totals: [], notes: ["Choose one of the two options.", ...notes], fileName: slug(`${kind}-${no || id}`) };
   }

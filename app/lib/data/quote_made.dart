@@ -11,11 +11,14 @@ abstract class QuoteReopenApi {
 }
 
 class MadeQuote {
-  const MadeQuote({required this.id, required this.number, required this.accepted, required this.issuedOn, this.validUntil = '', this.reference = '', required this.linked, required this.opens, required this.earlierSent, this.two = false, this.photos = '', this.chosen, this.chosenAction});
+  const MadeQuote({required this.id, required this.number, required this.accepted, required this.issuedOn, this.validUntil = '', this.reference = '', this.deposit = 0, required this.linked, required this.opens, required this.earlierSent, this.two = false, this.photos = '', this.chosen, this.chosenAction});
   final int id;
   final int? number;
   final bool accepted;
   final String issuedOn, validUntil, reference;
+
+  /// The deposit it asks for, in percent; 0 for none.
+  final int deposit;
 
   /// A link to this version was made for the customer, and how often it was opened.
   final bool linked;
@@ -48,8 +51,8 @@ class MadeQuote {
   String text(Object? v) => v is String ? v : '';
   final issued = text(q['issuedOn']);
   return (
-    made: MadeQuote(id: id, number: q['number'] is int ? q['number']! as int : null, accepted: q['status'] == 'accepted', issuedOn: issued, validUntil: text(q['validUntil']), reference: text(q['reference']), linked: sent is Map, opens: sent is Map && sent['opens'] is int ? sent['opens']! as int : 0, earlierSent: r['earlierSent'] == true, two: other != null, photos: photosOf(options.first), chosen: chosen is Map ? whole(chosen['option']) : null, chosenAction: chosen is Map ? whole(chosen['actionId']) : null),
-    quote: DraftQuote(customer: DraftCustomer.known(who, name), options: options, issuedOn: issued, validUntil: text(q['validUntil']), reference: text(q['reference']), pricesAre: are),
+    made: MadeQuote(id: id, number: q['number'] is int ? q['number']! as int : null, accepted: q['status'] == 'accepted', issuedOn: issued, validUntil: text(q['validUntil']), reference: text(q['reference']), deposit: whole(q['depositPercent']) ?? 0, linked: sent is Map, opens: sent is Map && sent['opens'] is int ? sent['opens']! as int : 0, earlierSent: r['earlierSent'] == true, two: other != null, photos: photosOf(options.first), chosen: chosen is Map ? whole(chosen['option']) : null, chosenAction: chosen is Map ? whole(chosen['actionId']) : null),
+    quote: DraftQuote(customer: DraftCustomer.known(who, name), options: options, issuedOn: issued, validUntil: text(q['validUntil']), reference: text(q['reference']), pricesAre: are, depositPercent: whole(q['depositPercent']) ?? 0),
   );
 }
 
@@ -65,5 +68,6 @@ Map<String, Object?> revisionOf(MadeQuote made, DraftQuote quote, DraftView view
       if (quote.issuedOn.isNotEmpty) 'issuedOn': quote.issuedOn,
       // only what changed is said, so that the card does not speak of what was never there
       if (quote.validUntil != made.validUntil) 'validUntil': quote.validUntil.isEmpty ? null : quote.validUntil,
+      if ((quote.depositPercent ?? 0) != made.deposit) 'depositPercent': quote.depositPercent ?? 0,
       if (quote.reference.trim() != made.reference) 'reference': quote.reference.trim().isEmpty ? null : quote.reference.trim(),
     };

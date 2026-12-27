@@ -75,6 +75,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         if (_y == null) {
           _site.text = y.site;
           _words.text = y.jobWords;
+          _noDeposit = y.noDeposit;
         }
         _y = y;
       }

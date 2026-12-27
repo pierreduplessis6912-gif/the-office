@@ -34,6 +34,7 @@ class AfterYes {
     required this.grossMinor,
     required this.accepted,
     required this.percent,
+    this.noDeposit = false,
     required this.depositMinor,
     required this.restMinor,
     required this.depositNot,
@@ -50,6 +51,9 @@ class AfterYes {
   final int id, number, customerId, grossMinor, leftMinor;
   final String customer, what, jobWords, site;
   final bool accepted, started, mayInvoice, mayJob;
+
+  /// The quote said that no deposit is asked for.
+  final bool noDeposit;
 
   /// The deposit asked about: its percentage (null for an amount), what it comes to, what is left after it, and why it cannot be when it cannot.
   final int? percent, depositMinor, restMinor;
@@ -76,6 +80,7 @@ AfterYes? parseAfterYes(int status, Object? body) {
     grossMinor: gross,
     accepted: q['status'] == 'accepted',
     percent: whole(r['percent']),
+    noDeposit: r['noDeposit'] == true,
     depositMinor: d is Map ? whole(d['grossMinor']) : null,
     restMinor: d is Map ? whole(d['restMinor']) : null,
     depositNot: r['depositNot'] is String ? r['depositNot'] as String : null,
