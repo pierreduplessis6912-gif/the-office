@@ -231,7 +231,8 @@ void main() {
     await _open(t, api);
     await _laminate(t);
     await _tap(t, 'margin-plus');
-    await _tap(t, 'maker-row-l1-2');
+    await t.tap(find.text('Underlay'));   // the test font is so wide that the middle of the row is its margin button
+    await _wait(t);
     expect(api.asked.last['wheel'], 'all', reason: 'opening a line does not change what the wheel means');
     await _tap(t, 'maker-line-margin');
     expect(api.asked.last['wheel'], 'l1-2');
