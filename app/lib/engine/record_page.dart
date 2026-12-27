@@ -22,6 +22,7 @@ import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
 import 'memory_room.dart';
 import 'print_button.dart';
+import 'shared_links_page.dart';
 import 'line_editor.dart' show StockPick, loadStockPicks;
 import 'pack_units.dart';
 
@@ -385,6 +386,6 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       scope: <String, Object?>{'kind': switch (widget.kind) { 'party' => 'customer', 'movement' => 'payment', _ => docKind == 'invoice' || docKind == 'quotation' ? docKind : 'document' }, 'id': widget.id},
       questions: isInvoice ? const <OrbQuestion>[OrbQuestion('margin', 'What was the margin on this sale?', 'What was the margin on this?')] : const <OrbQuestion>[],
       ask: isInvoice || widget.kind == 'party' ? OrbAsker.forPage(widget.api, widget.kind == 'party' ? 'customer' : 'invoice', widget.id).ask : null,
-      child: Scaffold(appBar: AppBar(actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body)));
+      child: Scaffold(appBar: AppBar(actions: [if (r != null && (widget.kind == 'party' || widget.kind == 'document')) IconButton(key: const Key('notes-record'), tooltip: 'Notes', icon: const Icon(Icons.sticky_note_2_outlined), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MemoryRoom(api: widget.api, aboutKind: widget.kind, aboutId: widget.id, aboutTitle: r.title)))), if (r != null && widget.kind == 'document' && _sendable(r)) IconButton(key: const Key('links-record'), tooltip: 'Links sent', icon: const Icon(Icons.link), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharedLinksPage(api: widget.api, documentId: widget.id)))), if (r != null && widget.kind == 'document' && _sendable(r)) ShareButton(key: const Key('share-record'), api: widget.api, record: '${widget.kind}/${widget.id}', documentId: widget.id), if (r != null) PrintButton(key: const Key('print-record'), api: widget.api, ask: printAsk(record: '${widget.kind}/${widget.id}'))]), body: SafeArea(child: body)));
   }
 }

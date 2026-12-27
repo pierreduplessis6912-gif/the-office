@@ -42,9 +42,9 @@ void main() {
   test('the engine\'s list is read; a damaged row is left out; the engine\'s words are kept when it refuses', () {
     final ok = parseSharedLinks(200, {'status': 'ok', 'result': {'shares': [_share('a', 'active', opens: 2, first: '2026-11-30 09:20:00', last: '2026-11-30 11:04:12'), {'status': 'active'}]}});
     expect(ok.links, hasLength(1));
-    expect(opensWords(ok.links!.single), 'Opened 2 times, last 2026-11-30 11:04');
+    expect(opensWords(ok.links!.single), 'Opened 2 times, last ${shortTime('2026-11-30 11:04:12')}');
     expect(opensWords(parseSharedLinks(200, {'status': 'ok', 'result': {'shares': [_share('b', 'active')]}}).links!.single), 'Not opened yet');
-    expect(opensWords(parseSharedLinks(200, {'status': 'ok', 'result': {'shares': [_share('c', 'active', opens: 1, first: '2026-11-30 09:20:00', last: '2026-11-30 09:20:00')]}}).links!.single), 'Opened 2026-11-30 09:20');
+    expect(opensWords(parseSharedLinks(200, {'status': 'ok', 'result': {'shares': [_share('c', 'active', opens: 1, first: '2026-11-30 09:20:00', last: '2026-11-30 09:20:00')]}}).links!.single), 'Opened ${shortTime('2026-11-30 09:20:00')}');
     final no = parseSharedLinks(404, {'error': 'not_found', 'message': 'There is no such record.'});
     expect(no.links, isNull);
     expect(no.message, 'There is no such record.');
@@ -56,7 +56,7 @@ void main() {
     await _show(tester, api);
     expect(api.reads.single, '/engine/shares?document=7');
     expect(find.byKey(const Key('link-opens-a')).evaluate().isNotEmpty, isTrue);
-    expect(find.text('Opened 2 times, last 2026-11-30 11:04'), findsOneWidget);
+    expect(find.text('Opened 2 times, last ${shortTime('2026-11-30 11:04:12')}'), findsOneWidget);
     expect(find.text('Working'), findsOneWidget);
     expect(find.text('Stopped'), findsOneWidget);
     expect(find.text('Expired'), findsOneWidget);
@@ -71,6 +71,9 @@ void main() {
     await _show(tester, api);
     await tester.tap(find.byKey(const Key('link-stop-a')));
     await tester.pumpAndSettle();
+    expect(api.revoked, isEmpty, reason: 'it cannot be undone, so it is asked');
+    await tester.tap(find.byKey(const Key('link-sure')));
+    await tester.pumpAndSettle();
     expect(api.revoked.single, {'documentId': 7, 'shareId': 'a'});
     expect(find.text('Stopped'), findsOneWidget);
     expect(find.byKey(const Key('link-stop-b')), findsOneWidget);
@@ -82,8 +85,32 @@ void main() {
     expect(find.text('Stop all 2 working links'), findsOneWidget);
     await tester.tap(find.byKey(const Key('links-stop-all')));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('link-sure')));
+    await tester.pumpAndSettle();
     expect(api.revoked.single, {'documentId': 7, 'shareId': null});
     expect(find.text('Stopped'), findsNWidgets(2));
+  });
+
+  testWidgets('all links in one list: each says what it opens and for whom, the working ones first, and stopping one names its own document', (tester) async {
+    final api = _Api(fixtures, [{..._share('a', 'active'), 'documentId': 9, 'title': 'Quotation #9', 'to': 'Mrs Naidoo'}, {..._share('b', 'active'), 'documentId': 8, 'title': 'Quotation #8', 'to': 'Mrs Naidoo', 'replaced': true}, {..._share('c', 'revoked'), 'documentId': 7, 'title': 'Invoice #7', 'to': 'Dube'}]);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SharedLinks(api: api))));
+    await tester.pumpAndSettle();
+    expect(api.reads.single, '/engine/shares');
+    expect(find.text('Quotation #9'), findsOneWidget);
+    expect(find.text('Mrs Naidoo'), findsNWidgets(2));
+    expect(find.textContaining('older version'), findsOneWidget);
+    expect(find.text('No longer working'), findsOneWidget);
+    expect(find.byKey(const Key('links-stop-all')), findsNothing, reason: 'nobody means every customer at once');
+    await tester.tap(find.byKey(const Key('link-stop-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('link-keep')));
+    await tester.pumpAndSettle();
+    expect(api.revoked, isEmpty);
+    await tester.tap(find.byKey(const Key('link-stop-b')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('link-sure')));
+    await tester.pumpAndSettle();
+    expect(api.revoked.single, {'documentId': 8, 'shareId': 'b'});
   });
 
   testWidgets('no links yet, and a refusal in the engine\'s words', (tester) async {

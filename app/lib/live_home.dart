@@ -41,6 +41,7 @@ import 'engine/memory_room.dart';
 import 'engine/pack_rooms.dart' show InboxRoom;
 import 'engine/print_button.dart' show openPrinted, sendLetter;
 import 'engine/review_room.dart';
+import 'engine/shared_links_page.dart' show SharedLinks;
 import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
 import 'features/glossary/glossary_page.dart';
@@ -166,6 +167,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'settings' => room(rooms.settings),
         'business_card' => CardScreen(api: api, details: (_) => _details(api)),
         'business_details' => _details(api),
+        'links' => RoomPage(name: 'Links you sent', from: 'Back', tabs: [RoomTab('links', 'Links you sent', (_) => SharedLinks(api: api))]),
         'find' when api is FinderApi => find(),
         _ => null,
       };
@@ -193,6 +195,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required 
       SettingsEntry('Your business details', (_) => BusinessDetailsPage(api: a), note: 'Name, address, where it is on the map, VAT'),
       SettingsEntry('Logo and documents', (_) => StationeryRoom(api: a), note: 'How your quotes and invoices look'),
       SettingsEntry('Your business card', (_) => CardPage(api: a, details: (_) => _details(a)), note: 'A page to send instead of a paper card'),
+      SettingsEntry('Links you sent', (_) => SharedLinks(api: a), note: 'Who opened them, and stopping one'),
       SettingsEntry('Your team', (_) => TeamPage(api: a)),
       SettingsEntry('Memory', (_) => MemoryRoom(api: a), note: 'What The Office remembers'),
       SettingsEntry('Your words', (_) => GlossaryPage(api: a)),

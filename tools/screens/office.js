@@ -83,6 +83,11 @@ async function main() {
   await call('POST', '/engine/memory', { text: 'Dube pays faster after a WhatsApp than after an email', kind: 'note', aboutKind: 'party', aboutId: dube });
   await call('POST', '/engine/reminders', { items: [{ text: 'Call Mrs Naidoo about the colour of the bedroom blinds before the order goes in', dueOn: day(0) }, { text: 'Get a price for the upstairs passage', dueOn: day(2) }, { text: 'Bakkie licence', dueOn: day(-1) }] });
 
+  // two links sent, one of them opened and one stopped again
+  for (const id of [big, ids.quote]) await call('GET', `/engine/export/share?record=document/${id}`);
+  const sent = (await call('GET', '/engine/shares')).body.result?.shares ?? []; if (sent.length < 2) missed.push('links sent');
+  await call('GET', `/engine/export/share?record=document/${big}`); await call('POST', '/engine/shares/revoke', { documentId: big, shareId: (sent.find((s) => s.documentId === big) ?? {}).shareId });
+
   // waiting for a yes
   ids.heldPayment = await hold('Dube paid R25,000 this morning', 'payment.record', { partyId: dube, amountMinor: 2500000, currency: 'ZAR', occurredOn: day(0), method: 'eft', allocations: [{ documentId: big, amountMinor: 2500000 }] });
   ids.heldQuote = await hold('Quote Mrs Naidoo for the lounge', 'quotation.create', { partyId: naidoo, issuedOn: day(0), currency: 'ZAR', lines: [line('Click vinyl plank, natural weathered oak, 5 mm', 38.5, 'm2', 385), line('Fitting labour', 38.5, 'm2', 95), line('Skirting', 26, 'm', 65)] });

@@ -100,7 +100,7 @@ void main() {
       })));
       await tester.tap(find.byKey(const Key('s')));
       await tester.pumpAndSettle();
-      expect(api.asked.single, '/engine/export/share?record=document%2F7');
+      expect(api.asked.single, '/engine/export/share?record=document%2F7&look=1');
       expect(find.text('Send Invoice #7'), findsOneWidget);
       expect(find.textContaining('60 days'), findsOneWidget);
       await tester.tap(find.byKey(const Key('share-whatsapp')));
@@ -116,6 +116,24 @@ void main() {
       expect(known.message, 'Hi Pierre\'s Plumbing\n\nHere is invoice #56.\n\nhttps://x.example/d/invoice-56-k7mq2xp9wd');
       expect(known.opensAt, 'To Pierre\'s Plumbing, 083 123 4567');
       expect(parseShare(200, answer(null)).link!.opensAt, startsWith('No number is saved for Pierre\'s Plumbing'));
+    });
+
+    testWidgets('looking makes no link; it is made when it is sent, and once', (tester) async {
+      final api = _LookApi(fixtures);
+      var works = false;
+      await tester.pumpWidget(_host(ShareButton(key: const Key('s'), api: api, record: 'document/7', documentId: 7, opener: (_) async => works)));
+      await tester.tap(find.byKey(const Key('s')));
+      await tester.pumpAndSettle();
+      expect(find.text('Send Invoice #7'), findsOneWidget);
+      expect(api.made, 0);
+      await tester.tap(find.byKey(const Key('share-whatsapp')));
+      await tester.pumpAndSettle();
+      expect(find.text('WhatsApp could not be opened. Copy the link instead.'), findsOneWidget);
+      works = true;
+      await tester.tap(find.byKey(const Key('share-whatsapp')));
+      await tester.pumpAndSettle();
+      expect(api.made, 1, reason: 'trying again sends the same link');
+      expect(find.byKey(const Key('share-title')), findsNothing);
     });
 
     testWidgets('copying puts the message on the clipboard', (tester) async {
@@ -139,4 +157,15 @@ void main() {
       expect(find.textContaining('not sent to customers'), findsOneWidget);
     });
   });
+}
+
+class _LookApi extends FixtureEngineApi {
+  _LookApi(super.fixtures);
+  int made = 0;
+  @override
+  Future<EngineResponse> read(String path) async {
+    final look = path.endsWith('&look=1');
+    if (!look) made++;
+    return EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{if (!look) 'url': 'https://x.example/d/invoice-7-abc', 'title': 'Invoice #7', 'businessName': 'Z', 'to': 'Mrs Naidoo', 'phone': '082 555 0101', 'expiresInSeconds': 5184000}});
+  }
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../core/office_theme.dart';
 import '../core/orb_answer.dart' show OrbLetter;
 import 'engine_api.dart';
 import 'shared_links_page.dart';
@@ -69,12 +70,12 @@ class ShareLink {
 }
 
 /// Parses the engine's answer; [problem] carries the engine's own words when it will not make one.
-({ShareLink? link, String? problem}) parseShare(int status, Object? body) {
+({ShareLink? link, String? problem}) parseShare(int status, Object? body, {bool look = false}) {
   String? text(Object? v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
   if (body is Map && status == 200 && body['status'] == 'ok' && body['result'] is Map) {
     final r = body['result'] as Map;
-    final url = r['url'];
-    if (url is String && url.isNotEmpty) {
+    final url = r['url'] is String ? r['url'] as String : '';
+    if (url.isNotEmpty || (look && r['title'] is String)) {
       final secs = r['expiresInSeconds'];
       return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60, to: text(r['to']), phone: text(r['phone']), words: text(r['message'])), problem: null);
     }
@@ -121,80 +122,103 @@ Future<String> sendLetter(EngineApi api, OrbLetter letter, String message, {requ
   return opened ? 'WhatsApp is open with your message. Press send there.$missing' : 'WhatsApp could not be opened. Copy it instead.';
 }
 
-/// Answers what became of it when it was handed on, to WhatsApp or to the clipboard; null when it went nowhere. A page that says this itself passes [quiet], so that no bar covers its buttons.
+/// Answers what became of it when it was handed on, to WhatsApp or to the clipboard; null when it went nowhere. A page that says this itself passes [quiet], so that no bar covers its buttons. Looking makes no link: it is made when it is sent or copied.
 Future<String?> openShareSheet(BuildContext context, EngineApi api, String record, {LinkOpener? opener, Copier? copier, int? documentId, bool quiet = false}) async {
   final messenger = ScaffoldMessenger.of(context);
-  ({ShareLink? link, String? problem}) made;
-  try {
-    final r = await api.read('/engine/export/share?record=${Uri.encodeQueryComponent(record)}');
-    made = parseShare(r.status, r.body);
-  } catch (_) {
-    made = (link: null, problem: 'That could not be shared. Try again.');
-  }
-  final link = made.link;
-  if (link == null) {
-    messenger.showSnackBar(SnackBar(content: Text(made.problem ?? 'That could not be shared.')));
+  final seen = await _askShare(api, record, look: true), about = seen.link;
+  if (about == null) {
+    messenger.showSnackBar(SnackBar(content: Text(seen.problem ?? 'That could not be shared.')));
     return null;
   }
   if (!context.mounted) return null;
-  Future<String?>? handed;
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    builder: (ctx) => SafeArea(
+  final out = await showModalBottomSheet<({bool links, String? said})>(context: context, isScrollControlled: true, builder: (_) => _SendSheet(api: api, record: record, about: about, opener: opener ?? _openOutside, copier: copier ?? _copyToClipboard, links: documentId != null));
+  if (out == null) return null;
+  if (out.links && context.mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharedLinksPage(api: api, documentId: documentId)));
+  if (out.said == _copied && !quiet) messenger.showSnackBar(const SnackBar(content: Text(_copied)));
+  return out.said;
+}
+
+const String _copied = 'Link copied. Paste it into a message.';
+
+Future<({ShareLink? link, String? problem})> _askShare(EngineApi api, String record, {bool look = false}) async {
+  try {
+    final r = await api.read('/engine/export/share?record=${Uri.encodeQueryComponent(record)}${look ? '&look=1' : ''}');
+    return parseShare(r.status, r.body, look: look);
+  } catch (_) {
+    return (link: null, problem: 'That could not be shared. Try again.');
+  }
+}
+
+class _SendSheet extends StatefulWidget {
+  const _SendSheet({required this.api, required this.record, required this.about, required this.opener, required this.copier, required this.links});
+  final EngineApi api;
+  final String record;
+  final ShareLink about;
+  final LinkOpener opener;
+  final Copier copier;
+  final bool links;
+
+  @override
+  State<_SendSheet> createState() => _SendSheetState();
+}
+
+class _SendSheetState extends State<_SendSheet> {
+  bool _busy = false;
+  String? _problem;
+
+  /// The link once it is made: trying again after WhatsApp would not open sends the same one.
+  late ShareLink? _link = widget.about.url.isEmpty ? null : widget.about;   // an engine from before the look makes it straight away
+
+  Future<void> _hand({required bool copy}) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    var problem = '';
+    if (_link == null) {
+      final made = await _askShare(widget.api, widget.record);
+      _link = made.link;
+      problem = made.problem ?? '';
+    }
+    final link = _link;
+    String? said;
+    if (link != null && copy) {
+      await widget.copier(link.message);
+      said = _copied;
+    } else if (link != null) {
+      try {
+        if (await widget.opener(whatsAppTo(link.phone, link.message))) said = 'WhatsApp is open with it. Press send there.';
+      } catch (_) {}
+      if (said == null) problem = 'WhatsApp could not be opened. Copy the link instead.';
+    }
+    if (!mounted) return;
+    if (said != null) return Navigator.of(context).pop((links: false, said: said));
+    setState(() {
+      _busy = false;
+      _problem = problem;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.about;
+    return SafeArea(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Send ${link.title}', key: const Key('share-title'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          Text('Send ${a.title}', key: const Key('share-title'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
-          Text('Anyone with this link can open this one document for ${link.days} days. It does not need a sign-in.', key: const Key('share-note'), style: const TextStyle(color: Color(0xFF6B625B))),
+          Text('Anyone with the link can open this one document for ${a.days} days, or until you stop it. It does not need a sign-in.', key: const Key('share-note'), style: const TextStyle(color: OfficeColors.quiet)),
           const SizedBox(height: 12),
-          ListTile(
-            key: const Key('share-whatsapp'),
-            leading: const Icon(Icons.chat_outlined),
-            title: const Text('Send on WhatsApp'),
-            subtitle: Text(link.opensAt, key: const Key('share-to')),
-            onTap: () {
-              handed = () async {
-                var opened = false;
-                try {
-                  opened = await (opener ?? _openOutside)(whatsAppTo(link.phone, link.message));
-                } catch (_) {}
-                if (!opened) messenger.showSnackBar(const SnackBar(content: Text('WhatsApp could not be opened. Copy the link instead.')));
-                return opened ? 'WhatsApp is open with it. Press send there.' : null;
-              }();
-              Navigator.of(ctx).pop();
-            },
-          ),
-          ListTile(
-            key: const Key('share-copy'),
-            leading: const Icon(Icons.link),
-            title: const Text('Copy the link'),
-            onTap: () {
-              handed = () async {
-                await (copier ?? _copyToClipboard)(link.message);
-                const said = 'Link copied. Paste it into a message.';
-                if (!quiet) messenger.showSnackBar(const SnackBar(content: Text(said)));
-                return said;
-              }();
-              Navigator.of(ctx).pop();
-            },
-          ),
-          if (documentId != null)
-            ListTile(
-              key: const Key('share-links'),
-              leading: const Icon(Icons.visibility_outlined),
-              title: const Text('See who opened it, or stop a link'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharedLinksPage(api: api, documentId: documentId)));
-              },
-            ),
+          ListTile(key: const Key('share-whatsapp'), enabled: !_busy, leading: const Icon(Icons.chat_outlined), title: const Text('Send on WhatsApp'), subtitle: Text(a.opensAt, key: const Key('share-to')), onTap: () => _hand(copy: false)),
+          ListTile(key: const Key('share-copy'), enabled: !_busy, leading: const Icon(Icons.link), title: const Text('Copy the link'), onTap: () => _hand(copy: true)),
+          if (widget.links) ListTile(key: const Key('share-links'), enabled: !_busy, leading: const Icon(Icons.visibility_outlined), title: const Text('See who opened it, or stop a link'), onTap: () => Navigator.of(context).pop((links: true, said: null))),
+          if (_busy || _problem != null) Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: Text(_busy ? 'One moment…' : _problem!, key: const Key('share-problem'), style: TextStyle(color: _busy ? OfficeColors.quiet : OfficeColors.orb))),
         ]),
       ),
-    ),
-  );
-  return handed == null ? null : await handed!;
+    );
+  }
 }
 
 class ShareButton extends StatelessWidget {

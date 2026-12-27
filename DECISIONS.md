@@ -131,7 +131,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Lookup hardening: no unrelated fact on a no-answer or a failure (2026-10-28)](docs/decisions/extraction-and-pipeline.md) (new)
 - [Customer name guard: a near-match customer name is asked, with a third way out (2026-10-29)](docs/decisions/extraction-and-pipeline.md) (new)
 
-### [platform-and-operations](docs/decisions/platform-and-operations.md): hardening, deploy and rollback, staging, the Durable Object cutover, backups and restore, migrations, cost caps, latency, observability (55 sections)
+### [platform-and-operations](docs/decisions/platform-and-operations.md): hardening, deploy and rollback, staging, the Durable Object cutover, backups and restore, migrations, cost caps, latency, observability (56 sections)
 
 - [ADR-0007 — Authentication Redirect (2026-07-27)](docs/decisions/platform-and-operations.md) (was line 4060)
 - [Performance check: is the latency Pierre has noticed caused by this work?](docs/decisions/platform-and-operations.md) (was line 6627)
@@ -294,6 +294,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Docs: the handover must name the commit production runs (2026-10-27)](docs/decisions/platform-and-operations.md) (new)
 - [Restore: it must not hold every table at once, and the drill must be repeatable (2026-11-01)](docs/decisions/platform-and-operations.md) (new)
 - [Staging: the signup check's MCP tool list is read from the real-client script (2026-11-01)](docs/decisions/platform-and-operations.md) (new)
+- [Links you sent: one list, and looking makes none (2026-12-27)](docs/decisions/platform-and-operations.md) (new)
 - [Engine foundation: the facts are recorded once and corrected, never edited (2026-11-02)](docs/decisions/engine-foundation.md) (new)
 - [Engine and legacy coexist by mode, and every way in is classified (2026-11-02)](docs/decisions/engine-foundation.md) (new)
 - [Engine operations: five conditions, one boundary, the record contract (2026-11-02)](docs/decisions/engine-foundation.md) (new)

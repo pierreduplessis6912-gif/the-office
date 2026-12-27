@@ -5,6 +5,7 @@ import { invokeRead, type Member } from "./operations";
 import { checkBrandChange } from "./brand";
 import { createShare, noteShareOpened, revokeShare } from "./facts";
 import { businessToday } from "./capabilities";
+import { versionsOf } from "./sent-links";
 import { shareMessage, type ShareTo } from "./share-message";
 import { newShareId, SHAREABLE_KINDS, shareFor, sharesOf } from "./shares";
 import { PRINTABLE_REPORTS, printRecord, printReport, type BrandPreview, type PrintModel, type PrintOutcome } from "./print";
@@ -73,6 +74,12 @@ export async function shareAsked(env: Env, member: Member, record: string | null
   return { status: "ok", id: Number(m[1]), title: made.model.subtitle ? `${made.model.title} ${made.model.subtitle}` : made.model.title, businessName: made.model.business.name, fileName: `${made.model.fileName}.pdf` };
 }
 
+/** What would be sent and to whom, before any link is made: looking at the send screen makes none. */
+export async function lookAtShare(env: Env, member: Member, record: string | null): Promise<{ status: "ok"; id: number; title: string; businessName: string; fileName: string; to: ShareTo } | Exclude<PrintOutcome, { status: "ok" }>> {
+  const asked = await shareAsked(env, member, record);
+  return asked.status !== "ok" ? asked : { ...asked, to: await shareMessage(env, member, asked.id, asked.title, asked.businessName, businessToday()) };
+}
+
 /** Makes the link: the checks above, then the share is RECORDED (who made it, when it stops), and its path is returned for the Worker to sign. */
 export async function makeShare(env: Env, member: Member, record: string | null, ttlMs: number): Promise<{ status: "ok"; path: string; title: string; businessName: string; fileName: string; shareId: string; to: ShareTo } | Exclude<PrintOutcome, { status: "ok" }>> {
   const asked = await shareAsked(env, member, record);
@@ -104,7 +111,9 @@ export async function revokeShares(env: Env, member: Member, ask: { documentId?:
   if (typeof ask.documentId !== "number" || !Number.isInteger(ask.documentId) || ask.documentId < 1) return { status: "refused", code: "invalid_payload", message: "Say which document: documentId." };
   const seen = await invokeRead(env, member, "records.get", { kind: "document", id: ask.documentId });
   if (seen.status !== "ok") return seen as Exclude<PrintOutcome, { status: "ok" }>;
-  const mine = (await sharesOf(env, ask.documentId)).filter((s) => s.status !== "revoked" && (ask.shareId === undefined || s.shareId === ask.shareId));
+  // all of a quotation's links means the versions it replaced too: the customer still has those
+  const of = ask.shareId === undefined ? await versionsOf(env, ask.documentId) : [ask.documentId];
+  const mine = (await sharesOf(env, null)).filter((s) => of.includes(s.documentId) && s.status !== "revoked" && (ask.shareId === undefined || s.shareId === ask.shareId));
   if (ask.shareId !== undefined && mine.length === 0) return { status: "refused", code: "not_found", message: "There is no such link, or it is already stopped." };
   let revoked = 0;
   for (const s of mine) { await revokeShare(env, { documentId: s.documentId, shareId: s.shareId, reason: typeof ask.reason === "string" ? ask.reason : null }, { actorEmail: member.email, contract: "document.share", contractVersion: 1 }); revoked += 1; }

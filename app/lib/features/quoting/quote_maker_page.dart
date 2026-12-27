@@ -22,6 +22,7 @@ import '../../data/quote_said.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
+import '../../engine/shared_links_page.dart' show SharedLinksPage;
 import 'maker_beside.dart';
 import 'maker_customer.dart';
 import 'maker_details.dart';
@@ -327,6 +328,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
           onVat: _m.setVat,
           onOpen: () => setState(() => _more = !_more),
           onOver: _m.made != null || (_m.quote.isEmpty && _m.pending == null) ? null : _m.startOver,
+          onLinks: _m.made == null || !(_m.made!.linked || _m.made!.earlierSent) ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharedLinksPage(api: widget.api, documentId: _m.made!.id, from: 'Quote'))),
           onHistory: _m.made == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: _m.made!.id))),
         ),
       ];

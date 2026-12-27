@@ -196,6 +196,15 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('on the page');
     await c.lower();
   },
+  '99 links sent': (c) async {
+    await c.room('settings');
+    await c.tap(find.text('Links you sent'));
+    await c.shoot();
+    await c.tap(find.text('Stop this link').first);
+    await c.shoot('stopping one');
+    await c.tap(find.byKey(const Key('link-sure')));
+    await c.shoot('stopped');
+  },
   '98 which one': (c) async {
     await c.tap(find.byTooltip('Type instead'));
     await c.t.enterText(find.byType(TextField), 'Quote Mrs Botha for forty square metres of vinyl plank at R385 a metre plus fitting at R95 a metre');

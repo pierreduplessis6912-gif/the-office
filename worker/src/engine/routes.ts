@@ -198,7 +198,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       throw e;
     }
   }
-  if (request.method === "GET" && path === "/engine/shares") { const d = Number(url.searchParams.get("document")); return answer(await invokeRead(env, member, "document.shares", { documentId: d })); }
+  if (request.method === "GET" && path === "/engine/shares") { const d = url.searchParams.get("document"); return answer(await invokeRead(env, member, "document.shares", d === null ? {} : { documentId: Number(d) })); }
   if (request.method === "GET" && path === "/engine/brand") return answer(await invokeRead(env, member, "business.brand", {}));
   if (request.method === "GET" && path === "/engine/business") return answer(await invokeRead(env, member, "business.get", {}));
   if (request.method === "GET" && path === "/engine/credits") {

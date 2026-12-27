@@ -4,7 +4,7 @@
 //   GET /engine/print/<what and who>/pdf     that link itself: the Worker's gate has checked its signature against this exact path, and the path carries who it was made for, so it cannot be changed to print more.
 // (A path ending in /pdf is the signed-link door in the Worker's router, so the first two do not end that way; the link's own path does.)
 import { CUSTOMER_LINK_TTL_MS, signDocumentPath } from "./auth";
-import { makeShare, openPrintLink, openShareLink, parsePrintAsk, printAsked, printLinkPath, PRINT_LINK_TTL_MS, revokeShares } from "./engine/print-door";
+import { lookAtShare, makeShare, openPrintLink, openShareLink, parsePrintAsk, printAsked, printLinkPath, PRINT_LINK_TTL_MS, revokeShares } from "./engine/print-door";
 import type { PrintModel } from "./engine/print";
 import { renderPdf } from "./print-render";
 import { logoBytes } from "./engine-print-logo";
@@ -39,6 +39,12 @@ export const isPrintDoor = (path: string): boolean => path === "/engine/export" 
 
 export async function handlePrintDoor(env: Env, url: URL, member: Member): Promise<Response> {
   if (url.pathname === "/engine/export/share") {
+    if (url.searchParams.get("look") === "1") {   // the send screen, before anything is sent: no link is made, and the picture for it is drawn meanwhile
+      const seen = await lookAtShare(env, member, url.searchParams.get("record"));
+      if (seen.status !== "ok") return refusal(seen);
+      try { const o = await printAsked(env, member, { record: `document/${seen.id}` }); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* drawn when the link is made, then */ }
+      return Response.json({ status: "ok", result: { to: seen.to.name, phone: seen.to.phone, title: seen.title, businessName: seen.businessName, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000 } });
+    }
     const made = await makeShare(env, member, url.searchParams.get("record"), CUSTOMER_LINK_TTL_MS);
     if (made.status !== "ok") return refusal(made);
     try { const o = await openShareLink(env, made.path); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* the link is worth sending without a picture */ }   // ready before the chat is open

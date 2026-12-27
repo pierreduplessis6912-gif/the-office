@@ -5,12 +5,12 @@ import '../../core/office_theme.dart';
 import '../../core/ui/day_field.dart';
 
 class MakerDetails extends StatelessWidget {
-  const MakerDetails({super.key, required this.open, required this.date, required this.until, required this.reference, required this.askVat, required this.onVat, required this.onOpen, required this.locked, this.onOver, this.onHistory});
+  const MakerDetails({super.key, required this.open, required this.date, required this.until, required this.reference, required this.askVat, required this.onVat, required this.onOpen, required this.locked, this.onOver, this.onHistory, this.onLinks});
   final bool open, askVat, locked;
   final TextEditingController date, until, reference;
   final ValueChanged<bool> onVat;
   final VoidCallback onOpen;
-  final VoidCallback? onOver, onHistory;
+  final VoidCallback? onOver, onHistory, onLinks;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -29,6 +29,7 @@ class MakerDetails extends StatelessWidget {
           ],
           Wrap(children: [
             if (!locked) TextButton(key: const Key('maker-more'), onPressed: onOpen, child: Text(open ? 'Less' : 'Date and reference')),
+            if (onLinks != null) TextButton(key: const Key('maker-links'), onPressed: onLinks, child: const Text('Links')),
             if (onHistory != null) TextButton(key: const Key('maker-history'), onPressed: onHistory, child: const Text('What was recorded')),
             if (onOver != null) TextButton(key: const Key('maker-over'), onPressed: onOver, child: const Text('Start over')),
           ]),

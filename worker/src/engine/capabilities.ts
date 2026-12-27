@@ -18,7 +18,7 @@ import { booksLockDate, checkJournalInput, checkOpeningInput, openingJournal, ty
 import { checkYearEnd, closedYears, yearEndMonth, yearsView } from "./periods";
 import { checkCloseInput, checkReopenInput, planClose, planReopen, type CloseInput, type ReopenInput } from "./year-close";
 import { checkMatchInput, checkStatementInput, checkUnmatchInput, planMatches, planStatement, planUnmatch, suggestMatches, type MatchInput, type StatementInput, type UnmatchInput } from "./bank";
-import { sharesOf } from "./shares";
+import { sentLinks } from "./sent-links";
 import { RECORD_KINDS, recordView, versionOf, type RecordKind, type ViewerContext } from "./records";
 import type { EnginePermission } from "./permissions";
 import { unappliedCreditForParty } from "./ledger";
@@ -1987,19 +1987,20 @@ export const businessBrandRead: ReadCapability<Record<string, never>> = {
   async run(env) { const brand = await currentBrand(env); return { brand, templates: [...TEMPLATES], fonts: [...FONTS], spacings: [...SPACINGS], defaultAccent: DEFAULT_ACCENT, gaps: brandGaps(brand), derivedBy: "brand.currentBrand" }; },
 };
 
-// The links sent to customers for one document, with whether each was opened and whether it still works (shares.ts). Whoever can see the document can see its links.
-export const documentShares: ReadCapability<{ documentId: number }> = {
-  id: "document.shares", label: "Links sent for a document", permissions: [],
+// The links sent to customers, for one document (with the versions it replaced) or all of them, with whether each was opened and whether it still works (sent-links.ts). Whoever can see a document can see its links.
+export const documentShares: ReadCapability<{ documentId: number | null }> = {
+  id: "document.shares", label: "Links sent to customers", permissions: [],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
     const s = stray(params, ["documentId"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
+    if (params.documentId === undefined) return { ok: true, value: { documentId: null } };
     if (!whole(params.documentId)) return { ok: false, reason: "documentId must be a record number" };
     return { ok: true, value: { documentId: params.documentId } };
   },
   async run(env, viewer, value) {
-    if (!(await recordView(env, viewer, { kind: "document", id: value.documentId }))) throw new EngineError("not_found", "There is no such record.");
-    return { documentId: value.documentId, shares: await sharesOf(env, value.documentId), derivedBy: "shares.sharesOf" };
+    if (value.documentId !== null && !(await recordView(env, viewer, { kind: "document", id: value.documentId }))) throw new EngineError("not_found", "There is no such record.");
+    return { documentId: value.documentId, ...(await sentLinks(env, viewer, value.documentId)), derivedBy: "sent-links.sentLinks" };
   },
 };
 
