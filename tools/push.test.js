@@ -85,6 +85,14 @@ module.exports = kit.guard('push', async ({ check }) => {
     check((await yes(bad)) === 303 && sent.length === 0, 'a broken key never reaches the customer either');
     env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'office-test', client_email: 'push@office-test.iam.gserviceaccount.com', private_key: pem });
 
+    // ---- the rehearsal app: signed in when it was built, by staging.yml, with no number of its own (found right after the staging run of 2026-12-27) ----
+    const plain = Buffer.from(JSON.stringify({ email: 'owner@example.com', exp: Date.now() + 86400000, b: B })).toString('base64url'), built = { Authorization: `Bearer ${plain}.${nodeCrypto.createHmac('sha256', env.SESSION_SECRET).update(plain).digest('base64url')}` };
+    const BUILT = 'built-phone:APA91b' + 'b'.repeat(60), first = await look(built), took = await door(built, '', { token: BUILT }); sent.length = 0; await door(built, '/test'); await settle();
+    check(first.available === true && took.status === 'on' && (await look(built)).on === true && sent.length === 1 && sent[0].token === BUILT, `on staging it gets the news like any other phone (${JSON.stringify([first.available, took])})`);
+    await door(built, '/off'); env.ENVIRONMENT = 'production';
+    check((await look(built)).available === false && (await door(built, '', { token: BUILT })).http === 409, 'and nowhere else does such a sign-in');
+    env.ENVIRONMENT = 'staging';
+
     // ---- the test, off, and signing out ----
     sent.length = 0; const t = await door(tablet, '/test'), before = sent.length; await settle();
     check(t.status === 'coming' && t.seconds === 10 && before === 0 && sent.length === 1 && sent[0].token === TABLET && sent[0].data.open === 'test', 'the test comes after the answer, to this phone only');

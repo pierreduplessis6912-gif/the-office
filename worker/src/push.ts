@@ -83,13 +83,19 @@ export async function tellSaidYes(env: Env, documentId: number): Promise<number>
   return tell(env, "quotation.manage", { title: `${y.customer} said yes${y.taken ? ` to ${y.taken}` : ""}`, body: `Quotation #${y.number}. Tap to approve it.`, open: "quote", id: documentId });
 }
 
+/** The rehearsal app is built already signed in, with a sign-in that carries no number of its own (staging.yml, mode live-apk), so one is worked out from it. On staging only: anywhere else such a sign-in gets no news. */
+async function rehearsalPhone(env: Env, request: Request): Promise<string | undefined> {
+  if (env.ENVIRONMENT !== "staging") return undefined;
+  return `rehearsal-${b64(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(getSessionToken(request) ?? "")))).slice(0, 20)}`;
+}
+
 export const isPushDoor = (path: string): boolean => path === "/auth/push" || path === "/auth/push/off" || path === "/auth/push/test";
 
 /** A member's own phone: what the app needs (GET), its address (POST), no more news here (off), and a test that comes ten seconds later, so that the app can be closed first. Only ever the caller's own session. */
 export async function handlePush(request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }, path: string): Promise<Response> {
   const me = await readSessionPayload(env, getSessionToken(request));
   if (!me) return Response.json({ error: "sign in required" }, { status: 401 });
-  const config = appConfig(env), sid = me.sid, mine = async () => (sid ? (await pushDevices(env, me.email)).filter((d) => d.sid === sid) : []);
+  const config = appConfig(env), sid = me.sid ?? (await rehearsalPhone(env, request)), mine = async () => (sid ? (await pushDevices(env, me.email)).filter((d) => d.sid === sid) : []);
   if (request.method === "GET" && path === "/auth/push") return Response.json({ available: config !== null && !!sid, config, on: (await mine()).length > 0 }, { headers: { "Cache-Control": "no-store" } });
   if (request.method !== "POST") return Response.json({ error: "method_not_allowed" }, { status: 405 });
   if (path === "/auth/push/off") { if (sid) await forgetPush(env, sid); return Response.json({ status: "off" }); }

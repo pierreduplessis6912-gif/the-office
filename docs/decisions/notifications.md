@@ -15,6 +15,7 @@ Pierre, 20:29: "Lets build the notification system for closed app". Until now a 
 2. The customer's page answers first. The news goes afterwards, and nothing that goes wrong with it can reach the customer.
 3. One yes is told once. Pressing again tells nobody.
 4. The phone's address is kept with its sign-in (`device_sessions.push_token`). Signing out, or being signed out from the list of devices, ends it. A sign-in that only ran out of time is still told, for at most 60 days. A phone somebody else signs in on goes with them.
+   The staging app is built already signed in, without a number of its own, so the server works one out for it, on staging only.
 5. A phone where the app was removed is forgotten when Google says so. A busy Google is asked once more. There is no queue after that: Home shows the yes anyway.
 6. The key signs only for sending messages (scope `firebase.messaging`). The app is given Firebase's public names by the engine after sign-in, so neither the repository nor the build holds them.
 7. The older message form of Google (`android`, priority HIGH) is used. Google recommends a newer one (`android_v2`), whose own app library was still an early release on this date.
