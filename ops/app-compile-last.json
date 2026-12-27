@@ -1,20 +1,18 @@
 {
- "commit": "58e51f0",
- "when": "2026-12-27T17:44:30.488128+00:00",
+ "commit": "d8257b7",
+ "when": "2026-12-27T17:49:38.094671+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: a deposit the last quote asked for is on the next one, and can be taken off (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::993 tests passed, 1 failed."
+  "\ud83c\udf89 994 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
