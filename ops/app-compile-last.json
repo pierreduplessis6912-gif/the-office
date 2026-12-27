@@ -1,22 +1,18 @@
 {
- "commit": "f06492f",
- "when": "2026-12-27T08:23:15.698815+00:00",
+ "commit": "903ed3e",
+ "when": "2026-12-27T08:31:05.551270+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_options_test.dart: the sample comes along, and once taken off it stays off (failed)",
-  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)",
-  "#11     _defaultTestExceptionReporter (package:flutter_test/src/test_exception_reporter.dart:29:16)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::978 tests passed, 1 failed."
+  "\ud83c\udf89 979 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
