@@ -23,11 +23,12 @@ extension MakingOptions on Making {
     return nameOfOption(v, two ? views[i == 0 ? 1 : 0] : null);
   }
 
-  /// The line another product is looked for beside: the dearest product on the quote.
+  /// The line another product is looked for beside: the dearest product on the quote, or the dearest thing that is measured where no line is a product.
   String? get mainKey {
     DraftRow? top;
-    for (final r in view?.rows ?? const <DraftRow>[]) {
-      if (r.of == null && r.itemId != null && (top == null || r.netMinor > top.netMinor)) top = r;
+    final all = view?.rows.where((r) => r.of == null).toList() ?? const <DraftRow>[], products = all.where((r) => r.itemId != null).toList();
+    for (final r in products.isNotEmpty ? products : all.where((r) => r.unit != null && r.unit != 'each')) {
+      if (top == null || r.netMinor > top.netMinor) top = r;
     }
     return top?.key;
   }

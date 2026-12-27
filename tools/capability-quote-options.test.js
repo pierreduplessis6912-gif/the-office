@@ -55,6 +55,9 @@ module.exports = kit.guard('two options, photos and the customer page', async ({
   const pr = await print.printRecord(w.env, owner, 'document', second), text = JSON.stringify(pr.model);
   check(pr.model.tables.length === 2 && /Option 1: Oak vinyl/.test(text) && /Option 2: Ash laminate/.test(text) && text.includes(print.rand(2056200)) && text.includes(print.rand(1702000)) && /Choose one/.test(text), 'the PDF has both, each with its own total, and says to choose one');
 
+  const N = (first, second) => [offerOf.optionName({ lines: first.map((d) => ({ description: d })), made: [{ lineNo: 1, askedMilli: 1 }, { lineNo: 2, askedMilli: 1 }] }, { lines: second.map((d) => ({ description: d })) }), offerOf.optionName({ lines: second.map((d) => ({ description: d })) }, { lines: first.map((d) => ({ description: d })) })];
+  check(JSON.stringify(N(['Fitting', 'Oak vinyl, 4 mm'], ['Fitting', 'Ash laminate, 8 mm'])) === '["Oak vinyl","Ash laminate"]', 'an option goes by what it has and the other has not, whatever comes first');
+
   // ---- the customer's page
   const minted = (await (await outer.handlePrintDoor(w.env, new URL(`https://x.example/engine/export/share?record=document/${second}`), owner)).json()).result, short = new URL(minted.url).pathname;
   const visit = async (path, init = {}) => { const r = await S.expand(new Request('https://x.example' + path, { ...init, headers: { 'User-Agent': BROWSER, ...(init.headers || {}) } }), w.env); return r ? outer.handleSharedPage(w.env, new URL(r.url), r.headers.get('User-Agent'), { method: r.method, short: r.headers.get('X-Short-Link') }) : null; };
@@ -104,6 +107,7 @@ module.exports = kit.guard('two options, photos and the customer page', async ({
   check(JSON.stringify(gone) === '["over",false]', `past its last day it can be read and not taken (${JSON.stringify(gone)})`);
   const newer = await plain({ photos: [] }), newerLink = await linkTo(newer); await confirm((await propose('quotation.revise', { quotationId: newer, reference: 'Again' })).actionId);
   html = await (await visit(newerLink)).text(); check(/There is a newer version/.test(html) && !/<form/.test(html), 'an older version says there is a newer one');
+  await visit(`${newerLink}/choose`, { method: 'POST', body: 'option=1', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); check(!(await w.env.OFFICE_DB.prepare("SELECT id FROM eng_event WHERE type = 'quotation.chosen' AND json_extract(payload_json, '$.documentId') = ?").bind(newer).first()), 'and takes no choice');
   const invoice = await facts.recordDocument(w.env, { kind: 'invoice', direction: 'sell', partyId: cust, currency: 'ZAR', issuedOn: '2026-12-27', lines: payload.lines }, CTX), inv = await linkTo(invoice.id);
   check((await visit(inv)).headers.get('Content-Type') === 'application/pdf' && !(await visit(`${inv}/choose`, { method: 'POST', body: 'option=1', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }))?.headers.get('Location'), 'an invoice link is the invoice, as before, and takes no choice');
 });

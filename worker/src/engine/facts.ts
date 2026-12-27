@@ -437,7 +437,7 @@ export async function acceptQuotation(env: Env, input: { quotationId: number; op
 
 /** The customer's own choice, from the page behind their link (quote-page.ts): recorded as what they said, beside the acceptance that waits for a person ([actionId]). It changes nothing about the quotation. */
 export async function noteChosen(env: Env, input: { documentId: number; shareId: string; option: 1 | 2; actionId: number | null }, ctx: Ctx): Promise<{ eventId: number }> {
-  return { eventId: await appendEvent(env, "quotation.chosen", ctx, { ...input }) };
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "quotation.chosen", ctx, { ...input }) }));
 }
 
 // Photos to show with a quote (quote-photos.ts): said directly by a person, like a page added to a paper; they change no figure.

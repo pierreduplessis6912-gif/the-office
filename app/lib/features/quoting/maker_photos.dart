@@ -41,7 +41,7 @@ class MakerPhotos extends StatelessWidget {
         Text('Photos ${making.who} will see', style: _quiet),
         const SizedBox(height: 8),
         SizedBox(
-          height: 118,
+          height: 86 + MediaQuery.textScalerOf(context).scale(34),
           child: ListView(scrollDirection: Axis.horizontal, children: [
             for (final p in photos) _thumb(context, p),
             if (!locked && photos.length < mostPhotos)
@@ -89,9 +89,8 @@ class MakerPhotos extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Flexible(child: ClipRRect(borderRadius: BorderRadius.circular(16), child: SizedBox(height: 360, child: _picture(making.api, p.photoId, whole: true)))),
             Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(p.caption, style: const TextStyle(fontSize: 16))),
-            Row(children: [
+            Wrap(alignment: WrapAlignment.spaceBetween, children: [
               if (!locked) TextButton(key: const Key('maker-photo-off'), onPressed: () => Navigator.of(c).pop(true), child: const Text('Take it off this quote')),
-              const Spacer(),
               TextButton(key: const Key('maker-photo-close'), onPressed: () => Navigator.of(c).pop(), child: const Text('Close', style: TextStyle(color: OfficeColors.quiet))),
             ]),
           ]),
