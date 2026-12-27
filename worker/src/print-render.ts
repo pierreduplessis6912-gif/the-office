@@ -2,8 +2,9 @@
 // "Page n of m" footer. Text is wrapped, never clipped; a character the standard font cannot draw becomes "?" (so a page can never fail to render). A table wider than six columns is laid on a landscape page.
 // DRESSING: the page takes the business's own stationery from model.brand (engine/brand.ts): one of three templates (classic, modern, minimal), its accent colour, a font (sans or serif), the spacing, and its logo, fitted by print-logo-fit.ts.
 // Colours are made legible (a very pale accent is darkened where it is used as text or a line), a white logo is put on a coloured panel, and a logo that cannot be drawn is left out rather than failing the page.
-import { PDFDocument, PDFFont, PDFPage, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFPage, PDFString, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb } from "pdf-lib";
 import type { PrintBrand, PrintColumn, PrintModel, PrintTable } from "./engine/print";
+import { MADE_WITH } from "./made-with";
 import { fitLogo, type FitBoxes } from "./print-logo-fit";
 
 const INK = rgb(0.1, 0.1, 0.12), GREY = rgb(0.4, 0.4, 0.44), RULE = rgb(0.8, 0.8, 0.83), SHADE = rgb(0.94, 0.94, 0.96);
@@ -50,7 +51,7 @@ function wrap(text: string, font: PDFFont, size: number, width: number): string[
   return out.length ? out : [""];
 }
 
-export async function renderPdf(model: PrintModel, logoBytes?: Uint8Array | null): Promise<Uint8Array> {
+export async function renderPdf(model: PrintModel, logoBytes?: Uint8Array | null, site: string | null = null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const brand = model.brand;
   const LH = brand.letterhead;              // pre-printed paper: the top and bottom are left blank for the business's own printing
@@ -193,12 +194,17 @@ export async function renderPdf(model: PrintModel, logoBytes?: Uint8Array | null
 
   // footer on every page
   const pages = doc.getPages();
+  const madeW = font.widthOfTextAtSize(MADE_WITH, 8), madeX = (W - madeW) / 2;
+  let own = clean(model.business.name);   // the business's name keeps clear of the line in the middle
+  if (font.widthOfTextAtSize(own, 8) > madeX - MARGIN - 12) { while (own && font.widthOfTextAtSize(`${own}...`, 8) > madeX - MARGIN - 12) own = own.slice(0, -1); own = `${own.trimEnd()}...`; }
   pages.forEach((p, i) => {
     if (T === "modern" && !LH) p.drawRectangle({ x: 0, y: p.getHeight() - 10, width: p.getWidth(), height: 10, color: col(rawAccent) });
     const label = `Page ${i + 1} of ${pages.length}`;
     const fy = LH ? 62 : MARGIN - 6;
-    if (!LH) p.drawText(clean(model.business.name), { x: MARGIN, y: fy, size: 8, font, color: GREY });
+    if (!LH) p.drawText(own, { x: MARGIN, y: fy, size: 8, font, color: GREY });
     p.drawText(label, { x: W - MARGIN - font.widthOfTextAtSize(label, 8), y: fy, size: 8, font, color: GREY });
+    p.drawText(MADE_WITH, { x: madeX, y: fy, size: 8, font, color: GREY });
+    if (site) p.node.addAnnot(doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [madeX - 6, fy - 7, madeX + madeW + 6, fy + 13], Border: [0, 0, 0], A: { Type: "Action", S: "URI", URI: PDFString.of(site) } })));
     msgLines.forEach((l, k) => p.drawText(clean(l), { x: (W - font.widthOfTextAtSize(clean(l), 8)) / 2, y: MARGIN + 6 + (msgLines.length - 1 - k) * 10, size: 8, font, color: GREY }));
   });
   doc.setTitle(clean(model.subtitle ? `${model.title} ${model.subtitle}` : model.title));

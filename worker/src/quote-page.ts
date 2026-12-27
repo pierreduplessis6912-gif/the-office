@@ -1,5 +1,6 @@
 // THE CUSTOMER'S PAGE OF A QUOTATION (docs/decisions/quote-page.md): what they are offered, the photos, and a button to say which one they would like. Plain HTML with no script and nothing loaded from anywhere else, like the business card's page; every word on it is escaped and every address is built here.
 import { inkOn, readable } from "./card-page";
+import { madeWithHtml } from "./made-with";
 import type { OfferOption, OfferPage } from "./engine/quote-door";
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -8,7 +9,7 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const day = (v: string): string => { const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : v; };
 
 /** [at] makes the address of a part of this page: "pdf", "photo/2" or "choose". */
-export function quoteHtml(p: OfferPage, at: (part: string) => string): string {
+export function quoteHtml(p: OfferPage, at: (part: string) => string, site: string | null = null): string {
   const ink = inkOn(p.accent), strong = readable(p.accent), two = p.options.length > 1, us = p.from || "The business";
   const photo = (o: OfferOption, kind: "sample" | "work") => o.photos.filter((x) => x.kind === kind);
   const img = (n: number, alt: string, cls = "") => `<a href="${esc(at(`photo/${n}`))}"${cls ? ` class="${cls}"` : ""}><img src="${esc(at(`photo/${n}`))}" alt="${esc(alt)}" loading="lazy"></a>`;
@@ -30,5 +31,5 @@ section{padding:18px;margin-bottom:16px;scroll-margin-top:12px}section.taken{out
 dl{margin:0}dl div{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-top:1px solid #e7e5e4}dl div:first-child{border-top:0}dt{overflow-wrap:anywhere}dt small{display:block;font-size:14px;color:#57534e}dd{margin:0;white-space:nowrap;font-variant-numeric:tabular-nums}.q{color:#57534e}.t{font-weight:700;font-size:19px}
 button{width:100%;min-height:54px;margin-top:14px;border:0;border-radius:27px;font:600 17px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:${p.accent};color:${ink};cursor:pointer}.note{background:#fff;border-left:0;border-radius:14px;padding:14px 16px;margin:0 0 16px}.good{background:#e4f2e7}.foot{font-size:14px;color:#57534e;white-space:pre-line;overflow-wrap:anywhere}.pdf{display:block;text-align:center;padding:14px;color:${strong};font-weight:600}a:focus-visible,button:focus-visible{outline:3px solid ${strong};outline-offset:2px}</style></head>
 <body><main><header><p>${esc(p.from)}</p><h1>${esc(p.title)}</h1><p>${esc([p.to ? `For ${p.to}` : "", ...p.meta.map(([k, v]) => `${k} ${day(v)}`)].filter(Boolean).join(" · "))}</p></header>
-${note}${top}${p.options.map(option).join("")}${p.state === "open" ? `<p class="foot">Choosing here lets ${esc(us)} know. They confirm with you before anything starts.</p>` : ""}<a class="pdf" href="${esc(at("pdf"))}">Open it as a PDF to keep or print</a>${p.terms ? `<p class="foot">${esc(p.terms)}</p>` : ""}${p.contact ? `<p class="foot">${esc(p.contact)}</p>` : ""}</main></body></html>`;
+${note}${top}${p.options.map(option).join("")}${p.state === "open" ? `<p class="foot">Choosing here lets ${esc(us)} know. They confirm with you before anything starts.</p>` : ""}<a class="pdf" href="${esc(at("pdf"))}">Open it as a PDF to keep or print</a>${p.terms ? `<p class="foot">${esc(p.terms)}</p>` : ""}${p.contact ? `<p class="foot">${esc(p.contact)}</p>` : ""}${madeWithHtml(site)}</main></body></html>`;
 }

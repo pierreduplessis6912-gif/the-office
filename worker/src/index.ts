@@ -4313,11 +4313,11 @@ export default {
     // A short link to a customer's document (short-links.ts): the same request with its long address, checked exactly as the long one is. Whatever stops it, the person reads plain words.
     if (isShortPath(new URL(request.url).pathname)) {
       const long = await expand(request, env), opened = long === null ? null : await answerRequest(long, env, ctx);
-      return opened?.ok || opened?.status === 303 ? opened : linkEnded();
+      return opened?.ok || opened?.status === 303 ? opened : linkEnded(env);
     }
     if (isCardPath(new URL(request.url).pathname)) {
       const card = await expandCard(request, env), opened = card === null ? null : await answerRequest(card, env, ctx);
-      return opened?.ok ? opened : cardOff();
+      return opened?.ok ? opened : cardOff(env);
     }
     return answerRequest(request, env, ctx);
   },

@@ -4,6 +4,7 @@
 import type { BusinessCard } from "./engine/card";
 import type { PrintModel } from "./engine/print";
 import { contentBox, type Decoded, decodePng, type ImagesLike } from "./logo-prep";
+import { MADE_WITH } from "./made-with";
 import { type Block, type Face, Picture, type Rgb } from "./picture";
 
 export const CARD = { width: 1200, height: 628 } as const;
@@ -60,6 +61,7 @@ export async function documentPicture(m: Pick<PrintModel, "title" | "subtitle" |
   if (name) await column(p, [{ text: name, face: "title", size: 62, most: 3, colour: ink, gap: 0 }], EDGE, SPLIT - 60 - 2 * EDGE, under + 24, CARD.height - EDGE, true);
   const x = SPLIT - 60 + 56, dates = m.meta.filter(([k, v]) => DATED.includes(k) && /^\d{4}-\d{2}-\d{2}/.test(v)).slice(0, 2).map(([k, v]) => `${k} ${Number(v.slice(8, 10))} ${MONTHS[Number(v.slice(5, 7)) - 1]} ${v.slice(0, 4)}`);
   await column(p, [{ text: m.title, face: "title", size: 72, most: 2, colour: INK, gap: 4 }, ...(m.subtitle ? [{ text: m.subtitle, face: "body" as Face, size: 40, most: 1, colour: SOFT, gap: 34 }] : []), ...dates.map((d): Row => ({ text: d, face: "body", size: 30, most: 1, colour: INK, gap: 8 }))], x, CARD.width - x - 44, EDGE + 4, CARD.height - EDGE - 90, false);
+  await p.write(Picture.fit(MADE_WITH, "body", 24, 300, 1, 1), x, CARD.height - EDGE - 31 - 12, SOFT);
   await pill(p, "Tap to open", accent, ink);
   return p.png();
 }

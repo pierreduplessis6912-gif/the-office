@@ -2,6 +2,7 @@
 //   https://office.websitehub.co.za/d/invoice-56-k7mq2xp9wd
 // The code is ten random letters and digits (about 50 bits), kept in the SHARED database with the long link it stands for, because the front door has to find it before it knows which business it belongs to. Opening one is the same as opening the long one: the request is
 // handed on with the long address, so the signature, the business, the recorded share, stopping it and its end date are all checked where they always were. Nothing about the document or the customer is kept here.
+import { madeWithHtml, officeSite } from "./made-with";
 import type { Env } from "./types";
 
 const TABLE = "CREATE TABLE IF NOT EXISTS short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, expires_at INTEGER NOT NULL)";
@@ -44,5 +45,5 @@ export async function expand(request: Request, env: Env, now = Date.now()): Prom
 }
 
 /** What a person sees when a link no longer opens: plain words, and nothing about why or whose it was. */
-export const linkEnded = (): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>This link no longer works</title><body style="font-family:system-ui,sans-serif;background:#F6F1E9;color:#2B2622;margin:0;padding:18vh 24px;text-align:center"><h1 style="font-size:22px">This link no longer works</h1><p>Please ask the business that sent it to you for a new one.</p></body></html>`,
+export const linkEnded = (env?: Env): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>This link no longer works</title><body style="font-family:system-ui,sans-serif;background:#F6F1E9;color:#2B2622;margin:0;padding:18vh 24px;text-align:center"><h1 style="font-size:22px">This link no longer works</h1><p>Please ask the business that sent it to you for a new one.</p>${madeWithHtml(officeSite(env))}</body></html>`,
   { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });

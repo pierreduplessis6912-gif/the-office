@@ -4,6 +4,7 @@
 //   GET /engine/card/photo                that photograph, for the screen;
 //   GET /engine/card/<part>/pdf?sig=...   for anybody with the card's address (card-link.ts): the page, the contact, the logo, or the picture a chat app draws. (A path ending in /pdf is the signed door of the Worker's gate, which has checked the signature by the time it comes here.)
 import { cardContact, cardHtml } from "./card-page";
+import { officeSite } from "./made-with";
 import { cardOff, cardPath } from "./card-link";
 import { type BusinessCard, type CardPhoto, currentCard, publicCard } from "./engine/card";
 import { readOwnCard } from "./engine/card-read";
@@ -59,12 +60,12 @@ const PART = /^\/engine\/card\/(page|contact|logo|picture|photo)\/pdf$/;
 export const isPublicCard = (path: string): boolean => PART.test(path);
 export async function handlePublicCard(env: Env, url: URL): Promise<Response> {
   const part = url.pathname.match(PART)?.[1], at = url.searchParams.get("at") ?? "", card = /^\/c\/[a-z0-9-]{10,60}$/.test(at) ? await publicCard(env) : null;
-  if (!part || !card) return cardOff();
+  if (!part || !card) return cardOff(env);
   const out = (body: BodyInit, type: string, more: Record<string, string> = {}) => new Response(body, { headers: { "Content-Type": type, "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", ...more } });
-  if (part === "page") return out(cardHtml(card, at, url.origin), "text/html; charset=utf-8", { "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+  if (part === "page") return out(cardHtml(card, at, url.origin, officeSite(env)), "text/html; charset=utf-8", { "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
   if (part === "contact") return out(cardContact(card, `${url.origin}${at}`), "text/vcard; charset=utf-8", { "Cache-Control": "no-store", "Content-Disposition": `attachment; filename="${card.name.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "contact"}.vcf"` });
-  if (part === "photo") { const own = card.picture ? await logoBytes(env, card.picture.key).catch(() => null) : null; return own ? out(own, "image/jpeg", { "Cache-Control": "public, max-age=300" }) : cardOff(); }
-  if (part === "logo") { const bytes = card.logo ? await logoBytes(env, card.logo.key).catch(() => null) : null; return card.logo && bytes ? out(bytes, card.logo.format === "jpeg" ? "image/jpeg" : "image/png", { "Cache-Control": "public, max-age=300" }) : cardOff(); }
+  if (part === "photo") { const own = card.picture ? await logoBytes(env, card.picture.key).catch(() => null) : null; return own ? out(own, "image/jpeg", { "Cache-Control": "public, max-age=300" }) : cardOff(env); }
+  if (part === "logo") { const bytes = card.logo ? await logoBytes(env, card.logo.key).catch(() => null) : null; return card.logo && bytes ? out(bytes, card.logo.format === "jpeg" ? "image/jpeg" : "image/png", { "Cache-Control": "public, max-age=300" }) : cardOff(env); }
   const drawn = await pictureOf(env, card);
-  return drawn ? out(drawn.bytes, drawn.type, { "Cache-Control": "public, max-age=300" }) : cardOff();
+  return drawn ? out(drawn.bytes, drawn.type, { "Cache-Control": "public, max-age=300" }) : cardOff(env);
 }

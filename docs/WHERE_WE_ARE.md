@@ -5,7 +5,7 @@
 Written 2026-11-30 after Pierre said he was losing track; brought up to date 2026-12-07. **If another document disagrees with this one about what exists, check git and the capability map, then fix whichever is wrong in the same commit.** This page is short on purpose: it points, it does not repeat.
 
 ## What The Office is for
-A business run by talking to it. The Office remembers; the owner does not. Every figure traces to its records, every action is held until approved, and the owner's identity (not ours) is on everything a customer sees. Sources: [PRODUCT_VISION.md](PRODUCT_VISION.md), [ROADMAP.md](ROADMAP.md).
+A business run by talking to it. The Office remembers; the owner does not. Every figure traces to its records, every action is held until approved, and the owner's identity leads on everything a customer sees (since 2026-12-27 with one quiet "Powered by The Office" at the end). Sources: [PRODUCT_VISION.md](PRODUCT_VISION.md), [ROADMAP.md](ROADMAP.md).
 
 ## The two systems (this is the source of most confusion)
 | | Legacy system | Engine |

@@ -16,11 +16,12 @@ import { keptPicture } from "./kept-picture";
 import type { ImagesLike } from "./logo-prep";
 import { CARD, documentPicture } from "./preview-picture";
 import { chooseOption, offerPage, offerPhoto } from "./engine/quote-door";
+import { MADE_WITH, officeSite } from "./made-with";
 import { quoteHtml } from "./quote-page";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
   const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
-  return new Response(await renderPdf(model, logo), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${model.fileName}.pdf"`, "Cache-Control": "private, no-store" } });
+  return new Response(await renderPdf(model, logo, officeSite(env)), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `inline; filename="${model.fileName}.pdf"`, "Cache-Control": "private, no-store" } });
 }
 const statusFor = (code: string): number => (code === "not_permitted" ? 403 : code === "not_found" || code === "unknown_capability" ? 404 : code === "invalid_payload" || code === "invalid_input" ? 422 : 409);
 const refusal = (o: { status: string; code?: string; message?: string; candidates?: unknown }): Response =>
@@ -29,7 +30,7 @@ const refusal = (o: { status: string; code?: string; message?: string; candidate
 /** The picture under a document's link: kept, or drawn now. */
 function pictureOf(env: Env, m: PrintModel): Promise<{ bytes: Uint8Array; type: string } | null> {
   const mark = m.brand.logo;
-  return keptPicture(env, ["document", m.title, m.subtitle, m.business.name, m.brand.accent, m.meta, mark?.key, mark?.pale], async () => {
+  return keptPicture(env, ["document", MADE_WITH, m.title, m.subtitle, m.business.name, m.brand.accent, m.meta, mark?.key, mark?.pale], async () => {
     const bytes = mark ? await logoBytes(env, mark.key).catch(() => null) : null, drawn = await documentPicture(m, mark && bytes ? { bytes, format: mark.format, pale: !!mark.pale } : null, (env as unknown as { IMAGES?: ImagesLike }).IMAGES);
     return drawn && { bytes: drawn, type: "image/png", whole: !mark || !!bytes };
   });
@@ -90,7 +91,7 @@ async function quotePage(env: Env, url: URL, model: PrintModel, documentId: numb
   }
   if (url.searchParams.get("pdf") === "1") return null;
   const p = await offerPage(env, documentId, model);
-  return p && new Response(quoteHtml(p, at), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
+  return p && new Response(quoteHtml(p, at, officeSite(env)), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */

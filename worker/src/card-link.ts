@@ -3,6 +3,7 @@
 // that business as a signed request good for a few minutes and for this one page only; the business then decides what is shown. The words before the code are only for people: a card still opens after the business changes its name.
 import { signDocumentPath } from "./auth";
 import { newCode, slug } from "./short-links";
+import { madeWithHtml, officeSite } from "./made-with";
 import type { Env } from "./types";
 
 const TABLE = "CREATE TABLE IF NOT EXISTS card_links (code TEXT PRIMARY KEY, business_id TEXT NOT NULL UNIQUE)";
@@ -31,5 +32,5 @@ export async function expandCard(request: Request, env: Env): Promise<Request | 
   const path = `/engine/card/${CARD_PARTS[(m[3] ?? "") as keyof typeof CARD_PARTS]}/pdf`, sig = await signDocumentPath({ ...env, BUSINESS_ID: row.business_id }, path, 5 * 60_000);
   return new Request(`${url.origin}${path}?sig=${encodeURIComponent(sig)}&at=${encodeURIComponent(m[1])}`, { headers: { "User-Agent": request.headers.get("User-Agent") ?? "" } });
 }
-export const cardOff = (): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>This card is not available</title><body style="font-family:system-ui,sans-serif;background:#f6f1e9;color:#2b2623;margin:0;display:grid;place-items:center;min-height:100vh;text-align:center"><div style="padding:24px"><h1 style="font-size:20px">This card is not available</h1><p>Please ask the business for its details.</p></div></body></html>`,
+export const cardOff = (env?: Env): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>This card is not available</title><body style="font-family:system-ui,sans-serif;background:#f6f1e9;color:#2b2623;margin:0;display:grid;place-items:center;min-height:100vh;text-align:center"><div style="padding:24px"><h1 style="font-size:20px">This card is not available</h1><p>Please ask the business for its details.</p>${madeWithHtml(officeSite(env))}</div></body></html>`,
   { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });

@@ -887,3 +887,10 @@ Pierre asked where to see the links he sent and stop one. It could only be done 
 - `document.shares` with no document gives every link this member may see (`worker/src/engine/sent-links.ts`), with its paper, who it is for, and whether that paper was replaced; working ones first, at most 200. For a quotation it includes the versions it replaced, and stopping all of a quotation's links stops those too.
 - `GET /engine/export/share?...&look=1` says what would be sent and to whom and draws the picture, and makes no link. The link is made when it is sent or copied. Without `look` it works as before, for apps already on a phone.
 - In the app: Settings, "Links you sent"; a Links button on a quote that was sent and on an invoice; "show me the links I sent" to the orb. Stopping asks first, since it cannot be undone. There is no "stop everything for everybody".
+
+## "Powered by The Office" on everything that goes out (2026-12-27)
+Pierre: "I would like to advertize the the office with links to a website on anything going out, so maybe like powered by the office". This changes one line of the vision as it was written down ("the owner's identity, not ours, is on everything a customer sees"): the owner's identity still leads, and ours is one quiet line at the end.
+- The words are the same everywhere and live in `worker/src/made-with.ts`: the foot of every printed page, the page of a quotation, the business card's page, a link or card that no longer opens, and the picture a chat app shows under a document's link.
+- Where it leads is one line, `WEBSITE` in that file, the same for staging and production. It must be a plain https address; without one the words stand and nothing can be tapped. On 2026-12-27 there was no website for The Office, so it is empty.
+- Left alone on purpose: the words of the WhatsApp message (they are the owner speaking, and a second link looks like spam), the picture of the business card and the contact a phone saves (both are the business's own card).
+- It is on for every business. Taking it off as part of a paid plan is not built or decided.

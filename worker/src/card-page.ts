@@ -1,6 +1,7 @@
 // THE BUSINESS CARD AS A PAGE (docs/decisions/business-card.md): what a customer sees, and the contact their phone saves. Plain HTML with no script and nothing loaded from anywhere else, so it opens at once on a weak signal and tells nobody who looked. Every word on it is escaped; every address is built here.
 import type { BusinessCard } from "./engine/card";
 import { CARD } from "./preview-picture";
+import { madeWithHtml } from "./made-with";
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
@@ -16,7 +17,7 @@ const site = (w: string): string => (/^https?:\/\//i.test(w) ? w : `https://${w}
 
 /** A few letters that change when the card does, so a chat app that kept the old picture asks for the new one. */
 const mark36 = (s: string): string => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
-export function cardHtml(c: BusinessCard, at: string, origin: string): string {
+export function cardHtml(c: BusinessCard, at: string, origin: string, office: string | null = null): string {
   const ink = inkOn(c.accent), strong = readable(c.accent), dark = c.design === "dark", bold = c.design === "bold";
   const mark = c.logo ? `<div class="mark${c.logo.pale ? " pale" : ""}"><img src="${esc(at)}/logo" alt="${esc(c.name)}"></div>` : `<div class="mark letters">${esc(c.name.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).slice(0, 2).map((w) => [...w.replace(/[^\p{L}\p{N}]/gu, "")][0].toUpperCase()).join(""))}</div>`;
   const own = c.picture, printed = own ? `<img class="own" src="${esc(at)}/card.jpg" width="${own.width}" height="${own.height}" alt="${esc([c.name, c.headline, c.person].filter(Boolean).join(", "))}">` : "";   // their own printed card says the rest
@@ -32,7 +33,7 @@ header{padding:32px 24px ${bold ? "28px" : "8px"};text-align:center;${bold ? `ba
 .letters{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font:600 32px Georgia,serif;background:${bold || dark ? ink : c.accent};color:${bold || dark ? c.accent : ink}}h1{font:600 27px/1.2 Georgia,"Times New Roman",serif;margin:0;overflow-wrap:anywhere}.says{margin:8px 0 0;font-size:17px}.who{margin:10px 0 0;opacity:.85}
 .own{display:block;width:100%;height:auto}.body{padding:20px 24px 28px}.ways{display:grid;grid-template-columns:1fr 1fr;gap:10px}.b{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:12px;text-decoration:none;font-weight:600;border:1.5px solid ${dark ? ink : strong};color:${dark ? ink : strong}}.b.main{background:${dark ? ink : c.accent};color:${dark ? c.accent : ink};border-color:${dark ? ink : c.accent}}.save{grid-column:1/-1}.ways .b:nth-last-child(2):nth-child(odd){grid-column:1/-1}
 ul{list-style:none;display:flex;flex-wrap:wrap;gap:8px;padding:0;margin:24px 0 0;justify-content:center}li{padding:6px 13px;border-radius:99px;font-size:15px;background:${dark ? `${ink}22` : `${c.accent}14`}}dl{margin:22px 0 0}.f{padding:11px 0;border-top:1px solid ${dark ? `${ink}33` : "#e7e5e4"}}dt{font-size:13px;opacity:.75}dd{margin:0;overflow-wrap:anywhere}a:focus-visible{outline:3px solid ${dark ? ink : strong};outline-offset:2px}</style></head>
-<body><main><div class="card">${own ? printed : `<header>${mark}<h1>${esc(c.name)}</h1>${c.headline ? `<p class="says">${esc(c.headline)}</p>` : ""}${who ? `<p class="who">${esc(who)}</p>` : ""}</header>`}<div class="body"><div class="ways">${ways.join("")}<a class="b save" href="${esc(at)}/contact.vcf">Save to contacts</a></div>${c.services.length ? `<ul>${c.services.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}<dl>${fact("Area", c.area)}${fact("Hours", c.hours)}${fact("Phone", c.phone)}${c.whatsapp !== c.phone ? fact("WhatsApp", c.whatsapp) : ""}${fact("Email", c.email)}${fact("Address", c.address)}</dl></div></div></main></body></html>`;
+<body><main><div class="card">${own ? printed : `<header>${mark}<h1>${esc(c.name)}</h1>${c.headline ? `<p class="says">${esc(c.headline)}</p>` : ""}${who ? `<p class="who">${esc(who)}</p>` : ""}</header>`}<div class="body"><div class="ways">${ways.join("")}<a class="b save" href="${esc(at)}/contact.vcf">Save to contacts</a></div>${c.services.length ? `<ul>${c.services.map((s) => `<li>${esc(s)}</li>`).join("")}</ul>` : ""}<dl>${fact("Area", c.area)}${fact("Hours", c.hours)}${fact("Phone", c.phone)}${c.whatsapp !== c.phone ? fact("WhatsApp", c.whatsapp) : ""}${fact("Email", c.email)}${fact("Address", c.address)}</dl></div></div>${madeWithHtml(office)}</main></body></html>`;
 }
 
 /** The contact a phone saves (vCard 3.0, which every phone reads). */
