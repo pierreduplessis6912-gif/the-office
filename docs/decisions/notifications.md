@@ -25,7 +25,7 @@ Only the owner of the accounts can do steps 1 to 4. Never put a file or its cont
 2. Project settings, Service accounts, Generate new private key. That downloads the second file.
 3. On GitHub, Settings, Secrets and variables, Actions: `FIREBASE_APP_CONFIG` holds the whole text of `google-services.json`.
 4. `FIREBASE_SERVICE_ACCOUNT` holds the whole text of the second file.
-5. The workflow "Staging model secrets" with action `news-set`, on `engine-phase1`, puts both on the staging Worker after checking them. Then a staging run with the new app.
+5. The workflow "Staging model secrets" with action `news-check` says whether both files are right and changes nothing. With action `news-set`, on `engine-phase1`, it puts both on the staging Worker after checking them. Then a staging run with the new app.
 
 Production has an app of its own (`za.co.websitehub.the_office_live`), so it needs its own `google-services.json`: the first app in the file is the one used.
 
