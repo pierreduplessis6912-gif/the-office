@@ -768,7 +768,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What goes with a product](docs/decisions/price-list-load.md) (new)
 - [Limits](docs/decisions/price-list-load.md) (new)
 
-### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (10 sections, listed 2026-12-26)
+### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (15 sections, listed 2026-12-27)
 
 - [What is built](docs/decisions/quote-page.md) (new)
 - [One page for the whole life of a quote](docs/decisions/quote-page.md) (new)
@@ -779,6 +779,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The wheel](docs/decisions/quote-page.md) (new)
 - [Who sees what](docs/decisions/quote-page.md) (new)
 - [What is half made](docs/decisions/quote-page.md) (new)
+- [Two options on one quote](docs/decisions/quote-page.md) (new)
+- [The customer's page](docs/decisions/quote-page.md) (new)
+- [Photos on a quote](docs/decisions/quote-page.md) (new)
+- [Speaking onto the page](docs/decisions/quote-page.md) (new)
+- [Charging for what is cut away](docs/decisions/quote-page.md) (new)
 - [Not built](docs/decisions/quote-page.md) (new)
 
 ### [quote-cost](docs/decisions/quote-cost.md): Quoting with the listed cost and margin, in-house only (20 sections, listed 2026-12-20)
