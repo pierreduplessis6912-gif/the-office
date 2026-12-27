@@ -175,7 +175,7 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   check(shares.shouldRecordOpen(base, BROWSER, t) && !shares.shouldRecordOpen({ ...base, opens: 40 }, BROWSER, t) && !shares.shouldRecordOpen({ ...base, opens: 1, lastOpenedAt: later }, BROWSER, t + 29 * 60000) && shares.shouldRecordOpen({ ...base, opens: 1, lastOpenedAt: later }, BROWSER, t + 31 * 60000) && !shares.shouldRecordOpen({ ...base, status: 'revoked' }, BROWSER, t), 'an open is recorded unless it is a robot, within half an hour of the last, past the cap of forty, or on a stopped link');
   check((await eng.verifyIntegrity(w.env)).ok === true, 'the books still verify with share events in them');
 
-  const page = await outer.handleSharedPage(w.env, new URL('https://x.example' + quoteShare.path), BROWSER);
+  const page = await outer.handleSharedPage(w.env, new URL('https://x.example' + quoteShare.path + '?pdf=1'), BROWSER);   // the page itself: capability-quote-options.test.js
   check(page.status === 200 && page.headers.get('Content-Type') === 'application/pdf' && page.headers.get('X-Robots-Tag').includes('noindex') && page.headers.get('Cache-Control').includes('no-store'), 'the customer\'s page is a PDF that search engines are told to leave alone');
   const gone = await outer.handleSharedPage(w.env, new URL('https://x.example' + made.path), BROWSER);
   check(gone.status === 404, 'a stopped link is a plain not found');

@@ -78,7 +78,7 @@ export async function quotationLines(env: Env, id: number): Promise<QuoteLine[]>
 }
 // The event ids that belong to a quotation's own story (its revisions and its acceptance), for the record's history.
 export async function quotationEventIds(env: Env, id: number): Promise<number[]> {
-  const rows = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type IN ('quotation.revised', 'quotation.accepted') ORDER BY id");
+  const rows = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type IN ('quotation.revised', 'quotation.accepted', 'quotation.chosen') ORDER BY id");
   return rows.filter((e) => { const p = parse(e.payload_json); return Number(p.documentId) === id || Number(p.supersedes) === id; }).map((e) => e.id);
 }
 

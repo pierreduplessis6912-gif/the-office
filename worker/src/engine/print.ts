@@ -8,7 +8,9 @@
 import type { Env } from "../types";
 import { businessProfile } from "./business";
 import { applyBrand, checkBrandChange, currentBrand, DEFAULT_ACCENT, type LogoFact } from "./brand";
-import { lineNetMinor } from "./money";
+import { documentTotals, lineNetMinor } from "./money";
+import { offerOf, optionName, type OtherOption } from "./quote-other";
+import { madeOf } from "./quote-reopen";
 import { invokeRead, type Member, type ReadOutcome } from "./operations";
 import { partyProfile } from "./parties";
 
@@ -88,12 +90,21 @@ async function documentModel(env: Env, view: RecordLike, id: number, preview?: B
   for (const [key, label] of [["reference", "Reference"], ["supplierInvoiceNumber", "Supplier invoice"], ["status", "Status"]] as Array<[string, string]>) if (text(f.get(key))) meta.push([label, key === "status" ? titleCase(text(f.get(key))) : text(f.get(key))]);
   const lines = (view.collections.lines ?? []) as Array<Record<string, unknown>>;
   const cols = [{ label: "Description", align: L, weight: 5 }, { label: "Qty", align: R, weight: 1.1 }, { label: "Unit", align: L, weight: 1 }, { label: "Unit price", align: R, weight: 1.7 }, { label: "VAT", align: R, weight: 1 }, { label: "Total", align: R, weight: 1.8 }];
-  const rows = lines.map((l) => [text(l.description), qty(l.quantityMilli), text(l.unit), money(l.unitPriceMinor, currency), pct(l.taxBp), money(num(l.quantityMilli) !== null && num(l.unitPriceMinor) !== null ? lineNetMinor(l.quantityMilli, l.unitPriceMinor) : null, currency)]);
+  const rowsOf = (of: Array<Record<string, unknown>>) => of.map((l) => [text(l.description), qty(l.quantityMilli), text(l.unit), money(l.unitPriceMinor, currency), pct(l.taxBp), money(num(l.quantityMilli) !== null && num(l.unitPriceMinor) !== null ? lineNetMinor(l.quantityMilli, l.unitPriceMinor) : null, currency)]);
+  const rows = rowsOf(lines);
   const totals: PrintTotal[] = [];
   const push = (key: string, label: string, strong = false) => { const v = num(f.get(key)); if (v !== null) totals.push({ label, value: money(v, currency), strong }); };
   push("netMinor", "Subtotal"); push("taxMinor", "VAT"); push("grossMinor", "Total", true);
   if (kind === "invoice" || kind === "supplier_invoice") { push("allocatedMinor", "Paid"); push("outstandingMinor", "Balance due", true); }
   const notes = [text(f.get("note"))].filter(Boolean);
+  // a quotation that still stands with two options shows both, each with its own total; once accepted it is the one that was taken
+  const offer = kind === "quotation" && f.get("status") === "open" ? (await offerOf(env, id)).other : null;
+  if (offer) {
+    const both = [{ lines: lines as unknown as OtherOption["lines"], made: await madeOf(env, id, lines.length) }, offer];
+    const tables = both.map((o, i) => { const t = documentTotals(o.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp }))); return table(`Option ${i + 1}: ${optionName(o)}`, cols, rowsOf(o.lines as unknown as Array<Record<string, unknown>>), [["Subtotal", "", "", "", "", money(t.netMinor, currency)], ["VAT", "", "", "", "", money(t.taxMinor, currency)], ["Total", "", "", "", "", money(t.grossMinor, currency)]]); });
+    const no = text(f.get("number"));
+    return { title: titleCase(kind), subtitle: no ? `#${no}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables, totals: [], notes: ["Choose one of the two options.", ...notes], fileName: slug(`${kind}-${no || id}`) };
+  }
   const number = text(f.get("number"));
   return { title: titleCase(kind), subtitle: number ? `#${number}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
 }

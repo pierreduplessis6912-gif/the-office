@@ -45,6 +45,25 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   check((await call(found[0] + '/picture')).headers.get('Content-Type') === 'image/png', 'and it has a short address of its own');
   await propose('business.profile.set', { legalName: 'Renamed Floors' }); await call(img, robot); check(kept().length === 3, 'when what is on it changes, a new one is drawn');
 
+  // ---- a quotation: her page, its photo and her choice, all the way through the front door ----
+  const form = new FormData(); form.set('photo', new Blob([new Uint8Array([255, 216, 255, 1])], { type: 'image/jpeg' }), 'a.jpg'); form.set('intent', 'show');
+  const up = await json(await app.default.fetch(new Request('https://office.example/engine/capture/photo', { method: 'POST', headers: me, body: form }), env, ctx)), photoId = up.captureId;
+  const refused = await call('/engine/quotes/photos', { method: 'POST', headers: me, body: { do: 'work', photoId, caption: 'Lounge' } });
+  const may = await call('/engine/quotes/photos', { method: 'POST', headers: me, body: { do: 'work', photoId, caption: 'Lounge', mayShow: true } }), kept2 = (await json(await call('/engine/quotes/photos', { headers: me }))).result;
+  check(up.status === 'kept' && refused.status === 422 && may.status === 200 && kept2.work.length === 1 && kept2.work[0].photoId === photoId, `a photo is kept to show, only with a yes (${JSON.stringify([up, refused.status, may.status, kept2])})`);
+  check((await call(`/engine/evidence?photoId=${photoId}`, { headers: me })).status === 200 && (await call('/engine/quotes/photos')).status === 401 && (await call(`/engine/evidence?photoId=${photoId}`)).status === 401, 'the app can show it, a stranger cannot ask for it');
+  const line = (d, p) => ({ description: d, quantityMilli: 1000, unit: 'm2', unitPriceMinor: p, taxBp: 0 });
+  await propose('quotation.create', { partyId: 1, issuedOn: '2026-12-27', currency: 'ZAR', lines: [line('Oak', 5000)], photos: [{ photoId, kind: 'work', caption: 'Lounge' }], other: { lines: [line('Ash', 4000)] } });
+  const quotes = (await json(await call('/engine/quotations?status=open', { headers: me }))).result.quotations, qid = quotes[quotes.length - 1].id;
+  const link = JSON.stringify(await json(await call(`/engine/export/share?record=document/${qid}`, { headers: me }))).match(/\/d\/[a-z0-9-]+/)[0], seen = await call(link), offer = await seen.text();
+  check(seen.status === 200 && /Option 2: Ash/.test(offer) && offer.includes(`${link}/photo/0`) && !/href="\/engine/.test(offer), `she opens her quotation from its short link (${seen.status})`);
+  check((await call(`${link}/photo/0`)).headers.get('Content-Type') === 'image/jpeg' && (await call(`${link}/pdf`)).headers.get('Content-Type') === 'application/pdf', 'with its photo and the PDF');
+  const pick = await app.default.fetch(new Request(`https://office.example${link}/choose`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0 Chrome/126.0' }, body: 'option=2' }), env, ctx);
+  const waits = await json(await call('/actions/pending', { headers: me })), hers = (waits.pending || []).find((a) => a.type === 'engine.quotation.accept');
+  check(pick.status === 303 && pick.headers.get('Location') === link && /You chose Option 2: Ash/.test(await (await call(link)).text()) && !!hers && hers.card.lines.some((l) => l.value === 'Option 2: Ash'), `her choice comes back to her page and waits for the owner (${pick.status} ${JSON.stringify(hers && hers.card.lines)})`);
+  const direct = new URL(await (async () => { const S2 = kit.bundle('short-links.ts', 'front-door-short'); return (await S2.expand(new Request('https://office.example' + link), env)).url; })());
+  check((await call(direct.pathname + '?sig=wrong&choose=1', { method: 'POST' })).status === 403, 'a link with a wrong signature takes no choice');
+
   // ---- the register ----
   const rows = () => shared.db.prepare('SELECT id, name, status FROM businesses').all();
   check(rows().length === 1 && rows()[0].id === B, `the business is in the register, once (${JSON.stringify(rows())})`);

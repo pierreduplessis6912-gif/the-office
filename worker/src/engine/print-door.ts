@@ -7,7 +7,7 @@ import { createShare, noteShareOpened, revokeShare } from "./facts";
 import { businessToday } from "./capabilities";
 import { shareMessage, type ShareTo } from "./share-message";
 import { newShareId, SHAREABLE_KINDS, shareFor, sharesOf } from "./shares";
-import { PRINTABLE_REPORTS, printRecord, printReport, type BrandPreview, type PrintOutcome } from "./print";
+import { PRINTABLE_REPORTS, printRecord, printReport, type BrandPreview, type PrintModel, type PrintOutcome } from "./print";
 
 export const PRINT_LINK_TTL_MS = 10 * 60 * 1000;
 export type PrintAsk = ({ record: string; params?: undefined } | { report: string; params: Record<string, string> }) & { preview?: BrandPreview };
@@ -83,9 +83,9 @@ export async function makeShare(env: Env, member: Member, record: string | null,
   return { status: "ok", path: shareLinkPath(asked.id, shareId), title: asked.title, businessName: asked.businessName, fileName: asked.fileName, shareId, to: await shareMessage(env, member, asked.id, asked.title, asked.businessName, businessToday()) };
 }
 
-const NOT_THERE: PrintOutcome = { status: "refused", code: "not_found", message: "There is no such page." };   // however it fails, a stranger learns nothing more
+const NOT_THERE: Exclude<PrintOutcome, { status: "ok" }> = { status: "refused", code: "not_found", message: "There is no such page." };   // however it fails, a stranger learns nothing more
 
-export async function openShareLink(env: Env, path: string, visit: { userAgent?: string | null; now?: number } = {}): Promise<PrintOutcome> {
+export async function openShareLink(env: Env, path: string, visit: { userAgent?: string | null; now?: number } = {}): Promise<{ status: "ok"; model: PrintModel; documentId: number; shareId: string } | Exclude<PrintOutcome, { status: "ok" }>> {
   const m = path.match(/^\/engine\/share\/([A-Za-z0-9_-]+)\/pdf$/);
   if (!m) return NOT_THERE;
   let d: unknown, sid: unknown;
@@ -96,7 +96,7 @@ export async function openShareLink(env: Env, path: string, visit: { userAgent?:
   const made = await printRecord(env, SHARE_VIEWER, "document", d);
   if (made.status !== "ok" || !made.model.kind || !SHAREABLE_KINDS.includes(made.model.kind)) return NOT_THERE;
   try { await noteShareOpened(env, { documentId: d, shareId: sid, userAgent: visit.userAgent ?? null }, { actorEmail: null, contract: "document.share", contractVersion: 1 }); } catch { /* a page is never refused because the note of it could not be kept */ }
-  return made;
+  return { status: "ok", model: made.model, documentId: d, shareId: sid };
 }
 
 /** Stops one link (shareId) or every active link of a document (documentId only). The member must be able to see the document. */

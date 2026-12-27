@@ -14,8 +14,12 @@ import { seenMark } from "./seen";
 import type { PriceListInput } from "./price-list";
 import { priceListCard, systemCard } from "./product-cards";
 import type { SystemInput } from "./product-systems";
-import { lineWords, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
-import { quotationSummary } from "./quotations";
+import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
+import { quotationLines, quotationSummary } from "./quotations";
+import { offerOf, optionName, type OtherOption } from "./quote-other";
+import type { QuotePhoto } from "./quote-photos";
+import { madeOf } from "./quote-reopen";
+import { documentTotals } from "./money";
 const QUOTE = "engine.quotation.create";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
@@ -28,7 +32,7 @@ const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 
 /** Bookkeeping: version stamps the engine checks for itself, rounding left over from a unit (the entered and the stock quantity are both drawn), and the indexes that tie a line to an item or to an order line (the lines themselves, and any difference from the order, are drawn). */
-export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineItems", "made", "listedPrice", "orderLineNo", "roundingMicro", "costRoundingMicro", "currency"];
+export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineItems", "made", /* drawn by offerCard: */ "other", "photos", "option", "listedPrice", "orderLineNo", "roundingMicro", "costRoundingMicro", "currency"];
 /** Per action: a field that is not drawn because another field of the same payload says the same thing more fully. */
 export const SHOWN_BY: Record<string, Record<string, string>> = {
   "engine.stock.count": { lines: "variances" },
@@ -277,6 +281,31 @@ async function vatInside(env: Env, totals: unknown, currency: unknown): Promise<
   return [{ label: "Only you see this", value: `You are registered for VAT, so SARS still counts ${money(Math.round((totals.grossMinor * STANDARD_RATE_BP) / (10_000 + STANDARD_RATE_BP)), currency)} of this price as VAT` }];
 }
 
+/** Two options and the photos beside a quotation's lines (quote-other.ts): each option by its name, with its own lines and total. */
+async function offerCard(env: Env, type: string, p: Obj, lines: CardLine[], documentId: number | null): Promise<CardLine[]> {
+  if (!type.startsWith("engine.quotation.")) return lines;
+  const rand = (minor: number) => money(minor, p.currency), was = documentId === null ? null : await offerOf(env, documentId);
+  if (type === "engine.quotation.accept") {
+    if (p.option !== 1 && p.option !== 2 || documentId === null || !was?.other) return lines;
+    const first = await quotationLines(env, documentId), o = p.option === 2 ? was.other : { lines: first, made: await madeOf(env, documentId, first.length) };
+    return [...lines, { label: "They chose", value: `Option ${p.option}: ${optionName(o)}` }, { label: "Total", value: rand(documentTotals(o.lines).grossMinor) }];
+  }
+  const out = [...lines], other = isObj(p.other) && Array.isArray(p.other.lines) ? p.other as unknown as OtherOption : null;
+  if (other && Array.isArray(p.lines)) {
+    const at = out.findIndex((l) => l.at?.startsWith("lines.")), are = p.pricesAre, own = other.lines.every((l) => isInt(l.taxBp));
+    if (at >= 0) out.splice(at, 0, { label: "Option 1", value: optionName(p as unknown as OtherOption) });
+    out.push({ label: "Option 2", value: optionName(other) }, ...other.lines.map((l) => ({ label: l.description, value: lineWords(l, l.unitPriceMinor === 0 ? null : rand(l.unitPriceMinor)) })));
+    const t = own ? documentTotals(other.lines) : checkPricesAre(are) ? quoteTotals(other.lines, are) : null;
+    if (t) out.push({ label: "Option 2 before VAT", value: rand(t.netMinor) }, { label: "Option 2 VAT", value: rand(t.taxMinor) }, { label: "Option 2 total", value: rand(t.grossMinor) });
+  } else if (was?.other) out.push({ label: "Option 2", value: p.other === null ? `${optionName(was.other)}: taken off` : `${optionName(was.other)}: stays as it is` });
+  const shown = [...(Array.isArray(p.photos) ? p.photos : []), ...(other?.photos ?? [])] as QuotePhoto[];
+  if (Array.isArray(p.photos) || other?.photos) {
+    const n = (k: string) => shown.filter((x) => x.kind === k).length, some = (c: number, one: string, more: string) => (c ? [`${c} ${c === 1 ? one : more}`] : []);
+    out.push({ label: "Photos they will see", value: [...some(n("sample"), "sample", "samples"), ...some(n("work"), "of work you have done", "of work you have done")].join(", ") || "None" });
+  }
+  return out;
+}
+
 /** The card for one held action. [can] is what the person looking may see in the engine. */
 export async function heldCard(env: Env, type: string, payload: Obj, can: (p: EnginePermission) => boolean): Promise<HeldCard> {
   const names = new Names(env, can);
@@ -309,7 +338,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   if (type === "engine.item.system") return { title, lines: await systemCard(env, payload as unknown as SystemInput) };
   if (type === QUOTE && (payload.newCustomer !== undefined || payload.pricesAre !== undefined)) {   // said in one sentence: the card also asks what was not said
     const q = payload as unknown as Parameters<typeof spokenCard>[1];
-    return { title, lines: [...await spokenCard(env, q, isInt(payload.partyId) ? (await names.party(payload.partyId)) ?? `#${payload.partyId}` : "", (minor) => money(minor, payload.currency), dateWords), ...await vatInside(env, payload.totals, payload.currency)] };
+    return { title, lines: await offerCard(env, type, payload, [...await spokenCard(env, q, isInt(payload.partyId) ? (await names.party(payload.partyId)) ?? `#${payload.partyId}` : "", (minor) => money(minor, payload.currency), dateWords), ...await vatInside(env, payload.totals, payload.currency)], null) };
   }
   if (type === "engine.delivery.arrive" && Array.isArray(payload.plan) && Array.isArray(payload.lines)) {
     // the card is also the form: what may still be said about it is on it, empty or not
@@ -323,7 +352,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   lines.push(...await linesOf(names, payload, where));
   // a change to what a customer was quoted says what the total was, beside what it becomes
   if ((type === "engine.quotation.revise" || type === "engine.quotation.reprice") && documentId !== null && isObj(payload.totals)) { const was = (await quotationSummary(env, documentId))?.grossMinor; if (was !== undefined && was !== payload.totals.grossMinor) lines.push({ label: "The total was", value: money(was, payload.currency) }); lines.push(...await vatInside(env, payload.totals, payload.currency)); }
-  return { title, lines };
+  return { title, lines: await offerCard(env, type, payload, lines, documentId) };
 }
 
 /** What may be corrected on this action's card, with the answers each choice allows. */

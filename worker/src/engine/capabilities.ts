@@ -25,6 +25,8 @@ import { unappliedCreditForParty } from "./ledger";
 import { bankAccounts, checkedBankAccount, checkAddInput, checkBankTransferInput, planBankTransfer, type BankTransferInput, planAdd as planBankAccountAdd } from "./bank-accounts";
 import { allQuotations, checkDate, checkLines, checkReference, planQuotationAcceptance, planQuotationRevision, type QuoteLine } from "./quotations";
 import { checkListInput, checkPriceList, checkPriceListInput, planPriceList, type ListCheckInput, type PriceListInput } from "./price-list";
+import { checkOther, planOther, takenOption, type OtherOption } from "./quote-other";
+import { checkPhotos, planPhotos, sampleList, workPhotos, type QuotePhoto } from "./quote-photos";
 import { checkMade, checkQuoteReopen, reopenQuote, type Made } from "./quote-reopen";
 import { checkDraftInput, checkProductsInput, quoteDraft, quoteProducts, type DraftInput, type ProductsInput } from "./quote-draft";
 import { checkCustomer, checkNewCustomer, checkPricesAre, quoteLines, quoteTotals, stillToSay, type NewCustomer, type PricesAre } from "./spoken-quote";
@@ -367,13 +369,13 @@ const QUOTE_STATUS = ["open", "accepted", "superseded", "any"] as const;
 const totalsOf = (lines: QuoteLine[]) => sumTotals(lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp })));
 
 /** Two ways in: a quote whose lines each carry their own tax rate, or one said in a sentence ([newCustomer], [pricesAre]: spoken-quote.ts), whose card asks what was not said. */
-interface QuotationCreate { partyId?: number; newCustomer?: NewCustomer; pricesAre?: PricesAre; issuedOn: string; currency: string; validUntil?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; made?: Made[]; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
+interface QuotationCreate { partyId?: number; newCustomer?: NewCustomer; pricesAre?: PricesAre; issuedOn: string; currency: string; validUntil?: string; reference?: string; lines: QuoteLine[]; lineItems?: OrderLineItem[]; made?: Made[]; photos?: QuotePhoto[]; other?: OtherOption; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
 export const quotationCreate: CapabilityContract<QuotationCreate> = {
   id: "quotation.create", heldType: "engine.quotation.create", label: "Making a quotation", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
   needs: (v) => (v.newCustomer ? ["party.manage"] : []),
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the quotation must be an object" };
-    const s = stray(payload, ["partyId", "newCustomer", "pricesAre", "issuedOn", "currency", "validUntil", "reference", "lines", "lineItems", "made", "totals"]);
+    const s = stray(payload, ["partyId", "newCustomer", "pricesAre", "issuedOn", "currency", "validUntil", "reference", "lines", "lineItems", "made", "photos", "other", "totals"]);
     if (s) return { ok: false, reason: `${s} is not a field of a quotation` };
     if (payload.newCustomer !== undefined ? payload.partyId !== undefined : !whole(payload.partyId)) return { ok: false, reason: "partyId must be a record number" };
     const issued = checkDate(payload.issuedOn, "issuedOn"); if (!issued.ok) return issued;
@@ -389,16 +391,19 @@ export const quotationCreate: CapabilityContract<QuotationCreate> = {
     out.lines = spoken ? lines.value.map(({ taxBp: _said, ...l }) => l as QuoteLine) : lines.value;
     if (payload.lineItems !== undefined) { const li = checkLineItems(payload.lineItems, lines.value.length); if (!li.ok) return li; out.lineItems = li.value; }   // the items the lines are for, as an order's lines name theirs
     if (payload.made !== undefined) { const m = checkMade(payload.made, lines.value.length); if (!m.ok) return m; out.made = m.value; }
+    if (payload.photos !== undefined) { const p = checkPhotos(payload.photos); if (!p.ok) return p; out.photos = p.value; }
+    if (payload.other !== undefined) { const o = checkOther(payload.other, spoken ? "said" : "own"); if (!o.ok) return o; out.other = o.value; }
     if (payload.totals !== undefined) { const t = payload.totals; if (!isObj(t) || !whole(t.netMinor, 0) || !whole(t.taxMinor, 0) || !whole(t.grossMinor, 0)) return { ok: false, reason: "totals must be the engine's worked-out totals" }; out.totals = { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor }; }
     return { ok: true, value: out };
   },
   async stamp(_env, value) {
     if (value.pricesAre === undefined) return { ...value, totals: totalsOf(value.lines) };
     const { totals: _old, ...v } = value, t = quoteTotals(value.lines, value.pricesAre);
-    return t && !stillToSay({ pricesAre: value.pricesAre }, value.lines).length ? { ...v, totals: { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor } } : v;
+    return t && !stillToSay({ pricesAre: value.pricesAre }, [...value.lines, ...(value.other?.lines ?? [])]).length ? { ...v, totals: { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor } } : v;
   },
   async check(env, value) {
     if (value.lineItems) await planLineItems(env, value.lineItems, value.lines);
+    await planOther(env, value.other); await planPhotos(env, value.photos ?? []);
     if (value.newCustomer) await checkCustomer(env, value.newCustomer);
     const p = value.newCustomer ? null : await partyProfile(env, value.partyId!);
     if (!value.newCustomer && !p) throw new EngineError("not_found", "There is no such customer.");
@@ -406,20 +411,20 @@ export const quotationCreate: CapabilityContract<QuotationCreate> = {
     if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(value.pricesAre === undefined ? totalsOf(value.lines) : quoteTotals(value.lines, value.pricesAre))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
   },
   async execute(env, v, c) {
-    const needs = stillToSay(v, v.lines);
+    const needs = stillToSay(v, [...v.lines, ...(v.other?.lines ?? [])]);
     if (needs.length) throw new EngineError("invalid_state", `Before this can be approved, say: ${needs.map((n) => n[0].toLowerCase() + n.slice(1)).join("; ")}.`);
     const partyId = v.newCustomer ? await facts.customerForQuote(env, v.newCustomer, ctxOf(c, "quotation.create")) : v.partyId!;
-    const r = await facts.recordDocument(env, { kind: "quotation", direction: "sell", partyId, currency: v.currency, reference: v.reference ?? null, issuedOn: v.issuedOn, terms: { ...(v.validUntil ? { validUntil: v.validUntil } : {}), ...(v.lineItems ? { lineItems: v.lineItems } : {}), ...(v.made?.length ? { made: v.made } : {}) }, lines: v.pricesAre === undefined ? v.lines : quoteLines(v.lines, v.pricesAre)! }, ctxOf(c, "quotation.create"));
+    const r = await facts.recordDocument(env, { kind: "quotation", direction: "sell", partyId, currency: v.currency, reference: v.reference ?? null, issuedOn: v.issuedOn, terms: { ...(v.validUntil ? { validUntil: v.validUntil } : {}), ...(v.lineItems ? { lineItems: v.lineItems } : {}), ...(v.made?.length ? { made: v.made } : {}), ...(v.photos?.length ? { photos: v.photos } : {}), ...(v.other ? { other: { ...v.other, lines: v.pricesAre === undefined ? v.other.lines : quoteLines(v.other.lines, v.pricesAre)! } } : {}) }, lines: v.pricesAre === undefined ? v.lines : quoteLines(v.lines, v.pricesAre)! }, ctxOf(c, "quotation.create"));
     return { documentId: r.id, number: r.number, eventId: r.eventId, ...(v.newCustomer ? { partyId } : {}) };
   },
 };
 
-interface QuotationRevise { quotationId: number; lines?: QuoteLine[]; lineItems?: OrderLineItem[]; made?: Made[]; validUntil?: string | null; reference?: string | null; issuedOn?: string; basedOn?: { quotationVersion: number }; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
+interface QuotationRevise { quotationId: number; lines?: QuoteLine[]; lineItems?: OrderLineItem[]; made?: Made[]; photos?: QuotePhoto[]; other?: OtherOption | null; validUntil?: string | null; reference?: string | null; issuedOn?: string; basedOn?: { quotationVersion: number }; totals?: { netMinor: number; taxMinor: number; grossMinor: number } }
 export const quotationRevise: CapabilityContract<QuotationRevise> = {
   id: "quotation.revise", heldType: "engine.quotation.revise", label: "Revising a quotation", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the revision must be an object" };
-    const s = stray(payload, ["quotationId", "lines", "lineItems", "made", "pricesAre", "validUntil", "reference", "issuedOn", "basedOn", "totals"]);
+    const s = stray(payload, ["quotationId", "lines", "lineItems", "made", "photos", "other", "pricesAre", "validUntil", "reference", "issuedOn", "basedOn", "totals"]);
     if (s) return { ok: false, reason: `${s} is not a field of a revision` };
     if (!whole(payload.quotationId)) return { ok: false, reason: "quotationId must be a record number" };
     const out: QuotationRevise = { quotationId: payload.quotationId };
@@ -429,26 +434,29 @@ export const quotationRevise: CapabilityContract<QuotationRevise> = {
     if (given !== undefined) { const l = checkLines(given); if (!l.ok) return l; out.lines = l.value; }
     if (payload.lineItems !== undefined) { if (out.lines === undefined) return { ok: false, reason: "lineItems goes with lines: say the lines they name" }; const li = checkLineItems(payload.lineItems, out.lines.length); if (!li.ok) return li; out.lineItems = li.value; }
     if (payload.made !== undefined) { if (out.lines === undefined) return { ok: false, reason: "made goes with lines: say the lines it is about" }; const m = checkMade(payload.made, out.lines.length); if (!m.ok) return m; out.made = m.value; }
+    if (payload.photos !== undefined) { const p = checkPhotos(payload.photos); if (!p.ok) return p; out.photos = p.value; }
+    if (payload.other !== undefined) { if (payload.other === null) out.other = null; else { const o = checkOther(payload.other, payload.pricesAre === undefined ? "own" : payload.pricesAre === "no_vat" ? 0 : STANDARD_RATE_BP); if (!o.ok) return o; out.other = o.value; } }
     if (payload.validUntil !== undefined) { if (payload.validUntil === null) out.validUntil = null; else { const v = checkDate(payload.validUntil, "validUntil"); if (!v.ok) return v; out.validUntil = v.value; } }
     if (payload.reference !== undefined) { if (payload.reference === null) out.reference = null; else { const r = checkReference(payload.reference); if (!r.ok) return r; out.reference = r.value; } }
     if (payload.issuedOn !== undefined) { const d = checkDate(payload.issuedOn, "issuedOn"); if (!d.ok) return d; out.issuedOn = d.value; }
-    if (out.lines === undefined && out.validUntil === undefined && out.reference === undefined && out.issuedOn === undefined) return { ok: false, reason: "say what to change: the lines, the validity, the reference or the date" };
+    if (out.lines === undefined && out.validUntil === undefined && out.reference === undefined && out.issuedOn === undefined && out.other === undefined && out.photos === undefined) return { ok: false, reason: "say what to change: the lines, the validity, the reference or the date" };
     if (payload.basedOn !== undefined) { if (!isObj(payload.basedOn) || stray(payload.basedOn, ["quotationVersion"]) || !whole(payload.basedOn.quotationVersion, 0)) return { ok: false, reason: "basedOn must name the version it was proposed against" }; out.basedOn = { quotationVersion: payload.basedOn.quotationVersion as number }; }
     if (payload.totals !== undefined) { const t = payload.totals; if (!isObj(t) || !whole(t.netMinor, 0) || !whole(t.taxMinor, 0) || !whole(t.grossMinor, 0)) return { ok: false, reason: "totals must be the engine's worked-out totals" }; out.totals = { netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor }; }
     return { ok: true, value: out };
   },
   async stamp(env, value) {
-    const plan = await planQuotationRevision(env, value);   // refuses a quotation that is missing, replaced, accepted or unchanged BEFORE anything is held
+    const plan = await planQuotationRevision(env, { ...value, namingChanged: await facts.offerChanged(env, value) });   // refuses a quotation that is missing, replaced, accepted or unchanged BEFORE anything is held
     return { ...value, totals: totalsOf(plan.lines), basedOn: { quotationVersion: await versionOf(env, { kind: "document", id: value.quotationId }) } };
   },
   async check(env, value) {
     if (value.basedOn && (await versionOf(env, { kind: "document", id: value.quotationId })) !== value.basedOn.quotationVersion) throw new EngineError("stale", "That quotation changed after this was proposed, so it needs to be proposed again.");
     if (value.lineItems && value.lines) await planLineItems(env, value.lineItems, value.lines);
-    const plan = await planQuotationRevision(env, value);
+    await planOther(env, value.other); await planPhotos(env, value.photos ?? []);
+    const plan = await planQuotationRevision(env, { ...value, namingChanged: await facts.offerChanged(env, value) });
     if (value.totals && JSON.stringify(value.totals) !== JSON.stringify(totalsOf(plan.lines))) throw new EngineError("invalid_state", "The totals shown do not match the lines, so this needs to be proposed again.");
   },
   async execute(env, v, c) {
-    const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems, made: v.made, validUntil: v.validUntil, reference: v.reference, issuedOn: v.issuedOn }, ctxOf(c, "quotation.revise"));
+    const r = await facts.reviseQuotation(env, { quotationId: v.quotationId, lines: v.lines, lineItems: v.lineItems, made: v.made, photos: v.photos, other: v.other, validUntil: v.validUntil, reference: v.reference, issuedOn: v.issuedOn }, ctxOf(c, "quotation.revise"));
     return { documentId: r.documentId, number: r.number, eventId: r.eventId };
   },
 };
@@ -561,20 +569,22 @@ export const quotationLinkLines: CapabilityContract<LinkLines> = {
   },
 };
 
-interface QuotationAccept { quotationId: number; basedOn?: { quotationVersion: number } }
+interface QuotationAccept { quotationId: number; /** Which of two options the customer took; left out, the quotation as it stands. */ option?: 1 | 2; basedOn?: { quotationVersion: number } }
 export const quotationAccept: CapabilityContract<QuotationAccept> = {
   id: "quotation.accept", heldType: "engine.quotation.accept", label: "Recording that a quotation was accepted", requires: [], permissions: ["quotation.manage"], version: 1, recordsExecution: true,
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(payload, ["quotationId", "basedOn"]);
+    const s = stray(payload, ["quotationId", "option", "basedOn"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
     if (!whole(payload.quotationId)) return { ok: false, reason: "quotationId must be a record number" };
-    const out: QuotationAccept = { quotationId: payload.quotationId };
+    if (payload.option !== undefined && payload.option !== 1 && payload.option !== 2) return { ok: false, reason: "option must be 1 or 2" };
+    const out: QuotationAccept = { quotationId: payload.quotationId, ...(payload.option !== undefined ? { option: payload.option as 1 | 2 } : {}) };
     if (payload.basedOn !== undefined) { if (!isObj(payload.basedOn) || stray(payload.basedOn, ["quotationVersion"]) || !whole(payload.basedOn.quotationVersion, 0)) return { ok: false, reason: "basedOn must name the version it was proposed against" }; out.basedOn = { quotationVersion: payload.basedOn.quotationVersion as number }; }
     return { ok: true, value: out };
   },
   async stamp(env, value) {
     await planQuotationAcceptance(env, value.quotationId);
+    if (value.option !== undefined) await takenOption(env, value.quotationId);   // refuses a choice where there is nothing to choose between
     return { ...value, basedOn: { quotationVersion: await versionOf(env, { kind: "document", id: value.quotationId }) } };
   },
   async check(env, value) {
@@ -582,8 +592,8 @@ export const quotationAccept: CapabilityContract<QuotationAccept> = {
     await planQuotationAcceptance(env, value.quotationId);
   },
   async execute(env, v, c) {
-    const r = await facts.acceptQuotation(env, { quotationId: v.quotationId }, ctxOf(c, "quotation.accept"));
-    return { documentId: v.quotationId, eventId: r.eventId };
+    const r = await facts.acceptQuotation(env, { quotationId: v.quotationId, option: v.option }, ctxOf(c, "quotation.accept"));
+    return { documentId: r.documentId, eventId: r.eventId };
   },
 };
 
@@ -2365,12 +2375,17 @@ export const quotesReopen: ReadCapability<{ quotationId: number }> = {
   validate: (params) => checkQuoteReopen(params),
   async run(env, _viewer, v) { return { ...(await reopenQuote(env, v.quotationId)), derivedBy: "quote-reopen.reopenQuote" }; },
 };
+export const quotesPhotos: ReadCapability<Record<string, never>> = {
+  id: "quotes.photos", label: "Photos that can go on a quote", permissions: ["quotation.manage"],
+  validate: (params) => (params === undefined || params === null || (isObj(params) && Object.keys(params).length === 0) ? { ok: true, value: {} } : { ok: false, reason: "this takes nothing" }),
+  async run(env) { return { work: await workPhotos(env), samples: await sampleList(env), derivedBy: "quote-photos.workPhotos" }; },
+};
 export const quotesProducts: ReadCapability<ProductsInput> = {
   id: "quotes.products", label: "Finding a product to quote", permissions: ["quotation.manage"],
   validate: (params) => checkProductsInput(params),
   async run(env, viewer, v) { return { ...(await quoteProducts(env, v, showValue(viewer))), derivedBy: "quote-draft.quoteProducts" }; },
 };
-export const READS: readonly ReadCapability<any>[] = [priceListCheck, quotesDraft, quotesReopen, quotesProducts, recordsFind, ...STORY_READS, businessCardRead, papersFind, quotesCompare, itemSystemsFind, itemSystemsBuild, quotesCost, supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
+export const READS: readonly ReadCapability<any>[] = [priceListCheck, quotesPhotos, quotesDraft, quotesReopen, quotesProducts, recordsFind, ...STORY_READS, businessCardRead, papersFind, quotesCompare, itemSystemsFind, itemSystemsBuild, quotesCost, supplierPricesPreview, supplierPricesFind, supplierPricesCompare, calendarFind, remindersFind, helpTryIt, memoryGlossary, inboxFile, reviewRun, recordHistoryRead, partyOverviewRead, capacityFind, assetsFind, casesFind, leadsFind, inboxFind, memoryRecall, memoryAbout, documentShares, businessBrandRead, reportsAgedReceivables, reportsCustomerSales, reportsAgedPayables, reportsJobProfit, reportsMargin, reportsMarginHistory, reportsMarginSuggestions, partiesImportPreview, itemsImportPreview, setupStatusRead, reportsMorningNote, reportsPriceChange, reportsChange, reportsMonthly, measuresList, attentionFind, jobsFind, ledgerBankAccounts, invoicesFind, ledgerCashFlowIndirect, ledgerYears, ledgerBankReconciliation, ledgerCashFlow, ledgerBankSuggestions, ledgerTrialBalance, ledgerAccount, ledgerProfitAndLoss, ledgerBalanceSheet, ledgerSuspense, ledgerReconciliation, receivablesQuery, recordsGet, partiesFind, quotationsFind, businessGet, creditsFind, vatSummaryRead, expensesFind, purchaseOrdersFind, supplierInvoicesFind, itemsFind, stockOnHand, stockLedgerRead, stockReservationsFind, stockReorderRead, stockCountPlanRead, goodsUnbilledRead, pricesFind, stockFulfilmentRead, salesMarginRead, stockWriteDownsRead, stockValuationRead, stockRollforwardRead];
 
 // Provenance (invariant 6): every engine contract records what was understood at the door (an interpretation naming the capture and the held action) and finds the capture again at the confirm.
 const withProvenance = <P>(c: CapabilityContract<P>): CapabilityContract<P> => ({

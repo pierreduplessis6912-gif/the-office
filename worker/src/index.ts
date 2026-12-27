@@ -512,7 +512,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     // A ten-minute printed page, opened by a signed link (the Worker's gate has already checked the signature against this exact path): no sign-in, the link carries who it was made for (engine/print-door.ts).
     if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     // A customer's page, opened by a 60-day signed link: one document, no sign-in, nothing about who made it (engine/print-door.ts).
-    if (request.method === "GET" && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"));
+    // A POST is the one thing they can say there: which option of a quotation they would like (engine/quote-door.ts).
+    if ((request.method === "GET" || (request.method === "POST" && url.searchParams.has("choose"))) && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"), { method: request.method, short: request.headers.get("X-Short-Link") });
     // The business card, opened by its own address (card-link.ts): no sign-in, and only what the business chose to show (engine-card.ts).
     if (request.method === "GET" && isPublicCard(url.pathname)) return handlePublicCard(env, url);
     if (url.pathname === "/channels/sms") return handleSms(request, env);   // the provider's own calls: signed, checked by the door itself (engine/sms.ts)
@@ -4312,7 +4313,7 @@ export default {
     // A short link to a customer's document (short-links.ts): the same request with its long address, checked exactly as the long one is. Whatever stops it, the person reads plain words.
     if (isShortPath(new URL(request.url).pathname)) {
       const long = await expand(request, env), opened = long === null ? null : await answerRequest(long, env, ctx);
-      return opened?.ok ? opened : linkEnded();
+      return opened?.ok || opened?.status === 303 ? opened : linkEnded();
     }
     if (isCardPath(new URL(request.url).pathname)) {
       const card = await expandCard(request, env), opened = card === null ? null : await answerRequest(card, env, ctx);

@@ -13,6 +13,7 @@ import { invokeRead, type Member } from "./engine/operations";
 import { EngineError } from "./engine/errors";
 import { permissionsFor } from "./engine/permissions";
 import { mayOpenPaper } from "./engine/papers";
+import { SHOW_PREFIX } from "./engine/quote-photos";
 
 export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -126,7 +127,7 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   const idempotencyKey = typeof rawKey === "string" && rawKey.length > 0 && rawKey.length <= 100 ? rawKey : null;
   const rawIntent = form.get("intent");
   const intent = typeof rawIntent === "string" ? rawIntent.trim() : "";
-  if (intent && intent !== "expense" && intent !== "supplier_bill" && !((intent === "inbox" || intent === "evidence") && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
+  if (intent && intent !== "expense" && intent !== "supplier_bill" && !((intent === "inbox" || intent === "evidence" || intent === "show") && kind === "photo")) return refuse(422, "invalid_payload", "That is not something a picture can be recorded as here, so nothing was done.");   // the person's own words, checked before anything is stored
   const target = inboxTarget(form);
   if (!target) return refuse(422, "invalid_payload", "The customer and job must be whole numbers, and a job needs its customer, so nothing was done.");
   const rawCaption = form.get("caption");
@@ -137,13 +138,14 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
 
   const bytes = await file.arrayBuffer();
   const ext = isPdf ? "pdf" : file.type.includes("png") ? "png" : "jpg";
-  const key = `engine-captures/${intent === "evidence" ? intent : kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+  const key = `engine-captures/${intent === "evidence" || intent === "show" ? intent : kind}/${Date.now()}-${crypto.randomUUID()}.${ext}`;
   await env.OFFICE_VAULT.put(key, bytes);
   const captureId = await logCapture(env, `[${kind} — not yet read]`, kind, key);
   if (captureId === null) return await finish(500, { error: "capture_failed", message: `The ${kind} could not be kept, so nothing was done. Please try again.` });
 
   // Evidence for a delivery (docs/decisions/deliveries.md): kept as it is and looked at by people. No model reads it, and nothing is done with it until a person puts it on a card.
-  if (intent === "evidence") return await finish(200, { status: "kept", captureId, message: "Your photo was kept." });
+  // A photo to show with a quote (engine/quote-photos.ts) is kept the same way: nothing reads it, and it is on no quote until a person puts it there.
+  if (intent === "evidence" || intent === "show") return await finish(200, { status: "kept", captureId, message: "Your photo was kept." });
 
   let description: string | null = null;
   if (isImage) {
@@ -174,7 +176,7 @@ export async function engineEvidencePhoto(env: Env, member: Member, url: URL): P
   if (!Number.isInteger(id) || id < 1) return none;
   const perms = permissionsFor(member.caps);
   const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>();
-  const may = row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : false;
+  const may = row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith(SHOW_PREFIX) ? perms.has("quotation.read") : false;
   const stored = may && row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;
   if (!stored) return none;
   return new Response(stored.body, { headers: { "Content-Type": ({ png: "image/png", webp: "image/webp", pdf: "application/pdf" } as Record<string, string>)[row!.r2_key!.split(".").pop()!] ?? "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });

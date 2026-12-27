@@ -10,8 +10,9 @@ import { ask } from "./ask";
 import { converse, cleanHistory, type ConverseOutcome } from "./converse";
 import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
-import { addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
+import { setPhoto, addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
 import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
+import { checkPhotoAct } from "./quote-photos";
 import { EngineError } from "./errors";
 import { saveTerm } from "./glossary";
 import { permissionsFor } from "./permissions";
@@ -350,6 +351,16 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     return answer(await invokeRead(env, member, path.endsWith("/draft") ? "quotes.draft" : path.endsWith("/reopen") ? "quotes.reopen" : "quotes.products", b));
+  }
+  // Photos to show with a quote (quote-photos.ts): what a person says about one is their own act, recorded at once and attributed; it changes no figure.
+  if (request.method === "GET" && path === "/engine/quotes/photos") return answer(await invokeRead(env, member, "quotes.photos", {}));
+  if (request.method === "POST" && path === "/engine/quotes/photos") {
+    const act = checkPhotoAct(await request.json().catch(() => null));
+    if (!act.ok) return Response.json({ error: "invalid_input", message: act.reason }, { status: 422 });
+    try { return Response.json({ status: "ok", result: await setPhoto(env, act.value, { actorEmail: member.email, contract: "quote.photos.http", contractVersion: 1 }) }); } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
   }
   if (request.method === "POST" && path === "/engine/quotes/cost") {
     const b = await request.json().catch(() => null);

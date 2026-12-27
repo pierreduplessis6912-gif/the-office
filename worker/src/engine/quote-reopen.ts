@@ -6,8 +6,10 @@ import { STANDARD_RATE_BP } from "./business";
 import { EngineError } from "./errors";
 import { partyProfile } from "./parties";
 import { systemOf } from "./product-systems";
-import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary } from "./quotations";
+import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary, type QuoteLine } from "./quotations";
 import { quoteDraft, type DraftLine, type DraftRow } from "./quote-draft";
+import { chosenOn, offerOf } from "./quote-other";
+import { shownPhotos, type QuotePhoto } from "./quote-photos";
 import { sharesOf } from "./shares";
 
 export interface Made { lineNo: number; askedMilli: number; of?: number; wholePacks?: boolean }
@@ -28,7 +30,7 @@ export function checkMade(v: unknown, lines: number): Checked<Made[]> {
   return { ok: true, value: out };
 }
 
-async function madeOf(env: Env, id: number, lines: number): Promise<Made[]> {
+export async function madeOf(env: Env, id: number, lines: number): Promise<Made[]> {
   const d = await env.OFFICE_DB.prepare("SELECT terms_json FROM eng_document WHERE id = ? AND kind = 'quotation'").bind(id).first<{ terms_json: string }>();
   try { const t = JSON.parse(d?.terms_json ?? "{}"), c = isObj(t) ? checkMade(t.made, lines) : null; return c?.ok ? c.value : []; } catch { return []; }
 }
@@ -41,14 +43,9 @@ export async function madeCarried(env: Env, id: number, lines: ReadonlyArray<{ d
 const key = (lineNo: number) => `l${lineNo}`;
 const sameLine = (r: DraftRow | undefined, l: { quantityMilli: number; unit: string | null }): boolean => r !== undefined && r.quantityMilli === l.quantityMilli && (r.unit ?? null) === (l.unit ?? null);
 
-export async function reopenQuote(env: Env, quotationId: number) {
-  let q = await quotationSummary(env, quotationId);
-  for (let n = 0; q?.supersededBy != null && n < 1000; n++) q = await quotationSummary(env, q.supersededBy);   // whoever asks for an older one gets the quote as it stands now
-  if (!q) throw new EngineError("not_found", "There is no such quotation.");
-  const lines = await quotationLines(env, q.id), rates = new Set(lines.map((l) => l.taxBp)), rate = [...rates][0];
-  if (rates.size !== 1 || (rate !== 0 && rate !== STANDARD_RATE_BP)) throw new EngineError("invalid_state", "The lines of this quotation do not all carry the same VAT, so it cannot be changed on this page.");
-  const items = new Map((await quotationLineItems(env, q.id)).map((x) => [x.lineNo, x.itemId])), made = await madeOf(env, q.id, lines.length);
-
+/** The lines of one option as the person said them. */
+async function asSaid(env: Env, lines: readonly QuoteLine[], named: ReadonlyArray<{ lineNo: number; itemId: number }>, made: readonly Made[]): Promise<DraftLine[]> {
+  const items = new Map(named.map((x) => [x.lineNo, x.itemId]));
   /** The line exactly as it was quoted. */
   const asQuoted = (no: number): DraftLine => {
     const l = lines[no - 1], itemId = items.get(no), price = l.unitPriceMinor > 0 ? { unitPriceMinor: l.unitPriceMinor } : {};
@@ -77,13 +74,24 @@ export async function reopenQuote(env: Env, quotationId: number) {
     }
     out.push(believed ? line : asQuoted(no));
   }
+  return out;
+}
+
+export async function reopenQuote(env: Env, quotationId: number) {
+  let q = await quotationSummary(env, quotationId);
+  for (let n = 0; q?.supersededBy != null && n < 1000; n++) q = await quotationSummary(env, q.supersededBy);   // whoever asks for an older one gets the quote as it stands now
+  if (!q) throw new EngineError("not_found", "There is no such quotation.");
+  const lines = await quotationLines(env, q.id), offer = await offerOf(env, q.id), rates = new Set([...lines, ...(offer.other?.lines ?? [])].map((l) => l.taxBp)), rate = [...rates][0];
+  if (rates.size !== 1 || (rate !== 0 && rate !== STANDARD_RATE_BP)) throw new EngineError("invalid_state", "The lines of this quotation do not all carry the same VAT, so it cannot be changed on this page.");
+  const out = await asSaid(env, lines, await quotationLineItems(env, q.id), await madeOf(env, q.id, lines.length));
+  const other = offer.other ? await asSaid(env, offer.other.lines, offer.other.lineItems ?? [], offer.other.made ?? []) : null, may = async (p: QuotePhoto[]) => shownPhotos(env, p);
   const who = await partyProfile(env, q.partyId), shares = (await sharesOf(env, q.id)).filter((s) => s.status === "active");
   return {
     measure: "quote_reopened",
     quotation: { id: q.id, number: q.number, status: q.status, customerId: q.partyId, customer: who?.name ?? "", issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, grossMinor: q.grossMinor },
     sent: shares.length ? { at: shares[0].createdAt, opens: shares.reduce((n, s) => n + s.opens, 0), lastOpenedAt: shares.map((s) => s.lastOpenedAt).filter((x): x is string => x !== null).sort().at(-1) ?? null } : null,
     earlierSent: await earlierSent(env, q),
-    lines: out, pricesAre: rate === 0 ? "no_vat" : "plus_vat",
+    lines: out, other, photos: await may(offer.photos), otherPhotos: await may(offer.other?.photos ?? []), chosen: await chosenOn(env, q.id), pricesAre: rate === 0 ? "no_vat" : "plus_vat",
   };
 }
 

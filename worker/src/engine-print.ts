@@ -15,6 +15,8 @@ import { shorten } from "./short-links";
 import { keptPicture } from "./kept-picture";
 import type { ImagesLike } from "./logo-prep";
 import { CARD, documentPicture } from "./preview-picture";
+import { chooseOption, offerPage, offerPhoto } from "./engine/quote-door";
+import { quoteHtml } from "./quote-page";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
   const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
@@ -67,17 +69,36 @@ function previewCard(model: PrintModel, picture: string): Response {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website">${from ? `<meta property="og:site_name" content="${esc(from)}">` : ""}<meta property="og:image" content="${esc(picture)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}"><meta property="og:image:alt" content="${esc(from ? `${title}, ${from}` : title)}"><meta name="twitter:card" content="summary_large_image"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
 }
 
+/** A QUOTATION behind its link is a page they can answer (quote-page.ts): the options and photos, their choice, and the PDF to keep. [short] is the short address it was opened by, so that every part of the page keeps it. */
+async function quotePage(env: Env, url: URL, model: PrintModel, documentId: number, shareId: string, method: string, short: string | null): Promise<Response | null> {
+  const long = `${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}`, own = short && /^\/d\/[a-z0-9-]{10,80}$/.test(short) ? short : null;
+  const at = (part: string): string => { if (own) return `${own}/${part}`; const [k, v] = part.split("/"); return `${long}&${k}=${v ?? "1"}`; };
+  if (method === "POST") {
+    await chooseOption(env, documentId, shareId, Number(url.searchParams.get("choose")));
+    return new Response(null, { status: 303, headers: { Location: own ?? long } });   // the page again, which now says what they chose; going back cannot send it twice
+  }
+  const photo = url.searchParams.get("photo");
+  if (photo !== null) {
+    const key = /^\d{1,2}$/.test(photo) ? await offerPhoto(env, documentId, Number(photo)) : null, got = key ? await env.OFFICE_VAULT.get(key) : null;
+    return got ? new Response(await got.arrayBuffer(), { headers: { "Content-Type": key!.endsWith(".png") ? "image/png" : "image/jpeg", "Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
+  }
+  if (url.searchParams.get("pdf") === "1") return null;
+  const p = await offerPage(env, documentId, model);
+  return p && new Response(quoteHtml(p, at), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
+}
+
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
-export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null): Promise<Response> {
+export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null } = {}): Promise<Response> {
   const wantsPicture = url.searchParams.get("picture") === "1";
-  const o = await openShareLink(env, url.pathname, { userAgent: wantsPicture ? null : userAgent });   // fetching the picture is not the customer opening the document
+  const part = wantsPicture || visit.method === "POST" || url.searchParams.has("photo") || url.searchParams.has("pdf");
+  const o = await openShareLink(env, url.pathname, { userAgent: part ? null : userAgent });   // fetching the picture is not the customer opening the document
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   if (wantsPicture) {
     const drawn = await pictureOf(env, o.model);
     return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
-  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : await pdfResponse(o.model, env);
+  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null) : null) ?? await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

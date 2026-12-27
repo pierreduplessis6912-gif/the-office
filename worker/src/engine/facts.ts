@@ -17,6 +17,8 @@ import { readConfig } from "./config";
 import { isEffective, outstandingForDocument, unallocatedForMovement } from "./ledger";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, partyProfile } from "./parties";
 import { madeCarried, type Made } from "./quote-reopen";
+import { offerOf, takenOption, type OtherOption } from "./quote-other";
+import { showFile, workPhotos, type PhotoAct, type QuotePhoto } from "./quote-photos";
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, type ReceiptLineInput } from "./purchasing";
@@ -398,28 +400,55 @@ export async function recordDocument(env: Env, input: DocumentInput, ctx: Ctx): 
 }
 
 // A REVISION of a quotation is a NEW document (its own number) plus a quotation.revised event saying which one it replaces; the old document is never touched. Customer, currency and direction stay as they were.
-export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; made?: Made[]; validUntil?: string | null; reference?: string | null; issuedOn?: string }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+/** Whether a change touches what stands beside the lines: the second option or the photos. */
+export async function offerChanged(env: Env, input: { quotationId: number; other?: OtherOption | null; photos?: QuotePhoto[] }): Promise<boolean> {
+  if (input.other === undefined && input.photos === undefined) return false;
+  const was = await offerOf(env, input.quotationId), say = (v: unknown) => JSON.stringify(v ?? null);
+  return (input.other !== undefined && say(input.other) !== say(was.other)) || (input.photos !== undefined && say(input.photos) !== say(was.photos));
+}
+export async function reviseQuotation(env: Env, input: { quotationId: number; lines?: DocumentLineInput[]; lineItems?: OrderLineItem[]; made?: Made[]; photos?: QuotePhoto[]; other?: OtherOption | null; validUntil?: string | null; reference?: string | null; issuedOn?: string }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const quotationId = id(input.quotationId, "quotation");
   return inTransaction(env, async (tx) => {
     const naming = (x: Array<{ lineNo: number; itemId: number }>) => JSON.stringify([...x].sort((a, b) => a.lineNo - b.lineNo).map((e) => [e.lineNo, e.itemId]));
-    const namingChanged = input.lines !== undefined && input.lineItems !== undefined && naming(input.lineItems) !== naming(await quotationLineItems(tx, quotationId));
+    const namingChanged = (await offerChanged(tx, { quotationId, other: input.other, photos: input.photos })) || input.lines !== undefined && input.lineItems !== undefined && naming(input.lineItems) !== naming(await quotationLineItems(tx, quotationId));
     const plan = await planQuotationRevision(tx, { ...input, quotationId, namingChanged });
     // item naming: new lines carry only what the revision says they name (the old line numbers may not mean the same lines now); lines left alone carry the old naming forward
     const lineItems: OrderLineItem[] = input.lines !== undefined ? (input.lineItems ?? []) : await quotationLineItems(tx, quotationId);
     if (input.lineItems && input.lines) await planLineItems(tx, input.lineItems, input.lines.map((l) => ({ unit: l.unit ?? null })));
-    const made = input.made ?? await madeCarried(tx, quotationId, plan.lines);
-    const doc = await recordDocument(tx, { kind: "quotation", direction: plan.direction, partyId: plan.old.partyId, currency: plan.old.currency, reference: plan.reference, issuedOn: plan.issuedOn, terms: { ...(plan.validUntil ? { validUntil: plan.validUntil } : {}), ...(lineItems.length ? { lineItems } : {}), ...(made.length ? { made } : {}) }, lines: plan.lines }, ctx);
+    const made = input.made ?? await madeCarried(tx, quotationId, plan.lines), was = await offerOf(tx, quotationId);
+    const other = input.other === undefined ? was.other : input.other, photos = input.photos ?? was.photos;   // what a change does not speak of stays
+    const doc = await recordDocument(tx, { kind: "quotation", direction: plan.direction, partyId: plan.old.partyId, currency: plan.old.currency, reference: plan.reference, issuedOn: plan.issuedOn, terms: { ...(plan.validUntil ? { validUntil: plan.validUntil } : {}), ...(lineItems.length ? { lineItems } : {}), ...(made.length ? { made } : {}), ...(photos.length ? { photos } : {}), ...(other ? { other } : {}) }, lines: plan.lines }, ctx);
     const eventId = await appendEvent(tx, "quotation.revised", ctx, { documentId: doc.id, supersedes: quotationId });
     return { documentId: doc.id, number: doc.number, eventId, totals: doc.totals };
   });
 }
 
 // ACCEPTANCE is an event about the current revision: no fact row, nothing edited. What state a quotation is in is derived (quotations.ts).
-export async function acceptQuotation(env: Env, input: { quotationId: number }, ctx: Ctx): Promise<{ eventId: number }> {
+// Of two options, the second becomes the quotation in the same step: a revision with its lines, and that revision accepted. The one not taken stays on the document it replaced.
+export async function acceptQuotation(env: Env, input: { quotationId: number; option?: 1 | 2 }, ctx: Ctx): Promise<{ documentId: number; eventId: number }> {
   const quotationId = id(input.quotationId, "quotation");
   return inTransaction(env, async (tx) => {
     await planQuotationAcceptance(tx, quotationId);
-    return { eventId: await appendEvent(tx, "quotation.accepted", ctx, { documentId: quotationId }) };
+    let documentId = quotationId;
+    if (input.option === 2) { const o = await takenOption(tx, quotationId); documentId = (await reviseQuotation(tx, { quotationId, lines: o.lines, lineItems: o.lineItems ?? [], made: o.made ?? [], photos: o.photos ?? [], other: null }, ctx)).documentId; }
+    return { documentId, eventId: await appendEvent(tx, "quotation.accepted", ctx, { documentId }) };
+  });
+}
+
+/** The customer's own choice, from the page behind their link (quote-page.ts): recorded as what they said, beside the acceptance that waits for a person ([actionId]). It changes nothing about the quotation. */
+export async function noteChosen(env: Env, input: { documentId: number; shareId: string; option: 1 | 2; actionId: number | null }, ctx: Ctx): Promise<{ eventId: number }> {
+  return { eventId: await appendEvent(env, "quotation.chosen", ctx, { ...input }) };
+}
+
+// Photos to show with a quote (quote-photos.ts): said directly by a person, like a page added to a paper; they change no figure.
+export async function setPhoto(env: Env, act: PhotoAct, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    if (act.do !== "remove" && act.photoId !== null && (await showFile(tx, act.photoId)) === null) throw new EngineError("not_found", "There is no such photo.");
+    if (act.do !== "remove" && act.itemId !== null && !(await itemProfile(tx, act.itemId))) throw new EngineError("not_found", "There is no such product.");
+    if (act.do === "sample") return { eventId: await appendEvent(tx, "item.photo_set", ctx, { itemId: act.itemId, photoId: act.photoId }) };
+    if (act.do === "work") return { eventId: await appendEvent(tx, "work.photo_added", ctx, { photoId: act.photoId, caption: act.caption, itemId: act.itemId, mayShow: true }) };
+    if (!(await workPhotos(tx)).some((w) => w.photoId === act.photoId)) throw new EngineError("not_found", "There is no such photo.");
+    return { eventId: await appendEvent(tx, "work.photo_removed", ctx, { photoId: act.photoId }) };
   });
 }
 

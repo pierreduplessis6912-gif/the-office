@@ -55,6 +55,10 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "party.revised": { creates: null, note: "a change to a party's name, roles or contact details; it creates no fact row, because the current profile is DERIVED from the party and its revisions (parties.ts)" },
   "quotation.revised": { creates: null, note: "a new quotation document replaces an older one; the event says which, and creates no fact row of its own (the new document is created by the document.issued event beside it)" },
   "quotation.accepted": { creates: null, note: "a quotation is accepted; state is derived from the event, nothing is stored (quotations.ts)" },
+  "quotation.chosen": { creates: null, note: "the customer chose an option on the page behind their link (quote-page.ts): their word, no actor; accepting it stays a person's approval" },
+  "item.photo_set": { creates: null, note: "a product's sample photo was set or taken away; the last one stands (quote-photos.ts)" },
+  "work.photo_added": { creates: null, note: "a photo of finished work was kept to be shown to customers, with the owner's permission said by the person who kept it (quote-photos.ts)" },
+  "work.photo_removed": { creates: null, note: "a photo of finished work may no longer be shown; it disappears from every quote" },
   "credit_note.issued": { creates: null, note: "an invoice is credited: ties the credit note document, its non-cash movement and the invoice together; the document, movement and allocation are created by their own events beside it" },
   "business.card_set": { creates: null, note: "what the business card says and whether it can be opened; the current card is derived from the events (card.ts)" },
   "business.brand_set": { creates: null, note: "how the business's documents look changes (template, colour, wording, logo); the current brand is derived from the events (brand.ts)" },
@@ -299,7 +303,7 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
   // quotations: a revision or acceptance must point at quotation documents that exist, and a quotation may be replaced only once (no forked chain)
   const quoteIds = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_document WHERE kind = 'quotation'")).map((d) => d.id));
   const replaced = new Map<number, number>();
-  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('quotation.revised', 'quotation.accepted') ORDER BY id")) {
+  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('quotation.revised', 'quotation.accepted', 'quotation.chosen') ORDER BY id")) {
     let p: { documentId?: unknown; supersedes?: unknown } = {};
     try { p = JSON.parse(e.payload_json) ?? {}; } catch { /* a malformed payload is reported by the payload check */ }
     const refs = e.type === "quotation.revised" ? [p.documentId, p.supersedes] : [p.documentId];

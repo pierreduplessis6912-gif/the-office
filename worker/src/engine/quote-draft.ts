@@ -9,6 +9,7 @@ import { allProfiles } from "./parties";
 import { companionMilli, systemOf } from "./product-systems";
 import { costOfLine, isIsoDay, wantedFor, type NoCostReason } from "./quote-cost";
 import { checkPricesAre, quoteTotals, type PricesAre } from "./spoken-quote";
+import { samplePhotos } from "./quote-photos";
 import { itemProfile, priceHistory, priceInForce, type ItemProfile } from "./stock";
 import { priceInUnit, resolveUnit, unitsOf } from "./units";
 
@@ -78,7 +79,7 @@ const WHY: Record<NoCostReason, string> = { no_item: "no cost known", item_missi
 export type PriceFrom = "typed" | "margin" | "list" | "usual" | "none";
 export interface DraftRow {
   key: string; of?: string; itemId: number | null; description: string; unit: string | null; askedMilli: number; quantityMilli: number; unitPriceMinor: number | null; netMinor: number; priceFrom: PriceFrom;
-  packs?: { unit: string; count: number; whole: boolean }; wastagePercent?: number;
+  packs?: { unit: string; count: number; whole: boolean }; wastagePercent?: number; /** The product's own sample photo. */ photoId?: number;
   costed?: boolean; costWhy?: string; supplierName?: string | null; costEachMinor?: number; costMinor?: number; profitMinor?: number; marginPercent?: number | null; usualMarginPercent?: number;
 }
 const marginOf = (net: number, cost: number): number | null => (net > 0 ? Math.round(((net - cost) * 1000) / net) / 10 : null);
@@ -117,6 +118,7 @@ export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) 
     if (c.ok) perUnit.set(row.key, c.perLineUnitMilli);
     rows.push(row); return row;
   };
+  const samples = input.lines.some((l) => l.itemId !== undefined) ? await samplePhotos(env) : new Map<number, number>();
   for (const l of input.lines) {
     if (l.itemId === undefined) {
       const price = l.unitPriceMinor || null;
@@ -138,6 +140,7 @@ export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) 
       }
     }
     const main = await add({ key: l.key, description: item.name, unit: u === "stock" ? item.unit : u.unitName, askedMilli: l.quantityMilli, quantityMilli: Number(qty), ...(packs ? { packs } : {}), ...(wastageBp > 0 ? { wastagePercent: wastageBp / 100 } : {}) }, item, l);
+    const photo = samples.get(item.id); if (photo !== undefined) main.photoId = photo;
     const stockMilli = u === "stock" ? qty : ceilDiv(qty * BigInt(u.factorMicro), 1_000_000n);
     for (const c of sys?.companions ?? []) {
       const own = l.companions?.find((x) => x.itemId === c.itemId); if (own?.off) continue;
