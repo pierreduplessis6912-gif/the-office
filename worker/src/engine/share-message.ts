@@ -5,8 +5,20 @@ import { recordedDueOn } from "./attention";
 import { documentTotals, outstandingForDocument } from "./ledger";
 import { invokeRead, type Member } from "./operations";
 import { amount, dayWords } from "./payment-reminder";
+import { documentTotals as totalOf } from "./money";
+import { quotationLines } from "./quotations";
+import { offerOf, optionName } from "./quote-other";
+import { madeOf } from "./quote-reopen";
 
 export interface ShareTo { name: string | null; phone: string | null; message: string }
+
+/** What a quotation comes to. With two options there is no one total, so both are said, by name. */
+async function quoted(env: Env, documentId: number): Promise<string> {
+  const { other } = await offerOf(env, documentId);
+  if (!other) return ` The total is ${amount((await documentTotals(env, documentId)).grossMinor)}.`;
+  const lines = await quotationLines(env, documentId), first = { lines, made: await madeOf(env, documentId, lines.length) };
+  return ` There are two options:\n\nOption 1: ${optionName(first, other)}, ${amount(totalOf(lines).grossMinor)}\nOption 2: ${optionName(other, first)}, ${amount(totalOf(other.lines).grossMinor)}\n\nOpen it to see both and choose the one you like.`;
+}
 
 export async function shareMessage(env: Env, member: Member, documentId: number, title: string, businessName: string, today: string): Promise<ShareTo> {
   const d = (await env.OFFICE_DB.prepare("SELECT kind, party_id FROM eng_document WHERE id = ?").bind(documentId).first<{ kind: string; party_id: number }>())!;
@@ -15,7 +27,7 @@ export async function shareMessage(env: Env, member: Member, documentId: number,
   const text = (key: string): string | null => { const v = fields.find((f) => f.key === key)?.value; return typeof v === "string" && v.trim() ? v.trim() : null; };
   const name = text("name"), what = `${title[0].toLowerCase()}${title.slice(1)}`, from = businessName.trim() ? ` from ${businessName.trim()}` : "";
   const owed = d.kind === "invoice" ? await outstandingForDocument(env, documentId) : null, due = owed ? await recordedDueOn(env, documentId) : null;
-  const more = d.kind === "invoice" ? (owed! > 0 ? `${amount(owed!)} is still to be paid${due ? (due < today ? `. It was due on ${dayWords(due)}` : `, due on ${dayWords(due)}`) : ""}.` : "It is paid in full, thank you.")
-    : d.kind === "quotation" ? `The total is ${amount((await documentTotals(env, documentId)).grossMinor)}.` : "";
-  return { name, phone: text("phone"), message: `Hi${name ? ` ${name}` : ""}\n\nHere is ${what}${from}.${more ? ` ${more}` : ""}` };
+  const more = d.kind === "invoice" ? ` ${(owed! > 0 ? `${amount(owed!)} is still to be paid${due ? (due < today ? `. It was due on ${dayWords(due)}` : `, due on ${dayWords(due)}`) : ""}.` : "It is paid in full, thank you.")}`
+    : d.kind === "quotation" ? await quoted(env, documentId) : "";
+  return { name, phone: text("phone"), message: `Hi${name ? ` ${name}` : ""}\n\nHere is ${what}${from}.${more}` };
 }

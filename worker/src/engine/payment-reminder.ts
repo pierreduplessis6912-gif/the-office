@@ -10,7 +10,8 @@ import { partyProfile } from "./parties";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const dayWords = (iso: string): string => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
-export const amount = (minor: number): string => String((readable({ aMinor: minor }) as { a: string }).a);
+/** An amount as it goes into a chat. WhatsApp took the "761.34" of R16,761.34 for a telephone number and made a link of it (Pierre's phone, 2026-12-27); a joiner that takes no room, before the cents, keeps the figure one plain word. */
+export const amount = (minor: number): string => String((readable({ aMinor: minor }) as { a: string }).a).replace(/\.(\d\d)$/, "\u2060.$1");
 /** At most this many invoices are named one by one; the total always covers them all. */
 export const NAMED = 5;
 

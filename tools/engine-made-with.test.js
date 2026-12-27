@@ -38,6 +38,8 @@ module.exports = kit.guard('made with', async ({ check }) => {
   const ended = await S.linkEnded({ OFFICE_SITE: SITE }).text(), off = await L.cardOff({ OFFICE_SITE: SITE }).text();
   for (const [what, html] of [['a quotation', Q.quoteHtml(offer, (p) => p, SITE)], ['the business card', C.cardHtml(card, '/c/a', 'https://x.example', SITE)], ['a link that ended', ended], ['a card that is off', off]])
     check((html.match(/href="https:\/\/site\.example\/" rel="noopener">Powered by The Office<\/a>/g) || []).length === 1 && html.indexOf('Powered by') > html.lastIndexOf('<p>'), `${what}: the line is there once, last, and opens the website`);
+  const opt = (name, photos) => ({ name, lines: [], net: '', tax: null, total: 'R1.00', photos }), pic = [{ n: 0, kind: 'sample', caption: '' }], duo = (a, b) => /class="duo rows"/.test(Q.quoteHtml({ ...offer, options: [opt('Oak', a), opt('Ash', b)] }, (p) => p));
+  check(duo(pic, []) && duo([], pic) && !duo(pic, pic) && !duo([], []), 'a photo for only one of two options puts them one under the other, so neither has a hole in it');
   const bare = Q.quoteHtml(offer, (p) => p); check(/Powered by The Office<\/div>/.test(bare) && !/class="office"[^>]*href/.test(bare) && bare.indexOf('Powered by') > bare.indexOf('031 000 0000'), 'with no website a quotation says it without a link, under the business\'s own details');
   check(!C.cardContact(card, 'https://x.example/c/a').includes('Powered'), 'the contact a phone saves is the business\'s alone');
 });

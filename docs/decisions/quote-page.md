@@ -73,3 +73,10 @@ Pierre, 2026-12-27: "Charge for the offcuts". The customer pays for what must be
 ## Not built
 - Suggestions of what often goes with a product; typing the wanted total; signing or paying a deposit on the customer's page; more than two options.
 - Not proven: any of it on a real phone, in his own voice, or with the real model on a sentence said on the page.
+
+### Seen on Pierre's phone, first real quote with two options (2026-12-27)
+He sent quotation 13, opened it and chose option 2: the loop works on a real phone. Put right from his screenshots:
+- The WhatsApp message gave option 1's total as "the total". It now names both options, each with its own total, and asks them to open it and choose.
+- WhatsApp made a telephone link of the "761.34" in R16,761.34. Amounts in messages now carry an invisible joiner before the cents (`amount` in `payment-reminder.ts`). Not proven until it is seen on a phone.
+- After choosing, the page still said "Choose the one you like". It now says "The two options" and marks "your choice".
+- With a photo on only one option, the other card had a large empty space. They now stand one under the other in that case.

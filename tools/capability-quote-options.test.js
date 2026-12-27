@@ -60,6 +60,9 @@ module.exports = kit.guard('two options, photos and the customer page', async ({
 
   // ---- the customer's page
   const minted = (await (await outer.handlePrintDoor(w.env, new URL(`https://x.example/engine/export/share?record=document/${second}`), owner)).json()).result, short = new URL(minted.url).pathname;
+  check(minted.message.endsWith('There are two options:\n\nOption 1: Oak vinyl, R20,562\nOption 2: Ash laminate, R17,020\n\nOpen it to see both and choose the one you like.') && !/The total is/.test(minted.message), `the message says both options by name, and no one total (${JSON.stringify(minted.message)})`);
+  const said = kit.bundle('engine/payment-reminder.ts', 'chat-amount').amount;
+  check(said(1676134) === 'R16,761\u2060.34' && said(667000) === 'R6,670' && !/\d{3}\.\d\d/.test(said(1676134)), 'cents in a chat never look like a telephone number');
   const visit = async (path, init = {}) => { const r = await S.expand(new Request('https://x.example' + path, { ...init, headers: { 'User-Agent': BROWSER, ...(init.headers || {}) } }), w.env); return r ? outer.handleSharedPage(w.env, new URL(r.url), r.headers.get('User-Agent'), { method: r.method, short: r.headers.get('X-Short-Link') }) : null; };
   const opens = async () => (await eng.shares.sharesOf(w.env, second))[0].opens;
   let page = await visit(short), html = await page.text();
@@ -86,7 +89,8 @@ module.exports = kit.guard('two options, photos and the customer page', async ({
   const taken = (await confirm((await waiting())[0].id)).body, final = taken.outcome.documentId, list = await all();
   check(final !== second && list.find((q) => q.id === final).status === 'accepted' && list.find((q) => q.id === final).grossMinor === 1702000 && list.filter((q) => q.status === 'accepted').length === 1 && list.find((q) => q.id === second).status === 'superseded', `approved, the second option is the quotation (${JSON.stringify(list.map((q) => [q.id, q.status, q.grossMinor]))})`);
   check((await offerOf.offerOf(w.env, final)).other === null && (await offerOf.offerOf(w.env, second)).other !== null, 'with nothing left to choose, and what was offered still on the one it replaced');
-  html = await (await visit(short)).text(); check(/This quote is accepted: Option 2/.test(html) && !/<form/.test(html), 'her page says it is accepted');
+  html = await (await visit(short)).text(); check(!/Choose the one you like/.test(html) && /The two options/.test(html) && /class="tile taken"[^]*Option 2 \(your choice\)/.test(html) && !/Option 1 \(your/.test(html), 'once chosen it no longer asks, and marks the choice');
+  check(/This quote is accepted: Option 2/.test(html) && !/<form/.test(html), 'her page says it is accepted');
   check((await eng.verifyIntegrity(w.env)).ok === true, 'the books verify with all of it in them');
 
   // ---- one option, a photo taken away, a last day gone by, a newer version
