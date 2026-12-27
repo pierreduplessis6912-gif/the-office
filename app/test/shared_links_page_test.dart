@@ -58,7 +58,7 @@ void main() {
     expect(find.byKey(const Key('link-opens-a')).evaluate().isNotEmpty, isTrue);
     expect(find.text('Opened 2 times, last ${shortTime('2026-11-30 11:04:12')}'), findsOneWidget);
     expect(find.text('Working'), findsOneWidget);
-    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.textContaining('Stopped '), findsOneWidget);
     expect(find.text('Expired'), findsOneWidget);
     expect(find.textContaining('wrong person'), findsOneWidget);
     expect(find.byKey(const Key('link-stop-a')), findsOneWidget);
@@ -75,7 +75,7 @@ void main() {
     await tester.tap(find.byKey(const Key('link-sure')));
     await tester.pumpAndSettle();
     expect(api.revoked.single, {'documentId': 7, 'shareId': 'a'});
-    expect(find.text('Stopped'), findsOneWidget);
+    expect(find.textContaining('Stopped '), findsOneWidget);
     expect(find.byKey(const Key('link-stop-b')), findsOneWidget);
   });
 
@@ -88,7 +88,7 @@ void main() {
     await tester.tap(find.byKey(const Key('link-sure')));
     await tester.pumpAndSettle();
     expect(api.revoked.single, {'documentId': 7, 'shareId': null});
-    expect(find.text('Stopped'), findsNWidgets(2));
+    expect(find.textContaining('Stopped '), findsNWidgets(2));
   });
 
   testWidgets('all links in one list: each says what it opens and for whom, the working ones first, and stopping one names its own document', (tester) async {

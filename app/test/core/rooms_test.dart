@@ -113,12 +113,14 @@ void main() {
     final api = _Office();
     await show(t, rooms(api, out: () => out++).settings(api, ways));
     for (final row in const <String>['Your business details', 'Logo and documents', 'Links you sent', 'Your team', 'Memory', 'Your words', 'What you can say', 'Add a list']) {
+      await t.scrollUntilVisible(find.text(row), 80, scrollable: find.byType(Scrollable).first);
       await t.tap(find.text(row));
       await settle(t);
       expect(find.byType(RoomPage), findsOneWidget, reason: row);
       t.state<NavigatorState>(find.byType(Navigator).first).pop();
       await settle(t);
     }
+    await t.scrollUntilVisible(find.text('Sign out'), 80, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Sign out'));
     await settle(t);
     expect(out, 1);

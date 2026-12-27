@@ -152,7 +152,8 @@ class _SharedLinksState extends State<SharedLinks> {
           Text('Made ${shortTime(l.createdAt)}${l.createdBy == null ? '' : ' by ${l.createdBy}'}', style: _quiet),
           if (l.replaced) const Text('This is an older version of the quote. It only says there is a newer one.', style: _quiet),
           if (l.status == 'revoked') Text('Stopped ${shortTime(l.revokedAt ?? '')}${l.revokedBy == null ? '' : ' by ${l.revokedBy}'}${l.reason == null ? '' : ', ${l.reason}'}', style: _quiet),
-          Row(children: [
+          // a stopped one has said so on the line above
+          if (l.status == 'revoked') const SizedBox(height: 6) else Row(children: [
             Expanded(child: Text(statusWords(l.status), key: Key('link-status-${l.shareId}'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: l.active ? OfficeColors.ink : OfficeColors.quiet))),
             if (l.active) TextButton(key: Key('link-stop-${l.shareId}'), onPressed: _busy ? null : () => _stop(l.documentId ?? widget.documentId, link: l), child: const Text('Stop this link')) else const SizedBox(height: 30),
           ]),

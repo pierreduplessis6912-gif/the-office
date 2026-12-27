@@ -84,7 +84,7 @@ async function main() {
   await call('POST', '/engine/reminders', { items: [{ text: 'Call Mrs Naidoo about the colour of the bedroom blinds before the order goes in', dueOn: day(0) }, { text: 'Get a price for the upstairs passage', dueOn: day(2) }, { text: 'Bakkie licence', dueOn: day(-1) }] });
 
   // two links sent, one of them opened and one stopped again
-  for (const id of [big, ids.quote]) await call('GET', `/engine/export/share?record=document/${id}`);
+  for (const id of [big, ids.quote, part, part, part]) await call('GET', `/engine/export/share?record=document/${id}`);
   const sent = (await call('GET', '/engine/shares')).body.result?.shares ?? []; if (sent.length < 2) missed.push('links sent');
   await call('GET', `/engine/export/share?record=document/${big}`); await call('POST', '/engine/shares/revoke', { documentId: big, shareId: (sent.find((s) => s.documentId === big) ?? {}).shareId });
 

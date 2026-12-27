@@ -184,6 +184,7 @@ final Map<String, Scene> scenes = <String, Scene>{
   for (final (i, e) in const <String>['Logo and documents', 'Your team', 'Memory', 'Your words', 'What you can say', 'Add a list'].indexed)
     '${82 + i} settings ${e.toLowerCase()}': (c) async {
       await c.room('settings');
+      await c.t.scrollUntilVisible(find.text(e), 80, scrollable: find.byType(Scrollable).last);
       await c.tap(find.text(e));
       await c.shoot();
       await c.lower();
