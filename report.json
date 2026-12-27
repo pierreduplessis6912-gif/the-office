@@ -1,1 +1,14 @@
-[]
+[
+ {
+  "phone": "letters",
+  "screen": "87 settings add a list",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "letters",
+  "screen": "99 links sent",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ }
+]
