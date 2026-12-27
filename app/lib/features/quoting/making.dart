@@ -20,6 +20,7 @@ import 'making_next.dart';
 part 'making_heard.dart';
 part 'making_lines.dart';
 part 'making_options.dart';
+part 'making_wheel.dart';
 
 /// A line that waits to hear how much of it: a product from the books, or work in the person's own words.
 class Pending {
@@ -57,7 +58,14 @@ class Making extends ChangeNotifier {
   String? open;
 
   /// The wheel turns the line that is open, because the person said so.
-  bool lineOnly = false;
+  bool get lineOnly => aimed != null;
+  String? aimed;
+
+  /// The wheel for the whole quote was asked for; otherwise it is folded into what is kept (making_wheel.dart).
+  bool wheelOpen = false;
+
+  /// Nobody on this phone has used the wheel yet; and it has just been folded away for the first time, which the button shows.
+  bool newToWheel = false, folded = false;
 
   /// What the wheel that came with [view] turns: a line, or all of it.
   String wheelFor = 'all';
@@ -95,6 +103,7 @@ class Making extends ChangeNotifier {
   // ---- opening it ----
 
   Future<void> begin() async {
+    unawaited(_meet());
     if (madeId != null) {
       await load();
       return;
@@ -144,7 +153,8 @@ class Making extends ChangeNotifier {
     _asMade = _now;
     _past.clear();
     open = pending = null;
-    lineOnly = _typed = false;
+    aimed = null;
+    _typed = false;
     _reading = true;
     await ask();
     return true;
@@ -191,7 +201,8 @@ class Making extends ChangeNotifier {
     quote = DraftQuote.read(jsonDecode(_past.removeLast()))..issuedOn = issued;
     quote.at = at < quote.options.length ? at : 0;
     open = pending = null;
-    lineOnly = _typed = false;
+    aimed = null;
+    _typed = false;
     _changed(tell: (_) => 'Put back.');
     if (quote.lines.isEmpty) tell('Put back.');
   }
@@ -238,7 +249,7 @@ class Making extends ChangeNotifier {
     final all = List<DraftView?>.filled(quote.options.length, null);
     try {
       // the wheel turns the open line when the person said so; where that has no cost it turns the whole quote
-      for (final wheel in <String>[if (lineOnly && open != null) open!, 'all']) {
+      for (final wheel in <String>[if (aimed != null) aimed!, 'all']) {
         turns = wheel;
         final seen = view?.costShown ?? true;
         var r = await _engine.quoteDraft(quote.ask(wheel: seen ? wheel : null));
@@ -310,7 +321,8 @@ class Making extends ChangeNotifier {
     views = <DraftView?>[null];
     quote = DraftQuote(issuedOn: quote.issuedOn);
     open = pending = null;
-    lineOnly = carried = _typed = false;
+    aimed = null;
+    carried = _typed = false;
     unawaited(keeper.forget());
     hush();
     unawaited(ask());

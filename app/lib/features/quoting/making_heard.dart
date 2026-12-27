@@ -77,7 +77,8 @@ extension MakingHeard on Making {
       }
     }
     open = null;
-    lineOnly = _typed = false;
+    aimed = null;
+    _typed = false;
     pending = next;
     final only = list.length == 1 ? list.first : null, more = lost.isEmpty ? '' : ' ${lost.join(' ')}';
     if (only?.what == SaidDo.compare) return;

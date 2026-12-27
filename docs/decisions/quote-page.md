@@ -32,6 +32,8 @@ A product with a box, pack or carton is bought in whole ones and charged so; a r
 ## The wheel
 A ruler under a fixed mark, one thumb wide, sideways only. It turns the whole quote, or, when the person says so, the open line and what follows it. The engine sends the price of every line and every total for each half percent from 0 to 60 with the answer, so turning it is instant and asks nothing, and the app still works out no figure. It took the place of the round dial on a finished quote too.
 
+Pierre, 2026-12-27: it "feels very natural and responsive" but "it is very big and in your face". So it folds into what is kept ("Keep 39.0%, R7,741.82"), a button that carries a small picture of the wheel and the word Change, since a bare figure does not say it can be tapped ("how would they now to tap it"). Whole quote: tap that button. One line: tap its "keeps 39.0%", or "Change its margin" when it is open; this replaced the two chips. The wheel is there by itself in two cases: while nothing on the quote has a margin, because then it is needed, and on the first quote on a phone until it is folded away once, after which the button beats twice to show where it went.
+
 ## Who sees what
 Cost, margin, supplier and the wheel need `stock.value`. Somebody without it makes quotes with prices only, and is refused if they ask for a margin, since a margin of nothing is the cost.
 

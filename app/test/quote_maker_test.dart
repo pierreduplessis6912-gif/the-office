@@ -11,6 +11,7 @@ import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/quotes_room.dart';
 import 'package:the_office/features/quoting/maker_words.dart';
+import 'package:the_office/features/quoting/margin_wheel.dart';
 import 'package:the_office/features/quoting/quote_maker_page.dart';
 
 EngineResponse _ok(Map<String, Object?> result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
@@ -25,6 +26,15 @@ class _Memory implements DraftKeeper {
   Future<void> keep(DraftQuote quote) async => kept = quote.toJson();
   @override
   Future<void> forget() async => kept = null;
+}
+
+/// A phone nobody has made a quote on.
+class _New extends _Memory implements WheelMet {
+  bool met = false;
+  @override
+  Future<bool> wheelMet() async => met;
+  @override
+  Future<void> meetWheel() async => met = true;
 }
 
 /// Stands in for the engine with simple sums: laminate costs R100.00 and takes one roll of underlay at R50.00.
@@ -174,7 +184,6 @@ Future<void> _laminate(WidgetTester t, [String much = '1']) async {
 }
 
 String _words(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
-String _chip(WidgetTester t, String key) => (t.widget<ChoiceChip>(find.byKey(Key(key))).label as Text).data!;
 
 void main() {
   testWidgets('a few letters find the product with its cost, and it brings what goes with it', (t) async {
@@ -206,7 +215,7 @@ void main() {
     await g.moveBy(const Offset(-40, 0));
     await t.pump();
     expect(api.asked.length, before, reason: 'turning asks nothing');
-    final at = double.parse(RegExp(r'([\d.]+)%').firstMatch(_chip(t, 'maker-aim-all'))![1]!);
+    final at = double.parse(RegExp(r'([\d.]+)%').firstMatch(t.widget<MarginWheel>(find.byType(MarginWheel)).value.toStringAsFixed(1) + '%')![1]!);
     expect(at, greaterThan(30));
     expect(_words(t, 'maker-total'), 'R${(at * 2).toStringAsFixed(2)}');
     await g.up();
@@ -224,16 +233,53 @@ void main() {
     await _tap(t, 'margin-plus');
     await _tap(t, 'maker-row-l1-2');
     expect(api.asked.last['wheel'], 'all', reason: 'opening a line does not change what the wheel means');
-    await _tap(t, 'maker-aim-line');
+    await _tap(t, 'maker-line-margin');
     expect(api.asked.last['wheel'], 'l1-2');
-    expect(_chip(t, 'maker-aim-line'), 'Only this line 31.0%');
+    expect(_words(t, 'maker-about'), 'Only underlay, 31.0%');
     await _tap(t, 'margin-plus');
     final sent = _maps(api.asked.last['lines']).single;
     expect(sent['marginPercent'], 31.0);
     expect(_maps(sent['companions']).single['marginPercent'], 32.0);
     expect(_words(t, 'maker-said-words'), startsWith('Underlay at 32.0%.'));
-    await _tap(t, 'maker-aim-all');
+    await _tap(t, 'maker-wheel-done');
     expect(api.asked.last['wheel'], 'all');
+  });
+
+  testWidgets('the wheel is there until a margin is said, folds into what is kept, and opens for the quote or for one line', (t) async {
+    final api = _Api();
+    await _open(t, api);
+    await _laminate(t);
+    expect(_words(t, 'maker-about'), 'Turn the wheel to set your margin');
+    expect(find.byKey(const Key('maker-wheel-done')), findsNothing, reason: 'it is needed, so it cannot be folded away');
+    await _tap(t, 'margin-plus');
+    expect(find.byKey(const Key('margin-dial')), findsOneWidget, reason: 'it does not vanish from under the thumb');
+    await _tap(t, 'maker-wheel-done');
+    expect(find.byKey(const Key('margin-dial')), findsNothing);
+    expect(_words(t, 'maker-keep-percent'), 'Keep 31.0%');
+    expect(find.text('Change'), findsOneWidget);
+    await _tap(t, 'maker-keep');
+    expect(_words(t, 'maker-about'), 'The whole quote');
+    await _tap(t, 'maker-keep');
+    expect(find.byKey(const Key('margin-dial')), findsNothing);
+    await _tap(t, 'maker-keeps-l1-2');
+    expect(find.byKey(const Key('maker-price')), findsNothing, reason: 'the line is not opened for it');
+    expect(_words(t, 'maker-about'), 'Only underlay, 31.0%');
+    expect(api.asked.last['wheel'], 'l1-2');
+    await _tap(t, 'maker-row-l1');
+    expect(api.asked.last['wheel'], 'all', reason: 'another line is being worked on now');
+    expect(find.byKey(const Key('margin-dial')), findsNothing);
+  });
+
+  testWidgets('on the first quote on a phone the wheel is open, and once folded away it stays so', (t) async {
+    final phone = _New()..kept = <String, Object?>{'options': <Object?>[<Object?>[<String, Object?>{'key': 'l1', 'itemId': 1, 'quantityMilli': 40000, 'marginPercent': 35}]]};
+    await _open(t, _Api(), phone);
+    expect(find.byKey(const Key('margin-dial')), findsOneWidget);
+    await _tap(t, 'maker-wheel-done');
+    expect(phone.met, isTrue);
+    await t.pumpWidget(const SizedBox());
+    await _open(t, _Api(), phone);
+    expect(find.byKey(const Key('margin-dial')), findsNothing);
+    expect(find.byKey(const Key('maker-keep')), findsOneWidget);
   });
 
   testWidgets('what goes with it can be taken off, and stays off', (t) async {

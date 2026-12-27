@@ -1,4 +1,6 @@
 // One line of a quote being made: what it is, what must be bought, what it sells at and what it keeps. Tapped, it opens in place: how much, a price of one's own, whole boxes, or away with it.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
@@ -12,7 +14,7 @@ import 'maker_words.dart';
 const Color _good = Color(0xFF2F6B46);
 
 class MakerRow extends StatelessWidget {
-  const MakerRow({super.key, required this.row, required this.open, required this.forCustomer, required this.costShown, required this.onTap, required this.unitPriceMinor, required this.netMinor, required this.marginPercent, this.tools, this.below});
+  const MakerRow({super.key, required this.row, required this.open, required this.forCustomer, required this.costShown, required this.onTap, required this.unitPriceMinor, required this.netMinor, required this.marginPercent, this.tools, this.below, this.onKeeps, this.turning = false});
   final DraftRow row;
   final bool open, forCustomer, costShown;
   final VoidCallback? onTap;
@@ -22,6 +24,10 @@ class MakerRow extends StatelessWidget {
   final int netMinor;
   final double? marginPercent;
   final Widget? tools;
+
+  /// Turns the wheel for this line alone; and it is being turned.
+  final VoidCallback? onKeeps;
+  final bool turning;
 
   /// Under the line without opening it: which product was meant, or another one beside it.
   final Widget? below;
@@ -33,7 +39,7 @@ class MakerRow extends StatelessWidget {
     final kept = !costShown || forCustomer ? '' : !row.costed ? 'no cost' : priced ? percentWords(m) : '';
     return Container(
       key: Key('maker-row-${row.key}'),
-      decoration: BoxDecoration(color: open ? OfficeColors.paper : null, border: const Border(bottom: BorderSide(color: OfficeColors.line))),
+      decoration: BoxDecoration(color: open || turning ? OfficeColors.paper : null, border: const Border(bottom: BorderSide(color: OfficeColors.line))),
       padding: EdgeInsets.fromLTRB(row.of == null || forCustomer ? 20 : 36, 0, 20, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Semantics(
@@ -51,7 +57,29 @@ class MakerRow extends StatelessWidget {
                 ]),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(child: Text(priced ? '${howMuch(row.quantityMilli, row.unit)} at ${randFromMinor(unitPriceMinor!)}' : '${howMuch(row.quantityMilli, row.unit)}, no price yet', style: priced ? quiet : quiet.copyWith(color: OfficeColors.orb))),
-                  if (kept.isNotEmpty) Text(kept, style: quiet.copyWith(color: !row.costed || m == null ? OfficeColors.quiet : m < 0 ? OfficeColors.orb : _good)),
+                  if (kept.isNotEmpty)
+                    if (onKeeps == null || !row.costed || m == null)
+                      Text(kept, style: quiet.copyWith(color: !row.costed || m == null ? OfficeColors.quiet : m < 0 ? OfficeColors.orb : _good))
+                    else
+                      Semantics(
+                        button: true,
+                        label: '$kept. Change the margin of ${plain(row.description)}',
+                        excludeSemantics: true,
+                        child: InkWell(
+                          key: Key('maker-keeps-${row.key}'),
+                          onTap: () {
+                            onKeeps!();
+                            // the wheel opens under the lines: the one it is about stays in view above it
+                            Timer(const Duration(milliseconds: 260), () {
+                              if (context.mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 200), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 24, bottom: 8),
+                            child: Text(kept, style: quiet.copyWith(color: turning || m < 0 ? OfficeColors.orb : _good, fontWeight: turning ? FontWeight.w600 : null, decoration: TextDecoration.underline, decorationStyle: TextDecorationStyle.dotted)),
+                          ),
+                        ),
+                      ),
                 ]),
                 if (!forCustomer && cutWords(row).isNotEmpty) Text(cutWords(row), style: quiet),
                 if (costShown && !forCustomer && row.itemId != null) Text(costWords(row, randFromMinor), style: quiet),
@@ -68,7 +96,7 @@ class MakerRow extends StatelessWidget {
 
 /// What can be changed about a line. What was typed is sent on after a short breath; the figures come back from the engine.
 class MakerTools extends StatefulWidget {
-  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, required this.onDone, this.onWhole, this.onUnit, this.onGoesWith});
+  const MakerTools({super.key, required this.row, required this.unitPriceMinor, required this.onQuantity, required this.onPrice, required this.onRemove, required this.onDone, this.onWhole, this.onUnit, this.onGoesWith, this.onMargin});
   final DraftRow row;
   final int? unitPriceMinor;
   final ValueChanged<int> onQuantity;
@@ -83,6 +111,9 @@ class MakerTools extends StatefulWidget {
 
   /// Say once what this product always needs with it.
   final VoidCallback? onGoesWith;
+
+  /// Opens the wheel for this line, where what it costs is known.
+  final VoidCallback? onMargin;
 
   @override
   State<MakerTools> createState() => _MakerToolsState();
@@ -165,6 +196,7 @@ class _MakerToolsState extends State<MakerTools> {
       const SizedBox(height: 6),
       Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
         if (widget.onWhole != null && r.packUnit != null) FilterChip(key: const Key('maker-whole'), label: Text('Whole ${many(r.packUnit!, 2000)}'), selected: r.packsWhole, onSelected: widget.onWhole),
+        if (widget.onMargin != null) TextButton(key: const Key('maker-line-margin'), onPressed: widget.onMargin, child: const Text('Change its margin')),
         if (widget.onGoesWith != null) TextButton(key: const Key('maker-goes-with'), onPressed: widget.onGoesWith, child: const Text('What goes with it')),
         TextButton(key: const Key('maker-remove'), onPressed: widget.onRemove, child: Text(r.of == null ? 'Remove' : 'Leave it out')),
       ]),

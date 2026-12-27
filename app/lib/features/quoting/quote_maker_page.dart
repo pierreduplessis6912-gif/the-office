@@ -131,6 +131,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         final r = _m.bare;
         if (r == null) return;
         _m.choose(r.key);
+        if (r.costed && !_m.wheelNeeded) _m.openWheel(r.key);
         _m.busy(false, why: 'Type a price for ${plain(r.description)}${r.costed ? ', or turn the wheel' : ''}.');
       case NextStep.customer:
         await _customer();
@@ -280,6 +281,8 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
       netMinor: turned ? w.lineNets[r.key]![at] : r.netMinor,
       marginPercent: turned ? _m.turning : r.marginPercent,
       below: _belowRow(r),
+      turning: _m.about?.key == r.key,
+      onKeeps: _forCustomer || _m.locked || view.wheel == null ? null : () => _m.aimed == r.key ? _m.shutWheel() : _m.openWheel(r.key),
       onTap: _forCustomer || _m.locked ? null : () {
         FocusManager.instance.primaryFocus?.unfocus();
         open ? _m.finish() : _m.choose(r.key);
@@ -291,6 +294,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         onQuantity: (q) => _m.setQuantity(r, q),
         onPrice: (p) => _m.setPrice(r, p),
         onRemove: () => _m.remove(r),
+        onMargin: view.wheel == null || !r.costed || r.marginPercent == null ? null : () => _m.openWheel(r.key),
         onDone: () {
           FocusManager.instance.primaryFocus?.unfocus();
           _m.finish();
@@ -327,18 +331,6 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         ),
       ];
 
-  Widget _shut(String why) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(why, key: const Key('maker-shut'), style: const TextStyle(fontSize: 16, height: 1.4)),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [
-            TextButton(key: const Key('maker-read-again'), onPressed: _m.load, child: const Text('Try again')),
-            TextButton(key: const Key('maker-look'), onPressed: () => _workspace(instead: true), child: const Text('Look at the quote')),
-          ]),
-        ]),
-      );
-
   @override
   Widget build(BuildContext context) {
     final view = _m.view, who = _m.quote.customer, made = _m.made, shut = _m.shut, typing = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -361,7 +353,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
               ]),
             ),
             if (opening)
-              shut == null ? const Padding(padding: EdgeInsets.all(20), child: Text('Reading…', style: TextStyle(color: OfficeColors.quiet))) : _shut(shut)
+              shut == null ? const Padding(padding: EdgeInsets.all(20), child: Text('Reading…', style: TextStyle(color: OfficeColors.quiet))) : MakerShut(why: shut, onAgain: _m.load, onLook: () => _workspace(instead: true))
             else ...[
               InkWell(
                 key: const Key('maker-who'),

@@ -79,7 +79,7 @@ extension MakingOptions on Making {
       ..add(o);
     quote.at = 0;
     open = null;
-    lineOnly = false;
+    aimed = null;
     _changed(tell: (_) => 'Only $name is on the quote now.');
   }
 

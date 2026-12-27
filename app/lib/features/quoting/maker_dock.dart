@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../data/quote_draft.dart';
 import '../../slice_model.dart' show randFromMinor;
+import 'maker_keep.dart';
+import 'maker_words.dart';
 import 'making.dart';
 import 'making_next.dart';
 import 'margin_wheel.dart';
@@ -34,7 +36,7 @@ class MakerDock extends StatelessWidget {
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (view != null) ..._figures(view),
+            if (view != null) ..._figures(context, view),
             if (m.problem != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -61,10 +63,10 @@ class MakerDock extends StatelessWidget {
     );
   }
 
-  List<Widget> _figures(DraftView view) {
+  List<Widget> _figures(BuildContext context, DraftView view) {
     final m = making, w = view.wheel, turning = m.turning, at = turning == null || w == null ? null : w.step(turning);
     final gross = at == null ? view.grossMinor : w!.grosses?[at], net = at == null ? view.netMinor : w!.nets[at], kept = at == null ? view.profitMinor : w!.profits[at];
-    final inHouse = view.costShown && !forCustomer, percent = m.percent, vat = view.pricesAre != 'no_vat', open = view.row(m.open);
+    final inHouse = view.costShown && !forCustomer, vat = view.pricesAre != 'no_vat';
     const quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.3);
     final what = gross == null ? 'Total before VAT' : vat ? 'Total with VAT' : 'Total, no VAT';
     return <Widget>[
@@ -83,30 +85,36 @@ class MakerDock extends StatelessWidget {
           ]),
         ),
         if (inHouse && view.costedLines > 0) ...[
-          const SizedBox(width: 12),
-          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(view.uncostedNetMinor > 0 ? 'Kept on products' : 'You keep', style: quiet),
-            Text(randFromMinor(kept), key: const Key('maker-kept'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kept < 0 ? OfficeColors.orb : const Color(0xFF2F6B46))),
-          ]),
+          const SizedBox(width: 10),
+          if (w == null || typing || m.locked || m.pending != null || view.marginPercent == null)
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(view.uncostedNetMinor > 0 ? 'Kept on products' : 'You keep', style: quiet),
+              Text(randFromMinor(kept), key: const Key('maker-kept'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kept < 0 ? OfficeColors.orb : const Color(0xFF2F6B46))),
+            ])
+          else
+            KeepButton(percent: '${(at == null ? view.marginPercent! : w.margins[at] ?? 0).toStringAsFixed(1)}%', kept: randFromMinor(kept), loses: kept < 0, open: m.wheelShown, beat: m.folded, onTap: m.sending ? null : m.wheelShown ? m.shutWheel : m.openWheel),
         ],
       ]),
-      if (!typing && m.pending == null && inHouse && w != null && !m.locked) ...[
-        const SizedBox(height: 4),
-        if (percent == null)
-          const SizedBox(height: 44, child: Align(alignment: Alignment.centerLeft, child: Text('Turn the wheel to set your margin', key: Key('maker-about'), style: quiet)))
-        else
-          SizedBox(
-            height: 44,
-            child: ListView(scrollDirection: Axis.horizontal, children: [
-              _aim('maker-aim-all', 'Whole quote', m.about == null, percent, () => m.aim(line: false)),
-              if (open != null && open.costed) const SizedBox(width: 8),
-              if (open != null && open.costed) _aim('maker-aim-line', 'Only this line', m.about != null, percent, () => m.aim(line: true)),
-            ]),
-          ),
-        MarginWheel(value: (percent ?? startAt).clamp(0, wheelMax).toDouble(), usual: m.about?.usualMarginPercent, enabled: !m.stale && !m.sending, showValue: false, onChanged: m.turn, onEnd: m.letGo),
-      ],
+      AnimatedSize(
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
+        alignment: Alignment.topCenter,
+        child: typing || m.pending != null || !inHouse || !m.wheelShown ? const SizedBox(width: double.infinity) : _wheel(m, view),
+      ),
     ];
   }
 
-  Widget _aim(String key, String words, bool on, double percent, VoidCallback tap) => Center(child: ChoiceChip(key: Key(key), label: Text(on ? '$words ${percent.toStringAsFixed(1)}%' : words), selected: on, onSelected: (_) => tap()));
+  Widget _wheel(Making m, DraftView view) {
+    final percent = m.percent, line = m.about;
+    final words = m.wheelNeeded ? 'Turn the wheel to set your margin' : line != null ? 'Only ${shortName(line.description).toLowerCase()}, ${percent?.toStringAsFixed(1) ?? '0.0'}%' : view.uncostedNetMinor > 0 ? 'Every product with a cost' : 'The whole quote';
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(children: [
+          Expanded(child: Text(words, key: const Key('maker-about'), style: const TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.3))),
+          if (!m.wheelNeeded) TextButton(key: const Key('maker-wheel-done'), onPressed: m.shutWheel, child: const Text('Done', style: TextStyle(color: OfficeColors.ink, fontWeight: FontWeight.w600))),
+        ]),
+      ),
+      MarginWheel(value: (percent ?? startAt).clamp(0, wheelMax).toDouble(), usual: line?.usualMarginPercent, enabled: !m.stale && !m.sending, showValue: false, onChanged: m.turn, onEnd: m.letGo),
+    ]);
+  }
 }

@@ -35,3 +35,23 @@ class MakerDetails extends StatelessWidget {
         ]),
       );
 }
+
+/// Why a made quote cannot be worked on here, and what can be done instead.
+class MakerShut extends StatelessWidget {
+  const MakerShut({super.key, required this.why, required this.onAgain, required this.onLook});
+  final String why;
+  final VoidCallback onAgain, onLook;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(why, key: const Key('maker-shut'), style: const TextStyle(fontSize: 16, height: 1.4)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, children: [
+            TextButton(key: const Key('maker-read-again'), onPressed: onAgain, child: const Text('Try again')),
+            TextButton(key: const Key('maker-look'), onPressed: onLook, child: const Text('Look at the quote')),
+          ]),
+        ]),
+      );
+}

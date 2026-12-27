@@ -8,7 +8,8 @@ extension MakingLines on Making {
     finish();
     pending = p;
     open = null;
-    lineOnly = carried = false;
+    aimed = null;
+    carried = false;
     hush();
     _show();
   }
@@ -42,6 +43,7 @@ extension MakingLines on Making {
   double? get _atMargin => (view?.marginPercent ?? -1) < 0 ? null : view!.marginPercent;
 
   void choose(String key) {
+    if (open == null && aimed != null && aimed != key) shutWheel();   // another line now
     final was = open, told = was != null && _typed;
     finish();
     if (was != key) {
@@ -59,7 +61,7 @@ extension MakingLines on Making {
     final was = _typed;
     _typed = false;
     if (lineOnly) {
-      lineOnly = false;
+      aimed = null;
       _changed(tell: was ? (v) => lineSaid(v, key) : null);
     } else if (was) {
       if (asking) {
@@ -81,7 +83,8 @@ extension MakingLines on Making {
       quote.line(r.of!)?.companion(r.itemId!).off = true;
     }
     open = null;
-    lineOnly = _typed = false;
+    aimed = null;
+    _typed = false;
     final words = '${shortName(r.description)} ${r.of == null ? 'removed' : 'left out'}.';
     _changed(tell: (_) => words);
     if (quote.lines.isEmpty) tell(words, undo: true);
@@ -142,37 +145,5 @@ extension MakingLines on Making {
     _mark();
     line.wholePacks = whole;
     _changed(tell: (v) => lineSaid(v, r.key));
-  }
-
-  // ---- the wheel ----
-
-  DraftRow? get about {
-    final r = wheelFor == open ? view?.row(open) : null;
-    return r != null && r.costed ? r : null;
-  }
-
-  double? get percent => turning ?? (about == null ? view?.marginPercent : about!.marginPercent);
-
-  void aim({required bool line}) {
-    if (line == lineOnly) return;
-    lineOnly = line;
-    unawaited(ask());
-  }
-
-  void turn(double v) {
-    _seq++;   // an answer about where the wheel was must not pull it back
-    turning = v;
-    _show();
-  }
-
-  void letGo(double v) {
-    final now = view, wheel = view?.wheel;
-    if (now == null || wheel == null) return;
-    _mark();
-    final line = about;
-    quote.turn(now.rows.where((r) => wheel.keys.contains(r.key)), v);
-    turning = v;
-    _show();
-    _changed(tell: (x) => marginSaid(x, line == null ? null : x.row(line.key)));
   }
 }
