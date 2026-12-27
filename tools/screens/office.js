@@ -74,6 +74,7 @@ async function main() {
   ids.quote = await step('quote', 'quotation.create', { partyId: dube, issuedOn: day(-4), currency: 'ZAR', lines: [line('Click vinyl plank, natural weathered oak, 5 mm', 22, 'm2', 385), line('Fitting labour', 22, 'm2', 95), line('Stair nosing', 6, 'each', 240)] }, ['quotationId', 'documentId', 'id']);
   await step('quote', 'quotation.create', { partyId: naidoo, issuedOn: day(-40), currency: 'ZAR', lines: [line('Laminate cladding', 9, 'm2', 410)] });
 
+  await step('quote', 'quotation.create', { partyId: naidoo, issuedOn: day(-3), currency: 'ZAR', lines: [line('Click vinyl plank, natural weathered oak, 5 mm', 14, 'm2', 385), line('Fitting labour', 14, 'm2', 95)] });   // the scene that compares changes the first open quote, once for each of the three phones
   // two quotes the customer said yes to: one with nothing done about it, one with its deposit asked for and its job planned
   const yes = async (what, metres) => { const id = await step(what, 'quotation.create', { partyId: naidoo, issuedOn: day(-2), currency: 'ZAR', lines: [line(what, metres, 'm2', 385), line('Fitting labour', metres, 'm2', 95)] }, ['quotationId', 'documentId', 'id']); await step(`${what}, accepted`, 'quotation.accept', { quotationId: id }); return id; };
   ids.won = await yes('Stick-down vinyl, natural weathered oak', 31.5); ids.wonLater = await yes('Laminate for the passage', 12);

@@ -15,11 +15,11 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
   _Api({this.mayInvoice = true, this.mayJob = true}) : super(engineResponsesFrom(engineFixtureJson));
   final bool mayInvoice, mayJob;
   final List<Map<String, Object?>> proposed = <Map<String, Object?>>[], asked = <Map<String, Object?>>[];
-  final List<Map<String, Object?>> invoices = <Map<String, Object?>>[];
+  final List<Map<String, Object?>> drawn = <Map<String, Object?>>[];
   Map<String, Object?>? job;
   static const int gross = 1000000;
 
-  int get _left => gross - invoices.fold(0, (t, i) => t + (i['grossMinor']! as int));
+  int get _left => gross - drawn.fold(0, (t, i) => t + (i['grossMinor']! as int));
 
   @override
   Future<EngineResponse> quoteNext(int quotationId, {int? percent, int? amountMinor}) async {
@@ -28,11 +28,11 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
     return _ok(<String, Object?>{
       'quotation': <String, Object?>{'id': 14, 'number': 13, 'status': 'accepted', 'customerId': 3, 'customer': 'Naidoo', 'what': 'Stick-down vinyl', 'grossMinor': gross},
       'percent': p,
-      'deposit': invoices.isEmpty && d < gross ? <String, Object?>{'grossMinor': d, 'restMinor': gross - d} : null,
+      'deposit': drawn.isEmpty && d < gross ? <String, Object?>{'grossMinor': d, 'restMinor': gross - d} : null,
       'depositNot': d >= gross ? 'That is all of it or more, so it is not a deposit. Invoice the whole quotation instead.' : null,
       'leftMinor': _left,
-      'invoices': invoices,
-      'started': invoices.isNotEmpty,
+      'invoices': drawn,
+      'started': drawn.isNotEmpty,
       'job': job,
       'suggested': <String, Object?>{'description': 'Stick-down vinyl (quotation #13)', 'siteAddress': '12 Palm Road'},
       'people': <Object?>[<String, Object?>{'id': 9, 'name': 'Sipho'}],
@@ -58,7 +58,7 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
     final did = proposed.last, p = (did['payload']! as Map).cast<String, Object?>();
     if (did['capability'] == 'quotation.invoice') {
       final amount = p['part'] == 'deposit' ? (p['amountMinor'] as int?) ?? gross * (p['percent']! as int) ~/ 100 : _left;
-      invoices.add(<String, Object?>{'id': 60 + invoices.length, 'number': 55 + invoices.length, 'part': p['part'], 'percent': p['percent'], 'grossMinor': amount, 'outstandingMinor': amount, 'credited': false, 'sent': false, 'opened': false});
+      drawn.add(<String, Object?>{'id': 60 + drawn.length, 'number': 55 + drawn.length, 'part': p['part'], 'percent': p['percent'], 'grossMinor': amount, 'outstandingMinor': amount, 'credited': false, 'sent': false, 'opened': false});
     } else if (did['capability'] == 'job.create') {
       job = <String, Object?>{'id': 4, 'description': p['description'], 'scheduledOn': p['scheduledOn'], 'who': p['assigneeId'] == 9 ? 'Sipho' : null, 'done': false};
     } else {
@@ -70,7 +70,7 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
   @override
   Future<EngineResponse> read(String path) async {
     if (!path.startsWith('/engine/export/share')) return super.read(path);
-    if (!path.contains('look=1')) invoices.last['sent'] = true;
+    if (!path.contains('look=1')) drawn.last['sent'] = true;
     return _ok(<String, Object?>{'url': 'https://x.example/d/invoice-55-abc', 'title': 'Invoice #55', 'to': 'Naidoo', 'businessName': 'X', 'expiresInSeconds': 5184000});
   }
 }
@@ -113,7 +113,7 @@ void main() {
     await t.pumpAndSettle();
     await _tap(t, 'yes-go');
     expect(api.proposed.single, <String, Object?>{'capability': 'quotation.invoice', 'payload': <String, Object?>{'quotationId': 14, 'part': 'deposit', 'percent': 62}});
-    expect(api.invoices, isEmpty, reason: 'nothing before the approval');
+    expect(api.drawn, isEmpty, reason: 'nothing before the approval');
     await _tap(t, 'here-approve');
 
     expect(_words(t, 'yes-next'), 'Send the deposit invoice to Naidoo');
