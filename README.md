@@ -1,1 +1,1 @@
-Pictures of the screens of 48fe980, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.
+Pictures of the screens of eef9640, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.
