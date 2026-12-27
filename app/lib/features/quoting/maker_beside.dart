@@ -16,8 +16,8 @@ const TextStyle _quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, heig
 
 int totalOf(DraftView v) => v.grossMinor ?? v.netMinor;
 
-/// "R1,240.00 more", "R600.00 less", "the same".
-String against(int now, int was) => now == was ? 'the same' : '${randFromMinor((now - was).abs())} ${now > was ? 'more' : 'less'}';
+/// "R1,240.00 more", "R600.00 less", "the same price".
+String against(int now, int was) => now == was ? 'the same price' : '${randFromMinor((now - was).abs())} ${now > was ? 'more' : 'less'}';
 
 Future<T?> _sheet<T>(BuildContext context, Widget child) => showModalBottomSheet<T>(
       context: context,
@@ -120,9 +120,11 @@ class _OthersState extends State<_Others> {
     }
     if (!mounted || mine != _seq) return;
     final on = <int?>{for (final r in m.view!.rows) r.itemId}, like = plain(row.description).toLowerCase().split(RegExp('[^a-z0-9]+')).where((w) => w.length > 3).toSet();
+    // a line in the person's own words may be one of these by name: that is not another one either
+    final named = <String>{for (final r in m.view!.rows) r.description.toLowerCase()};
     int near(DraftProduct p) => like.where(p.name.toLowerCase().contains).length;
     // sold by the same measure, or it cannot take its place; the most alike first
-    final list = got?.where((p) => !on.contains(p.itemId) && (words.isNotEmpty || unitWord(p.unit) == unitWord(row.unit ?? ''))).toList()?..sort((a, b) => near(b) - near(a));
+    final list = got?.where((p) => !on.contains(p.itemId) && !named.contains(p.name.toLowerCase()) && (words.isNotEmpty || unitWord(p.unit) == unitWord(row.unit ?? ''))).toList()?..sort((a, b) => near(b) - near(a));
     setState(() {
       _failed = got == null;
       _found = list?.take(8).toList();

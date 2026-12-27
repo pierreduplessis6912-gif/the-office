@@ -264,7 +264,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
     if (_forCustomer || _m.locked || r.of != null) return null;
     final which = _m.quote.line(r.key)?.which ?? const <DraftWhich>[];
     if (which.isNotEmpty) return MakerWhich(name: shortName(r.description), which: which, onChoose: (w) => _m.settle(r.key, w));
-    if (_m.two || _m.stale || r.key != _m.mainKey) return null;
+    if (_m.two || _m.stale || _m.unsettled != null || r.key != _m.mainKey) return null;
     return Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('maker-compare'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: _m.asking ? null : () => compareAnother(context, _m, r), child: const Text('Compare another product')));
   }
 
