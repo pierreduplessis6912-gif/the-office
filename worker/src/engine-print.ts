@@ -77,11 +77,11 @@ function previewCard(model: PrintModel, picture: string): Response {
 }
 
 /** A QUOTATION behind its link is a page they can answer (quote-page.ts): the options and photos, their choice, and the PDF to keep. [short] is the short address it was opened by, so that every part of the page keeps it. */
-async function quotePage(env: Env, url: URL, model: PrintModel, documentId: number, shareId: string, method: string, short: string | null): Promise<Response | null> {
+async function quotePage(env: Env, url: URL, model: PrintModel, documentId: number, shareId: string, method: string, short: string | null, said?: (documentId: number) => void): Promise<Response | null> {
   const long = `${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}`, own = short && /^\/d\/[a-z0-9-]{10,80}$/.test(short) ? short : null;
   const at = (part: string): string => { if (own) return `${own}/${part}`; const [k, v] = part.split("/"); return `${long}&${k}=${v ?? "1"}`; };
   if (method === "POST") {
-    await chooseOption(env, documentId, shareId, Number(url.searchParams.get("choose")));
+    if (await chooseOption(env, documentId, shareId, Number(url.searchParams.get("choose")))) said?.(documentId);   // the owner's phone is told after the customer's page has answered (push.ts)
     return new Response(null, { status: 303, headers: { Location: own ?? long } });   // the page again, which now says what they chose; going back cannot send it twice
   }
   const photo = url.searchParams.get("photo");
@@ -95,7 +95,7 @@ async function quotePage(env: Env, url: URL, model: PrintModel, documentId: numb
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
-export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null } = {}): Promise<Response> {
+export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null; said?: (documentId: number) => void } = {}): Promise<Response> {
   const wantsPicture = url.searchParams.get("picture") === "1";
   const part = wantsPicture || visit.method === "POST" || url.searchParams.has("photo") || url.searchParams.has("pdf");
   const o = await openShareLink(env, url.pathname, { userAgent: part ? null : userAgent });   // fetching the picture is not the customer opening the document
@@ -105,7 +105,7 @@ export async function handleSharedPage(env: Env, url: URL, userAgent: string | n
     return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
-  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null) : null) ?? await pdfResponse(o.model, env);
+  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null, visit.said) : null) ?? await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

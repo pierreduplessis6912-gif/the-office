@@ -1,11 +1,14 @@
 // ONE BUTTON TO A PDF, for any record or report. It asks the engine for a ten-minute link to the printed page (GET /engine/export/link) and hands that link to the phone's own viewer, exactly as the older documents are opened; the page
 // itself is drawn by the engine from the same read the screen uses, so what is printed is what is shown and what this member may see. The app draws nothing and works out nothing.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/office_theme.dart';
 import '../core/orb_answer.dart' show OrbLetter;
+import '../data/push_news.dart' show PushNews;
 import 'engine_api.dart';
 import 'shared_links_page.dart';
 
@@ -134,6 +137,7 @@ Future<String?> openShareSheet(BuildContext context, EngineApi api, String recor
   final out = await showModalBottomSheet<({bool links, String? said})>(context: context, isScrollControlled: true, builder: (_) => _SendSheet(api: api, record: record, about: about, opener: opener ?? _openOutside, copier: copier ?? _copyToClipboard, links: documentId != null));
   if (out == null) return null;
   if (out.links && context.mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SharedLinksPage(api: api, documentId: documentId)));
+  if (out.said != null && about.title.toLowerCase().startsWith('quot')) unawaited(PushNews.current?.sentAQuote(left: out.said != _copied));   // the moment to ask whether to be told of the answer
   if (out.said == _copied && !quiet) messenger.showSnackBar(const SnackBar(content: Text(_copied)));
   return out.said;
 }

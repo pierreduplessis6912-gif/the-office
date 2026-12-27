@@ -770,6 +770,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What goes with a product](docs/decisions/price-list-load.md) (new)
 - [Limits](docs/decisions/price-list-load.md) (new)
 
+### [notifications](docs/decisions/notifications.md): A customer's yes reaches the phone while the app is closed (4 sections, listed 2026-12-27)
+
+- [What he asked and what there is now (2026-12-27)](docs/decisions/notifications.md) (new)
+- [The rules](docs/decisions/notifications.md) (new)
+- [Turning it on for staging](docs/decisions/notifications.md) (new)
+- [Not built and not proven](docs/decisions/notifications.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (5 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

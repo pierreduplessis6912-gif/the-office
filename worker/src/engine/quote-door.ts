@@ -15,6 +15,7 @@ import { chosenOn, offerOf, optionName } from "./quote-other";
 import { shownPhotos, showFile, type QuotePhoto } from "./quote-photos";
 import { madeOf } from "./quote-reopen";
 import { lineWords } from "./spoken-quote";
+import { wonWaiting } from "./won";
 
 export interface OfferPhoto { n: number; kind: QuotePhoto["kind"]; caption: string }
 export interface OfferOption { name: string; lines: Array<{ what: string; much: string; amount: string }>; net: string; tax: string | null; total: string; deposit: { percent: number; now: string; rest: string } | null; photos: OfferPhoto[] }
@@ -44,6 +45,12 @@ async function tellOn(env: Env): Promise<string | null> { return (await currentC
 export async function offerPhoto(env: Env, documentId: number, n: number): Promise<string | null> {
   const o = await offerOf(env, documentId), p = [...o.photos, ...(o.other?.photos ?? [])][n];
   return p && (await shownPhotos(env, [p])).length ? showFile(env, p.photoId) : null;
+}
+
+/** Who said yes, and to what, while it still waits for approval: the words for the owner's phone (push.ts). */
+export async function saidYes(env: Env, documentId: number): Promise<{ customer: string; taken: string | null; number: number } | null> {
+  const y = (await wonWaiting(env, businessToday())).find((w) => w.what === "said_yes" && w.id === documentId);
+  return y ? { customer: y.customer, taken: y.taken, number: y.number } : null;
 }
 
 /** The customer says which one they would like. Said twice, or on a quotation that no longer stands, nothing more happens. */

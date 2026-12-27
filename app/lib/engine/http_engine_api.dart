@@ -22,13 +22,14 @@ import '../data/approvable.dart' show HeldEdits, PendingOne;
 import '../data/finder.dart';
 import '../data/own_card.dart';
 import '../data/papers.dart';
+import '../data/push_news.dart' show PushApi;
 import '../data/problem_report.dart';
 import '../data/read_cache.dart';
 import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
+class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi, PushApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;

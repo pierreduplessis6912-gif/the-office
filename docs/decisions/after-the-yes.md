@@ -32,4 +32,4 @@ Pierre, 19:34: "Do the deposit on the quote first, then I think an approved quot
 - **A customer's yes stands on Home**, in one card above the orb, however many there are. It stays while it waits for approval and, once approved, until a job or an invoice was made. It cannot be waved away. Declining it takes it off. This is the one exception to Home being only the orb, the embers, the keyboard and Everything.
 - It is also first under Approve, first in the list of quotes ("They said yes"), and the first thing under what needs attention. Home reads again whenever the app is opened or come back to.
 - After choosing, the customer can press "Tell them on WhatsApp too". That sends an ordinary message from their own phone to the business's number, so it reaches the owner with the app closed.
-- **Not built:** an alert on the phone while the app is closed. That needs a push service (Firebase), which the app does not have.
+- An alert on the phone while the app is closed: [notifications.md](notifications.md).

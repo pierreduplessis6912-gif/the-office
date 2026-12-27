@@ -1,4 +1,6 @@
 // The orb loop as one screen: home, speak, answer, and the way into approvals and the embers' lists. It composes the pieces and holds no logic of its own (that is loop_controller.dart); the engine is reached only through the EngineApi it is given.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/motion.dart';
@@ -20,6 +22,7 @@ import '../../data/orb_asker.dart';
 import '../../data/papers.dart';
 import '../../data/phone_alerts.dart';
 import '../../data/phone_calendar.dart';
+import '../../data/push_news.dart';
 import '../../data/reminders.dart';
 import '../../data/stock.dart';
 import '../../data/speech_input.dart';
@@ -38,7 +41,10 @@ import 'thinking_view.dart';
 import 'yes_card.dart';
 
 class LoopScreen extends StatefulWidget {
-  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.voice, this.alerts, this.phoneCalendar, this.record, this.found, this.find, this.go});
+  const LoopScreen({super.key, required this.api, this.rooms, this.speech, this.voice, this.alerts, this.phoneCalendar, this.record, this.found, this.find, this.go, this.news});
+
+  /// What the phone was told while this app was closed, or is told while it is open; null where there is none (tests, the web).
+  final PushNews? news;
 
   /// The page the person asked to have opened, by its key or its record; given by the app's joining file.
   final GoDoor? go;
@@ -73,6 +79,7 @@ class LoopScreen extends StatefulWidget {
 }
 
 class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
+  List<StreamSubscription<News>> _news = const <StreamSubscription<News>>[];
   late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech, voice: widget.voice, onGo: _goTo);
   List<AttentionEntry> _attention = <AttentionEntry>[], _said = <AttentionEntry>[];
 
@@ -118,19 +125,40 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _c.refresh();
+    final news = widget.news, first = news?.takeFirst();
+    if (news != null) _news = <StreamSubscription<News>>[news.tapped.listen(_openNews), news.arrived.listen(_showNews)];
+    if (first != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openNews(first));
   }
 
   /// Back in the app after something else: a customer may have said yes meanwhile.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _c.refresh();
+    if (state != AppLifecycleState.resumed) return;
+    _c.refresh();
+    unawaited(widget.news?.back());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    for (final s in _news) {
+      unawaited(s.cancel());
+    }
     _c.dispose();
     super.dispose();
+  }
+
+  /// A notification was tapped: the page it is about.
+  void _openNews(News n) {
+    final page = mounted ? widget.record?.call(n.open, n.id) : null;
+    if (page != null) _open(page);
+  }
+
+  /// One came while the app is open, on whatever page: Android shows nothing then, so the app says it.
+  void _showNews(News n) {
+    if (!mounted) return;
+    _c.refresh();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(n.title), action: n.open == 'test' ? null : SnackBarAction(label: 'Open', onPressed: () => _openNews(n))));
   }
 
   Future<void> _open(Widget page) async {

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: "set, remove or verify (the Moonshot key; verify lists only whether the secret NAME is configured on the staging Worker) | route-set or route-clear (THE MODEL SWITCH, below)"
+        description: "set, remove or verify (the Moonshot key; verify lists only whether the secret NAME is configured on the staging Worker) | route-set or route-clear (THE MODEL SWITCH, below) | news-set or news-remove (notifications to a closed app, docs/decisions/notifications.md)"
         required: true
         default: "set"
       routes:
@@ -25,6 +25,8 @@ jobs:
       MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API__KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      FIREBASE_APP_CONFIG: ${{ secrets.FIREBASE_APP_CONFIG }}
       ACTION: ${{ inputs.action }}
       ROUTES: ${{ inputs.routes }}
     steps:
@@ -53,6 +55,30 @@ jobs:
               try:
                   with urllib.request.urlopen(req, timeout=60) as r: print(act, "status", r.status)
               except urllib.error.HTTPError as e: print(act, "status", e.code); sys.exit(1)
+              print("takes effect at the next staging deploy")
+              sys.exit(0)
+          # NEWS TO A CLOSED APP (worker/src/push.ts): the two Firebase files, whole, from the repo secrets of the same names. Checked here for shape, so a half-pasted file is refused; only the check's outcome is printed, never a value.
+          if act in ("news-set", "news-remove"):
+              WANT = {"FIREBASE_SERVICE_ACCOUNT": ("project_id", "client_email", "private_key"), "FIREBASE_APP_CONFIG": ("project_info", "client")}
+              files = {}
+              for name, keys in WANT.items():
+                  if act == "news-remove": break
+                  raw = os.environ.get(name, "")
+                  if not raw: print("no repo secret called", name); sys.exit(1)
+                  try: files[name] = json.loads(raw)
+                  except Exception: print(name, "is not the whole file: it does not read as JSON"); sys.exit(1)
+                  if not isinstance(files[name], dict) or any(k not in files[name] for k in keys): print(name, "is not the right file: it should hold", ", ".join(keys)); sys.exit(1)
+              if files:
+                  app = files["FIREBASE_APP_CONFIG"]
+                  if app["project_info"].get("project_id") != files["FIREBASE_SERVICE_ACCOUNT"]["project_id"]: print("the two files are from different Firebase projects"); sys.exit(1)
+                  names = [((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") for c in app["client"]]
+                  if not names or names[0] != "za.co.websitehub.the_office_live_staging": print("the first app in FIREBASE_APP_CONFIG must be za.co.websitehub.the_office_live_staging, and it is", names[:1]); sys.exit(1)
+              for name in WANT:
+                  if files: req = urllib.request.Request(base, data=json.dumps({"name": name, "text": json.dumps(files[name], separators=(",", ":")), "type": "secret_text"}).encode(), method="PUT", headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
+                  else: req = urllib.request.Request(base + "/" + name, method="DELETE", headers={"Authorization": "Bearer " + tok})
+                  try:
+                      with urllib.request.urlopen(req, timeout=60) as r: print(act, name, "status", r.status)
+                  except urllib.error.HTTPError as e: print(act, name, "status", e.code); sys.exit(1)
               print("takes effect at the next staging deploy")
               sys.exit(0)
           if act == "verify":

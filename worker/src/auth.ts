@@ -851,6 +851,9 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   // A member's own devices: see them, sign one or all out (devices.ts). Every role may, because it only ever touches the caller's own sessions.
   { method: "GET", path: /^\/auth\/devices$/ },
   { method: "POST", path: /^\/auth\/devices\/(revoke|revoke-all)$/ },
+  // News to the member's own closed app (push.ts): what this phone needs, its address, off, and a test. Only ever the caller's own session; who is told WHAT is decided when something happens, by what each member may do.
+  { method: "GET", path: /^\/auth\/push$/ },
+  { method: "POST", path: /^\/auth\/push(\/(off|test))?$/ },
   { method: "POST", path: /^\/auth\/stepup\/(start|exchange)$/ },   // a member proves it is them again before a money approval (signin.ts)
   // The engine's record view and its proposals (worker/src/engine): any member may ASK. What a record shows is decided per kind (a record the member may not see answers as one that does not exist) and a proposal is
   // checked against the engine permission of its capability at the door; the mode gate refuses both in a business that does not use the engine.

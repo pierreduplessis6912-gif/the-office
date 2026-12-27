@@ -56,6 +56,7 @@ import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
 import { handleSignInExchange, handleStepUpExchange, handleStepUpStart, signedInRedirect, stepUpCallback } from "./signin";
 import { listDevices, revokeAllDevices, revokeDevice } from "./devices";
+import { handlePush, isPushDoor, tellSaidYes } from "./push";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
 import { runGuarded } from "./frontdoor";
@@ -513,7 +514,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (request.method === "GET" && /^\/engine\/print\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSignedPrint(env, url);
     // A customer's page, opened by a 60-day signed link: one document, no sign-in, nothing about who made it (engine/print-door.ts).
     // A POST is the one thing they can say there: which option of a quotation they would like (engine/quote-door.ts).
-    if ((request.method === "GET" || (request.method === "POST" && url.searchParams.has("choose"))) && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"), { method: request.method, short: request.headers.get("X-Short-Link") });
+    if ((request.method === "GET" || (request.method === "POST" && url.searchParams.has("choose"))) && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"), { method: request.method, short: request.headers.get("X-Short-Link"), said: (id) => ctx.waitUntil(tellSaidYes(env, id).catch(() => 0)) });
     // The business card, opened by its own address (card-link.ts): no sign-in, and only what the business chose to show (engine-card.ts).
     if (request.method === "GET" && isPublicCard(url.pathname)) return handlePublicCard(env, url);
     if (url.pathname === "/channels/sms") return handleSms(request, env);   // the provider's own calls: signed, checked by the door itself (engine/sms.ts)
@@ -2040,6 +2041,8 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       const body = (await request.json().catch(() => ({}))) as { keepThisDevice?: unknown };
       return Response.json({ status: "signed_out", count: await revokeAllDevices(env, me.email, body.keepThisDevice === true ? me.sid : undefined) });
     }
+
+    if (isPushDoor(url.pathname)) return handlePush(request, env, ctx, url.pathname);   // news to a closed app (push.ts)
 
     if (url.pathname === "/auth/logout" && request.method === "POST") {
       return new Response(null, {

@@ -9,6 +9,8 @@ import 'data/phone_alerts_platform.dart';
 import 'data/phone_calendar.dart';
 import 'data/phone_calendar_platform.dart';
 import 'data/problem_report.dart';
+import 'data/push_news.dart';
+import 'data/push_phone_platform.dart';
 import 'data/speech_input.dart';
 import 'data/speech_input_device.dart';
 import 'features/business/details_page.dart';
@@ -67,11 +69,14 @@ import 'features/team/team_page.dart';
 
 class LiveHome {
   /// The rest is for the pictures of the screens (app/test_screens): another way to the engine, and stand-ins for what only a phone has.
-  LiveHome(this.pages, {this.engine, SpeechInput? speech, PhoneAlerts? alerts, PhoneCalendar? phoneCalendar, DailySummary? summary})
+  LiveHome(this.pages, {this.engine, SpeechInput? speech, PhoneAlerts? alerts, PhoneCalendar? phoneCalendar, DailySummary? summary, PushPhone? push})
       : _speech = speech,
         _alerts = alerts ?? createPhoneAlerts(),
         _phoneCalendar = phoneCalendar ?? createPhoneCalendar(),
-        _summary = summary ?? createDailySummary();
+        _summary = summary ?? createDailySummary(),
+        _news = PushNews(push ?? createPushPhone()) {
+    PushNews.current = _news;
+  }
   final HttpEngineApi Function(String token)? engine;
 
   /// The orb over every page: it is given its ears and its way to ask here, once somebody is signed in.
@@ -84,6 +89,8 @@ class LiveHome {
   final PhoneAlerts _alerts;
   final PhoneCalendar _phoneCalendar;
   final DailySummary _summary;
+  final PushNews _news;
+  String? _newsFor;
   StepUp? _stepUp;
   String? _stepUpToken;
 
@@ -102,6 +109,10 @@ class LiveHome {
     final voice = _voice ??= VoiceMode(DeviceSpeechOutput(), awake: DeviceScreenAwake());
     _front ??= AppLifecycleListener(onHide: () { voice.away(true); unawaited(_speech?.stop()); }, onShow: () => voice.away(false));
     final api = engine?.call(token) ?? _engine(officeApiBase, token);
+    if (_newsFor != token) {
+      _newsFor = token;
+      unawaited(_news.start(api));
+    }
     final found = foundDoorFor(api);
     void leave() {
       if (voice.on) voice.flip();
@@ -109,7 +120,7 @@ class LiveHome {
       onSignOut();
     }
 
-    final rooms = officeRooms(api, summary: _summary, onSignOut: leave), go = pageDoor(api, rooms, found);
+    final rooms = officeRooms(api, summary: _summary, news: _news, onSignOut: leave), go = pageDoor(api, rooms, found);
     pages.house = OrbHouse(
       ask: (page) => OrbAsker.at(api, page.scope).ask,
       speech: _speech,
@@ -122,7 +133,7 @@ class LiveHome {
     return WelcomeGate(
       api: api,
       card: (_) => CardScreen(api: api, details: (_) => _details(api)),
-      child: LoopScreen(api: api, speech: _speech, voice: voice, alerts: _alerts, phoneCalendar: _phoneCalendar, rooms: rooms, go: go, record: homeDoor(api), found: found, find: (_) => FindPage(api: api, door: found)),
+      child: LoopScreen(api: api, speech: _speech, voice: voice, alerts: _alerts, phoneCalendar: _phoneCalendar, news: _news, rooms: rooms, go: go, record: homeDoor(api), found: found, find: (_) => FindPage(api: api, door: found)),
     );
   }
 }
@@ -185,7 +196,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
     };
 
 /// Every room behind Everything. There is no other list of the app's pages: what is not reached from here, from Find or from Home cannot be reached at all.
-OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required VoidCallback onSignOut}) {
+OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews? news, required VoidCallback onSignOut}) {
   final door = foundDoorFor(api);
   Widget addList(BuildContext _) => RoomPage(name: 'Add a list', from: 'Back', tabs: [RoomTab('import', 'Add a list', (_) => ImportPage(api: api))]);
   void open(BuildContext c, WidgetBuilder page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: page));
@@ -202,7 +213,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, required 
       RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
       RoomTab('review', 'Review my business', (_) => ReviewRoom(api: a)),
     ]),
-    settings: (a, _) => SettingsPage(api: a, summary: summary, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [
+    settings: (a, _) => SettingsPage(api: a, summary: summary, news: news, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [
       SettingsEntry('Your business details', (_) => BusinessDetailsPage(api: a), note: 'Name, address, where it is on the map, VAT'),
       SettingsEntry('Logo and documents', (_) => StationeryRoom(api: a), note: 'How your quotes and invoices look'),
       SettingsEntry('Your business card', (_) => CardPage(api: a, details: (_) => _details(a)), note: 'A page to send instead of a paper card'),

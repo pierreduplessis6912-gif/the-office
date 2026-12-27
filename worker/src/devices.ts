@@ -71,3 +71,32 @@ export async function revokeAllDevices(env: Env, email: string, keepSid?: string
   liveUntil.clear();
   return n;
 }
+
+// Where a phone can be told something while the app is closed (push.ts): an address from Google, kept with the session it came from, so a phone that is signed out is not told anything any more. A session that only ran out of
+// time is still told (until its row goes, 60 days): its owner never said stop, and a yes that nobody hears of is the thing this is for. The news holds no amount, and opening it asks for the sign-in.
+const PUSH_READY = new WeakSet<object>();
+async function ensurePush(env: Env): Promise<void> {
+  const key = env.OFFICE_DB as unknown as object;
+  if (PUSH_READY.has(key)) return;
+  await ensure(env);
+  try { await env.OFFICE_DB.prepare("SELECT push_token FROM device_sessions LIMIT 1").all(); } catch { await env.OFFICE_DB.prepare("ALTER TABLE device_sessions ADD COLUMN push_token TEXT").run(); }
+  PUSH_READY.add(key);
+}
+
+/** One address, one session: the same phone signed in again, or by somebody else, takes it along. */
+export async function savePush(env: Env, email: string, sid: string, token: string): Promise<boolean> {
+  await ensurePush(env);
+  await env.OFFICE_DB.prepare("UPDATE device_sessions SET push_token = NULL WHERE push_token = ? AND sid <> ?").bind(token, sid).run();
+  await env.OFFICE_DB.prepare("UPDATE device_sessions SET push_token = ? WHERE sid = ? AND email = ? AND revoked_at IS NULL").bind(token, sid, email).run();
+  return (await env.OFFICE_DB.prepare("SELECT push_token FROM device_sessions WHERE sid = ? AND email = ?").bind(sid, email).first<{ push_token: string | null }>())?.push_token === token;
+}
+
+export async function forgetPush(env: Env, sid: string): Promise<void> {
+  await ensurePush(env);
+  await env.OFFICE_DB.prepare("UPDATE device_sessions SET push_token = NULL WHERE sid = ?").bind(sid).run();
+}
+
+export async function pushDevices(env: Env, email: string): Promise<Array<{ sid: string; address: string }>> {
+  await ensurePush(env);
+  return (await env.OFFICE_DB.prepare("SELECT sid, push_token AS address FROM device_sessions WHERE email = ? AND revoked_at IS NULL AND push_token IS NOT NULL AND created_at >= ?").bind(email, Date.now() - KEEP_MS).all<{ sid: string; address: string }>()).results;
+}
