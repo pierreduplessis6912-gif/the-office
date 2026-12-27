@@ -4,45 +4,5 @@
   "screen": "97 comparing on a made quote",
   "wrong": [],
   "stopped": "Bad state: No element"
- },
- {
-  "phone": "large",
-  "screen": "97 comparing on a made quote",
-  "wrong": [],
-  "stopped": "Bad state: No element"
- },
- {
-  "phone": "letters",
-  "screen": "93 one sentence quote",
-  "wrong": [
-   "A RenderFlex overflowed by 6.0 pixels on the bottom. at Column features/quoting/maker_photos.dart:71:18"
-  ]
- },
- {
-  "phone": "letters",
-  "screen": "98 which one",
-  "wrong": [
-   "A RenderFlex overflowed by 6.0 pixels on the bottom. at Column features/quoting/maker_photos.dart:71:18"
-  ]
- },
- {
-  "phone": "letters",
-  "screen": "94 making a quote",
-  "wrong": [
-   "A RenderFlex overflowed by 6.0 pixels on the bottom. at Column features/quoting/maker_photos.dart:71:18"
-  ]
- },
- {
-  "phone": "letters",
-  "screen": "97 comparing on a made quote",
-  "wrong": [],
-  "stopped": "Bad state: No element"
- },
- {
-  "phone": "letters",
-  "screen": "96 what goes with it",
-  "wrong": [
-   "A RenderFlex overflowed by 6.0 pixels on the bottom. at Column features/quoting/maker_photos.dart:71:18"
-  ]
  }
 ]
