@@ -1,18 +1,20 @@
 {
- "commit": "c620594",
- "when": "2026-12-27T09:27:29.287026+00:00",
+ "commit": "2f2fffb",
+ "when": "2026-12-27T09:56:49.387335+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/core/rooms_test.dart: Settings: every page opens, and signing out leaves nothing of the business open (failed)"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 981 tests passed."
+  "::error::982 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
