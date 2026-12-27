@@ -69,32 +69,32 @@ class MakerDock extends StatelessWidget {
     final inHouse = view.costShown && !forCustomer, vat = view.pricesAre != 'no_vat';
     const quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.3);
     final what = gross == null ? 'Total before VAT' : vat ? 'Total with VAT' : 'Total, no VAT';
+    final label = view.pricesAre.isEmpty || forCustomer || m.locked
+        ? Text(what, style: quiet)
+        : Row(mainAxisSize: MainAxisSize.min, children: [
+            Flexible(child: Text(what, style: quiet)),
+            const SizedBox(width: 2),
+            Semantics(label: 'VAT on this quote', child: SizedBox(height: 40, width: 54, child: FittedBox(child: Switch(key: const Key('maker-vat'), value: vat, activeTrackColor: const Color(0xFF2F6B46), onChanged: m.sending ? null : m.setVat)))),
+          ]);
+    final total = FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(randFromMinor(gross ?? net), key: const Key('maker-total'), style: officeFigure(size: 28)));
+    final plainly = w == null || typing || m.locked || m.pending != null || view.marginPercent == null;
+    final keeps = !inHouse || view.costedLines == 0
+        ? null
+        : plainly
+            ? Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(view.uncostedNetMinor > 0 ? 'Kept on products' : 'You keep', style: quiet),
+                Text(randFromMinor(kept), key: const Key('maker-kept'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kept < 0 ? OfficeColors.orb : const Color(0xFF2F6B46))),
+              ])
+            : KeepButton(percent: '${(at == null ? view.marginPercent! : w.margins[at] ?? 0).toStringAsFixed(1)}%', kept: randFromMinor(kept), loses: kept < 0, open: m.wheelShown, beat: m.folded, onTap: m.sending ? null : m.wheelShown ? m.shutWheel : m.openWheel);
+    // on a narrow phone the words get a line of their own, and with large letters the button does too: the total is never made small for them
+    final folded = keeps is KeepButton && !m.wheelShown, large = folded && MediaQuery.textScalerOf(context).scale(14) > 16, narrow = folded && !large && MediaQuery.sizeOf(context).width < 390;
     return <Widget>[
-      Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (view.pricesAre.isEmpty || forCustomer || m.locked)
-              Text(what, style: quiet)
-            else
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(child: Text(what, style: quiet)),
-                const SizedBox(width: 2),
-                Semantics(label: 'VAT on this quote', child: SizedBox(height: 40, width: 54, child: FittedBox(child: Switch(key: const Key('maker-vat'), value: vat, activeTrackColor: const Color(0xFF2F6B46), onChanged: m.sending ? null : m.setVat)))),
-              ]),
-            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(randFromMinor(gross ?? net), key: const Key('maker-total'), style: officeFigure(size: 28))),
-          ]),
-        ),
-        if (inHouse && view.costedLines > 0) ...[
-          const SizedBox(width: 10),
-          if (w == null || typing || m.locked || m.pending != null || view.marginPercent == null)
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(view.uncostedNetMinor > 0 ? 'Kept on products' : 'You keep', style: quiet),
-              Text(randFromMinor(kept), key: const Key('maker-kept'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kept < 0 ? OfficeColors.orb : const Color(0xFF2F6B46))),
-            ])
-          else
-            KeepButton(percent: '${(at == null ? view.marginPercent! : w.margins[at] ?? 0).toStringAsFixed(1)}%', kept: randFromMinor(kept), loses: kept < 0, open: m.wheelShown, beat: m.folded, onTap: m.sending ? null : m.wheelShown ? m.shutWheel : m.openWheel),
-        ],
+      if (narrow) Align(alignment: Alignment.centerLeft, child: label),
+      Row(crossAxisAlignment: narrow ? CrossAxisAlignment.center : CrossAxisAlignment.end, children: [
+        Expanded(child: narrow ? total : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [label, total])),
+        if (keeps != null && !large) ...[const SizedBox(width: 10), keeps],
       ]),
+      if (large) Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 4), child: keeps)),
       AnimatedSize(
         duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 200),
         alignment: Alignment.topCenter,
