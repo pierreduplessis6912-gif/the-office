@@ -6,9 +6,10 @@ import { documentTotals, outstandingForDocument } from "./ledger";
 import { invokeRead, type Member } from "./operations";
 import { amount, dayWords } from "./payment-reminder";
 import { documentTotals as totalOf } from "./money";
-import { quotationLines } from "./quotations";
+import { quotationLines, quotationSummary } from "./quotations";
 import { offerOf, optionName } from "./quote-other";
 import { madeOf } from "./quote-reopen";
+import { madeFrom, whatWasTaken } from "./won";
 
 export interface ShareTo { name: string | null; phone: string | null; message: string }
 
@@ -29,5 +30,8 @@ export async function shareMessage(env: Env, member: Member, documentId: number,
   const owed = d.kind === "invoice" ? await outstandingForDocument(env, documentId) : null, due = owed ? await recordedDueOn(env, documentId) : null;
   const more = d.kind === "invoice" ? ` ${(owed! > 0 ? `${amount(owed!)} is still to be paid${due ? (due < today ? `. It was due on ${dayWords(due)}` : `, due on ${dayWords(due)}`) : ""}.` : "It is paid in full, thank you.")}`
     : d.kind === "quotation" ? await quoted(env, documentId) : "";
-  return { name, phone: text("phone"), message: `Hi${name ? ` ${name}` : ""}\n\nHere is ${what}${from}.${more}` };
+  // made from a quotation they said yes to: thank them, and say which part this is
+  const made = d.kind === "invoice" ? await madeFrom(env, documentId) : null, q = made && made.part !== "balance" ? await quotationSummary(env, made.quotationId) : null;
+  const thanks = q ? `Thank you for choosing ${await whatWasTaken(env, q, await quotationLines(env, q.id))}.\n\n` : "", which = made?.part === "deposit" ? ` for the ${made.percent !== null ? `${made.percent}% ` : ""}deposit` : made?.part === "balance" ? " for the balance" : "";
+  return { name, phone: text("phone"), message: `Hi${name ? ` ${name}` : ""}\n\n${thanks}Here is ${what}${which}${from}.${more}` };
 }

@@ -1,11 +1,12 @@
 // The quote page's doors over HTTP, apart from the rest of the client (engine/http_engine_api.dart mixes this in and sends the requests).
 import '../engine/engine_api.dart';
+import 'after_yes.dart';
 import 'quote_draft.dart';
 import 'quote_made.dart';
 import 'quote_photos.dart';
 import 'quote_said.dart';
 
-mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi {
+mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi {
   /// A POST that only works something out: nothing is recorded, so nothing read before is out of date.
   Future<EngineResponse> askEngine(String path, Map<String, Object?> body);
 
@@ -17,6 +18,8 @@ mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePh
   Future<EngineResponse> quoteDraft(Map<String, Object?> draft) => askEngine('/engine/quotes/draft', draft);
   @override
   Future<EngineResponse> quoteReopen(int quotationId) => askEngine('/engine/quotes/reopen', <String, Object?>{'quotationId': quotationId});
+  @override
+  Future<EngineResponse> quoteNext(int quotationId, {int? percent, int? amountMinor}) => askEngine('/engine/quotes/next', <String, Object?>{'quotationId': quotationId, if (amountMinor != null) 'amountMinor': amountMinor else if (percent != null) 'percent': percent});
   @override
   Future<EngineResponse> quoteProducts(String text, {double? marginPercent}) => askEngine('/engine/quotes/products', <String, Object?>{'text': text, if (marginPercent != null) 'marginPercent': marginPercent});
   @override

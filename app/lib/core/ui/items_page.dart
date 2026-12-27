@@ -11,7 +11,7 @@ import 'drill_sheet.dart';
 import 'orb_view.dart';
 
 /// What the button on an item says: where it goes.
-String _openWords(AttentionEntry i) => i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill') ? 'Open the bill' : 'Open the invoice');
+String _openWords(AttentionEntry i) => i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill_') ? 'Open the bill' : i.kind.startsWith('quote_') || i.kind == 'balance_to_invoice' ? 'Open the quote' : 'Open the invoice');
 
 class ItemsPage extends StatefulWidget {
   const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.everythingWords = 'Open Everything', this.onRemind, this.onOpen, this.embedded = false});

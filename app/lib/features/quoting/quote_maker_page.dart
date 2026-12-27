@@ -12,6 +12,7 @@ import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/goes_with.dart' show GoesWithPage;
+import '../../data/after_yes.dart' show AfterYesApi;
 import '../../data/approvable.dart' show Approvable;
 import '../../data/draft_keeper.dart';
 import '../../data/orb_asker.dart';
@@ -23,6 +24,7 @@ import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
 import '../../engine/shared_links_page.dart' show SharedLinksPage;
+import 'after_yes_page.dart';
 import 'maker_beside.dart';
 import 'maker_customer.dart';
 import 'maker_details.dart';
@@ -148,7 +150,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
       case NextStep.accepted:
         await _whichTaken();
       case NextStep.done:
-        await Navigator.of(context).maybePop();
+        await _afterYes();
     }
   }
 
@@ -204,10 +206,14 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
     _m.busy(false, why: sent.problem);
     if (sent.approved && await _m.load()) {
       _m.tell('Accepted. Well done.');
+      if (widget.api is AfterYesApi) await _afterYes();
     } else if (sent.said != null && sent.problem == null) {
       _m.tell(sent.said!);
     }
   }
+
+  /// What the yes still has to become: the deposit, the job, the balance.
+  Future<void> _afterYes() async => widget.api is AfterYesApi ? Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: widget.api, quotationId: _m.made!.id))) : Navigator.of(context).maybePop();
 
   // ---- leaving ----
 

@@ -1,5 +1,6 @@
 // WHAT THE ORB ANSWERS OPEN QUESTIONS FROM (docs/decisions/orb-ask.md): what was spent and where, a customer's statement, what sold and what it earned against an earlier period, and the story with one customer or supplier. Each reads the facts, works its
 // figures out here and nowhere else, names the dates it covers and the records behind it, and says what it could not know. None of them says WHY something happened: they give what was written down and what the records show, and say when no reason is on record.
+import type { Share } from "./won";
 import type { Env } from "../types";
 import { allBills } from "./bills";
 import { openProblems } from "./deliveries";
@@ -97,12 +98,15 @@ export type SalesSort = (typeof SALES_SORTS)[number];
 interface Sold { key: string; name: string; itemId: number | null; quantityMilli: number; netMinor: number; costedNetMinor: number; costMinor: number; invoices: Set<number> }
 async function sold(env: Env, r: { from: string; to: string }, words: string[]): Promise<Map<string, Sold>> {
   const cost = new Map((await marginReport(env, r)).map((l) => [`${l.invoiceId}/${l.lineNo}`, l])), out = new Map<string, Sold>(), names = new Map<number, { name: string; sku: string }>();
-  for (const l of await many<{ id: number; line_no: number; description: string; quantity_milli: number; unit_price_minor: number }>(env, "SELECT d.id, l.line_no, l.description, l.quantity_milli, l.unit_price_minor FROM eng_document d JOIN eng_document_line l ON l.document_id = d.id WHERE d.kind = 'invoice' AND d.direction = 'sell' AND d.issued_on >= ? AND d.issued_on <= ? AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) ORDER BY d.id, l.line_no", r.from, r.to)) {
-    const m = cost.get(`${l.id}/${l.line_no}`), itemId = m?.itemId ?? null;
+  const lines = await many<{ id: number; line_no: number; description: string; quantity_milli: number; unit_price_minor: number; share: string | null }>(env, "SELECT d.id, json_extract(d.terms_json, '$.quotation.share') AS share, l.line_no, l.description, l.quantity_milli, l.unit_price_minor FROM eng_document d JOIN eng_document_line l ON l.document_id = d.id WHERE d.kind = 'invoice' AND d.direction = 'sell' AND d.issued_on >= ? AND d.issued_on <= ? AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) ORDER BY d.id, l.line_no", r.from, r.to);
+  // a deposit or a balance says "Deposit on quotation #13"; what of each product it stands for is kept with it (won.ts), and that is what was sold
+  const each = lines.flatMap((l) => (l.share === null ? [{ ...l, itemId: undefined as number | null | undefined, net: lineNetMinor(l.quantity_milli, l.unit_price_minor) }] : l.line_no !== 1 ? [] : (JSON.parse(l.share) as Share[]).map((s) => ({ ...l, description: s.description, quantity_milli: s.quantityMilli, itemId: s.itemId as number | null | undefined, net: s.netMinor }))));
+  for (const l of each) {
+    const m = l.itemId === undefined ? cost.get(`${l.id}/${l.line_no}`) : undefined, itemId = l.itemId === undefined ? m?.itemId ?? null : l.itemId;
     if (itemId !== null && !names.has(itemId)) { const i = await itemProfile(env, itemId); names.set(itemId, { name: i?.name ?? l.description, sku: i?.sku ?? "" }); }
     const item = itemId === null ? null : names.get(itemId)!, name = item?.name ?? l.description.trim().replace(/\s+/g, " "), hay = `${name} ${item?.sku ?? ""} ${l.description}`.toLowerCase();
     if (!words.every((w) => hay.includes(w))) continue;
-    const key = itemId !== null ? `i${itemId}` : `d${name.toLowerCase()}`, net = lineNetMinor(l.quantity_milli, l.unit_price_minor);
+    const key = itemId !== null ? `i${itemId}` : `d${name.toLowerCase()}`, net = l.net;
     const s = out.get(key) ?? { key, name, itemId, quantityMilli: 0, netMinor: 0, costedNetMinor: 0, costMinor: 0, invoices: new Set<number>() };
     s.quantityMilli += l.quantity_milli; s.netMinor += net; s.invoices.add(l.id);
     if (m && m.costed === "full") { s.costedNetMinor += net; s.costMinor += m.costMinor; }

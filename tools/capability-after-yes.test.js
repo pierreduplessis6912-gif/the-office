@@ -1,0 +1,112 @@
+// AFTER THE YES (docs/decisions/after-the-yes.md): a deposit, the job and the balance from a quotation the customer accepted. Pinned: the parts of a quotation come to the quotation to the cent, for every percentage and for lines whose VAT was rounded one by one; nothing is invoiced before the yes, twice, or past the
+// whole; a credited invoice can be made again; what each product sold stays known though the invoice only says "Deposit"; the job made from the quotation carries it and its invoices, and a deposit that is paid does not mark the work done; the customer is told the number they know.
+const kit = require('./engine-kit.js');
+
+module.exports = kit.guard('after the yes', async ({ check }) => {
+  const eng = kit.loadEngine(), { facts } = eng, print = kit.bundle('engine/print.ts', 'print-y'), won = kit.bundle('engine/won.ts', 'won-y'), money = kit.bundle('engine/money.ts', 'money-y'), story = kit.bundle('engine/story.ts', 'story-y'), outer = kit.bundle('engine-print.ts', 'engine-print-y');
+  const auth = kit.bundle('auth.ts', 'auth-y'), contracts = kit.bundle('capability-contract.ts', 'contract-y'), cards = kit.bundle('engine/held-card.ts', 'held-card-y');
+  const w = kit.makeWorld(); w.configure({ mode: 'engine', available: eng.capabilities.CAPABILITY_IDS, currency: 'ZAR' }); w.env.SESSION_SECRET = 's'.repeat(40);
+  const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 }, owner = { email: 'owner@example.com', caps: auth.ROLE_CAPABILITIES.owner };
+  const row = (sql, ...b) => w.env.OFFICE_DB.prepare(sql).bind(...b).first(), rand = print.rand;
+  const propose = (capability, p, member = owner) => contracts.proposeCapability(w.env, { capability, payload: p, transcript: 't', member });
+  const confirm = async (id) => { const a = await row('SELECT id, type, payload FROM pending_actions WHERE id = ?', id); return contracts.executeThroughContract(w.env, contracts.contractForHeldType(a.type), a, owner); };
+  const cardOf = async (id) => { const a = await row('SELECT * FROM pending_actions WHERE id = ?', id); return (await cards.withCards(w.env, [{ ...a, payload: JSON.parse(a.payload) }], owner.caps, owner.email))[0].card.lines; };
+  const doIt = async (capability, p) => { const h = await propose(capability, p); if (h.status !== 'held') return h; const r = await confirm(h.actionId); return r.body.outcome ?? r.body; };
+  const read = async (id, params = {}, member = owner) => { const o = await eng.operations.invokeRead(w.env, member, id, params); return o.status === 'ok' ? o.result : o; };
+  const today = eng.capabilities.businessToday();
+
+  // ---- the split, on its own: whatever the lines, whatever the part, the two come to the whole
+  const lineOf = (n, bp) => ({ quantityMilli: 1000, unitPriceMinor: n, taxBp: bp });
+  let worst = 0, tried = 0, uneven = 0;
+  for (let k = 0; k < 400; k++) {
+    const bp = k % 5 === 0 ? 0 : 1500, lines = Array.from({ length: 1 + (k % 6) }, (_, i) => lineOf(101 + ((k * 7919 + i * 104729) % 900000), bp)), t = money.documentTotals(lines), all = t.grossMinor;
+    for (const pc of [1, 10, 33, 50, 67, 80, 99]) {
+      const n = won.splitGroup({ taxBp: bp, netMinor: t.netMinor, taxMinor: t.taxMinor }, Math.round(all * pc / 100)), g = n + money.lineTaxMinor(n, bp), rest = won.restOf({ taxBp: bp, netMinor: t.netMinor - n, taxMinor: all - g - (t.netMinor - n) }); tried++;
+      if (g + rest.netMinor + money.lineTaxMinor(rest.netMinor, bp) + rest.roundingMinor !== all) worst++;
+      const named = won.splitGroup({ taxBp: bp, netMinor: t.netMinor, taxMinor: t.taxMinor }, 100000 + k * 100, true), ng = named + money.lineTaxMinor(named, bp); if (all > 200000 && Math.abs(ng - 100000 - k * 100) > 1) worst++;
+      if (Math.abs(g - all * pc / 100) > 35) worst++;
+      if (rest.roundingMinor || rest.netMinor !== t.netMinor - n || money.lineTaxMinor(n, bp) + money.lineTaxMinor(rest.netMinor, bp) !== t.taxMinor) uneven++;
+    }
+  }
+  check(worst === 0 && tried === 2800, `a deposit and its balance always come to the whole, and the deposit is the part that was asked for (${worst} of ${tried} did not)`);
+
+  check(uneven === 0, `and for a percentage the two carry the very VAT of the whole, with no cent of rounding (${uneven} did not)`);
+
+  // ---- a quotation with two options, the second taken
+  const cust = (await facts.recordParty(w.env, { kind: 'person', name: 'Mrs Naidoo', roles: ['customer'], contact: { phone: '082 555 0101', address: '12 Palm Road' } }, CTX)).id, fitter = (await facts.recordParty(w.env, { kind: 'person', name: 'Sipho', roles: ['installer'] }, CTX)).id;
+  const item = async (sku, name) => (await facts.createItem(w.env, { sku, name, unit: 'm2' }, CTX)).itemId, oak = await item('A', 'Oak vinyl'), ash = await item('B', 'Ash laminate');
+  const L = (name, price) => [{ description: `${name}, 4 mm`, quantityMilli: 44300, unit: 'm2', unitPriceMinor: price, taxBp: 1500 }, { description: 'Fitting', quantityMilli: 40100, unit: 'm2', unitPriceMinor: 9533, taxBp: 1500 }];
+  const quote = { partyId: cust, issuedOn: today, currency: 'ZAR', lines: L('Oak vinyl', 32000), lineItems: [{ lineNo: 1, itemId: oak }], made: [{ lineNo: 1, askedMilli: 40000 }], other: { lines: L('Ash laminate', 25033), lineItems: [{ lineNo: 1, itemId: ash }], made: [{ lineNo: 1, askedMilli: 40000 }] } };
+  const q1 = (await doIt('quotation.create', quote)).documentId;
+  check((await propose('quotation.invoice', { quotationId: q1, part: 'deposit', percent: 80 })).status === 'refused' && (await propose('job.create', { partyId: cust, description: 'Floor', quotationId: q1 })).status === 'refused', 'before the yes there is no invoice and no job from it');
+  const q = (await doIt('quotation.accept', { quotationId: q1, option: 2 })).documentId, whole = money.documentTotals(quote.other.lines).grossMinor;
+  let attention = (await read('attention.find')).items || (await read('attention.find')).rows || [];
+  check(attention.some((a) => a.kind === 'quote_won' && a.ref.id === q && /Mrs Naidoo said yes/.test(a.title) && /quotation #1 /.test(a.detail)), `a yes with nothing done about it is mentioned (${JSON.stringify(attention)})`);
+  let n = await read('quotes.next', { quotationId: q1 });
+  check(n.quotation.id === q && n.quotation.number === 1 && n.quotation.what === 'Ash laminate' && n.percent === 80 && n.deposit.grossMinor + n.deposit.restMinor === whole && Math.abs(n.deposit.grossMinor - whole * 0.8) < 35 && n.started === false && n.job === null && n.may.invoice && n.may.job, `asked by the version the customer saw, it is the one they took, with the usual 80% (${JSON.stringify(n)})`);
+  check(JSON.stringify(n.people.map((p) => p.name)) === '["Sipho"]' && n.suggested.siteAddress === '12 Palm Road' && n.suggested.description === 'Ash laminate (quotation #1)', 'the job is filled in, and who may be put on it is there');
+  check((await read('quotes.next', { quotationId: q, amountMinor: 1000000 })).deposit.grossMinor === 1000000, 'an amount can be asked for instead');
+  const sales = { email: 's@example.com', caps: ['can_make_quotes'] }, seen = await read('quotes.next', { quotationId: q }, sales);
+  check(seen.invoices === null && seen.may.invoice === false && (await propose('quotation.invoice', { quotationId: q, part: 'full' }, sales)).status === 'refused', 'somebody who only quotes sees no invoices and makes none');
+  for (const [bad, why] of [[{ part: 'deposit' }, 'no amount'], [{ part: 'deposit', percent: 100 }, 'all of it'], [{ part: 'deposit', percent: 50.5 }, 'half a percent'], [{ part: 'deposit', percent: 50, amountMinor: 5 }, 'both'], [{ part: 'full', percent: 50 }, 'a percentage of all of it'], [{ part: 'deposit', amountMinor: whole }, 'an amount that is all of it'], [{ part: 'balance' }, 'a balance of nothing'], [{ part: 'deposit', percent: 80, issuedOn: '2026-12-27', dueOn: '2026-12-01' }, 'due before it is made']])
+    check((await propose('quotation.invoice', { quotationId: q, ...bad })).status === 'refused', `refused: ${why}`);
+
+  // ---- the deposit
+  const held = await propose('quotation.invoice', { quotationId: q, part: 'deposit', percent: 80 }), card = await cardOf(held.actionId), val = (l, c = card) => (c.find((x) => x.label === l) || {}).value;
+  check(held.status === 'held' && val('Customer') === 'Mrs Naidoo' && val('This is') === 'The deposit, 80% of it' && val('Total').replace(/[, ]/g, '') === rand(n.deposit.grossMinor).replace(/ /g, '') && /R/.test(val('The whole quotation')) && !card.some((l) => /undefined|share|part/i.test(l.label)), `the card says which part, what it comes to and what the whole is (${JSON.stringify(card)})`);
+  const twice = await propose('quotation.invoice', { quotationId: q, part: 'deposit', percent: 50 });
+  const dep = (await confirm(held.actionId)).body.outcome.documentId, late = await confirm(twice.actionId);
+  check(late.status !== 200 && (await won.invoicesOf(w.env, q)).length === 1, 'a second deposit that was already waiting cannot go through as well');
+  const view = await read('records.get', { kind: 'document', id: dep }), f = (k) => (view.fields.find((x) => x.key === k) || {}).value;
+  check(f('grossMinor') === n.deposit.grossMinor && f('dueOn') === today && view.collections.lines[0].description === 'Deposit of 80% on quotation #1: Ash laminate' && view.relations.some((r) => r.role === 'from_quotation' && r.ref.id === q), `the invoice says it by the number the customer knows, is due today, and leads back to the quotation (${JSON.stringify(view.collections.lines)})`);
+  const pr = (await print.printRecord(w.env, owner, 'document', dep)).model;
+  check(pr.tables.length === 2 && pr.tables[1].rows.length === 2 && pr.tables[1].rows[0][0] === 'Ash laminate, 4 mm' && pr.tables[1].rows[0][1] === '44.3' && pr.notes[0] === `Quotation #1 came to ${rand(whole)}. The balance of ${rand(whole - n.deposit.grossMinor)} is invoiced later.`, `its PDF says what the work is, what the whole came to and what is still to come (${JSON.stringify([pr.notes, pr.tables[1]])})`);
+  const sh = (await (await outer.handlePrintDoor(w.env, new URL(`https://x.example/engine/export/share?record=document/${dep}`), owner)).json()).result.message;
+  check(/^Hi Mrs Naidoo\n\nThank you for choosing Ash laminate\.\n\nHere is invoice #1 for the 80% deposit\. R/.test(sh), `the message thanks them and says what it is for (${JSON.stringify(sh)})`);
+  check((await propose('quotation.invoice', { quotationId: q, part: 'full' })).status === 'refused' && (await propose('quotation.invoice', { quotationId: q, part: 'deposit', percent: 10 })).status === 'refused', 'with a deposit made, only the balance is left');
+
+  // ---- the job
+  const jobHeld = await propose('job.create', { partyId: cust, description: n.suggested.description, siteAddress: '12 Palm Road', scheduledOn: '2099-01-05', assigneeId: fitter, quotationId: q }), jc = await cardOf(jobHeld.actionId);
+  check(/Quotation #/.test(val('Quotation', jc) || ''), `the job's card names the quotation (${JSON.stringify(jc)})`);
+  const jobId = (await confirm(jobHeld.actionId)).body.outcome.jobId, job = async () => (await read('jobs.find', { status: 'any' })).jobs.find((j) => j.id === jobId);
+  let j = await job(); check(j.money.quotedMinor === whole && j.money.invoicedMinor === n.deposit.grossMinor && j.money.linked === 2, `the job has the quotation and the deposit on it (${JSON.stringify(j.money)})`);
+  check((await propose('job.create', { partyId: cust, description: 'Again', quotationId: q })).status === 'refused', 'a quotation gets one job');
+  await facts.recordPayment(w.env, { direction: 'in', partyId: cust, amountMinor: n.deposit.grossMinor, currency: 'ZAR', occurredOn: today, method: 'eft', allocations: [{ documentId: dep, amountMinor: n.deposit.grossMinor }] }, CTX);
+  j = await job(); check(j.status === 'open' && j.money.paidMinor === n.deposit.grossMinor, `the deposit is paid and the work is still to be done (${j.status})`);
+  n = await read('quotes.next', { quotationId: q });
+  check(n.started && n.deposit === null && n.leftMinor === whole - j.money.invoicedMinor && n.invoices[0].outstandingMinor === 0 && n.invoices[0].sent === true && n.job.scheduledOn === '2099-01-05' && n.job.who === 'Sipho' && n.job.done === false, `the page knows all of it (${JSON.stringify([n.invoices, n.job, n.leftMinor])})`);
+
+  // ---- what sold
+  const sold = async () => (await story.productSales(w.env, { from: today, to: today, words: '', sort: 'sales' }, true)).rows.map((r) => [r.name, r.netMinor, r.quantityMilli]);
+  const part = await sold(); check(part.length === 2 && part[0][0] === 'Ash laminate' && part.reduce((t, r) => t + r[1], 0) === f('netMinor') && Math.abs(part[0][2] - 44300 * 0.8) < 40, `sales by product know what the deposit was for (${JSON.stringify(part)})`);
+
+  // ---- the balance
+  await doIt('job.complete', { jobId }); attention = (await read('attention.find')).items;
+  check(attention.some((a) => a.kind === 'balance_to_invoice' && a.ref.id === q) && !attention.some((a) => a.kind === 'quote_won'), 'work that is done with money still to be invoiced is mentioned');
+  const bal = (await doIt('quotation.invoice', { quotationId: q, part: 'balance' })).documentId, both = await won.invoicesOf(w.env, q);
+  check(both.length === 2 && both[0].grossMinor + both[1].grossMinor === whole && both[1].part === 'balance', `the two invoices come to the quotation to the cent (${JSON.stringify(both)}, ${whole})`);
+  check((await job()).money.invoicedMinor === whole && !(await read('attention.find')).items.some((a) => a.kind === 'balance_to_invoice') && (await propose('quotation.invoice', { quotationId: q, part: 'balance' })).status === 'refused', 'it is on the job too, and there is nothing left to invoice');
+  const bp = (await print.printRecord(w.env, owner, 'document', bal)).model; check(bp.notes[0] === `Quotation #1 came to ${rand(whole)}. Invoiced before on invoice #1: ${rand(both[0].grossMinor)}.`, `the balance says what came before (${bp.notes[0]})`);
+  const total = await sold(); check(Math.abs(total[0][2] - 44300) <= 2 && total.reduce((t, r) => t + r[1], 0) === both.reduce((t, i) => t + i.grossMinor, 0) - (await Promise.all([dep, bal].map(async (id) => (await read('records.get', { kind: 'document', id })).fields.find((x) => x.key === 'taxMinor').value))).reduce((a, b) => a + b, 0), `and the whole of what was sold is there (${JSON.stringify(total)})`);
+
+  // ---- credited, so asked for again; all at once; the percentage is remembered
+  const bl = (await read('records.get', { kind: 'document', id: bal })).collections.lines[0];
+  await doIt('credit_note.issue', { invoiceId: bal, reason: 'Wrong date', issuedOn: today, lines: [{ invoiceLineNo: 1, quantityMilli: 1000, unitPriceMinor: bl.unitPriceMinor }] });
+  n = await read('quotes.next', { quotationId: q }); check(n.leftMinor === both[1].grossMinor && n.invoices[1].credited === true && (await propose('quotation.invoice', { quotationId: q, part: 'balance' })).status === 'held', 'a balance that was credited can be invoiced again');
+  const p1 = (await doIt('quotation.create', { partyId: cust, issuedOn: today, currency: 'ZAR', lines: L('Oak vinyl', 32000), lineItems: [{ lineNo: 1, itemId: oak }] })).documentId; await doIt('quotation.accept', { quotationId: p1 });
+  const fullId = (await doIt('quotation.invoice', { quotationId: p1, part: 'full' })).documentId, fv = await read('records.get', { kind: 'document', id: fullId });
+  check(fv.collections.lines.length === 2 && fv.collections.fulfilment && fv.collections.fulfilment[0].itemId === oak && fv.collections.lines[0].quantityMilli === 44300, 'all of it at once is the quotation line for line, with its products');
+  const mixed = [{ description: 'Floor', quantityMilli: 1000, unit: null, unitPriceMinor: 123457, taxBp: 1500 }, { description: 'Old stock, no VAT', quantityMilli: 1000, unit: null, unitPriceMinor: 76543, taxBp: 0 }], p2 = (await doIt('quotation.create', { partyId: cust, issuedOn: today, currency: 'ZAR', lines: mixed })).documentId; await doIt('quotation.accept', { quotationId: p2 });
+  const d2 = (await doIt('quotation.invoice', { quotationId: p2, part: 'deposit', percent: 35 })).documentId, dl = (await read('records.get', { kind: 'document', id: d2 })).collections.lines; await doIt('quotation.invoice', { quotationId: p2, part: 'balance' });
+  const parts = await won.invoicesOf(w.env, p2); check(dl.length === 2 && /part with 15% VAT/.test(dl[0].description) && /part without VAT/.test(dl[1].description) && parts[0].grossMinor + parts[1].grossMinor === money.documentTotals(mixed).grossMinor, `two VAT rates stay apart and still come to the whole (${JSON.stringify(dl.map((l) => l.description))})`);
+  let odd = 0; for (const cents of [100000, 100001, 100009, 100010]) {   // named amounts: the balance still comes to the rest, with a cent of rounding when it must
+    const x = (await doIt('quotation.create', { partyId: cust, issuedOn: today, currency: 'ZAR', lines: [{ description: 'Floor', quantityMilli: 1000, unit: null, unitPriceMinor: 200001, taxBp: 1500 }] })).documentId; await doIt('quotation.accept', { quotationId: x });
+    await doIt('quotation.invoice', { quotationId: x, part: 'deposit', amountMinor: cents }); const b = (await doIt('quotation.invoice', { quotationId: x, part: 'balance' })).documentId, two = await won.invoicesOf(w.env, x);
+    if (two[0].grossMinor + two[1].grossMinor !== 230001 || Math.abs(two[0].grossMinor - cents) > 1) odd += 100; if ((await read('records.get', { kind: 'document', id: b })).collections.lines.some((l) => l.description === 'Rounding')) odd++;
+  }
+  check(odd === 2, `an amount a person names is what is asked for, and the two still come to the whole (${odd} of 4 needed a cent of rounding)`);
+  const p3 = (await doIt('quotation.create', { partyId: cust, issuedOn: today, currency: 'ZAR', lines: mixed })).documentId; await doIt('quotation.accept', { quotationId: p3 });
+  check((await read('quotes.next', { quotationId: p3 })).percent === 35, 'the percentage used last is the one it starts with');
+  check((await eng.verifyIntegrity(w.env)).ok === true, 'the books verify with all of it in them');
+});
+if (require.main === module) kit.standalone(module.exports);

@@ -12,10 +12,12 @@ import '../core/ui/evidence_photos.dart';
 import '../core/ui/paper_button.dart';
 import '../core/ui/person_records.dart';
 import '../core/ui/record_facts.dart';
+import '../data/after_yes.dart' show AfterYesApi;
 import '../data/approvable.dart' show HeldEdits;
 import '../data/finder.dart' show FinderApi;
 import '../data/orb_asker.dart';
 import '../data/papers.dart';
+import '../features/quoting/after_yes_page.dart';
 import '../features/records/record_door.dart' show foundDoorFor;
 import '../slice_model.dart';
 import 'assistant_model.dart' show quantityFromMilli;
@@ -179,6 +181,9 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
     }
     if (kind == 'goods_receipt') {
       out.add(OutlinedButton.icon(key: const Key('action-into-stock'), onPressed: () => _intoStock(r), icon: const Icon(Icons.inventory_2_outlined), label: const Text('Put into stock')));
+    }
+    if (kind == 'quotation' && status == 'accepted' && widget.api is AfterYesApi) {
+      out.add(FilledButton(key: const Key('action-after-yes'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: widget.api, quotationId: r.ref.id))), child: const Text('What comes next')));
     }
     for (final a in r.actions) {
       if (a.capability == 'quotation.accept' && a.valid) {

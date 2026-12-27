@@ -46,7 +46,7 @@ import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
 import { planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLeadEdit, planLose, planWin, type LeadInput } from "./leads";
-import { planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
+import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
 
@@ -161,6 +161,7 @@ export async function createJob(env: Env, input: JobInput, ctx: Ctx): Promise<{ 
     const v = await planJob(tx, input);
     const eventId = await appendEvent(tx, "job.created", ctx, { partyId: v.partyId, description: v.description, ...(v.siteAddress !== undefined ? { siteAddress: v.siteAddress } : {}), ...(v.reference !== undefined ? { reference: v.reference } : {}), ...(v.scheduledOn !== undefined ? { scheduledOn: v.scheduledOn } : {}), ...(v.assigneeId !== undefined ? { assigneeId: v.assigneeId } : {}) });
     const row = await one<{ id: number }>(tx, "INSERT INTO eng_job (party_id, event_id) VALUES (?, ?) RETURNING id", v.partyId, eventId);
+    if (v.quotationId !== undefined) for (const documentId of await papersOfQuotation(tx, v.quotationId)) await linkToJob(tx, { jobId: Number(row!.id), documentId }, ctx);
     return { jobId: Number(row!.id), eventId };
   });
 }

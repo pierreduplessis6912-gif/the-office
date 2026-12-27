@@ -1,0 +1,186 @@
+// The page after a customer's yes (lib/features/quoting/after_yes_page.dart). Pinned: it starts with the deposit the engine gives, another percentage or an amount is worked out by the engine before it can be asked for, and exactly that is what is sent for approval; then the red button leads on: send it, plan the job, the
+// work is done, the balance; no deposit goes straight to the job; what somebody may not do is not offered.
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/data/after_yes.dart';
+import 'package:the_office/data/approvable.dart';
+import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/engine/engine_fixtures.dart';
+import 'package:the_office/features/quoting/after_yes_page.dart';
+
+EngineResponse _ok(Object? result) => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': result});
+
+class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
+  _Api({this.mayInvoice = true, this.mayJob = true}) : super(engineResponsesFrom(engineFixtureJson));
+  final bool mayInvoice, mayJob;
+  final List<Map<String, Object?>> proposed = <Map<String, Object?>>[], asked = <Map<String, Object?>>[];
+  final List<Map<String, Object?>> invoices = <Map<String, Object?>>[];
+  Map<String, Object?>? job;
+  static const int gross = 1000000;
+
+  int get _left => gross - invoices.fold(0, (t, i) => t + (i['grossMinor']! as int));
+
+  @override
+  Future<EngineResponse> quoteNext(int quotationId, {int? percent, int? amountMinor}) async {
+    asked.add(<String, Object?>{'percent': percent, 'amountMinor': amountMinor});
+    final p = amountMinor == null ? percent ?? 80 : null, d = amountMinor ?? gross * p! ~/ 100;
+    return _ok(<String, Object?>{
+      'quotation': <String, Object?>{'id': 14, 'number': 13, 'status': 'accepted', 'customerId': 3, 'customer': 'Naidoo', 'what': 'Stick-down vinyl', 'grossMinor': gross},
+      'percent': p,
+      'deposit': invoices.isEmpty && d < gross ? <String, Object?>{'grossMinor': d, 'restMinor': gross - d} : null,
+      'depositNot': d >= gross ? 'That is all of it or more, so it is not a deposit. Invoice the whole quotation instead.' : null,
+      'leftMinor': _left,
+      'invoices': invoices,
+      'started': invoices.isNotEmpty,
+      'job': job,
+      'suggested': <String, Object?>{'description': 'Stick-down vinyl (quotation #13)', 'siteAddress': '12 Palm Road'},
+      'people': <Object?>[<String, Object?>{'id': 9, 'name': 'Sipho'}],
+      'may': <String, Object?>{'invoice': mayInvoice, 'job': mayJob},
+    });
+  }
+
+  @override
+  Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
+    proposed.add(<String, Object?>{'capability': capability, 'payload': payload});
+    return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'message': 'Waiting for approval.'});
+  }
+
+  @override
+  Future<EngineResponse> pendingOne(int actionId) async => EngineResponse(200, <String, Object?>{
+        'pending': <Object?>[
+          <String, Object?>{'id': actionId, 'type': 'engine.x', 'payload': '{}', 'source_transcript': 'x', 'card': <String, Object?>{'title': 'A card', 'lines': <Object?>[<String, Object?>{'label': 'Total', 'value': 'R1.00'}]}},
+        ],
+      });
+
+  @override
+  Future<EngineResponse> confirm(int actionId) async {
+    final did = proposed.last, p = (did['payload']! as Map).cast<String, Object?>();
+    if (did['capability'] == 'quotation.invoice') {
+      final amount = p['part'] == 'deposit' ? (p['amountMinor'] as int?) ?? gross * (p['percent']! as int) ~/ 100 : _left;
+      invoices.add(<String, Object?>{'id': 60 + invoices.length, 'number': 55 + invoices.length, 'part': p['part'], 'percent': p['percent'], 'grossMinor': amount, 'outstandingMinor': amount, 'credited': false, 'sent': false, 'opened': false});
+    } else if (did['capability'] == 'job.create') {
+      job = <String, Object?>{'id': 4, 'description': p['description'], 'scheduledOn': p['scheduledOn'], 'who': p['assigneeId'] == 9 ? 'Sipho' : null, 'done': false};
+    } else {
+      job = <String, Object?>{...job!, 'done': true};
+    }
+    return const EngineResponse(200, <String, Object?>{'status': 'confirmed', 'outcome': <String, Object?>{'documentId': 60}});
+  }
+
+  @override
+  Future<EngineResponse> read(String path) async {
+    if (!path.startsWith('/engine/export/share')) return super.read(path);
+    if (!path.contains('look=1')) invoices.last['sent'] = true;
+    return _ok(<String, Object?>{'url': 'https://x.example/d/invoice-55-abc', 'title': 'Invoice #55', 'to': 'Naidoo', 'businessName': 'X', 'expiresInSeconds': 5184000});
+  }
+}
+
+Future<void> _open(WidgetTester t, _Api api) async {
+  t.view.physicalSize = const Size(400, 860);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async => null);
+  addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+  await t.pumpWidget(MaterialApp(home: AfterYesPage(api: api, quotationId: 13)));
+  await t.pumpAndSettle();
+}
+
+Future<void> _tap(WidgetTester t, String key) async {
+  await t.ensureVisible(find.byKey(Key(key)));
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(Key(key)));
+  await t.pump(const Duration(milliseconds: 400));
+  await t.pumpAndSettle();
+}
+
+String _words(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
+
+void main() {
+  testWidgets('from the yes to the last invoice, one red button after the other', (t) async {
+    final api = _Api();
+    await _open(t, api);
+    expect(_words(t, 'yes-title'), 'Naidoo said yes');
+    expect(_words(t, 'yes-comes-to'), 'R8,000.00 now, R2,000.00 when the work is done');
+    expect(_words(t, 'yes-next'), 'Ask for the deposit');
+    await _tap(t, 'yes-less');
+    expect(api.asked.last['percent'], 75);
+    expect(_words(t, 'yes-comes-to'), 'R7,500.00 now, R2,500.00 when the work is done');
+    await t.enterText(find.byKey(const Key('yes-percent')), '62');
+    await t.pump(const Duration(milliseconds: 50));
+    expect(_words(t, 'yes-comes-to'), 'Working it out…', reason: 'an old figure never stands beside a new percentage');
+    expect(t.widget<FilledButton>(find.byKey(const Key('yes-go'))).onPressed, isNull);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    await _tap(t, 'yes-go');
+    expect(api.proposed.single, <String, Object?>{'capability': 'quotation.invoice', 'payload': <String, Object?>{'quotationId': 14, 'part': 'deposit', 'percent': 62}});
+    expect(api.invoices, isEmpty, reason: 'nothing before the approval');
+    await _tap(t, 'here-approve');
+
+    expect(_words(t, 'yes-next'), 'Send the deposit invoice to Naidoo');
+    expect(_words(t, 'yes-invoice-deposit'), 'Not paid yet, not sent yet');
+    await _tap(t, 'yes-go');
+    await _tap(t, 'share-copy');
+    expect(_words(t, 'yes-invoice-deposit'), 'Not paid yet, sent');
+
+    expect(_words(t, 'yes-next'), 'Plan the job');
+    await _tap(t, 'yes-who-9');
+    await _tap(t, 'yes-go');
+    expect(api.proposed.last, <String, Object?>{'capability': 'job.create', 'payload': <String, Object?>{'partyId': 3, 'description': 'Stick-down vinyl (quotation #13)', 'quotationId': 14, 'siteAddress': '12 Palm Road', 'assigneeId': 9}});
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-job'), 'No day yet, Sipho');
+
+    expect(_words(t, 'yes-next'), 'The work is done');
+    await _tap(t, 'yes-go');
+    expect(api.proposed.last, <String, Object?>{'capability': 'job.complete', 'payload': <String, Object?>{'jobId': 4}});
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-next'), 'Invoice the balance');
+    await _tap(t, 'yes-go');
+    expect(api.proposed.last, <String, Object?>{'capability': 'quotation.invoice', 'payload': <String, Object?>{'quotationId': 14, 'part': 'balance'}});
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-next'), 'Send the invoice to Naidoo');
+  });
+
+  testWidgets('an amount instead of a percentage, and what is not a deposit says why', (t) async {
+    final api = _Api();
+    await _open(t, api);
+    await _tap(t, 'yes-kind');
+    await t.enterText(find.byKey(const Key('yes-amount')), '3 500');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(api.asked.last, <String, Object?>{'percent': null, 'amountMinor': 350000});
+    await _tap(t, 'yes-go');
+    expect((api.proposed.single['payload']! as Map)['amountMinor'], 350000);
+    expect((api.proposed.single['payload']! as Map).containsKey('percent'), isFalse);
+    await _tap(t, 'here-later');
+    await t.enterText(find.byKey(const Key('yes-amount')), '20000');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(_words(t, 'yes-why'), contains('all of it or more'));
+    expect(t.widget<FilledButton>(find.byKey(const Key('yes-go'))).onPressed, isNull);
+  });
+
+  testWidgets('no deposit goes on to the job, and all of it is invoiced when the work is done', (t) async {
+    final api = _Api();
+    await _open(t, api);
+    await _tap(t, 'yes-none');
+    expect(_words(t, 'yes-next'), 'Plan the job');
+    await _tap(t, 'yes-go');
+    await _tap(t, 'here-approve');
+    await _tap(t, 'yes-go');
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-next'), 'Invoice all of it');
+    await _tap(t, 'yes-go');
+    expect((api.proposed.last['payload']! as Map)['part'], 'full');
+  });
+
+  testWidgets('somebody who may only plan is not asked for money', (t) async {
+    await _open(t, _Api(mayInvoice: false));
+    expect(find.byKey(const Key('yes-percent')), findsNothing);
+    expect(_words(t, 'yes-next'), 'Plan the job');
+  });
+
+  test('an answer that cannot be read is nothing, never a guess', () {
+    expect(parseAfterYes(404, <String, Object?>{'message': 'x'}), isNull);
+    expect(parseAfterYes(200, <String, Object?>{'result': <String, Object?>{'quotation': <String, Object?>{'id': 1}}}), isNull);
+  });
+}

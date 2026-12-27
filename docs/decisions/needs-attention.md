@@ -15,7 +15,7 @@ One list, worked out fresh on every read, of what the business should look at no
 3. `job_overdue`: an open job dated before today.
 4. `job_snag`: an open snag on a job that is not cancelled.
 5. `bill_due_soon`: a bill falling due within 7 days.
-6. `quote_expired`: an open quotation whose valid-until date has passed.
+6. `quote_expired`: an open quotation whose valid-until date has passed. `quote_won` (2026-12-27): a quotation accepted in the last 21 days with no job and no invoice. `balance_to_invoice`: its job is marked done and part of it is still to be invoiced (after-the-yes.md).
 7. `stock_low`: stock whose position is below its reorder level (the existing reorder read).
    - `delivery_problem` (2026-12-22): goods that arrived damaged or wrong and that the order still waits for ([deliveries.md](deliveries.md)).
 

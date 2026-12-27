@@ -15,7 +15,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export interface JobInput { partyId: number; description: string; siteAddress?: string; scheduledOn?: string; assigneeId?: number; reference?: string }
+export interface JobInput { partyId: number; description: string; siteAddress?: string; scheduledOn?: string; assigneeId?: number; reference?: string; /** The accepted quotation this job is the work of: it and the invoices made from it are tied to the job in the same step. */ quotationId?: number }
 export const JOB_EVENTS = ["job.created", "job.scheduled", "job.assigned", "job.cancelled", "job.linked", "job.completed", "job.snag_raised", "job.snag_closed", "job.time_logged", "job.time_voided"] as const;
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
@@ -26,7 +26,7 @@ const text = (v: unknown, label: string, max: number): Checked<string> => {
 
 export function checkJobInput(v: unknown): Checked<JobInput> {
   if (!isObj(v)) return { ok: false, reason: "the job must be an object" };
-  const stray = Object.keys(v).find((k) => !["partyId", "description", "siteAddress", "scheduledOn", "assigneeId", "reference"].includes(k));
+  const stray = Object.keys(v).find((k) => !["partyId", "description", "siteAddress", "scheduledOn", "assigneeId", "reference", "quotationId"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a job` };
   if (!whole(v.partyId)) return { ok: false, reason: "partyId must be a record number" };
   const d = text(v.description, "description", 200); if (!d.ok) return d;
@@ -35,6 +35,7 @@ export function checkJobInput(v: unknown): Checked<JobInput> {
   if (v.reference !== undefined) { const r = text(v.reference, "reference", 60); if (!r.ok) return r; out.reference = r.value; }
   if (v.scheduledOn !== undefined) { const s = checkDate(v.scheduledOn, "scheduledOn"); if (!s.ok) return s; out.scheduledOn = s.value; }
   if (v.assigneeId !== undefined) { if (!whole(v.assigneeId)) return { ok: false, reason: "assigneeId must be a record number" }; out.assigneeId = v.assigneeId; }
+  if (v.quotationId !== undefined) { if (!whole(v.quotationId)) return { ok: false, reason: "quotationId must be a record number" }; out.quotationId = v.quotationId; }
   return { ok: true, value: out };
 }
 
@@ -80,7 +81,7 @@ export const timeCostMinor = (minutes: number, rateMinor: number): number => Mat
 export interface Snag { id: number; note: string; open: boolean }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
-export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number }
+export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), so payment says nothing about the work. */ aheadOfWork?: true }
 interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
 
 async function foldAll(env: Env): Promise<Folded[]> {
@@ -122,6 +123,7 @@ export interface JobFilter { id?: number; partyId?: number; assigneeId?: number;
 // DONE is derived, never stored as a state: no open snag, and either someone said "mark it done" or the job has invoices tied to it and they are all paid in full. An open snag always wins: a job with one is not done.
 export function doneOf(f: { cancelled: boolean; completed: boolean; snags: Snag[] }, money: JobMoney): boolean {
   if (f.cancelled || f.snags.some((s) => s.open)) return false;
+  if (money.aheadOfWork) return f.completed;   // a deposit that is paid does not mean the floor is down (won.ts)
   return f.completed || (money.invoicedMinor > 0 && money.paidMinor >= money.invoicedMinor);
 }
 
@@ -149,16 +151,16 @@ export async function allJobs(env: Env, filter: JobFilter, today: string): Promi
 export async function moneyFor(env: Env, jobId: number): Promise<JobMoney> {
   const docs = await jobDocuments(env, jobId);   // links, and its part of what it shares (job-shares.ts)
   const standing = new Map((await allQuotations(env)).map((q) => [q.id, q.status]));
-  let quoted = 0, invoiced = 0, paid = 0, spent = 0, linked = 0;
+  let quoted = 0, invoiced = 0, paid = 0, spent = 0, linked = 0, ahead = 0, after = 0;
   for (const d of docs) {
     if (!(await isEffective(env, "document", d.document_id))) continue;
     linked += 1;
     const gross = d.share?.grossMinor ?? (await documentTotals(env, d.document_id)).grossMinor;
     if (d.kind === "quotation") { if (standing.get(d.document_id) !== "superseded") quoted += gross; }
-    else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); }
+    else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); const part = (await one<{ p: string | null }>(env, "SELECT json_extract(terms_json, '$.quotation.part') AS p FROM eng_document WHERE id = ?", d.document_id))?.p; if (part === "deposit" || part === "full") ahead += 1; else after += 1; }
     else if (d.kind === "expense" || d.kind === "supplier_invoice") spent += gross;   // a supplier's bill is a cost of the job whether or not it is paid yet
   }
-  return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked };
+  return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked, ...(ahead > 0 && after === 0 ? { aheadOfWork: true as const } : {}) };
 }
 
 /** The documents tied to a job (quotations, invoices, expenses) that still stand, in the order they were linked, each with its kind and number so a screen can open it. */
@@ -190,9 +192,23 @@ export async function planJob(env: Env, input: JobInput): Promise<JobInput> {
   if (!p) throw new EngineError("not_found", "There is no such customer.");
   if (!p.roles.includes("customer")) throw new EngineError("invalid_state", `${p.name} is not a customer, so a job cannot be made for them.`);
   if (v.assigneeId !== undefined) await assigneeChecked(env, v.assigneeId);
+  if (v.quotationId !== undefined) {
+    const q = (await allQuotations(env, { partyId: v.partyId })).find((x) => x.id === v.quotationId);
+    if (!q) throw new EngineError("not_found", "There is no such quotation for that customer.");
+    if (q.status !== "accepted") throw new EngineError("invalid_state", "The customer has not accepted that quotation, so no job is made from it yet.");
+    const have = await one<{ job_id: number }>(env, "SELECT job_id FROM eng_job_link WHERE document_id = ?", q.id);
+    if (have) throw new EngineError("duplicate", `That quotation already has a job (job ${have.job_id}). Nothing was added.`);
+  }
   const same = (await foldAll(env)).find((f) => !f.cancelled && f.partyId === v.partyId && f.description.toLowerCase() === v.description.toLowerCase());
   if (same) throw new EngineError("duplicate", `There is already an open job like that for ${p.name} (job ${same.id}). Nothing was added.`);
   return v;
+}
+
+/** The papers that go onto a job made from a quotation: the quotation, and the invoices already made from it that still stand and are on no job. */
+export async function papersOfQuotation(env: Env, quotationId: number): Promise<number[]> {
+  const out = [quotationId];
+  for (const d of await many<{ id: number }>(env, "SELECT d.id FROM eng_document d WHERE d.kind = 'invoice' AND json_extract(d.terms_json, '$.quotation.id') = ? AND NOT EXISTS (SELECT 1 FROM eng_job_link l WHERE l.document_id = d.id) ORDER BY d.id", quotationId)) if (await isEffective(env, "document", d.id)) out.push(d.id);
+  return out;
 }
 
 export async function planSchedule(env: Env, input: { jobId: number; scheduledOn: string | null }): Promise<{ jobId: number; scheduledOn: string | null; previousOn: string | null }> {

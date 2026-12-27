@@ -1,4 +1,5 @@
 // What comes next on a quote, and how far it is (docs/decisions/quote-page.md): one step at a time, said by the red button, so nobody has to know the way.
+import '../../data/after_yes.dart' show AfterYesApi;
 import '../../data/quote_draft.dart';
 import '../../data/quote_made.dart' show revisionOf;
 import 'maker_words.dart';
@@ -21,7 +22,7 @@ extension MakingNext on Making {
     final m = made;
     if (m == null) return (step: NextStep.check, words: 'Check and approve');
     if (changed) return (step: NextStep.changes, words: 'Check the changes');
-    if (m.accepted) return (step: NextStep.done, words: 'Back to your quotes');
+    if (m.accepted) return (step: NextStep.done, words: api is AfterYesApi ? 'What comes next' : 'Back to your quotes');
     if (m.chosen != null) return (step: NextStep.chosen, words: two ? 'Approve option ${m.chosen}' : 'Approve their yes');
     if (!m.linked && !handedOn) return (step: NextStep.send, words: m.earlierSent ? 'Send the new one' : 'Send to $who');
     return (step: NextStep.accepted, words: 'Mark it accepted');

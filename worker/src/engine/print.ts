@@ -11,6 +11,7 @@ import { applyBrand, checkBrandChange, currentBrand, DEFAULT_ACCENT, type LogoFa
 import { documentTotals, lineNetMinor } from "./money";
 import { offerOf, optionName, type OtherOption } from "./quote-other";
 import { madeOf } from "./quote-reopen";
+import { partWords } from "./won";
 import { invokeRead, type Member, type ReadOutcome } from "./operations";
 import { partyProfile } from "./parties";
 
@@ -106,7 +107,8 @@ async function documentModel(env: Env, view: RecordLike, id: number, preview?: B
     return { title: titleCase(kind), subtitle: no ? `#${no}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables, totals: [], notes: ["Choose one of the two options.", ...notes], fileName: slug(`${kind}-${no || id}`) };
   }
   const number = text(f.get("number"));
-  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: rows.length ? [table(null, cols, rows)] : [], totals, notes, fileName: slug(`${kind}-${number || id}`) };
+  const part = kind === "invoice" ? await partWords(env, id, (m) => money(m, currency)) : null;   // a deposit or a balance still says what the work is
+  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: [...(rows.length ? [table(null, cols, rows)] : []), ...(part ? [table("The work this is for", [{ label: "Description", align: L, weight: 5 }, { label: "Qty", align: R, weight: 1.1 }, { label: "Unit", align: L, weight: 1 }], part.work.map((l) => [l.description, qty(l.quantityMilli), text(l.unit)]))] : [])], totals, notes: [...(part?.notes ?? []), ...notes], fileName: slug(`${kind}-${number || id}`) };
 }
 
 interface RecordLike { title: string; fields: Array<{ key: string; label: string; value: string | number | boolean | null }>; collections: Record<string, unknown[]> }

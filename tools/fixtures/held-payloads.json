@@ -205,6 +205,9 @@
   {"partyId":1,"issuedOn":"2026-10-01","currency":"ZAR","lines":[{"description":"Plywood","quantityMilli":2000,"unit":"sheet","unitPriceMinor":30000,"taxBp":1500},{"description":"Screws","quantityMilli":3000,"unit":"box","unitPriceMinor":2000,"taxBp":1500}],"validUntil":"2026-11-01","lineItems":[{"lineNo":1,"itemId":1},{"lineNo":2,"itemId":2}],"totals":{"netMinor":66000,"taxMinor":9900,"grossMinor":75900}},
   {"partyId":1,"issuedOn":"2026-11-17","currency":"ZAR","lines":[{"description":"Vinyl plank","quantityMilli":2500,"unit":"m²","unitPriceMinor":45000,"taxBp":1500},{"description":"Fitting","quantityMilli":1000,"unit":null,"unitPriceMinor":80000,"taxBp":0}],"validUntil":"2026-12-17","reference":"Lounge floor","totals":{"netMinor":192500,"taxMinor":16875,"grossMinor":209375}}
 ],
+"engine.quotation.invoice": [
+  {"quotationId":1,"part":"deposit","percent":80,"issuedOn":"2026-12-27","dueOn":"2026-12-27","lines":[{"description":"Deposit of 80% on quotation #1: Vinyl","quantityMilli":1000,"unit":null,"unitPriceMinor":80000,"taxBp":1500}],"totals":{"netMinor":80000,"taxMinor":12000,"grossMinor":92000},"basedOn":{"invoicedMinor":0}}
+],
 "engine.quotation.link_lines": [
   {"quotationId":3,"links":[{"lineNo":2,"itemId":4}],"lines":[{"description":"Stick-down vinyl","quantityMilli":18000,"unit":"m2","unitPriceMinor":41000,"taxBp":1500},{"description":"Adhesive","quantityMilli":1000,"unit":"tub","unitPriceMinor":52000,"taxBp":1500},{"description":"Sealant","quantityMilli":1000,"unit":"tube","unitPriceMinor":12000,"taxBp":1500},{"description":"Fitting labour","quantityMilli":10000,"unit":"m2","unitPriceMinor":9000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":3},{"lineNo":2,"itemId":4}],"basedOn":{"quotationVersion":37}}
 ],

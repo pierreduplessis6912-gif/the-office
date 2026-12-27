@@ -285,6 +285,23 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('leaving');
     await c.tap(find.byKey(const Key('maker-leave')));
   },
+  '100 after the yes': (c) async {
+    await c.record('document', 'won');
+    await c.t.scrollUntilVisible(find.byKey(const Key('action-after-yes')), 120, scrollable: find.byType(Scrollable).last);
+    await c.tap(find.byKey(const Key('action-after-yes')));
+    await c.shoot('the deposit');
+    await c.tap(find.byKey(const Key('yes-less')));
+    await c.t.pump(const Duration(milliseconds: 400));
+    await c.settle();
+    await c.tap(find.byKey(const Key('yes-none')));
+    await c.shoot('planning the job');
+  },
+  '101 after the yes, later': (c) async {
+    await c.record('document', 'wonLater');
+    await c.t.scrollUntilVisible(find.byKey(const Key('action-after-yes')), 120, scrollable: find.byType(Scrollable).last);
+    await c.tap(find.byKey(const Key('action-after-yes')));
+    await c.shoot('planned');
+  },
   '97 comparing on a made quote': (c) async {
     await c.room('quotes');
     await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-')).first);

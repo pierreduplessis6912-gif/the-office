@@ -1,0 +1,258 @@
+// The page after a customer's yes (docs/decisions/after-the-yes.md): the deposit, the job and the balance, one under the other, and the red button that always says the next of them. Nothing is typed again: it all comes from the quote they accepted. Each step is approved on the spot, and any of them can be left out.
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/office_theme.dart';
+import '../../core/page_scope.dart';
+import '../../core/plain_words.dart';
+import '../../core/records_changed.dart';
+import '../../core/ui/approval_here.dart';
+import '../../core/ui/crumb.dart';
+import '../../data/after_yes.dart';
+import '../../engine/engine_api.dart';
+import '../../engine/print_button.dart' show openShareSheet;
+import '../../engine/record_page.dart' show RecordPage;
+import '../../slice_model.dart' show randFromMinor;
+import 'after_yes_parts.dart';
+import 'maker_words.dart' show whoShort;
+
+enum _Step { deposit, send, job, balance, wait, done }
+
+class AfterYesPage extends StatefulWidget {
+  const AfterYesPage({super.key, required this.api, required this.quotationId});
+  final EngineApi api;
+  final int quotationId;
+
+  @override
+  State<AfterYesPage> createState() => _AfterYesPageState();
+}
+
+class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYesPage> {
+  AfterYes? _y;
+  String? _problem;
+  bool _busy = false, _noDeposit = false;
+  int? _percent, _amountMinor;
+  int _asked = 0;
+  Timer? _soon;
+  final TextEditingController _on = TextEditingController(), _site = TextEditingController(), _words = TextEditingController();
+  int? _who;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_read());
+  }
+
+  @override
+  void dispose() {
+    _soon?.cancel();
+    for (final c in [_on, _site, _words]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  void reload() => unawaited(_read());
+
+  Future<void> _read() async {
+    final api = widget.api, mine = ++_asked;
+    if (api is! AfterYesApi) return;
+    AfterYes? y;
+    String? why;
+    try {
+      final r = await (api as AfterYesApi).quoteNext(widget.quotationId, percent: _percent, amountMinor: _amountMinor);
+      y = parseAfterYes(r.status, r.body);
+      final b = r.body;
+      if (y == null) why = b is Map && b['message'] is String ? b['message'] as String : 'That could not be read. Try again.';
+    } catch (_) {
+      why = 'The Office did not answer. Try again.';
+    }
+    if (!mounted || mine != _asked) return;
+    setState(() {
+      if (y != null) {
+        if (_y == null) {
+          _site.text = y.site;
+          _words.text = y.jobWords;
+        }
+        _y = y;
+      }
+      _problem = why;
+    });
+  }
+
+  /// Another deposit: shown at once, worked out when the finger rests.
+  void _deposit({int? percent, int? amountMinor}) {
+    setState(() {
+      _percent = percent;
+      _amountMinor = amountMinor;
+    });
+    _soon?.cancel();
+    _soon = Timer(const Duration(milliseconds: 250), () => unawaited(_read()));
+  }
+
+  YesInvoice? get _unsent => _y!.invoices.where((i) => !i.sent && i.outstandingMinor > 0).firstOrNull;
+
+  /// The next thing, and what the button says about it.
+  ({_Step step, String words}) get _next {
+    final y = _y!, unsent = _unsent, who = whoShort(y.customer);
+    if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send ${unsent.part == 'deposit' ? 'the deposit invoice' : 'the invoice'} to $who');
+    if (y.mayInvoice && !y.started && !_noDeposit) return (step: _Step.deposit, words: 'Ask for the deposit');
+    if (y.mayJob && y.job == null) return (step: _Step.job, words: 'Plan the job');
+    if (y.mayInvoice && y.leftMinor > 0 && (y.job == null || y.job!.done)) return (step: _Step.balance, words: y.started ? 'Invoice the balance' : 'Invoice all of it');
+    if (y.job != null && !y.job!.done && y.mayJob) return (step: _Step.wait, words: 'The work is done');
+    return (step: _Step.done, words: 'Back to your quotes');
+  }
+
+  Future<void> _go() async {
+    final y = _y!;
+    switch (_next.step) {
+      case _Step.deposit:
+        await _send('quotation.invoice', <String, Object?>{'quotationId': y.id, 'part': 'deposit', if (_amountMinor != null) 'amountMinor': _amountMinor else 'percent': y.percent}, 'The deposit, from the quote');
+      case _Step.send:
+        await _share(_unsent!);
+      case _Step.job:
+        final words = _words.text.trim(), site = _site.text.trim();
+        await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, if (_on.text.isNotEmpty) 'scheduledOn': _on.text, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
+      case _Step.balance:
+        await _invoice(y.started ? 'balance' : 'full');
+      case _Step.wait:
+        await _send('job.complete', <String, Object?>{'jobId': y.job!.id}, 'The work is done');
+      case _Step.done:
+        await Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _invoice(String part) => _send('quotation.invoice', <String, Object?>{'quotationId': _y!.id, 'part': part}, part == 'balance' ? 'The balance, from the quote' : 'All of it, from the quote');
+
+  Future<void> _send(String capability, Map<String, Object?> payload, String said) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    final sent = await sendAndDecide(context, widget.api, capability, payload, said, keepsInput: true);
+    if (!mounted) return;
+    if (sent.approved || sent.settled) await _read();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (!sent.approved && sent.said != null) _problem = sent.said;
+    });
+  }
+
+  Future<void> _share(YesInvoice i) async {
+    await openShareSheet(context, widget.api, 'document/${i.id}', documentId: i.id, quiet: true);
+    if (mounted) await _read();
+  }
+
+  void _look(int id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: id)));
+
+  @override
+  Widget build(BuildContext context) {
+    final y = _y, typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return PageTag(
+      kind: 'quotation',
+      id: widget.quotationId,
+      label: y == null ? 'What comes next' : 'Quote: ${y.customer}',
+      child: Scaffold(
+        backgroundColor: OfficeColors.daylight,
+        body: SafeArea(
+          bottom: false,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(padding: const EdgeInsets.fromLTRB(20, 8, 12, 0), child: Crumb(path: <String>['Quotes', if (y != null) '#${y.number}', 'What comes next'], onBack: (_) => Navigator.of(context).maybePop())),
+            Expanded(child: y == null ? _waiting() : _steps(y)),
+            if (y != null && y.accepted && !typing) _dock(),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _waiting() => Padding(
+        padding: const EdgeInsets.all(20),
+        child: _problem == null
+            ? const Text('Reading…', style: TextStyle(color: OfficeColors.quiet))
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(_problem!, key: const Key('yes-problem')), TextButton(key: const Key('yes-again'), onPressed: _read, child: const Text('Try again'))]),
+      );
+
+  Widget _steps(AfterYes y) {
+    final step = _next.step, before = y.invoices.where((i) => i.part != 'balance').firstOrNull, after = y.invoices.where((i) => i.part == 'balance').firstOrNull;
+    if (!y.accepted) return const Padding(padding: EdgeInsets.all(20), child: Text('The customer has not said yes to this quote yet.', key: Key('yes-not-yet')));
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
+      Text('${y.customer} said yes', key: const Key('yes-title'), style: officeFigure(size: 24)),
+      const SizedBox(height: 2),
+      Text('${plain(y.what)}, ${randFromMinor(y.grossMinor)}', style: const TextStyle(fontSize: 16, color: OfficeColors.quiet)),
+      const SizedBox(height: 14),
+      YesCard(
+        title: before?.part == 'full' ? 'The invoice' : 'The deposit',
+        now: step == _Step.deposit || (step == _Step.send && after == null),
+        done: before != null && before.outstandingMinor == 0,
+        child: before != null
+            ? InvoiceLine(invoice: before, onLook: () => _look(before.id), onSend: () => _share(before))
+            : !y.mayInvoice
+                ? const Text('Somebody who may make invoices asks for it.', style: TextStyle(color: OfficeColors.quiet))
+                : _noDeposit
+                    ? Row(children: [const Expanded(child: Text('No deposit on this one.')), TextButton(key: const Key('yes-deposit-after-all'), onPressed: () => setState(() => _noDeposit = false), child: const Text('Ask for one'))])
+                    : DepositChoice(
+                        percent: _amountMinor != null ? null : _percent ?? y.percent,
+                        // while another part is being worked out, the old figures are not shown beside the new percentage
+                        depositMinor: _soon?.isActive == true ? null : y.depositMinor,
+                        restMinor: _soon?.isActive == true ? null : y.restMinor,
+                        why: y.depositNot,
+                        onPercent: (p) => _deposit(percent: p),
+                        onAmount: (a) => _deposit(amountMinor: a),
+                        onNone: () => setState(() => _noDeposit = true),
+                        onAll: _busy ? null : () => _invoice('full'),
+                      ),
+      ),
+      YesCard(
+        title: 'The job',
+        now: step == _Step.job || step == _Step.wait,
+        done: y.job?.done ?? false,
+        child: y.job != null
+            ? JobLine(job: y.job!)
+            : !y.mayJob
+                ? const Text('Somebody who plans the work makes the job.', style: TextStyle(color: OfficeColors.quiet))
+                : JobPlan(words: _words, site: _site, on: _on, people: y.people, who: _who, onWho: (w) => setState(() => _who = w), short: step != _Step.job),
+      ),
+      YesCard(
+        title: 'The balance',
+        now: step == _Step.balance,
+        done: y.leftMinor == 0,
+        child: after != null
+            ? InvoiceLine(invoice: after, onLook: () => _look(after.id), onSend: () => _share(after))
+            : y.leftMinor == 0
+                ? const Text('Nothing is left to invoice.', style: TextStyle(color: OfficeColors.quiet))
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(y.started ? '${randFromMinor(y.leftMinor)} when the work is done.' : 'What is left when the work is done.', key: const Key('yes-left')),
+                    if (y.started && y.mayInvoice && step != _Step.balance) TextButton(key: const Key('yes-balance-now'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: _busy ? null : () => _invoice('balance'), child: const Text('Invoice it now')),
+                  ]),
+      ),
+    ]);
+  }
+
+  Widget _dock() => Material(
+        color: OfficeColors.paper,
+        child: Container(
+          decoration: const BoxDecoration(border: Border(top: BorderSide(color: OfficeColors.line))),
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+          child: SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('yes-problem'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb))),
+              Padding(
+                padding: const EdgeInsets.only(right: 68),   // the orb keeps its own place beside the button
+                child: FilledButton(
+                  key: const Key('yes-go'),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
+                  onPressed: _busy || (_soon?.isActive ?? false) || (_next.step == _Step.deposit && _y!.depositMinor == null) ? null : _go,
+                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(_busy ? 'One moment…' : _next.words, key: const Key('yes-next'), maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}

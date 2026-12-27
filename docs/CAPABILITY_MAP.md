@@ -53,6 +53,7 @@ Legend for the columns: **E** engine, **C** CI-tested, **R** real platform, **V*
 | Two options on one quotation, photos with it (samples, finished work with a yes), and which one the customer took (quotation.create / revise / accept, quotes.photos) | Quoting | ✓ | ✓ | ✓ | - |
 | The customer's page behind a quotation's link: options, photos, choosing, the PDF (quote-door.ts, quote-page.ts) | Quoting | ✓ | ✓ | ✓ | - |
 | Speaking onto the quote page: a first sentence fills it, a later one changes it (quote-said.ts) | Quoting | ✓ | ✓ | ✓ | - |
+| After the yes: a deposit, balance or full invoice from an accepted quotation (quotation.invoice), the job made from it (job.create with quotationId), and what is still to do (quotes.next) | Quoting | ✓ | ✓ | ✓ | - |
 | A made quote opened again on the page it was made on (quotes.reopen), changed by quotation.revise | Quoting | ✓ | ✓ | ✓ | - |
 | Quote cost and margin per line (quotes.cost), wanted-margin price | Quoting / Inventory | ✓ | ✓ | ✓ | - |
 | Product systems (item.system.set, item_systems.find/build): companions, wastage, whole-unit rounding | Quoting / Inventory | ✓ | ✓ | ✓ | - |
