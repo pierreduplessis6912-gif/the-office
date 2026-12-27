@@ -6,24 +6,28 @@ import '../../data/quote_draft.dart';
 import '../../engine/assistant_model.dart';
 import '../../engine/engine_api.dart';
 
-Future<DraftCustomer?> chooseCustomer(BuildContext context, EngineApi api) => showModalBottomSheet<DraftCustomer>(
+Future<DraftCustomer?> chooseCustomer(BuildContext context, EngineApi api, {String said = ''}) => showModalBottomSheet<DraftCustomer>(
       context: context,
       isScrollControlled: true,
       backgroundColor: OfficeColors.paper,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (_) => MakerCustomer(api: api),
+      builder: (_) => MakerCustomer(api: api, said: said),
     );
 
 class MakerCustomer extends StatefulWidget {
-  const MakerCustomer({super.key, required this.api});
+  const MakerCustomer({super.key, required this.api, this.said = ''});
   final EngineApi api;
+
+  /// The name as it was said: those on the books that sound like it are shown first, and it can be added as new.
+  final String said;
 
   @override
   State<MakerCustomer> createState() => _MakerCustomerState();
 }
 
 class _MakerCustomerState extends State<MakerCustomer> {
-  final TextEditingController _name = TextEditingController(), _phone = TextEditingController();
+  late final TextEditingController _name = TextEditingController(text: widget.said);
+  final TextEditingController _phone = TextEditingController();
   List<PartyEntry>? _all;
   bool _failed = false;
 
@@ -58,7 +62,9 @@ class _MakerCustomerState extends State<MakerCustomer> {
   @override
   Widget build(BuildContext context) {
     final typed = _name.text.trim(), words = typed.toLowerCase(), all = _all ?? const <PartyEntry>[];
-    final near = all.where((p) => p.name.toLowerCase().contains(words)).take(30).toList(), same = all.any((p) => p.name.toLowerCase() == words);
+    final asSaid = typed.isNotEmpty && typed == widget.said.trim();   // untouched: whoever shares a first letters' worth of any word of it
+    bool sounds(String name) => name.toLowerCase().split(' ').any((w) => w.length > 2 && words.split(' ').any((s) => s.length > 2 && s[0] == w[0] && s[1] == w[1] && !const <String>{'mr', 'mrs', 'ms', 'dr'}.contains(s)));
+    final near = all.where((p) => p.name.toLowerCase().contains(words) || (asSaid && sounds(p.name))).take(30).toList(), same = all.any((p) => p.name.toLowerCase() == words);
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 20, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),

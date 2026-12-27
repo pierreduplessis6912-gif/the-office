@@ -12,27 +12,32 @@ import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/goes_with.dart' show GoesWithPage;
+import '../../data/approvable.dart' show Approvable;
 import '../../data/draft_keeper.dart';
 import '../../data/orb_asker.dart';
 import '../../data/quote_compare.dart' show QuoteCompareApi;
 import '../../data/quote_draft.dart';
 import '../../data/quote_made.dart';
+import '../../data/quote_said.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
+import 'maker_beside.dart';
 import 'maker_customer.dart';
 import 'maker_details.dart';
 import 'maker_dock.dart';
 import 'maker_find.dart';
 import 'maker_fresh.dart';
+import 'maker_photos.dart';
 import 'maker_row.dart';
 import 'maker_said.dart';
+import 'maker_words.dart';
 import 'making.dart';
 import 'making_next.dart';
 import 'quote_workspace_page.dart';
 
 class QuoteMakerPage extends StatefulWidget {
-  const QuoteMakerPage({super.key, required this.api, this.quotationId, this.title = '', this.keeper = const PhoneDraftKeeper(), this.clock});
+  const QuoteMakerPage({super.key, required this.api, this.quotationId, this.title = '', this.keeper = const PhoneDraftKeeper(), this.clock, this.said});
   final EngineApi api;
 
   /// The quote to work on; null to make a new one.
@@ -41,12 +46,15 @@ class QuoteMakerPage extends StatefulWidget {
   final DraftKeeper keeper;
   final DateTime Function()? clock;
 
+  /// What was said to the orb to make it: it is on the page when it opens.
+  final SaidOnQuote? said;
+
   @override
   State<QuoteMakerPage> createState() => _QuoteMakerPageState();
 }
 
 class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<QuoteMakerPage> {
-  late final Making _m = Making(api: widget.api, keeper: widget.keeper, madeId: widget.quotationId);
+  late final Making _m = Making(api: widget.api, keeper: widget.keeper, madeId: widget.quotationId, spoken: widget.said);
   bool _forCustomer = false, _more = false, _filling = false;
   final TextEditingController _date = TextEditingController(), _until = TextEditingController(), _reference = TextEditingController();
   final GlobalKey<MakerFindState> _find = GlobalKey<MakerFindState>();
@@ -63,6 +71,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
     }
     _m.addListener(_drawn);
     unawaited(_m.begin());
+    _asks(widget.said);
   }
 
   @override
@@ -114,7 +123,11 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         _find.currentState?.start();
       case NextStep.amount:
         _fresh.currentState?.show();
+      case NextStep.which:
+        _m.busy(false, why: 'There is more than one. Tap the one you mean, under the line.');
       case NextStep.price:
+        final off = _m.bare == null ? _m.bareElsewhere : null;
+        if (off != null) return _m.look(off);
         final r = _m.bare;
         if (r == null) return;
         _m.choose(r.key);
@@ -128,15 +141,17 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         await _approve();
       case NextStep.send:
         await _send();
+      case NextStep.chosen:
+        await _accepted(_m.made?.chosen);
       case NextStep.accepted:
-        await _accepted();
+        await _whichTaken();
       case NextStep.done:
         await Navigator.of(context).maybePop();
     }
   }
 
-  Future<void> _customer() async {
-    final c = await chooseCustomer(context, widget.api);
+  Future<void> _customer({String said = ''}) async {
+    final c = await chooseCustomer(context, widget.api, said: said);
     if (c != null && mounted) _m.setCustomer(c);
   }
 
@@ -166,13 +181,23 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
     if (went != null && mounted) await _m.wentOut(went);
   }
 
-  Future<void> _accepted() async {
-    final id = _m.made?.id;
+  /// Of two options, the person says which one was taken; the customer's own choice says it by itself.
+  Future<void> _whichTaken() async {
+    if (!_m.two) return _accepted(null);
+    final i = await whichTaken(context, _m);
+    if (i != null && mounted) await _accepted(i);
+  }
+
+  Future<void> _accepted(int? option) async {
+    final id = _m.made?.id, waits = _m.made?.chosenAction;
     if (id == null) return;
     _m
       ..hush()
       ..busy(true);
-    final sent = await sendAndDecide(context, widget.api, 'quotation.accept', <String, Object?>{'quotationId': id}, 'The customer agreed');
+    // what the customer chose waits already; when that one is gone (declined, or decided elsewhere) it is asked for again
+    final held = waits == null ? null : await Approvable(widget.api, waits).card();
+    if (!mounted) return;
+    final sent = held != null ? await decideHere(context, widget.api, waits!) : await sendAndDecide(context, widget.api, 'quotation.accept', <String, Object?>{'quotationId': id, if (_m.two && option != null) 'option': option}, 'The customer agreed');
     if (!mounted) return;
     _m.busy(false, why: sent.problem);
     if (sent.approved && await _m.load()) {
@@ -199,9 +224,28 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
     if (go == true && mounted) Navigator.of(context).pop();
   }
 
-  /// The orb on a made quote answers about that quote; whatever it did, the page reads the quote again.
+  /// What was said that only the page can ask back about: who it is, or another product to look at beside this one.
+  void _asks(SaidOnQuote? said) => WidgetsBinding.instance.addPostFrameCallback((_) async {
+        for (final c in said?.changes ?? const <SaidChange>[]) {
+          if (mounted && c.what == SaidDo.customer && c.unsure) await _customer(said: c.name);
+          if (mounted && c.what == SaidDo.compare) await besideSaid(context, _m, c);
+        }
+      });
+
+  /// The orb on this page: a sentence that changes the quote changes it here, as a finger would. Anything else is answered as everywhere; about a made quote, about that quote.
   Future<OrbAnswer?> _ask(String sentence, String? previous) async {
-    final answer = await OrbAsker.forPage(widget.api, 'quotation', _m.made!.id).ask(sentence, previous);
+    final api = widget.api, made = _m.made;
+    if (api is QuoteSaidApi && !_m.locked && _m.shut == null && !_m.sending) {
+      final r = await (api as QuoteSaidApi).quoteSaid(sentence, <Object?>[for (final l in _m.quote.lines) l.toJson()], open: _m.open), said = parseSaid(r.status, r.body);
+      if (!mounted) return null;
+      if (said != null && !said.isEmpty) {
+        _m.heard(said);
+        _asks(said);
+        await _m.settled();
+        return OrbAnswer('The quote', const <AnswerView>[], <String>[_m.said?.words ?? 'Done.'], onPage: true);
+      }
+    }
+    final answer = await (made == null || _m.changed ? OrbAsker.at(api, const <String, Object?>{'kind': 'room', 'key': 'quotes'}) : OrbAsker.forPage(api, 'quotation', made.id)).ask(sentence, previous);
     if (mounted) reload();
     return answer;
   }
@@ -215,6 +259,15 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
 
   // ---- the page ----
 
+  /// Under a line: which of several was meant, or a look at another product beside this one.
+  Widget? _belowRow(DraftRow r) {
+    if (_forCustomer || _m.locked || r.of != null) return null;
+    final which = _m.quote.line(r.key)?.which ?? const <DraftWhich>[];
+    if (which.isNotEmpty) return MakerWhich(name: shortName(r.description), which: which, onChoose: (w) => _m.settle(r.key, w));
+    if (_m.two || _m.stale || r.key != _m.mainKey) return null;
+    return Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('maker-compare'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: _m.asking ? null : () => compareAnother(context, _m, r), child: const Text('Compare another product')));
+  }
+
   Widget _row(DraftRow r) {
     final view = _m.view!, w = view.wheel, turned = _m.turning != null && w != null && w.keys.contains(r.key), at = turned ? w.step(_m.turning!) : 0, open = _m.open == r.key && !_forCustomer;
     final each = turned ? w.unitPrices[r.key]![at] : r.unitPriceMinor, line = _m.quote.line(r.key);
@@ -226,6 +279,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
       unitPriceMinor: each,
       netMinor: turned ? w.lineNets[r.key]![at] : r.netMinor,
       marginPercent: turned ? _m.turning : r.marginPercent,
+      below: _belowRow(r),
       onTap: _forCustomer || _m.locked ? null : () {
         FocusManager.instance.primaryFocus?.unfocus();
         open ? _m.finish() : _m.choose(r.key);
@@ -257,6 +311,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         else if (!_m.locked)
           MakerFind(key: _find, api: widget.api as QuoteDraftApi, marginPercent: view?.marginPercent == null || view!.marginPercent! < 0 ? null : view.marginPercent, onProduct: (p) => _m.start(Pending.product(p)), onWords: (t) => _m.start(Pending.words(t))),
         if (view == null && _m.pending == null && !_m.asking) const Padding(padding: EdgeInsets.fromLTRB(20, 14, 20, 0), child: Text('Start typing a product, a supplier or the work to be done. What it costs, what goes with it and the total come up as you go.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
+        if (view != null) MakerPhotos(making: _m, locked: _m.locked),
         MakerDetails(
           open: _more,
           locked: _m.locked,
@@ -268,7 +323,6 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
           onVat: _m.setVat,
           onOpen: () => setState(() => _more = !_more),
           onOver: _m.made != null || (_m.quote.isEmpty && _m.pending == null) ? null : _m.startOver,
-          onCompare: _m.made == null || _m.locked || _m.changed || widget.api is! QuoteCompareApi ? null : _workspace,
           onHistory: _m.made == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: _m.made!.id))),
         ),
       ];
@@ -318,6 +372,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                 ),
               ),
               if (!typing) MakerStage(at: stage.at, words: stage.words),
+              if (!typing && _m.two) MakerTabs(making: _m, chosen: made?.chosen, onBeside: _m.locked || _m.asking || _m.stale ? null : () => lookBeside(context, _m)),
               Expanded(
                 child: Stack(children: [
                   // all of it stays built, so what is typed in the search is not lost when it scrolls away
@@ -338,7 +393,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
         ),
       ),
     );
-    if (made == null || _m.changed) return PageTag.room('quotes', label: made == null ? 'A new quote' : 'Quote: ${who?.name ?? ''}', child: page);
+    if (made == null || _m.changed) return PageTag(kind: 'room', scope: const <String, Object?>{'kind': 'room', 'key': 'quotes'}, label: made == null ? 'A new quote' : 'Quote: ${who?.name ?? ''}', ask: _ask, child: page);
     return PageTag(kind: 'quotation', id: made.id, label: 'Quote: ${who?.name ?? ''}', ask: _ask, child: page);
   }
 }

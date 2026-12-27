@@ -1,6 +1,7 @@
 // A quote while it is being made (docs/decisions/quote-page.md). Two halves: what the PERSON chose (DraftQuote: the customer, the products, how much, a margin or a price), and what the ENGINE says of it (DraftView: what must be bought,
 // what goes with it, prices, totals, cost and margin). The app works out no figure of its own: even while the margin wheel turns it only looks up what the engine worked out beforehand for that half percent.
 import '../engine/engine_api.dart';
+import 'quote_photos.dart';
 
 abstract class QuoteDraftApi {
   /// POST /engine/quotes/draft: what is on the quote so far, worked out. Nothing is kept.
@@ -30,7 +31,7 @@ class DraftCompanion {
 }
 
 class DraftLine {
-  DraftLine({required this.key, this.itemId, this.description, this.unit, this.quantityMilli = 1000, this.wholePacks, this.marginPercent, this.unitPriceMinor, this.exact = false, List<DraftCompanion>? companions}) : companions = companions ?? <DraftCompanion>[];
+  DraftLine({required this.key, this.itemId, this.description, this.unit, this.quantityMilli = 1000, this.wholePacks, this.marginPercent, this.unitPriceMinor, this.exact = false, List<DraftCompanion>? companions, this.which = const <DraftWhich>[]}) : companions = companions ?? <DraftCompanion>[];
   final String key;
   final int? itemId;
   final String? description;
@@ -40,6 +41,9 @@ class DraftLine {
   double? marginPercent;
   int? unitPriceMinor;
   final List<DraftCompanion> companions;
+
+  /// Products this could be, when it was said and could be more than one: the person says which.
+  final List<DraftWhich> which;
 
   /// The amount stands as it is: nothing added for cutting, nothing brought along. A line opened again that is only known as it was quoted.
   final bool exact;
@@ -66,20 +70,41 @@ class DraftLine {
         if (companions.isNotEmpty && !exact) 'companions': <Object?>[for (final c in companions) c.toJson()],
       };
 
+  /// As it is kept on the phone: what is sent, and the choices still open.
+  Map<String, Object?> keep() => <String, Object?>{...toJson(), if (which.isNotEmpty) 'which': <Object?>[for (final w in which) <String, Object?>{'itemId': w.itemId, 'name': w.name}]};
+
   static DraftLine? read(Object? v) {
     final m = _map(v), key = _text(m['key']), q = _int(m['quantityMilli']), item = _int(m['itemId']), words = _text(m['description']);
     if (key == null || q == null || q < 1 || (item == null && words == null)) return null;
-    return DraftLine(key: key, itemId: item, description: words, unit: _text(m['unit']), quantityMilli: q, wholePacks: m['wholePacks'] is bool ? m['wholePacks'] as bool : null, marginPercent: _num(m['marginPercent']), unitPriceMinor: _int(m['unitPriceMinor']), exact: m['exact'] == true, companions: <DraftCompanion>[
+    return DraftLine(key: key, itemId: item, description: words, unit: _text(m['unit']), quantityMilli: q, wholePacks: m['wholePacks'] is bool ? m['wholePacks'] as bool : null, marginPercent: _num(m['marginPercent']), unitPriceMinor: _int(m['unitPriceMinor']), exact: m['exact'] == true, which: <DraftWhich>[for (final w in _list(m['which']).map(_map)) if (_int(w['itemId']) != null) (itemId: _int(w['itemId'])!, name: _text(w['name']) ?? 'A product')], companions: <DraftCompanion>[
       for (final c in _list(m['companions']).map(_map))
         if (_int(c['itemId']) != null) DraftCompanion(_int(c['itemId'])!, off: c['off'] == true, quantityMilli: _int(c['quantityMilli']), marginPercent: _num(c['marginPercent']), unitPriceMinor: _int(c['unitPriceMinor'])),
     ]);
   }
 }
 
-/// One way of doing the job. A quote holds one today; the next piece puts a second beside it.
+/// A product a said line could be.
+typedef DraftWhich = ({int itemId, String name});
+
+/// One way of doing the job, whole: its lines and its photos. A quote holds one, or two side by side.
 class DraftOption {
-  DraftOption([List<DraftLine>? lines]) : lines = lines ?? <DraftLine>[];
+  DraftOption([List<DraftLine>? lines, List<QuotePhoto>? photos, Set<int>? seen]) : lines = lines ?? <DraftLine>[], photos = photos ?? <QuotePhoto>[], seen = seen ?? <int>{};
   final List<DraftLine> lines;
+  final List<QuotePhoto> photos;
+
+  /// Sample photos that came along once already: one that was taken off does not come back by itself.
+  final Set<int> seen;
+
+  DraftLine? line(String key) => lines.where((l) => l.key == key).firstOrNull;
+
+  Object keep() => photos.isEmpty && seen.isEmpty
+      ? <Object?>[for (final l in lines) l.keep()]
+      : <String, Object?>{'lines': <Object?>[for (final l in lines) l.keep()], 'photos': <Object?>[for (final p in photos) p.toJson()], 'seen': seen.toList()};
+
+  static DraftOption read(Object? v) {
+    final m = _map(v);
+    return DraftOption(_list(v is Map ? m['lines'] : v).map(DraftLine.read).whereType<DraftLine>().toList(), QuotePhoto.list(m['photos']), _list(m['seen']).whereType<int>().toSet());
+  }
 }
 
 /// Who it is for: somebody on the books, or somebody new.
@@ -94,19 +119,23 @@ class DraftQuote {
   DraftQuote({this.customer, List<DraftOption>? options, this.issuedOn = '', this.validUntil = '', this.reference = '', this.pricesAre}) : options = options == null || options.isEmpty ? <DraftOption>[DraftOption()] : options;
   DraftCustomer? customer;
   final List<DraftOption> options;
+
+  /// The option in view.
+  int at = 0;
   String issuedOn, validUntil, reference;
 
   /// plus_vat or no_vat when the person said; null leaves it to what the business is registered for.
   String? pricesAre;
 
-  List<DraftLine> get lines => options.first.lines;
+  DraftOption get option => options[at < options.length ? at : 0];
+  List<DraftLine> get lines => option.lines;
   bool get isEmpty => customer == null && options.every((o) => o.lines.isEmpty);
-  DraftLine? line(String key) => lines.where((l) => l.key == key).firstOrNull;
+  DraftLine? line(String key) => option.line(key);
 
-  /// A name for a new line that no other line has.
+  /// A name for a new line that no other line has, on either option.
   String freshKey() {
     var n = lines.length + 1;
-    while (line('l$n') != null) {
+    while (options.any((o) => o.line('l$n') != null)) {
       n++;
     }
     return 'l$n';
@@ -130,11 +159,11 @@ class DraftQuote {
     }
   }
 
-  Map<String, Object?> ask({String? wheel}) => <String, Object?>{'lines': <Object?>[for (final l in lines) l.toJson()], if (pricesAre != null) 'pricesAre': pricesAre, if (wheel != null) 'wheel': wheel};
+  Map<String, Object?> ask({String? wheel, DraftOption? of}) => <String, Object?>{'lines': <Object?>[for (final l in (of ?? option).lines) l.toJson()], if (pricesAre != null) 'pricesAre': pricesAre, if (wheel != null) 'wheel': wheel};
 
   Map<String, Object?> toJson() => <String, Object?>{
         if (customer != null) 'customer': <String, Object?>{if (customer!.id != null) 'id': customer!.id, 'name': customer!.name, 'phone': customer!.phone},
-        'options': <Object?>[for (final o in options) <Object?>[for (final l in o.lines) l.toJson()]],
+        'options': <Object?>[for (final o in options) o.keep()],
         'validUntil': validUntil,
         'reference': reference,
         if (pricesAre != null) 'pricesAre': pricesAre,
@@ -144,7 +173,7 @@ class DraftQuote {
     final m = _map(v), who = _map(m['customer']), name = _text(who['name']), id = _int(who['id']);
     return DraftQuote(
       customer: name == null ? null : id == null ? DraftCustomer.fresh(name, phone: _text(who['phone']) ?? '') : DraftCustomer.known(id, name),
-      options: <DraftOption>[for (final o in _list(m['options'])) DraftOption(_list(o).map(DraftLine.read).whereType<DraftLine>().toList())],
+      options: <DraftOption>[for (final o in _list(m['options'])) DraftOption.read(o)],
       validUntil: _text(m['validUntil']) ?? '',
       reference: _text(m['reference']) ?? '',
       pricesAre: _text(m['pricesAre']),
@@ -152,21 +181,26 @@ class DraftQuote {
   }
 
   /// The proposal: the engine's own lines at the engine's own prices.
-  Map<String, Object?> proposal(DraftView view) => <String, Object?>{
+  Map<String, Object?> proposal(DraftView view, {DraftView? second}) => <String, Object?>{
         if (customer?.id != null) 'partyId': customer!.id else 'newCustomer': <String, Object?>{'on': 'new', 'name': customer?.name ?? '', 'phone': customer?.phone ?? '', 'email': ''},
         'issuedOn': issuedOn,
         'currency': 'ZAR',
         'pricesAre': view.pricesAre,
         if (validUntil.isNotEmpty) 'validUntil': validUntil,
         if (reference.trim().isNotEmpty) 'reference': reference.trim(),
-        ...linesOf(view),
+        ...linesOf(view, options.first),
+        if (options.first.photos.isNotEmpty) 'photos': <Object?>[for (final p in options.first.photos) p.toJson()],
+        if (second != null) 'other': otherOf(second),
       };
 
+  /// The second option, whole.
+  Map<String, Object?> otherOf(DraftView view) => <String, Object?>{...linesOf(view, options[1]), 'photos': <Object?>[for (final p in options[1].photos) p.toJson()]};
+
   /// The lines, which product each is, and a note of what was asked for (40 m² measured, underlay along with it), so that the quote opens again the way it was made.
-  Map<String, Object?> linesOf(DraftView view) {
+  Map<String, Object?> linesOf(DraftView view, DraftOption option) {
     final note = <Object?>[
       for (final (i, r) in view.rows.indexed)
-        if (r.itemId != null && line(r.of ?? r.key)?.exact != true)
+        if (r.itemId != null && option.line(r.of ?? r.key)?.exact != true)
           <String, Object?>{'lineNo': i + 1, 'askedMilli': r.askedMilli, if (r.of != null) 'of': view.rows.indexWhere((x) => x.key == r.of) + 1, if (r.of == null && r.packUnit != null) 'wholePacks': r.packsWhole},
     ];
     return <String, Object?>{
@@ -180,8 +214,11 @@ class DraftQuote {
 // ---- what the engine says of it ----
 
 class DraftRow {
-  const DraftRow({required this.key, required this.of, required this.itemId, required this.description, required this.unit, required this.askedMilli, required this.quantityMilli, required this.unitPriceMinor, required this.netMinor, required this.priceFrom, required this.packUnit, required this.packCount, required this.packsWhole, required this.wastagePercent, required this.costed, required this.costWhy, required this.supplierName, required this.costEachMinor, required this.marginPercent, required this.usualMarginPercent});
+  const DraftRow({required this.key, required this.of, required this.itemId, required this.description, required this.unit, required this.askedMilli, required this.quantityMilli, required this.unitPriceMinor, required this.netMinor, required this.priceFrom, required this.packUnit, required this.packCount, required this.packsWhole, required this.wastagePercent, required this.costed, required this.costWhy, required this.supplierName, required this.costEachMinor, required this.marginPercent, required this.usualMarginPercent, this.photoId});
   final String key;
+
+  /// The product's own sample photo.
+  final int? photoId;
 
   /// The line this one goes with, for underlay under laminate.
   final String? of;
@@ -247,7 +284,7 @@ DraftView? parseDraft(int status, Object? body) {
     final key = _text(r['key']), words = _text(r['description']), q = _int(r['quantityMilli']), packs = _map(r['packs']);
     if (key == null || words == null || q == null) return null;   // a line that cannot be read must never be left off a quote in silence
     rows.add(DraftRow(key: key, of: _text(r['of']), itemId: _int(r['itemId']), description: words, unit: _text(r['unit']), askedMilli: _int(r['askedMilli']) ?? q, quantityMilli: q, unitPriceMinor: _int(r['unitPriceMinor']), netMinor: _int(r['netMinor']) ?? 0, priceFrom: _text(r['priceFrom']) ?? 'none',
-        packUnit: _text(packs['unit']), packCount: _int(packs['count']) ?? 0, packsWhole: packs['whole'] == true, wastagePercent: _num(r['wastagePercent']) ?? 0, costed: r['costed'] == true, costWhy: _text(r['costWhy']), supplierName: _text(r['supplierName']), costEachMinor: _int(r['costEachMinor']), marginPercent: _num(r['marginPercent']), usualMarginPercent: _num(r['usualMarginPercent'])));
+        packUnit: _text(packs['unit']), packCount: _int(packs['count']) ?? 0, packsWhole: packs['whole'] == true, wastagePercent: _num(r['wastagePercent']) ?? 0, costed: r['costed'] == true, costWhy: _text(r['costWhy']), supplierName: _text(r['supplierName']), costEachMinor: _int(r['costEachMinor']), marginPercent: _num(r['marginPercent']), usualMarginPercent: _num(r['usualMarginPercent']), photoId: _int(r['photoId'])));
   }
   return DraftView(rows: rows, pricesAre: m['pricesAre'] is String ? m['pricesAre']! as String : '', vatRegistered: m['vatRegistered'] is bool ? m['vatRegistered']! as bool : null, costShown: m['costShown'] == true, netMinor: _int(t['netMinor']) ?? 0, taxMinor: _int(t['taxMinor']), grossMinor: _int(t['grossMinor']), unpriced: _int(t['unpricedLines']) ?? 0,
       costMinor: _int(t['costMinor']) ?? 0, profitMinor: _int(t['profitMinor']) ?? 0, marginPercent: _num(t['marginPercent']), uncostedNetMinor: _int(t['uncostedNetMinor']) ?? 0, costedLines: _int(t['costedLines']) ?? 0, wheel: _wheel(m['wheel']));
@@ -272,7 +309,8 @@ List<DraftProduct>? parseProducts(int status, Object? body) {
   if (status != 200 || _map(body)['result'] is! Map) return null;
   return <DraftProduct>[
     for (final p in _list(_map(_map(body)['result'])['products']).map(_map))
-      if (_int(p['itemId']) != null && _text(p['name']) != null)
-        DraftProduct(itemId: _int(p['itemId'])!, name: _text(p['name'])!, unit: _text(p['unit']) ?? '', unitPriceMinor: _int(p['unitPriceMinor']), priceFrom: _text(p['priceFrom']) ?? 'none', costMinor: _int(p['costMinor']), supplierName: _text(p['supplierName']), goesWith: _list(p['goesWith']).whereType<String>().toList(), units: _list(p['units']).whereType<String>().toList(), holds: <String, int>{for (final h in _list(p['packs']).map(_map)) if (_text(h['name']) != null && _int(h['holdsMilli']) != null) _text(h['name'])!: _int(h['holdsMilli'])!}),
+      if (readProduct(p) != null) readProduct(p)!,
   ];
 }
+
+DraftProduct? readProduct(Map<String, Object?> p) => _int(p['itemId']) == null || _text(p['name']) == null ? null : DraftProduct(itemId: _int(p['itemId'])!, name: _text(p['name'])!, unit: _text(p['unit']) ?? '', unitPriceMinor: _int(p['unitPriceMinor']), priceFrom: _text(p['priceFrom']) ?? 'none', costMinor: _int(p['costMinor']), supplierName: _text(p['supplierName']), goesWith: _list(p['goesWith']).whereType<String>().toList(), units: _list(p['units']).whereType<String>().toList(), holds: <String, int>{for (final h in _list(p['packs']).map(_map)) if (_text(h['name']) != null && _int(h['holdsMilli']) != null) _text(h['name'])!: _int(h['holdsMilli'])!});

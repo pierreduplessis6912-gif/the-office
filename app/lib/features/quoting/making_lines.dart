@@ -29,9 +29,12 @@ extension MakingLines on Making {
     if (p == null) return;
     _mark();
     final key = quote.freshKey(), product = p.product;
-    quote.lines.add(product != null
+    DraftLine line() => product != null
         ? DraftLine(key: key, itemId: product.itemId, quantityMilli: milli, unitPriceMinor: priceMinor, marginPercent: priceMinor == null && product.priceFrom == 'margin' ? _atMargin : null)
-        : DraftLine(key: key, description: p.words, unit: unit, quantityMilli: milli, unitPriceMinor: priceMinor));
+        : DraftLine(key: key, description: p.words, unit: unit, quantityMilli: milli, unitPriceMinor: priceMinor);
+    for (final o in quote.options) {
+      o.lines.add(line());
+    }
     pending = null;
     _changed(tell: (v) => lineSaid(v, key, came: true));
   }
@@ -71,7 +74,9 @@ extension MakingLines on Making {
   void remove(DraftRow r) {
     _mark();
     if (r.of == null) {
-      quote.lines.removeWhere((l) => l.key == r.key);
+      for (final o in quote.options) {
+        o.lines.removeWhere((l) => l.key == r.key);
+      }
     } else {
       quote.line(r.of!)?.companion(r.itemId!).off = true;
     }
@@ -95,9 +100,12 @@ extension MakingLines on Making {
     if (line == null) return;
     _typing();
     if (r.of == null) {
-      line
-        ..unitPriceMinor = minor
-        ..marginPercent = null;
+      // the same work costs the customer the same on both options
+      for (final l in _same(line)) {
+        l
+          ..unitPriceMinor = minor
+          ..marginPercent = null;
+      }
     } else {
       line.companion(r.itemId!)
         ..unitPriceMinor = minor
@@ -110,7 +118,11 @@ extension MakingLines on Making {
     final line = quote.line(r.of ?? r.key);
     if (line == null) return;
     _typing();
-    r.of == null ? line.quantityMilli = milli : line.companion(r.itemId!).quantityMilli = milli;
+    if (r.of == null) {
+      _measure(r.key, milli);
+    } else {
+      line.companion(r.itemId!).quantityMilli = milli;
+    }
     _changed(soon: true);
   }
 
@@ -118,7 +130,9 @@ extension MakingLines on Making {
     final line = quote.line(r.key);
     if (line == null) return;
     _typing();
-    line.unit = unit.isEmpty ? null : unit;
+    for (final l in _same(line)) {
+      l.unit = unit.isEmpty ? null : unit;
+    }
     _changed(soon: true);
   }
 

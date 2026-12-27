@@ -101,7 +101,7 @@ async function documentModel(env: Env, view: RecordLike, id: number, preview?: B
   const offer = kind === "quotation" && f.get("status") === "open" ? (await offerOf(env, id)).other : null;
   if (offer) {
     const both = [{ lines: lines as unknown as OtherOption["lines"], made: await madeOf(env, id, lines.length) }, offer];
-    const tables = both.map((o, i) => { const t = documentTotals(o.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp }))); return table(`Option ${i + 1}: ${optionName(o)}`, cols, rowsOf(o.lines as unknown as Array<Record<string, unknown>>), [["Subtotal", "", "", "", "", money(t.netMinor, currency)], ["VAT", "", "", "", "", money(t.taxMinor, currency)], ["Total", "", "", "", "", money(t.grossMinor, currency)]]); });
+    const tables = both.map((o, i) => { const t = documentTotals(o.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp }))); return table(`Option ${i + 1}: ${optionName(o, both[i === 0 ? 1 : 0])}`, cols, rowsOf(o.lines as unknown as Array<Record<string, unknown>>), [["Subtotal", "", "", "", "", money(t.netMinor, currency)], ["VAT", "", "", "", "", money(t.taxMinor, currency)], ["Total", "", "", "", "", money(t.grossMinor, currency)]]); });
     const no = text(f.get("number"));
     return { title: titleCase(kind), subtitle: no ? `#${no}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables, totals: [], notes: ["Choose one of the two options.", ...notes], fileName: slug(`${kind}-${no || id}`) };
   }

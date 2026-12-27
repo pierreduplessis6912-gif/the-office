@@ -35,6 +35,7 @@ OrbAnswer? _drawn(int status, Object? body) {
     final id = b['actionId'];
     return OrbAnswer('Waiting for your approval', held: <int>[if (id is int) id], const <AnswerView>[], <String>[m is String && m.trim().isNotEmpty ? m.trim() : 'This is waiting for your approval.', 'Nothing is recorded until you approve it.'], footer: 'Approve it where your approvals wait, and it is recorded.');
   }
+  if (status == 200 && b['status'] == 'quote' && b['quote'] is Map) return OrbAnswer('The quote', const <AnswerView>[], const <String>['Here it is, to look over.'], go: OrbGo.quote(b['quote']! as Map, 'the quote'));
   if (status != 200 || b['status'] != 'ok') return null;
   final understood = _map(b['understood']);
   final r = _map(b['result']);

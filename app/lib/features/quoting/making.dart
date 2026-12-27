@@ -9,12 +9,17 @@ import '../../data/draft_keeper.dart';
 import '../../data/quote_compare.dart' show refusalWords;
 import '../../data/quote_draft.dart';
 import '../../data/quote_made.dart';
+import '../../data/quote_photos.dart';
+import '../../data/quote_said.dart';
 import '../../data/sent_once.dart';
 import '../../engine/engine_api.dart';
+import '../../slice_model.dart' show randFromMinor;
 import 'maker_words.dart';
 import 'making_next.dart';
 
+part 'making_heard.dart';
 part 'making_lines.dart';
+part 'making_options.dart';
 
 /// A line that waits to hear how much of it: a product from the books, or work in the person's own words.
 class Pending {
@@ -29,13 +34,21 @@ class Pending {
 typedef Said = ({String words, bool undo});
 
 class Making extends ChangeNotifier {
-  Making({required this.api, required this.keeper, this.madeId});
+  Making({required this.api, required this.keeper, this.madeId, this.spoken});
   final EngineApi api;
   final DraftKeeper keeper;
   int? madeId;
 
   DraftQuote quote = DraftQuote();
-  DraftView? view;
+
+  /// What the engine makes of each option, in their order.
+  List<DraftView?> views = <DraftView?>[null];
+  DraftView? get view => _at < views.length ? views[_at] : null;
+  int get _at => quote.at < quote.options.length ? quote.at : 0;
+  bool get two => quote.options.length > 1;
+
+  /// What was said to make it, put on the page as it opens.
+  SaidOnQuote? spoken;
 
   /// The quote on the books that this page is about; null while it is still being made.
   MadeQuote? made;
@@ -86,7 +99,15 @@ class Making extends ChangeNotifier {
       await load();
       return;
     }
-    final kept = await keeper.read();
+    final kept = await keeper.read(), said = spoken;
+    if (_gone) return;
+    if (said != null) {
+      spoken = null;
+      // what was being made before is not lost: Undo brings it back
+      if (kept != null && !kept.isEmpty) _past.add(jsonEncode(kept.toJson()));
+      heard(said, first: true);
+      return;
+    }
     if (_gone || kept == null || kept.isEmpty || !quote.isEmpty || pending != null) return;   // never over something already started
     carried = true;
     quote = kept..issuedOn = quote.issuedOn;
@@ -124,11 +145,19 @@ class Making extends ChangeNotifier {
     _past.clear();
     open = pending = null;
     lineOnly = _typed = false;
+    _reading = true;
     await ask();
     return true;
   }
 
-  String get _now => '${jsonEncode(quote.toJson())}|${quote.issuedOn}';
+  /// The samples that belong to a quote just opened are not new: only what is added after this brings its photo along.
+  bool _reading = false;
+
+  String get _now => jsonEncode(<Object?>[
+        for (final o in quote.options) <Object?>[for (final l in o.lines) l.toJson(), photosOf(o)],
+        quote.toJson()..remove('options'),
+        quote.issuedOn,
+      ]);
 
   /// Something differs from what is on the books.
   bool get changed => made != null && _now != _asMade;
@@ -158,8 +187,9 @@ class Making extends ChangeNotifier {
 
   void undo() {
     if (_past.isEmpty) return;
-    final issued = quote.issuedOn;
+    final issued = quote.issuedOn, at = quote.at;
     quote = DraftQuote.read(jsonDecode(_past.removeLast()))..issuedOn = issued;
+    quote.at = at < quote.options.length ? at : 0;
     open = pending = null;
     lineOnly = _typed = false;
     _changed(tell: (_) => 'Put back.');
@@ -193,7 +223,7 @@ class Making extends ChangeNotifier {
     if (_gone) return;
     final mine = ++_seq;
     if (quote.lines.isEmpty) {
-      view = null;
+      views = <DraftView?>[null];
       turning = null;
       asking = stale = false;
       _tell = null;
@@ -204,6 +234,8 @@ class Making extends ChangeNotifier {
     DraftView? got;
     String? words;
     var turns = 'all';
+    final at = _at;
+    final all = List<DraftView?>.filled(quote.options.length, null);
     try {
       // the wheel turns the open line when the person said so; where that has no cost it turns the whole quote
       for (final wheel in <String>[if (lineOnly && open != null) open!, 'all']) {
@@ -219,12 +251,25 @@ class Making extends ChangeNotifier {
       got = null;
       words = noAnswerWords(e, other: 'The quote could not be worked out just now.');
     }
+    for (var i = 0; i < all.length && got != null && mine == _seq; i++) {
+      if (i == at) continue;
+      try {
+        final r = await _engine.quoteDraft(quote.ask(of: quote.options[i]));
+        all[i] = parseDraft(r.status, r.body);
+        if (all[i] == null) words = refusalWords(r.body, 'The other option could not be worked out just now.');
+      } on Object catch (e) {
+        words = noAnswerWords(e, other: 'The other option could not be worked out just now.');
+      }
+      if (all[i] == null) got = null;   // never one option that is right beside one that is old
+    }
     if (_gone || mine != _seq) return;
     asking = false;
     stale = got == null;
     problem = got == null ? words : null;
     if (got != null) {
-      view = got;
+      all[at] = got;
+      views = all;
+      _samples();
       wheelFor = turns;
       turning = null;
       final say = _tell;
@@ -262,6 +307,7 @@ class Making extends ChangeNotifier {
 
   void startOver() {
     _past.clear();
+    views = <DraftView?>[null];
     quote = DraftQuote(issuedOn: quote.issuedOn);
     open = pending = null;
     lineOnly = carried = _typed = false;

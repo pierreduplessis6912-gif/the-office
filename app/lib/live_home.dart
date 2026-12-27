@@ -27,6 +27,7 @@ import 'core/voice_mode.dart';
 import 'data/calendar.dart';
 import 'data/finder.dart';
 import 'data/orb_asker.dart';
+import 'data/quote_said.dart' show readSaid;
 import 'data/reminders.dart' show RemindersApi;
 import 'engine/attention_room.dart';
 import 'engine/bank_room.dart';
@@ -49,6 +50,7 @@ import 'features/money/money_page.dart';
 import 'features/orb_loop/approvals_page.dart';
 import 'features/orb_loop/loop_screen.dart';
 import 'features/people/people_page.dart';
+import 'features/quoting/quote_maker_page.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
 import 'features/settings/settings_page.dart';
@@ -124,7 +126,8 @@ Widget _details(EngineApi api) => Scaffold(appBar: AppBar(title: const Text('You
 
 /// The page the orb was asked to open, by its key (worker/src/engine/page-keys.ts OPENS; tools/engine-page.test.js fails when one is missing here), or the page of one record.
 GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go) {
-      final to = go.record, key = go.room;
+      final to = go.record, key = go.room, said = go.quote == null ? null : readSaid(go.quote);
+      if (said != null) return QuoteMakerPage(api: api, said: said);
       if (to != null) return found(FoundRecord(kind: to.kind, id: to.id, title: go.title));
       void push(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
       void record(BuildContext c, String kind, int id) {

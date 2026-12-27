@@ -46,6 +46,15 @@ async function main() {
   const roll = await item('UND-ROLL', 'Foam underlay, 3 mm', 'roll', { preferredSupplierId: floornet }), fitting = await item('FIT-1', 'Fitting labour', 'm2');
   await step('supplier list', 'supplier_prices.import', { supplierId: floornet, effectiveFrom: day(-30), rows: [{ itemId: vinyl, unit: 'm2', costMinor: 24350 }, { itemId: under, unit: 'm2', costMinor: 3100 }, { itemId: roll, unit: 'roll', costMinor: 46500 }] });
   await step('prices', 'item.price', { itemId: fitting, unitPriceMinor: 9500, currency: 'ZAR', effectiveFrom: day(-60) });
+  const ash = await item('VNL-ASH-5', 'Loose-lay vinyl plank, grey ash, 5 mm', 'm2', { preferredSupplierId: floornet });
+  await step('supplier list', 'supplier_prices.import', { supplierId: floornet, effectiveFrom: day(-29), rows: [{ itemId: ash, unit: 'm2', costMinor: 28100 }] });
+  // the samples of both floors, and one that was laid: each kept through the same door as from a phone
+  const photo = async (file, act) => {
+    const form = new FormData(); form.set('photo', new Blob([fs.readFileSync(require('path').join(__dirname, file))], { type: 'image/jpeg' }), file); form.set('intent', 'show');
+    const kept = await fetchIt('/engine/capture/photo', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form }).then((r) => r.json()).catch((e) => ({ error: String(e) }));
+    const r = await call('POST', '/engine/quotes/photos', { ...act, photoId: kept.captureId }); if (r.status !== 200) missed.push(`photo ${file}: ${JSON.stringify([kept, r.body]).slice(0, 200)}`);
+  };
+  await photo('oak.jpg', { do: 'sample', itemId: vinyl }); await photo('ash.jpg', { do: 'sample', itemId: ash }); await photo('oak.jpg', { do: 'work', caption: 'Lounge, click vinyl plank', itemId: vinyl, mayShow: true });
   await step('what goes with it', 'item.system.set', { itemId: vinyl, wastagePercent: 10, companions: [{ itemId: roll, unit: 'roll', rule: { kind: 'coverage', coverageMilli: 15000 } }] });
 
   const job = (what, party, on, address) => step(what, 'job.create', { partyId: party, description: what, ...(address ? { siteAddress: address } : {}), ...(on ? { scheduledOn: on } : {}) }, ['jobId', 'id']);
@@ -81,6 +90,7 @@ async function main() {
   const server = http.createServer(async (q, s) => {
     const parts = []; for await (const c of q) parts.push(c);
     const body = Buffer.concat(parts);
+    if (q.url === '/engine/quotes/said') { try { env.SAID = `page: ${JSON.parse(body.toString()).text}`; } catch { env.SAID = ''; } }
     if (q.url === '/engine/ask') { try { env.SAID = JSON.parse(body.toString()).text; } catch { env.SAID = ''; } }
     try {
       const r = await fetchIt(q.url, { method: q.method, headers: q.headers, ...(body.length ? { body } : {}) });
@@ -93,8 +103,10 @@ async function main() {
 
 /** What the reading model would have said to the sentence: the engine does the rest itself. */
 function script(said) {
+  if (/^page: .*piano/i.test(said)) return { changes: [{ do: 'add', what: 'moving the piano', priceCents: 45000, priceIs: 'total' }, { do: 'price', line: 'fitting', priceCents: 11000 }] };
+  if (/^page: /.test(said)) return { changes: [] };
   if (/owe/i.test(said)) return { capability: 'reports.aged_receivables', arguments: {} };
-  if (/quote/i.test(said)) return { capability: 'quotation.create', arguments: { customer: 'Mrs Botha', lines: [{ what: 'click vinyl plank', quantity: 40, unit: 'm2', priceCents: 38500, priceIs: 'each' }, { what: 'fitting', quantity: 40, unit: 'm2', priceCents: 9500, priceIs: 'each' }] } };
+  if (/quote/i.test(said)) return { capability: 'quotation.create', arguments: { customer: 'Mrs Botha', lines: [{ what: /click/i.test(said) ? 'click vinyl plank' : 'vinyl plank', quantity: 40, unit: 'm2', priceCents: 38500, priceIs: 'each' }, { what: 'fitting', quantity: 40, unit: 'm2', priceCents: 9500, priceIs: 'each' }] } };
   if (/remind/i.test(said)) return { capability: 'reminder.add', arguments: { text: said } };
   return { capability: null };
 }

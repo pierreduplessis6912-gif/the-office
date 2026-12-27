@@ -12,7 +12,7 @@ import 'maker_words.dart';
 const Color _good = Color(0xFF2F6B46);
 
 class MakerRow extends StatelessWidget {
-  const MakerRow({super.key, required this.row, required this.open, required this.forCustomer, required this.costShown, required this.onTap, required this.unitPriceMinor, required this.netMinor, required this.marginPercent, this.tools});
+  const MakerRow({super.key, required this.row, required this.open, required this.forCustomer, required this.costShown, required this.onTap, required this.unitPriceMinor, required this.netMinor, required this.marginPercent, this.tools, this.below});
   final DraftRow row;
   final bool open, forCustomer, costShown;
   final VoidCallback? onTap;
@@ -22,6 +22,9 @@ class MakerRow extends StatelessWidget {
   final int netMinor;
   final double? marginPercent;
   final Widget? tools;
+
+  /// Under the line without opening it: which product was meant, or another one beside it.
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +59,7 @@ class MakerRow extends StatelessWidget {
             ),
           ),
         ),
+        if (below != null) below!,
         if (open && tools != null) Padding(padding: const EdgeInsets.only(bottom: 14), child: tools),
       ]),
     );
@@ -167,4 +171,30 @@ class _MakerToolsState extends State<MakerTools> {
       Align(alignment: Alignment.centerRight, child: FilledButton(key: const Key('maker-done'), style: FilledButton.styleFrom(backgroundColor: OfficeColors.ink, minimumSize: const Size(96, 48)), onPressed: widget.onDone, child: const Text('Done'))),
     ]);
   }
+}
+
+/// "Which vinyl?": what was said could be more than one product.
+class MakerWhich extends StatelessWidget {
+  const MakerWhich({super.key, required this.name, required this.which, required this.onChoose});
+  final String name;
+  final List<DraftWhich> which;
+
+  /// Null leaves the line in the person's own words.
+  final ValueChanged<DraftWhich?> onChoose;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        key: const Key('maker-which'),
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Which ${name.toLowerCase()}?', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: OfficeColors.orb)),
+          Wrap(spacing: 8, children: [
+            for (final w in which) ActionChip(key: Key('which-${w.itemId}'), label: Text(shortest(w.name, which)), onPressed: () => onChoose(w)),
+            ActionChip(key: const Key('which-as-said'), label: const Text('Leave it as I said it'), onPressed: () => onChoose(null)),
+          ]),
+        ]),
+      );
+
+  /// The name up to its first comma, unless another of them would then read the same.
+  static String shortest(String name, List<DraftWhich> all) => all.where((w) => shortName(w.name) == shortName(name)).length > 1 ? plain(name) : shortName(name);
 }

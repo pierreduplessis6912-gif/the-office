@@ -203,6 +203,12 @@ class _OrbOverlayState extends State<OrbOverlay> {
       if (spoken) unawaited(_voice?.say('Here is ${go!.title}.'));
       return;
     }
+    if (got != null && got.onPage) {
+      _reset(key);
+      _close();
+      if (spoken) unawaited(_voice?.say(got.notes.join(' ')));
+      return;
+    }
     _last = got?.capability;
     _lastAt = got?.capability == null ? null : DateTime.now();
     if (lost && _typed.text.trim().isEmpty) _typed.text = q;   // the words are kept where they can be sent again with one tap

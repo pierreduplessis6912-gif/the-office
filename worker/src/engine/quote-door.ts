@@ -28,7 +28,7 @@ export async function offerPage(env: Env, documentId: number, m: PrintModel): Pr
     title: m.subtitle ? `${m.title} ${m.subtitle}` : m.title, from: m.business.name, to: m.to?.lines[0] ?? "", contact: m.brand.contact, terms: m.brand.terms, accent: m.brand.accent, meta: m.meta.filter(([k]) => k === "Issued" || k === "Valid until" || k === "Reference"),
     options: both.map((o) => {
       const t = documentTotals(o.lines);
-      return { name: optionName(o), lines: o.lines.map((l) => ({ what: l.description, much: lineWords({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor }, rand(l.unitPriceMinor)), amount: rand(lineNetMinor(l.quantityMilli, l.unitPriceMinor)) })), net: rand(t.netMinor), tax: t.taxMinor > 0 ? rand(t.taxMinor) : null, total: rand(t.grossMinor), photos: o.photos.map((p, i) => ({ n: o.from + i, kind: p.kind, caption: p.caption, id: p.photoId })).filter((p) => may.has(p.id)).map(({ id: _id, ...p }) => p) };
+      return { name: optionName(o, both.length > 1 ? both[both.indexOf(o) === 0 ? 1 : 0] : null), lines: o.lines.map((l) => ({ what: l.description, much: lineWords({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor }, rand(l.unitPriceMinor)), amount: rand(lineNetMinor(l.quantityMilli, l.unitPriceMinor)) })), net: rand(t.netMinor), tax: t.taxMinor > 0 ? rand(t.taxMinor) : null, total: rand(t.grossMinor), photos: o.photos.map((p, i) => ({ n: o.from + i, kind: p.kind, caption: p.caption, id: p.photoId })).filter((p) => may.has(p.id)).map(({ id: _id, ...p }) => p) };
     }),
     state, chosen: chosen?.option ?? (taken && q.status === "accepted" ? 1 : null),
   };

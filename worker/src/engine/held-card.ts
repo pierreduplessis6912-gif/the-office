@@ -287,17 +287,17 @@ async function offerCard(env: Env, type: string, p: Obj, lines: CardLine[], docu
   const rand = (minor: number) => money(minor, p.currency), was = documentId === null ? null : await offerOf(env, documentId);
   if (type === "engine.quotation.accept") {
     if (p.option !== 1 && p.option !== 2 || documentId === null || !was?.other) return lines;
-    const first = await quotationLines(env, documentId), o = p.option === 2 ? was.other : { lines: first, made: await madeOf(env, documentId, first.length) };
-    return [...lines, { label: "They chose", value: `Option ${p.option}: ${optionName(o)}` }, { label: "Total", value: rand(documentTotals(o.lines).grossMinor) }];
+    const first = await quotationLines(env, documentId), o = p.option === 2 ? was.other : { lines: first, made: await madeOf(env, documentId, first.length) }, against = p.option === 2 ? { lines: first } : was.other;
+    return [...lines, { label: "They chose", value: `Option ${p.option}: ${optionName(o, against)}` }, { label: "Total", value: rand(documentTotals(o.lines).grossMinor) }];
   }
   const out = [...lines], other = isObj(p.other) && Array.isArray(p.other.lines) ? p.other as unknown as OtherOption : null;
   if (other && Array.isArray(p.lines)) {
     const at = out.findIndex((l) => l.at?.startsWith("lines.")), are = p.pricesAre, own = other.lines.every((l) => isInt(l.taxBp));
-    if (at >= 0) out.splice(at, 0, { label: "Option 1", value: optionName(p as unknown as OtherOption) });
-    out.push({ label: "Option 2", value: optionName(other) }, ...other.lines.map((l) => ({ label: l.description, value: lineWords(l, l.unitPriceMinor === 0 ? null : rand(l.unitPriceMinor)) })));
+    if (at >= 0) out.splice(at, 0, { label: "Option 1", value: optionName(p as unknown as OtherOption, other) });
+    out.push({ label: "Option 2", value: optionName(other, p as unknown as OtherOption) }, ...other.lines.map((l) => ({ label: l.description, value: lineWords(l, l.unitPriceMinor === 0 ? null : rand(l.unitPriceMinor)) })));
     const t = own ? documentTotals(other.lines) : checkPricesAre(are) ? quoteTotals(other.lines, are) : null;
     if (t) out.push({ label: "Option 2 before VAT", value: rand(t.netMinor) }, { label: "Option 2 VAT", value: rand(t.taxMinor) }, { label: "Option 2 total", value: rand(t.grossMinor) });
-  } else if (was?.other) out.push({ label: "Option 2", value: p.other === null ? `${optionName(was.other)}: taken off` : `${optionName(was.other)}: stays as it is` });
+  } else if (was?.other) { const n = optionName(was.other, { lines: await quotationLines(env, documentId!) }); out.push({ label: "Option 2", value: p.other === null ? `${n}: taken off` : `${n}: stays as it is` }); }
   const shown = [...(Array.isArray(p.photos) ? p.photos : []), ...(other?.photos ?? [])] as QuotePhoto[];
   if (Array.isArray(p.photos) || other?.photos) {
     const n = (k: string) => shown.filter((x) => x.kind === k).length, some = (c: number, one: string, more: string) => (c ? [`${c} ${c === 1 ? one : more}`] : []);

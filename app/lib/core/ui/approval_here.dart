@@ -108,7 +108,7 @@ class _ApprovalHereState extends State<ApprovalHere> {
     ]);
     final buttons = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('here-note'), style: const TextStyle(color: OfficeColors.orb))),
-      if (widget.sheet) for (final l in card.lines.where((l) => l.label == 'Total').take(1)) Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [const Expanded(child: Text('Total', style: quiet)), Text(l.value, key: const Key('here-total'), style: officeFigure(size: 22))])),   // what is approved is in view beside Approve, however long the card
+      if (widget.sheet) for (final l in card.lines.where((l) => l.label == 'Total' || l.label == 'Option 2 total').take(2)) Padding(padding: const EdgeInsets.only(top: 10), child: Row(children: [Expanded(child: Text(l.label == 'Total' && card.lines.any((x) => x.label == 'Option 2 total') ? 'Option 1 total' : l.label, style: quiet)), Text(l.value, key: Key(l.label == 'Total' ? 'here-total' : 'here-total-2'), style: officeFigure(size: 22))])),   // what is approved is in view beside Approve, however long the card
       const SizedBox(height: 14),
       Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
         FilledButton(

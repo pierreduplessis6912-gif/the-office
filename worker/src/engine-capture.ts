@@ -179,7 +179,7 @@ export async function engineEvidencePhoto(env: Env, member: Member, url: URL): P
   const may = row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith(SHOW_PREFIX) ? perms.has("quotation.read") : false;
   const stored = may && row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;
   if (!stored) return none;
-  return new Response(stored.body, { headers: { "Content-Type": ({ png: "image/png", webp: "image/webp", pdf: "application/pdf" } as Record<string, string>)[row!.r2_key!.split(".").pop()!] ?? "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
+  return new Response(await stored.arrayBuffer(), { headers: { "Content-Type": ({ png: "image/png", webp: "image/webp", pdf: "application/pdf" } as Record<string, string>)[row!.r2_key!.split(".").pop()!] ?? "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
 }
 
 /** GET /engine/inbox/file?messageId=N: the voice note or photo kept with a message, for a member who may see that message (the engine decides: `inbox.file`). A hidden message and a missing one answer the same. Nothing is changed. */

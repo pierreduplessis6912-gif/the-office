@@ -56,3 +56,10 @@ String marginSaid(DraftView v, DraftRow? line) {
 String whoShort(String? name) => name == null || name.length > 16 ? 'the customer' : name;
 
 String percentWords(double? m) => m == null ? '' : m < 0 ? 'loses ${(-m).toStringAsFixed(1)}%' : 'keeps ${m.toStringAsFixed(1)}%';
+
+/// The name an option goes by: the first thing on it that is not on the other one; the engine names them the same way on the card and the customer's page (quote-other.ts).
+String nameOfOption(DraftView v, [DraftView? beside]) {
+  final mains = v.rows.where((r) => r.of == null).toList(), others = <String>{for (final r in beside?.rows ?? const <DraftRow>[]) r.description};
+  final own = mains.where((r) => !others.contains(r.description)).firstOrNull ?? mains.where((r) => v.rows.any((x) => x.of == r.key)).firstOrNull ?? mains.where((r) => r.itemId != null).firstOrNull ?? mains.firstOrNull;
+  return own == null ? 'This one' : shortName(own.description);
+}

@@ -37,9 +37,11 @@ export async function offerOf(env: Env, id: number): Promise<{ other: OtherOptio
   return { other: o?.ok ? o.value : null, photos: p?.ok ? p.value : [] };
 }
 
-/** What to call an option: its first line that something goes with, or simply its first line, up to the first comma. */
-export function optionName(o: { lines: ReadonlyArray<{ description: string }>; made?: readonly Made[] }): string {
-  const no = o.made?.find((m) => m.of === undefined && o.made!.some((x) => x.of === m.lineNo))?.lineNo ?? o.made?.find((m) => m.of === undefined)?.lineNo ?? 1, full = (o.lines[no - 1] ?? o.lines[0]).description, short = full.split(",")[0].trim();
+/** What to call an option: the first thing on it that is not on the other one ([beside]); with nothing beside it, the first thing that something goes with, or simply its first product. Up to the first comma. */
+export function optionName(o: { lines: ReadonlyArray<{ description: string }>; made?: readonly Made[] }, beside?: { lines: ReadonlyArray<{ description: string }> } | null): string {
+  const along = new Set((o.made ?? []).filter((m) => m.of !== undefined).map((m) => m.lineNo)), there = new Set((beside?.lines ?? []).map((l) => l.description));
+  const own = beside ? o.lines.findIndex((l, i) => !along.has(i + 1) && !there.has(l.description)) + 1 : 0;
+  const no = own || (o.made?.find((m) => m.of === undefined && o.made!.some((x) => x.of === m.lineNo))?.lineNo ?? o.made?.find((m) => m.of === undefined)?.lineNo ?? 1), full = (o.lines[no - 1] ?? o.lines[0]).description, short = full.split(",")[0].trim();
   return short.length < 3 ? full : short;
 }
 

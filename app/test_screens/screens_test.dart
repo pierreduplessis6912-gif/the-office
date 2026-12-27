@@ -193,8 +193,18 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.t.enterText(find.byType(TextField), 'Quote Mrs Botha for forty square metres of click vinyl plank at R385 a metre plus fitting at R95 a metre');
     await c.tap(find.byTooltip('Send'));
     await c.settle(20);
-    await c.shoot();
+    await c.shoot('on the page');
     await c.lower();
+  },
+  '98 which one': (c) async {
+    await c.tap(find.byTooltip('Type instead'));
+    await c.t.enterText(find.byType(TextField), 'Quote Mrs Botha for forty square metres of vinyl plank at R385 a metre plus fitting at R95 a metre');
+    await c.tap(find.byTooltip('Send'));
+    await c.settle(20);
+    await c.shoot();
+    await c.tap(find.textContaining('Loose-lay').first);
+    await c.settle(20);
+    await c.shoot('settled');
   },
   '94 making a quote': (c) async {
     await c.room('quotes');
@@ -262,10 +272,34 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-')).first);
     await c.settle(20);
     await c.shoot('the quote');
-    await c.tap(find.byKey(const Key('maker-compare')));
-    await c.settle(20);
-    await c.shoot();
     await c.lower();
+    await c.shoot('photos');
+    await c.t.ensureVisible(find.byKey(const Key('maker-compare')));
+    await c.tap(find.byKey(const Key('maker-compare')));
+    await c.settle(30);
+    await c.shoot('another');
+    await c.tap(find.textContaining('Loose-lay').last);
+    await c.settle(20);
+    await c.shoot('side by side');
+    await c.tap(find.byKey(const Key('beside-both')));
+    await c.settle(20);
+    await c.shoot('two options');
+    await c.tap(find.byKey(const Key('maker-tab-1')));
+    await c.settle(20);
+    await c.t.ensureVisible(find.byKey(const Key('maker-photo-add')));
+    await c.settle();
+    await c.shoot('the second');
+    await c.tap(find.byKey(const Key('maker-photo-add')));
+    await c.settle(20);
+    await c.shoot('add a photo');
+    await c.t.tapAt(const Offset(20, 40));
+    await c.settle();
+    await c.tap(find.byKey(const Key('maker-make')));
+    await c.settle(20);
+    await c.shoot('approve both');
+    await c.tap(find.byKey(const Key('here-approve')));
+    await c.settle(20);
+    await c.shoot('approved');
   },
   '95 price list': (c) async {
     pickListFile = () async => ('Floornet July 2026.pdf', File('../tools/fixtures/price-lists/two-tables.pdf').readAsBytesSync());

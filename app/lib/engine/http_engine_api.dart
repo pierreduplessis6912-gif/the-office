@@ -15,8 +15,7 @@ import '../data/count_plan.dart' show CountApi;
 import '../data/stock.dart' show StockApi;
 import '../data/price_list.dart' show PriceListApi;
 import '../data/quote_compare.dart' show QuoteCompareApi;
-import '../data/quote_draft.dart' show QuoteDraftApi;
-import '../data/quote_made.dart' show QuoteReopenApi;
+import '../data/http_quotes.dart';
 import '../data/reminders.dart' show RemindersApi;
 import '../data/team_admin.dart' show TeamAdmin;
 import '../data/approvable.dart' show HeldEdits, PendingOne;
@@ -29,7 +28,7 @@ import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, QuoteDraftApi, QuoteReopenApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
+class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -131,7 +130,7 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   Future<EngineResponse> previewImport(String entity, String? role, String csv) => _post('/engine/import/$entity/preview', <String, Object?>{if (role != null) 'role': role, 'csv': csv});
 
   @override
-  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous}) => _post('/engine/ask', <String, Object?>{'text': text, if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope, if (previous != null) 'previous': <String, Object?>{'capability': previous}});
+  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous}) => _post('/engine/ask', <String, Object?>{'text': text, 'opens': const <String>['quote'], if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope, if (previous != null) 'previous': <String, Object?>{'capability': previous}});
 
   @override
   Future<EngineResponse> converse(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope}) => _post('/engine/converse', <String, Object?>{'text': text, if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope});
@@ -154,7 +153,7 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   }
 
   static const Set<String> _imageKinds = <String>{'photo', 'document'};
-  static const Set<String> _intents = <String>{'expense', 'supplier_bill', 'inbox', 'evidence'};
+  static const Set<String> _intents = <String>{'expense', 'supplier_bill', 'inbox', 'evidence', 'show'};
 
   @override
   Future<EngineResponse> captureImage(List<int> bytes, {required String kind, required String idempotencyKey, String? intent, int? partyId, int? jobId, String? caption, String filename = 'photo.jpg', String contentType = 'image/jpeg'}) async {
@@ -243,11 +242,9 @@ class HttpEngineApi implements EngineApi, Converser, OfficeAsker, Importer, Team
   @override
   Future<EngineResponse> dropQuoteOption(int scenarioId) => _post('/engine/quotes/scenarios/drop', <String, Object?>{'scenarioId': scenarioId});
   @override
-  Future<EngineResponse> quoteDraft(Map<String, Object?> draft) => _postSent('/engine/quotes/draft', draft);
+  Future<EngineResponse> askEngine(String path, Map<String, Object?> body) => _postSent(path, body);
   @override
-  Future<EngineResponse> quoteReopen(int quotationId) => _postSent('/engine/quotes/reopen', <String, Object?>{'quotationId': quotationId});
-  @override
-  Future<EngineResponse> quoteProducts(String text, {double? marginPercent}) => _postSent('/engine/quotes/products', <String, Object?>{'text': text, if (marginPercent != null) 'marginPercent': marginPercent});
+  Future<EngineResponse> tellEngine(String path, Map<String, Object?> body) => _post(path, body);
   @override
   Future<EngineResponse> attention() => _get('/engine/attention');
   @override
