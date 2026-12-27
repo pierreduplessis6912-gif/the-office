@@ -34,6 +34,9 @@ class YesCard extends StatelessWidget {
       );
 }
 
+/// Taps under a line start where the line starts.
+final ButtonStyle _left = TextButton.styleFrom(padding: const EdgeInsets.only(right: 14));
+
 /// How much to ask for before the work: a percentage, moved by five or typed, or an amount in rand.
 class DepositChoice extends StatefulWidget {
   const DepositChoice({super.key, required this.percent, required this.depositMinor, required this.restMinor, required this.why, required this.onPercent, required this.onAmount, required this.onNone, required this.onAll});
@@ -97,19 +100,22 @@ class _DepositChoiceState extends State<DepositChoice> {
       else
         Row(children: [
           _round(const Key('yes-less'), Icons.remove, 'Less deposit', () => _step(-1)),
+          const SizedBox(width: 10),
           SizedBox(
-            width: 104,
+            width: MediaQuery.textScalerOf(context).scale(28) * 1.5,
             child: TextField(
               key: const Key('yes-percent'),
               controller: _typed,
               keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.right,
               style: officeFigure(size: 28),
-              decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, suffixText: '%', contentPadding: EdgeInsets.symmetric(vertical: 6)),
+              decoration: const InputDecoration(border: InputBorder.none, enabledBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 6)),
               onTap: () => _typed.selection = TextSelection(baseOffset: 0, extentOffset: _typed.text.length),
               onChanged: _said,
             ),
           ),
+          ExcludeSemantics(child: Text('%', style: officeFigure(size: 28))),
+          const SizedBox(width: 16),
           _round(const Key('yes-more'), Icons.add, 'More deposit', () => _step(1)),
         ]),
       const SizedBox(height: 4),
@@ -120,6 +126,7 @@ class _DepositChoiceState extends State<DepositChoice> {
       Wrap(spacing: 4, children: [
         TextButton(
           key: const Key('yes-kind'),
+          style: _left,
           onPressed: () {
             setState(() => _amount = !_amount);
             if (!_amount) {
@@ -129,8 +136,8 @@ class _DepositChoiceState extends State<DepositChoice> {
           },
           child: Text(_amount ? 'Use a percentage' : 'Say an amount'),
         ),
-        TextButton(key: const Key('yes-none'), onPressed: widget.onNone, child: const Text('No deposit')),
-        TextButton(key: const Key('yes-all'), onPressed: widget.onAll, child: const Text('Invoice all of it now')),
+        TextButton(key: const Key('yes-none'), style: _left, onPressed: widget.onNone, child: const Text('No deposit')),
+        TextButton(key: const Key('yes-all'), style: _left, onPressed: widget.onAll, child: const Text('Invoice all of it now')),
       ]),
     ]);
   }

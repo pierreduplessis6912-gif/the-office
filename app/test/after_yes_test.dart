@@ -116,7 +116,7 @@ void main() {
     expect(api.drawn, isEmpty, reason: 'nothing before the approval');
     await _tap(t, 'here-approve');
 
-    expect(_words(t, 'yes-next'), 'Send the deposit invoice to Naidoo');
+    expect(_words(t, 'yes-next'), 'Send it to Naidoo');
     expect(_words(t, 'yes-invoice-deposit'), 'Not paid yet, not sent yet');
     await _tap(t, 'yes-go');
     await _tap(t, 'share-copy');
@@ -137,7 +137,7 @@ void main() {
     await _tap(t, 'yes-go');
     expect(api.proposed.last, <String, Object?>{'capability': 'quotation.invoice', 'payload': <String, Object?>{'quotationId': 14, 'part': 'balance'}});
     await _tap(t, 'here-approve');
-    expect(_words(t, 'yes-next'), 'Send the invoice to Naidoo');
+    expect(_words(t, 'yes-next'), 'Send it to Naidoo');
   });
 
   testWidgets('an amount instead of a percentage, and what is not a deposit says why', (t) async {

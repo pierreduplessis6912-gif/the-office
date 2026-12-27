@@ -97,7 +97,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   /// The next thing, and what the button says about it.
   ({_Step step, String words}) get _next {
     final y = _y!, unsent = _unsent, who = whoShort(y.customer);
-    if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send ${unsent.part == 'deposit' ? 'the deposit invoice' : 'the invoice'} to $who');
+    if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send it to $who');
     if (y.mayInvoice && !y.started && !_noDeposit) return (step: _Step.deposit, words: 'Ask for the deposit');
     if (y.mayJob && y.job == null) return (step: _Step.job, words: 'Plan the job');
     if (y.mayInvoice && y.leftMinor > 0 && (y.job == null || y.job!.done)) return (step: _Step.balance, words: y.started ? 'Invoice the balance' : 'Invoice all of it');
