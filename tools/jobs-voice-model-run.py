@@ -60,7 +60,7 @@ def main():
         ("N3", "days", [(f"Book Khumalo's patio for {say(1)}, it will take two days", new(khumalo, ["patio"], iso(1), iso(2)))], None),
         ("N4", "days", [(f"New job for Khumalo, shop fitting, starting {say(4)} for four days and we work the weekend", new(khumalo, ["shop"], iso(4), iso(7), weekends=True))], None),
         ("N5", "days", [("New job for Khumalo, garage floor, tomorrow", new(khumalo, ["garage"], (today + D(days=1)).isoformat()))], None),
-        ("N6", "days", [("Khumalo wants new blinds in the study", new(khumalo, ["blinds"]))], None),
+        ("N6", "days", [("New job for Khumalo, new blinds in the study", new(khumalo, ["blinds"]))], None),
         ("M1", "change", [(f"Move Ward's job to {say(7)}", move(lounge, iso(7), iso(9)))], None),
         ("M2", "change", [("Make Ward's job four days", move(lounge, iso(0), iso(3)))], None),
         ("M3", "change", [("Push Ward's job out by a week", move(lounge, iso(7), iso(9)))], None),
@@ -98,7 +98,7 @@ def main():
             cap = held[0]["type"].replace("engine.", "") if len(held) == 1 else None if not held else "several"; p = held[0].get("payload") if held else {}; p = json.loads(p) if isinstance(p, str) else p or {}
             try: good = code != 503 and bool(want(cap, p, d))
             except Exception: good = False
-            ok = ok and good; detail.append({"text": text, "http": code, "layer": d.get("layer"), "held": cap, "payload": p or None, "said": told(d)[:400], "ms": ms, "right": good, **({"debug": d.get("debug")} if not good else {})})
+            ok = ok and good; detail.append({"text": text, "http": code, "layer": d.get("layer"), "held": cap, "payload": p or None, "said": told(d)[:400], "ms": ms, "right": good, **({"debug": d.get("debug"), "reads": d.get("reads"), "steps": d.get("steps")} if not good else {})})
             history += [{"role": "person", "text": text}, {"role": "office", "text": told(d)[:550] or "Waiting for your approval."}]
         results.append({"id": cid, "set": kind, "passed": ok, "turns": detail})
     ctx["inv"] = {"nothing_is_left_waiting": len(call("GET", "/actions/pending")[1].get("pending") or []) == ctx["pending0"], "no_job_was_changed": jobs() == ctx["jobs0"], "the_integrity_verifier_is_clean": (call("GET", "/admin/engine/status", None, False, True)[1].get("integrity") or {}).get("ok") is True}

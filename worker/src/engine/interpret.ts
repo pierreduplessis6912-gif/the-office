@@ -467,9 +467,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         break;
       }
       case "days": {
-        // only a hint that days were said: the engine reads them below. Words that are not in the sentence are the model's own
-        const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
-        if (typeof v !== "string" || v.length > 200 || (v.trim() !== "" && !flat(whole).includes(flat(v)))) return no();
+        if (typeof v !== "string" || v.length > 200) return no();   // only a hint that days were said: the engine reads them below, from the sentences themselves
         break;
       }
       case "item": {
@@ -527,6 +525,9 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
     for (const t of answering?.before ?? []) days = days ? answered(days, without(t), today, how) : readDays(without(t), today, how);
     if (days && /\bwhich one\b/i.test(answering!.asked)) pickOn = readDays(without(text), today, how).days.on;   // the answer says which job, not which days
     else days = days ? answered(days, without(text), today, how) : readDays(without(text), today, how);
+    // the model says that days were said and the engine finds none: its own invention is not understood, words it copied are asked about; neither is dropped
+    const hint = typeof args.when === "string" ? args.when.trim() : "", flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
+    if (hint && !daySlot.names && Object.keys(days?.days ?? {}).length === 0 && !days?.ask) return flat(whole).includes(flat(hint)) ? refusedAs("invalid_input", `Which day do you mean by "${hint}"?`) : no();
   }
   const ctx = { env, member, today, days, pickOn, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
   if (s.direct) {

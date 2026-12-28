@@ -87,7 +87,7 @@ module.exports = kit.guard('engine interpret (jobs)', async ({ check }) => {
   for (const t of ['New job for Mokoena on 12/03, floor', 'New job for Mokoena next week, floor']) { r = await interpret(t); check(status(r) === 422 && body(r).error === 'invalid_input' && /\?$/.test(body(r).message) && !tables(r).includes('pending_actions'), `a day nobody can place is asked about: "${t}" (${body(r).message})`); }
   check(status(await interpret('New job for Mokoena at 12 Palm Road, floor')) === 200, 'a street number is not mistaken for a date');
   check(NOT(await interpret('New job for Mokoena, bath, sometime')), 'a day word the sentence never says is not understood (a model never invents a day)');
-  check(NOT(await interpret('New job for Mokoena on the thirty-first')), 'a date from the model is not accepted, only a day word');
+  p = await pendingOf('New job for Mokoena on the thirty-first'); check(p && /-31$/.test(p.scheduledOn) && p.scheduledOn !== '2026-12-31', `a date from the model is never taken: the engine reads its own (${p && p.scheduledOn})`);
   check(NOT(await interpret('New job for Mokoena with a date')) && NOT(await interpret('New job for Mokoena by id')), 'a date or an id supplied as an argument is not understood');
   r = await interpret('New job for Nobody, floor');
   check(status(r) === 404 || (body(r).code === 'not_found') || JSON.stringify(body(r)).includes('no customer called Nobody'), 'a customer the business does not have is refused by name, not guessed');

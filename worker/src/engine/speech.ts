@@ -49,7 +49,7 @@ export type Slot =
   | { kind: "quantity"; allowZero?: true; optional?: true }                           // a plain number, to at most three decimals, stored as thousandths; a sentence that says minus or negative gives none
   | { kind: "place"; optional?: true; always?: true }                                 // a place (a van, the shed), resolved to locationId; with always, a place NOT named is still worked out (the only place, or where the item is held)
   | { kind: "day"; optional?: true }                                                  // today, tomorrow or a weekday, which the sentence itself must say; a date said any other way is not understood
-  | { kind: "days"; optional: true; move?: true }                                     // the words about the days of a job; the engine reads the days from the sentence itself (spoken-days.ts); move: the job is there already
+  | { kind: "days"; optional: true; move?: true; names?: true }                                     // the words about the days of a job; the engine reads the days from the sentence itself (spoken-days.ts); move: the job is there already; names: a day only says which job
   | { kind: "week"; optional?: true }                                                 // this_week, next_week or overdue, worked out from today
   | { kind: "month"; optional?: true }                                                // this_month or last_month, worked out from today into {from, to}
   | { kind: "range"; optional?: true }

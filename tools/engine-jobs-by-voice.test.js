@@ -40,6 +40,10 @@ module.exports = kit.guard('jobs by voice', async ({ check }) => {
   await is('how long, but not from when', 'job.create', N, 'New job for Ward, lounge floor, three days', /^Which day does it start\?$/);
   const before = { answering: { before: ['New job for Ward, lounge floor, three days'], asked: 'Which day does it start?' } };
   await is('and the answer keeps the three days', 'job.create', N, 'Monday', { partyId: ward, description: 'lounge floor', scheduledOn: '2027-01-04', endsOn: '2027-01-06' }, before);
+  // the real model put the answer and what was said before into one phrase of its own (run 52375626974, T1 and T3): the engine reads the sentences, not that phrase
+  await is('also when the model puts the two together in its own words', 'job.create', { ...N, when: 'starting Monday for 3 days' }, 'Monday', { partyId: ward, description: 'lounge floor', scheduledOn: '2027-01-04', endsOn: '2027-01-06' }, before);
+  await is('a day only the model understood is asked about', 'job.create', { ...N, when: "Valentine's day" }, "New job for Ward, lounge floor, on Valentine's day", /\?$/);
+  await is('and words about a day that the engine does not know as such', 'job.create', { ...N, when: 'at Easter' }, 'New job for Ward, lounge floor, at Easter', /^Which day do you mean by "at Easter"\?$/);
 
   const lounge = await job(ward, 'Lounge floor', '2027-01-05', '2027-01-07'), M = { customer: 'Ward' };
   await is('moved: the engine keeps its length', 'job.schedule', M, "Move Ward's job to Monday", { jobId: lounge, scheduledOn: '2027-01-04', endsOn: '2027-01-06' });
@@ -54,6 +58,7 @@ module.exports = kit.guard('jobs by voice', async ({ check }) => {
   await is('nobody said whose', 'job.schedule', {}, 'Make it four days', /^Whose job is that\?$/);
   await is('on its page nobody has to', 'job.schedule', {}, 'Make it four days', { jobId: lounge, scheduledOn: '2027-01-05', endsOn: '2027-01-08' }, { scope: { kind: 'job', id: lounge } });
   await is('somebody with no job', 'job.schedule', { customer: 'Dube' }, "Move Dube's job to Monday", /^Dube has no open job/);
+  await is('done now', 'job.complete', { ...M, when: 'now' }, "Ward's job is done now", { jobId: lounge });
   await is('done', 'job.complete', M, "Ward's job is done", { jobId: lounge });
   for (const t of ["Ward's job is not done", "Is Ward's job done?", "Ward's job will be done by Friday", 'All the jobs are done']) await is(`changes nothing: ${t}`, 'job.complete', M, t, /not_understood/);
   await is('a question moves nothing', 'job.schedule', M, "When is Ward's job on Monday?", /not_understood/);
