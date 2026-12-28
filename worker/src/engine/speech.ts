@@ -26,6 +26,8 @@ import { compareQuote, liveScenarios, marginOk, unlinkedLines } from "./quote-sc
 import { quoteCost } from "./quote-cost";
 import { setScenarioMargin } from "./facts";
 import { STORY_SPEECH } from "./story-speech";
+import { JOB_SPEECH } from "./job-speech";
+import type { DaysRead } from "./spoken-days";
 import { pricesAreFrom, type NewCustomer, type SaidLine } from "./spoken-quote";
 
 /** The kinds of word a model may supply. Each is checked by the runner, never by the model. */
@@ -47,13 +49,14 @@ export type Slot =
   | { kind: "quantity"; allowZero?: true; optional?: true }                           // a plain number, to at most three decimals, stored as thousandths; a sentence that says minus or negative gives none
   | { kind: "place"; optional?: true; always?: true }                                 // a place (a van, the shed), resolved to locationId; with always, a place NOT named is still worked out (the only place, or where the item is held)
   | { kind: "day"; optional?: true }                                                  // today, tomorrow or a weekday, which the sentence itself must say; a date said any other way is not understood
+  | { kind: "days"; optional: true; move?: true }                                     // the words about the days of a job; the engine reads the days from the sentence itself (spoken-days.ts); move: the job is there already
   | { kind: "week"; optional?: true }                                                 // this_week, next_week or overdue, worked out from today
   | { kind: "month"; optional?: true }                                                // this_month or last_month, worked out from today into {from, to}
   | { kind: "range"; optional?: true }
   | { kind: "period"; optional?: true }                                               // a stretch of time by its word (story.ts periodOf), worked out from today into {from, to}
   | { kind: "reminders" };                                                            // one or several things the person says they need to do: [{what, about?, onJob?, when?}], at most ten; the words must be the person's own, a name and a day are checked by the engine                                               // a month or a financial year, worked out from the books' own year end
 
-export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; priced?: SaidLine[]; newCustomer?: NewCustomer; reminders?: ReminderItem[]; scope?: { kind: string; id: number } }
+export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; priced?: SaidLine[]; newCustomer?: NewCustomer; reminders?: ReminderItem[]; days?: DaysRead; /** the day that says which job, in answer to "which one?" */ pickOn?: string; scope?: { kind: string; id: number } }
 /** A reminder as the runner worked it out: the person's words, a day the sentence itself said, and the record or page it is about (the page the person is on, unless they named someone else). */
 export interface ReminderItem { text: string; dueOn: string | null; dueTime: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
 export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
@@ -156,6 +159,7 @@ const ITEM_SAYS = "the product name only (or its code), as the person said it, w
 
 export const SPEECH: readonly Speech[] = [
   ...STORY_SPEECH,
+  ...JOB_SPEECH,
   { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },
@@ -178,10 +182,6 @@ export const SPEECH: readonly Speech[] = [
     slots: { supplier: { kind: "supplier", optional: true }, status: { kind: "enum", param: "status", values: BILL_STATUS_WORDS, optional: true } } },
   { id: "jobs.find", describes: "What jobs are on: this week, next week, the overdue ones, or a customer's jobs.", arguments: { customer: "the customer's name, only if the person gave one", period: "this_week, next_week or overdue, only if the person said" },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, period: { kind: "week", optional: true } }, asOf: true },
-  { id: "job.create", describes: "Make a new job for a customer (it is only proposed; a person approves it).",
-    arguments: { customer: "the customer's name, as the person said it", description: "the work, in a few words, as the person said it (lounge floor)", site: "the site address, only if the person said", when: `only if the person said a day: one of ${JOB_DAY_WORDS.join(", ")}` },
-    slots: { description: { kind: "text", param: "description", max: 200 }, site: { kind: "text", param: "site", max: 200, optional: true }, when: { kind: "day", optional: true }, customer: { kind: "customer", param: "partyId" } },
-    write: { build: (v) => ({ partyId: v.customer, description: v.description, ...(v.site !== undefined ? { siteAddress: v.site } : {}), ...(v.when !== undefined ? { scheduledOn: v.when } : {}) }) } },
   { id: "stock.issue", describes: "Take stock out for a job or for use (it is only proposed; a person approves it).",
     arguments: { item: ITEM_SAYS, quantity: "how many were taken, as a plain number such as 3 or 2.5, without units: required", job: "the job or customer it was for, only if the person said", location: "the place it was taken from, only if the person said" },
     slots: { quantity: { kind: "quantity" }, job: { kind: "text", param: "job", max: 60, optional: true }, item: { kind: "item" }, location: { kind: "place", always: true } },

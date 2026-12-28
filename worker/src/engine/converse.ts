@@ -4,7 +4,7 @@
 import type { Env } from "../types";
 import { chat } from "../model-routes";
 import { fitted, grounded, readable } from "./explain";
-import { runSpeech, usable, type Entry, type PageScope } from "./interpret";
+import { runSpeech, usable, type Answering, type Entry, type PageScope } from "./interpret";
 import { look, LOOK_TOOL, pageWords } from "./page-look";
 import { speechFor } from "./speech";
 import type { Member } from "./operations";
@@ -62,6 +62,13 @@ function claims(text: string, reads: ReadDone[], heldCount: number): string | nu
 const ASKS = /^\s*(how|what|which|who|whom|whose|why|when|where|is|are|was|were|does|do|did|has|have|had|will|would|shall)\b/i;
 const asking = (q: string): boolean => q.includes("?") || ASKS.test(q);
 
+/** The person's own turns that led to the question The Office asked last, when it asked one. */
+export function answeringFrom(h: Turn[] | undefined): Answering | undefined {
+  const l = h ?? [], last = l[l.length - 1]; if (last?.role !== "office" || !last.text.trim().endsWith("?")) return undefined;
+  const before: string[] = [];
+  for (let i = l.length - 1; i > 0 && l[i].role === "office" && l[i].text.trim().endsWith("?") && l[i - 1].role === "person"; i -= 2) before.unshift(l[i - 1].text);
+  return before.length ? { before, asked: last.text } : undefined;
+}
 const lastOfficeTurn = (h: Turn[] | undefined): string | null => { const t = [...(h ?? [])].reverse().find((x) => x.role === "office"); return t ? t.text : null; };
 const tidy = (s: unknown, max: number, noEquals: boolean): string | null => typeof s === "string" && s.trim() && !/\n/.test(s) && !(noEquals && s.includes("=")) && !/[{}[\]]/.test(s) && s.trim().length <= max ? s.trim() : null;
 
@@ -220,7 +227,9 @@ export async function converse(env: Env, member: Member, rawText: unknown, today
     else if (declared.write && asking(question)) told = "Tool result: the owner asked a question, not for a change; nothing was changed. Answer the question.";
     else if (declared.write && held.length >= MAX_HELD) told = "Tool result: too many changes were asked for in one go; nothing more was held. Answer now.";
     else {
-      const out = await runSpeech(env, member, declared, step.arguments as Record<string, unknown>, question, today, { capability: tool.id, interpreter: "model" }, opts.scope, true);
+      const out = await runSpeech(env, member, declared, step.arguments as Record<string, unknown>, question, today, { capability: tool.id, interpreter: "model" }, opts.scope, true, answeringFrom(opts.history));
+      // what is still to be said is asked in the engine's own words, at once: nothing is lost on the way through the model
+      if (out.kind === "refused" && out.message.endsWith("?") && Object.values(declared.slots).some((x) => x.kind === "days")) return { kind: "conversed", text: out.message, via: "engine", reads, held, steps, asked: true as const };
       if (out.kind === "read" && out.outcome.status === "ok") {
         reads.push({ capability: tool.id, result: out.outcome.result });
         // a page is opened at once: there is nothing left to put into words

@@ -865,6 +865,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [11. Delivery and bill compared with the list (2026-12-20)](docs/decisions/supplier-prices.md) (new)
 - [12. An order line starts at the listed price (2026-12-21)](docs/decisions/supplier-prices.md) (new)
 
+### [jobs-by-voice](docs/decisions/jobs-by-voice.md): Saying the days of a job, moving it and finishing it (5 sections, listed 2026-12-28)
+
+- [What he asked](docs/decisions/jobs-by-voice.md) (new)
+- [How the days are read](docs/decisions/jobs-by-voice.md) (new)
+- [Changing a job](docs/decisions/jobs-by-voice.md) (new)
+- [Not built](docs/decisions/jobs-by-voice.md) (new)
+- [Pass rule for the real-model run (written before the run)](docs/decisions/jobs-by-voice.md) (new)
+
 ### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (17 sections, listed 2026-11-28)
 
 - [Why this next](docs/decisions/jobs-and-scheduling.md) (new)

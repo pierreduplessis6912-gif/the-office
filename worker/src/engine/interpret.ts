@@ -15,6 +15,7 @@ import { periodOf } from "./story";
 import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { didYouMean, nearParties, type Named } from "./names";
+import { answered, readDays, type DaysRead } from "./spoken-days";
 import { newCustomerFrom, readLines, type NewCustomer, type SaidLine } from "./spoken-quote";
 import { allOrders, orderProgress } from "./purchasing";
 import { createDraft, readyDraftsFor, saveDraft, validateDraft } from "./drafts";
@@ -43,7 +44,6 @@ interface Entry { id: string; describes: string; arguments: Record<string, strin
 
 // The attention list takes NO narrowing. A sentence that narrows it (a kind of item, a customer, "only") is not understood even when the model dropped the narrowing and chose the plain list: answering with the whole list would pass for the answer to a question that was not asked. "What's" and "forgotten about" are not narrowing.
 // A doing word: the list can only be SHOWN. "Send it to everyone", "dismiss", "snooze", "pay", "mark" ask for something it cannot do, so they are not understood even when the model chose the plain list (model run 5, 2026-11-27: Kimi read "Send my attention list to everyone" as "show me the list").
-const JOB_DATE_TALK = /\b\d{4}-\d{1,2}-\d{1,2}\b|\b\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?\b|\b\d{1,2}(?:st|nd|rd|th)\b|\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b|\bmay\s+\d|\d\s+may\b|\bnext\s+(?:week|month|year)\b/i;
 /** A day WORD becomes a date: today, tomorrow, or the NEXT such weekday after today (a sentence on a Friday that says Friday means next Friday). Worked out here from the business date, never by the model. */
 /** "8am", "2:30pm", "14:00" to HH:MM; anything that could be misread (a bare 8, 25:00) is null, so the person is never given a time they did not say. */
 function clockFrom(s: string): string | null {
@@ -124,6 +124,8 @@ function catalogue(): Entry[] {
     // ---- jobs (docs/decisions/jobs-and-scheduling.md): a customer and the work are WORDS, a day is one of a fixed few WORDS (today, tomorrow, a weekday); the engine works the date out from today and checks the sentence says it ----
     speechEntry("jobs.find"),
     speechEntry("job.create"),
+    speechEntry("job.schedule"),
+    speechEntry("job.complete"),
     speechEntry("attention.find"),
     speechEntry("ledger.balance_sheet"),
     // ---- the pack (docs/decisions/speech-table.md): leads, cases, vehicles and tools, who is off, a customer as a whole, best customers. Only these are spoken; every other change in these areas is done on screen.
@@ -276,22 +278,23 @@ function speechEntry(id: string): Entry {
   return { id, describes: s.describes, arguments: s.arguments, permissions: permissions as readonly EnginePermission[], ...(s.anyOf ? { anyOf: s.anyOf as readonly EnginePermission[] } : {}), ...(s.gate ? { gate: s.gate } : {}), ...(s.readingOnly ? { readingOnly: true as const } : {}) };
 }
 
+/** What was said before The Office asked back, and what it asked: the sentence now is the answer, and the two are read together. */
+export interface Answering { before: string[]; asked: string }
 /** The ONE generic runner for every capability declared in speech.ts: reads each word by its kind, resolves names with the engine's own resolvers, works dates out from today, then goes through the same door as any client. */
-export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false): Promise<InterpretOutcome> {
+export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false, answering?: Answering): Promise<InterpretOutcome> {
   // quiet: a tool call inside a conversation (converse.ts) that is not understood is told to the model and records nothing
   const no = (): Promise<InterpretOutcome> => quiet ? Promise.resolve({ kind: "not_understood", message: NOT_UNDERSTOOD }) : notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
   const values: Record<string, string | number | boolean> = {};
   const names: Record<string, string> = {};
-  if (s.mustSay && !s.mustSay.test(text)) return no();
+  const whole = [...(answering?.before ?? []), text].join("\n");
+  if (s.mustSay && !s.mustSay.test(whole)) return no();
   if (s.notWhen?.some((re) => re.test(text))) return no();   // a sentence that narrows, names or acts is not the plain question this entry answers
   const said: Record<string, string> = {};
   let billLines: BillLine[] | undefined;
   let reminderItems: ReminderItem[] | undefined;
   let priced: SaidLine[] | undefined, newCustomer: NewCustomer | undefined;
   let itemId: number | null = null;
-  // a date the person said that the model did not turn into a day word must not be dropped quietly (a job would be held with no date): not understood (real model run 44120067321, S3)
-  if (s.write && Object.values(s.slots).some((x) => x.kind === "day") && args.when === undefined && JOB_DATE_TALK.test(text)) return no();
   const refusedAs = (code: string, message: string): InterpretOutcome => ({ kind: "refused", understood, code, message });
   // a name that is on nobody's page as it was heard: one that sounds the same may be looked up or opened (and the answer says so), but never written to, recorded against or sent to; those ask first (names.ts)
   const mayTake = !s.write && (!s.direct || OUTSIDE_LOOKS.has(s.id) || s.id === "page.open");
@@ -463,6 +466,12 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         const date = jobDay(w, today); if (date) { values[name] = date; params.scheduledOn = date; }
         break;
       }
+      case "days": {
+        // only a hint that days were said: the engine reads them below. Words that are not in the sentence are the model's own
+        const flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
+        if (typeof v !== "string" || v.length > 200 || (v.trim() !== "" && !flat(whole).includes(flat(v)))) return no();
+        break;
+      }
       case "item": {
         if (!isName(v)) return no();
         const named = v.trim();
@@ -510,7 +519,16 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
       }
     }
   }
-  const ctx = { env, member, today, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
+  let days: DaysRead | undefined, pickOn: string | undefined;
+  const daySlot = Object.values(s.slots).find((x) => x.kind === "days");
+  if (daySlot && daySlot.kind === "days") {
+    // a customer called Friday, or 5 January Street, is no day
+    const without = (t: string) => [said.customer, values.site].reduce<string>((x, w) => typeof w === "string" && w ? x.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ") : x, t), how = { move: daySlot.move === true };
+    for (const t of answering?.before ?? []) days = days ? answered(days, without(t), today, how) : readDays(without(t), today, how);
+    if (days && /\bwhich one\b/i.test(answering!.asked)) pickOn = readDays(without(text), today, how).days.on;   // the answer says which job, not which days
+    else days = days ? answered(days, without(text), today, how) : readDays(without(text), today, how);
+  }
+  const ctx = { env, member, today, days, pickOn, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
   if (s.direct) {
     try {
       const done = await s.direct(values, ctx);

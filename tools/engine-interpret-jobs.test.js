@@ -76,13 +76,15 @@ module.exports = kit.guard('engine interpret (jobs)', async ({ check }) => {
   check(status(r) === 200 && body(r).status === 'held' && body(r).understood.capability === 'job.create' && JSON.stringify(tables(r)) === HELD && added(r, 'eng_job') === 0, 'a new-job sentence is HELD and nothing is made until it is approved');
   let p = await pendingOf('New job for Mokoena, lounge floor, Friday');
   check(p && p.partyId === 1 && p.description === 'Lounge floor' && p.scheduledOn === nextFriday && p.siteAddress === undefined && Object.keys(p).length === 3, `the payload holds the resolved customer, the work and the date the ENGINE worked out (${JSON.stringify(p)} vs ${nextFriday})`);
-  p = await pendingOf('New job for Mokoena on the same weekday as today ' + WEEKDAY[0]);
+  p = await pendingOf('New job for Mokoena on the same weekday, ' + WEEKDAY[0]);
   check(p && p.scheduledOn === plus(7), `a weekday said on that very weekday means next week, not today (${p && p.scheduledOn} vs ${plus(7)})`);
   p = await pendingOf('New job for Mokoena tomorrow, blinds');
   check(p && p.scheduledOn === plus(1), 'tomorrow is worked out from today');
   p = await pendingOf('New job for Mokoena, patio at 5 Palm Road');
   check(p && p.siteAddress === '5 Palm Road' && p.scheduledOn === undefined, 'a site is kept, and no day means no date');
-  for (const t of ['New job for Mokoena on 2027-03-01, floor', 'New job for Mokoena on 3 March, floor', 'New job for Mokoena on the 5th, floor', 'New job for Mokoena on 12/03, floor', 'New job for Mokoena next week, floor']) check(NOT(await interpret(t)), `a date the model dropped is not held without it: "${t}"`);
+  // the model dropped the day: the engine reads it from the sentence itself, or asks which day it is; it is never held without it (docs/decisions/jobs-by-voice.md)
+  for (const [t, on] of [['New job for Mokoena on 2027-03-01, floor', /^2027-03-01$/], ['New job for Mokoena on 3 March, floor', /-03-03$/], ['New job for Mokoena on the 5th, floor', /-05$/]]) { p = await pendingOf(t); check(p && on.test(p.scheduledOn), `a date the model dropped is read by the engine: "${t}" (${p && p.scheduledOn})`); }
+  for (const t of ['New job for Mokoena on 12/03, floor', 'New job for Mokoena next week, floor']) { r = await interpret(t); check(status(r) === 422 && body(r).error === 'invalid_input' && /\?$/.test(body(r).message) && !tables(r).includes('pending_actions'), `a day nobody can place is asked about: "${t}" (${body(r).message})`); }
   check(status(await interpret('New job for Mokoena at 12 Palm Road, floor')) === 200, 'a street number is not mistaken for a date');
   check(NOT(await interpret('New job for Mokoena, bath, sometime')), 'a day word the sentence never says is not understood (a model never invents a day)');
   check(NOT(await interpret('New job for Mokoena on the thirty-first')), 'a date from the model is not accepted, only a day word');

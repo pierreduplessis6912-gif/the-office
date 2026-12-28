@@ -112,6 +112,8 @@ class Names {
   unit(id: number) { return this.get(`unit/${id}`, async () => (await one<{ unit: string }>(this.env, "SELECT unit FROM eng_item WHERE id = ?", id))?.unit); }
   place(id: number) { return this.get(`place/${id}`, async () => (await one<{ name: string }>(this.env, "SELECT name FROM eng_location WHERE id = ?", id))?.name); }
   account(id: number) { return this.get(`account/${id}`, async () => (await bankAccounts(this.env)).find((a) => a.id === id)?.name); }
+  /** Whose job it is. */
+  ownerOf(jobId: number) { return this.get(`jobof/${jobId}`, async () => { const j = await one<{ party_id: number }>(this.env, "SELECT party_id FROM eng_job WHERE id = ?", jobId); return j ? this.party(Number(j.party_id)) : null; }); }
   made(table: "eng_job" | "eng_lead" | "eng_case" | "eng_asset", field: "name" | "description", id: number) { return this.get(`${table}/${id}`, async () => (await one<{ v: string }>(this.env, `SELECT json_extract(e.payload_json, '$.${field}') AS v FROM ${table} t JOIN eng_event e ON e.id = t.event_id WHERE t.id = ?`, id))?.v); }
   documentParty(id: number) { return one<{ party_id: number; direction: string }>(this.env, "SELECT party_id, direction FROM eng_document WHERE id = ?", id); }
   document(id: number) { return this.get(`document/${id}`, async () => { const d = await one<{ kind: string; number: number | null }>(this.env, "SELECT d.kind, n.number FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.id = ?", id); return d ? `${words(d.kind)} #${d.number ?? id}` : null; }); }
@@ -136,7 +138,7 @@ async function nameOf(names: Names, key: string, id: number): Promise<string> {
   if (["locationId", "fromLocationId", "toLocationId"].includes(key)) return (await names.place(id)) ?? number;
   if (DOCUMENT_KEYS.includes(key)) return (await names.document(id)) ?? number;
   if (["bankAccountId", "fromAccountId", "toAccountId"].includes(key)) return (await names.account(id)) ?? number;
-  if (key === "jobId") return (await names.made("eng_job", "description", id)) ?? number;
+  if (key === "jobId") { const what = await names.made("eng_job", "description", id), whose = what === null ? null : await names.ownerOf(id); return what === null ? number : whose ? `${what}, ${whose}` : what; }
   if (key === "leadId") return (await names.made("eng_lead", "name", id)) ?? number;
   if (key === "caseId") return (await names.made("eng_case", "description", id)) ?? number;
   if (key === "assetId") return (await names.made("eng_asset", "name", id)) ?? number;

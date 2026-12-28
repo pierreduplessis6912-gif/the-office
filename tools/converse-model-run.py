@@ -9,6 +9,8 @@ if os.environ.get("MODELS", "").strip() == "supplier-lists":   # no questions at
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "supplier-lists-seed.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "problems":   # no questions at all: what broke lately on the staging phones or server (tools/app-problems.py, docs/decisions/reliability.md)
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app-problems.py"), run_name="__main__"); sys.exit(0)
+if os.environ.get("MODELS", "").strip() == "jobs":   # jobs by voice: days, moving, done (tools/jobs-voice-model-run.py, docs/decisions/jobs-by-voice.md): same mode, same fresh business
+    import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "jobs-voice-model-run.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "ask":   # the run for everything a person says to the orb (tools/ask-model-run.py, docs/decisions/orb-ask.md): same mode, same fresh business
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ask-model-run.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "quote":   # quotes from one sentence (tools/spoken-quote-run.py, docs/decisions/one-sentence-quote.md): same mode, same fresh business

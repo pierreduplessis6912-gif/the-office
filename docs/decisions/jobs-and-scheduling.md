@@ -64,4 +64,4 @@ Pierre, after planning a real job on his phone: "jobs have a single date selecti
 - It is on the calendar on each of its days ("day 2 of 3"), it is in the way of other work on each of them, and it is overdue only after the last.
 - Moved to another day with nothing said about how long (by voice, say), it keeps as many days as it had. The card says the first and the last day before anybody approves.
 - In the app somebody chooses the first day and for how many days; the last day is worked out and shown. The weekend is only asked about when one lies in it. At most 60 days there, 92 in the engine.
-- Not built: saying "for three days" by voice (the sentence reader would need its own run against the real model; the last day can be chosen on the job afterwards), and days with a gap in them (two jobs do that).
+- Saying the days by voice: `docs/decisions/jobs-by-voice.md`. Not built: days with a gap in them (two jobs do that).
