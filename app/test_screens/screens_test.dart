@@ -344,7 +344,7 @@ final Map<String, Scene> scenes = <String, Scene>{
   },
   '97 comparing on a made quote': (c) async {
     await c.room('quotes');
-    await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-')).first);
+    await c.tap(find.ancestor(of: find.text('Open'), matching: find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-'))).first);   // the ones on their way stand before it
     await c.settle(20);
     await c.shoot('the quote');
     await c.lower();
