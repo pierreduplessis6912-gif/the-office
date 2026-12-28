@@ -98,7 +98,6 @@ Future<void> _tap(WidgetTester t, String key) async {
 }
 
 String _words(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
-bool _can(WidgetTester t) => t.widget<FilledButton>(find.byKey(const Key('yes-go'))).onPressed != null;
 
 void main() {
   testWidgets('who supplies it and VAT are asked, then it is ordered and each order is sent', (t) async {
@@ -107,11 +106,12 @@ void main() {
     expect(_words(t, 'yes-need-words-1'), '6.86 m² from your stock, 17 boxes from Mill Floors');
     expect(_words(t, 'yes-need-words-2'), 'Who supplies it?');
     expect(_words(t, 'yes-need-words-3'), 'No supplier has a price for it, so order it by hand');
-    expect(_words(t, 'yes-next'), 'Say who supplies Glue');
-    expect(_can(t), isFalse);
+    expect(_words(t, 'yes-next'), 'Choose a supplier');
+    await _tap(t, 'yes-go');
     await _tap(t, 'yes-from-2-6');
     expect(_words(t, 'yes-next'), 'Say if VAT is added');
-    expect(_can(t), isFalse);
+    await _tap(t, 'yes-go');
+    expect(api.proposed, isEmpty, reason: 'the button only leads to the question');
     await _tap(t, 'yes-vat-on');
     expect(_words(t, 'yes-material-total'), 'R9,660.65 with VAT, 2 orders');
     await _tap(t, 'yes-need-1');
@@ -129,11 +129,11 @@ void main() {
     await _tap(t, 'here-approve');
 
     expect(_words(t, 'yes-order-70'), 'Not sent yet');
-    expect(_words(t, 'yes-next'), 'Send the order to Mill Floors');
+    expect(_words(t, 'yes-next'), 'Send order #8');
     await _tap(t, 'yes-go');
     await t.tapAt(const Offset(20, 40));
     await t.pumpAndSettle();
-    expect(_words(t, 'yes-next'), 'Send the order to Glue Co');
+    expect(_words(t, 'yes-next'), 'Send order #9');
     await _tap(t, 'yes-go');
     await t.tapAt(const Offset(20, 40));
     await t.pumpAndSettle();

@@ -106,7 +106,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     final y = _y!, unsent = _unsent, who = whoShort(y.customer);
     if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send it to $who');
     if (y.mayInvoice && !y.started && !_noDeposit) return (step: _Step.deposit, words: 'Ask for the deposit');
-    if (_material.unsent != null) return (step: _Step.order, words: 'Send the order to ${_material.unsent!.supplier}');
+    if (_material.unsent != null) return (step: _Step.order, words: 'Send order #${_material.unsent!.number ?? _material.unsent!.id}');
     if (_paid && _material.waiting && !(y.job?.done ?? false)) return (step: _Step.material, words: _material.missing ?? _material.words);
     if (y.mayJob && y.job == null) return (step: _Step.job, words: 'Plan the job');
     if (y.mayInvoice && y.leftMinor > 0 && (y.job == null || y.job!.done)) return (step: _Step.balance, words: y.started ? 'Invoice the balance' : 'Invoice all of it');
@@ -144,7 +144,12 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
       case _Step.send:
         await _share(_unsent!);
       case _Step.material:
-        await _order();
+        final ask = _material.question.currentContext;
+        if (_material.missing == null) {
+          await _order();
+        } else if (ask != null) {
+          await Scrollable.ensureVisible(ask, alignment: 0.3, duration: const Duration(milliseconds: 250));
+        }
       case _Step.order:
         await _sendOrder(_material.unsent!);
       case _Step.job:
@@ -290,7 +295,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
                 child: FilledButton(
                   key: const Key('yes-go'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-                  onPressed: _busy || (_soon?.isActive ?? false) || (_next.step == _Step.deposit && _y!.depositMinor == null) || (_next.step == _Step.material && (_material.working || _material.missing != null)) ? null : _go,
+                  onPressed: _busy || (_soon?.isActive ?? false) || (_next.step == _Step.deposit && _y!.depositMinor == null) || (_next.step == _Step.material && _material.working) ? null : _go,
                   child: FittedBox(fit: BoxFit.scaleDown, child: Text(_busy ? 'One moment…' : _next.words, key: const Key('yes-next'), maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                 ),
               ),

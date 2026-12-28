@@ -41,7 +41,7 @@ module.exports = kit.guard('order from quote', async ({ check }) => {
   await no({ vat: true, choose: [{ itemId: glue, supplierId: 1.5 }] }, 'a broken choice', /supplierId/); await no({ vat: 'yes' }, 'a broken answer', /vat/);
 
   const h = await propose('quotation.order', { quotationId: q, vat: true, choose: pick }), card = await cardOf(h.actionId), text = card.lines.map((l) => `${l.label}: ${l.value}`).join('\n');
-  check(h.status === 'held' && /Order the material/.test(card.title) && /Kept from your stock: Oak vinyl, 6\.86 m2/.test(text) && /Order from: Mill Floors/.test(text) && /Oak vinyl \(17 boxes\): 37\.655/.test(text) && /Glue Co comes to: .*VAT/.test(text) && !/undefined|NaN|\bvat:|choose/i.test(text), `the card says all of it (${text})`);
+  check(h.status === 'held' && /Order the material/.test(card.title) && /Kept from your stock: Oak vinyl, 6\.86 m²/.test(text) && /Order from: Mill Floors/.test(text) && /Oak vinyl \(17 boxes\): 37\.655/.test(text) && /Glue Co comes to: .*VAT/.test(text) && !/undefined|NaN|\bvat:|choose/i.test(text), `the card says all of it (${text})`);
   const twice = await propose('quotation.order', { quotationId: q, vat: true, choose: pick }), sales = { email: 's@example.com', caps: ['can_make_quotes'] };
   check((await propose('quotation.order', { quotationId: q, vat: true, choose: pick }, sales)).status === 'refused' && (await read('quotes.material', { quotationId: q }, sales)).rows === undefined, 'somebody who only quotes sees no costs and orders nothing');
   const done = (await confirm(h.actionId)).body.outcome; check(done.orders.length === 2 && done.number === done.orders[0].number, `one order for each supplier (${J(done)})`);

@@ -21,12 +21,15 @@ String _many(int n, String name) {
 }
 
 /// "17 boxes", or "3 tub" as the unit is written.
-String howMuch(Need n) => n.packCount != null ? _many(n.packCount!, n.packName!) : plain('${_number(n.quantityMilli ?? 0)} ${n.buyUnit}');
+/// A unit that is a word is written as one: 3 tubs, but 47.5 m².
+String _units(int milli, String unit) => milli % 1000 == 0 && unit != 'each' && RegExp(r'^[A-Za-z]{3,}$').hasMatch(unit) ? _many(milli ~/ 1000, unit) : plain('${_number(milli)} $unit');
+
+String howMuch(Need n) => n.packCount != null ? _many(n.packCount!, n.packName!) : _units(n.quantityMilli ?? 0, n.buyUnit ?? '');
 
 /// Where one thing comes from, in a sentence.
 String needWords(Need n) {
   if (n.off) return 'Left out';
-  final stock = n.keepMilli > 0 ? plain('${_number(n.keepMilli)} ${n.unit} from your stock') : null;
+  final stock = n.keepMilli > 0 ? '${_units(n.keepMilli, n.unit)} from your stock' : null;
   if (n.asks == 'who') return <String>[if (stock != null) stock, 'Who supplies it?'].join('. ');
   if (n.asks == 'price') return <String>[if (stock != null) stock, 'No supplier has a price for it, so order it by hand'].join('. ');
   final parts = <String>[if (stock != null) stock, if (n.supplier != null) '${howMuch(n)} from ${n.supplier}'];
@@ -59,13 +62,13 @@ class _MaterialStepsState extends State<MaterialSteps> {
     if (m == null) return Row(children: [const Expanded(child: Text('That could not be worked out just now.', style: _quiet)), TextButton(key: const Key('yes-material-again'), onPressed: c.read, child: const Text('Try again'))]);
     final waiting = c.waiting, orders = m.orders;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final n in m.rows) _row(n),
+      for (final n in m.rows) n.asks == 'who' && n == m.rows.firstWhere((r) => r.asks == 'who') ? KeyedSubtree(key: c.question, child: _row(n)) : _row(n),
       for (final o in m.made) _made(o),
       if (c.skipped) Row(children: [const Expanded(child: Text('Nothing is ordered from here.', style: _quiet)), TextButton(key: const Key('yes-material-after-all'), onPressed: () => c.skip(false), child: const Text('Order it'))]),
       if (waiting && orders > 0) ...[
         const SizedBox(height: 8),
         if (m.vat == null) ...[
-          const Text('Does VAT still come on top of these prices?', style: _quiet),
+          Text('Does VAT still come on top of these prices?', key: m.rows.any((r) => r.asks == 'who') ? null : c.question, style: _quiet),
           Wrap(spacing: 8, children: [for (final v in [true, false]) ChoiceChip(key: Key('yes-vat-${v ? 'on' : 'off'}'), label: Text(v ? 'Yes, add it' : 'No'), selected: false, onSelected: (_) => c.setVat(v))]),
         ] else
           Row(children: [
@@ -92,15 +95,13 @@ class _MaterialStepsState extends State<MaterialSteps> {
           onTap: change ? () => setState(() => _open = open ? null : n.itemId) : null,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(plain(n.name), style: TextStyle(fontSize: 16, color: n.off ? OfficeColors.quiet : null)),
-                  Text(needWords(n), key: Key('yes-need-words-${n.itemId}'), style: asks ? _quiet.copyWith(color: OfficeColors.orb) : _quiet),
-                ]),
-              ),
-              if (n.netMinor != null && !n.off) Padding(padding: const EdgeInsets.only(left: 10), child: Text(randFromMinor(n.netMinor!), style: const TextStyle(fontSize: 16))),
-              if (change) Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: OfficeColors.quiet),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: Text(plain(n.name), style: TextStyle(fontSize: 16, color: n.off ? OfficeColors.quiet : null))),
+                if (n.netMinor != null && !n.off) Padding(padding: const EdgeInsets.only(left: 10), child: Text(randFromMinor(n.netMinor!), style: const TextStyle(fontSize: 16))),
+                if (change) Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: OfficeColors.quiet),
+              ]),
+              Text(needWords(n), key: Key('yes-need-words-${n.itemId}'), style: asks ? _quiet.copyWith(color: OfficeColors.orb) : _quiet),
             ]),
           ),
         ),

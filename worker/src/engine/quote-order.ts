@@ -180,7 +180,7 @@ export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray
 /** The approval card: what is kept from stock, then each supplier's order with its lines and what it comes to. */
 export async function orderCard(env: Env, v: OrderAllInput, money: (minor: number) => string, day: (iso: string) => string): Promise<Array<{ label: string; value: string }>> {
   const q = await quotationSummary(env, v.quotationId), out = [{ label: "For", value: q ? `Quotation #${await knownNumber(env, q)}` : `#${v.quotationId}` }, { label: "Date", value: day(v.orderedOn) }];
-  for (const k of v.keep ?? []) out.push({ label: "Kept from your stock", value: `${k.name}, ${k.quantityMilli / 1000} ${k.unit}` });
+  for (const k of v.keep ?? []) out.push({ label: "Kept from your stock", value: `${k.name}, ${k.quantityMilli / 1000} ${k.unit === "m2" ? "m²" : k.unit}` });
   for (const o of v.orders ?? []) {
     out.push({ label: "Order from", value: o.supplier }, ...o.lines.map((l) => ({ label: l.description, value: lineWords({ description: l.description, quantityMilli: l.quantityMilli, ...(l.unit ? { unit: l.unit } : {}) } as Parameters<typeof lineWords>[0], money(l.unitPriceMinor)) })));
     out.push({ label: `${o.supplier} comes to`, value: v.vat ? `${money(o.totals.grossMinor)}, which is ${money(o.totals.netMinor)} and ${money(o.totals.taxMinor)} VAT` : `${money(o.totals.grossMinor)}, no VAT on top` });

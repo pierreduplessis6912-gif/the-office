@@ -1,5 +1,5 @@
 // What the person chose about the material of one accepted quote, and what the engine makes of it. The page (after_yes_page.dart) asks it what the red button says; the card (material_card.dart) draws it.
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../data/material.dart' as m;
 import '../../engine/engine_api.dart';
@@ -21,6 +21,9 @@ class MaterialChoice extends ChangeNotifier {
   /// The person said there is nothing to order here.
   bool skipped = false;
   m.Material? now;
+
+  /// Where the first open question is drawn, so the red button can lead to it.
+  final GlobalKey question = GlobalKey();
 
   /// Orders made on this page that were not sent yet.
   final Set<int> toSend = <int>{};
@@ -99,10 +102,9 @@ class MaterialChoice extends ChangeNotifier {
   /// Something can be kept or ordered.
   bool get waiting => now != null && now!.may && !skipped && now!.rows.any((r) => !r.off && (r.keepMilli > 0 || r.netMinor != null || r.asks == 'who'));
 
-  /// Why the button cannot be pressed yet.
+  /// What has to be answered first.
   String? get missing {
-    final who = now!.rows.where((r) => r.asks == 'who').firstOrNull;
-    if (who != null) return 'Say who supplies ${who.name}';
+    if (now!.rows.any((r) => r.asks == 'who')) return 'Choose a supplier';
     return now!.orders > 0 && now!.vat == null ? 'Say if VAT is added' : null;
   }
 
