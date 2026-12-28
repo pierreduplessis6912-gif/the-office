@@ -1,1 +1,1 @@
-Pictures of the screens of f0623e7, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.
+Pictures of the screens of 8ddd2d3, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.
