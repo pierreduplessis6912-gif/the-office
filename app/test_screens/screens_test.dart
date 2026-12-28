@@ -320,7 +320,8 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('yes-job-days')));
     await c.shoot('other days');
     await c.tap(find.byKey(const Key('job-action-cancel')));
-    await c.tap(find.byKey(const Key('yes-go')));
+    await c.t.ensureVisible(find.byKey(const Key('yes-job-open')));
+    await c.tap(find.byKey(const Key('yes-job-open')));
     await c.settle(20);
     await c.shoot('its job');
     c.home();
