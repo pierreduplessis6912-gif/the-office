@@ -14,6 +14,7 @@ import { seenMark } from "./seen";
 import type { PriceListInput } from "./price-list";
 import { priceListCard, systemCard } from "./product-cards";
 import type { SystemInput } from "./product-systems";
+import { orderCard, type OrderAllInput } from "./quote-order";
 import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
 import { quotationLines, quotationSummary } from "./quotations";
 import { offerOf, optionName, type OtherOption } from "./quote-other";
@@ -43,7 +44,7 @@ export const SHOWN_BY: Record<string, Record<string, string>> = {
 export const TITLES: Record<string, string> = {
   "engine.payment.record": "Record a payment", "engine.payment.correct": "Correct a payment", "engine.invoice.issue": "Issue an invoice", "engine.party.create": "Add a customer or supplier", "engine.party.edit": "Change a customer or supplier",
   "engine.quotation.create": "Make a quotation", "engine.quotation.revise": "Change a quotation", "engine.quotation.take_option": "Use this option as the quotation", "engine.quotation.reprice": "Change the prices on a quotation",
-  "engine.quotation.link_lines": "Say which product a line is", "engine.quotation.accept": "Mark a quotation accepted", "engine.quotation.invoice": "Make an invoice from a quotation", "engine.credit_note.issue": "Issue a credit note", "engine.business.profile.set": "Change the business details",
+  "engine.quotation.link_lines": "Say which product a line is", "engine.quotation.accept": "Mark a quotation accepted", "engine.quotation.invoice": "Make an invoice from a quotation", "engine.quotation.order": "Order the material for a quotation", "engine.credit_note.issue": "Issue a credit note", "engine.business.profile.set": "Change the business details",
   "engine.business.brand.set": "Change how your documents look", "engine.business.card.set": "Change your business card", "engine.tax_lock.set": "Lock the tax period", "engine.books_lock.set": "Lock the books", "engine.bank_statement.import": "Bring in a bank statement",
   "engine.parties.import": "Add a list of customers or suppliers", "engine.items.import": "Add a list of products", "engine.bank_match.confirm": "Match bank lines to the books", "engine.bank_match.undo": "Undo a bank match",
   "engine.year_end.set": "Set where the financial year ends", "engine.bank_account.add": "Add a bank account", "engine.bank.transfer": "Move money between your accounts", "engine.year.close": "Close the financial year", "engine.year.reopen": "Reopen a closed year",
@@ -350,6 +351,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     lines.push({ label: "Delivery note number", value: a.deliveryNote || "None", at: "deliveryNote" }, { label: "Note", value: a.note || "None", at: "note" });
     return { title, lines, photos: a.photos };
   }
+  if (type === "engine.quotation.order") return { title, lines: await orderCard(env, payload as unknown as OrderAllInput, (minor) => money(minor, payload.currency), dateWords) };
   if (type === "engine.quotation.invoice") {   // which part it is, then the invoice itself
     const { part, percent, amountMinor, ...rest } = payload;
     lines.push({ label: "This is", value: part === "deposit" ? `The deposit${isInt(percent) ? `, ${percent}% of it` : ""}` : part === "balance" ? "The balance" : "All of it" }, ...await linesOf(names, rest, where));

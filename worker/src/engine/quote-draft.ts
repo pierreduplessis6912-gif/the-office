@@ -89,8 +89,8 @@ export interface DraftRow {
 const marginOf = (net: number, cost: number): number | null => (net > 0 ? Math.round(((net - cost) * 1000) / net) / 10 : null);
 
 /** What it is sold in whole: a box, a pack or a carton. A roll or a sheet may be cut, so it only counts when the person says so. */
-const packOf = (item: ItemProfile) => { const p = item.card.units.filter((u) => u.factorMicro > 1_000_000); return p.find((u) => /\b(box|boxes|pack|packs|carton|case)\b/i.test(u.name)) ?? p[0] ?? null; };
-const soldWhole = (name: string) => /\b(box|boxes|pack|packs|carton|case)\b/i.test(name);
+export const packOf = (item: ItemProfile) => { const p = item.card.units.filter((u) => u.factorMicro > 1_000_000); return p.find((u) => /\b(box|boxes|pack|packs|carton|case)\b/i.test(u.name)) ?? p[0] ?? null; };
+export const soldWhole = (name: string) => /\b(box|boxes|pack|packs|carton|case)\b/i.test(name);
 
 /** The price in the price list for one [unit] of an item, or null. */
 async function listPrice(env: Env, item: ItemProfile, unit: string | null, asOf?: string): Promise<number | null> {

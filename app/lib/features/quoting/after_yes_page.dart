@@ -10,14 +10,17 @@ import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../data/after_yes.dart';
+import '../../data/material.dart' show MadeOrder;
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
 import '../../slice_model.dart' show randFromMinor;
 import 'after_yes_parts.dart';
 import 'maker_words.dart' show whoShort;
+import 'material_card.dart';
+import 'material_choice.dart';
 
-enum _Step { deposit, send, job, balance, wait, done }
+enum _Step { deposit, send, material, order, job, balance, wait, done }
 
 class AfterYesPage extends StatefulWidget {
   const AfterYesPage({super.key, required this.api, required this.quotationId});
@@ -37,6 +40,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   Timer? _soon;
   final TextEditingController _on = TextEditingController(), _site = TextEditingController(), _words = TextEditingController();
   int? _who;
+  late final MaterialChoice _material = MaterialChoice(widget.api, widget.quotationId)..addListener(() => mounted ? setState(() {}) : null);
 
   @override
   void initState() {
@@ -47,6 +51,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   @override
   void dispose() {
     _soon?.cancel();
+    _material.dispose();
     for (final c in [_on, _site, _words]) {
       c.dispose();
     }
@@ -57,6 +62,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   void reload() => unawaited(_read());
 
   Future<void> _read() async {
+    unawaited(_material.read());
     final api = widget.api, mine = ++_asked;
     if (api is! AfterYesApi) return;
     AfterYes? y;
@@ -100,10 +106,34 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     final y = _y!, unsent = _unsent, who = whoShort(y.customer);
     if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send it to $who');
     if (y.mayInvoice && !y.started && !_noDeposit) return (step: _Step.deposit, words: 'Ask for the deposit');
+    if (_material.unsent != null) return (step: _Step.order, words: 'Send the order to ${_material.unsent!.supplier}');
+    if (_paid && _material.waiting && !(y.job?.done ?? false)) return (step: _Step.material, words: _material.missing ?? _material.words);
     if (y.mayJob && y.job == null) return (step: _Step.job, words: 'Plan the job');
     if (y.mayInvoice && y.leftMinor > 0 && (y.job == null || y.job!.done)) return (step: _Step.balance, words: y.started ? 'Invoice the balance' : 'Invoice all of it');
     if (y.job != null && !y.job!.done && y.mayJob) return (step: _Step.wait, words: 'The work is done');
     return (step: _Step.done, words: 'Back to your quotes');
+  }
+
+  /// The money that was asked for before the work is in, or none was asked for: then the material can be ordered.
+  bool get _paid {
+    final asked = _y!.invoices.where((i) => i.part != 'balance').firstOrNull;
+    return asked == null ? _noDeposit || !_y!.mayInvoice : asked.outstandingMinor == 0;
+  }
+
+  Future<void> _order() async {
+    final had = _material.now!.made.map((o) => o.id).toSet();
+    if (!await _send('quotation.order', _material.order, 'The material, from the quote')) return;
+    _material.ordered();
+    await _material.read();
+    _material.toSend.addAll(<int>[for (final o in _material.now?.made ?? const <MadeOrder>[]) if (!had.contains(o.id)) o.id]);
+    if (mounted) setState(() {});
+  }
+
+  /// Looked at once is enough: some suppliers are phoned.
+  Future<void> _sendOrder(MadeOrder o) async {
+    await openShareSheet(context, widget.api, 'document/${o.id}', documentId: o.id, quiet: true);
+    _material.toSend.remove(o.id);
+    await _material.read();
   }
 
   Future<void> _go() async {
@@ -113,6 +143,10 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         await _send('quotation.invoice', <String, Object?>{'quotationId': y.id, 'part': 'deposit', if (_amountMinor != null) 'amountMinor': _amountMinor else 'percent': y.percent}, 'The deposit, from the quote');
       case _Step.send:
         await _share(_unsent!);
+      case _Step.material:
+        await _order();
+      case _Step.order:
+        await _sendOrder(_material.unsent!);
       case _Step.job:
         final words = _words.text.trim(), site = _site.text.trim();
         await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, if (_on.text.isNotEmpty) 'scheduledOn': _on.text, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
@@ -127,20 +161,21 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
 
   Future<void> _invoice(String part) => _send('quotation.invoice', <String, Object?>{'quotationId': _y!.id, 'part': part}, part == 'balance' ? 'The balance, from the quote' : 'All of it, from the quote');
 
-  Future<void> _send(String capability, Map<String, Object?> payload, String said) async {
+  Future<bool> _send(String capability, Map<String, Object?> payload, String said) async {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _busy = true;
       _problem = null;
     });
     final sent = await sendAndDecide(context, widget.api, capability, payload, said, keepsInput: true);
-    if (!mounted) return;
+    if (!mounted) return false;
     if (sent.approved || sent.settled) await _read();
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() {
       _busy = false;
       if (!sent.approved && sent.said != null) _problem = sent.said;
     });
+    return sent.approved;
   }
 
   Future<void> _share(YesInvoice i) async {
@@ -208,6 +243,13 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
                         onAll: _busy ? null : () => _invoice('full'),
                       ),
       ),
+      if (_material.shown)
+        YesCard(
+          title: 'The material',
+          now: step == _Step.material || step == _Step.order,
+          done: _material.now != null && _material.now!.ready && _material.now!.rows.every((r) => r.comingMilli == 0),
+          child: MaterialSteps(choice: _material, now: step == _Step.material, paid: _paid, busy: _busy, onOrder: _order, onLook: (o) => _look(o.id), onSend: _sendOrder),
+        ),
       YesCard(
         title: 'The job',
         now: step == _Step.job || step == _Step.wait,
@@ -248,7 +290,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
                 child: FilledButton(
                   key: const Key('yes-go'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
-                  onPressed: _busy || (_soon?.isActive ?? false) || (_next.step == _Step.deposit && _y!.depositMinor == null) ? null : _go,
+                  onPressed: _busy || (_soon?.isActive ?? false) || (_next.step == _Step.deposit && _y!.depositMinor == null) || (_next.step == _Step.material && (_material.working || _material.missing != null)) ? null : _go,
                   child: FittedBox(fit: BoxFit.scaleDown, child: Text(_busy ? 'One moment…' : _next.words, key: const Key('yes-next'), maxLines: 1, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
                 ),
               ),

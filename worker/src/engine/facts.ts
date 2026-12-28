@@ -21,9 +21,10 @@ import { offerOf, takenOption, type OtherOption } from "./quote-other";
 import { showFile, workPhotos, type PhotoAct, type QuotePhoto } from "./quote-photos";
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
-import { planCancel, planOrder, planReceipt, type ReceiptLineInput } from "./purchasing";
+import { planCancel, planOrder, planReceipt, receiptInfo, type ReceiptLineInput } from "./purchasing";
+import { keepArrived } from "./quote-order";
 import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
-import { itemProfile } from "./stock";
+import { drawFor, itemProfile } from "./stock";
 import { checkWriteDownInput, planWriteDown, type WriteDownInput } from "./stock";
 import { planPrice, planReturn, type PriceInput, type ReturnInput } from "./stock";
 import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } from "./stock";
@@ -647,12 +648,12 @@ export async function voidExpense(env: Env, input: { expenseId: number; reason: 
 
 // A PURCHASE ORDER is a document of kind purchase_order (a commitment: no payable, not a tax document, no money); a GOODS RECEIPT is a document of kind goods_receipt tied to ONE order by a goods.received event; a CANCELLATION of the
 // remainder is a purchase_order.cancelled event. Nothing is edited: what state an order is in is derived (purchasing.ts). The receipt takes the order's own price and tax rate for each line, never a new one.
-export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[] }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const supplierId = id(input.supplierId, "supplier");
   return inTransaction(env, async (tx) => {
     await planOrder(tx, { supplierId, orderedOn: input.orderedOn, expectedOn: input.expectedOn });
     if (input.lineItems) await planLineItems(tx, input.lineItems, input.lines.map((l) => ({ unit: l.unit ?? null })));
-    const doc = await recordDocument(tx, { kind: "purchase_order", direction: "buy", partyId: supplierId, currency: input.currency, reference: input.reference ?? null, issuedOn: input.orderedOn, terms: { ...(input.expectedOn ? { expectedOn: input.expectedOn } : {}), ...(input.lineItems ? { lineItems: input.lineItems } : {}) }, lines: input.lines }, ctx);
+    const doc = await recordDocument(tx, { kind: "purchase_order", direction: "buy", partyId: supplierId, currency: input.currency, reference: input.reference ?? null, issuedOn: input.orderedOn, terms: { ...(input.expectedOn ? { expectedOn: input.expectedOn } : {}), ...(input.lineItems ? { lineItems: input.lineItems } : {}), ...(input.forQuotation !== undefined ? { forQuotation: input.forQuotation } : {}) }, lines: input.lines }, ctx);
     return { documentId: doc.id, number: doc.number, eventId: doc.eventId, totals: doc.totals };
   });
 }
@@ -793,14 +794,15 @@ export async function issueStock(env: Env, input: IssueInput, ctx: Ctx): Promise
     if ("parts" in plan && Array.isArray(plan.parts)) {   // a kit: each part comes out of stock as an issue of its own, and each event says which kit it was for
       let first: { moveId: number; eventId: number } | null = null;
       for (const x of plan.parts as Array<{ input: IssueInput; plan: { valueMinor: number; jobRef?: string } }>) {
-        const ev = await appendEvent(tx, "stock.issued", ctx, { itemId: x.input.itemId, locationId: x.input.locationId, quantityMilli: x.input.quantityMilli, valueMinor: x.plan.valueMinor, occurredOn: x.input.issuedOn, reason: x.input.reason, ...(x.input.itemId !== input.itemId ? { kitItemId: input.itemId, kitQuantityMilli: input.quantityMilli } : {}), ...((x.plan as { lot?: string }).lot ? { lot: (x.plan as { lot?: string }).lot } : {}), ...(x.plan.jobRef ? { jobRef: x.plan.jobRef } : {}), ...(x.input.jobId !== undefined ? { jobId: x.input.jobId } : {}) });
+        const drawn = await drawFor(tx, x.input), ev = await appendEvent(tx, "stock.issued", ctx, { ...(drawn.length ? { drawn } : {}), itemId: x.input.itemId, locationId: x.input.locationId, quantityMilli: x.input.quantityMilli, valueMinor: x.plan.valueMinor, occurredOn: x.input.issuedOn, reason: x.input.reason, ...(x.input.itemId !== input.itemId ? { kitItemId: input.itemId, kitQuantityMilli: input.quantityMilli } : {}), ...((x.plan as { lot?: string }).lot ? { lot: (x.plan as { lot?: string }).lot } : {}), ...(x.plan.jobRef ? { jobRef: x.plan.jobRef } : {}), ...(x.input.jobId !== undefined ? { jobId: x.input.jobId } : {}) });
         const partLot = (x.plan as { lot?: string }).lot;
         const mv = await insertMove(tx, { ...(partLot ? { lot: { code: partLot } } : {}), itemId: x.input.itemId, locationId: x.input.locationId, kind: "issue", quantityMilli: x.input.quantityMilli, valueMinor: x.plan.valueMinor, occurredOn: x.input.issuedOn, reason: x.input.reason, jobRef: x.plan.jobRef, eventId: ev }, ctx);
         first = first ?? { moveId: mv, eventId: ev };
       }
       return { moveId: first!.moveId, valueMinor: plan.valueMinor, eventId: first!.eventId };
     }
-    const eventId = await appendEvent(tx, "stock.issued", ctx, { itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, reason: input.reason, ...(input.entered ? { entered: input.entered } : {}), ...(plan.jobRef ? { jobRef: plan.jobRef } : {}), ...(input.jobId !== undefined ? { jobId: input.jobId } : {}), ...(input.documentId !== undefined ? { documentId: input.documentId, lineNo: input.lineNo } : {}), ...(input.reservationId !== undefined ? { reservationId: input.reservationId } : {}), ...((plan as { lot?: string }).lot ? { lot: (plan as { lot?: string }).lot } : {}) });
+    const drawn = await drawFor(tx, input);   // what was kept for this very job is used first
+    const eventId = await appendEvent(tx, "stock.issued", ctx, { ...(drawn.length ? { drawn } : {}), itemId: input.itemId, locationId: input.locationId, quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, reason: input.reason, ...(input.entered ? { entered: input.entered } : {}), ...(plan.jobRef ? { jobRef: plan.jobRef } : {}), ...(input.jobId !== undefined ? { jobId: input.jobId } : {}), ...(input.documentId !== undefined ? { documentId: input.documentId, lineNo: input.lineNo } : {}), ...(input.reservationId !== undefined ? { reservationId: input.reservationId } : {}), ...((plan as { lot?: string }).lot ? { lot: (plan as { lot?: string }).lot } : {}) });
     const lotOf = (plan as { lot?: string }).lot;
     const moveId = await insertMove(tx, { ...(lotOf ? { lot: { code: lotOf } } : {}), itemId: input.itemId, locationId: input.locationId, kind: "issue", quantityMilli: input.quantityMilli, valueMinor: plan.valueMinor, occurredOn: input.issuedOn, sourceDocumentId: input.documentId, sourceLineNo: input.lineNo, reason: input.reason, jobRef: plan.jobRef, eventId }, ctx);
     return { moveId, valueMinor: plan.valueMinor, eventId };
@@ -883,6 +885,7 @@ export async function receiveDelivery(env: Env, input: DeliveryInput, ctx: Ctx):
       eventIds.push(eventId);
       moveIds.push(await insertMove(tx, { itemId: l.itemId, locationId: input.locationId, kind: "receive", quantityMilli: l.quantityMilli, valueMinor: l.valueMinor, occurredOn: input.receivedOn, sourceDocumentId: input.receiptId, sourceLineNo: l.lineNo, reason: "goods receipt", ...(l.landedMinor ? { landedMinor: l.landedMinor } : {}), eventId }, ctx));
     }
+    const from = await receiptInfo(tx, input.receiptId); if (from) await keepArrived(tx, from.orderId, plan.lines.map((l) => ({ itemId: l.itemId, quantityMilli: l.quantityMilli })), input.receivedOn, ctx);   // an order made for a quotation: kept for it
     return { moveIds, eventIds };
   });
 }

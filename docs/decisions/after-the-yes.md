@@ -20,8 +20,9 @@ Pierre, 18:51: "What happens after approval". Nothing did: the quote became fina
 5. Sales by product still know what was sold: an invoice for part of a quotation keeps what of each product it stands for. The cost of those goods is not matched to it, so the margin by product leaves them out and says so. The job's own margin has them.
 6. Nothing is sent to the customer by itself. The message for the deposit thanks them for what they chose.
 
+Since 2026-12-28 there is a step between the deposit and the job: [ordering the material](order-from-quote.md).
+
 ## Not built
-- Ordering the material from the quote (what it needs, less what is in stock).
 - Splitting it in more than a deposit and a balance.
 - Asking the orb to do any of it.
 

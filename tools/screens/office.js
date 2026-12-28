@@ -80,6 +80,13 @@ async function main() {
   ids.won = await yes('Stick-down vinyl, natural weathered oak', 31.5); ids.wonLater = await yes('Laminate for the passage', 12);
   await step('deposit', 'quotation.invoice', { quotationId: ids.wonLater, part: 'deposit', percent: 80 }); await step('its job', 'job.create', { partyId: naidoo, description: 'Laminate for the passage', quotationId: ids.wonLater, scheduledOn: day(4) });
 
+  // and one whose deposit is paid: its material is partly in stock, partly to order, and two suppliers have the adhesive
+  const tub = await item('ADH-15', 'Pressure-sensitive adhesive, 15 litre', 'tub');
+  for (const [supplierId, costMinor] of [[floornet, 118000], [buildit, 124500]]) await step('supplier list', 'supplier_prices.import', { supplierId, effectiveFrom: day(-28), rows: [{ itemId: tub, unit: 'tub', costMinor }] });
+  ids.wonPaid = await step('a paid one', 'quotation.create', { partyId: naidoo, issuedOn: day(-3), currency: 'ZAR', lines: [line('Click vinyl plank, natural weathered oak, 5 mm', 132, 'm2', 385), line('Foam underlay, 3 mm', 9, 'roll', 690), line('Pressure-sensitive adhesive, 15 litre', 3, 'tub', 1650), line('Fitting labour', 120, 'm2', 95)], lineItems: [vinyl, roll, tub, fitting].map((itemId, i) => ({ lineNo: i + 1, itemId })) }, ['quotationId', 'documentId', 'id']);
+  await step('its yes', 'quotation.accept', { quotationId: ids.wonPaid }); const paid = await step('its deposit', 'quotation.invoice', { quotationId: ids.wonPaid, part: 'deposit', amountMinor: 5000000 }, ['documentId']);
+  await step('paid', 'payment.record', { partyId: naidoo, amountMinor: 5000000, currency: 'ZAR', occurredOn: day(-1), method: 'eft', allocations: [{ documentId: paid, amountMinor: 5000000 }] });
+
   ids.order = await step('order', 'purchase_order.create', { supplierId: floornet, orderedOn: day(-6), currency: 'ZAR', lines: [line('Click vinyl plank, natural weathered oak, 5 mm', 120, 'm2', 243.5), line('Adhesive', 6, 'tub', 350)] }, ['orderId', 'documentId', 'id']);
   ids.bill = await step('bill', 'supplier_invoice.record', { supplierId: floornet, invoicedOn: day(-40), dueOn: day(-10), currency: 'ZAR', supplierInvoiceNumber: 'INV-2026/00418-KZN', category: 'materials', taxInvoiceHeld: true, lines: [{ description: 'Underlay, 10 rolls', quantityMilli: 10000, unit: 'roll', unitPriceMinor: 93000, taxBp: 1500 }] }, ['billId', 'documentId', 'id']);
   ids.expense = await step('expense', 'expense.record', { supplierId: buildit, incurredOn: day(-2), method: 'card', category: 'materials', currency: 'ZAR', amountsIncludeTax: true, taxInvoiceHeld: true, amountPaidMinor: 48650, lines: [{ description: 'Screws, masking tape and two tubes of silicone', amountMinor: 48650, taxBp: 1500 }] }, ['expenseId', 'documentId', 'id']);

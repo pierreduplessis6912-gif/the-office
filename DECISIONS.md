@@ -785,6 +785,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Turning it on for staging](docs/decisions/notifications.md) (new)
 - [Not built and not proven](docs/decisions/notifications.md) (new)
 
+### [order-from-quote](docs/decisions/order-from-quote.md): Ordering what an accepted quotation needs, less what is in stock (5 sections, listed 2026-12-28)
+
+- [What was missing (2026-12-28)](docs/decisions/order-from-quote.md) (new)
+- [What there is now](docs/decisions/order-from-quote.md) (new)
+- [The rules](docs/decisions/order-from-quote.md) (new)
+- [Found on the way](docs/decisions/order-from-quote.md) (new)
+- [Not built](docs/decisions/order-from-quote.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (5 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

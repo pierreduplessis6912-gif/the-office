@@ -331,9 +331,27 @@ export async function allReservations(env: Env, f: { itemId?: number; status?: s
   const want = f.status ?? "outstanding";
   return (await once(env, "reservations", () => foldReservations(env))).filter((r) => (f.itemId === undefined || r.itemId === f.itemId) && (want === "outstanding" ? r.remainingMilli > 0 : want === "any" || want === r.status));
 }
+export interface Drawn { reservationId: number; quantityMilli: number }
+/** What an issue used of what was kept: the one reservation a person named, or those it drew on by itself (drawFor). */
+export function drawnBy(p: Record<string, unknown>): Drawn[] {
+  if (p.reservationId !== undefined) return [{ reservationId: Number(p.reservationId), quantityMilli: Number(p.quantityMilli) || 0 }];
+  return (Array.isArray(p.drawn) ? p.drawn : []).filter(isObj).map((d) => ({ reservationId: Number(d.reservationId), quantityMilli: Number(d.quantityMilli) || 0 }));
+}
+/** What is kept for the very job an issue is for (by the job, or by a quotation or invoice that belongs to it), oldest first. Material kept for a job is not in that job's own way. */
+async function keptForIssue(env: Env, input: IssueInput): Promise<Reservation[]> {
+  if (input.jobId === undefined || input.reservationId !== undefined) return [];
+  const papers = new Set((await many<{ document_id: number }>(env, "SELECT document_id FROM eng_job_link WHERE job_id = ?", input.jobId)).map((r) => r.document_id));
+  return (await allReservations(env, { itemId: input.itemId })).filter((r) => (r.locationId === null || r.locationId === input.locationId) && (r.forJobId === input.jobId || (r.forJobId === null && r.forDocumentId !== null && papers.has(r.forDocumentId))));
+}
+/** Which of them this issue uses up, worked out when it is written. */
+export async function drawFor(env: Env, input: IssueInput): Promise<Drawn[]> {
+  const out: Drawn[] = []; let left = input.quantityMilli;
+  for (const r of await keptForIssue(env, input)) { if (left <= 0) break; const n = Math.min(left, r.remainingMilli); out.push({ reservationId: r.id, quantityMilli: n }); left -= n; }
+  return out;
+}
 async function foldReservations(env: Env): Promise<Reservation[]> {
   const consumed = new Map<number, number>(), released = new Map<number, number>();
-  for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'stock.issued' AND json_extract(payload_json, '$.reservationId') IS NOT NULL")) { const p = parse(e.payload_json); consumed.set(Number(p.reservationId), (consumed.get(Number(p.reservationId)) ?? 0) + (Number(p.quantityMilli) || 0)); }
+  for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'stock.issued' AND (json_extract(payload_json, '$.reservationId') IS NOT NULL OR json_extract(payload_json, '$.drawn') IS NOT NULL)")) for (const d of drawnBy(parse(e.payload_json))) consumed.set(d.reservationId, (consumed.get(d.reservationId) ?? 0) + d.quantityMilli);
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'stock.released'")) { const p = parse(e.payload_json); released.set(Number(p.reservationId), (released.get(Number(p.reservationId)) ?? 0) + (Number(p.quantityMilli) || 0)); }
   const out: Reservation[] = [];
   for (const e of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'stock.reserved' ORDER BY id")) {
@@ -859,7 +877,7 @@ async function planIssueOne(env: Env, input: IssueInput) {
     if (r.locationId !== null && r.locationId !== input.locationId) throw new EngineError("invalid_state", "That reservation is held at a different location.");
     if (input.quantityMilli > r.remainingMilli) throw new EngineError("invalid_state", `That reservation only has ${milli(r.remainingMilli)} left, so ${milli(input.quantityMilli)} cannot be drawn on it.`);
   } else {
-    const held = await reservedFor(env, input.itemId), total = (await onHand(env, input.itemId)).quantityMilli;
+    const own = (await keptForIssue(env, input)).reduce((s, r) => s + r.remainingMilli, 0), held = (await reservedFor(env, input.itemId)) - own, total = (await onHand(env, input.itemId)).quantityMilli;
     if (input.quantityMilli > total - held) throw new EngineError("invalid_state", `${milli(held)} ${item.unit} of ${item.name} is reserved, so only ${milli(Math.max(0, total - held))} is free to issue: release the reservation, or draw on it.`);
   }
   if (input.documentId !== undefined) {

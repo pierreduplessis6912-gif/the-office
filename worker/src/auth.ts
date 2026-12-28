@@ -593,6 +593,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.quotation.link_lines": ["can_manage_invoices", "can_make_quotes"],
   "engine.quotation.accept": ["can_manage_invoices", "can_make_quotes"],
   "engine.quotation.invoice": ["can_manage_invoices"],
+  "engine.quotation.order": ["can_manage_invoices"],
   invoice: ["can_manage_invoices"],
   quotation: ["can_make_quotes"],
   convert_quote: ["can_manage_invoices"],
@@ -925,6 +926,8 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "POST", path: /^\/engine\/quotes\/scenarios(\/drop|\/margin)?$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/cost$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/(draft|products|reopen|said)$/, anyOf: ["can_make_quotes"] },
+  { method: "POST", path: /^\/engine\/quotes\/next$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },   // the page after a yes
+  { method: "POST", path: /^\/engine\/quotes\/material$/, anyOf: ["can_manage_invoices"] },
   { method: "GET", path: /^\/engine\/quotes\/photos$/, anyOf: ["can_make_quotes"] },
   { method: "POST", path: /^\/engine\/quotes\/photos$/, anyOf: ["can_make_quotes"] },
   { method: "GET", path: /^\/engine\/supplier-prices$/, anyOf: ["can_manage_invoices"] },

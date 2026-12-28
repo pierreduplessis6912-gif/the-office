@@ -21,6 +21,7 @@
 //   orphan                  a foreign key points at nothing (PRAGMA foreign_key_check, engine tables only)
 //   event_payload_malformed an event's payload is not a JSON object
 // NOT checked at all: eng_interpretation, and the working-state tables (eng_config, eng_draft, eng_observation).
+import { drawnBy } from "./stock";
 import type { Env } from "../types";
 import { eventsAbout } from "./once";
 import { documentTotals as sumTotals } from "./money";
@@ -476,6 +477,9 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
   const byId = new Map(moves.map((m) => [m.id, m]));
   const inKinds = new Set(["receive", "transfer_in", "adjust_in", "reversal_in"]);
   const runningQty = new Map<string, number>(), itemQty = new Map<number, number>(), itemVal = new Map<number, number>();
+  // a receipt line in rolls is counted in rolls: the movement holds the metres, its event holds what was entered
+  const enteredOf = new Map((await many<{ id: number; q: number }>(env, "SELECT id, json_extract(payload_json, '$.entered.quantityMilli') AS q FROM eng_event WHERE type = 'stock.received' AND json_valid(payload_json) AND json_extract(payload_json, '$.entered.quantityMilli') IS NOT NULL")).map((e) => [e.id, Number(e.q)]));
+  const inLineUnit = (m: { event_id: number; quantity_milli: number }): number => enteredOf.get(m.event_id) ?? m.quantity_milli;
   const stockedFromLine = new Map<string, number>(); const transferIn = new Map<number, number>();
   for (const m of moves) {
     const ev = wrongEvent("stock movement", m.id, m.event_id, stockEventFor[m.kind] ?? []);
@@ -496,7 +500,7 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
       if (!o || o.kind !== "transfer_out" || o.item_id !== m.item_id || o.quantity_milli !== m.quantity_milli || o.location_id === m.location_id) problems.push({ code: "stock_invariant", detail: `transfer movement ${m.id} is not paired with a matching transfer out` });
       else transferIn.set(o.id, (transferIn.get(o.id) ?? 0) + 1);
     }
-    if (m.source_document_id !== null && m.source_line_no !== null && (m.kind === "receive" || m.kind === "reversal_out")) { const k = `${m.source_document_id}:${m.source_line_no}`; stockedFromLine.set(k, (stockedFromLine.get(k) ?? 0) + (m.kind === "receive" ? m.quantity_milli : -m.quantity_milli)); }
+    if (m.source_document_id !== null && m.source_line_no !== null && (m.kind === "receive" || m.kind === "reversal_out")) { const k = `${m.source_document_id}:${m.source_line_no}`; stockedFromLine.set(k, (stockedFromLine.get(k) ?? 0) + (m.kind === "receive" ? inLineUnit(m) : -inLineUnit(byId.get(m.reverses_move_id ?? 0) ?? m))); }
   }
   for (const m of moves) if (m.kind === "receive" && m.source_document_id !== null && m.source_line_no !== null) { const src = await receiptLineSource(env, m.source_document_id, m.source_line_no); if (src && src.itemId !== null && src.itemId !== m.item_id) problems.push({ code: "stock_invariant", detail: `stock movement ${m.id} took goods receipt ${m.source_document_id} line ${m.source_line_no} into stock as item ${m.item_id}, a different item than the order line names (${src.itemId})` }); }
   // the sales link: stock issued against an invoice line that names its item is that item and never more than was invoiced (net of reversals), and goods returned never exceed the issue they reverse
@@ -542,11 +546,11 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
     try { p = JSON.parse(e.payload_json) ?? {}; } catch { /* a malformed payload is reported by the payload check */ }
     if (e.type === "stock.reserved") reserved.set(e.id, { itemId: Number(p.itemId), q: Number(p.quantityMilli) || 0 });
     else if (e.type === "stock.released") { const id = Number(p.reservationId); if (!reserved.has(id)) problems.push({ code: "stock_invariant", detail: `event ${e.id} (stock.released) releases reservation ${id}, which does not exist` }); given.set(id, (given.get(id) ?? 0) + (Number(p.quantityMilli) || 0)); }
-    else if (e.type === "stock.issued" && p.reservationId !== undefined) {
-      const id = Number(p.reservationId), r = reserved.get(id);
+    else if (e.type === "stock.issued") for (const d of drawnBy(p)) {
+      const id = d.reservationId, r = reserved.get(id);
       if (!r) problems.push({ code: "stock_invariant", detail: `event ${e.id} (stock.issued) draws on reservation ${id}, which does not exist` });
       else if (r.itemId !== Number(p.itemId)) problems.push({ code: "stock_invariant", detail: `event ${e.id} (stock.issued) draws on reservation ${id}, which is for a different item` });
-      drawn.set(id, (drawn.get(id) ?? 0) + (Number(p.quantityMilli) || 0));
+      drawn.set(id, (drawn.get(id) ?? 0) + d.quantityMilli);
     }
   }
   for (const [id, r] of reserved) if ((drawn.get(id) ?? 0) + (given.get(id) ?? 0) > r.q) problems.push({ code: "stock_invariant", detail: `reservation ${id}: it was drawn on or released for more than it held (${(drawn.get(id) ?? 0) + (given.get(id) ?? 0)} against ${r.q})` });

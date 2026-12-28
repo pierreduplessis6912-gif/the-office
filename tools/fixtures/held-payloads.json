@@ -208,6 +208,9 @@
 "engine.quotation.invoice": [
   {"quotationId":1,"part":"deposit","percent":80,"issuedOn":"2026-12-27","dueOn":"2026-12-27","lines":[{"description":"Deposit of 80% on quotation #1: Vinyl","quantityMilli":1000,"unit":null,"unitPriceMinor":80000,"taxBp":1500}],"totals":{"netMinor":80000,"taxMinor":12000,"grossMinor":92000},"basedOn":{"invoicedMinor":0}}
 ],
+"engine.quotation.order": [
+  {"quotationId":3,"orderedOn":"2026-12-28","vat":true,"choose":[{"itemId":3,"supplierId":2}],"currency":"ZAR","keep":[{"itemId":1,"name":"Oak vinyl","unit":"m2","quantityMilli":6860}],"orders":[{"supplierId":2,"supplier":"Mill Floors","lines":[{"description":"Oak vinyl (17 boxes)","quantityMilli":37655,"unit":"m2","unitPriceMinor":20000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":1}],"totals":{"netMinor":753100,"taxMinor":112965,"grossMinor":866065}}]}
+],
 "engine.quotation.link_lines": [
   {"quotationId":3,"links":[{"lineNo":2,"itemId":4}],"lines":[{"description":"Stick-down vinyl","quantityMilli":18000,"unit":"m2","unitPriceMinor":41000,"taxBp":1500},{"description":"Adhesive","quantityMilli":1000,"unit":"tub","unitPriceMinor":52000,"taxBp":1500},{"description":"Sealant","quantityMilli":1000,"unit":"tube","unitPriceMinor":12000,"taxBp":1500},{"description":"Fitting labour","quantityMilli":10000,"unit":"m2","unitPriceMinor":9000,"taxBp":1500}],"lineItems":[{"lineNo":1,"itemId":3},{"lineNo":2,"itemId":4}],"basedOn":{"quotationVersion":37}}
 ],

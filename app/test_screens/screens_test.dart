@@ -309,6 +309,39 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('action-after-yes')));
     await c.shoot('planned');
   },
+  '102 after the yes, the material': (c) async {
+    await c.record('document', 'wonPaid');
+    await c.t.scrollUntilVisible(find.byKey(const Key('action-after-yes')), 120, scrollable: find.byType(Scrollable).last);
+    await c.tap(find.byKey(const Key('action-after-yes')));
+    await c.settle(20);
+    await c.shoot('what it needs');
+    // each phone takes one step further: the first orders, the others find the orders there
+    final who = find.byWidgetPredicate((w) => '${w.key}'.contains('yes-from-'));
+    if (who.evaluate().isEmpty) return;
+    await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('yes-need-') && !'${w.key}'.contains('words')).first);
+    await c.settle(20);
+    await c.shoot('one opened');
+    await c.t.ensureVisible(who.first);
+    await c.tap(who.first);
+    await c.settle(20);
+    await c.shoot('chosen');
+    final vat = find.byKey(const Key('yes-vat-on'));
+    if (vat.evaluate().isNotEmpty) {
+      await c.t.ensureVisible(vat);
+      await c.tap(vat);
+      await c.settle(20);
+    }
+    await c.shoot('ready to order');
+    await c.tap(find.byKey(const Key('yes-go')));
+    await c.settle(20);
+    await c.shoot('approve');
+    await c.tap(find.byKey(const Key('here-approve')));
+    await c.settle(30);
+    await c.shoot('ordered');
+    await c.tap(find.byKey(const Key('yes-go')));
+    await c.settle(20);
+    await c.shoot('send');
+  },
   '97 comparing on a made quote': (c) async {
     await c.room('quotes');
     await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-')).first);
