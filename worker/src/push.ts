@@ -90,6 +90,8 @@ export async function tellSaidPaid(env: Env, documentId: number): Promise<number
   const n = await paidNews(env, documentId); if (!n) return 0;
   return tell(env, "payment.record", { title: `${n.customer} says they paid`, body: `Invoice #${n.number}. Look in your bank before you approve it.`, open: n.open, id: n.id });
 }
+/** Whether an approved action changed them. */
+export const changesBank = (action: { type: string; payload: unknown }): boolean => action.type === "engine.business.brand.set" && /"bank(Accounts|Details)"/.test(String(action.payload));
 /** The bank details customers pay into were changed: every owner hears of it, on every phone, so a change nobody meant is not found out by a customer. */
 export const tellBankChanged = (env: Env): Promise<number> => (account(env) ? tell(env, "business.manage", { title: "Your bank details were changed", body: "Customers now see the new ones. If this was not you, look under Settings now.", open: "bank_accounts", id: 0 }) : Promise.resolve(0));
 

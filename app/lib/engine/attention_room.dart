@@ -21,7 +21,7 @@ class AttentionRoom extends StatefulWidget {
   const AttentionRoom({super.key, required this.api, this.onImport, this.onOpen, this.onCard});
 
   /// What a line can be about that has a page of its own.
-  static const Set<String> opens = <String>{'document', 'party', 'job', 'item', 'lead', 'case', 'asset', 'message'};
+  static const Set<String> opens = <String>{'after_yes', 'document', 'party', 'job', 'item', 'lead', 'case', 'asset', 'message'};
 
   @override
   State<AttentionRoom> createState() => _AttentionRoomState();

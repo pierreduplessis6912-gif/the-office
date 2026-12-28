@@ -56,7 +56,7 @@ import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
 import { handleSignInExchange, handleStepUpExchange, handleStepUpStart, signedInRedirect, stepUpCallback } from "./signin";
 import { listDevices, revokeAllDevices, revokeDevice } from "./devices";
-import { handlePush, isPushDoor, tellBankChanged, tellSaidPaid, tellSaidYes } from "./push";
+import { changesBank, handlePush, isPushDoor, tellBankChanged, tellSaidPaid, tellSaidYes } from "./push";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
 import { runGuarded } from "./frontdoor";
@@ -3321,7 +3321,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
           const member = await getMemberContext(request, env);
           const decided = await executeThroughContract(env, contract, { id, payload: action.payload }, { email: member?.email ?? null, caps: member?.caps ?? [] });
           if (decided.status !== 200) await env.OFFICE_DB.prepare("UPDATE pending_actions SET status = 'pending' WHERE id = ?").bind(id).run();
-          else if (action.type === "engine.business.brand.set" && /"bank(Accounts|Details)"/.test(String(action.payload))) ctx.waitUntil(tellBankChanged(env).catch(() => 0));
+          else if (changesBank(action)) ctx.waitUntil(tellBankChanged(env).catch(() => 0));
           return Response.json(decided.body, { status: decided.status });
         }
 

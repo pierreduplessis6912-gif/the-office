@@ -14,8 +14,6 @@ import 'drill_sheet.dart';
 
 enum ApprovalChoice { approved, notDone, later }
 
-/// The engine's title over a payment that a customer says they made (worker/src/engine/held-card.ts).
-const String moneyIn = 'Is this money in your bank?';
 const String keptForLater = 'Kept for later, under Approve on Home.';
 const String sentToWait = 'Sent. It is waiting under Approve.';
 

@@ -20,6 +20,9 @@ class CardField {
   const CardField({required this.path, required this.label, required this.kind, required this.value, this.options = const <MapEntry<String, String>>[]});
 }
 
+/// The engine's title over a payment that a customer says they made (worker/src/engine/held-card.ts). The proof on it is theirs.
+const String moneyIn = 'Is this money in your bank?';
+
 class HeldCard {
   final String title;
   final List<HeldLine> lines;

@@ -236,8 +236,8 @@ class _CardLinesState extends State<CardLines> {
           engine: engine as HeldEdits,
           busy: _sending && !_paging,
           problem: _paging ? null : _photoProblem,
-          onAdd: can && _open == null ? (f) => _photo(() => _add(f)) : null,
-          onRemove: can && _open == null ? (id) => _photo(() => widget.approvable.edit(widget.card, <String, String>{'photos.remove': '$id'})) : null,
+          onAdd: can && _open == null && widget.card.title != moneyIn ? (f) => _photo(() => _add(f)) : null,
+          onRemove: can && _open == null && widget.card.title != moneyIn ? (id) => _photo(() => widget.approvable.edit(widget.card, <String, String>{'photos.remove': '$id'})) : null,
         ),
     ]);
   }

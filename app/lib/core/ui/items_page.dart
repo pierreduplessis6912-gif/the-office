@@ -11,7 +11,7 @@ import 'drill_sheet.dart';
 import 'orb_view.dart';
 
 /// What the button on an item says: where it goes.
-String _openWords(AttentionEntry i) => i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill_') ? 'Open the bill' : i.kind.startsWith('quote_') || i.kind == 'balance_to_invoice' ? 'Open the quote' : 'Open the invoice');
+String _openWords(AttentionEntry i) => i.kind == 'payment_said' ? 'Is it in your bank?' : i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill_') ? 'Open the bill' : i.kind.startsWith('quote_') || i.kind == 'balance_to_invoice' ? 'Open the quote' : 'Open the invoice');
 
 class ItemsPage extends StatefulWidget {
   const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.everythingWords = 'Open Everything', this.onRemind, this.onOpen, this.embedded = false});
@@ -79,7 +79,7 @@ class _ItemsPageState extends State<ItemsPage> {
                     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(i.title, style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
                       if (i.detail.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 3), child: Text(i.detail, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet, height: 1.35))),
-                      if (widget.onOpen != null && (i.refKind == 'document' || i.refKind == 'job') && i.refId != null) DrillAction(_openWords(i), onTap: () => widget.onOpen!(i)),
+                      if (widget.onOpen != null && (i.refKind == 'document' || i.refKind == 'job' || i.refKind == 'after_yes') && i.refId != null) DrillAction(_openWords(i), onTap: () => widget.onOpen!(i)),
                       if (i.offer != null && widget.onRemind != null)
                         _set.contains(i.offer!.text)
                             ? Padding(padding: const EdgeInsets.only(top: 6), child: Text('Reminder set for tomorrow at ${i.offer!.dueTime}.', key: const Key('reminder-set'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)))

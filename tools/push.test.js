@@ -75,6 +75,14 @@ module.exports = kit.guard('push', async ({ check }) => {
     check(passes.length >= 1 && passes.every((p) => p.ok && p.scope === 'https://www.googleapis.com/auth/firebase.messaging' && p.aud === 'https://oauth2.googleapis.com/token' && p.exp - p.iat === 3600) && m.by === 'Bearer pass-1', 'the key signs for its pass as Google asks');
     sent.length = 0; await yes(one, 1); check(sent.length === 0, 'pressing again tells nobody twice');
 
+    // ---- she says she paid, and the bank details change ----
+    const inv = JSON.stringify(await json(await call('/engine/export/share?record=document/1', { headers: owner }))).match(/\/d\/[a-z0-9-]+/)[0], paidForm = () => { const f = new FormData(); f.set('proof', ''); return f; };
+    sent.length = 0; const saidPaid = await app.default.fetch(new Request(`https://office.example${inv}/paid`, { method: 'POST', headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0' }, body: paidForm() }), env, ctx); await settle();
+    check(saidPaid.status === 303 && sent.length === 2 && sent.every((x) => / says they paid$/.test(x.notification.title) && /^Invoice #\d+\. Look in your bank before you approve it\.$/.test(x.notification.body) && x.data.open === 'approve') && !sent.some((x) => x.token === FITTER), `the owner's phones hear that somebody says they paid, without an amount (${JSON.stringify(sent.map((x) => [x.notification, x.data]))})`);
+    sent.length = 0; await propose('business.brand.set', { bankAccounts: [{ bank: 'FNB', holder: 'S', number: '62012345678', final: true }] }); await settle();
+    check(sent.length === 2 && sent[0].notification.title === 'Your bank details were changed' && sent[0].data.open === 'bank_accounts' && !/62012345678|5678/.test(JSON.stringify(sent)), 'a change of bank details is told to every phone of the owner, without the number');
+    sent.length = 0; await propose('business.brand.set', { footerMessage: 'Thank you' }); await settle(); check(sent.length === 0, 'another change of the stationery is not');
+
     // ---- when it goes wrong ----
     answers.set(PHONE, [{ status: 404, body: '{"error":{"details":[{"errorCode":"UNREGISTERED"}]}}' }]); answers.set(TABLET, [{ status: 503 }]);
     const two = await quote(); sent.length = 0; const at = passes.length; await yes(two);
