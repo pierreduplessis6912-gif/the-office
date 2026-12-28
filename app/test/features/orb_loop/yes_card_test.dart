@@ -68,7 +68,7 @@ void main() {
 
   testWidgets('more than one is still one card, and nothing to say is no card', (t) async {
     await _home(t, _Api(<Object?>[_item('quote_chosen', 5, 'Naidoo said yes to Ash laminate'), _item('quote_won', 6, 'Dube said yes, and nothing is planned yet')], waiting: <int>[5]));
-    expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, '2 customers said yes');
+    expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, '2 quotes need a next step');
     expect(find.text('Naidoo, Dube'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await _home(t, _Api(<Object?>[_item('invoice_late', 9, 'Mokoena')]));

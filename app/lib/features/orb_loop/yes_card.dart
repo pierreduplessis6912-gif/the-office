@@ -23,7 +23,7 @@ class HomeYesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final one = items.length == 1 ? items.first : null;
-    final title = one == null ? '${items.length} customers said yes' : one.title.replaceFirst(', and nothing is planned yet', '');
+    final title = one == null ? '${items.length} quotes need a next step' : one.title.replaceFirst(', and nothing is planned yet', '');
     final under = one == null ? items.map((i) => i.title.split(' said yes').first.split(': ').first).toSet().join(', ') : one.kind == 'quote_won' ? 'Tap for the next step.' : 'Tap to approve it.';
     return A11yButton(
       label: '$title. $under',
