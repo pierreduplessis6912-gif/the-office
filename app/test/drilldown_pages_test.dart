@@ -171,6 +171,9 @@ void main() {
   });
 
   testWidgets('a job with no stock says so, and offers to issue or hold some', (tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await _show(tester, JobPage(api: _Api(fixtures), job: job()));
     expect(find.byKey(const Key('job-no-stock')), findsOneWidget);
     expect(find.byKey(const Key('job-issue-stock')), findsOneWidget);

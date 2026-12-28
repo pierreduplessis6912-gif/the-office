@@ -28,7 +28,7 @@ class DaysField extends StatelessWidget {
               _round(const Key('days-more'), Icons.add, 'One day more', choice.count < JobDaysChoice.most ? () => choice.step(1) : null),
             ]),
             if (choice.last != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('The last day is ${dayWords(choice.last!)}', key: const Key('days-last'), style: const TextStyle(fontSize: 15))),
-            if (choice.touchesWeekend) SwitchListTile(key: const Key('days-weekends'), contentPadding: EdgeInsets.zero, title: const Text('Work on the weekend too', style: TextStyle(fontSize: 15)), value: choice.weekends, onChanged: (v) => choice.weekends = v),
+            if (choice.touchesWeekend) Material(type: MaterialType.transparency, child: SwitchListTile(key: const Key('days-weekends'), contentPadding: EdgeInsets.zero, title: const Text('Work on the weekend too', style: TextStyle(fontSize: 15)), value: choice.weekends, onChanged: (v) => choice.weekends = v)),
           ],
         ]),
       );
