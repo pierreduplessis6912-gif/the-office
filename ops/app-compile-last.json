@@ -1,20 +1,18 @@
 {
- "commit": "1d166f3",
- "when": "2026-12-28T14:49:51.337554+00:00",
+ "commit": "d0125ae",
+ "when": "2026-12-28T14:58:27.270376+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/material_step_test.dart: who supplies it and VAT are asked, then it is ordered and each order is sent (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/price_list_test.dart: something that cannot be read is never dropped by saving over it",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
   "::endgroup::",
   "",
-  "::error::1007 tests passed, 1 failed."
+  "\ud83c\udf89 1008 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
