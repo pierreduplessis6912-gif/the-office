@@ -4,7 +4,7 @@ import { nextDay } from "./job-days";
 export interface SaidDays { on?: string; endsOn?: string; count?: number; /** so many days of work more, or fewer */ more?: number; /** so many days later, or earlier */ shift?: { n: number; unit: "day" | "week" }; weekends?: boolean; /** taken off the calendar */ none?: true }
 /** [ask] is what is still to be said; [rest] is the sentence without its words about days; [clock] is a time of day, which a job does not have. */
 export interface DaysRead { days: SaidDays; ask: string | null; rest: string; clock: string | null; /** "from Monday to Wednesday": a stretch, or a move from the one to the other (both read by themselves) */ fromTo?: { from: string; to: string };
-  /** "Monday's job": which job is meant, by a weekday it is on (monday = 0) */ theOneOn?: number; /** the two things it can mean, for "the second one" */ maybe?: [SaidDays, SaidDays]; /** what is still missing, so that an answer to something else does not lose it */ open?: "start" | "length" | "both"; /** days were said that the rules cannot place: the model may (understand.ts), and what it took them for is said back */ unplaced?: string; /** "next week", by its Monday: a weekday said in answer is in that week */ week?: string }
+  /** "Monday's job": which job is meant, by a weekday it is on (monday = 0) */ theOneOn?: number; /** the two things it can mean, for "the second one" */ maybe?: [SaidDays, SaidDays]; /** what is still missing, so that an answer to something else does not lose it */ open?: "start" | "length" | "both"; /** two first days were said (not Monday, make it Wednesday): which of them is meant is the model's to say, and said back */ oneOf?: [string, string]; /** days were said that the rules cannot place: the model may (understand.ts), and what it took them for is said back */ unplaced?: string; /** "next week", by its Monday: a weekday said in answer is in that week */ week?: string }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"], DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const ONES = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
@@ -70,9 +70,9 @@ const NOT_SAID = "\\b(?:not|no|without|except|excluding|skip(?:ping)?|don'?t(?:\
 
 export function readDays(text: string, today: string, opts: { move?: boolean; /** a bare number answers "how many days?" */ count?: boolean; week?: string } = {}): DaysRead {
   let s = ` ${text.toLowerCase().replace(/[\u2013\u2014]/g, "-").replace(/\u2019/g, "'").replace(/\s+/g, " ")} `;
-  const days: SaidDays = {}, asks: string[] = []; let fromTo: DaysRead["fromTo"], maybe: DaysRead["maybe"], open: DaysRead["open"], theOneOn: number | undefined, week = opts.week, unplaced: string | undefined;
+  const days: SaidDays = {}, asks: string[] = []; let fromTo: DaysRead["fromTo"], maybe: DaysRead["maybe"], open: DaysRead["open"], theOneOn: number | undefined, week = opts.week, unplaced: string | undefined, oneOf: DaysRead["oneOf"];
   const take = (re: string, f: (m: RegExpExecArray) => void): boolean => { const m = new RegExp(re, "i").exec(s); if (!m) return false; f(m); s = `${s.slice(0, m.index)} \u0001 ${s.slice(m.index + m[0].length)}`; return true; };
-  const put = (d: Day, key: "on" | "endsOn"): void => { if ("ask" in d) { asks.push(d.ask); if (d.maybe && key === "on") maybe = d.maybe; if (key === "on") open ??= "start"; } else if (days[key] !== undefined && days[key] !== d.day) asks.push(`Which day is it, ${dayName(days[key]!)} or ${dayName(d.day)}?`); else days[key] = d.day; };
+  const put = (d: Day, key: "on" | "endsOn"): void => { if ("ask" in d) { asks.push(d.ask); if (d.maybe && key === "on") maybe = d.maybe; if (key === "on") open ??= "start"; } else if (days[key] !== undefined && days[key] !== d.day) { asks.push(`Which day is it, ${dayName(days[key]!)} or ${dayName(d.day)}?`); if (key === "on") oneOf = [days[key]!, d.day]; } else days[key] = d.day; };
 
   let clock: string | null = null;
   take("(?:\\b(?:at|from|by)\\s+)?\\b(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2}|\\d{1,2}h\\d{2})\\b(?:\\s+(?:in the\\s+)?(?:morning|afternoon|sharp))?", (m) => { clock = m[1]; });
@@ -99,7 +99,7 @@ export function readDays(text: string, today: string, opts: { move?: boolean; /*
       if (later === sooner) { asks.push(`Should it start ${n} ${u}${n === 1 ? "" : "s"} earlier or later?`); maybe = [{ shift: { n: -n, unit: u } }, { shift: { n, unit: u } }]; open = "start"; } else days.shift = { n: later ? n : -n, unit: u };
     });
   }
-  take(`\\b(?:(?:for|by|takes?|take|needs?)\\s+)?(?:(?:another|an? extra|one more) (day|week)|(${N}) (?:more|extra) (days?|weeks?)|(${N}) (days?|weeks?) (?:longer|more|extra))\\b`, (m) => { const u = unit(m[1] ?? m[3] ?? m[5]), n = m[1] ? 1 : numberOf(m[2] ?? m[4]); days.more = n * (u === "week" ? 5 : 1); });
+  take(`\\b(?:(?:for|by|takes?|take|needs?)\\s+)?(?:(?:another|an? extra|one more) (day|week)|(?:(${N}) (?:more|extra)|another (${N})) (days?|weeks?)|(${N}) (days?|weeks?) (?:longer|more|extra))\\b`, (m) => { const u = unit(m[1] ?? m[4] ?? m[6]), n = m[1] ? 1 : numberOf(m[2] ?? m[3] ?? m[5]); days.more = n * (u === "week" ? 5 : 1); });
   take(`\\b(?:by )?(${N}) (days?|weeks?) (?:less|fewer|shorter)\\b|\\b(${N}) (?:less|fewer) (days?)\\b`, (m) => { days.more = -numberOf(m[1] ?? m[3]) * (unit(m[2] ?? m[4]) === "week" ? 5 : 1); });
   // a start so many days from now
   take(`\\bin (${N}) (days?|weeks?)(?:'?s?'? time)?\\b|\\b(${N}) (days?|weeks?) from (?:now|today)\\b`, (m) => { put({ day: nextDay(today, numberOf(m[1] ?? m[3]) * (unit(m[2] ?? m[4]) === "week" ? 7 : 1)) }, "on"); });
@@ -145,7 +145,7 @@ export function readDays(text: string, today: string, opts: { move?: boolean; /*
   take("\\b(?:\\d{1,2}/\\d{1,2}(?:/\\d{2,4})?|\\d{1,2}\\.\\d{1,2}\\.\\d{2,4})\\b", () => { asks.push("Which day is that, with its month, like 5 January?"); });
   if (days.count !== undefined && days.on !== undefined && days.endsOn !== undefined) { asks.push("Should I go by the number of days or by the last day?"); maybe = [{ on: days.on, count: days.count }, { on: days.on, endsOn: days.endsOn }]; open = "both"; }
   if (asks.length === 0) { const left = LEFT.exec(s); if (left) unplaced = left[0].trim(); if (left) asks.push(`I heard "${left[0].trim()}" but not which days you mean. Which day does it start, and for how many days?`); }
-  return { days, ask: asks[0] ?? null, rest: s.replace(/\s*\u0001\s*/g, " ").replace(/\s+/g, " ").trim(), clock, ...(fromTo ? { fromTo } : {}), ...(theOneOn !== undefined ? { theOneOn } : {}), ...(unplaced !== undefined && asks.length === 1 ? { unplaced } : {}), ...(asks.length && maybe ? { maybe } : {}), ...(asks.length && week !== undefined ? { week } : {}), ...(asks.length ? { open: open ?? ("start" as const) } : {}) };
+  return { days, ask: asks[0] ?? null, rest: s.replace(/\s*\u0001\s*/g, " ").replace(/\s+/g, " ").trim(), clock, ...(fromTo ? { fromTo } : {}), ...(theOneOn !== undefined ? { theOneOn } : {}), ...(unplaced !== undefined && asks.length === 1 ? { unplaced } : {}), ...(oneOf && asks.length === 1 ? { oneOf } : {}), ...(asks.length && maybe ? { maybe } : {}), ...(asks.length && week !== undefined ? { week } : {}), ...(asks.length ? { open: open ?? ("start" as const) } : {}) };
 }
 
 /** What was said before, with the answer to it: the days that were already said stay, and what was asked is asked again when the answer does not say it. */

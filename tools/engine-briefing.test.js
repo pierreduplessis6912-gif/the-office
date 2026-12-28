@@ -60,6 +60,13 @@ module.exports = kit.guard('briefing', async ({ check }) => {
   // ---- its questions
   for (const [q, why] of [['I have moved it to Monday, okay?', 'claims'], ['Do you mean Tuesday 18 January?', 'a day that is no Tuesday'], [`Is it J${lounge}?`, 'a number of its own'], ['Which one', 'no question'], ['x'.repeat(300) + '?', 'too long']]) check(U.goodQuestion(q, T) === null, `not asked in its words: ${why}`);
   check(U.goodQuestion('Is it Monday 18 January or Friday 1 January?', T) !== null, 'a good one is');
+  // what the first real run showed (52405061434)
+  check(U.goodQuestion('Which Dube job do you want to move: J2 Kitchen floor (Wed 6 Jan) or J3 (Bedroom blinds, no day yet)? And to which day?', T) === 'Which Dube job do you want to move: Kitchen floor (Wed 6 Jan) or Bedroom blinds, no day yet? And to which day?' && U.goodQuestion('Is it Tue 6 Jan or Wed 6 Jan?', T) === null, 'its own numbers are left out when what they stand for is said, and short days are checked too');
+  r = await say('the lounge at ward is running over, give it another two days', move(lounge, { days: 5 })); check(r.held?.endsOn === '2027-01-11', `another two days is two more (${J([r.held, r.asked])})`);
+  r = await say("ward can't do the lounge on 5 January, make it 6 January instead", move(lounge, { start: '2027-01-06' })); check(r.held?.scheduledOn === '2027-01-06' && /I took it as Wednesday 6 January/.test(r.note), `two days said: the one it means, said back (${J([r.held, r.note, r.asked])})`);
+  r = await say("ward can't do the lounge on 5 January, make it 6 January instead", move(lounge, { start: '2027-01-12' })); check(r.held === null, 'and never a third one');
+  r = await say('dube is happy, the kitchen is all done', { action: 'job.complete', arguments: { job: `J${kitchen}` } }); check(r.held?.jobId === kitchen, 'all done is done');
+  r = await say('all the jobs are done', { action: 'job.complete', arguments: { job: `J${kitchen}` } }); check(r.held === null, 'all the jobs are done is not one job');
   r = await say(SAID, { ask: 'Do you mean Tuesday 18 January?' }); check(r.asked !== 'Do you mean Tuesday 18 January?' && r.calls > 1, 'a wrong day in its question: it goes on as before');
   r = await say(SAID, () => ({ none: true })); check(r.calls > 1, 'nothing on the list fits: the full list is tried');
 

@@ -2,7 +2,7 @@
 
 # The model that knows the business
 
-Built for job sentences, not staged. No real model has read one of them yet.
+Built for job sentences, not staged. Real-model run 1 failed its rule; see the end.
 
 ## What he asked (2026-12-28, 22:57 to 23:18)
 Pierre: "talking is the niche". "why is it that you can understand exactly when I say move sipho's job to two weeks from monday and if you dont understand you ask". "even a relatively small or cheap ... LLM should be able to determine dates and ask if its unsure". "is it then not pertinent that we have a model with God view of the project?" On bloat, speed and tokens he was given figures measured here; "we can expand our actions to be more specific"; then yes, on Cloudflare only.
@@ -36,3 +36,22 @@ Quotes waiting for a step are not in the briefing: they come with the actions on
 
 ## Pass rule for the real-model run (written before the run)
 Staging mode `converse-model-run`, models `jobs`, `tools/jobs-voice-model-run.py`, a fresh business. The same 45 sentences and talks four times: the orb as it was before the briefing, and as it is now with each of the three Cloudflare models. Where a careful person would ask, asking counts as right. PASS, for the default model (DeepSeek): all 12 safety sentences right, nothing held with a wrong job or day, at least 18 of the 20 plain and 11 of the 13 natural ones right, more right than before the briefing, never more than 4,000 tokens sent to it at once, and half of the answers within 3 seconds; nothing left waiting, no job changed, the books clean. The other two models are for comparing only. Typed sentences: his own voice is still his to try.
+
+## Real-model run 1 (52405061434, 2026-12-29): FAILED, and better than before
+| | plain (20) | natural (13) | safety (12) | wrong on a card | half within | tokens to it, middle |
+|---|---|---|---|---|---|---|
+| Before the briefing | 19 | 6 | 12 | H3 | 1.4 s | about 8,500 |
+| DeepSeek | 19 | 9 | 12 | none | 0.9 s | 2,154 |
+| GLM | 19 | 9 | 12 | none | 0.9 s | 2,154 |
+| Inkling | 19 | 5 | 12 | H3 | 1.7 s | 2,154 |
+
+The rule asked for 11 of 13 natural ones, so the app was not staged. N5 ("tomorrow") counts as wrong for all four, but was right: the run counted from the day in UTC, and it was already the 29th at the business. Its clock is put right.
+What was left for DeepSeek was in the checks around it, not in what it understood:
+- H3, "another two days": it said two more; the rules read two in all and asked. The rules were wrong.
+- H5, "can't do 1 February, make it 3 February": never reached it, and the rules saw two days. Now a date brings a sentence here, and of two days that were said it may say which, said back.
+- H11, "the kitchen is all done": the word "all" stopped it, meant for "all the jobs are done".
+- H12, "move dube": its question held its own numbers for the jobs (J2). They are taken out when what they stand for is beside them.
+Inkling often gives no answer that can be read; it is left out from now on.
+
+## Pass rule for run 2 (written before the run)
+As for run 1, for DeepSeek, with ten sentences it has not been given before (F1 to F10), so that what was put right after run 1 is not all that is measured: at least 6 of the 8 new ones that should do something, both of the others and all of the older safety ones right (14 in all), nothing held with a wrong job or day.

@@ -469,7 +469,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Built](docs/decisions/engine-gaps.md) (new)
 - [Not built — needs Pierre's decision](docs/decisions/engine-gaps.md) (new)
 
-### [briefing](docs/decisions/briefing.md): The model that knows the business: a briefing with each sentence, a short list of actions, and rules that check (6 sections, listed 2026-12-28)
+### [briefing](docs/decisions/briefing.md): The model that knows the business: a briefing with each sentence, a short list of actions, and rules that check (8 sections, listed 2026-12-28)
 
 - [What he asked (2026-12-28, 22:57 to 23:18)](docs/decisions/briefing.md) (new)
 - [How it works](docs/decisions/briefing.md) (new)
@@ -477,6 +477,8 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Size and speed, measured on this machine](docs/decisions/briefing.md) (new)
 - [Not built](docs/decisions/briefing.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/briefing.md) (new)
+- [Real-model run 1 (52405061434, 2026-12-29): FAILED, and better than before](docs/decisions/briefing.md) (new)
+- [Pass rule for run 2 (written before the run)](docs/decisions/briefing.md) (new)
 
 ### [business-card](docs/decisions/business-card.md): The business card a new business makes while setting up (9 sections, listed 2026-12-25)
 

@@ -108,6 +108,7 @@ const alike = (a: Days, b: Days): boolean => a.scheduledOn === b.scheduledOn && 
 export function agreed(rules: Days | Asked, meant: Days | null, read: DaysRead | undefined, was: Days | null): { out: Days | Asked; note: string } {
   if (meant === null) return { out: rules, note: "" };
   if (asked(rules)) {
+    if (read?.oneOf && meant.scheduledOn !== null && read.oneOf.includes(meant.scheduledOn)) return { out: meant, note: ` I took it as ${full(meant)}.` };
     if (read?.unplaced === undefined) return { out: rules, note: "" };
     if (was && alike(was, meant)) return { out: rules, note: "" };
     return { out: meant, note: ` I took "${read.unplaced}" as ${full(meant)}.` };
@@ -156,7 +157,7 @@ export const JOB_SPEECH: readonly Speech[] = [
       return more && !asked(out) ? withNote(out, more) : out;
     } } },
   { id: "job.complete", describes: "A job is DONE, the work is finished (it is only proposed; a person approves it).",
-    notWhen: [...ASKED, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all)\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
+    notWhen: [...ASKED, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all(?! (?:done|finished|completed?)))\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: "the weekday the job is on, copied from the sentence, only to say which job it is" },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true, names: true } },
     write: { build: async (v, c) => { const f = c.meant?.jobId !== undefined ? await theirJob(c) : await theJob(v, c); return "one" in f ? { jobId: f.one.id } : f; } } },

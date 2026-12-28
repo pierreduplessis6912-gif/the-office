@@ -43,13 +43,15 @@ function parse(content: string): Record<string, unknown> | null {
   const a = content.indexOf("{"), z = content.lastIndexOf("}"); if (a < 0 || z <= a) return null;
   try { const v = JSON.parse(content.slice(a, z + 1)); return isObj(v) ? v : null; } catch { return null; }
 }
-const WEEKDAY = /\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,?\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(January|February|March|April|May|June|July|August|September|October|November|December)\b/gi;
+const WEEKDAY = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*,?\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\b/gi;
 /** A question in the model's own words: one, short, that claims nothing was done and names no day that is not in the calendar. Null when it is not that. */
 export function goodQuestion(v: unknown, today: string): string | null {
-  if (typeof v !== "string") return null; const q = v.trim().replace(/\s+/g, " ");
+  if (typeof v !== "string") return null; 
+  // its own numbers for jobs and people mean nothing to anybody: they go when what they stand for is said beside them
+  const q = v.trim().replace(/\b[JP]\d+\s*\(([^()]*)\)/g, "$1").replace(/\b[JP]\d+[:,]?\s+(?!or\b|and\b)(?=[\p{L}])/gu, "").replace(/\s+/g, " ");
   if (q.length < 5 || q.length > MAX_ASK || !q.endsWith("?") || /[{}[\]<>]|\bJ\d+\b|\bP\d+\b|\d{4}-\d{2}-\d{2}/.test(q) || /\b(?:I(?:'ve| have)|has been|was|is) (?:now )?(?:moved|booked|done|changed|made|scheduled|cancelled|sent)\b/i.test(q)) return null;
   for (const m of q.matchAll(WEEKDAY)) {
-    const y = Number(today.slice(0, 4)), right = [y, y + 1].some((year) => { const d = new Date(`${m[2]} ${m[3]} ${year} UTC`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) >= today && new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" }).format(d).toLowerCase() === `${m[1]}day`.toLowerCase(); });
+    const y = Number(today.slice(0, 4)), right = [y, y + 1].some((year) => { const d = new Date(`${m[2]} ${m[3]} ${year} UTC`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) >= today && new Intl.DateTimeFormat("en-GB", { weekday: "short", timeZone: "UTC" }).format(d).toLowerCase() === m[1].toLowerCase(); });
     if (!right) return null;
   }
   return q;
@@ -90,7 +92,7 @@ export async function understand(env: Env, member: Member, text: string, today: 
 }
 
 /** Something is to be done to a job, as far as plain words can tell: these sentences go to [understand] first. A wrong yes costs one more call and nothing else. */
-const JOBS = /\b(?:jobs?|mov(?:e|ed)|shift|push(?:ed)?|postpone|delay|reschedule|bring|schedule|calendar|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|days?|weeks?|done|finished|completed?|start(?:s|ing)?|install(?:ation)?)\b/i, ASKS = /^\s*(?:how|what|which|who|whom|whose|why|when|where|is|are|was|were|does|do|did|has|have|had|should)\b/i;
+const JOBS = /\b(?:jobs?|mov(?:e|ed)|shift|push(?:ed)?|postpone|delay|reschedule|bring|schedule|calendar|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)day|tomorrow|today|days?|weeks?|done|finished|completed?|start(?:s|ing)?|install(?:ation)?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*)\b/i, ASKS = /^\s*(?:how|what|which|who|whom|whose|why|when|where|is|are|was|were|does|do|did|has|have|had|should)\b/i;
 /** These are something else, whatever day is in them. */
 const ELSE = /\b(?:remind|reminder|remember|note|quot(?:e|ation)|invoice|paid|pays?|payment|spent|bought|order(?:ed)?|deliver(?:y|ed)|stock|count|leave|sick|holiday|off (?:on|today|tomorrow|this|next)|lead|sales|vat|statement|owe[sd]?)\b/i;
 export function aboutJobs(text: string, history: readonly Turn[], page?: PageScope): boolean {
