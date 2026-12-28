@@ -13,7 +13,10 @@ class _Api extends FixtureEngineApi implements PendingOne {
   final List<Map<String, Object?>> proposed = <Map<String, Object?>>[];
 
   @override
-  Future<EngineResponse> read(String path) async => path == '/engine/brand' ? EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'brand': brand}}) : super.read(path);
+  Future<EngineResponse> read(String path) async {
+    if (path != '/engine/brand') return super.read(path);
+    return EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'brand': brand}});
+  }
 
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {

@@ -347,8 +347,9 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.text('Where customers pay'));
     await c.settle(20);
     await c.shoot('the accounts');
+    await c.t.scrollUntilVisible(find.byKey(const Key('pay-deposit-1')), 120, scrollable: find.byType(Scrollable).last);
     await c.tap(find.byKey(const Key('pay-deposit-1')));
-    await c.t.ensureVisible(find.byKey(const Key('pay-save')));
+    await c.t.scrollUntilVisible(find.byKey(const Key('pay-save')), 120, scrollable: find.byType(Scrollable).last);
     await c.settle();
     await c.shoot('a warning');
     await c.tap(find.byKey(const Key('pay-save')));

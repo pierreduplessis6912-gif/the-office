@@ -94,11 +94,13 @@ class _PayAccountsPageState extends State<PayAccountsPage> {
     ]);
   }
 
-  Widget _box(List<Widget> children) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(16), border: Border.all(color: OfficeColors.line)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+  Widget _box(List<Widget> children) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Material(
+          color: OfficeColors.paper,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: OfficeColors.line)),
+          child: Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)),
+        ),
       );
 
   Widget _account(int i) {
