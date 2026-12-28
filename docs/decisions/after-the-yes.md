@@ -34,3 +34,16 @@ Pierre, 19:34: "Do the deposit on the quote first, then I think an approved quot
 - It is also first under Approve, first in the list of quotes ("They said yes"), and the first thing under what needs attention. Home reads again whenever the app is opened or come back to.
 - After choosing, the customer can press "Tell them on WhatsApp too". That sends an ordinary message from their own phone to the business's number, so it reaches the owner with the app closed.
 - An alert on the phone while the app is closed: [notifications.md](notifications.md).
+
+## The path went dead (2026-12-28)
+Pierre, 18:03, on his phone: "after the 80% deposit request was sent, the path went dead, no job planned or recorded no order". Two holes, both ours:
+- A yes was mentioned only while no invoice and no job existed. So the moment the deposit was asked for, and he went to WhatsApp to send it, the quote was gone from Home and from what needs attention, and in the list of quotes it only said "Accepted".
+- The page waits for the deposit before it offers the material, and had no way to say the deposit was paid.
+
+What holds now:
+- **An accepted quote is never out of sight before it is finished.** Home, what needs attention and the list of quotes say its next step by name: ask for the deposit, plan the job, order the material, invoice the balance. In the list it stands before the others and opens on that step.
+- It rests while a planned job is being done, when all of it is paid and there never was a job (supplied only), and after 21 days in which nothing was asked for or paid.
+- Ordering is mentioned once the money is in. If the job is planned after the money came, somebody passed the material by and it is not mentioned again.
+- **"They paid the deposit"** is on the page, as the red button once the job is planned and as a tap on the invoice before that. It records the ordinary payment, all that is owed, today, by EFT; the card can be changed. The same for the last invoice, so the path ends when the money is in.
+- "The work is done" stays there as a tap while the red button waits for the deposit.
+- A test walks one quote through every step and leaves the page after each.

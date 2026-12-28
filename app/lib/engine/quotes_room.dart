@@ -9,6 +9,8 @@ import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'record_page.dart';
 import 'quotation_form.dart';
+import '../data/after_yes.dart' show AfterYesApi;
+import '../features/quoting/after_yes_page.dart';
 import '../features/quoting/quote_maker_page.dart';
 import '../features/quoting/quote_workspace_page.dart';
 import '../data/quote_compare.dart' show QuoteCompareApi;
@@ -52,8 +54,8 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     }
     if (!mounted) return;
     setState(() {
-      // what a customer said yes to stands first until it is approved
-      _rows = <AssistantQuote>[...?rows?.where((q) => q.saidYes), ...?rows?.where((q) => !q.saidYes)];
+      // what a customer said yes to stands first until it is approved, then what still needs a step
+      _rows = <AssistantQuote>[...?rows?.where((q) => q.saidYes), ...?rows?.where((q) => !q.saidYes && q.next != null), ...?rows?.where((q) => !q.saidYes && q.next == null)];
       _failed = rows == null;
       _loading = false;
     });
@@ -67,7 +69,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
 
   /// A quotation opens on the page it was made on, to go on with it. An engine that cannot open it again shows the quote workspace, or the plain record.
   Future<void> _open(AssistantQuote q, String title) async {
-    final page = widget.api is QuoteReopenApi && widget.api is QuoteDraftApi ? QuoteMakerPage(api: widget.api, quotationId: q.id, title: title) : widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
+    final page = q.next != null && widget.api is AfterYesApi ? AfterYesPage(api: widget.api, quotationId: q.id) : widget.api is QuoteReopenApi && widget.api is QuoteDraftApi ? QuoteMakerPage(api: widget.api, quotationId: q.id, title: title) : widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) await _load();
   }
@@ -96,7 +98,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(q.grossMinor)),
-            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
+            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.next != null) Text(q.next!, key: Key('quote-next-${q.id}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
           ]),
         ]),
       ),

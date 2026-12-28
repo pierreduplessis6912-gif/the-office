@@ -36,7 +36,7 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
       'job': job,
       'suggested': <String, Object?>{'description': 'Stick-down vinyl (quotation #13)', 'siteAddress': '12 Palm Road'},
       'people': <Object?>[<String, Object?>{'id': 9, 'name': 'Sipho'}],
-      'may': <String, Object?>{'invoice': mayInvoice, 'job': mayJob},
+      'may': <String, Object?>{'invoice': mayInvoice, 'job': mayJob, 'pay': mayInvoice},
     });
   }
 
@@ -61,6 +61,8 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
       drawn.add(<String, Object?>{'id': 60 + drawn.length, 'number': 55 + drawn.length, 'part': p['part'], 'percent': p['percent'], 'grossMinor': amount, 'outstandingMinor': amount, 'credited': false, 'sent': false, 'opened': false});
     } else if (did['capability'] == 'job.create') {
       job = <String, Object?>{'id': 4, 'description': p['description'], 'scheduledOn': p['scheduledOn'], 'who': p['assigneeId'] == 9 ? 'Sipho' : null, 'done': false};
+    } else if (did['capability'] == 'payment.record') {
+      drawn.firstWhere((i) => i['outstandingMinor'] != 0)['outstandingMinor'] = 0;
     } else {
       job = <String, Object?>{...job!, 'done': true};
     }
@@ -129,6 +131,14 @@ void main() {
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-job'), 'No day yet, Sipho');
 
+    expect(_words(t, 'yes-next'), 'They paid the deposit', reason: 'the page says how to go on when the money comes in');
+    expect(find.byKey(const Key('yes-work-done')), findsOneWidget, reason: 'the work may be done before they pay');
+    await _tap(t, 'yes-go');
+    final pay = api.proposed.last['payload']! as Map<String, Object?>;
+    expect(api.proposed.last['capability'], 'payment.record');
+    expect(<Object?>[pay['partyId'], pay['amountMinor'], pay['allocations']], <Object?>[3, 620000, <Object?>[<String, Object?>{'documentId': 60, 'amountMinor': 620000}]]);
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-invoice-deposit'), 'Paid');
     expect(_words(t, 'yes-next'), 'The work is done');
     await _tap(t, 'yes-go');
     expect(api.proposed.last, <String, Object?>{'capability': 'job.complete', 'payload': <String, Object?>{'jobId': 4}});
@@ -138,6 +148,12 @@ void main() {
     expect(api.proposed.last, <String, Object?>{'capability': 'quotation.invoice', 'payload': <String, Object?>{'quotationId': 14, 'part': 'balance'}});
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-next'), 'Send it to Naidoo');
+    await _tap(t, 'yes-go');
+    await _tap(t, 'share-copy');
+    expect(_words(t, 'yes-next'), 'They paid it');
+    await _tap(t, 'yes-go');
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-next'), 'Back to your quotes');
   });
 
   testWidgets('an amount instead of a percentage, and what is not a deposit says why', (t) async {

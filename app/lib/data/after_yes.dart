@@ -47,10 +47,12 @@ class AfterYes {
     required this.people,
     required this.mayInvoice,
     required this.mayJob,
+    this.mayPay = false,
+    this.currency = 'ZAR',
   });
   final int id, number, customerId, grossMinor, leftMinor;
-  final String customer, what, jobWords, site;
-  final bool accepted, started, mayInvoice, mayJob;
+  final String customer, what, jobWords, site, currency;
+  final bool accepted, started, mayInvoice, mayJob, mayPay;
 
   /// The quote said that no deposit is asked for.
   final bool noDeposit;
@@ -98,5 +100,7 @@ AfterYes? parseAfterYes(int status, Object? body) {
     people: <({int id, String name})>[if (people is List) for (final p in people) if (p is Map && p['id'] is int) (id: p['id'] as int, name: text(p['name']))],
     mayInvoice: may is Map && may['invoice'] == true,
     mayJob: may is Map && may['job'] == true,
+    mayPay: may is Map && may['pay'] == true,
+    currency: text(q['currency']).isEmpty ? 'ZAR' : text(q['currency']),
   );
 }

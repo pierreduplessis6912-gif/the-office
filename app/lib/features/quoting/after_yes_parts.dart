@@ -110,9 +110,12 @@ class _DepositChoiceState extends State<DepositChoice> {
 
 /// An invoice that was made: what it comes to, whether it was sent, seen and paid.
 class InvoiceLine extends StatelessWidget {
-  const InvoiceLine({super.key, required this.invoice, required this.onLook, required this.onSend});
+  const InvoiceLine({super.key, required this.invoice, required this.onLook, required this.onSend, this.onPaid});
   final YesInvoice invoice;
   final VoidCallback onLook, onSend;
+
+  /// Somebody who may record a payment says that it came in.
+  final VoidCallback? onPaid;
 
   @override
   Widget build(BuildContext context) {
@@ -122,6 +125,7 @@ class InvoiceLine extends StatelessWidget {
       Text(paid ? 'Paid' : '${partly ? '${randFromMinor(i.outstandingMinor)} still to be paid' : 'Not paid yet'}, ${i.opened ? 'opened by the customer' : i.sent ? 'sent' : 'not sent yet'}', key: Key('yes-invoice-${i.part}'), style: _quiet.copyWith(color: paid ? _good : null)),
       Wrap(spacing: 4, children: [
         TextButton(key: Key('yes-look-${i.part}'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 10)), onPressed: onLook, child: const Text('Look at it')),
+        if (!paid && onPaid != null) TextButton(key: Key('yes-paid-${i.part}'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 10)), onPressed: onPaid, child: const Text('They paid it')),
         if (i.sent && !paid) TextButton(key: Key('yes-resend-${i.part}'), onPressed: onSend, child: const Text('Send it again')),
       ]),
     ]);
@@ -129,13 +133,17 @@ class InvoiceLine extends StatelessWidget {
 }
 
 class JobLine extends StatelessWidget {
-  const JobLine({super.key, required this.job});
+  const JobLine({super.key, required this.job, this.onDone});
   final YesJob job;
+
+  /// When the red button is about something else, the work can still be done.
+  final VoidCallback? onDone;
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(plain(job.description), style: const TextStyle(fontSize: 16)),
         Text(<String>[job.on == null ? 'No day yet' : dayWords(job.on!), if (job.who != null) job.who!, if (job.done) 'done'].join(', '), key: const Key('yes-job'), style: _quiet),
+        if (onDone != null) TextButton(key: const Key('yes-work-done'), style: _left, onPressed: onDone, child: const Text('The work is done')),
       ]);
 }
 

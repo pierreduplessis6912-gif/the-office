@@ -31,7 +31,7 @@ const suggestionText = (kind: AttentionKind, title: string): string | null => {
     case "job_overdue": return `Sort out ${title.replace(/ is overdue$/, "")}`;
     case "job_snag": return `Fix the snag on ${title.replace(/ has a snag$/, "")}`;
     case "quote_chosen": return "Approve what the customer chose";
-    case "quote_won": return "Ask for the deposit, or plan the job";
+    case "quote_won": return title.includes(": ") ? title : "Ask for the deposit, or plan the job";
     case "balance_to_invoice": return "Invoice the balance";
     case "quote_expired": return "Follow up on the quotation that ran out";
     default: return null;
@@ -123,8 +123,9 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
   if (may("quotes.next", "quotation.read") && (viewer.perms as ReadonlySet<string>).has("receivables.read")) for (const w of await wonWaiting(env, today)) {
     const who = `${w.customer}: quotation #${w.number}`;
     if (w.what === "said_yes") out.push({ kind: "quote_chosen", title: `${w.customer} said yes${w.taken ? ` to ${w.taken}` : ""}`, detail: `${who.slice(w.customer.length + 2).replace(/^./, (c) => c.toUpperCase())}, ${rand(w.grossMinor)}. Approve it, and the work can be planned.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor });
-    else out.push(w.what === "nothing_yet" ? { kind: "quote_won", title: `${w.customer} said yes, and nothing is planned yet`, detail: `${who} for ${rand(w.grossMinor)} was accepted. Ask for the deposit, or plan the job.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor }
-      : { kind: "balance_to_invoice", title: `The work for ${w.customer} is done: ${rand(w.leftMinor)} is still to be invoiced`, detail: `${who}. Invoice the balance.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.leftMinor });
+    else if (w.what === "nothing_yet") out.push({ kind: "quote_won", title: `${w.customer} said yes, and nothing is planned yet`, detail: `${who} for ${rand(w.grossMinor)} was accepted. Ask for the deposit, or plan the job.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor });
+    else if (w.what === "material" || w.what === "job") { if (w.what === "job" || may("quotation.order", "purchase.manage")) out.push({ kind: "quote_won", title: `${w.customer}: ${w.what === "material" ? "order the material" : "plan the job"}`, detail: `Quotation #${w.number} for ${rand(w.grossMinor)}. ${w.paid ? "What you asked for is paid." : "What you asked for is not paid yet."}`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor }); }
+    else out.push({ kind: "balance_to_invoice", title: `The work for ${w.customer} is done: ${rand(w.leftMinor)} is still to be invoiced`, detail: `${who}. Invoice the balance.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.leftMinor });
   }
 
   if (may("stock.reorder_suggestions", "stock.read")) {

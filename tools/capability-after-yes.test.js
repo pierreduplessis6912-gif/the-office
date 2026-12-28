@@ -65,6 +65,11 @@ module.exports = kit.guard('after the yes', async ({ check }) => {
   check(/^Hi Mrs Naidoo\n\nThank you for choosing Ash laminate\.\n\nHere is invoice #1 for the 80% deposit\. R/.test(sh), `the message thanks them and says what it is for (${JSON.stringify(sh)})`);
   check((await propose('quotation.invoice', { quotationId: q, part: 'full' })).status === 'refused' && (await propose('quotation.invoice', { quotationId: q, part: 'deposit', percent: 10 })).status === 'refused', 'with a deposit made, only the balance is left');
 
+  // ---- the deposit is asked for and the page is left: it must not fall out of sight (a real quote did, 2026-12-28)
+  const news1 = (await read('attention.find')).items.find((a) => a.kind === 'quote_won' && a.ref.id === q), nextOf = async (id) => (await read('quotations.find')).quotations.find((x) => x.id === id)?.next;
+  check(news1 && news1.title === 'Mrs Naidoo: plan the job' && /not paid yet/.test(news1.detail) && await nextOf(q) === 'Plan the job', `with the deposit asked for, the job is still to be planned and it says so (${JSON.stringify([news1, await nextOf(q)])})`);
+  check((await read('quotes.next', { quotationId: q })).may.pay === true && (await read('quotes.next', { quotationId: q }, sales)).may.pay === false, 'who may record a payment can say there that it came in');
+
   // ---- the job
   const jobHeld = await propose('job.create', { partyId: cust, description: n.suggested.description, siteAddress: '12 Palm Road', scheduledOn: '2099-01-05', assigneeId: fitter, quotationId: q }), jc = await cardOf(jobHeld.actionId);
   check(/Quotation #/.test(val('Quotation', jc) || ''), `the job's card names the quotation (${JSON.stringify(jc)})`);

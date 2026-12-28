@@ -4,6 +4,8 @@
 //  - The parts of a quotation come to the quotation, to the cent. VAT is rounded on each line, so the split is chosen such that the deposit and the balance add up again (deposit.ts).
 //  - A credited or reversed invoice no longer counts, so what it was for can be invoiced again.
 import type { Env } from "../types";
+import { once } from "./once";
+import { planMaterial } from "./quote-order";
 import { oneOfMany } from "./once";
 import { atomically } from "../atomic";
 import { requireOpenTaxPeriod } from "./business";
@@ -151,21 +153,36 @@ export async function invoiceQuotation(env: Env, v: QuoteInvoiceInput, ctx: Ctx)
 /** How long a yes with nothing done about it is mentioned: an older one was dealt with some other way. */
 const FRESH_DAYS = 21;
 /** Quotations that wait for somebody: the customer said yes on their page and nobody approved it, accepted with nothing made from them yet, or the job marked done with part still to be invoiced. */
-export async function wonWaiting(env: Env, today: string): Promise<Array<{ what: "said_yes" | "nothing_yet" | "balance"; taken: string | null; id: number; number: number; customer: string; grossMinor: number; leftMinor: number }>> {
-  const out: Awaited<ReturnType<typeof wonWaiting>> = [], since = new Date(Date.parse(`${today}T00:00:00Z`) - FRESH_DAYS * 86_400_000).toISOString().slice(0, 10);
+export type Waiting = "said_yes" | "nothing_yet" | "material" | "job" | "balance";
+export interface WonItem { what: Waiting; taken: string | null; id: number; number: number; customer: string; grossMinor: number; leftMinor: number; /** The deposit, or all of it, is in. */ paid: boolean }
+/** Every quotation a customer said yes to that still needs somebody, and for what. One that is on its way is never left out because a step was done: it stays until the work is planned, the material is dealt with and all of it is invoiced (Pierre, 2026-12-28: "after the 80% deposit request was sent, the path went dead"). */
+export const wonWaiting = (env: Env, today: string): Promise<WonItem[]> => once(env, `won waiting ${today}`, () => readWaiting(env, today));
+async function readWaiting(env: Env, today: string): Promise<WonItem[]> {
+  const out: WonItem[] = [], since = new Date(Date.parse(`${today}T00:00:00Z`) - FRESH_DAYS * 86_400_000).toISOString().slice(0, 10);
   // the customer pressed yes on their page and nobody has approved it: the newest first
   for (const e of await many<{ id: number; option: number }>(env, "SELECT json_extract(payload_json, '$.documentId') AS id, json_extract(payload_json, '$.option') AS option FROM eng_event WHERE type = 'quotation.chosen' AND substr(occurred_at, 1, 10) >= ? ORDER BY id DESC", since)) {
     const q = await quotationSummary(env, e.id); if (!q || q.status !== "open") continue;
     const { other } = await offerOf(env, q.id), lines = await quotationLines(env, q.id), took = other && e.option === 2 ? other.lines : lines;
-    out.push({ what: "said_yes", taken: other ? optionName({ lines: took }, { lines: took === lines ? other.lines : lines }) : null, id: q.id, number: q.number ?? q.id, customer: (await partyProfile(env, q.partyId))?.name ?? "A customer", grossMinor: documentTotals(took).grossMinor, leftMinor: 0 });
+    out.push({ what: "said_yes", paid: false, taken: other ? optionName({ lines: took }, { lines: took === lines ? other.lines : lines }) : null, id: q.id, number: q.number ?? q.id, customer: (await partyProfile(env, q.partyId))?.name ?? "A customer", grossMinor: documentTotals(took).grossMinor, leftMinor: 0 });
   }
   for (const e of await many<{ id: number; at: string }>(env, "SELECT json_extract(payload_json, '$.documentId') AS id, substr(occurred_at, 1, 10) AS at FROM eng_event WHERE type = 'quotation.accepted' ORDER BY id")) {
     const q = await quotationSummary(env, e.id); if (!q || !(await isEffective(env, "document", q.id))) continue;
-    const made = await invoicesOf(env, q.id), jobId = await jobOf(env, q.id), left = q.grossMinor - made.reduce((t, i) => t + i.grossMinor - i.creditedMinor, 0);
-    const what = !made.length && jobId === null ? (e.at >= since && !(await many(env, "SELECT 1 AS x FROM eng_document WHERE kind = 'invoice' AND party_id = ? AND issued_on >= ? AND json_extract(terms_json, '$.quotation.id') IS NULL LIMIT 1", q.partyId, e.at)).length ? "nothing_yet" as const : null) : made.length && left > 0 && jobId !== null && (await jobOrThrow(env, jobId)).completed ? "balance" as const : null;
-    if (what) out.push({ what, taken: null, id: q.id, number: await knownNumber(env, q), customer: (await partyProfile(env, q.partyId))?.name ?? "A customer", grossMinor: q.grossMinor, leftMinor: left });
+    const made = await invoicesOf(env, q.id), left = q.grossMinor - made.reduce((t, i) => t + i.grossMinor - i.creditedMinor, 0), step = await nextStep(env, q, e.at, since, made, left);
+    if (step) out.push({ ...step, taken: null, id: q.id, number: await knownNumber(env, q), customer: (await partyProfile(env, q.partyId))?.name ?? "A customer", grossMinor: q.grossMinor, leftMinor: left });
   }
   return out;
+}
+async function nextStep(env: Env, q: QuotationSummary, acceptedOn: string, since: string, made: Awaited<ReturnType<typeof invoicesOf>>, left: number): Promise<{ what: Waiting; paid: boolean } | null> {
+  const jobId = await jobOf(env, q.id), job = jobId === null ? null : await jobOrThrow(env, jobId), first = made.find((i) => i.part !== "balance" && i.creditedMinor < i.grossMinor), paid = first !== undefined && first.outstandingMinor === 0;
+  if (job?.completed) return made.length && left > 0 ? { what: "balance", paid } : null;
+  if (!made.length) return job === null && acceptedOn >= since && !(await many(env, "SELECT 1 AS x FROM eng_document WHERE kind = 'invoice' AND party_id = ? AND issued_on >= ? AND json_extract(terms_json, '$.quotation.id') IS NULL LIMIT 1", q.partyId, acceptedOn)).length ? { what: "nothing_yet", paid } : null;
+  // money was asked for: the newest of that and of what was paid decides whether it is still news
+  const ids = made.map((i) => i.id), pays = (await many<{ d: string | null; m: number | null }>(env, `SELECT MAX(mm.occurred_on) AS d, MAX(a.event_id) AS m FROM eng_allocation a JOIN eng_money_movement mm ON mm.id = a.movement_id WHERE a.document_id IN (${ids.map(() => "?").join(",")})`, ...ids))[0];
+  if ([...made.map((i) => i.issuedOn), pays?.d ?? ""].sort().pop()! < since || job?.cancelled) return null;
+  // paid, and the material was never dealt with. A job planned after the money came in means that somebody passed that step by.
+  const planned = jobId === null ? null : (await many<{ e: number }>(env, "SELECT event_id AS e FROM eng_job_link WHERE document_id = ?", q.id))[0]?.e ?? null;
+  if (paid && (planned === null || (pays?.m ?? 0) > planned)) { const m = await planMaterial(env, { quotationId: q.id }); if (!m.made.length && m.rows.some((r) => r.toBuyMilli > 0 && r.asks !== "price")) return { what: "material", paid }; }
+  return job === null && !(paid && left <= 0) ? { what: "job", paid } : null;   // all of it paid and never a job: it was only supplied
 }
 
 /** The words under an invoice for part of a quotation: what the whole came to, what was invoiced before, and what is still to come after this one. */

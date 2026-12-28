@@ -37,18 +37,18 @@ export const quotesNext: ReadCapability<NextAsk> = {
     return { ok: true, value: { quotationId: p.quotationId, ...(p.percent !== undefined ? { percent: p.percent as number } : {}), ...(p.amountMinor !== undefined ? { amountMinor: p.amountMinor as number } : {}) } };
   },
   async run(env, viewer, v) {
-    const today = businessToday(), q = await standing(env, v.quotationId), lines = await quotationLines(env, q.id), who = await partyProfile(env, q.partyId), money = viewer.perms.has("receivables.read"), may = (cap: string, p: "invoice.issue" | "job.manage") => viewer.available.has(cap) && viewer.perms.has(p);
+    const today = businessToday(), q = await standing(env, v.quotationId), lines = await quotationLines(env, q.id), who = await partyProfile(env, q.partyId), money = viewer.perms.has("receivables.read"), may = (cap: string, p: "invoice.issue" | "job.manage" | "payment.record") => viewer.available.has(cap) && viewer.perms.has(p);
     const made = await invoicesOf(env, q.id), left = q.grossMinor - made.reduce((t, i) => t + i.grossMinor - i.creditedMinor, 0), stands = made.some((i) => i.creditedMinor < i.grossMinor), percent = v.percent ?? (v.amountMinor === undefined ? q.depositPercent || await usualDeposit(env) : null);
     let deposit = null, why: string | null = null;
     if (q.status === "accepted" && !stands) try { deposit = (await planQuoteInvoice(env, { quotationId: q.id, part: "deposit", ...(percent !== null ? { percent } : { amountMinor: v.amountMinor! }), issuedOn: today })).totals; } catch (e) { if (!(e instanceof EngineError)) throw e; why = e.message; }
     const jobId = await jobOf(env, q.id), job = jobId === null ? null : (await allJobs(env, { id: jobId, status: "any" }, today))[0] ?? null, no = await knownNumber(env, q), what = await whatWasTaken(env, q, lines);
     return {
-      measure: "quote_next", quotation: { id: q.id, number: no, status: q.status, customerId: q.partyId, customer: who?.name ?? "", what, grossMinor: q.grossMinor },
+      measure: "quote_next", quotation: { id: q.id, number: no, status: q.status, customerId: q.partyId, customer: who?.name ?? "", currency: q.currency, what, grossMinor: q.grossMinor },
       percent, noDeposit: q.depositPercent === 0, deposit: deposit === null ? null : { grossMinor: deposit.grossMinor, restMinor: q.grossMinor - deposit.grossMinor }, depositNot: why,
       leftMinor: Math.max(0, left), invoices: money ? await Promise.all(made.map(async (i) => { const s = await sharesOf(env, i.id); return { id: i.id, number: i.number, part: i.part, percent: i.percent, grossMinor: i.grossMinor, outstandingMinor: i.outstandingMinor, credited: i.creditedMinor >= i.grossMinor, sent: s.length > 0, opened: s.some((x) => x.opens > 0) }; })) : null, started: stands,
       job: job === null || job.status === "cancelled" ? null : { id: job.id, description: job.description, scheduledOn: job.scheduledOn, who: job.assigneeName, done: job.markedDone || job.status === "done" }, cancelledJob: job?.status === "cancelled",
       suggested: { description: `${what} (quotation #${no})`.slice(0, 200), siteAddress: who?.contact.address ?? null }, people: may("job.create", "job.manage") ? (await allProfiles(env)).filter((p) => p.roles.includes("installer")).map((p) => ({ id: p.id, name: p.name })) : [],
-      may: { invoice: may("quotation.invoice", "invoice.issue"), job: may("job.create", "job.manage") }, derivedBy: "won.invoicesOf",
+      may: { invoice: may("quotation.invoice", "invoice.issue"), job: may("job.create", "job.manage"), pay: money && may("payment.record", "payment.record") }, derivedBy: "won.invoicesOf",
     };
   },
 };

@@ -64,6 +64,13 @@ void main() {
     expect(find.byKey(const Key('quote-row-1')), findsOneWidget);
   });
 
+  testWidgets('an accepted quotation says what it still needs, stands before the others and opens there', (tester) async {
+    await _open(tester, _QuotesApi(fixtures, _ok(<Object?>[_row(1, 4, 'Mokoena', '2026-11-01', null, 230000, 'open'), <String, Object?>{..._row(2, 5, 'Ward', '2026-11-03', null, 50000, 'accepted'), 'next': 'Plan the job'}])));
+    expect(tester.widget<Text>(find.byKey(const Key('quote-next-2'))).data, 'Plan the job');
+    expect(find.text('Accepted'), findsNothing);
+    expect(tester.getTopLeft(find.byKey(const Key('quote-row-2'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('quote-row-1'))).dy));
+  });
+
   testWidgets('an empty list and an unreadable answer each say so, and refresh reads again', (tester) async {
     final empty = _QuotesApi(fixtures, _ok(<Object?>[]));
     await _open(tester, empty);

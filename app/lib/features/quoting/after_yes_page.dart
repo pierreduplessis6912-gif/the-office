@@ -20,7 +20,7 @@ import 'maker_words.dart' show whoShort;
 import 'material_card.dart';
 import 'material_choice.dart';
 
-enum _Step { deposit, send, material, order, job, balance, wait, done }
+enum _Step { deposit, send, material, order, job, paid, balance, wait, done }
 
 class AfterYesPage extends StatefulWidget {
   const AfterYesPage({super.key, required this.api, required this.quotationId});
@@ -109,6 +109,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     if (_material.unsent != null) return (step: _Step.order, words: 'Send order #${_material.unsent!.number ?? _material.unsent!.id}');
     if (_paid && _material.waiting && !(y.job?.done ?? false)) return (step: _Step.material, words: _material.missing ?? _material.words);
     if (y.mayJob && y.job == null) return (step: _Step.job, words: 'Plan the job');
+    final owed = y.invoices.where((i) => i.outstandingMinor > 0).firstOrNull;
+    if (y.mayPay && owed != null && y.job != null && (!y.job!.done || y.leftMinor <= 0)) return (step: _Step.paid, words: owed.part == 'deposit' ? 'They paid the deposit' : 'They paid it');
     if (y.mayInvoice && y.leftMinor > 0 && (y.job == null || y.job!.done)) return (step: _Step.balance, words: y.started ? 'Invoice the balance' : 'Invoice all of it');
     if (y.job != null && !y.job!.done && y.mayJob) return (step: _Step.wait, words: 'The work is done');
     return (step: _Step.done, words: 'Back to your quotes');
@@ -157,11 +159,28 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, if (_on.text.isNotEmpty) 'scheduledOn': _on.text, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
       case _Step.balance:
         await _invoice(y.started ? 'balance' : 'full');
+      case _Step.paid:
+        await _paidIn(y.invoices.firstWhere((i) => i.outstandingMinor > 0));
       case _Step.wait:
-        await _send('job.complete', <String, Object?>{'jobId': y.job!.id}, 'The work is done');
+        await _workDone();
       case _Step.done:
         await Navigator.of(context).maybePop();
     }
+  }
+
+  Future<void> _workDone() => _send('job.complete', <String, Object?>{'jobId': _y!.job!.id}, 'The work is done');
+
+  /// The money came in: all that is owed on it, today, by EFT. The card shows it and each of these can be changed there.
+  Future<void> _paidIn(YesInvoice i) {
+    final d = DateTime.now();
+    return _send('payment.record', <String, Object?>{
+      'partyId': _y!.customerId,
+      'amountMinor': i.outstandingMinor,
+      'currency': _y!.currency,
+      'occurredOn': '${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}',
+      'method': 'eft',
+      'allocations': <Object?>[<String, Object?>{'documentId': i.id, 'amountMinor': i.outstandingMinor}],
+    }, 'They paid it');
   }
 
   Future<void> _invoice(String part) => _send('quotation.invoice', <String, Object?>{'quotationId': _y!.id, 'part': part}, part == 'balance' ? 'The balance, from the quote' : 'All of it, from the quote');
@@ -228,10 +247,10 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
       const SizedBox(height: 14),
       YesCard(
         title: before?.part == 'full' ? 'The invoice' : 'The deposit',
-        now: step == _Step.deposit || (step == _Step.send && after == null),
+        now: step == _Step.deposit || ((step == _Step.send || step == _Step.paid) && after == null),
         done: before != null && before.outstandingMinor == 0,
         child: before != null
-            ? InvoiceLine(invoice: before, onLook: () => _look(before.id), onSend: () => _share(before))
+            ? InvoiceLine(invoice: before, onLook: () => _look(before.id), onSend: () => _share(before), onPaid: y.mayPay && !_busy ? () => _paidIn(before) : null)
             : !y.mayInvoice
                 ? const Text('Somebody who may make invoices asks for it.', style: TextStyle(color: OfficeColors.quiet))
                 : _noDeposit
@@ -260,17 +279,17 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         now: step == _Step.job || step == _Step.wait,
         done: y.job?.done ?? false,
         child: y.job != null
-            ? JobLine(job: y.job!)
+            ? JobLine(job: y.job!, onDone: y.mayJob && !y.job!.done && !_busy && step != _Step.wait ? _workDone : null)
             : !y.mayJob
                 ? const Text('Somebody who plans the work makes the job.', style: TextStyle(color: OfficeColors.quiet))
                 : JobPlan(words: _words, site: _site, on: _on, people: y.people, who: _who, onWho: (w) => setState(() => _who = w), short: step != _Step.job),
       ),
       YesCard(
         title: 'The balance',
-        now: step == _Step.balance,
+        now: step == _Step.balance || ((step == _Step.send || step == _Step.paid) && after != null),
         done: y.leftMinor == 0,
         child: after != null
-            ? InvoiceLine(invoice: after, onLook: () => _look(after.id), onSend: () => _share(after))
+            ? InvoiceLine(invoice: after, onLook: () => _look(after.id), onSend: () => _share(after), onPaid: y.mayPay && !_busy ? () => _paidIn(after) : null)
             : y.leftMinor == 0
                 ? const Text('Nothing is left to invoice.', style: TextStyle(color: OfficeColors.quiet))
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

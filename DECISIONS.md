@@ -793,13 +793,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Found on the way](docs/decisions/order-from-quote.md) (new)
 - [Not built](docs/decisions/order-from-quote.md) (new)
 
-### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (5 sections, listed 2026-12-27)
+### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (6 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)
 - [What there is now](docs/decisions/after-the-yes.md) (new)
 - [The rules](docs/decisions/after-the-yes.md) (new)
 - [Not built](docs/decisions/after-the-yes.md) (new)
 - [The deposit on the quote, and a yes that cannot be missed (2026-12-27, evening)](docs/decisions/after-the-yes.md) (new)
+- [The path went dead (2026-12-28)](docs/decisions/after-the-yes.md) (new)
 
 ### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (15 sections, listed 2026-12-27)
 

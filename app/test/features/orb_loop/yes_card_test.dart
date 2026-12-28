@@ -57,6 +57,15 @@ void main() {
     expect(opened, <String>['after_yes 6']);
   });
 
+  testWidgets('with the deposit asked for it still stands there and says the next step', (t) async {
+    final opened = await _home(t, _Api(<Object?>[_item('quote_won', 8, 'Ward: plan the job')]));
+    expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, 'Ward: plan the job');
+    expect(find.text('Tap for the next step.'), findsOneWidget);
+    await t.tap(find.byKey(const Key('home-yes')));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(opened, <String>['after_yes 8']);
+  });
+
   testWidgets('more than one is still one card, and nothing to say is no card', (t) async {
     await _home(t, _Api(<Object?>[_item('quote_chosen', 5, 'Naidoo said yes to Ash laminate'), _item('quote_won', 6, 'Dube said yes, and nothing is planned yet')], waiting: <int>[5]));
     expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, '2 customers said yes');

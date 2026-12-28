@@ -562,8 +562,8 @@ class AssistantQuote {
   final String issuedOn;
   final String validUntil;
   final int grossMinor;
-  final String status;   final bool saidYes;   // said on the page behind their link, and nobody approved it yet
-  const AssistantQuote({required this.id, required this.number, required this.customer, required this.issuedOn, required this.validUntil, required this.grossMinor, required this.status, this.saidYes = false});
+  final String status;   final bool saidYes; final String? next;   // said on the page behind their link, and nobody approved it yet; what an accepted one still needs
+  const AssistantQuote({required this.id, required this.number, required this.customer, required this.issuedOn, required this.validUntil, required this.grossMinor, required this.status, this.next, this.saidYes = false});
 }
 
 /// The quotations the engine listed, or null when the answer cannot be read. A row without its figures is left out; nothing is guessed.
@@ -578,7 +578,7 @@ List<AssistantQuote>? parseQuoteList(int status, Object? body) {
     final id = m == null ? null : _int(m['id']);
     final gross = m == null ? null : _int(m['grossMinor']);
     if (m == null || id == null || gross == null) continue;
-    rows.add(AssistantQuote(id: id, number: _int(m['number']), customer: _text(m['partyName']) ?? 'Customer', issuedOn: _text(m['issuedOn']) ?? '', validUntil: _text(m['validUntil']) ?? '', grossMinor: gross, status: _text(m['status']) ?? '', saidYes: m['saidYes'] == true));
+    rows.add(AssistantQuote(next: _text(m['next']), id: id, number: _int(m['number']), customer: _text(m['partyName']) ?? 'Customer', issuedOn: _text(m['issuedOn']) ?? '', validUntil: _text(m['validUntil']) ?? '', grossMinor: gross, status: _text(m['status']) ?? '', saidYes: m['saidYes'] == true));
   }
   return rows;
 }

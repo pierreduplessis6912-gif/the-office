@@ -29,6 +29,7 @@ import { checkOther, planOther, takenOption, type OtherOption } from "./quote-ot
 import { checkPhotos, planPhotos, sampleList, workPhotos, type QuotePhoto } from "./quote-photos";
 import { isDepositPercent } from "./deposit";
 import { quotationInvoice, quotesNext } from "./won-capability";
+import { wonWaiting } from "./won";
 import { quotationOrder, quotesMaterial } from "./quote-order-capability";
 import { checkMade, checkQuoteReopen, reopenQuote, type Made } from "./quote-reopen";
 import { checkDraftInput, checkProductsInput, quoteDraft, quoteProducts, type DraftInput, type ProductsInput } from "./quote-draft";
@@ -604,6 +605,8 @@ export const quotationAccept: CapabilityContract<QuotationAccept> = {
 };
 
 // Finding quotations: for one customer or all; by default only the CURRENT ones (not those a revision replaced); status "any" lists the whole history.
+/** What an accepted quotation still needs, in the words of the button that does it. */
+const WAITING_WORDS = { nothing_yet: "Ask for the deposit", material: "Order the material", job: "Plan the job", balance: "Invoice the balance" } as const;
 export const quotationsFind: ReadCapability<{ partyId?: number; status?: string }> = {
   id: "quotations.find",
   label: "Finding quotations",
@@ -621,8 +624,9 @@ export const quotationsFind: ReadCapability<{ partyId?: number; status?: string 
     const names = new Map((await allProfiles(env)).map((p) => [p.id, p.name]));
     const hits = (await allQuotations(env, value.partyId !== undefined ? { partyId: value.partyId } : {})).filter((q) => (value.status === undefined ? q.status !== "superseded" : value.status === "any" || q.status === value.status));
     const yes = new Set(((await env.OFFICE_DB.prepare("SELECT DISTINCT json_extract(payload_json, '$.documentId') AS id FROM eng_event WHERE type = 'quotation.chosen'").all<{ id: number }>()).results ?? []).map((r) => Number(r.id)));   // the customer said yes on their page and nobody approved it yet
+    const next = new Map((await wonWaiting(env, businessToday())).filter((x) => x.what !== "said_yes").map((x) => [x.id, WAITING_WORDS[x.what as keyof typeof WAITING_WORDS]]));
     return {
-      quotations: hits.slice(0, 50).map((q) => ({ saidYes: q.status === "open" && yes.has(q.id), ref: { kind: "document", id: q.id }, id: q.id, number: q.number, partyId: q.partyId, partyName: names.get(q.partyId) ?? null, currency: q.currency, issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, netMinor: q.netMinor, taxMinor: q.taxMinor, grossMinor: q.grossMinor, status: q.status, supersedes: q.supersedes, supersededBy: q.supersededBy })),
+      quotations: hits.slice(0, 50).map((q) => ({ next: next.get(q.id) ?? null, saidYes: q.status === "open" && yes.has(q.id), ref: { kind: "document", id: q.id }, id: q.id, number: q.number, partyId: q.partyId, partyName: names.get(q.partyId) ?? null, currency: q.currency, issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, netMinor: q.netMinor, taxMinor: q.taxMinor, grossMinor: q.grossMinor, status: q.status, supersedes: q.supersedes, supersededBy: q.supersededBy })),
       count: hits.length, truncated: hits.length > 50, derivedBy: "quotations.allQuotations",
     };
   },
