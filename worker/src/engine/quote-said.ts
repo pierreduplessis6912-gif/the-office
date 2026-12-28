@@ -7,6 +7,7 @@ import { chat } from "../model-routes";
 import type { Member, ReadOutcome } from "./operations";
 import { invokeRead } from "./operations";
 import { near } from "./names";
+import { sameWords } from "./shelf";
 import { allProfiles } from "./parties";
 import type { DraftLine } from "./quote-draft";
 import { newCustomerFrom, readLines, type NewCustomer, type PricesAre, type SaidLine } from "./spoken-quote";
@@ -30,25 +31,25 @@ const stem = (w: string): string => (w.length > 3 && w.endsWith("s") && !w.endsW
 const unitKey = (u: string | null | undefined): string => (u ?? "").toLowerCase().replace("²", "2").replace("³", "3").replace(/^(?:each|unit|ea)$/, "").replace(/(?<=x|ch|sh)es$|(?<=[a-z]{2}[^s])s$/, "");
 const measured = (u: string): boolean => unitKey(u) !== "";
 
-/** The products those words could mean, best first, or none. A name that IS the words wins over names that only hold them. */
-async function productsFor(env: Env, member: Member, said: string): Promise<Array<Found & Record<string, unknown>>> {
-  const ws = wordsOf(said).map(stem); if (!ws.length) return [];
-  const r = await invokeRead(env, member, "quotes.products", { text: ws.slice(0, 6).join(" ").slice(0, 100) }) as ReadOutcome & { result?: { products?: Array<Found & Record<string, unknown>> } };
-  const list = r.status === "ok" ? r.result?.products ?? [] : [], same = list.filter((p) => wordsOf(p.name).map(stem).join(" ") === ws.join(" "));
-  if (same.length === 1) return same;
-  const named = list.filter((p) => { const n = p.name.toLowerCase(); return ws.every((w) => n.includes(w)); });   // "vinyl" is a product called vinyl before it is something a vinyl supplier lists
-  return named.length ? named : list;
+/** The products those words could mean, best first, or none. A name that IS the words wins over names that only hold them, and names that hold them over things known by them some other way: "vinyl" is a product called vinyl before it is something a vinyl supplier lists. [sure] false: only by its sound, so it is asked. */
+async function productsFor(env: Env, member: Member, said: string): Promise<{ list: Array<Found & Record<string, unknown>>; sure: boolean; count: number }> {
+  if (!wordsOf(said).length) return { list: [], sure: true, count: 0 };
+  const r = await invokeRead(env, member, "quotes.products", { text: said.slice(0, 100), spoken: true }) as ReadOutcome & { result?: { products?: Array<Found & Record<string, unknown>>; named: number; count: number; sure: boolean } };
+  if (r.status !== "ok" || !r.result?.products) return { list: [], sure: true, count: 0 };
+  const { products, named, count, sure } = r.result, same = products.filter((p) => sameWords(p.name, said));
+  if (same.length === 1) return { list: same, sure: true, count: 1 };
+  return { list: named ? products.slice(0, named) : products, sure, count };
 }
 /** What was said, as things on the page. [are]: how the prices in the sentence were meant; the page holds them before VAT. */
 export async function placeLines(env: Env, member: Member, lines: readonly SaidLine[], are: PricesAre): Promise<Said> {
   const changes: SaidChange[] = [], unheard: string[] = []; let asked = false;
   for (const l of lines) {
     const price = l.unitPriceMinor > 0 ? { unitPriceMinor: are === "incl_vat" ? Math.round((l.unitPriceMinor * 10_000) / (10_000 + STANDARD_RATE_BP)) : l.unitPriceMinor } : {}, noSize = l.quantityMilli === 1000 && l.unit === null;
-    const fits = (await productsFor(env, member, l.description)).filter((p) => l.unit === null || p.units.some((u) => unitKey(u) === unitKey(l.unit)) || (unitKey(l.unit) === "" && !measured(p.unit)));
-    const one = fits.length === 1 ? fits[0] : null, unit = l.unit !== null && one && unitKey(one.unit) !== unitKey(l.unit) ? one.units.find((u) => unitKey(u) === unitKey(l.unit)) : undefined;
+    const found = await productsFor(env, member, l.description), fits = found.list.filter((p) => l.unit === null || p.units.some((u) => unitKey(u) === unitKey(l.unit)) || (unitKey(l.unit) === "" && !measured(p.unit)));
+    const one = fits.length === 1 && found.sure ? fits[0] : null, unit = l.unit !== null && one && unitKey(one.unit) !== unitKey(l.unit) ? one.units.find((u) => unitKey(u) === unitKey(l.unit)) : undefined;
     if (one && noSize && measured(one.unit) && price.unitPriceMinor === undefined) { if (asked) unheard.push(one.name); else { asked = true; changes.push({ do: "amount", product: one }); } continue; }
     if (one) { changes.push({ do: "add", itemId: one.itemId, name: one.name, ...(unit ? { unit } : {}), quantityMilli: l.quantityMilli, ...price }); continue; }
-    changes.push({ do: "add", name: l.description, ...(l.unit !== null ? { unit: l.unit } : {}), quantityMilli: l.quantityMilli, ...price, ...(fits.length > 1 ? { which: fits.slice(0, 6).map((p) => ({ itemId: p.itemId, name: p.name })) } : {}) });
+    changes.push({ do: "add", name: l.description, ...(l.unit !== null ? { unit: l.unit } : {}), quantityMilli: l.quantityMilli, ...price, ...(fits.length ? { which: fits.slice(0, 6).map((p) => ({ itemId: p.itemId, name: p.name })) } : {}) });
   }
   return { changes, ask: unheard.length ? `I did not hear how much ${unheard.join(" or ")}.` : null };
 }
@@ -118,8 +119,8 @@ export async function quoteSaid(env: Env, member: Member, input: SaidInput): Pro
     else if (c.do === "margin") { const m = c.percent, all = c.line === undefined || c.line === null || c.line === "", at = all ? null : row(c.line); if (!all && !at) continue; if (typeof m === "number" && m >= 0 && m < 100 && says(text, m)) out.push({ do: "margin", ...(at ? { key: at.key } : {}), marginPercent: m }); else asks.push("I did not catch the margin. Say it again with the number."); }
     else if (c.do === "remove") { const at = row(c.line); if (at) out.push({ do: "remove", key: at.key }); }
     else if ((c.do === "swap" || c.do === "compare") && typeof c.to === "string") {
-      const fits = await productsFor(env, member, c.to), at = c.line ? row(c.line, mains) : mains.find((x) => x.key === input.open) ?? mains[0]; if (!at) { if (!mains.length) asks.push("Put something on the quote first."); continue; }
-      if (fits.length === 1) out.push({ do: c.do, key: at.key, itemId: fits[0].itemId, name: fits[0].name });
+      const { list: fits, sure } = await productsFor(env, member, c.to), at = c.line ? row(c.line, mains) : mains.find((x) => x.key === input.open) ?? mains[0]; if (!at) { if (!mains.length) asks.push("Put something on the quote first."); continue; }
+      if (fits.length === 1 && sure) out.push({ do: c.do, key: at.key, itemId: fits[0].itemId, name: fits[0].name });
       else asks.push(fits.length ? `Which one: ${fits.slice(0, 3).map((p) => p.name).join(" or ")}?` : `There is no ${squash(c.to)} on your books.`);
     }
     else if (c.do === "vat" && vatSaid !== undefined && !incl && (c.vat === "plus_vat" || c.vat === "no_vat")) out.push({ do: "vat", on: c.vat === "plus_vat" });

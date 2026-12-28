@@ -2,6 +2,7 @@
 // order by a goods.received event; cancelling the remainder is a purchase_order.cancelled event. What state an order is in (open, part_received, received, cancelled, closed) and how much of each line has arrived is DERIVED from those events, never
 // stored, so nothing is edited and no schema changes (the doctrine of parties.ts, quotations.ts and expenses.ts). This file only READS and validates; facts.ts is the one write path, and the same rules serve the contracts and the fact layer.
 import type { Env } from "../types";
+import { eventsAbout, once, rowsOf } from "./once";
 import { EngineError } from "./errors";
 import { documentTotals, isEffective } from "./ledger";
 import { lineNetMinor } from "./money";
@@ -45,12 +46,15 @@ export function checkShortText(v: unknown, label: string, max: number): Checked<
 export { checkDate };
 
 // ---- reading (derived) -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-async function orderLines(env: Env, orderId: number) {
-  return (await many<{ line_no: number; description: string; quantity_milli: number; unit: string | null; unit_price_minor: number; tax_bp: number }>(env, "SELECT line_no, description, quantity_milli, unit, unit_price_minor, tax_bp FROM eng_document_line WHERE document_id = ? ORDER BY line_no", orderId));
-}
+interface LineRow { line_no: number; description: string; quantity_milli: number; unit: string | null; unit_price_minor: number; tax_bp: number }
+const orderLines = (env: Env, orderId: number): Promise<readonly LineRow[]> => rowsOf<LineRow>(env, "lines of a document", orderId, "SELECT document_id AS of, line_no, description, quantity_milli, unit, unit_price_minor, tax_bp FROM eng_document_line", "WHERE document_id = ?", "ORDER BY document_id, line_no");
+/** The terms of any document: an invoice names its items there as an order does. */
+const termsOf = async (env: Env, documentId: number): Promise<{ terms_json: string } | null> => (await rowsOf<{ terms_json: string }>(env, "terms", documentId, "SELECT id AS of, terms_json FROM eng_document", "WHERE id = ?"))[0] ?? null;
+interface OrderRow { id: number; party_id: number; currency: string; issued_on: string; reference: string | null; terms_json: string; number: number | null }
+const orderRow = async (env: Env, id: number): Promise<OrderRow | null> => (await rowsOf<OrderRow>(env, "order row", id, "SELECT d.id AS of, d.id, d.party_id, d.currency, d.issued_on, d.reference, d.terms_json, n.number AS number FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.kind = 'purchase_order'", "AND d.id = ?"))[0] ?? null;
 export async function receiptsOf(env: Env, orderId: number): Promise<Array<{ eventId: number; documentId: number; receivedOn: string; lines: ReceiptLineInput[] }>> {
   const out = [];
-  for (const e of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'goods.received' AND json_extract(payload_json, '$.orderId') = ? ORDER BY id", orderId)) {
+  for (const e of await eventsAbout(env, "goods.received", "orderId", orderId)) {
     const p = parse(e.payload_json);
     const documentId = Number(p.documentId);
     if (!(await isEffective(env, "document", documentId))) continue;
@@ -59,14 +63,14 @@ export async function receiptsOf(env: Env, orderId: number): Promise<Array<{ eve
   return out;
 }
 export async function cancellationOf(env: Env, orderId: number): Promise<{ eventId: number; reason: string; cancelledOn: string } | null> {
-  const r = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'purchase_order.cancelled' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", orderId);
+  const r = await eventsAbout(env, "purchase_order.cancelled", "documentId", orderId);
   if (!r[0]) return null;
   const p = parse(r[0].payload_json);
   return { eventId: r[0].id, reason: String(p.reason ?? ""), cancelledOn: String(p.cancelledOn ?? "") };
 }
 /** The item each order line is for, from the order's own terms (lineItems): a line with no entry names no item. */
 export async function orderLineItems(env: Env, orderId: number): Promise<Map<number, number>> {
-  const d = await env.OFFICE_DB.prepare("SELECT terms_json FROM eng_document WHERE id = ?").bind(orderId).first<{ terms_json: string }>();
+  const d = await termsOf(env, orderId);
   const out = new Map<number, number>();
   const li = d ? parse(d.terms_json).lineItems : null;
   if (Array.isArray(li)) for (const e of li as Array<{ lineNo?: unknown; itemId?: unknown }>) if (typeof e.lineNo === "number" && typeof e.itemId === "number") out.set(e.lineNo, e.itemId);
@@ -77,8 +81,9 @@ export async function orderLineItems(env: Env, orderId: number): Promise<Map<num
 export async function stockedByReceiptLine(env: Env, receiptId: number): Promise<Map<number, number>> {
   const out = new Map<number, number>();
   const add = (rows: Array<{ source_line_no: number; q: number | null }>, sign: number) => { for (const m of rows) out.set(m.source_line_no, (out.get(m.source_line_no) ?? 0) + sign * Number(m.q ?? 0)); };
-  add(await many<{ source_line_no: number; q: number | null }>(env, "SELECT m.source_line_no, SUM(COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), m.quantity_milli)) AS q FROM eng_stock_move m JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'receive' AND m.source_document_id = ? GROUP BY m.source_line_no", receiptId), 1);
-  add(await many<{ source_line_no: number; q: number | null }>(env, "SELECT r.source_line_no, SUM(COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), i.quantity_milli)) AS q FROM eng_stock_move r JOIN eng_stock_move i ON i.id = r.reverses_move_id JOIN eng_event e ON e.id = i.event_id WHERE r.kind = 'reversal_out' AND r.source_document_id = ? GROUP BY r.source_line_no", receiptId), -1);
+  type Q = { source_line_no: number; q: number | null };
+  add([...(await rowsOf<Q>(env, "stocked from a receipt", receiptId, "SELECT m.source_document_id AS of, m.source_line_no, COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), m.quantity_milli) AS q FROM eng_stock_move m JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'receive' AND m.source_document_id IS NOT NULL", "AND m.source_document_id = ?"))], 1);
+  add([...(await rowsOf<Q>(env, "taken back from a receipt", receiptId, "SELECT r.source_document_id AS of, r.source_line_no, COALESCE(json_extract(e.payload_json, '$.entered.quantityMilli'), i.quantity_milli) AS q FROM eng_stock_move r JOIN eng_stock_move i ON i.id = r.reverses_move_id JOIN eng_event e ON e.id = i.event_id WHERE r.kind = 'reversal_out' AND r.source_document_id IS NOT NULL", "AND r.source_document_id = ?"))], -1);
   return out;
 }
 async function stockedByOrderLine(env: Env, orderId: number): Promise<Map<number, number>> {
@@ -92,7 +97,7 @@ async function stockedByOrderLine(env: Env, orderId: number): Promise<Map<number
 export async function receiptLineSource(env: Env, receiptId: number, lineNo: number): Promise<{ orderId: number; orderLineNo: number; itemId: number | null } | null> {
   const info = await receiptInfo(env, receiptId);
   if (!info) return null;
-  const ev = (await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'goods.received' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", receiptId))[0];
+  const ev = (await eventsAbout(env, "goods.received", "documentId", receiptId))[0];
   const lines = ev ? parse(ev.payload_json).lines : null;
   const orderLineNo = Array.isArray(lines) ? (lines as Array<{ lineNo?: unknown }>)[lineNo - 1]?.lineNo : undefined;
   if (typeof orderLineNo !== "number") return null;
@@ -108,14 +113,16 @@ export async function onOrderEntries(env: Env): Promise<Array<{ itemId: number; 
   }
   return out;
 }
-export async function orderProgress(env: Env, orderId: number): Promise<LineProgress[]> {
+export const orderProgress = (env: Env, orderId: number): Promise<LineProgress[]> => once(env, `order lines ${orderId}`, () => foldProgress(env, orderId));
+async function foldProgress(env: Env, orderId: number): Promise<LineProgress[]> {
   const received = new Map<number, number>();
   for (const r of await receiptsOf(env, orderId)) for (const l of r.lines) received.set(l.lineNo, (received.get(l.lineNo) ?? 0) + l.quantityMilli);
   const items = await orderLineItems(env, orderId), stocked = await stockedByOrderLine(env, orderId);
   return (await orderLines(env, orderId)).map((l) => { const got = received.get(l.line_no) ?? 0; return { lineNo: l.line_no, description: l.description, unit: l.unit, unitPriceMinor: l.unit_price_minor, taxBp: l.tax_bp, orderedMilli: l.quantity_milli, receivedMilli: got, remainingMilli: Math.max(0, l.quantity_milli - got), itemId: items.get(l.line_no) ?? null, stockedMilli: stocked.get(l.line_no) ?? 0 }; });
 }
-export async function orderSummary(env: Env, id: number): Promise<PurchaseOrderSummary | null> {
-  const d = await env.OFFICE_DB.prepare("SELECT d.id, d.party_id, d.currency, d.issued_on, d.reference, d.terms_json, n.number AS number FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.id = ? AND d.kind = 'purchase_order'").bind(id).first<{ id: number; party_id: number; currency: string; issued_on: string; reference: string | null; terms_json: string; number: number | null }>();
+export const orderSummary = (env: Env, id: number): Promise<PurchaseOrderSummary | null> => once(env, `order ${id}`, () => foldOrder(env, id));
+async function foldOrder(env: Env, id: number): Promise<PurchaseOrderSummary | null> {
+  const d = await orderRow(env, id);
   if (!d) return null;
   const progress = await orderProgress(env, id);
   const receipts = await receiptsOf(env, id);
@@ -145,7 +152,7 @@ export async function allOrders(env: Env, f: { supplierId?: number; status?: str
   return out;
 }
 export async function receiptInfo(env: Env, receiptId: number): Promise<{ eventId: number; orderId: number; receivedOn: string; deliveryNote: string | null; note: string | null } | null> {
-  const r = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'goods.received' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", receiptId);
+  const r = await eventsAbout(env, "goods.received", "documentId", receiptId);
   if (!r[0]) return null;
   const p = parse(r[0].payload_json);
   return { eventId: r[0].id, orderId: Number(p.orderId), receivedOn: String(p.receivedOn ?? ""), deliveryNote: typeof p.deliveryNote === "string" ? p.deliveryNote : null, note: typeof p.note === "string" ? p.note : null };

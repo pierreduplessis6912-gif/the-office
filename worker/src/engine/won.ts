@@ -4,6 +4,7 @@
 //  - The parts of a quotation come to the quotation, to the cent. VAT is rounded on each line, so the split is chosen such that the deposit and the balance add up again (deposit.ts).
 //  - A credited or reversed invoice no longer counts, so what it was for can be invoiced again.
 import type { Env } from "../types";
+import { oneOfMany } from "./once";
 import { atomically } from "../atomic";
 import { requireOpenTaxPeriod } from "./business";
 import { creditsOf } from "./credits";
@@ -56,7 +57,10 @@ export interface QuoteInvoice { id: number; number: number | null; part: Invoice
 /** The invoices made from a quotation that still stand, oldest first. */
 export async function invoicesOf(env: Env, quotationId: number): Promise<QuoteInvoice[]> {
   const out: QuoteInvoice[] = [];
-  for (const d of await many<{ id: number; number: number | null; issued_on: string; terms_json: string }>(env, "SELECT d.id, n.number, d.issued_on, d.terms_json FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.kind = 'invoice' AND json_extract(d.terms_json, '$.quotation.id') = ? ORDER BY d.id", quotationId)) {
+  type Made = { id: number; number: number | null; issued_on: string; terms_json: string; q: number };
+  const read = (one: boolean) => many<Made>(env, `SELECT d.id, n.number, d.issued_on, d.terms_json, json_extract(d.terms_json, '$.quotation.id') AS q FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.kind = 'invoice' AND json_extract(d.terms_json, '$.quotation.id') ${one ? "= ?" : "IS NOT NULL"} ORDER BY d.id`, ...(one ? [quotationId] : []));
+  const docs = await oneOfMany<readonly Made[]>(env, "invoices of a quotation", quotationId, () => read(true), async () => { const out = new Map<number, Made[]>(); for (const d of await read(false)) { const l = out.get(d.q); if (l) l.push(d); else out.set(d.q, [d]); } return out; }, []);
+  for (const d of docs) {
     if (!(await isEffective(env, "document", d.id))) continue;
     const q = parse(d.terms_json).quotation as { part: InvoicePart; percent?: number }, lines = await quotationLines(env, d.id);
     let credited = 0; for (const c of await creditsOf(env, d.id)) credited += documentTotals(await quotationLines(env, c.documentId)).grossMinor;

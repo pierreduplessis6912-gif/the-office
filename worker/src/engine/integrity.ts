@@ -22,6 +22,7 @@
 //   event_payload_malformed an event's payload is not a JSON object
 // NOT checked at all: eng_interpretation, and the working-state tables (eng_config, eng_draft, eng_observation).
 import type { Env } from "../types";
+import { eventsAbout } from "./once";
 import { documentTotals as sumTotals } from "./money";
 import { documentTotals as docTotals } from "./ledger";
 import { verifyJournal } from "./journal";
@@ -552,7 +553,7 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
   for (const c of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'stock.counted' ORDER BY id")) {
     let p: Record<string, unknown> = {};
     try { p = JSON.parse(c.payload_json) ?? {}; } catch { /* reported elsewhere */ }
-    const adj = (await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'stock.adjusted' AND json_extract(payload_json, '$.countEventId') = ?", c.id)).map((a) => { try { return JSON.parse(a.payload_json) as Record<string, unknown>; } catch { return {}; } });
+    const adj = (await eventsAbout(env, "stock.adjusted", "countEventId", c.id)).map((a) => { try { return JSON.parse(a.payload_json) as Record<string, unknown>; } catch { return {}; } });
     for (const l of Array.isArray(p.lines) ? (p.lines as Array<Record<string, unknown>>) : []) {
       const diff = Number(l.differenceMilli) || 0, mine = adj.filter((a) => Number(a.itemId) === Number(l.itemId));
       if (Number(l.countedMilli) - Number(l.bookMilli) !== diff) problems.push({ code: "stock_invariant", detail: `count ${c.id}: item ${String(l.itemId)} counted ${String(l.countedMilli)} against a book of ${String(l.bookMilli)} is not a difference of ${diff}` });

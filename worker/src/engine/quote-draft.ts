@@ -2,6 +2,7 @@
 // supplier's listed cost (quote-cost.ts), the price a margin gives, and the totals. READ ONLY and nothing is kept: the page holds what the person chose, and the quote itself is the ordinary held quotation.create. Cost and margin only for a member who may see
 // what stock is worth; the price of each line is where it says it came from (typed, a margin, the price list), and a line nobody priced has no price.
 import type { Env } from "../types";
+import { findOnShelf } from "./shelf";
 import { businessProfile } from "./business";
 import { EngineError } from "./errors";
 import { lineNetMinor } from "./money";
@@ -187,41 +188,27 @@ export async function quoteDraft(env: Env, input: DraftInput, seeCost: boolean) 
 }
 
 // ---- finding a product to put on it ----
-export interface ProductsInput { text: string; marginPercent?: number }
+export interface ProductsInput { text: string; marginPercent?: number; /** It was spoken: one word nobody knows does not hide the rest (shelf.ts). */ spoken?: boolean }
 export function checkProductsInput(v: unknown): Checked<ProductsInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const s = Object.keys(v).find((k) => !["text", "marginPercent"].includes(k)); if (s) return { ok: false, reason: `${s} is not a field of this request` };
+  const s = Object.keys(v).find((k) => !["text", "marginPercent", "spoken"].includes(k)); if (s) return { ok: false, reason: `${s} is not a field of this request` };
   if (typeof v.text !== "string" || v.text.length > 100) return { ok: false, reason: "text must be at most 100 characters" };
   if (v.marginPercent !== undefined && !isPercent(v.marginPercent)) return { ok: false, reason: "marginPercent must be a percent from 0 up to (not including) 100, with at most 2 decimals" };
-  return { ok: true, value: { text: v.text.trim().toLowerCase(), ...(v.marginPercent !== undefined ? { marginPercent: v.marginPercent as number } : {}) } };
+  if (v.spoken !== undefined && typeof v.spoken !== "boolean") return { ok: false, reason: "spoken must be true or false" };
+  return { ok: true, value: { text: v.text.trim().toLowerCase(), ...(v.spoken === true ? { spoken: true } : {}), ...(v.marginPercent !== undefined ? { marginPercent: v.marginPercent as number } : {}) } };
 }
-const SHOWN = 12, READ = 60;
+const SHOWN = 12;
 /** The products whose name, code, brand, kind or supplier holds every word typed, each with what it costs and what it would sell at: the price list, then the usual margin, then the margin the quote is at. */
 export async function quoteProducts(env: Env, input: ProductsInput, seeCost: boolean) {
-  const words = input.text.split(/\s+/).filter(Boolean).slice(0, 6), suppliers = (await allProfiles(env)).filter((p) => p.roles.includes("supplier"));
-  const where: string[] = [], binds: unknown[] = [];
-  for (const w of words) {
-    const ids = suppliers.filter((p) => p.name.toLowerCase().includes(w)).map((p) => p.id);
-    where.push(`(instr(lower(i.name), ?) > 0 OR instr(lower(i.sku), ?) > 0 OR EXISTS (SELECT 1 FROM eng_event c WHERE c.id = i.event_id AND instr(lower(c.payload_json), ?) > 0) OR EXISTS (SELECT 1 FROM eng_event r WHERE r.type = 'item.revised' AND json_extract(r.payload_json, '$.itemId') = i.id AND instr(lower(r.payload_json), ?) > 0)${ids.length ? ` OR EXISTS (SELECT 1 FROM eng_event s WHERE s.type = 'supplier.priced' AND json_extract(s.payload_json, '$.itemId') = i.id AND json_extract(s.payload_json, '$.supplierId') IN (${ids.map(Number).join(",")}))` : ""})`);
-    binds.push(w, w, w, w);
-  }
-  const found = ((await env.OFFICE_DB.prepare(`SELECT i.id AS id FROM eng_item i${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY i.name LIMIT ${READ}`).bind(...binds).all<{ id: number }>()).results ?? []);
-  const cache: Parameters<typeof costOfLine>[4] = new Map(), kept: Array<{ item: ItemProfile; cost: Awaited<ReturnType<typeof costOfLine>>; rank: number }> = [];
-  for (const f of found) {
-    const item = await itemProfile(env, f.id); if (!item || !item.active) continue;
-    const cost = await costOfLine(env, item.id, null, 1000, cache), says = [item.name, item.sku, item.card.brand, item.card.category, item.card.description, item.card.supplierCode].map((x) => (x ?? "").toLowerCase()).join(" ");
-    const makers = (cache.get(item.id)?.prices ?? []).map((p) => (p.supplierName ?? "").toLowerCase()).join(" ") + " " + (suppliers.find((p) => p.id === item.preferredSupplierId)?.name.toLowerCase() ?? "");
-    if (!words.every((w) => says.includes(w) || makers.includes(w))) continue;   // a word that only an old name or a field's own name held
-    kept.push({ item, cost, rank: words.length && words.every((w) => item.name.toLowerCase().includes(w)) ? 0 : 1 });
-  }
-  kept.sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name));
+  const found = await findOnShelf(env, input.text, input.spoken), cache: Parameters<typeof costOfLine>[4] = new Map(), kept: Array<{ item: ItemProfile; cost: Awaited<ReturnType<typeof costOfLine>> }> = [];
+  for (const id of found.ids.slice(0, SHOWN)) { const item = await itemProfile(env, id); if (item) kept.push({ item, cost: await costOfLine(env, id, null, 1000, cache) }); }
   const products = [];
-  for (const { item, cost } of kept.slice(0, SHOWN)) {
+  for (const { item, cost } of kept) {
     const list = await listPrice(env, item, null), usual = item.card.usualMarginPercent ?? undefined, m = usual ?? (seeCost ? input.marginPercent : undefined);
     const price = list ?? (m !== undefined && cost.ok ? wantedFor(cost.perLineUnitMilli, 1000, m).unitPriceMinor : null);
     const sys = await systemOf(env, item.id), goes: string[] = []; for (const c of sys?.companions ?? []) { const it = await itemProfile(env, c.itemId); if (it) goes.push(it.name); }
     products.push({ itemId: item.id, name: item.name, unit: item.unit, units: [item.unit, ...item.card.units.map((u) => u.name)], packs: item.card.units.map((u) => ({ name: u.name, holdsMilli: Math.round(u.factorMicro / 1000) })), unitPriceMinor: price, priceFrom: (list !== null ? "list" : price === null ? "none" : usual !== undefined ? "usual" : "margin") as PriceFrom, goesWith: goes,
       ...(seeCost ? { costMinor: cost.ok ? wantedFor(cost.perLineUnitMilli, 1000, 0).unitPriceMinor : null, supplierName: cost.ok ? cost.supplierName : null, ...(usual !== undefined ? { usualMarginPercent: usual } : {}) } : {}) });
   }
-  return { measure: "quote_products", products, more: kept.length > SHOWN || found.length === READ };
+  return { measure: "quote_products", products, more: found.ids.length > SHOWN, count: found.ids.length, named: Math.min(found.named, SHOWN), sure: found.sure };
 }

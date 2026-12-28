@@ -770,6 +770,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What goes with a product](docs/decisions/price-list-load.md) (new)
 - [Limits](docs/decisions/price-list-load.md) (new)
 
+### [heavy-business](docs/decisions/heavy-business.md): A business with years of work: what was slow, and which product somebody means (5 sections, listed 2026-12-28)
+
+- [Why, and what was found (2026-12-28)](docs/decisions/heavy-business.md) (new)
+- [Worked out once, until something changes](docs/decisions/heavy-business.md) (new)
+- [Which product somebody means](docs/decisions/heavy-business.md) (new)
+- [Making it again](docs/decisions/heavy-business.md) (new)
+- [Not covered](docs/decisions/heavy-business.md) (new)
+
 ### [notifications](docs/decisions/notifications.md): A customer's yes reaches the phone while the app is closed (4 sections, listed 2026-12-27)
 
 - [What he asked and what there is now (2026-12-27)](docs/decisions/notifications.md) (new)

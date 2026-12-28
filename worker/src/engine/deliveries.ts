@@ -1,6 +1,7 @@
 // A DELIVERY ARRIVED (docs/decisions/deliveries.md): one card and one approval for what came off the truck. What arrived in good order is received on the order and goes into stock; what was damaged or wrong is neither received nor stocked, so
 // the order still waits for it and the supplier's bill for it does not agree; why, what happened to it and the photos are kept with the delivery (event delivery.arrived). Nothing here is stored twice: what is still open is derived.
 import type { Env } from "../types";
+import { eventsAbout } from "./once";
 import type { CardField } from "./card-edit";
 import { checkDate } from "./quotations";
 import { EngineError } from "./errors";
@@ -134,7 +135,7 @@ export async function fillChoices(env: Env, fields: CardField[]): Promise<CardFi
 export interface DeliveryProblem { eventId: number; orderId: number; receiptId: number | null; receivedOn: string; lineNo: number; description: string; unit: string | null; quantityMilli: number; fate: string; note: string }
 interface Arrived { eventId: number; orderId: number; receiptId: number | null; receivedOn: string; note: string; photos: number[]; lines: Array<ArrivalPlanLine & { fate: string; note: string }> }
 export async function arrivalsOf(env: Env, orderId: number): Promise<Arrived[]> {
-  return (await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'delivery.arrived' AND json_extract(payload_json, '$.orderId') = ? ORDER BY id", orderId)).map((e) => ({ ...(JSON.parse(e.payload_json) as Omit<Arrived, "eventId">), eventId: e.id }));
+  return (await eventsAbout(env, "delivery.arrived", "orderId", orderId)).map((e) => ({ ...(JSON.parse(e.payload_json) as Omit<Arrived, "eventId">), eventId: e.id }));
 }
 export const problemsIn = (arrivals: Arrived[]): DeliveryProblem[] => arrivals.flatMap((a) => a.lines.filter((l) => l.badMilli > 0).map((l) => ({ eventId: a.eventId, orderId: a.orderId, receiptId: a.receiptId, receivedOn: a.receivedOn, lineNo: l.lineNo, description: l.description, unit: l.unit, quantityMilli: l.badMilli, fate: l.fate, note: l.note })));
 /** Damaged or wrong goods the supplier still has to put right: as much of them as the order still waits for. A replacement that arrives, or cancelling the rest of the order, settles it. */

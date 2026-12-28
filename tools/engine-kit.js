@@ -65,6 +65,11 @@ function makeWorld({ businessId = 'eng-a', config, backups = false } = {}) {
   const counts = () => Object.fromEntries(tables().map((t) => [t, count(t)]));
   const changedTables = (before) => { const after = counts(); return Object.keys(after).filter((t) => (after[t] || 0) !== (before[t] || 0)).sort(); };
   if (backups) { db.exec('CREATE TABLE IF NOT EXISTS object_meta (key TEXT PRIMARY KEY, value TEXT)'); env.BACKUPS = fakeBucket(); env.OFFICE_VAULT = fakeBucket(); }
+  // a test may write around the engine, straight into the database; nothing real can, because a business's object has the one door that counts its changes (engine/once.ts). So here such a write is counted too.
+  const { prepare, exec } = db, around = (q) => { if (!/^\s*(select|pragma|values|with)\b/i.test(q)) env.OFFICE_DB.changed(); };
+  sql.exec = ((through) => (q, ...b) => { db.prepare = prepare; db.exec = exec; try { return through(q, ...b); } finally { db.prepare = outside; db.exec = outsideExec; } })(sql.exec);
+  const outside = function (q) { const s = prepare.call(db, q); for (const m of ['run', 'get', 'all']) { const f = s[m].bind(s); s[m] = (...a) => { around(q); return f(...a); }; } return s; }, outsideExec = function (q) { around(q); return exec.call(db, q); };
+  db.prepare = outside; db.exec = outsideExec;
   const world = { businessId, db, env, puts, count, counts, changedTables, tables,
     writeCount: () => writes, resetWrites: () => { writes = 0; failAtWrite = null; }, failAt: (n) => { writes = 0; failAtWrite = n; },
     // the engine's own configuration for this business (currency, which capabilities are on), written the way the engine reads it

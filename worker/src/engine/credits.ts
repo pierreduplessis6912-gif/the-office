@@ -4,6 +4,7 @@
 // each credited line points at an invoice line and INHERITS its tax rate (never chosen again); a line can never be credited for more than it was worth, across all earlier credit notes; a reason is required; only an invoice can be credited.
 // This file only READS and validates; facts.ts is the one write path, and the same rules serve the contract and the fact layer.
 import type { Env } from "../types";
+import { eventsAbout } from "./once";
 import { readConfig } from "./config";
 import { EngineError } from "./errors";
 import { documentTotals, isEffective, outstandingForDocument } from "./ledger";
@@ -49,13 +50,13 @@ const toLink = (e: { id: number; payload_json: string }): CreditLink => {
   return { eventId: e.id, documentId: Number(p.documentId), invoiceId: Number(p.invoiceId), movementId: Number(p.movementId), appliedMinor: Number(p.appliedMinor), unappliedMinor: Number(p.unappliedMinor), reason: typeof p.reason === "string" ? p.reason : "", lines: Array.isArray(p.lines) ? (p.lines as CreditLineInput[]) : [] };
 };
 export async function creditsOf(env: Env, invoiceId: number): Promise<CreditLink[]> {
-  const links = (await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'credit_note.issued' AND json_extract(payload_json, '$.invoiceId') = ? ORDER BY id", invoiceId)).map(toLink);
+  const links = (await eventsAbout(env, "credit_note.issued", "invoiceId", invoiceId)).map(toLink);
   const live: CreditLink[] = [];
   for (const l of links) if (await isEffective(env, "document", l.documentId)) live.push(l);   // a voided credit note no longer counts
   return live;
 }
 export async function creditOf(env: Env, creditNoteId: number): Promise<CreditLink | null> {
-  const rows = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'credit_note.issued' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", creditNoteId);
+  const rows = await eventsAbout(env, "credit_note.issued", "documentId", creditNoteId);
   return rows[0] ? toLink(rows[0]) : null;
 }
 export async function creditedGross(env: Env, invoiceId: number): Promise<number> {
@@ -140,10 +141,10 @@ export async function appliedToInvoiceIds(env: Env, invoiceId: number): Promise<
   return (await many<{ id: number }>(env, "SELECT id FROM eng_event WHERE type IN ('credit.allocated', 'debit_note.issued') AND json_extract(payload_json, '$.invoiceId') = ? ORDER BY id", invoiceId)).map((e) => e.id);
 }
 export async function debitsOf(env: Env, invoiceId: number): Promise<Array<{ eventId: number; documentId: number }>> {
-  return (await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'debit_note.issued' AND json_extract(payload_json, '$.invoiceId') = ? ORDER BY id", invoiceId)).map((e) => ({ eventId: e.id, documentId: Number(parse(e.payload_json).documentId) }));
+  return (await eventsAbout(env, "debit_note.issued", "invoiceId", invoiceId)).map((e) => ({ eventId: e.id, documentId: Number(parse(e.payload_json).documentId) }));
 }
 export async function debitOf(env: Env, debitNoteId: number): Promise<{ eventId: number; invoiceId: number; reason: string } | null> {
-  const r = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'debit_note.issued' AND json_extract(payload_json, '$.documentId') = ? LIMIT 1", debitNoteId);
+  const r = await eventsAbout(env, "debit_note.issued", "documentId", debitNoteId);
   if (!r[0]) return null;
   const p = parse(r[0].payload_json);
   return { eventId: r[0].id, invoiceId: Number(p.invoiceId), reason: typeof p.reason === "string" ? p.reason : "" };

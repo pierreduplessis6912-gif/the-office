@@ -6,6 +6,7 @@ import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { checkDate } from "./quotations";
 import { partyProfile } from "./parties";
+import { eventsAbout, once, oneOfMany } from "./once";
 import { quotationSummary } from "./quotations";
 import { onOrderEntries, orderLineItems, receiptLineSource, stockedByReceiptLine } from "./purchasing";
 import { lineNetMinor } from "./money";
@@ -327,6 +328,10 @@ export type ReservationStatus = "open" | "part_consumed" | "consumed" | "release
 export interface Reservation { id: number; eventId: number; itemId: number; locationId: number | null; quantityMilli: number; reservedOn: string; forDocumentId: number | null; forRef: string | null; forJobId: number | null; note: string | null; consumedMilli: number; releasedMilli: number; remainingMilli: number; status: ReservationStatus }
 /** Every reservation as it stands: what was held, what issues drew on it, what was released, what remains. A reservation's number is the id of the event that made it. */
 export async function allReservations(env: Env, f: { itemId?: number; status?: string } = {}): Promise<Reservation[]> {
+  const want = f.status ?? "outstanding";
+  return (await once(env, "reservations", () => foldReservations(env))).filter((r) => (f.itemId === undefined || r.itemId === f.itemId) && (want === "outstanding" ? r.remainingMilli > 0 : want === "any" || want === r.status));
+}
+async function foldReservations(env: Env): Promise<Reservation[]> {
   const consumed = new Map<number, number>(), released = new Map<number, number>();
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'stock.issued' AND json_extract(payload_json, '$.reservationId') IS NOT NULL")) { const p = parse(e.payload_json); consumed.set(Number(p.reservationId), (consumed.get(Number(p.reservationId)) ?? 0) + (Number(p.quantityMilli) || 0)); }
   for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'stock.released'")) { const p = parse(e.payload_json); released.set(Number(p.reservationId), (released.get(Number(p.reservationId)) ?? 0) + (Number(p.quantityMilli) || 0)); }
@@ -335,9 +340,6 @@ export async function allReservations(env: Env, f: { itemId?: number; status?: s
     const p = parse(e.payload_json); const c = consumed.get(e.id) ?? 0, r = released.get(e.id) ?? 0, q = Number(p.quantityMilli) || 0, remaining = Math.max(0, q - c - r);
     const status: ReservationStatus = remaining > 0 ? (c > 0 ? "part_consumed" : "open") : r > 0 ? "released" : "consumed";
     const res: Reservation = { id: e.id, eventId: e.id, itemId: Number(p.itemId), locationId: typeof p.locationId === "number" ? p.locationId : null, quantityMilli: q, reservedOn: String(p.reservedOn ?? ""), forDocumentId: typeof p.forDocumentId === "number" ? p.forDocumentId : null, forRef: typeof p.forRef === "string" ? p.forRef : null, forJobId: typeof p.jobId === "number" ? p.jobId : null, note: typeof p.note === "string" ? p.note : null, consumedMilli: c, releasedMilli: r, remainingMilli: remaining, status };
-    if (f.itemId !== undefined && res.itemId !== f.itemId) continue;
-    const want = f.status ?? "outstanding";
-    if (want === "outstanding" ? remaining === 0 : want !== "any" && want !== status) continue;
     out.push(res);
   }
   return out;
@@ -459,7 +461,7 @@ export function checkPriceInput(v: unknown): Checked<PriceInput> {
 }
 export interface PricePoint { eventId: number; unitPriceMinor: number; currency: string; effectiveFrom: string; note: string | null }
 export async function priceHistory(env: Env, itemId: number): Promise<PricePoint[]> {
-  return (await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'item.priced' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)).map((e) => { const p = parse(e.payload_json); return { eventId: e.id, unitPriceMinor: Number(p.unitPriceMinor), currency: String(p.currency ?? ""), effectiveFrom: String(p.effectiveFrom ?? ""), note: typeof p.note === "string" ? p.note : null }; });
+  return (await eventsAbout(env, "item.priced", "itemId", itemId)).map((e) => { const p = parse(e.payload_json); return { eventId: e.id, unitPriceMinor: Number(p.unitPriceMinor), currency: String(p.currency ?? ""), effectiveFrom: String(p.effectiveFrom ?? ""), note: typeof p.note === "string" ? p.note : null }; });
 }
 /** The price in force: the latest effective date not after `asOf` (or the latest of all), and for the same date the later decision. */
 export function priceInForce(history: PricePoint[], asOf?: string): PricePoint | null {
@@ -645,14 +647,27 @@ function applyCard(card: ItemCard, e: Record<string, unknown>) {
   if (Array.isArray(e.packs)) card.packs = e.packs.filter((x): x is Pack => isObj(x) && typeof x.name === "string" && typeof x.unitsMilli === "number").map((x) => ({ name: x.name, unitsMilli: x.unitsMilli, ...(typeof x.barcode === "string" ? { barcode: x.barcode } : {}) }));
 }
 /** An item as it is NOW: the row it was created as, with its creating event's attributes, then every item.revised event in order. */
+type ItemRow = { id: number; sku: string; name: string; unit: string; event_id: number };
 export async function itemProfile(env: Env, itemId: number): Promise<ItemProfile | null> {
-  const row = await one<{ id: number; sku: string; name: string; unit: string; event_id: number }>(env, "SELECT id, sku, name, unit, event_id FROM eng_item WHERE id = ?", itemId);
-  if (!row) return null;
-  const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
-  const c = parse(created?.payload_json ?? "{}");
+  return oneOfMany<ItemProfile | null>(env, "item", itemId, async () => {
+    const row = await one<ItemRow>(env, "SELECT id, sku, name, unit, event_id FROM eng_item WHERE id = ?", itemId); if (!row) return null;
+    const created = await one<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE id = ?", row.event_id);
+    return foldItem(row, created?.payload_json ?? "{}", await eventsAbout(env, "item.revised", "itemId", itemId));
+  }, async () => new Map((await allItems(env)).map((p) => [p.id, p])), null);
+}
+/** Every item as it is now, out of three reads, in the order they were made. */
+export function allItems(env: Env): Promise<readonly ItemProfile[]> {
+  return once(env, "items", async () => {
+    const rows = await many<ItemRow & { payload_json: string | null }>(env, "SELECT i.id, i.sku, i.name, i.unit, i.event_id, e.payload_json FROM eng_item i LEFT JOIN eng_event e ON e.id = i.event_id ORDER BY i.id"), later = new Map<number, Array<{ payload_json: string }>>();
+    for (const e of await many<{ payload_json: string; about: number }>(env, "SELECT payload_json, json_extract(payload_json, '$.itemId') AS about FROM eng_event WHERE type = 'item.revised' ORDER BY id")) { const l = later.get(e.about); if (l) l.push(e); else later.set(e.about, [e]); }
+    return rows.map((r) => foldItem(r, r.payload_json ?? "{}", later.get(r.id) ?? []));
+  });
+}
+function foldItem(row: ItemRow, created: string, revised: ReadonlyArray<{ payload_json: string }>): ItemProfile {
+  const c = parse(created);
   const p: ItemProfile = { id: row.id, sku: row.sku, name: row.name, unit: row.unit, reorderLevelMilli: typeof c.reorderLevelMilli === "number" ? c.reorderLevelMilli : null, reorderQtyMilli: typeof c.reorderQtyMilli === "number" ? c.reorderQtyMilli : null, preferredSupplierId: typeof c.preferredSupplierId === "number" ? c.preferredSupplierId : null, active: true, eventId: row.event_id, card: { usualMarginPercent: null, tracksLots: false, tracksSerials: false, components: [], description: null, category: null, brand: null, barcode: null, supplierCode: null, origin: null, packs: [], unitCode: null, units: [] } };
   applyCard(p.card, c);
-  for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'item.revised' AND json_extract(payload_json, '$.itemId') = ? ORDER BY id", itemId)) {
+  for (const e of revised) {
     const r = parse(e.payload_json);
     if (typeof r.name === "string") p.name = r.name;
     if (typeof r.reorderLevelMilli === "number") p.reorderLevelMilli = r.reorderLevelMilli;
@@ -668,10 +683,10 @@ export async function allLocations(env: Env): Promise<Array<{ id: number; name: 
 
 /** Quantity and value on hand. Quantity can be asked per location; VALUE exists per item (company-wide weighted average), never per location. */
 export async function onHand(env: Env, itemId: number, locationId?: number): Promise<{ quantityMilli: number; valueMinor: number }> {
-  const r = locationId === undefined
-    ? await one<{ q: number | null; v: number | null }>(env, `SELECT SUM(${SIGN_SQL} * quantity_milli) AS q, SUM(${SIGN_SQL} * value_minor) AS v FROM eng_stock_move WHERE item_id = ?`, itemId)
-    : await one<{ q: number | null; v: number | null }>(env, `SELECT SUM(${SIGN_SQL} * quantity_milli) AS q, 0 AS v FROM eng_stock_move WHERE item_id = ? AND location_id = ?`, itemId, locationId);
-  return { quantityMilli: Number(r?.q ?? 0), valueMinor: Number(r?.v ?? 0) };
+  type R = { k: string | number; q: number | null; v: number | null }; const at = locationId !== undefined, value = at ? "0" : `SUM(${SIGN_SQL} * value_minor)`, sum = (r: R | null) => ({ quantityMilli: Number(r?.q ?? 0), valueMinor: Number(r?.v ?? 0) });
+  return oneOfMany(env, at ? "on hand at" : "on hand", at ? `${itemId}@${locationId}` : itemId,
+    async () => sum(await one<R>(env, `SELECT SUM(${SIGN_SQL} * quantity_milli) AS q, ${value} AS v FROM eng_stock_move WHERE item_id = ?${at ? " AND location_id = ?" : ""}`, ...(at ? [itemId, locationId] : [itemId]))),
+    async () => new Map((await many<R>(env, `SELECT ${at ? "item_id || '@' || location_id" : "item_id"} AS k, SUM(${SIGN_SQL} * quantity_milli) AS q, ${value} AS v FROM eng_stock_move GROUP BY item_id${at ? ", location_id" : ""}`)).map((r) => [r.k, sum(r)])), { quantityMilli: 0, valueMinor: 0 });
 }
 export interface LotBalance { lot: string; expiresOn: string | null; quantityMilli: number; valueMinor: number }
 /** What each lot of an item holds now (all places, or one place for the quantity). A lot's value is its own: issuing from it costs it at its own average. */
@@ -1049,10 +1064,18 @@ export async function reorderSuggestions(env: Env): Promise<ReorderSuggestion[]>
 
 /** What stock a job has taken and what is held for it. A row is tied by the job's RECORD (its id was named when the stock was issued or held: tied "job") or, for older rows that only named it, by the job's reference (tied "name"). Issues that were reversed do not count. */
 export interface JobStock { issued: Array<{ moveId: number; itemId: number; name: string; unit: string; quantityMilli: number; valueMinor: number; occurredOn: string; tied: "job" | "name" }>; held: Array<{ reservationId: number; itemId: number; name: string; unit: string; quantityMilli: number; remainingMilli: number; tied: "job" | "name" }>; costMinor: number }
+interface IssueRow { id: number; item_id: number; name: string; unit: string; quantity_milli: number; value_minor: number; occurred_on: string; job_ref: string | null; job_id: number | null }
 export async function stockForJob(env: Env, jobId: number, reference: string | null): Promise<JobStock> {
   const ref = reference && reference.trim() ? reference.trim().toLowerCase() : null;
-  const rows = await many<{ id: number; item_id: number; name: string; unit: string; quantity_milli: number; value_minor: number; occurred_on: string; job_id: number | null }>(env, "SELECT m.id, m.item_id, i.name, i.unit, m.quantity_milli, m.value_minor, m.occurred_on, json_extract(e.payload_json, '$.jobId') AS job_id FROM eng_stock_move m JOIN eng_item i ON i.id = m.item_id JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'issue' AND (json_extract(e.payload_json, '$.jobId') = ? OR (json_extract(e.payload_json, '$.jobId') IS NULL AND ? IS NOT NULL AND lower(m.job_ref) = ?)) AND NOT EXISTS (SELECT 1 FROM eng_stock_move r WHERE r.reverses_move_id = m.id) ORDER BY m.id", jobId, ref, ref);
-  const issued = rows.map((r) => ({ moveId: r.id, itemId: r.item_id, name: r.name, unit: r.unit, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, occurredOn: r.occurred_on, tied: (r.job_id === jobId ? "job" : "name") as "job" | "name" }));
+  const rows = (await once(env, "issues to jobs", async () => {   // every issue that names a job, by its record or only by its words, kept under both
+    const out = new Map<string, IssueRow[]>();
+    for (const r of await many<IssueRow>(env, "SELECT m.id, m.item_id, i.name, i.unit, m.quantity_milli, m.value_minor, m.occurred_on, m.job_ref, json_extract(e.payload_json, '$.jobId') AS job_id FROM eng_stock_move m JOIN eng_item i ON i.id = m.item_id JOIN eng_event e ON e.id = m.event_id WHERE m.kind = 'issue' AND NOT EXISTS (SELECT 1 FROM eng_stock_move r WHERE r.reverses_move_id = m.id) ORDER BY m.id")) {
+      const k = r.job_id !== null ? `job ${r.job_id}` : r.job_ref === null ? null : `words ${r.job_ref.toLowerCase()}`; if (k === null) continue; const l = out.get(k); if (l) l.push(r); else out.set(k, [r]);
+    }
+    return out;
+  }));
+  const mine = [...(rows.get(`job ${jobId}`) ?? []), ...(ref !== null ? rows.get(`words ${ref}`) ?? [] : [])].sort((a, b) => a.id - b.id);
+  const issued = mine.map((r) => ({ moveId: r.id, itemId: r.item_id, name: r.name, unit: r.unit, quantityMilli: r.quantity_milli, valueMinor: r.value_minor, occurredOn: r.occurred_on, tied: (r.job_id === jobId ? "job" : "name") as "job" | "name" }));
   const held = [];
   for (const r of await allReservations(env, { status: "outstanding" })) {
     const byId = r.forJobId === jobId, byName = r.forJobId === null && ref !== null && r.forRef !== null && r.forRef.trim().toLowerCase() === ref;

@@ -33,6 +33,9 @@ export interface DoResult {
 }
 
 const WRITES = /^\s*(insert|update|delete|replace)\b/i;
+// A plain read: anything else, also a WITH that writes and a RETURNING, counts as a change (see [DoD1Database.version]). When in doubt it is a change.
+const READS = /^\s*(select|pragma|values|with)\b/i, CHANGES = /\b(insert|update|delete|replace)\s+(into|or|from)\b|\bupdate\s+"?\w+"?\s+set\b|\breturning\b/i;
+export const onlyReads = (query: string): boolean => READS.test(query) && !(/^\s*with\b/i.test(query) && CHANGES.test(query)) && !/^\s*pragma\b.*=/i.test(query);
 
 function checkBindings(values: unknown[]): (string | number | null | ArrayBuffer)[] {
   return values.map((v, i) => {
@@ -55,6 +58,7 @@ export class DoStatement {
 
   // Runs the statement now and returns its rows and metadata. Used by the async methods and by batch().
   runSync(): DoResult {
+    if (!onlyReads(this.query)) this.db.changed();
     const cursor = this.db.sql.exec(this.query, ...checkBindings(this.values));
     const results = cursor.toArray();
     const meta: DoMeta = { changes: 0, last_row_id: 0, rows_read: cursor.rowsRead, rows_written: cursor.rowsWritten, duration: 0 };
@@ -94,6 +98,9 @@ export class DoD1Database {
   // Runs an async body as ONE transaction: if it throws, every write it made is undone. The body must touch the database only (an open transaction is no place to wait on the model or the network):
   // atomic.ts enforces that. A body that starts while one is already open JOINS it (no second transaction: an exception that escapes it rolls back the whole thing). A storage that cannot do
   // transactions runs the body as it always did.
+  /** Goes up with everything that is not a plain read, and when a transaction ends: what was worked out from the database is right for as long as this stands still (engine/once.ts). */
+  version = 0;
+  changed(): void { this.version++; }
   private txDepth = 0;
   async transaction<T>(body: () => Promise<T>): Promise<T> {
     if (this.txDepth > 0 || typeof this.storage.transaction !== "function") return body();
@@ -101,7 +108,7 @@ export class DoD1Database {
     try {
       return await this.storage.transaction(async () => body());
     } finally {
-      this.txDepth--;
+      this.txDepth--; this.changed();
     }
   }
 
@@ -111,11 +118,11 @@ export class DoD1Database {
 
   // D1 runs a batch as one transaction: if any statement fails, none of it happened. transactionSync gives the same guarantee here.
   async batch(statements: DoStatement[]): Promise<DoResult[]> {
-    return this.storage.transactionSync(() => statements.map((s) => s.runSync()));
+    try { return this.storage.transactionSync(() => statements.map((s) => s.runSync())); } finally { this.changed(); }
   }
 
   async exec(query: string): Promise<{ count: number; duration: number }> {
-    this.sql.exec(query);
+    this.changed(); this.sql.exec(query);
     return { count: 1, duration: 0 };
   }
 }

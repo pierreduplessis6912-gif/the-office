@@ -2,6 +2,7 @@
 // The current profile is derived here, by folding the party.created event's details and then each revision in the order it was recorded, so nothing is ever lost and the integrity verifier still compares the original rows with the
 // event that created them. This file only READS; facts.ts is the one write path. The same rules (what a valid name, role or contact detail is, and what an edit may do) serve the capability contracts and the fact layer, so they cannot disagree.
 import type { Env } from "../types";
+import { eventsAbout, once, oneOfMany } from "./once";
 
 export const PARTY_ROLES = ["customer", "supplier", "worker", "installer"] as const;
 export type PartyRole = (typeof PARTY_ROLES)[number];
@@ -82,7 +83,8 @@ function fold(base: PartyProfile, created: Record<string, unknown>, revisions: A
   return p;
 }
 
-export async function allProfiles(env: Env): Promise<PartyProfile[]> {
+export async function allProfiles(env: Env): Promise<PartyProfile[]> { return [...(await once(env, "profiles", () => foldProfiles(env)))]; }
+async function foldProfiles(env: Env): Promise<PartyProfile[]> {
   const parties = await many<{ id: number; kind: string; name: string; event_id: number }>(env, "SELECT id, kind, name, event_id FROM eng_party ORDER BY id");
   if (parties.length === 0) return [];
   const roles = await many<{ party_id: number; role: string }>(env, "SELECT party_id, role FROM eng_party_role");
@@ -91,17 +93,21 @@ export async function allProfiles(env: Env): Promise<PartyProfile[]> {
   for (const e of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'party.revised' ORDER BY id")) {
     const payload = parse(e.payload_json);
     const pid = Number(payload.partyId);
-    byParty.set(pid, [...(byParty.get(pid) ?? []), { id: e.id, payload }]);
+    const l = byParty.get(pid); if (l) l.push({ id: e.id, payload }); else byParty.set(pid, [{ id: e.id, payload }]);
   }
-  return parties.map((p) => fold({ id: p.id, kind: p.kind, name: p.name, roles: roles.filter((r) => r.party_id === p.id).map((r) => r.role), contact: {}, revisionEventIds: [] }, created.get(p.event_id) ?? {}, byParty.get(p.id) ?? []));
+  const rolesOf = new Map<number, string[]>(); for (const r of roles) { const l = rolesOf.get(r.party_id); if (l) l.push(r.role); else rolesOf.set(r.party_id, [r.role]); }
+  return parties.map((p) => fold({ id: p.id, kind: p.kind, name: p.name, roles: rolesOf.get(p.id) ?? [], contact: {}, revisionEventIds: [] }, created.get(p.event_id) ?? {}, byParty.get(p.id) ?? []));
 }
 
 export async function partyProfile(env: Env, id: number): Promise<PartyProfile | null> {
+  return oneOfMany<PartyProfile | null>(env, "party", id, () => foldProfile(env, id), async () => new Map((await allProfiles(env)).map((p) => [p.id, p])), null);
+}
+async function foldProfile(env: Env, id: number): Promise<PartyProfile | null> {
   const p = await env.OFFICE_DB.prepare("SELECT id, kind, name, event_id FROM eng_party WHERE id = ?").bind(id).first<{ id: number; kind: string; name: string; event_id: number }>();
   if (!p) return null;
   const roles = (await many<{ role: string }>(env, "SELECT role FROM eng_party_role WHERE party_id = ?", id)).map((r) => r.role);
   const created = await env.OFFICE_DB.prepare("SELECT payload_json FROM eng_event WHERE id = ?").bind(p.event_id).first<{ payload_json: string }>();
-  const revisions = (await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'party.revised' AND json_extract(payload_json, '$.partyId') = ? ORDER BY id", id)).map((e) => ({ id: e.id, payload: parse(e.payload_json) }));
+  const revisions = (await eventsAbout(env, "party.revised", "partyId", id)).map((e) => ({ id: e.id, payload: parse(e.payload_json) }));
   return fold({ id: p.id, kind: p.kind, name: p.name, roles, contact: {}, revisionEventIds: [] }, created ? parse(created.payload_json) : {}, revisions);
 }
 

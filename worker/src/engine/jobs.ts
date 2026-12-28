@@ -6,7 +6,8 @@ import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { jobDocuments, sharesOf, verifyShares } from "./job-shares";
 import { allProfiles, partyProfile } from "./parties";
-import { allQuotations, checkDate } from "./quotations";
+import { once, rowsOf } from "./once";
+import { allQuotations, checkDate, quotationSummary } from "./quotations";
 import { allocatedToDocument, documentTotals, isEffective } from "./ledger";
 
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
@@ -84,7 +85,8 @@ export interface Snag { id: number; note: string; open: boolean }
 export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), so payment says nothing about the work. */ aheadOfWork?: true }
 interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
 
-async function foldAll(env: Env): Promise<Folded[]> {
+async function foldAll(env: Env): Promise<Folded[]> { return [...(await once(env, "jobs", () => foldJobs(env)))]; }
+async function foldJobs(env: Env): Promise<Folded[]> {
   const jobs = await many<{ id: number; party_id: number; event_id: number }>(env, "SELECT id, party_id, event_id FROM eng_job ORDER BY id");
   if (jobs.length === 0) return [];
   const byCreate = new Map<number, Folded>();
@@ -148,16 +150,16 @@ export async function allJobs(env: Env, filter: JobFilter, today: string): Promi
   return out.sort((a, b) => (a.scheduledOn === null ? 1 : 0) - (b.scheduledOn === null ? 1 : 0) || (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? "") || a.id - b.id);
 }
 
-export async function moneyFor(env: Env, jobId: number): Promise<JobMoney> {
+export const moneyFor = (env: Env, jobId: number): Promise<JobMoney> => once(env, `job money ${jobId}`, () => addMoney(env, jobId));
+async function addMoney(env: Env, jobId: number): Promise<JobMoney> {
   const docs = await jobDocuments(env, jobId);   // links, and its part of what it shares (job-shares.ts)
-  const standing = new Map((await allQuotations(env)).map((q) => [q.id, q.status]));
   let quoted = 0, invoiced = 0, paid = 0, spent = 0, linked = 0, ahead = 0, after = 0;
   for (const d of docs) {
     if (!(await isEffective(env, "document", d.document_id))) continue;
     linked += 1;
     const gross = d.share?.grossMinor ?? (await documentTotals(env, d.document_id)).grossMinor;
-    if (d.kind === "quotation") { if (standing.get(d.document_id) !== "superseded") quoted += gross; }
-    else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); const part = (await one<{ p: string | null }>(env, "SELECT json_extract(terms_json, '$.quotation.part') AS p FROM eng_document WHERE id = ?", d.document_id))?.p; if (part === "deposit" || part === "full") ahead += 1; else after += 1; }
+    if (d.kind === "quotation") { if ((await quotationSummary(env, d.document_id))?.status !== "superseded") quoted += gross; }
+    else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); const part = (await rowsOf<{ p: string | null }>(env, "part of a quotation", d.document_id, "SELECT id AS of, json_extract(terms_json, '$.quotation.part') AS p FROM eng_document WHERE kind = 'invoice'", "AND id = ?"))[0]?.p; if (part === "deposit" || part === "full") ahead += 1; else after += 1; }
     else if (d.kind === "expense" || d.kind === "supplier_invoice") spent += gross;   // a supplier's bill is a cost of the job whether or not it is paid yet
   }
   return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked, ...(ahead > 0 && after === 0 ? { aheadOfWork: true as const } : {}) };

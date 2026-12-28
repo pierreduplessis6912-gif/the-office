@@ -3,6 +3,7 @@
 // parties.ts). This file only READS and validates; facts.ts is the one write path. The rules (what a valid line, date or reference is, and what a revision or an acceptance may do) serve the contracts and the fact layer
 // alike, so they cannot disagree. VAT is never assumed: every line must carry its own explicit tax rate.
 import type { Env } from "../types";
+import { eventsAbout, once, oneOfMany, rowsOf } from "./once";
 import { EngineError } from "./errors";
 import { isDepositPercent } from "./deposit";
 import { documentTotals } from "./ledger";
@@ -53,28 +54,33 @@ export function checkLines(v: unknown): Checked<QuoteLine[]> {
 const parse = (s: string): Record<string, unknown> => { try { const v = JSON.parse(s); return isObj(v) ? v : {}; } catch { return {}; } };
 
 export async function allQuotations(env: Env, filter: { partyId?: number } = {}): Promise<QuotationSummary[]> {
-  const docs = await many<{ id: number; party_id: number; currency: string; issued_on: string; reference: string | null; terms_json: string; number: number | null }>(env,
-    "SELECT d.id, d.party_id, d.currency, d.issued_on, d.reference, d.terms_json, n.number AS number FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.kind = 'quotation' ORDER BY d.id");
-  const revised = (await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'quotation.revised' ORDER BY id")).map((e) => parse(e.payload_json));
+  return (await once(env, "quotations", () => foldQuotations(env))).filter((q) => filter.partyId === undefined || q.partyId === filter.partyId);
+}
+interface QuoteRow { id: number; party_id: number; currency: string; issued_on: string; reference: string | null; terms_json: string; number: number | null }
+const ROW = "SELECT d.id, d.party_id, d.currency, d.issued_on, d.reference, d.terms_json, n.number AS number FROM eng_document d LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE d.kind = 'quotation'";
+/** One quotation from its row, the revision that replaced it and the one that made it (the first of each), and whether it was accepted. */
+async function fold(env: Env, d: QuoteRow, by: Record<string, unknown> | undefined, from: Record<string, unknown> | undefined, accepted: boolean): Promise<QuotationSummary> {
+  const t = await documentTotals(env, d.id), terms = parse(d.terms_json), vu = terms.validUntil;
+  return { id: d.id, number: d.number, partyId: d.party_id, currency: d.currency, issuedOn: d.issued_on, validUntil: typeof vu === "string" ? vu : null, reference: d.reference, depositPercent: isDepositPercent(terms.depositPercent) ? terms.depositPercent : null, netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor,
+    status: by ? "superseded" : accepted ? "accepted" : "open", supersedes: from ? Number(from.supersedes) : null, supersededBy: by ? Number(by.documentId) : null };
+}
+async function foldQuotations(env: Env): Promise<QuotationSummary[]> {
+  const docs = await many<QuoteRow>(env, `${ROW} ORDER BY d.id`), out: QuotationSummary[] = [], replaced = new Map<number, Record<string, unknown>>(), made = new Map<number, Record<string, unknown>>();
+  for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'quotation.revised' ORDER BY id")) { const r = parse(e.payload_json), a = Number(r.supersedes), b = Number(r.documentId); if (!replaced.has(a)) replaced.set(a, r); if (!made.has(b)) made.set(b, r); }
   const accepted = new Set((await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'quotation.accepted'")).map((e) => Number(parse(e.payload_json).documentId)));
-  const out: QuotationSummary[] = [];
-  for (const d of docs) {
-    if (filter.partyId !== undefined && d.party_id !== filter.partyId) continue;
-    const by = revised.find((r) => Number(r.supersedes) === d.id);
-    const from = revised.find((r) => Number(r.documentId) === d.id);
-    const t = await documentTotals(env, d.id);
-    const terms = parse(d.terms_json), vu = terms.validUntil;
-    out.push({ id: d.id, number: d.number, partyId: d.party_id, currency: d.currency, issuedOn: d.issued_on, validUntil: typeof vu === "string" ? vu : null, reference: d.reference, depositPercent: isDepositPercent(terms.depositPercent) ? terms.depositPercent : null, netMinor: t.netMinor, taxMinor: t.taxMinor, grossMinor: t.grossMinor,
-      status: by ? "superseded" : accepted.has(d.id) ? "accepted" : "open", supersedes: from ? Number(from.supersedes) : null, supersededBy: by ? Number(by.documentId) : null });
-  }
+  for (const d of docs) out.push(await fold(env, d, replaced.get(d.id), made.get(d.id), accepted.has(d.id)));
   return out;
 }
 
 export async function quotationSummary(env: Env, id: number): Promise<QuotationSummary | null> {
-  return (await allQuotations(env)).find((q) => q.id === id) ?? null;
+  return oneOfMany<QuotationSummary | null>(env, "quotation", id, async () => {
+    const d = await env.OFFICE_DB.prepare(`${ROW} AND d.id = ?`).bind(id).first<QuoteRow>(); if (!d) return null;
+    const first = async (type: string, key: string) => { const e = (await eventsAbout(env, type, key, id))[0]; return e ? parse(e.payload_json) : undefined; };
+    return fold(env, d, await first("quotation.revised", "supersedes"), await first("quotation.revised", "documentId"), (await first("quotation.accepted", "documentId")) !== undefined);
+  }, async () => new Map((await allQuotations(env)).map((q) => [q.id, q])), null);
 }
 export async function quotationLines(env: Env, id: number): Promise<QuoteLine[]> {
-  return (await many<{ description: string; quantity_milli: number; unit: string | null; unit_price_minor: number; tax_bp: number }>(env, "SELECT description, quantity_milli, unit, unit_price_minor, tax_bp FROM eng_document_line WHERE document_id = ? ORDER BY line_no", id))
+  return (await rowsOf<{ description: string; quantity_milli: number; unit: string | null; unit_price_minor: number; tax_bp: number }>(env, "quoted lines", id, "SELECT document_id AS of, description, quantity_milli, unit, unit_price_minor, tax_bp FROM eng_document_line", "WHERE document_id = ?", "ORDER BY document_id, line_no"))
     .map((l) => ({ description: l.description, quantityMilli: l.quantity_milli, unit: l.unit, unitPriceMinor: l.unit_price_minor, taxBp: l.tax_bp }));
 }
 // The event ids that belong to a quotation's own story (its revisions and its acceptance), for the record's history.

@@ -2,6 +2,7 @@
 // much of it each job carries, worked out from the lines a person gave to each. Everything that adds up a job's money reads both through jobDocuments, so a share counts once and the whole bill never does.
 import type { Env } from "../types";
 import { documentTotals } from "./ledger";
+import { eventsAbout, oneOfMany } from "./once";
 
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 
@@ -9,13 +10,18 @@ export interface JobShare { jobId: number; grossMinor: number; netMinor: number 
 export interface JobDocument { document_id: number; kind: string; number: number | null; share: { grossMinor: number; netMinor: number } | null }
 
 /** Every document of a job, the links first; [share] is its part of a document it shares, null when all of it is this job's. */
-export async function jobDocuments(env: Env, jobId: number): Promise<JobDocument[]> {
-  const linked = await many<{ document_id: number; kind: string; number: number | null }>(env, "SELECT l.document_id, d.kind, n.number FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE l.job_id = ? ORDER BY l.id", jobId);
-  const shared = await many<{ document_id: number; kind: string; number: number | null; gross: number; net: number }>(env, "SELECT d.id AS document_id, d.kind, n.number, json_extract(s.value, '$.grossMinor') AS gross, json_extract(s.value, '$.netMinor') AS net FROM eng_event e, json_each(e.payload_json, '$.shares') s JOIN eng_document d ON d.id = json_extract(e.payload_json, '$.documentId') LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE e.type = 'job.shared' AND json_extract(s.value, '$.jobId') = ? ORDER BY e.id", jobId);
-  return [...linked.map((d) => ({ ...d, share: null })), ...shared.map(({ gross, net, ...d }) => ({ ...d, share: { grossMinor: Number(gross), netMinor: Number(net) } }))];
+export async function jobDocuments(env: Env, jobId: number): Promise<readonly JobDocument[]> {
+  type Linked = { job_id: number; document_id: number; kind: string; number: number | null }; type Shared = Linked & { gross: number; net: number };
+  const read = async (only: boolean): Promise<Map<number, JobDocument[]>> => {
+    const out = new Map<number, JobDocument[]>(), b = only ? [jobId] : [], add = (job: number, d: JobDocument) => { const l = out.get(job); if (l) l.push(d); else out.set(job, [d]); };
+    for (const d of await many<Linked>(env, `SELECT l.job_id, l.document_id, d.kind, n.number FROM eng_job_link l JOIN eng_document d ON d.id = l.document_id LEFT JOIN eng_document_number n ON n.document_id = d.id${only ? " WHERE l.job_id = ?" : ""} ORDER BY l.id`, ...b)) add(d.job_id, { document_id: d.document_id, kind: d.kind, number: d.number, share: null });
+    for (const d of await many<Shared>(env, `SELECT json_extract(s.value, '$.jobId') AS job_id, d.id AS document_id, d.kind, n.number, json_extract(s.value, '$.grossMinor') AS gross, json_extract(s.value, '$.netMinor') AS net FROM eng_event e, json_each(e.payload_json, '$.shares') s JOIN eng_document d ON d.id = json_extract(e.payload_json, '$.documentId') LEFT JOIN eng_document_number n ON n.document_id = d.id WHERE e.type = 'job.shared'${only ? " AND json_extract(s.value, '$.jobId') = ?" : ""} ORDER BY e.id`, ...b)) add(d.job_id, { document_id: d.document_id, kind: d.kind, number: d.number, share: { grossMinor: Number(d.gross), netMinor: Number(d.net) } });
+    return out;
+  };
+  return oneOfMany<readonly JobDocument[]>(env, "job documents", jobId, async () => (await read(true)).get(jobId) ?? [], () => read(false), []);
 }
 export async function sharesOf(env: Env, documentId: number): Promise<JobShare[]> {
-  const e = (await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'job.shared' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", documentId))[0];
+  const e = (await eventsAbout(env, "job.shared", "documentId", documentId))[0];
   return e ? (JSON.parse(e.payload_json) as { shares: JobShare[] }).shares : [];
 }
 /** The integrity check: a shared document and its jobs exist, it is shared once and not linked as well, and the jobs together never carry more than all of it. */

@@ -3,6 +3,7 @@
 // Input tax claimability is derived with its reasons (VAT Act s16(2) valid tax invoice, s17(2) denied categories, a VAT registered business, a vendor supplier), and the VAT claim date is fixed WHEN THE EXPENSE IS RECORDED (the invoice date, or
 // the first open day after the tax lock), so locking a period later never moves an old claim. This file only READS and validates; facts.ts is the one write path.
 import type { Env } from "../types";
+import { eventsAbout } from "./once";
 import { businessProfile, taxLockDate } from "./business";
 import { EngineError } from "./errors";
 import { documentTotals, isEffective } from "./ledger";
@@ -93,7 +94,7 @@ const infoOf = (e: { id: number; payload_json: string }): ExpenseInfo => {
   return { documentId: Number(p.documentId), movementId: Number(p.movementId), supplierId: Number(p.supplierId), category: String(p.category ?? ""), amountPaidMinor: Number(p.amountPaidMinor), paidOn: String(p.paidOn ?? ""), method: String(p.method ?? ""), incurredOn: String(p.incurredOn ?? ""), claimDate: String(p.claimDate ?? p.incurredOn ?? ""), taxInvoiceHeld: p.taxInvoiceHeld === true, supplierInvoiceNumber: typeof p.supplierInvoiceNumber === "string" ? p.supplierInvoiceNumber : null, receiptRef: typeof p.receiptRef === "string" ? p.receiptRef : null, capital: p.capital === true, eventId: e.id };
 };
 export async function expenseInfo(env: Env, documentId: number): Promise<ExpenseInfo | null> {
-  const r = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'expense.recorded' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", documentId);
+  const r = await eventsAbout(env, "expense.recorded", "documentId", documentId);
   return r[0] ? infoOf(r[0]) : null;
 }
 export async function expenseEventIds(env: Env, documentId: number): Promise<number[]> {

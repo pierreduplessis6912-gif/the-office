@@ -3,6 +3,7 @@
 // payable and what it owes are DERIVED from those and the ledger, never stored (the doctrine of parties.ts, expenses.ts and purchasing.ts); no schema changes. The three-way match is strict (no tolerance) and is worked out AT THE TIME OF RECORDING, never taken
 // from a proposal. This file only READS and validates; facts.ts is the one write path.
 import type { Env } from "../types";
+import { eventsAbout } from "./once";
 import { taxLockDate } from "./business";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS, inputTaxWith, nextDay, type InputTax } from "./expenses";
 import { EngineError } from "./errors";
@@ -67,7 +68,7 @@ const infoOf = (e: { id: number; payload_json: string }): BillInfo => {
   return { documentId: Number(p.documentId), supplierId: Number(p.supplierId), orderId: typeof p.orderId === "number" ? p.orderId : null, supplierInvoiceNumber: String(p.supplierInvoiceNumber ?? ""), invoicedOn: String(p.invoicedOn ?? ""), dueOn: typeof p.dueOn === "string" ? p.dueOn : null, category: String(p.category ?? ""), taxInvoiceHeld: p.taxInvoiceHeld === true, capital: p.capital === true, claimDate: String(p.claimDate ?? p.invoicedOn ?? ""), matchStatus: (p.matchStatus === "matched" || p.matchStatus === "variance" ? p.matchStatus : "no_order") as MatchStatus, varianceAccepted: p.varianceAccepted === true, lines: Array.isArray(p.lines) ? (p.lines as MatchLine[]) : [], eventId: e.id };
 };
 export async function billInfo(env: Env, documentId: number): Promise<BillInfo | null> {
-  const r = await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'supplier_invoice.recorded' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id LIMIT 1", documentId);
+  const r = await eventsAbout(env, "supplier_invoice.recorded", "documentId", documentId);
   return r[0] ? infoOf(r[0]) : null;
 }
 export async function billEventIds(env: Env, documentId: number): Promise<number[]> {
@@ -103,7 +104,7 @@ export async function allBills(env: Env, f: { supplierId?: number; status?: stri
 // ---- planning --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export async function billedSoFar(env: Env, orderId: number): Promise<Map<number, number>> {
   const out = new Map<number, number>();
-  for (const e of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'supplier_invoice.recorded' AND json_extract(payload_json, '$.orderId') = ? ORDER BY id", orderId)) {
+  for (const e of await eventsAbout(env, "supplier_invoice.recorded", "orderId", orderId)) {
     const i = infoOf(e);
     if (!(await isEffective(env, "document", i.documentId))) continue;
     for (const l of i.lines) if (l.orderLineNo !== null && l.orderLineNo !== undefined) out.set(l.orderLineNo, (out.get(l.orderLineNo) ?? 0) + l.quantityMilli);

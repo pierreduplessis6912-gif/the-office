@@ -3,6 +3,7 @@
 import type { Env } from "../types";
 import { documentTotals as sumTotals, type Totals } from "./money";
 import { readConfig } from "./config";
+import { oneOfMany } from "./once";
 
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
@@ -10,6 +11,10 @@ const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]>
 export type EffectiveKind = "movement" | "allocation" | "document";
 
 export async function isEffective(env: Env, kind: EffectiveKind, id: number): Promise<boolean> {
+  if (kind !== "document") return effective(env, kind, id);
+  return oneOfMany(env, "standing", id, () => effective(env, kind, id), async () => new Map((await many<{ id: number }>(env, "SELECT d.id FROM eng_document d WHERE NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id)")).map((d) => [d.id, true])), false);
+}
+async function effective(env: Env, kind: EffectiveKind, id: number): Promise<boolean> {
   const sql = kind === "movement"
     ? "SELECT 1 AS ok FROM eng_money_movement m WHERE m.id = ? AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.movement_id = m.id)"
     : kind === "document"
@@ -22,18 +27,21 @@ export async function isEffective(env: Env, kind: EffectiveKind, id: number): Pr
 }
 
 // A document's total, from its lines (the lines are the only place an amount lives).
+interface LineRow { document_id: number; quantity_milli: number; unit_price_minor: number; tax_bp: number }
 export async function documentTotals(env: Env, documentId: number): Promise<Totals> {
-  const lines = await many<{ quantity_milli: number; unit_price_minor: number; tax_bp: number }>(env, "SELECT quantity_milli, unit_price_minor, tax_bp FROM eng_document_line WHERE document_id = ? ORDER BY line_no", documentId);
-  return sumTotals(lines.map((l) => ({ quantityMilli: l.quantity_milli, unitPriceMinor: l.unit_price_minor, taxBp: l.tax_bp })));
+  const sum = (lines: LineRow[]) => sumTotals(lines.map((l) => ({ quantityMilli: l.quantity_milli, unitPriceMinor: l.unit_price_minor, taxBp: l.tax_bp })));
+  return oneOfMany(env, "totals", documentId, async () => sum(await many<LineRow>(env, "SELECT document_id, quantity_milli, unit_price_minor, tax_bp FROM eng_document_line WHERE document_id = ? ORDER BY line_no", documentId)), async () => {
+    const by = new Map<number, LineRow[]>(); for (const l of await many<LineRow>(env, "SELECT document_id, quantity_milli, unit_price_minor, tax_bp FROM eng_document_line ORDER BY document_id, line_no")) { const had = by.get(l.document_id); if (had) had.push(l); else by.set(l.document_id, [l]); }
+    return new Map([...by].map(([id, l]) => [id, sum(l)]));
+  }, sumTotals([]));
 }
 
 // What has been allocated to a document by allocations that are effective.
 export async function allocatedToDocument(env: Env, documentId: number): Promise<number> {
-  const row = await one<{ n: number }>(env,
-    `SELECT COALESCE(SUM(a.amount_minor), 0) AS n FROM eng_allocation a WHERE a.document_id = ?
-       AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.allocation_id = a.id)
-       AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.movement_id = a.movement_id)`, documentId);
-  return Number(row?.n ?? 0);
+  const standing = "NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.allocation_id = a.id) AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.movement_id = a.movement_id)";
+  return oneOfMany(env, "allocated", documentId,
+    async () => Number((await one<{ n: number }>(env, `SELECT COALESCE(SUM(a.amount_minor), 0) AS n FROM eng_allocation a WHERE a.document_id = ? AND ${standing}`, documentId))?.n ?? 0),
+    async () => new Map((await many<{ id: number; n: number }>(env, `SELECT a.document_id AS id, SUM(a.amount_minor) AS n FROM eng_allocation a WHERE ${standing} GROUP BY a.document_id`)).map((r) => [r.id, Number(r.n)])), 0);
 }
 
 // What a document still owes. A document that has been reversed owes nothing.
