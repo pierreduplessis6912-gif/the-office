@@ -2,8 +2,10 @@
 // worked out from the open jobs, or asked. Everything here is only proposed.
 import { endFor, nextDay, workDays } from "./job-days";
 import { allJobs, type JobView } from "./jobs";
-import { dayName, readDays, type SaidDays } from "./spoken-days";
-import { askInstead, withNote, type BuildContext, type Speech } from "./speech";
+import { telling } from "./briefing";
+import { near } from "./names";
+import { dayName, readDays, type DaysRead, type SaidDays } from "./spoken-days";
+import { askInstead, withNote, type BuildContext, type Meant, type Speech } from "./speech";
 import { jobOf } from "./won";
 
 const DAYS_SAY = "the words about the days, copied exactly from the sentence (Friday for three days; from 5 to 7 January; two days later; and work the weekend), only if the person said any; never work out a date";
@@ -49,10 +51,20 @@ async function theJob(v: Record<string, string | number | boolean>, c: BuildCont
   return askInstead("invalid_input", `${fit.length ? "" : "I do not find that one. "}${who ? `${who} has` : "There are"} ${list.length} open jobs: ${names.slice(0, -1).join(", ")} ${list.length > 5 ? "and more, such as" : "and"} ${names[names.length - 1]}. Which one do you mean?`);
 }
 
-/** Other days for a job that is there, or what has to be asked first. */
-async function otherDays(v: Record<string, string | number | boolean>, c: BuildContext): Promise<{ jobId: number; scheduledOn: string | null; endsOn?: string | null; weekends?: true } | ReturnType<typeof askInstead>> {
-  const r = c.days, d = r?.days ?? {}, found = await theJob(v, c); if (!("one" in found)) return found;
-  const j = found.one, name = `${j.description} for ${j.partyName}`;
+type Days = { scheduledOn: string | null; endsOn?: string | null; weekends?: true };
+type Asked = ReturnType<typeof askInstead>;
+const asked = (x: object): x is Asked => "askInstead" in x;
+/** Other days for a job that is there, or what has to be asked first: what the rules read, held against what the model took it for. */
+async function otherDays(v: Record<string, string | number | boolean>, c: BuildContext): Promise<{ out: ({ jobId: number } & Days) | Asked; note: string }> {
+  const found = c.meant?.jobId !== undefined ? await theirJob(c) : await theJob(v, c); if (!("one" in found)) return { out: found, note: "" };
+  const j = found.one, rules = await ruleDays(j, c); if (!c.meant) return { out: rules, note: "" };
+  // moved with nothing said about how long: the rules leave the last day to the engine, so it is worked out here to hold the two side by side
+  const read = !asked(rules) && rules.scheduledOn !== null && rules.endsOn === undefined ? { ...rules, ...meantDays({ start: rules.scheduledOn, said: "", talk: "" }, j) } : rules;
+  const a = agreed(read, meantDays(c.meant, j), c.days, { scheduledOn: j.scheduledOn, endsOn: j.endsOn, ...(j.weekends ? { weekends: true as const } : {}) });
+  return { out: asked(a.out) ? a.out : { jobId: j.id, ...a.out }, note: a.note };
+}
+async function ruleDays(j: JobView, c: BuildContext): Promise<({ jobId: number } & Days) | Asked> {
+  const r = c.days, d = r?.days ?? {}, name = `${j.description} for ${j.partyName}`;
   if (r?.ask) return askInstead("invalid_input", r.ask);
   if (d.none) return { jobId: j.id, scheduledOn: null };
   const has = j.days.length, weekends = d.weekends ?? j.weekends;
@@ -80,28 +92,72 @@ async function otherDays(v: Record<string, string | number | boolean>, c: BuildC
   return at.scheduledOn === j.scheduledOn && at.endsOn === j.endsOn && (at.weekends === true) === j.weekends ? askInstead("invalid_input", `${name} is already on ${daysOf(j)}, so nothing was changed.`) : { jobId: j.id, ...at };
 }
 
+/** What the model says the days are, as a payload holds them, or why they cannot be. Only a first day, a number of days of work and the like are its own; the last day is worked out here. */
+export function meantDays(m: Meant, j: Pick<JobView, "scheduledOn" | "endsOn" | "weekends" | "days"> | null): Days | null {
+  if (m.off) return { scheduledOn: null };
+  if (m.start === undefined && m.days === undefined && m.end === undefined && m.weekends === undefined) return null;
+  const on = m.start ?? j?.scheduledOn ?? null, weekends = m.weekends ?? j?.weekends ?? false; if (on === null) return null;
+  // the same length on other days, a Saturday somebody chose included: the engine keeps it
+  if (j && m.start !== undefined && m.end === undefined && m.weekends === undefined && (m.days === undefined || m.days === j.days.length)) { const at = span(on, { count: Math.max(1, j.days.length) }, j.weekends); return at; }
+  if (m.end !== undefined && m.end < on) return null;
+  return span(on, m.end !== undefined ? { endsOn: m.end } : { count: m.days ?? Math.max(1, j?.days.length ?? 1) }, weekends);
+}
+const full = (d: Days): string => (d.scheduledOn === null ? "off the calendar" : `${dayName(d.scheduledOn)}${d.endsOn ? ` to ${dayName(d.endsOn)}${d.weekends ? ", weekends too" : ""}` : ""}`);
+const alike = (a: Days, b: Days): boolean => a.scheduledOn === b.scheduledOn && (a.endsOn ?? null) === (b.endsOn ?? null) && (a.weekends === true) === (b.weekends === true);
+/** The two readings, side by side. The same: it goes on. Two different days: the person is asked which. Words only the model could place: its reading is taken and said back. Days that nobody said are never the model's to add. [was] is a job's days now. */
+export function agreed(rules: Days | Asked, meant: Days | null, read: DaysRead | undefined, was: Days | null): { out: Days | Asked; note: string } {
+  if (meant === null) return { out: rules, note: "" };
+  if (asked(rules)) {
+    if (read?.unplaced === undefined) return { out: rules, note: "" };
+    if (was && alike(was, meant)) return { out: rules, note: "" };
+    return { out: meant, note: ` I took "${read.unplaced}" as ${full(meant)}.` };
+  }
+  const { jobId: _id, ...said } = rules as Days & { jobId?: number }; void _id;
+  return alike(said, meant) ? { out: said, note: "" } : { out: askInstead("invalid_input", `Do you mean ${full(meant)}, or ${full(said)}?`), note: "" };
+}
+/** The job the model pointed at, only when what was said points there too: more words of the sentence fit it than any other open job. As many fit another one: asked. */
+async function theirJob(c: BuildContext): Promise<{ one: JobView } | Asked> {
+  const open = await allJobs(c.env, { status: "open" }, c.today, c.meant!.among ? (j) => c.meant!.among!.includes(j.id) : undefined), it = open.find((j) => j.id === c.meant!.jobId);
+  if (!it) return askInstead("invalid_input", "Which job do you mean?");
+  const parts = (j: JobView): string[] => `${j.partyName} ${j.assigneeName ?? ""} ${j.description} ${j.siteAddress ?? ""} ${j.reference ?? ""}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const fits = (words: string[], j: JobView): number => words.filter((w) => near(w, [{ id: 0, name: parts(j).join(" ") }]).sure.length > 0).length;
+  const day = c.days?.theOneOn, onDay = (j: JobView): number => (c.pickOn !== undefined ? Number(j.days.includes(c.pickOn)) : 0) + (day === undefined ? 0 : Number(j.days.some((d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7 === day)));
+  for (const words of [telling(c.meant!.said), telling(c.meant!.talk)]) {
+    const mine = fits(words, it) + onDay(it); if (mine === 0) continue;
+    const others = open.filter((j) => j.id !== it.id && fits(words, j) + onDay(j) >= mine);
+    if (others.length === 0) return { one: it };
+    const list = [it, ...others].sort((a, b) => a.id - b.id), names = list.slice(0, 4).map((j) => `${j.description} for ${j.partyName} (${daysOf(j)}${j.assigneeName ? `, ${j.assigneeName}` : ""})`);
+    return askInstead("invalid_input", `Which one do you mean: ${names.join(" or ")}${list.length > 4 ? ", or another" : ""}?`);
+  }
+  if (c.scope?.kind === "job" && c.scope.id === it.id) return { one: it };
+  return askInstead("invalid_input", "Whose job is that?");
+}
+
 export const JOB_SPEECH: readonly Speech[] = [
   { id: "job.create", notWhen: [/^\s*(?:move|push|postpone|delay|reschedule)\b/i], describes: "Make a new job for a customer, with the day it starts and for how long if the person said so (it is only proposed; a person approves it).",
     arguments: { customer: "the customer's name, as the person said it", description: "the work, in a few words, as the person said it (lounge floor), without the words about days", site: "the site address, only if the person said", when: DAYS_SAY },
     slots: { description: { kind: "text", param: "description", max: 200 }, site: { kind: "text", param: "site", max: 200, optional: true }, when: { kind: "days", optional: true }, customer: { kind: "customer", param: "partyId" } },
-    write: { build: (v, { days: r, today }) => {
+    write: { build: (v, { days: r, today, meant }) => {
       const d = r?.days ?? {}, anything = Object.keys(d).some((k) => k !== "none"), what = withoutDays(String(v.description), today);
-      if (r?.ask) return askInstead("invalid_input", r.ask);
-      if (anything && d.on === undefined) return askInstead("invalid_input", WHICH_DAY);
-      const at = d.on === undefined ? {} : span(d.on, d, d.weekends === true), end = (at as { endsOn?: string | null }).endsOn;
+      const rules = r?.ask ? askInstead("invalid_input", r.ask) : anything && d.on === undefined ? askInstead("invalid_input", WHICH_DAY) : d.on === undefined ? null : span(d.on, d, d.weekends === true);
+      // no day was said: one the model put there is not taken
+      const a = rules === null ? { out: {}, note: "" } : meant ? agreed(rules, meantDays(meant, null), r, null) : { out: rules, note: "" };
+      if (asked(a.out)) return a.out;
+      const at = a.out, end = (at as { endsOn?: string | null }).endsOn;
       // a job has days and no times: a time that was said stays in its words, where it can be seen
-      return { partyId: v.customer, description: r?.clock && !what.includes(r.clock) ? `${what} (${r.clock})`.slice(0, 200) : what, ...(v.site !== undefined ? { siteAddress: v.site } : {}), ...at, ...(end === null ? { endsOn: undefined } : {}) };
+      const made = { partyId: v.customer, description: r?.clock && !what.includes(r.clock) ? `${what} (${r.clock})`.slice(0, 200) : what, ...(v.site !== undefined ? { siteAddress: v.site } : {}), ...at, ...(end === null ? { endsOn: undefined } : {}) };
+      return a.note ? withNote(made, a.note) : made;
     } } },
   { id: "job.schedule", notWhen: ASKED, describes: "Change the DAYS of a job that is already there: move it, make it longer or shorter, work the weekend, or take it off the calendar (it is only proposed; a person approves it). Never for a new job.",
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: DAYS_SAY },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true } },
     write: { build: async (v, c) => {
-      const p = await otherDays(v, c), at = c.days?.clock;
-      return at && "jobId" in p ? withNote(p, ` A job has days and no times, so "${at}" is not on it.`) : p;
+      const { out, note } = await otherDays(v, c), at = c.days?.clock, more = `${note}${at ? ` A job has days and no times, so "${at}" is not on it.` : ""}`;
+      return more && !asked(out) ? withNote(out, more) : out;
     } } },
   { id: "job.complete", describes: "A job is DONE, the work is finished (it is only proposed; a person approves it).",
     notWhen: [...ASKED, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all)\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: "the weekday the job is on, copied from the sentence, only to say which job it is" },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true, names: true } },
-    write: { build: async (v, c) => { const f = await theJob(v, c); return "one" in f ? { jobId: f.one.id } : f; } } },
+    write: { build: async (v, c) => { const f = c.meant?.jobId !== undefined ? await theirJob(c) : await theJob(v, c); return "one" in f ? { jobId: f.one.id } : f; } } },
 ];

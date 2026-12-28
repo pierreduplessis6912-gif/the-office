@@ -471,17 +471,18 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return Response.json(a.body, { status: a.status });
   }
   if (request.method === "POST" && path === "/engine/ask") {   // what a person says to the orb: ask.ts sends it to the quick reader or the conversation
-    const body = (await request.json().catch(() => null)) as { text?: unknown; opens?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { text?: unknown; opens?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown; without?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const sc = body.scope === undefined ? null : validScope(body.scope), history = cleanHistory(body.history), prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number, or {kind: report, key}." }, { status: 422 });
     if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
     const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
-    const r = await ask(env, opening(member, body.opens), body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}) });
-    if (r.layer === "conversation") return talkAnswer(r.talk, rehearsal, { layer: "conversation" });
+    const r = await ask(env, opening(member, body.opens), body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}), ...(rehearsal && body.without === true ? { without: true } : {}) });
+    const sent = rehearsal && r.sent !== undefined ? { sentTokens: r.sent, ...(r.passed ? { passedOn: r.passed } : {}) } : {};
+    if (r.layer === "conversation") return talkAnswer(r.talk, rehearsal, { layer: "conversation", ...sent });
     const a = interpretAnswer(r.quick, rehearsal);
-    return Response.json({ ...(a.body as Record<string, unknown>), layer: "quick" }, { status: a.status });
+    return Response.json({ ...(a.body as Record<string, unknown>), layer: "quick", ...sent }, { status: a.status });
   }
   if (request.method === "POST" && path === "/engine/converse") {
     // The conversational layer (engine/converse.ts): a model may call the declared reads one after another and put the answer into words; a change it asks for is HELD, nothing here approves anything.

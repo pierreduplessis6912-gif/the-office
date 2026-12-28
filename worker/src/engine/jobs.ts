@@ -143,7 +143,8 @@ export function doneOf(f: { cancelled: boolean; completed: boolean; snags: Snag[
 }
 
 // Dated jobs first (earliest first), then the ones with no date yet; cancelled jobs only when asked for. `today` is the business's own date: an open job dated before it is overdue (nothing is moved silently).
-export async function allJobs(env: Env, filter: JobFilter, today: string): Promise<JobView[]> {
+/** [keep] leaves jobs out before their money is looked at, which is what takes the time. */
+export async function allJobs(env: Env, filter: JobFilter, today: string, keep?: (j: { id: number; partyId: number; assigneeId: number | null; scheduledOn: string | null; endsOn: string | null }) => boolean): Promise<JobView[]> {
   const profiles = new Map((await allProfiles(env)).map((p) => [p.id, p.name]));
   const want = filter.status ?? "open";
   const out: JobView[] = [];
@@ -151,6 +152,7 @@ export async function allJobs(env: Env, filter: JobFilter, today: string): Promi
     if (filter.id !== undefined && f.id !== filter.id) continue;
     if (filter.partyId !== undefined && f.partyId !== filter.partyId) continue;
     if (filter.assigneeId !== undefined && f.assigneeId !== filter.assigneeId) continue;
+    if (keep && (f.cancelled || f.completed && !f.snags.some((s) => s.open) || !keep(f))) continue;
     const money = await moneyFor(env, f.id);
     const done = doneOf(f, money);
     const status = f.cancelled ? "cancelled" : done ? "done" : "open";

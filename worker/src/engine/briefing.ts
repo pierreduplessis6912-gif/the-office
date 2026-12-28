@@ -1,0 +1,40 @@
+// THE BRIEFING (docs/decisions/briefing.md): what somebody at the desk would know when the phone rings. Pierre, 2026-12-28: "is it then not pertinent that we have a model with God view of the project?" It is written fresh from the records for each sentence, never stored, and holds what is going on now, not the past: a calendar to look days up in, the
+// jobs of the last month and onwards or with no day yet, and the people whose name was said. Only what the person speaking may see is in it. It has a limit, so it does not grow with the years; what does not fit is said to be left out.
+import type { Env } from "../types";
+import { nextDay } from "./job-days";
+import { allJobs, type JobView } from "./jobs";
+import { near } from "./names";
+import { allProfiles } from "./parties";
+import type { Member } from "./operations";
+import { pageWords, type PageScope } from "./page-look";
+import { permissionsFor } from "./permissions";
+
+export const MOST_TOKENS = 2000, tokensOf = (s: string): number => Math.ceil(s.length / 4);   // a rough count that needs no model: about four letters to a token
+const WEEKS = 8, BACK_DAYS = 30, MOST_PEOPLE = 8;
+export interface Briefing { text: string; jobs: JobView[]; people: Array<{ id: number; name: string; roles: string[] }>; leftOut: number }
+
+const day = (iso: string): string => { const [w, d, m, y] = new Date(`${iso}T00:00:00Z`).toUTCString().replace(",", "").split(" "); return `${w} ${Number(d)} ${m} ${y}`; };
+/** Words that are in half of all sentences and in nobody's name. */
+const COMMON = new Set("the and for his her their our your job jobs work move make put push change take please can could you will would with from until till this that these those one two three four five six seven eight nine ten day days week weeks weekend month new done finished complete start starts starting end ends book plan schedule calendar monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december today tomorrow next last another more less floor off out back later earlier needs need want wants has have had was were are not yet who what when where which how".split(" "));
+export const telling = (text: string): string[] => [...new Set(text.toLowerCase().replace(/['\u2019]s\b/g, "").split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2 && !COMMON.has(w)))];
+
+/** The jobs and people a sentence may be about, and the briefing made of them. */
+export async function briefing(env: Env, member: Member, said: string, today: string, scope?: PageScope): Promise<Briefing> {
+  const may = permissionsFor(member.caps), words = telling(said), profiles = await allProfiles(env);
+  const people = may.has("party.read") ? words.flatMap((w) => { const n = near(w, profiles); return n.sure.length <= MOST_PEOPLE ? n.sure : n.sure.filter((p) => p.name.toLowerCase().split(/\s+/).includes(w)); }).filter((p, i, l) => l.findIndex((x) => x.id === p.id) === i).slice(0, MOST_PEOPLE) : [];
+  const about = new Set(people.map((p) => p.id)), since = nextDay(today, -BACK_DAYS);
+  // an old job that was never closed is only in it when somebody it belongs to was named, or it is the one on the page
+  const jobs = may.has("job.read") ? await allJobs(env, { status: "open" }, today, (j) => about.has(j.partyId) || (j.assigneeId !== null && about.has(j.assigneeId)) || (scope?.kind === "job" && scope.id === j.id) || j.scheduledOn === null || (j.endsOn ?? j.scheduledOn) >= since) : [];
+  const named = (j: JobView): boolean => about.has(j.partyId) || (j.assigneeId !== null && about.has(j.assigneeId)) || (scope?.kind === "job" && scope.id === j.id);
+  const far = (j: JobView): number => (j.scheduledOn === null ? 40 : Math.abs(Date.parse(j.scheduledOn) - Date.parse(today)) / 86_400_000);
+  const order = [...jobs].sort((a, b) => Number(named(b)) - Number(named(a)) || far(a) - far(b) || a.id - b.id);
+  const line = (j: JobView): string => [`J${j.id}`, j.partyName, j.description, ...(j.siteAddress ? [j.siteAddress] : []), j.scheduledOn === null ? "no day yet" : `${day(j.scheduledOn)}${j.endsOn ? ` to ${day(j.endsOn)}` : ""} (${j.days.length} ${j.days.length === 1 ? "day" : "days"} of work${j.weekends ? ", weekends too" : ""})`, j.assigneeName ? `${j.assigneeName} is on it` : "nobody on it"].map((x) => x.replace(/[|\n]/g, " ").slice(0, 80)).join(" | ");
+  const calendar = Array.from({ length: WEEKS * 7 }, (_, i) => nextDay(today, i)).map((d) => `${day(d).slice(0, -5)}=${d}`).join(", ");
+  const head = [`Today is ${day(today)} (${today}).`, `Calendar, to look days up in: ${calendar}.`, ...(scope ? [`They are looking at ${pageWords(scope)}${scope.kind === "job" ? ` (J${scope.id})` : ""}.`] : []),
+    ...(people.length ? [`People whose name is like one that was said: ${people.map((p) => `P${p.id} ${p.name} (${p.roles.join(", ")})`).join("; ")}.`] : [])].join("\n");
+  const rows: string[] = []; let room = MOST_TOKENS - tokensOf(head) - 40;
+  for (const j of order) { const l = line(j), t = tokensOf(l) + 1; if (t > room) break; rows.push(l); room -= t; }
+  const kept = order.slice(0, rows.length), leftOut = order.length - kept.length;
+  const text = [head, ...(may.has("job.read") ? [rows.length ? `Open jobs (number | customer | work | place | days | who):\n${rows.join("\n")}${leftOut ? `\nand ${leftOut} more that are not listed.` : ""}` : "There is no open job."] : [])].join("\n");
+  return { text, jobs: kept, people: people.map((p) => ({ id: p.id, name: p.name, roles: p.roles })), leftOut };
+}

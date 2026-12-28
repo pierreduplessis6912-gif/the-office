@@ -18,6 +18,12 @@ export function endFor(from: string, count: number, weekends: boolean): string {
   let d = from; for (let n = 1; n < count; ) { d = nextDay(d); if (weekends || !isWeekend(d)) n++; }
   return d;
 }
+/** Why [iso] is no day a job can be put on, or null: a real day, not gone by, and within two years. */
+export function dayTrouble(iso: string, today: string): string | null {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`) : null;
+  if (!d || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== iso) return "no such day";
+  return iso < today ? "gone by" : iso > nextDay(today, 731) ? "too far ahead" : null;
+}
 /** Why these days cannot be, or null. */
 export function daysTrouble(from: string | undefined | null, to: string | undefined | null): string | null {
   if (!to) return null; if (!from) return "say the first day too";

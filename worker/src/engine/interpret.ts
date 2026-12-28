@@ -25,7 +25,7 @@ import { MEMORY_KINDS, terms } from "./memory";
 import type { PageScope } from "./page-look";
 import { MAX_PER_SENTENCE, MAX_REMINDER_CHARS, isPageKey } from "./reminders";
 import { allJobs } from "./jobs";
-import { JOB_DAY_WORDS, JOB_PERIODS, JOB_WORD, speechFor, type BillLine, type ReminderItem } from "./speech";
+import { JOB_DAY_WORDS, JOB_PERIODS, JOB_WORD, speechFor, type BillLine, type Meant, type ReminderItem } from "./speech";
 import { permissionsFor, type EnginePermission } from "./permissions";
 import { chat } from "../model-routes";
 export { isModelName } from "../model-routes";
@@ -281,7 +281,7 @@ function speechEntry(id: string): Entry {
 /** What was said before The Office asked back, and what it asked: the sentence now is the answer, and the two are read together. */
 export interface Answering { before: string[]; asked: string }
 /** The ONE generic runner for every capability declared in speech.ts: reads each word by its kind, resolves names with the engine's own resolvers, works dates out from today, then goes through the same door as any client. */
-export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false, answering?: Answering): Promise<InterpretOutcome> {
+export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false, answering?: Answering, meant?: Meant): Promise<InterpretOutcome> {
   // quiet: a tool call inside a conversation (converse.ts) that is not understood is told to the model and records nothing
   const no = (): Promise<InterpretOutcome> => quiet ? Promise.resolve({ kind: "not_understood", message: NOT_UNDERSTOOD }) : notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
@@ -524,12 +524,12 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
     const without = (t: string) => [said.customer, values.site].reduce<string>((x, w) => typeof w === "string" && w ? x.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ") : x, t), how = { move: daySlot.move === true };
     for (const t of answering?.before ?? []) days = days ? answered(days, without(t), today, how) : readDays(without(t), today, how);
     if (days && /\bwhich one\b/i.test(answering!.asked)) pickOn = readDays(without(text), today, how).days.on;   // the answer says which job, not which days
-    else days = days ? answered(days, without(text), today, how) : readDays(without(text), today, how);
+    else days = days ? answered(days, without(text), today, { ...how, ...(meant ? { asked: answering!.asked } : {}) }) : readDays(without(text), today, how);
     // the model says that days were said and the engine finds none: its own invention is not understood, words it copied are asked about; neither is dropped
     const hint = typeof args.when === "string" ? args.when.trim() : "", flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
     if (hint && !daySlot.names && Object.keys(days?.days ?? {}).length === 0 && !days?.ask) return flat(whole).includes(flat(hint)) ? refusedAs("invalid_input", `Which day do you mean by "${hint}"?`) : no();
   }
-  const ctx = { env, member, today, days, pickOn, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
+  const ctx = { env, member, today, days, pickOn, meant, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
   if (s.direct) {
     try {
       const done = await s.direct(values, ctx);
@@ -584,7 +584,7 @@ export async function usable(env: Env, member: Member, opts?: InterpretOptions):
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
 /** The page the person is on, passed with the sentence as a hint (never a fence): page-look.ts. */
 export { PAGE_KINDS, validScope, type PageScope } from "./page-look";
-export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string }
+export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string; /** already read by understand.ts: no model is asked here */ given?: { capability: string; arguments: Record<string, unknown>; via: string; answering?: Answering; meant?: Meant } }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
   return [
@@ -656,6 +656,11 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
     if (r.status === "held") return await notUnderstood(env, member, text);
     // the door was asked with the first capability only to answer honestly and leave what was said; its words name that one capability (a payment), which would be wrong for the whole assistant, so the message is general
     return { kind: "refused", code: r.code, message: r.code === "not_permitted" ? "Asking The Office needs permission this member does not have, so nothing was done." : r.code === "capability_unavailable" ? "The Office is not switched on for this business yet, so nothing was done." : r.message };
+  }
+  if (opts?.given) {
+    const g = opts.given, entry = entries.find((e) => e.id === g.capability), say = speechFor(g.capability); trace.via = g.via;
+    if (!entry || !say || Object.keys(g.arguments).some((k) => !Object.keys(entry.arguments).includes(k))) return { kind: "not_understood", message: NOT_UNDERSTOOD };
+    return runSpeech(env, member, say, g.arguments, text, today, { capability: g.capability, interpreter: "model" }, opts.scope, true, g.answering, g.meant);
   }
   const { content, why, via } = await askModel(env, entries, text, opts);
   trace.via = via;

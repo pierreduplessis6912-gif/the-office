@@ -7,6 +7,7 @@ import { interpretSentence, type InterpretResult, type PageScope } from "./inter
 import type { Member } from "./operations";
 import { VENTS } from "./moments";
 import { speechFor } from "./speech";
+import { aboutJobs, understand } from "./understand";
 
 /** A sentence that tells The Office to do something: read by the quick reader first, whatever else is in it ("remind me to compare the quotes"). */
 const TELLS = /^\s*(?:please\s+|(?:can|could) (?:you|we|i)\s+(?:please\s+)?|let'?s\s+)?(?:quote\s+(?!\d|#|number|no\b)|(?:make|do|give|write|prepare)\s+(?:me\s+)?(?:an?|the)\s+(?:new\s+|quick\s+)?quot(?:e|ation)\b(?!\s*#?\d)|open|go to|take me to|bring up|pull up|remind|remember|note|record|add|book|issue|spent|paid|received|move|count|reserve|register|log)\b/i;
@@ -36,19 +37,33 @@ export function wayFor(text: string, history: readonly Turn[], page?: PageScope)
   return history.length > 0 && LEANS.test(text) ? "conversation" : "quick";
 }
 
-export type AskOutcome = { layer: "quick"; quick: InterpretResult } | { layer: "conversation"; talk: ConverseOutcome };
-export async function ask(env: Env, member: Member, text: unknown, today: string, opts: { history: Turn[]; scope?: PageScope; previous?: string; model?: string }): Promise<AskOutcome> {
+/** [sent]: about how many tokens went to the model that has the briefing. */
+export type AskOutcome = ({ layer: "quick"; quick: InterpretResult } | { layer: "conversation"; talk: ConverseOutcome }) & { sent?: number; /** why it went on with the full list */ passed?: string };
+export async function ask(env: Env, member: Member, text: unknown, today: string, opts: { history: Turn[]; scope?: PageScope; previous?: string; model?: string; /** a rehearsal only: as it was before the briefing, to compare */ without?: boolean }): Promise<AskOutcome> {
   const talk = (): Promise<ConverseOutcome> => converse(env, member, text, today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
+  let sent: { sent?: number; passed?: string } = {};
+  // something is to be done to a job: read by the model that has the briefing first (understand.ts). It asks, or what it took is checked and held; what it cannot place goes on as before
+  if (!opts.without && typeof text === "string" && aboutJobs(text, opts.history, opts.scope)) {
+    const u = await understand(env, member, text.trim(), today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
+    if ("ask" in u) return { layer: "conversation", talk: { kind: "conversed", text: u.ask, via: u.via, reads: [], held: [], steps: 1, asked: true }, sent: u.sent };
+    if ("do" in u) {
+      const q = await interpretSentence(env, member, text, today, { explain: true, ...(opts.scope ? { scope: opts.scope } : {}), given: u.do });
+      // the engine's own question is a turn in the talk, like the model's
+      if (q.kind === "refused" && q.message.endsWith("?")) return { layer: "conversation", talk: { kind: "conversed", text: q.message, via: "engine", reads: [], held: [], steps: 1, asked: true }, sent: u.sent };
+      if (q.kind !== "not_understood" && !stuck(q)) return { layer: "quick", quick: q, sent: u.sent };
+    }
+    sent = { sent: u.sent, passed: "none" in u ? u.why : "do" in u ? `${u.do.capability} was not understood` : "" };
+  }
   const open = typeof text === "string" && wayFor(text, opts.history, opts.scope) === "conversation";
   if (open) {
     const t = await talk();
     // the conversation could not be had: the quick reader may still know the one thing that was asked
-    if (t.kind === "conversed") return { layer: "conversation", talk: t };
+    if (t.kind === "conversed") return { layer: "conversation", talk: t, ...sent };
   }
   const quick = await interpretSentence(env, member, text, today, { explain: true, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.previous ? { previous: opts.previous } : {}), ...(opts.model ? { model: opts.model } : {}) });
-  if (open || !stuck(quick)) return { layer: "quick", quick };
+  if (open || !stuck(quick)) return { layer: "quick", quick, ...sent };
   const t = await talk();
-  return t.kind === "conversed" && (t.text !== null || t.reads.length > 0 || t.held.length > 0) ? { layer: "conversation", talk: t } : { layer: "quick", quick };
+  return t.kind === "conversed" && (t.text !== null || t.reads.length > 0 || t.held.length > 0) ? { layer: "conversation", talk: t, ...sent } : { layer: "quick", quick, ...sent };
 }
 
 /** The quick reader did not place it, or it was a question whose one lookup came to nothing (a name it does not have, a page it is not on). A change that was refused is never tried again another way: its reason is the answer. */
