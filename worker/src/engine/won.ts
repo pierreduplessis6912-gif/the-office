@@ -4,6 +4,7 @@
 //  - The parts of a quotation come to the quotation, to the cent. VAT is rounded on each line, so the split is chosen such that the deposit and the balance add up again (deposit.ts).
 //  - A credited or reversed invoice no longer counts, so what it was for can be invoiced again.
 import type { Env } from "../types";
+import { lastDay, nextDay } from "./job-days";
 import { once } from "./once";
 import { planMaterial } from "./quote-order";
 import { oneOfMany } from "./once";
@@ -151,10 +152,10 @@ export async function invoiceQuotation(env: Env, v: QuoteInvoiceInput, ctx: Ctx)
 }
 
 /** How long a yes with nothing done about it is mentioned: an older one was dealt with some other way. */
-const FRESH_DAYS = 21;
+const FRESH_DAYS = 21, ARRIVE_DAYS = 2, FORGOTTEN_DAYS = 60;
 /** Quotations that wait for somebody: the customer said yes on their page and nobody approved it, accepted with nothing made from them yet, or the job marked done with part still to be invoiced. */
-export type Waiting = "said_yes" | "nothing_yet" | "material" | "job" | "balance";
-export interface WonItem { what: Waiting; taken: string | null; id: number; number: number; customer: string; grossMinor: number; leftMinor: number; /** The deposit, or all of it, is in. */ paid: boolean }
+export type Waiting = "said_yes" | "nothing_yet" | "material" | "job" | "days" | "arrive" | "finish" | "planned" | "balance";
+export interface WonItem { what: Waiting; taken: string | null; id: number; number: number; customer: string; grossMinor: number; leftMinor: number; /** The deposit, or all of it, is in. */ paid: boolean; /** The job made of it, and its days. */ jobId?: number; from?: string; to?: string }
 /** Every quotation a customer said yes to that still needs somebody, and for what. One that is on its way is never left out because a step was done: it stays until the work is planned, the material is dealt with and all of it is invoiced (Pierre, 2026-12-28: "after the 80% deposit request was sent, the path went dead"). */
 export const wonWaiting = (env: Env, today: string): Promise<WonItem[]> => once(env, `won waiting ${today}`, () => readWaiting(env, today));
 async function readWaiting(env: Env, today: string): Promise<WonItem[]> {
@@ -167,22 +168,30 @@ async function readWaiting(env: Env, today: string): Promise<WonItem[]> {
   }
   for (const e of await many<{ id: number; at: string }>(env, "SELECT json_extract(payload_json, '$.documentId') AS id, substr(occurred_at, 1, 10) AS at FROM eng_event WHERE type = 'quotation.accepted' ORDER BY id")) {
     const q = await quotationSummary(env, e.id); if (!q || !(await isEffective(env, "document", q.id))) continue;
-    const made = await invoicesOf(env, q.id), left = q.grossMinor - made.reduce((t, i) => t + i.grossMinor - i.creditedMinor, 0), step = await nextStep(env, q, e.at, since, made, left);
+    const made = await invoicesOf(env, q.id), left = q.grossMinor - made.reduce((t, i) => t + i.grossMinor - i.creditedMinor, 0), step = await nextStep(env, q, e.at, since, today, made, left);
     if (step) out.push({ ...step, taken: null, id: q.id, number: await knownNumber(env, q), customer: (await partyProfile(env, q.partyId))?.name ?? "A customer", grossMinor: q.grossMinor, leftMinor: left });
   }
   return out;
 }
-async function nextStep(env: Env, q: QuotationSummary, acceptedOn: string, since: string, made: Awaited<ReturnType<typeof invoicesOf>>, left: number): Promise<{ what: Waiting; paid: boolean } | null> {
+async function nextStep(env: Env, q: QuotationSummary, acceptedOn: string, since: string, today: string, made: Awaited<ReturnType<typeof invoicesOf>>, left: number): Promise<Pick<WonItem, "what" | "paid" | "jobId" | "from" | "to"> | null> {
   const jobId = await jobOf(env, q.id), job = jobId === null ? null : await jobOrThrow(env, jobId), first = made.find((i) => i.part !== "balance" && i.creditedMinor < i.grossMinor), paid = first !== undefined && first.outstandingMinor === 0;
-  if (job?.completed) return made.length && left > 0 ? { what: "balance", paid } : null;
-  if (!made.length) return job === null && acceptedOn >= since && !(await many(env, "SELECT 1 AS x FROM eng_document WHERE kind = 'invoice' AND party_id = ? AND issued_on >= ? AND json_extract(terms_json, '$.quotation.id') IS NULL LIMIT 1", q.partyId, acceptedOn)).length ? { what: "nothing_yet", paid } : null;
-  // money was asked for: the newest of that and of what was paid decides whether it is still news
-  const ids = made.map((i) => i.id), pays = (await many<{ d: string | null; m: number | null }>(env, `SELECT MAX(mm.occurred_on) AS d, MAX(a.event_id) AS m FROM eng_allocation a JOIN eng_money_movement mm ON mm.id = a.movement_id WHERE a.document_id IN (${ids.map(() => "?").join(",")})`, ...ids))[0];
-  if ([...made.map((i) => i.issuedOn), pays?.d ?? ""].sort().pop()! < since || job?.cancelled) return null;
+  // an invoice typed by hand for the same customer since: it may well be for this, so nothing is said about invoicing it again
+  const byHand = async () => (await many(env, "SELECT 1 AS x FROM eng_document WHERE kind = 'invoice' AND party_id = ? AND issued_on >= ? AND json_extract(terms_json, '$.quotation.id') IS NULL LIMIT 1", q.partyId, acceptedOn)).length > 0;
+  if (job?.completed) return left > 0 && (made.length > 0 || !(await byHand())) ? { what: "balance", paid } : null;
+  if (!made.length && job === null) return acceptedOn >= since && !(await byHand()) ? { what: "nothing_yet", paid } : null;
+  if (job?.cancelled) return null;
   // paid, and the material was never dealt with. A job planned after the money came in means that somebody passed that step by.
-  const planned = jobId === null ? null : (await many<{ e: number }>(env, "SELECT event_id AS e FROM eng_job_link WHERE document_id = ?", q.id))[0]?.e ?? null;
-  if (paid && (planned === null || (pays?.m ?? 0) > planned)) { const m = await planMaterial(env, { quotationId: q.id }); if (!m.made.length && m.rows.some((r) => r.toBuyMilli > 0 && r.asks !== "price")) return { what: "material", paid }; }
-  return job === null && !(paid && left <= 0) ? { what: "job", paid } : null;   // all of it paid and never a job: it was only supplied
+  const ids = made.map((i) => i.id), pays = ids.length ? (await many<{ d: string | null; m: number | null }>(env, `SELECT MAX(mm.occurred_on) AS d, MAX(a.event_id) AS m FROM eng_allocation a JOIN eng_money_movement mm ON mm.id = a.movement_id WHERE a.document_id IN (${ids.map(() => "?").join(",")})`, ...ids))[0] : null;
+  const fresh = [...made.map((i) => i.issuedOn), pays?.d ?? ""].sort().pop()! >= since, planned = jobId === null ? null : (await many<{ e: number }>(env, "SELECT event_id AS e FROM eng_job_link WHERE document_id = ?", q.id))[0]?.e ?? null;
+  if (fresh && paid && (planned === null || (pays?.m ?? 0) > planned)) { const m = await planMaterial(env, { quotationId: q.id }); if (!m.made.length && m.rows.some((r) => r.toBuyMilli > 0 && r.asks !== "price")) return { what: "material", paid }; }
+  if (job === null) return fresh && !(paid && left <= 0) ? { what: "job", paid } : null;   // all of it paid and never a job: it was only supplied
+  // the job is planned: it comes back when it has no days, when material is still on its way as it starts, and on its last day (Pierre, 2026-12-28: "the job itself goes nowhere")
+  const on = { paid, jobId: jobId!, ...(job.scheduledOn ? { from: job.scheduledOn, to: lastDay(job)! } : {}) };
+  if (job.scheduledOn === null) return { what: "days", ...on };
+  if (today > nextDay(lastDay(job)!, FORGOTTEN_DAYS)) return null;   // it is only an overdue job now, and said as one
+  if (today >= lastDay(job)!) return { what: "finish", ...on };
+  if (today >= nextDay(job.scheduledOn, -ARRIVE_DAYS) && (await planMaterial(env, { quotationId: q.id })).rows.some((r) => r.comingMilli > 0)) return { what: "arrive", ...on };
+  return { what: "planned", ...on };
 }
 
 /** The words under an invoice for part of a quotation: what the whole came to, what was invoiced before, and what is still to come after this one. */

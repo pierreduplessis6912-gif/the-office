@@ -25,7 +25,7 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.stock.adjust": ["adjustedOn", "quantityMilli", "note"], "engine.stock.reserve": ["reservedOn", "quantityMilli", "forRef", "note"], "engine.stock.release": ["reason", "releasedOn"], "engine.stock.return": ["returnedOn", "quantityMilli", "note"],
   "engine.stock.reverse": ["reason", "reversedOn"], "engine.stock.write_down": ["amountMinor", "evidence", "writtenDownOn"],
   "engine.item.create": ["sku", "name", "reorderLevelMilli", "reorderQtyMilli"], "engine.item.revise": ["name", "reorderLevelMilli", "reorderQtyMilli"], "engine.item.price": ["unitPriceMinor", "effectiveFrom", "note"], "engine.location.create": ["name"],
-  "engine.job.create": ["description", "siteAddress", "scheduledOn"], "engine.job.schedule": ["scheduledOn"], "engine.job.cancel": ["reason"], "engine.job.snag_raise": ["note"], "engine.job.log_time": ["workedOn", "note"],
+  "engine.job.create": ["description", "siteAddress", "scheduledOn", "endsOn"], "engine.job.schedule": ["scheduledOn", "endsOn"], "engine.job.cancel": ["reason"], "engine.job.snag_raise": ["note"], "engine.job.log_time": ["workedOn", "note"],
   "engine.lead.create": ["name", "description", "phone", "email", "estimateMinor"], "engine.lead.edit": ["name", "description", "phone", "email", "estimateMinor"], "engine.lead.lose": ["reason"],
   "engine.case.open": ["description", "siteAddress"], "engine.case.edit": ["description", "siteAddress"], "engine.case.resolve": ["resolution"],
   "engine.asset.register": ["name", "identifier", "since"], "engine.asset.edit": ["name", "identifier"], "engine.asset.service": ["on", "note"], "engine.asset.retire": ["reason"],

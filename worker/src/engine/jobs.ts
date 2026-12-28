@@ -6,6 +6,7 @@ import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { jobDocuments, sharesOf, verifyShares } from "./job-shares";
 import { allProfiles, partyProfile } from "./parties";
+import { daysTrouble, endFor, lastDay, workDays } from "./job-days";
 import { once, rowsOf } from "./once";
 import { allQuotations, checkDate, quotationSummary } from "./quotations";
 import { allocatedToDocument, documentTotals, isEffective } from "./ledger";
@@ -16,7 +17,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export interface JobInput { partyId: number; description: string; siteAddress?: string; scheduledOn?: string; assigneeId?: number; reference?: string; /** The accepted quotation this job is the work of: it and the invoices made from it are tied to the job in the same step. */ quotationId?: number }
+export interface JobInput { partyId: number; description: string; siteAddress?: string; scheduledOn?: string; /** Its last day, when it takes more than one (job-days.ts). */ endsOn?: string; weekends?: true; assigneeId?: number; reference?: string; /** The accepted quotation this job is the work of: it and the invoices made from it are tied to the job in the same step. */ quotationId?: number }
 export const JOB_EVENTS = ["job.created", "job.scheduled", "job.assigned", "job.cancelled", "job.linked", "job.completed", "job.snag_raised", "job.snag_closed", "job.time_logged", "job.time_voided"] as const;
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
@@ -25,9 +26,18 @@ const text = (v: unknown, label: string, max: number): Checked<string> => {
   return t.length > max ? { ok: false, reason: `${label} must be at most ${max} characters` } : { ok: true, value: t };
 };
 
+/** The last day and the weekends as somebody said them. The same day twice is a job of one day. */
+function endOf(v: Record<string, unknown>, from: string | undefined): Checked<{ endsOn: string | null; weekends: boolean }> {
+  if (v.weekends !== undefined && typeof v.weekends !== "boolean") return { ok: false, reason: "weekends must be true or false" };
+  if (v.endsOn === undefined || v.endsOn === null) return { ok: true, value: { endsOn: null, weekends: false } };
+  const d = checkDate(v.endsOn, "endsOn"); if (!d.ok) return d;
+  const why = daysTrouble(from, d.value); if (why) return { ok: false, reason: why };
+  return { ok: true, value: d.value === from ? { endsOn: null, weekends: false } : { endsOn: d.value, weekends: v.weekends === true } };
+}
+
 export function checkJobInput(v: unknown): Checked<JobInput> {
   if (!isObj(v)) return { ok: false, reason: "the job must be an object" };
-  const stray = Object.keys(v).find((k) => !["partyId", "description", "siteAddress", "scheduledOn", "assigneeId", "reference", "quotationId"].includes(k));
+  const stray = Object.keys(v).find((k) => !["partyId", "description", "siteAddress", "scheduledOn", "endsOn", "weekends", "assigneeId", "reference", "quotationId"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a job` };
   if (!whole(v.partyId)) return { ok: false, reason: "partyId must be a record number" };
   const d = text(v.description, "description", 200); if (!d.ok) return d;
@@ -35,19 +45,22 @@ export function checkJobInput(v: unknown): Checked<JobInput> {
   if (v.siteAddress !== undefined) { const s = text(v.siteAddress, "siteAddress", 200); if (!s.ok) return s; out.siteAddress = s.value; }
   if (v.reference !== undefined) { const r = text(v.reference, "reference", 60); if (!r.ok) return r; out.reference = r.value; }
   if (v.scheduledOn !== undefined) { const s = checkDate(v.scheduledOn, "scheduledOn"); if (!s.ok) return s; out.scheduledOn = s.value; }
+  const e = endOf(v, out.scheduledOn); if (!e.ok) return e; if (e.value.endsOn) out.endsOn = e.value.endsOn; if (e.value.weekends) out.weekends = true;
   if (v.assigneeId !== undefined) { if (!whole(v.assigneeId)) return { ok: false, reason: "assigneeId must be a record number" }; out.assigneeId = v.assigneeId; }
   if (v.quotationId !== undefined) { if (!whole(v.quotationId)) return { ok: false, reason: "quotationId must be a record number" }; out.quotationId = v.quotationId; }
   return { ok: true, value: out };
 }
 
-export function checkScheduleInput(v: unknown): Checked<{ jobId: number; scheduledOn: string | null }> {
+export interface ScheduleInput { jobId: number; scheduledOn: string | null; /** Left out: it keeps as many days as it had. Null: one day. */ endsOn?: string | null; weekends?: boolean }
+export function checkScheduleInput(v: unknown): Checked<ScheduleInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => !["jobId", "scheduledOn"].includes(k));
+  const stray = Object.keys(v).find((k) => !["jobId", "scheduledOn", "endsOn", "weekends"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
-  if (v.scheduledOn === null) return { ok: true, value: { jobId: v.jobId, scheduledOn: null } };
+  if (v.scheduledOn === null) return v.endsOn === undefined || v.endsOn === null ? { ok: true, value: { jobId: v.jobId, scheduledOn: null } } : { ok: false, reason: "say the first day too" };
   const d = checkDate(v.scheduledOn, "scheduledOn"); if (!d.ok) return d;
-  return { ok: true, value: { jobId: v.jobId, scheduledOn: d.value } };
+  const e = endOf(v, d.value); if (!e.ok) return e;
+  return { ok: true, value: { jobId: v.jobId, scheduledOn: d.value, ...(v.endsOn !== undefined ? { endsOn: e.value.endsOn, weekends: e.value.weekends } : {}) } };
 }
 
 export function checkAssignInput(v: unknown): Checked<{ jobId: number; assigneeId: number | null }> {
@@ -72,7 +85,7 @@ export function checkCancelInput(v: unknown): Checked<{ jobId: number; reason: s
 // ---- the state of a job, derived ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 export interface JobView {
   id: number; partyId: number; partyName: string; description: string; siteAddress: string | null; reference: string | null;
-  scheduledOn: string | null; assigneeId: number | null; assigneeName: string | null; status: "open" | "done" | "cancelled"; cancelledReason: string | null; overdue: boolean;
+  scheduledOn: string | null; endsOn: string | null; weekends: boolean; /** Every day somebody works on it. */ days: string[]; assigneeId: number | null; assigneeName: string | null; status: "open" | "done" | "cancelled"; cancelledReason: string | null; overdue: boolean;
   money: JobMoney; snags: Snag[]; openSnags: number; markedDone: boolean;
 }
 // A snag is a small note on a job (a scratch near the door) that stays open until it is closed. Its number is the number of the event that raised it. An open snag stops a job showing as done.
@@ -83,17 +96,17 @@ export interface Snag { id: number; note: string; open: boolean }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
 export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), so payment says nothing about the work. */ aheadOfWork?: true }
-interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
+interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; endsOn: string | null; weekends: boolean; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
 
 async function foldAll(env: Env): Promise<Folded[]> { return [...(await once(env, "jobs", () => foldJobs(env)))]; }
 async function foldJobs(env: Env): Promise<Folded[]> {
   const jobs = await many<{ id: number; party_id: number; event_id: number }>(env, "SELECT id, party_id, event_id FROM eng_job ORDER BY id");
   if (jobs.length === 0) return [];
   const byCreate = new Map<number, Folded>();
-  const byId = new Map<number, Folded>();
+  const byId = new Map<number, Folded>(), days = (f: Folded, p: Record<string, unknown>) => { f.scheduledOn = typeof p.scheduledOn === "string" ? p.scheduledOn : null; f.endsOn = f.scheduledOn !== null && typeof p.endsOn === "string" ? p.endsOn : null; f.weekends = f.endsOn !== null && p.weekends === true; };
   const events = await many<{ id: number; type: string; reason: string | null; payload_json: string }>(env, `SELECT id, type, reason, payload_json FROM eng_event WHERE type IN (${JOB_EVENTS.map(() => "?").join(", ")}) ORDER BY id`, ...JOB_EVENTS);
   const parse = (s: string): Record<string, unknown> => { try { const p = JSON.parse(s); return isObj(p) ? p : {}; } catch { return {}; } };
-  for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, reference: null, scheduledOn: null, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [], time: [] });
+  for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, reference: null, scheduledOn: null, endsOn: null, weekends: false, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [], time: [] });
   for (const e of events) {
     const p = parse(e.payload_json);
     if (e.type === "job.created") {
@@ -101,14 +114,14 @@ async function foldJobs(env: Env): Promise<Folded[]> {
       f.description = typeof p.description === "string" ? p.description : "";
       f.siteAddress = typeof p.siteAddress === "string" ? p.siteAddress : null;
       f.reference = typeof p.reference === "string" ? p.reference : null;
-      f.scheduledOn = typeof p.scheduledOn === "string" ? p.scheduledOn : null;
+      days(f, p);
       f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
       byId.set(f.id, f);
       continue;
     }
     const f = typeof p.jobId === "number" ? byId.get(p.jobId) : undefined;
     if (!f) continue;
-    if (e.type === "job.scheduled") f.scheduledOn = typeof p.scheduledOn === "string" ? p.scheduledOn : null;
+    if (e.type === "job.scheduled") days(f, p);
     else if (e.type === "job.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
     else if (e.type === "job.cancelled") { f.cancelled = true; f.reason = e.reason; }
     else if (e.type === "job.completed") f.completed = true;
@@ -143,9 +156,9 @@ export async function allJobs(env: Env, filter: JobFilter, today: string): Promi
     const status = f.cancelled ? "cancelled" : done ? "done" : "open";
     if (want !== "any" && want !== status) continue;
     if ((filter.from !== undefined || filter.to !== undefined) && f.scheduledOn === null) continue;
-    if (filter.from !== undefined && f.scheduledOn !== null && f.scheduledOn < filter.from) continue;
+    if (filter.from !== undefined && f.scheduledOn !== null && lastDay(f)! < filter.from) continue;
     if (filter.to !== undefined && f.scheduledOn !== null && f.scheduledOn > filter.to) continue;
-    out.push({ id: f.id, partyId: f.partyId, partyName: profiles.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, reference: f.reference, scheduledOn: f.scheduledOn, assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : profiles.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, cancelledReason: f.reason, overdue: status === "open" && f.scheduledOn !== null && f.scheduledOn < today, money, snags: f.snags, openSnags: f.snags.filter((s) => s.open).length, markedDone: f.completed });
+    out.push({ id: f.id, partyId: f.partyId, partyName: profiles.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, reference: f.reference, scheduledOn: f.scheduledOn, endsOn: f.endsOn, weekends: f.weekends, days: workDays(f), assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : profiles.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, cancelledReason: f.reason, overdue: status === "open" && f.scheduledOn !== null && lastDay(f)! < today, money, snags: f.snags, openSnags: f.snags.filter((s) => s.open).length, markedDone: f.completed });
   }
   return out.sort((a, b) => (a.scheduledOn === null ? 1 : 0) - (b.scheduledOn === null ? 1 : 0) || (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? "") || a.id - b.id);
 }
@@ -213,12 +226,14 @@ export async function papersOfQuotation(env: Env, quotationId: number): Promise<
   return out;
 }
 
-export async function planSchedule(env: Env, input: { jobId: number; scheduledOn: string | null }): Promise<{ jobId: number; scheduledOn: string | null; previousOn: string | null }> {
+export async function planSchedule(env: Env, input: ScheduleInput): Promise<{ jobId: number; scheduledOn: string | null; endsOn: string | null; weekends: boolean; previousOn: string | null; previousEnd: string | null }> {
   const c = checkScheduleInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
-  const f = await jobOrThrow(env, c.value.jobId);
+  const f = await jobOrThrow(env, c.value.jobId), v = c.value;
   if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so it cannot be scheduled.");
-  if (f.scheduledOn === c.value.scheduledOn) throw new EngineError("invalid_state", c.value.scheduledOn === null ? "That job has no date already." : `That job is already on ${c.value.scheduledOn}. Nothing was changed.`);
-  return { jobId: f.id, scheduledOn: c.value.scheduledOn, previousOn: f.scheduledOn };
+  // moved to another day and nothing said about how long: it takes as many days as it did
+  const keep = v.scheduledOn !== null && v.endsOn === undefined && f.endsOn !== null, weekends = keep ? f.weekends : v.weekends === true, endsOn = keep ? endFor(v.scheduledOn!, workDays(f).length, weekends) : v.endsOn ?? null;
+  if (f.scheduledOn === v.scheduledOn && f.endsOn === endsOn && f.weekends === weekends) throw new EngineError("invalid_state", v.scheduledOn === null ? "That job has no date already." : `That job is already on ${v.scheduledOn}${endsOn ? ` to ${endsOn}` : ""}. Nothing was changed.`);
+  return { jobId: f.id, scheduledOn: v.scheduledOn, endsOn, weekends, previousOn: f.scheduledOn, previousEnd: f.endsOn };
 }
 
 export async function planAssign(env: Env, input: { jobId: number; assigneeId: number | null }): Promise<{ jobId: number; assigneeId: number | null; previousId: number | null }> {

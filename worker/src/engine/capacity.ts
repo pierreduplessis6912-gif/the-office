@@ -82,7 +82,7 @@ export async function capacityFor(env: Env, range: { from: string; to: string; a
   const installers = people.map((p) => {
     const mine = off.filter((o) => o.partyId === p.id);
     const days = dates.map((date): DayView => {
-      const js = jobs.filter((j) => j.assigneeId === p.id && j.scheduledOn === date).map((j) => ({ id: j.id, customer: j.partyName, description: j.description }));
+      const js = jobs.filter((j) => j.assigneeId === p.id && j.days.includes(date)).map((j) => ({ id: j.id, customer: j.partyName, description: j.description }));
       const isOff = mine.some((o) => o.from <= date && date <= o.to);
       const conflict = isOff && js.length > 0 ? "off_but_booked" : js.length > 1 ? "double_booked" : null;
       if (conflict) conflicts.push({ installerId: p.id, installer: p.name, date, kind: conflict, jobIds: js.map((j) => j.id) });
@@ -90,7 +90,7 @@ export async function capacityFor(env: Env, range: { from: string; to: string; a
     });
     return { id: p.id, name: p.name, days, timeOff: mine.map((o) => ({ id: o.id, from: o.from, to: o.to, note: o.note })) };
   });
-  const unassigned = range.assigneeId !== undefined ? [] : jobs.filter((j) => j.assigneeId === null && j.scheduledOn !== null).map((j) => ({ id: j.id, date: j.scheduledOn as string, customer: j.partyName, description: j.description }));
+  const unassigned = range.assigneeId !== undefined ? [] : jobs.filter((j) => j.assigneeId === null && j.days.some((d) => d >= from && d <= to)).map((j) => ({ id: j.id, date: j.days.find((d) => d >= from)!, customer: j.partyName, description: j.description }));
   return { from, to, installers, unassigned, conflicts };
 }
 

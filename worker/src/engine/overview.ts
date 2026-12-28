@@ -54,7 +54,7 @@ export async function partyOverview(env: Env, viewer: ViewerContext, party: Part
     const open = jobs.filter((j) => j.status === "open");
     out.jobs = {
       openCount: open.length, doneCount: jobs.filter((j) => j.status === "done").length, cancelledCount: jobs.filter((j) => j.status === "cancelled").length,
-      open: open.slice(0, LIST_MAX).map((j) => ({ ref: { kind: "job", id: j.id }, description: j.description, scheduledOn: j.scheduledOn, assignee: j.assigneeName, overdue: j.overdue, openSnags: j.openSnags })),
+      open: open.slice(0, LIST_MAX).map((j) => ({ ref: { kind: "job", id: j.id }, description: j.description, scheduledOn: j.scheduledOn, ...(j.endsOn ? { endsOn: j.endsOn } : {}), assignee: j.assigneeName, overdue: j.overdue, openSnags: j.openSnags })),
       readWith: "jobs.find", derivedBy: "jobs.allJobs",
     };
     sections.push("jobs");

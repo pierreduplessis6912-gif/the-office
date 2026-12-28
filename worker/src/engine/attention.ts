@@ -5,6 +5,7 @@ import { claimsWaiting, paidNews } from "./pay-claims";
 import { wonWaiting } from "./won";
 import type { Env } from "../types";
 import { allBills } from "./bills";
+import { lastDay } from "./job-days";
 import { allJobs } from "./jobs";
 import { allQuotations } from "./quotations";
 import { outstandingForParty } from "./ledger";
@@ -81,10 +82,11 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     }
   }
 
+  const won = may("quotes.next", "quotation.read") && (viewer.perms as ReadonlySet<string>).has("receivables.read") ? await wonWaiting(env, today) : [], asked = new Set(won.filter((w) => w.what === "finish").map((w) => w.jobId));   // one line for one job
   if (may("jobs.find", "job.read")) {
     for (const j of await allJobs(env, { status: "any" }, today)) {
       if (j.status === "cancelled") continue;
-      if (j.overdue) out.push({ kind: "job_overdue", title: `${j.partyName}: ${j.description} is overdue`, detail: `It was set for ${j.scheduledOn}, ${daysBetween(j.scheduledOn as string, today)} days ago, and is not done.`, ref: { kind: "job", id: j.id }, dueOn: j.scheduledOn, amountMinor: null });
+      if (j.overdue && !asked.has(j.id)) out.push({ kind: "job_overdue", title: `${j.partyName}: ${j.description} is overdue`, detail: `${j.endsOn ? "Its last day was" : "It was set for"} ${lastDay(j)}, ${daysBetween(lastDay(j) as string, today)} days ago, and is not done.`, ref: { kind: "job", id: j.id }, dueOn: lastDay(j), amountMinor: null });
       for (const s of j.snags) if (s.open) out.push({ kind: "job_snag", title: `${j.partyName}: ${j.description} has a snag`, detail: s.note, ref: { kind: "job", id: j.id }, dueOn: null, amountMinor: null });
     }
   }
@@ -126,10 +128,12 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
   }
 
   // a yes that nobody has done anything about, and work that is done with money still to be invoiced (won.ts)
-  if (may("quotes.next", "quotation.read") && (viewer.perms as ReadonlySet<string>).has("receivables.read")) for (const w of await wonWaiting(env, today)) {
+  for (const w of won) {
     const who = `${w.customer}: quotation #${w.number}`;
     if (w.what === "said_yes") out.push({ kind: "quote_chosen", title: `${w.customer} said yes${w.taken ? ` to ${w.taken}` : ""}`, detail: `${who.slice(w.customer.length + 2).replace(/^./, (c) => c.toUpperCase())}, ${rand(w.grossMinor)}. Approve it, and the work can be planned.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor });
     else if (w.what === "nothing_yet") out.push({ kind: "quote_won", title: `${w.customer} said yes, and nothing is planned yet`, detail: `${who} for ${rand(w.grossMinor)} was accepted. Ask for the deposit, or plan the job.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor });
+    else if (w.what === "planned") continue;   // it rests until its days come
+    else if (w.what === "days" || w.what === "arrive" || w.what === "finish") out.push({ kind: "quote_won", title: `${w.customer}: ${w.what === "days" ? "choose the days for the job" : w.what === "arrive" ? "material is still on its way" : "is the work done?"}`, detail: w.what === "days" ? `Quotation #${w.number}. The job is planned, but nobody chose when.` : w.what === "arrive" ? `The work starts on ${w.from}. Ask the supplier when the rest comes, or move the job.` : `${w.to === today ? "Today is its last day" : `Its last day was ${w.to}`}. Mark it done, and what is left can be invoiced.`, ref: { kind: "document", id: w.id }, dueOn: w.what === "finish" ? w.to! : w.what === "arrive" ? w.from! : null, amountMinor: null });
     else if (w.what === "material" || w.what === "job") { if (w.what === "job" || may("quotation.order", "purchase.manage")) out.push({ kind: "quote_won", title: `${w.customer}: ${w.what === "material" ? "order the material" : "plan the job"}`, detail: `Quotation #${w.number} for ${rand(w.grossMinor)}. ${w.paid ? "What you asked for is paid." : "What you asked for is not paid yet."}`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor }); }
     else out.push({ kind: "balance_to_invoice", title: `The work for ${w.customer} is done: ${rand(w.leftMinor)} is still to be invoiced`, detail: `${who}. Invoice the balance.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.leftMinor });
   }

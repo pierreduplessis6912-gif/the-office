@@ -71,7 +71,7 @@ import { partyOverview } from "./overview";
 import { allCases, checkCaseAssignInput, checkCaseEditInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { HISTORY_KINDS, historyOf, type HistoryKind } from "./history";
 import { allLeads, checkAdvanceInput, checkLeadEditInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLeadEdit, planLose, planWin, STAGES, type LeadInput } from "./leads";
-import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput } from "./jobs";
+import { allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput, type ScheduleInput } from "./jobs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
 
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -606,7 +606,7 @@ export const quotationAccept: CapabilityContract<QuotationAccept> = {
 
 // Finding quotations: for one customer or all; by default only the CURRENT ones (not those a revision replaced); status "any" lists the whole history.
 /** What an accepted quotation still needs, in the words of the button that does it. */
-const WAITING_WORDS = { nothing_yet: "Ask for the deposit", material: "Order the material", job: "Plan the job", balance: "Invoice the balance" } as const;
+const WAITING_WORDS = { nothing_yet: "Ask for the deposit", material: "Order the material", job: "Plan the job", days: "Choose the days", arrive: "Material on its way", finish: "Is the work done?", balance: "Invoice the balance" } as const;
 export const quotationsFind: ReadCapability<{ partyId?: number; status?: string }> = {
   id: "quotations.find",
   label: "Finding quotations",
@@ -624,9 +624,9 @@ export const quotationsFind: ReadCapability<{ partyId?: number; status?: string 
     const names = new Map((await allProfiles(env)).map((p) => [p.id, p.name]));
     const hits = (await allQuotations(env, value.partyId !== undefined ? { partyId: value.partyId } : {})).filter((q) => (value.status === undefined ? q.status !== "superseded" : value.status === "any" || q.status === value.status));
     const yes = new Set(((await env.OFFICE_DB.prepare("SELECT DISTINCT json_extract(payload_json, '$.documentId') AS id FROM eng_event WHERE type = 'quotation.chosen'").all<{ id: number }>()).results ?? []).map((r) => Number(r.id)));   // the customer said yes on their page and nobody approved it yet
-    const next = new Map((await wonWaiting(env, businessToday())).filter((x) => x.what !== "said_yes").map((x) => [x.id, WAITING_WORDS[x.what as keyof typeof WAITING_WORDS]]));
+    const won = await wonWaiting(env, businessToday()), next = new Map(won.filter((x) => x.what !== "said_yes" && x.what !== "planned").map((x) => [x.id, WAITING_WORDS[x.what as keyof typeof WAITING_WORDS]])), working = new Map(won.filter((x) => x.what === "planned").map((x) => [x.id, { from: x.from!, to: x.to! }]));
     return {
-      quotations: hits.slice(0, 50).map((q) => ({ next: next.get(q.id) ?? null, saidYes: q.status === "open" && yes.has(q.id), ref: { kind: "document", id: q.id }, id: q.id, number: q.number, partyId: q.partyId, partyName: names.get(q.partyId) ?? null, currency: q.currency, issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, netMinor: q.netMinor, taxMinor: q.taxMinor, grossMinor: q.grossMinor, status: q.status, supersedes: q.supersedes, supersededBy: q.supersededBy })),
+      quotations: hits.slice(0, 50).map((q) => ({ next: next.get(q.id) ?? null, working: working.get(q.id) ?? null, saidYes: q.status === "open" && yes.has(q.id), ref: { kind: "document", id: q.id }, id: q.id, number: q.number, partyId: q.partyId, partyName: names.get(q.partyId) ?? null, currency: q.currency, issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, netMinor: q.netMinor, taxMinor: q.taxMinor, grossMinor: q.grossMinor, status: q.status, supersedes: q.supersedes, supersededBy: q.supersededBy })),
       count: hits.length, truncated: hits.length > 50, derivedBy: "quotations.allQuotations",
     };
   },
@@ -1735,9 +1735,11 @@ export const jobCreate: CapabilityContract<JobInput> = {
   async check(env, value) { await planJob(env, value); },
   async execute(env, v, c) { const r = await facts.createJob(env, v, ctxOf(c, "job.create")); return { jobId: r.jobId, eventId: r.eventId }; },
 };
-export const jobSchedule: CapabilityContract<{ jobId: number; scheduledOn: string | null }> = {
+export const jobSchedule: CapabilityContract<ScheduleInput> = {
   id: "job.schedule", heldType: "engine.job.schedule", label: "Scheduling a job", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkScheduleInput(payload); },
+  // what is approved says its last day too, also when nobody said how long
+  async stamp(env, value) { const p = await planSchedule(env, value); return { jobId: p.jobId, scheduledOn: p.scheduledOn, ...(p.scheduledOn !== null && (p.endsOn !== null || value.endsOn !== undefined) ? { endsOn: p.endsOn, ...(p.weekends ? { weekends: true } : {}) } : {}) }; },
   async check(env, value) { await planSchedule(env, value); },
   async execute(env, v, c) { const r = await facts.scheduleJob(env, v, ctxOf(c, "job.schedule")); return { eventId: r.eventId }; },
 };

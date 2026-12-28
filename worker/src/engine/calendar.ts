@@ -29,7 +29,7 @@ export async function calendarFor(env: Env, viewer: ViewerContext, from: string,
   if (may("jobs.find", "job.read")) {
     kinds.push("job");
     for (const j of await allJobs(env, { status: "open", from, to }, today)) {
-      if (within(j.scheduledOn)) out.push({ kind: "job", day: j.scheduledOn, time: null, title: `${j.partyName}: ${j.description}`, label: j.assigneeName, ref: { kind: "job", id: j.id }, late: j.overdue, amountMinor: null });
+      for (const [n, day] of j.days.entries()) if (within(day)) out.push({ kind: "job", day, time: null, title: `${j.partyName}: ${j.description}`, label: [j.assigneeName, j.days.length > 1 ? `day ${n + 1} of ${j.days.length}` : null].filter(Boolean).join(", ") || null, ref: { kind: "job", id: j.id }, late: j.overdue, amountMinor: null });
     }
   }
   if (may("supplier_invoices.find", "bill.read")) {

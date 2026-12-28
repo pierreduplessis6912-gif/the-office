@@ -47,7 +47,7 @@ import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
 import { planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLeadEdit, planLose, planWin, type LeadInput } from "./leads";
-import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type TimeLogInput } from "./jobs";
+import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type ScheduleInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
 
@@ -160,16 +160,16 @@ export async function addBankAccount(env: Env, input: { name: string }, ctx: Ctx
 export async function createJob(env: Env, input: JobInput, ctx: Ctx): Promise<{ jobId: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     const v = await planJob(tx, input);
-    const eventId = await appendEvent(tx, "job.created", ctx, { partyId: v.partyId, description: v.description, ...(v.siteAddress !== undefined ? { siteAddress: v.siteAddress } : {}), ...(v.reference !== undefined ? { reference: v.reference } : {}), ...(v.scheduledOn !== undefined ? { scheduledOn: v.scheduledOn } : {}), ...(v.assigneeId !== undefined ? { assigneeId: v.assigneeId } : {}) });
+    const eventId = await appendEvent(tx, "job.created", ctx, { partyId: v.partyId, description: v.description, ...(v.siteAddress !== undefined ? { siteAddress: v.siteAddress } : {}), ...(v.reference !== undefined ? { reference: v.reference } : {}), ...(v.scheduledOn !== undefined ? { scheduledOn: v.scheduledOn } : {}), ...(v.endsOn !== undefined ? { endsOn: v.endsOn } : {}), ...(v.weekends ? { weekends: true } : {}), ...(v.assigneeId !== undefined ? { assigneeId: v.assigneeId } : {}) });
     const row = await one<{ id: number }>(tx, "INSERT INTO eng_job (party_id, event_id) VALUES (?, ?) RETURNING id", v.partyId, eventId);
     if (v.quotationId !== undefined) for (const documentId of await papersOfQuotation(tx, v.quotationId)) await linkToJob(tx, { jobId: Number(row!.id), documentId }, ctx);
     return { jobId: Number(row!.id), eventId };
   });
 }
-export async function scheduleJob(env: Env, input: { jobId: number; scheduledOn: string | null }, ctx: Ctx): Promise<{ eventId: number }> {
+export async function scheduleJob(env: Env, input: ScheduleInput, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {
     const p = await planSchedule(tx, input);
-    return { eventId: await appendEvent(tx, "job.scheduled", ctx, { jobId: p.jobId, scheduledOn: p.scheduledOn, previousOn: p.previousOn }) };
+    return { eventId: await appendEvent(tx, "job.scheduled", ctx, { jobId: p.jobId, scheduledOn: p.scheduledOn, ...(p.endsOn ? { endsOn: p.endsOn } : {}), ...(p.weekends ? { weekends: true } : {}), previousOn: p.previousOn, ...(p.previousEnd ? { previousEnd: p.previousEnd } : {}) }) };
   });
 }
 export async function assignJob(env: Env, input: { jobId: number; assigneeId: number | null }, ctx: Ctx): Promise<{ eventId: number }> {
