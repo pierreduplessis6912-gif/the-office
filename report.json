@@ -1,1 +1,20 @@
-[]
+[
+ {
+  "phone": "small",
+  "screen": "97 comparing on a made quote",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "large",
+  "screen": "97 comparing on a made quote",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "letters",
+  "screen": "97 comparing on a made quote",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ }
+]
