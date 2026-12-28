@@ -219,7 +219,7 @@ class MakerWhich extends StatelessWidget {
         key: const Key('maker-which'),
         padding: const EdgeInsets.only(bottom: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Which ${name.toLowerCase()}?', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: OfficeColors.orb)),
+          Text(which.length == 1 ? 'Did you mean this one?' : 'Which ${name.toLowerCase()}?', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: OfficeColors.orb)),
           Wrap(spacing: 8, children: [
             for (final w in which) ActionChip(key: Key('which-${w.itemId}'), label: Text(shortest(w.name, which)), onPressed: () => onChoose(w)),
             ActionChip(key: const Key('which-as-said'), label: const Text('Leave it as I said it'), onPressed: () => onChoose(null)),
