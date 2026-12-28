@@ -21,7 +21,7 @@ His sentence was read wrong that evening: ten days of work from the 4th, and not
 6. A person approves, as ever.
 
 ## Cloudflare only
-The briefing holds names, so its route (`understand`) is one of those that hold records: neither "*" nor a prefix can send it to Moonshot. A sentence that this reader passes on goes to the older quick reader, which sends the sentence without the briefing to Kimi at Moonshot (agreed 2026-11-27).
+The briefing holds names, so its route (`understand.sentence`) is one of those that hold records: neither "*" nor a prefix can send it to Moonshot. A sentence that this reader passes on goes to the older quick reader, which sends the sentence without the briefing to Kimi at Moonshot (agreed 2026-11-27).
 
 ## Size and speed, measured on this machine
 | | 1,300 quotations | 5,478 quotations, five years |
