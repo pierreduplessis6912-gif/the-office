@@ -74,8 +74,10 @@ class _Api extends FixtureEngineApi implements AfterYesApi, MaterialApi, Pending
   }
 
   @override
-  Future<EngineResponse> read(String path) async =>
-      path.startsWith('/engine/export/share') ? _ok(<String, Object?>{'title': 'Order #8', 'to': 'Mill Floors', 'businessName': 'X', 'expiresInSeconds': 5184000}) : super.read(path);
+  Future<EngineResponse> read(String path) async {
+    if (!path.startsWith('/engine/export/share')) return super.read(path);
+    return _ok(<String, Object?>{'title': 'Order #8', 'to': 'Mill Floors', 'businessName': 'X', 'expiresInSeconds': 5184000});
+  }
 }
 
 Future<void> _open(WidgetTester t, _Api api) async {
