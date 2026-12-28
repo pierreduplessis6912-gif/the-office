@@ -3,8 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
-import '../../core/ui/day_field.dart';
+import '../../core/ui/days_field.dart';
 import '../../data/after_yes.dart';
+import '../../data/job_days.dart';
 import '../../slice_model.dart' show randFromMinor;
 import 'percent_step.dart';
 
@@ -133,9 +134,11 @@ class InvoiceLine extends StatelessWidget {
   }
 }
 
+/// The job that was made of it: its days, and the way to it.
 class JobLine extends StatelessWidget {
-  const JobLine({super.key, required this.job, this.onDone});
+  const JobLine({super.key, required this.job, this.onOpen, this.onDays, this.onDone});
   final YesJob job;
+  final VoidCallback? onOpen, onDays;
 
   /// When the red button is about something else, the work can still be done.
   final VoidCallback? onDone;
@@ -143,15 +146,21 @@ class JobLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(plain(job.description), style: const TextStyle(fontSize: 16)),
-        Text(<String>[job.on == null ? 'No day yet' : dayWords(job.on!), if (job.who != null) job.who!, if (job.done) 'done'].join(', '), key: const Key('yes-job'), style: _quiet),
+        Text(<String>[job.on == null ? 'No day yet' : jobDaysWords(job.on!, job.to), if (job.who != null) job.who!, if (job.done) 'done'].join(', '), key: const Key('yes-job'), style: _quiet),
+        if (!job.done) Text(job.on == null ? 'In Jobs. Choose its days and it is on the calendar too.' : 'In Jobs and on the calendar.', key: const Key('yes-job-where'), style: _quiet),
+        Wrap(spacing: 4, children: [
+          if (onOpen != null) TextButton(key: const Key('yes-job-open'), style: _left, onPressed: onOpen, child: const Text('Open the job')),
+          if (onDays != null) TextButton(key: const Key('yes-job-days'), style: _left, onPressed: onDays, child: Text(job.on == null ? 'Choose the days' : 'Change the days')),
+        ]),
         if (onDone != null) TextButton(key: const Key('yes-work-done'), style: _left, onPressed: onDone, child: const Text('The work is done')),
       ]);
 }
 
 /// What the quote does not say about the work: when, and who. The rest is filled in and can be changed.
 class JobPlan extends StatelessWidget {
-  const JobPlan({super.key, required this.words, required this.site, required this.on, required this.people, required this.who, required this.onWho, required this.short});
-  final TextEditingController words, site, on;
+  const JobPlan({super.key, required this.words, required this.site, required this.days, required this.people, required this.who, required this.onWho, required this.short});
+  final TextEditingController words, site;
+  final JobDaysChoice days;
   final List<({int id, String name})> people;
   final int? who;
   final ValueChanged<int?> onWho;
@@ -163,7 +172,7 @@ class JobPlan extends StatelessWidget {
   Widget build(BuildContext context) => short
       ? const Text('When, and who does it.', style: _quiet)
       : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          DayField(key: const Key('yes-day'), controller: on, label: 'Which day', optional: true),
+          DaysField(choice: days, dayKey: const Key('yes-day')),
           if (people.isNotEmpty) ...[
             const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: Text('Who does it', style: _quiet)),
             Wrap(spacing: 8, children: [for (final p in people) ChoiceChip(key: Key('yes-who-${p.id}'), label: Text(p.name), selected: who == p.id, onSelected: (v) => onWho(v ? p.id : null))]),

@@ -2,8 +2,8 @@
 // someone or cancelled through a held proposal the person approves. "Overdue" is the engine's own flag; the groups are only where a row is shown, nothing here changes a date.
 import 'package:flutter/material.dart';
 
-import '../core/plain_words.dart';
 import '../core/records_changed.dart';
+import '../data/job_days.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -90,7 +90,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
                 },
                 itemBuilder: (_) => [for (final a in JobAction.values) PopupMenuItem<JobAction>(key: Key('job-menu-${j.id}-${a.name}'), value: a, child: Text(jobActionLabel(a)))],
               ),
-            Text(plain(j.scheduledOn.isEmpty ? 'No date yet' : j.scheduledOn), style: j.overdue ? const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : null),
+            Text(j.scheduledOn.isEmpty ? 'No date yet' : jobDaysWords(j.scheduledOn, j.endsOn, year: false), key: Key('job-days-${j.id}'), style: j.overdue ? const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : null),
             if (j.overdue) const Text('Overdue', style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))),
           ]),
         ]),
@@ -112,7 +112,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
     final today = (widget.clock ?? DateTime.now)();
     final from = _day(today), to = _day(today.add(const Duration(days: 6)));
     final overdue = _rows.where((j) => j.overdue).toList();
-    final week = _rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(from) >= 0 && j.scheduledOn.compareTo(to) <= 0).toList();
+    final week = _rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
     final later = _rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
     final undated = _rows.where((j) => j.scheduledOn.isEmpty).toList();
     Widget body;

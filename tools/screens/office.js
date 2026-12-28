@@ -78,7 +78,7 @@ async function main() {
   // two quotes the customer said yes to: one with nothing done about it, one with its deposit asked for and its job planned
   const yes = async (what, metres) => { const id = await step(what, 'quotation.create', { partyId: naidoo, issuedOn: day(-2), currency: 'ZAR', lines: [line(what, metres, 'm2', 385), line('Fitting labour', metres, 'm2', 95)] }, ['quotationId', 'documentId', 'id']); await step(`${what}, accepted`, 'quotation.accept', { quotationId: id }); return id; };
   ids.won = await yes('Stick-down vinyl, natural weathered oak', 31.5); ids.wonLater = await yes('Laminate for the passage', 12);
-  await step('deposit', 'quotation.invoice', { quotationId: ids.wonLater, part: 'deposit', percent: 80 }); await step('its job', 'job.create', { partyId: naidoo, description: 'Laminate for the passage', quotationId: ids.wonLater, scheduledOn: day(4) });
+  await step('deposit', 'quotation.invoice', { quotationId: ids.wonLater, part: 'deposit', percent: 80 }); await step('its job', 'job.create', { partyId: naidoo, description: 'Laminate for the passage', quotationId: ids.wonLater, scheduledOn: day(4), endsOn: day(8) });
 
   // and one whose deposit is paid: its material is partly in stock, partly to order, and two suppliers have the adhesive
   const tub = await item('ADH-15', 'Pressure-sensitive adhesive, 15 litre', 'tub');

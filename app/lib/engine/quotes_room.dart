@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/plain_words.dart';
+import '../data/job_days.dart';
 import '../core/records_changed.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -69,7 +70,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
 
   /// A quotation opens on the page it was made on, to go on with it. An engine that cannot open it again shows the quote workspace, or the plain record.
   Future<void> _open(AssistantQuote q, String title) async {
-    final page = q.next != null && widget.api is AfterYesApi ? AfterYesPage(api: widget.api, quotationId: q.id) : widget.api is QuoteReopenApi && widget.api is QuoteDraftApi ? QuoteMakerPage(api: widget.api, quotationId: q.id, title: title) : widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
+    final page = (q.next != null || q.workOn != null) && widget.api is AfterYesApi ? AfterYesPage(api: widget.api, quotationId: q.id) : widget.api is QuoteReopenApi && widget.api is QuoteDraftApi ? QuoteMakerPage(api: widget.api, quotationId: q.id, title: title) : widget.api is QuoteCompareApi ? QuoteWorkspacePage(api: widget.api, quotationId: q.id, title: title) : RecordPage(api: widget.api, kind: 'document', id: q.id);
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     if (mounted) await _load();
   }
@@ -98,7 +99,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(q.grossMinor)),
-            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.next != null) Text(q.next!, key: Key('quote-next-${q.id}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
+            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.next != null) Text(q.next!, key: Key('quote-next-${q.id}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.workOn != null) Text('Work ${jobDaysWords(q.workOn!, q.workTo, year: false)}', key: Key('quote-work-${q.id}'), style: grey) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
           ]),
         ]),
       ),

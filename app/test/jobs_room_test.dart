@@ -164,7 +164,7 @@ void main() {
     expect(api.proposed.first['payload'], <String, Object?>{'partyId': 3, 'description': 'Patio'});
   });
 
-  testWidgets('no customer, no work or a bad date is not sent', (tester) async {
+  testWidgets('no customer or no work is not sent, and a job over several days says its last one', (tester) async {
     final api = _JApi(fixtures, _held, _jobs);
     await _form(tester, api);
     await _send(tester);
@@ -173,10 +173,13 @@ void main() {
     await _send(tester);
     expect(find.text('Say what the work is.'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('job-form-what')), 'Patio');
-    await setDay(tester, 'job-form-date', '20/11/2026');
-    await _send(tester);
-    expect(find.textContaining('must look like'), findsOneWidget);
     expect(api.proposed, isEmpty);
+    await setDay(tester, 'job-form-date', '2026-11-20');   // a Friday
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('days-more')));
+    await tester.pumpAndSettle();
+    await _send(tester);
+    expect(api.proposed.single['payload'], <String, Object?>{'partyId': 3, 'description': 'Patio', 'scheduledOn': '2026-11-20', 'endsOn': '2026-11-23'});
   });
 
   testWidgets("the engine's own reason is shown on a refusal and nothing is marked sent", (tester) async {
@@ -271,24 +274,34 @@ void actionTests() {
     expect(api.proposed.single['payload'], <String, Object?>{'jobId': 1, 'snagId': 31});
   });
 
-  testWidgets('move the date checks the date and an empty date takes it off the calendar', (tester) async {
+  testWidgets('change the days: one or several of them, or none', (tester) async {
     final api = _AApi(fixtures, _held, _jobs);
     await _room(tester, api);
-    await _pick(tester, 1, JobAction.move);
-    await setDay(tester, 'job-action-text', '21/11/2026');
-    await tester.tap(find.byKey(const Key('job-action-ok')));
-    await tester.pumpAndSettle();
-    expect(api.proposed, isEmpty);
-    expect(find.textContaining('must look like'), findsOneWidget);
+    Future<void> ok() async {
+      await tester.tap(find.byKey(const Key('job-action-ok')));
+      await tester.pumpAndSettle();
+    }
+
     await _pick(tester, 1, JobAction.move);
     await setDay(tester, 'job-action-text', '2026-11-24');
-    await tester.tap(find.byKey(const Key('job-action-ok')));
+    await ok();
+    await _pick(tester, 1, JobAction.move);
+    await setDay(tester, 'job-action-text', '2026-11-26');   // a Thursday
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('days-more')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('days-weekends')), findsNothing);
+    await tester.tap(find.byKey(const Key('days-more')));
+    await tester.pumpAndSettle();
+    expect(find.text('The last day is 30 Nov 2026'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('days-weekends')));
+    await tester.pumpAndSettle();
+    expect(find.text('The last day is 28 Nov 2026'), findsOneWidget);
+    await ok();
     await _pick(tester, 1, JobAction.move);
     await setDay(tester, 'job-action-text', '');
-    await tester.tap(find.byKey(const Key('job-action-ok')));
-    await tester.pumpAndSettle();
-    expect(api.proposed.map((p) => p['payload']).toList(), [<String, Object?>{'jobId': 1, 'scheduledOn': '2026-11-24'}, <String, Object?>{'jobId': 1, 'scheduledOn': null}]);
+    await ok();
+    expect(api.proposed.map((p) => p['payload']).toList(), [<String, Object?>{'jobId': 1, 'scheduledOn': '2026-11-24', 'endsOn': null}, <String, Object?>{'jobId': 1, 'scheduledOn': '2026-11-26', 'endsOn': '2026-11-28', 'weekends': true}, <String, Object?>{'jobId': 1, 'scheduledOn': null}]);
   });
 
   testWidgets('cancel needs a reason', (tester) async {

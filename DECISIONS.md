@@ -800,7 +800,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Found on the way](docs/decisions/order-from-quote.md) (new)
 - [Not built](docs/decisions/order-from-quote.md) (new)
 
-### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (6 sections, listed 2026-12-27)
+### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (7 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)
 - [What there is now](docs/decisions/after-the-yes.md) (new)
@@ -808,6 +808,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Not built](docs/decisions/after-the-yes.md) (new)
 - [The deposit on the quote, and a yes that cannot be missed (2026-12-27, evening)](docs/decisions/after-the-yes.md) (new)
 - [The path went dead (2026-12-28)](docs/decisions/after-the-yes.md) (new)
+- [The job itself went nowhere (2026-12-28, evening)](docs/decisions/after-the-yes.md) (new)
 
 ### [quote-page](docs/decisions/quote-page.md): A quote is made on the page it is worked on (15 sections, listed 2026-12-27)
 
@@ -864,7 +865,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [11. Delivery and bill compared with the list (2026-12-20)](docs/decisions/supplier-prices.md) (new)
 - [12. An order line starts at the listed price (2026-12-21)](docs/decisions/supplier-prices.md) (new)
 
-### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (16 sections, listed 2026-11-28)
+### [jobs-and-scheduling](docs/decisions/jobs-and-scheduling.md): DECISIONS: jobs and scheduling in the engine (2026-11-17) (17 sections, listed 2026-11-28)
 
 - [Why this next](docs/decisions/jobs-and-scheduling.md) (new)
 - [What the older decisions already settled (kept, not reopened)](docs/decisions/jobs-and-scheduling.md) (new)
@@ -882,6 +883,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Pass rule for the real-model run of the jobs sentences (written before the run, 2026-11-17)](docs/decisions/jobs-and-scheduling.md) (new)
 - [Jobs model run 1 (44120067321, 2026-11-17): FAILED on S3 only](docs/decisions/jobs-and-scheduling.md) (new)
 - [Jobs model run 2 (44125502017, 2026-11-17): PASSED](docs/decisions/jobs-and-scheduling.md) (new)
+- [A job over several days (2026-12-28)](docs/decisions/jobs-and-scheduling.md) (new)
 
 ### [needs-attention](docs/decisions/needs-attention.md): Needs attention (read-only) (22 sections, listed 2026-11-28)
 

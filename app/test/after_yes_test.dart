@@ -3,8 +3,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/core/ui/day_field.dart';
 import 'package:the_office/data/after_yes.dart';
 import 'package:the_office/data/approvable.dart';
+import 'package:the_office/data/job_days.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/features/quoting/after_yes_page.dart';
@@ -60,7 +62,9 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
       final amount = p['part'] == 'deposit' ? (p['amountMinor'] as int?) ?? gross * (p['percent']! as int) ~/ 100 : _left;
       drawn.add(<String, Object?>{'id': 60 + drawn.length, 'number': 55 + drawn.length, 'part': p['part'], 'percent': p['percent'], 'grossMinor': amount, 'outstandingMinor': amount, 'credited': false, 'sent': false, 'opened': false});
     } else if (did['capability'] == 'job.create') {
-      job = <String, Object?>{'id': 4, 'description': p['description'], 'scheduledOn': p['scheduledOn'], 'who': p['assigneeId'] == 9 ? 'Sipho' : null, 'done': false};
+      job = <String, Object?>{'id': 4, 'description': p['description'], 'scheduledOn': p['scheduledOn'], 'endsOn': p['endsOn'], 'who': p['assigneeId'] == 9 ? 'Sipho' : null, 'done': false};
+    } else if (did['capability'] == 'job.schedule') {
+      job = <String, Object?>{...job!, 'scheduledOn': p['scheduledOn'], 'endsOn': p['endsOn']};
     } else if (did['capability'] == 'payment.record') {
       drawn.firstWhere((i) => i['outstandingMinor'] != 0)['outstandingMinor'] = 0;
     } else {
@@ -71,11 +75,14 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
 
   @override
   Future<EngineResponse> read(String path) async {
+    if (path.startsWith('/engine/jobs?id=4')) return _ok(<String, Object?>{'jobs': <Object?>[<String, Object?>{'id': 4, 'partyId': 3, 'partyName': 'Naidoo', 'status': 'open', 'documents': <Object?>[<String, Object?>{'id': 14, 'kind': 'quotation', 'number': 13}], ...job!}]});
     if (!path.startsWith('/engine/export/share')) return super.read(path);
     if (!path.contains('look=1')) drawn.last['sent'] = true;
     return _ok(<String, Object?>{if (!path.contains('look=1')) 'url': 'https://x.example/d/invoice-55-abc', 'title': 'Invoice #55', 'to': 'Naidoo', 'businessName': 'X', 'expiresInSeconds': 5184000});
   }
 }
+
+String _day(int n) => todayIso(DateTime.now().add(Duration(days: n)));
 
 Future<void> _open(WidgetTester t, _Api api) async {
   t.view.physicalSize = const Size(400, 860);
@@ -126,6 +133,7 @@ void main() {
 
     expect(_words(t, 'yes-next'), 'Plan the job');
     await _tap(t, 'yes-who-9');
+    expect(find.byKey(const Key('days-count')), findsNothing, reason: 'how long is only asked once there is a first day');
     await _tap(t, 'yes-go');
     expect(api.proposed.last, <String, Object?>{'capability': 'job.create', 'payload': <String, Object?>{'partyId': 3, 'description': 'Stick-down vinyl (quotation #13)', 'quotationId': 14, 'siteAddress': '12 Palm Road', 'assigneeId': 9}});
     await _tap(t, 'here-approve');
@@ -139,6 +147,27 @@ void main() {
     expect(<Object?>[pay['partyId'], pay['amountMinor'], pay['allocations']], <Object?>[3, 620000, <Object?>[<String, Object?>{'documentId': 60, 'amountMinor': 620000}]]);
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-invoice-deposit'), 'Paid');
+    // the job itself leads on: it asks for its days, over several of them, then it can be opened, and on its last day the work is done
+    expect(_words(t, 'yes-next'), 'Choose the days');
+    await _tap(t, 'yes-go');
+    final from = _day(3);
+    t.widget<DayField>(find.byKey(const Key('job-action-text'))).controller.text = from;
+    await t.pumpAndSettle();
+    await _tap(t, 'days-more');
+    await _tap(t, 'days-more');
+    expect(_words(t, 'days-count'), '3 days');
+    await _tap(t, 'job-action-ok');
+    expect(api.proposed.last, <String, Object?>{'capability': 'job.schedule', 'payload': <String, Object?>{'jobId': 4, 'scheduledOn': from, 'endsOn': jobEnd(from, 3, false)}});
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-job'), '${jobDaysWords(from, jobEnd(from, 3, false))}, Sipho');
+    expect(_words(t, 'yes-job-where'), 'In Jobs and on the calendar.');
+    expect(_words(t, 'yes-next'), 'Open the job');
+    await _tap(t, 'yes-go');
+    expect(find.byKey(const Key('job-title')), findsOneWidget);
+    expect(find.byKey(const Key('job-next')), findsNothing, reason: 'back is the way to the material and the money');
+    api.job = <String, Object?>{...api.job!, 'scheduledOn': _day(-2), 'endsOn': _day(0)};
+    await t.pageBack();
+    await t.pumpAndSettle();
     expect(_words(t, 'yes-next'), 'The work is done');
     await _tap(t, 'yes-go');
     expect(api.proposed.last, <String, Object?>{'capability': 'job.complete', 'payload': <String, Object?>{'jobId': 4}});
@@ -195,11 +224,18 @@ void main() {
     expect(_words(t, 'yes-next'), 'Plan the job');
     await _tap(t, 'yes-go');
     await _tap(t, 'here-approve');
-    await _tap(t, 'yes-go');
+    expect(_words(t, 'yes-next'), 'Choose the days');
+    await _tap(t, 'yes-work-done');
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-next'), 'Invoice all of it');
     await _tap(t, 'yes-go');
     expect((api.proposed.last['payload']! as Map)['part'], 'full');
+  });
+
+  testWidgets('planned with no deposit, and opened again: no deposit is asked for after all, and the work comes first on its last day', (t) async {
+    final api = _Api()..job = <String, Object?>{'id': 4, 'description': 'Vinyl', 'scheduledOn': _day(-1), 'endsOn': _day(0), 'who': null, 'done': false};
+    await _open(t, api);
+    expect(_words(t, 'yes-next'), 'The work is done');
   });
 
   testWidgets('somebody who may only plan is not asked for money', (t) async {

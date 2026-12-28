@@ -47,3 +47,12 @@ What holds now:
 - **"They paid the deposit"** is on the page, as the red button once the job is planned and as a tap on the invoice before that. It records the ordinary payment, all that is owed, today, by EFT; the card can be changed. The same for the last invoice, so the path ends when the money is in.
 - "The work is done" stays there as a tap while the red button waits for the deposit.
 - A test walks one quote through every step and leaves the page after each.
+
+## The job itself went nowhere (2026-12-28, evening)
+Pierre: "When you run through the planning it goes to order stock but the job itself goes nowhere". The job was saved, but the page showed it as a line of text, and nothing brought it up again when its day came.
+
+- On the page the job now says its days and that it is in Jobs and on the calendar, and it can be opened and its days changed there. The job's own page has a button back to the material and the money.
+- A planned job leads on by itself (`nextStep` in `won.ts`), on the front page, in "What needs you" and in the list of quotes: with no days, "choose the days"; from two days before it starts with material still to come, "material is still on its way"; from its last day, "is the work done?"; then the balance. In between it rests, and the list of quotes says when the work is. Sixty days after its last day it is only an overdue job.
+- The asking about the last day takes the place of the "overdue" line for the same job: one line for one job.
+- A finished job for which no deposit was ever asked for was never brought up to be invoiced. It is now, unless an invoice was typed by hand for that customer since the yes.
+- Opened again, a page with a planned job and nothing invoiced does not ask for a deposit after all: that was decided when it was planned.

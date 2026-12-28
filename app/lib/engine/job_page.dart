@@ -8,8 +8,11 @@ import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/paper_button.dart';
+import '../data/after_yes.dart' show AfterYesApi;
+import '../data/job_days.dart';
 import '../data/papers.dart';
 import '../data/orb_asker.dart';
+import '../features/quoting/after_yes_page.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -18,10 +21,25 @@ import 'job_actions.dart';
 import 'record_page.dart';
 import 'stock_forms.dart';
 
+/// Opens a job by its number, whatever became of it. False when it could not be read.
+Future<bool> openJob(BuildContext context, EngineApi api, int id, {bool fromQuote = false}) async {
+  JobEntry? job;
+  try {
+    final r = await api.read('/engine/jobs?id=$id&status=any');
+    job = parseJobList(r.status, r.body)?.where((j) => j.id == id).firstOrNull;
+  } catch (_) {}
+  if (job == null || !context.mounted) return job != null;
+  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => JobPage(api: api, job: job!, fromQuote: fromQuote)));
+  return true;
+}
+
 class JobPage extends StatefulWidget {
   final EngineApi api;
   final JobEntry job;
-  const JobPage({super.key, required this.api, required this.job});
+
+  /// Opened from the page after the yes: going back is the way there.
+  final bool fromQuote;
+  const JobPage({super.key, required this.api, required this.job, this.fromQuote = false});
 
   @override
   State<JobPage> createState() => _JobPageState();
@@ -41,13 +59,14 @@ class _JobPageState extends State<JobPage> with ReloadOnChange<JobPage> {
   }
 
   @override
-  Widget build(BuildContext context) => _JobView(api: widget.api, job: _job);
+  Widget build(BuildContext context) => _JobView(api: widget.api, job: _job, fromQuote: widget.fromQuote);
 }
 
 class _JobView extends StatelessWidget {
   final EngineApi api;
   final JobEntry job;
-  const _JobView({required this.api, required this.job});
+  final bool fromQuote;
+  const _JobView({required this.api, required this.job, required this.fromQuote});
 
   Future<void> _act(BuildContext context, JobAction a) async {
     final said = await runJobAction(context, api, job, a);
@@ -75,7 +94,7 @@ class _JobView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final j = job;
+    final j = job, quote = fromQuote || api is! AfterYesApi ? null : j.documents.where((d) => d.kind == 'quotation').firstOrNull;
     return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', questions: const <OrbQuestion>[OrbQuestion('margin', 'What is the margin on this job?', 'What is the margin on this job?')], ask: OrbAsker.forPage(api, 'job', j.id).ask, child: Scaffold(
       appBar: AppBar(actions: [
         if (j.status == 'open')
@@ -96,9 +115,17 @@ class _JobView extends StatelessWidget {
           ),
           _line('Status', choiceWords(j.status)),
           if (j.site.isNotEmpty) _line('Site', j.site),
-          if (j.scheduledOn.isNotEmpty) _line('Scheduled', plain(j.scheduledOn)),
+          _line('When', j.scheduledOn.isEmpty ? 'No day yet' : jobDaysWords(j.scheduledOn, j.endsOn)),
           if (j.assignee.isNotEmpty) _line('With', j.assignee),
           if (j.reference.isNotEmpty) _line('Reference', j.reference),
+          if (j.status == 'open' || quote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Wrap(spacing: 8, runSpacing: 8, children: [
+                if (j.status == 'open') OutlinedButton.icon(key: const Key('job-days'), onPressed: () => _act(context, JobAction.move), icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(j.scheduledOn.isEmpty ? 'Choose the days' : 'Change the days')),
+                if (quote != null) OutlinedButton.icon(key: const Key('job-next'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: api, quotationId: quote.id))), icon: const Icon(Icons.checklist, size: 18), label: const Text('Material and money')),
+              ]),
+            ),
           if (j.linked > 0) ...[
             _heading('MONEY'),
             _line('Quoted', randFromMinor(j.quotedMinor)),

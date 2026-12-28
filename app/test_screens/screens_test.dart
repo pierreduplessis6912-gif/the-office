@@ -16,6 +16,7 @@ import 'package:the_office/core/ui/drill_sheet.dart' show DrillAction;
 import 'package:the_office/core/ui/orb_view.dart';
 import 'package:the_office/core/ui/trouble.dart';
 import 'package:the_office/data/phone_alerts.dart';
+import 'package:the_office/core/ui/day_field.dart';
 import 'package:the_office/data/phone_calendar.dart';
 import 'package:the_office/data/speech_input.dart';
 import 'package:the_office/engine/daily_summary.dart';
@@ -302,12 +303,30 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle();
     await c.tap(find.byKey(const Key('yes-none')));
     await c.shoot('planning the job');
+    c.t.widget<DayField>(find.byKey(const Key('yes-day'))).controller.text = '2027-02-04';   // a Thursday
+    await c.settle();
+    await c.tap(find.byKey(const Key('days-more')));
+    await c.tap(find.byKey(const Key('days-more')));
+    await c.t.ensureVisible(find.byKey(const Key('days-weekends')));
+    await c.settle();
+    await c.shoot('over several days');
   },
   '101 after the yes, later': (c) async {
     await c.record('document', 'wonLater');
     await c.t.scrollUntilVisible(find.byKey(const Key('action-after-yes')), 120, scrollable: find.byType(Scrollable).last);
     await c.tap(find.byKey(const Key('action-after-yes')));
     await c.shoot('planned');
+    await c.t.ensureVisible(find.byKey(const Key('yes-job-days')));
+    await c.tap(find.byKey(const Key('yes-job-days')));
+    await c.shoot('other days');
+    await c.tap(find.byKey(const Key('job-action-cancel')));
+    await c.tap(find.byKey(const Key('yes-go')));
+    await c.settle(20);
+    await c.shoot('its job');
+    c.home();
+    await c.settle();
+    await c.room('jobs');
+    await c.shoot('in the list');
   },
   '102 after the yes, the material': (c) async {
     await c.record('document', 'wonPaid');

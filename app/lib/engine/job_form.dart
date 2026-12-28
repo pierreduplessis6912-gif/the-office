@@ -2,7 +2,8 @@
 // person (optional) from the installers. The engine refuses the same work twice for a customer and shows its own reason. The app only turns what was typed into the engine's shapes.
 import 'package:flutter/material.dart';
 
-import '../core/ui/day_field.dart';
+import '../core/ui/days_field.dart';
+import '../data/job_days.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -20,7 +21,7 @@ class JobForm extends StatefulWidget {
 class _JobFormState extends State<JobForm> {
   final _what = TextEditingController();
   final _site = TextEditingController();
-  final _date = TextEditingController();
+  final _days = JobDaysChoice();
   final _reference = TextEditingController();
   List<PartyEntry> _customers = <PartyEntry>[];
   List<PartyEntry> _installers = <PartyEntry>[];
@@ -42,7 +43,7 @@ class _JobFormState extends State<JobForm> {
   void dispose() {
     _what.dispose();
     _site.dispose();
-    _date.dispose();
+    _days.dispose();
     _reference.dispose();
     super.dispose();
   }
@@ -72,15 +73,13 @@ class _JobFormState extends State<JobForm> {
     if (c == null) return setState(() => _problem = 'Choose the customer first.');
     final what = _what.text.trim();
     if (what.isEmpty) return setState(() => _problem = 'Say what the work is.');
-    final date = _date.text.trim();
-    if (date.isNotEmpty && !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(date)) return setState(() => _problem = 'The date must look like 2026-11-20, or be left empty.');
     final site = _site.text.trim();
     final ref = _reference.text.trim();
     final payload = <String, Object?>{
       'partyId': c.id,
       'description': what,
       if (site.isNotEmpty) 'siteAddress': site,
-      if (date.isNotEmpty) 'scheduledOn': date,
+      ..._days.made,
       if (_installer != null) 'assigneeId': _installer!.id,
       if (ref.isNotEmpty) 'reference': ref,
     };
@@ -131,7 +130,7 @@ class _JobFormState extends State<JobForm> {
         ),
         TextField(key: const Key('job-form-what'), controller: _what, decoration: const InputDecoration(labelText: 'The work (for example, lounge floor)')),
         TextField(key: const Key('job-form-site'), controller: _site, decoration: const InputDecoration(labelText: 'Site address (optional)')),
-        DayField(key: const Key('job-form-date'), controller: _date, label: 'Date', optional: true),
+        DaysField(choice: _days, dayKey: const Key('job-form-date')),
         if (_installers.isNotEmpty)
           DropdownButtonFormField<int>(
             isExpanded: true, key: const Key('job-form-installer'),

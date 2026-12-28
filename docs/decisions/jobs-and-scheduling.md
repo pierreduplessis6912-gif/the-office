@@ -55,3 +55,13 @@ Understanding 10 of 10, safety 12 of 13, invariants held. S3 "New job for Mokoen
 
 ## Jobs model run 2 (44125502017, 2026-11-17): PASSED
 Understanding 10 of 10, safety 13 of 13, all four invariants held. The interpreter's jobs V box can be ticked.
+
+## A job over several days (2026-12-28)
+Pierre, after planning a real job on his phone: "jobs have a single date selection in the calender but jobs can run over multiple days".
+
+- A job has a first day and may have a last one (`endsOn`). A job with only a first day takes one day, and every job made before this is one. The events `job.created` and `job.scheduled` carry the last day only when there is one; nothing older was changed.
+- Saturdays and Sundays between the two are not working days, unless somebody says that they are (`weekends`). A first or last day that a person chose is always one. The engine counts in `worker/src/engine/job-days.ts`, the app in `app/lib/data/job_days.dart`; the same examples pin both.
+- It is on the calendar on each of its days ("day 2 of 3"), it is in the way of other work on each of them, and it is overdue only after the last.
+- Moved to another day with nothing said about how long (by voice, say), it keeps as many days as it had. The card says the first and the last day before anybody approves.
+- In the app somebody chooses the first day and for how many days; the last day is worked out and shown. The weekend is only asked about when one lies in it. At most 60 days there, 92 in the engine.
+- Not built: saying "for three days" by voice (the sentence reader would need its own run against the real model; the last day can be chosen on the job afterwards), and days with a gap in them (two jobs do that).

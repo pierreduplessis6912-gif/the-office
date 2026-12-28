@@ -9,9 +9,12 @@ import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
+import '../../core/ui/days_field.dart';
 import '../../data/after_yes.dart';
+import '../../data/job_days.dart';
 import '../../data/material.dart' show MadeOrder;
 import '../../engine/engine_api.dart';
+import '../../engine/job_page.dart' show openJob;
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
 import '../../slice_model.dart' show randFromMinor;
@@ -20,7 +23,7 @@ import 'maker_words.dart' show whoShort;
 import 'material_card.dart';
 import 'material_choice.dart';
 
-enum _Step { deposit, send, material, order, job, said, paid, balance, wait, done }
+enum _Step { deposit, send, material, order, job, days, open, said, paid, balance, wait, done }
 
 class AfterYesPage extends StatefulWidget {
   const AfterYesPage({super.key, required this.api, required this.quotationId});
@@ -38,7 +41,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   int? _percent, _amountMinor;
   int _asked = 0;
   Timer? _soon;
-  final TextEditingController _on = TextEditingController(), _site = TextEditingController(), _words = TextEditingController();
+  final TextEditingController _site = TextEditingController(), _words = TextEditingController();
+  final JobDaysChoice _days = JobDaysChoice();
   int? _who;
   late final MaterialChoice _material = MaterialChoice(widget.api, widget.quotationId)..addListener(() => mounted ? setState(() {}) : null);
 
@@ -52,7 +56,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   void dispose() {
     _soon?.cancel();
     _material.dispose();
-    for (final c in [_on, _site, _words]) {
+    _days.dispose();
+    for (final c in [_site, _words]) {
       c.dispose();
     }
     super.dispose();
@@ -81,7 +86,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         if (_y == null) {
           _site.text = y.site;
           _words.text = y.jobWords;
-          _noDeposit = y.noDeposit;
+          _noDeposit = y.noDeposit || (y.job != null && !y.started);   // planned with nothing asked for: that was decided
         }
         _y = y;
       }
@@ -107,13 +112,15 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send it to $who');
     if (y.mayPay && y.invoices.any((i) => i.said != null && i.outstandingMinor > 0)) return (step: _Step.said, words: 'Is the money in?');
     if (y.mayInvoice && !y.started && !_noDeposit) return (step: _Step.deposit, words: 'Ask for the deposit');
+    final job = y.job, open = job != null && !job.done && y.mayJob, today = todayIso();
+    if (open && job.on != null && (job.to ?? job.on!).compareTo(today) <= 0) return (step: _Step.wait, words: 'The work is done');   // its last day is here
     if (_material.unsent != null) return (step: _Step.order, words: 'Send order #${_material.unsent!.number ?? _material.unsent!.id}');
     if (_paid && _material.waiting && !(y.job?.done ?? false)) return (step: _Step.material, words: _material.missing ?? _material.words);
     if (y.mayJob && y.job == null) return (step: _Step.job, words: 'Plan the job');
     final owed = y.invoices.where((i) => i.outstandingMinor > 0).firstOrNull;
     if (y.mayPay && owed != null && y.job != null && (!y.job!.done || y.leftMinor <= 0)) return (step: _Step.paid, words: owed.part == 'deposit' ? 'They paid the deposit' : 'They paid it');
     if (y.mayInvoice && y.leftMinor > 0 && (y.job == null || y.job!.done)) return (step: _Step.balance, words: y.started ? 'Invoice the balance' : 'Invoice all of it');
-    if (y.job != null && !y.job!.done && y.mayJob) return (step: _Step.wait, words: 'The work is done');
+    if (open) return job.on == null ? (step: _Step.days, words: 'Choose the days') : job.on!.compareTo(today) > 0 ? (step: _Step.open, words: 'Open the job') : (step: _Step.wait, words: 'The work is done');
     return (step: _Step.done, words: 'Back to your quotes');
   }
 
@@ -157,18 +164,34 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         await _sendOrder(_material.unsent!);
       case _Step.job:
         final words = _words.text.trim(), site = _site.text.trim();
-        await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, if (_on.text.isNotEmpty) 'scheduledOn': _on.text, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
+        await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, ..._days.made, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
       case _Step.balance:
         await _invoice(y.started ? 'balance' : 'full');
       case _Step.said:
         await _paidIn(y.invoices.firstWhere((i) => i.said != null && i.outstandingMinor > 0));
       case _Step.paid:
         await _paidIn(y.invoices.firstWhere((i) => i.outstandingMinor > 0));
+      case _Step.days:
+        await _changeDays();
+      case _Step.open:
+        await _openJob();
       case _Step.wait:
         await _workDone();
       case _Step.done:
         await Navigator.of(context).maybePop();
     }
+  }
+
+  Future<void> _changeDays() async {
+    final j = _y!.job!, days = await askDays(context, from: j.on, to: j.to, weekends: j.weekends);
+    if (days != null && mounted) await _send('job.schedule', <String, Object?>{'jobId': j.id, ...days}, 'The days of the job');
+  }
+
+  Future<void> _openJob() async {
+    final read = await openJob(context, widget.api, _y!.job!.id, fromQuote: true);
+    if (!mounted) return;
+    if (!read) return setState(() => _problem = 'The job could not be read. Try again.');
+    await _read();
   }
 
   Future<void> _workDone() => _send('job.complete', <String, Object?>{'jobId': _y!.job!.id}, 'The work is done');
@@ -292,13 +315,13 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         ),
       YesCard(
         title: 'The job',
-        now: step == _Step.job || step == _Step.wait,
+        now: step == _Step.job || step == _Step.days || step == _Step.open || step == _Step.wait,
         done: y.job?.done ?? false,
         child: y.job != null
-            ? JobLine(job: y.job!, onDone: y.mayJob && !y.job!.done && !_busy && step != _Step.wait ? _workDone : null)
+            ? JobLine(job: y.job!, onOpen: _busy || step == _Step.open ? null : _openJob, onDays: y.mayJob && !y.job!.done && !_busy && step != _Step.days ? _changeDays : null, onDone: y.mayJob && !y.job!.done && !_busy && step != _Step.wait ? _workDone : null)
             : !y.mayJob
                 ? const Text('Somebody who plans the work makes the job.', style: TextStyle(color: OfficeColors.quiet))
-                : JobPlan(words: _words, site: _site, on: _on, people: y.people, who: _who, onWho: (w) => setState(() => _who = w), short: step != _Step.job),
+                : JobPlan(words: _words, site: _site, days: _days, people: y.people, who: _who, onWho: (w) => setState(() => _who = w), short: step != _Step.job),
       ),
       YesCard(
         title: 'The balance',

@@ -562,8 +562,8 @@ class AssistantQuote {
   final String issuedOn;
   final String validUntil;
   final int grossMinor;
-  final String status;   final bool saidYes; final String? next;   // said on the page behind their link, and nobody approved it yet; what an accepted one still needs
-  const AssistantQuote({required this.id, required this.number, required this.customer, required this.issuedOn, required this.validUntil, required this.grossMinor, required this.status, this.next, this.saidYes = false});
+  final String status;   final bool saidYes; final String? next, workOn, workTo;   // said on the page behind their link, and nobody approved it yet; what an accepted one still needs
+  const AssistantQuote({required this.id, required this.number, required this.customer, required this.issuedOn, required this.validUntil, required this.grossMinor, required this.status, this.next, this.workOn, this.workTo, this.saidYes = false});
 }
 
 /// The quotations the engine listed, or null when the answer cannot be read. A row without its figures is left out; nothing is guessed.
@@ -578,7 +578,7 @@ List<AssistantQuote>? parseQuoteList(int status, Object? body) {
     final id = m == null ? null : _int(m['id']);
     final gross = m == null ? null : _int(m['grossMinor']);
     if (m == null || id == null || gross == null) continue;
-    rows.add(AssistantQuote(next: _text(m['next']), id: id, number: _int(m['number']), customer: _text(m['partyName']) ?? 'Customer', issuedOn: _text(m['issuedOn']) ?? '', validUntil: _text(m['validUntil']) ?? '', grossMinor: gross, status: _text(m['status']) ?? '', saidYes: m['saidYes'] == true));
+    rows.add(AssistantQuote(next: _text(m['next']), workOn: _text(_map(m['working'])?['from']), workTo: _text(_map(m['working'])?['to']), id: id, number: _int(m['number']), customer: _text(m['partyName']) ?? 'Customer', issuedOn: _text(m['issuedOn']) ?? '', validUntil: _text(m['validUntil']) ?? '', grossMinor: gross, status: _text(m['status']) ?? '', saidYes: m['saidYes'] == true));
   }
   return rows;
 }
@@ -629,7 +629,7 @@ class JobEntry {
   final String description;
   final String site;
   final String reference;
-  final String scheduledOn;
+  final String scheduledOn; final String endsOn; final bool weekends;   // its first day, and its last one when it takes more than a day
   final String assignee;
   final bool overdue;
   final int linked;
@@ -649,7 +649,7 @@ class JobEntry {
   final List<JobTimeLine> time;
   final int labourMinutes;
   final int? labourCostMinor;
-  const JobEntry({required this.id, required this.partyId, required this.customer, required this.description, required this.site, required this.reference, required this.scheduledOn, required this.assignee, required this.overdue, this.linked = 0, this.quotedMinor = 0, this.invoicedMinor = 0, this.paidMinor = 0, this.spentMinor = 0, this.leftOverMinor = 0, this.openSnags = 0, this.snagNotes = const <String>[], this.openSnagList = const <JobSnag>[], this.status = 'open', this.documents = const <JobDocument>[], this.stockIssued = const <JobStockLine>[], this.stockHeld = const <JobStockLine>[], this.stockCostMinor, this.time = const <JobTimeLine>[], this.labourMinutes = 0, this.labourCostMinor});
+  const JobEntry({required this.id, required this.partyId, required this.customer, required this.description, required this.site, required this.reference, required this.scheduledOn, required this.assignee, required this.overdue, this.endsOn = '', this.weekends = false, this.linked = 0, this.quotedMinor = 0, this.invoicedMinor = 0, this.paidMinor = 0, this.spentMinor = 0, this.leftOverMinor = 0, this.openSnags = 0, this.snagNotes = const <String>[], this.openSnagList = const <JobSnag>[], this.status = 'open', this.documents = const <JobDocument>[], this.stockIssued = const <JobStockLine>[], this.stockHeld = const <JobStockLine>[], this.stockCostMinor, this.time = const <JobTimeLine>[], this.labourMinutes = 0, this.labourCostMinor});
 }
 
 /// The jobs the engine listed, or null when the answer cannot be read. A row without a number or a description is left out; nothing is guessed.
@@ -665,7 +665,7 @@ List<JobEntry>? parseJobList(int status, Object? body) {
     final what = m == null ? null : _text(m['description']);
     if (m == null || id == null || what == null) continue;
     final money = _map(m['money']);
-    rows.add(JobEntry(id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', time: _jobTime(_map(m['labour'])), labourMinutes: _int(_map(m['labour'])?['minutes']) ?? 0, labourCostMinor: _int(_map(m['labour'])?['costMinor']), stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
+    rows.add(JobEntry(id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', endsOn: _text(m['endsOn']) ?? '', weekends: m['weekends'] == true, assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', time: _jobTime(_map(m['labour'])), labourMinutes: _int(_map(m['labour'])?['minutes']) ?? 0, labourCostMinor: _int(_map(m['labour'])?['costMinor']), stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
   }
   return rows;
 }
