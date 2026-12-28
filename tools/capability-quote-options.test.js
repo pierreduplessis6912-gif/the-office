@@ -113,6 +113,7 @@ module.exports = kit.guard('two options, photos and the customer page', async ({
   html = await (await visit(newerLink)).text(); check(/There is a newer version/.test(html) && !/<form/.test(html), 'an older version says there is a newer one');
   await visit(`${newerLink}/choose`, { method: 'POST', body: 'option=1', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }); check(!(await w.env.OFFICE_DB.prepare("SELECT id FROM eng_event WHERE type = 'quotation.chosen' AND json_extract(payload_json, '$.documentId') = ?").bind(newer).first()), 'and takes no choice');
   const invoice = await facts.recordDocument(w.env, { kind: 'invoice', direction: 'sell', partyId: cust, currency: 'ZAR', issuedOn: '2026-12-27', lines: payload.lines }, CTX), inv = await linkTo(invoice.id);
-  check((await visit(inv)).headers.get('Content-Type') === 'application/pdf' && !(await visit(`${inv}/choose`, { method: 'POST', body: 'option=1', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }))?.headers.get('Location'), 'an invoice link is the invoice, as before, and takes no choice');
+  check((await visit(`${inv}/pdf`)).headers.get('Content-Type') === 'application/pdf' && !(await visit(`${inv}/choose`, { method: 'POST', body: 'option=1', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }))?.headers.get('Location'), 'an invoice link has its PDF, and takes no choice');
+  check(!(await w.env.OFFICE_DB.prepare("SELECT id FROM eng_event WHERE type = 'invoice.paid_said'").first()), 'and a choice sent there is not taken for a payment');
 });
 if (require.main === module) kit.standalone(module.exports);

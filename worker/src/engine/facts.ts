@@ -442,6 +442,11 @@ export async function noteChosen(env: Env, input: { documentId: number; shareId:
   return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "quotation.chosen", ctx, { ...input }) }));
 }
 
+/** The customer's word, from the page behind the invoice's link, that it is paid (pay-door.ts). It moves no money: the payment itself waits for a person. */
+export async function notePaidSaid(env: Env, input: { documentId: number; shareId: string; amountMinor: number; photoId: number | null; actionId: number }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "invoice.paid_said", ctx, { ...input }) }));
+}
+
 // Photos to show with a quote (quote-photos.ts): said directly by a person, like a page added to a paper; they change no figure.
 export async function setPhoto(env: Env, act: PhotoAct, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {

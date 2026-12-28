@@ -342,6 +342,39 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle(20);
     await c.shoot('send');
   },
+  '103 where customers pay': (c) async {
+    await c.room('settings');
+    await c.tap(find.text('Where customers pay'));
+    await c.settle(20);
+    await c.shoot('the accounts');
+    await c.tap(find.byKey(const Key('pay-deposit-1')));
+    await c.t.ensureVisible(find.byKey(const Key('pay-save')));
+    await c.settle();
+    await c.shoot('a warning');
+    await c.tap(find.byKey(const Key('pay-save')));
+    await c.settle(20);
+    await c.shoot('approve');
+    await c.tap(find.byKey(const Key('here-later')));
+    await c.settle();
+    await c.t.ensureVisible(find.byKey(const Key('pay-add')));
+    await c.tap(find.byKey(const Key('pay-add')));
+    await c.settle();
+    await c.shoot('add one');
+    await c.t.tapAt(const Offset(20, 20));
+    await c.settle();
+  },
+  '104 they say they paid': (c) async {
+    await c.record('document', 'wonSaid');
+    await c.t.scrollUntilVisible(find.byKey(const Key('action-after-yes')), 120, scrollable: find.byType(Scrollable).last);
+    await c.tap(find.byKey(const Key('action-after-yes')));
+    await c.settle(20);
+    await c.shoot('the page');
+    await c.tap(find.byKey(const Key('yes-go')));
+    await c.settle(20);
+    await c.shoot('is it in');
+    await c.tap(find.byKey(const Key('here-later')));
+    await c.settle();
+  },
   '97 comparing on a made quote': (c) async {
     await c.room('quotes');
     await c.tap(find.ancestor(of: find.text('Open'), matching: find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-'))).first);   // the ones on their way stand before it

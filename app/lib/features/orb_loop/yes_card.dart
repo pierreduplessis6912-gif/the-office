@@ -10,6 +10,8 @@ import '../../engine/assistant_model.dart' show AttentionEntry, HeldAction;
 /// What the card is about: the yeses still waiting for approval, then the approved ones nothing was made of. [held] is what waits for approval, or null when that could not be read: a yes somebody declined is no longer news.
 List<AttentionEntry> yesesFrom(List<AttentionEntry> attention, List<HeldAction>? held) => <AttentionEntry>[
       for (final a in attention)
+        if (a.kind == 'payment_said') a,
+      for (final a in attention)
         if (a.kind == 'quote_chosen' && (held == null || held.any((h) => h.type == 'engine.quotation.accept' && h.payload['quotationId'] == a.refId))) a,
       for (final a in attention)
         if (a.kind == 'quote_won') a,
@@ -23,8 +25,8 @@ class HomeYesCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final one = items.length == 1 ? items.first : null;
-    final title = one == null ? '${items.length} quotes need a next step' : one.title.replaceFirst(', and nothing is planned yet', '');
-    final under = one == null ? items.map((i) => i.title.split(' said yes').first.split(': ').first).toSet().join(', ') : one.kind == 'quote_won' ? 'Tap for the next step.' : 'Tap to approve it.';
+    final title = one == null ? '${items.length} things need a next step' : one.title.replaceFirst(', and nothing is planned yet', '');
+    final under = one == null ? items.map((i) => i.title.split(' said yes').first.split(' says they paid').first.split(': ').first).toSet().join(', ') : one.kind == 'payment_said' ? 'Look in your bank, then tap here.' : one.kind == 'quote_won' ? 'Tap for the next step.' : 'Tap to approve it.';
     return A11yButton(
       label: '$title. $under',
       onTap: onTap,

@@ -36,6 +36,13 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   const doc = await json(await call('/engine/export/share?record=document/1', { headers: me })), found = JSON.stringify(doc).match(/\/d\/[a-z0-9-]+/);
   if (found) { const inv = await call(found[0]); check(inv.status === 200, `a customer opens an invoice from its short link (${inv.status})`); } else check(false, `no short invoice link: ${JSON.stringify(doc).slice(0, 300)}`);
 
+  // ---- "I've paid this", with a proof, as a browser sends it ----
+  const proof = new FormData(); proof.set('proof', new Blob([new Uint8Array([255, 216, 255, 9])], { type: 'image/jpeg' }), 'pop.jpg');
+  const said = await app.default.fetch(new Request(`https://office.example${found[0]}/paid`, { method: 'POST', headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0' }, body: proof }), env, ctx), after = await (await call(found[0])).text();
+  const payWaits = ((await json(await call('/actions/pending', { headers: me }))).pending || []).find((a) => a.type === 'engine.payment.record');
+  check(said.status === 303 && said.headers.get('Location') === found[0] && /You said this is paid/.test(after) && payWaits?.card.title === 'Is this money in your bank?' && payWaits.card.photos?.length === 1 && (await call(`/engine/evidence?photoId=${payWaits.card.photos[0]}`, { headers: me })).status === 200 && (await call(`/engine/evidence?photoId=${payWaits.card.photos[0]}`)).status === 401, `their word and their proof come all the way through and wait for the owner (${said.status} ${JSON.stringify(payWaits && payWaits.card.lines)})`);
+  check((await call(`${found[0]}/pdf`)).headers.get('Content-Type') === 'application/pdf' && (await call(`${found[0]}/paid`)).status === 404, 'the PDF has its own address, and saying it is never a link that a robot can open');
+
   // ---- the picture under it, as a chat app fetches it: ready before anybody asks (2026-12-25: an invoice reached WhatsApp without one) ----
   const robot = { headers: { 'User-Agent': 'WhatsApp/2.24.25 A' } }, kept = () => [...vault.keys()].filter((k) => k.includes('previews/')), before = kept();
   check(before.length === 2, `the card's picture and the invoice's are kept before either is sent (${JSON.stringify(before)})`);

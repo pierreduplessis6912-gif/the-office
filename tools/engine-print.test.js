@@ -193,7 +193,7 @@ module.exports = kit.guard('engine print', async ({ check }) => {
   check(typeof sh.to === 'string' && sh.message.startsWith(`Hi ${sh.to}\n\nHere is invoice #`) && /from Zululand Flooring/.test(sh.message) && /(still to be paid|paid in full)/.test(sh.message) && !/undefined|null|Minor/.test(sh.message), `the message is to the customer, by name, and says what is owed (${JSON.stringify(sh.message)})`);
   const longOne = await S.expand(new Request(sh.url, { headers: { 'User-Agent': BROWSER, Cookie: 'office_session=abc' } }), w.env);
   check(longOne && new URL(longOne.url).pathname.startsWith('/engine/share/') && new URL(longOne.url).searchParams.get('sig') && !longOne.headers.get('Cookie') && longOne.headers.get('User-Agent') === BROWSER, 'opening it is opening the long signed link, as a stranger, whoever is signed in');
-  const real = await outer.handleSharedPage(w.env, new URL(longOne.url), BROWSER);
+  const real = await outer.handleSharedPage(w.env, new URL(longOne.url + '&pdf=1'), BROWSER);
   check(real.status === 200 && real.headers.get('Content-Type') === 'application/pdf', 'and it is the document');
   const card = await outer.handleSharedPage(w.env, new URL(longOne.url), 'WhatsApp/2.24'), html = await card.text();
   check(card.headers.get('Content-Type').includes('text/html') && /og:title" content="[^"]*Invoice/i.test(html) && /From Zululand Flooring/.test(html) && !/R[0-9]/.test(html.replace(/https?:[^"]+/g, '')) && !html.includes(sh.to), 'the card WhatsApp draws says what it is and who from, never an amount or who it is for');

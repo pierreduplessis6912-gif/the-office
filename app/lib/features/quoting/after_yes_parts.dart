@@ -122,10 +122,11 @@ class InvoiceLine extends StatelessWidget {
     final i = invoice, paid = i.outstandingMinor == 0, partly = !paid && i.outstandingMinor < i.grossMinor;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Invoice${i.number == null ? '' : ' #${i.number}'}, ${randFromMinor(i.grossMinor)}', style: const TextStyle(fontSize: 16)),
+      if (!paid && i.said != null) Text(i.said!.proof ? 'They say they paid, and sent a proof' : 'They say they paid', key: Key('yes-said-${i.part}'), style: _quiet.copyWith(color: OfficeColors.orb)),
       Text(paid ? 'Paid' : '${partly ? '${randFromMinor(i.outstandingMinor)} still to be paid' : 'Not paid yet'}, ${i.opened ? 'opened by the customer' : i.sent ? 'sent' : 'not sent yet'}', key: Key('yes-invoice-${i.part}'), style: _quiet.copyWith(color: paid ? _good : null)),
       Wrap(spacing: 4, children: [
         TextButton(key: Key('yes-look-${i.part}'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 10)), onPressed: onLook, child: const Text('Look at it')),
-        if (!paid && onPaid != null) TextButton(key: Key('yes-paid-${i.part}'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 10)), onPressed: onPaid, child: const Text('They paid it')),
+        if (!paid && onPaid != null) TextButton(key: Key('yes-paid-${i.part}'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 10)), onPressed: onPaid, child: Text(i.said != null ? 'Is it in your bank?' : 'They paid it')),
         if (i.sent && !paid) TextButton(key: Key('yes-resend-${i.part}'), onPressed: onSend, child: const Text('Send it again')),
       ]),
     ]);

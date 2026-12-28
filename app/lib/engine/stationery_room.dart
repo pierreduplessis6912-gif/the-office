@@ -74,7 +74,7 @@ class StationeryState {
 
 /// The wording fields the owner can set, with their labels. Bank details print on invoices only; each kind of document prints its own terms.
 const Map<String, String> wordingFields = {
-  'bankDetails': 'Bank details (printed on invoices)',
+  'bankDetails': 'Bank details in your own words, until you add an account under Where customers pay',
   'invoiceTerms': 'Terms on invoices',
   'quotationTerms': 'Terms on quotations',
   'purchaseOrderTerms': 'Terms on purchase orders',

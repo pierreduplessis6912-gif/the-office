@@ -176,7 +176,7 @@ export async function engineEvidencePhoto(env: Env, member: Member, url: URL): P
   if (!Number.isInteger(id) || id < 1) return none;
   const perms = permissionsFor(member.caps);
   const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>();
-  const may = row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith(SHOW_PREFIX) ? perms.has("quotation.read") : false;
+  const may = row?.r2_key?.startsWith("engine-captures/proof/") ? perms.has("payment.record") : row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith(SHOW_PREFIX) ? perms.has("quotation.read") : false;
   const stored = may && row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;
   if (!stored) return none;
   return new Response(await stored.arrayBuffer(), { headers: { "Content-Type": ({ png: "image/png", webp: "image/webp", pdf: "application/pdf" } as Record<string, string>)[row!.r2_key!.split(".").pop()!] ?? "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });

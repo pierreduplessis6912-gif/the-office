@@ -24,11 +24,32 @@ export interface LogoFact {
   quality: (typeof QUALITIES)[number];
   pale?: boolean;                 // transparent background with near-white artwork: it would vanish on white paper, so the page puts it on a coloured plate
 }
+/** One bank account customers can pay into, and which papers show it (pay-to.ts). */
+export interface PayAccount { bank: string; holder: string; number: string; branch?: string; type?: string; quote: boolean; deposit: boolean; final: boolean }
+export const MOST_ACCOUNTS = 6;
+export function checkPayAccounts(v: unknown): Checked<PayAccount[]> {
+  if (!Array.isArray(v) || v.length < 1 || v.length > MOST_ACCOUNTS) return { ok: false, reason: `bankAccounts must be a list of 1 to ${MOST_ACCOUNTS} accounts, or null for none` };
+  const out: PayAccount[] = [];
+  for (const x of v) {
+    if (!isObj(x)) return { ok: false, reason: "each bank account must be an object" };
+    const stray = Object.keys(x).find((k) => !["bank", "holder", "number", "branch", "type", "quote", "deposit", "final"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of a bank account` };
+    const text = (k: string, max: number): string | null => { const t = typeof x[k] === "string" ? (x[k] as string).trim().replace(/\s+/g, " ") : ""; return t.length <= max ? t : null; };
+    const bank = text("bank", 40), holder = text("holder", 80), number = text("number", 40), branch = text("branch", 20), type = text("type", 20);
+    if (!bank) return { ok: false, reason: "Say which bank it is, in at most 40 characters." };
+    if (!holder) return { ok: false, reason: "Say in whose name the account is, in at most 80 characters." };
+    if (!number || !/^[0-9A-Za-z](?:[0-9A-Za-z -]*[0-9A-Za-z])?$/.test(number) || (number.match(/[0-9]/g) ?? []).length < 5) return { ok: false, reason: "The account number must have at least five digits, and only digits, letters, spaces and dashes." };
+    if (branch === null || type === null) return { ok: false, reason: "The branch code and the kind of account must be at most 20 characters." };
+    for (const k of ["quote", "deposit", "final"]) if (x[k] !== undefined && typeof x[k] !== "boolean") return { ok: false, reason: `${k} must be true or false` };
+    out.push({ bank, holder, number, ...(branch ? { branch } : {}), ...(type ? { type } : {}), quote: x.quote === true, deposit: x.deposit === true, final: x.final === true });
+  }
+  if (new Set(out.map((a) => a.number.replace(/[^0-9A-Za-z]/g, "").toLowerCase())).size !== out.length) return { ok: false, reason: "The same account number is there twice." };
+  return { ok: true, value: out };
+}
 export interface BrandSettings {
   template?: (typeof TEMPLATES)[number];
   accentColour?: string; font?: (typeof FONTS)[number]; spacing?: (typeof SPACINGS)[number];
   phone?: string; email?: string; website?: string;
-  bankDetails?: string; footerMessage?: string;
+  bankDetails?: string; /** Instead of that one text box, once there are any. */ bankAccounts?: PayAccount[]; footerMessage?: string;
   invoiceTerms?: string; quotationTerms?: string; purchaseOrderTerms?: string;
   logo?: LogoFact;
   letterhead?: true;              // the business prints on its own pre-printed paper: the header and footer areas are left blank (no logo, name, details or footer line)
@@ -39,7 +60,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 const parse = (s: string): Record<string, unknown> => { try { const v = JSON.parse(s); return isObj(v) ? v : {}; } catch { return {}; } };
 
-export const BRAND_FIELDS = ["template", "accentColour", "font", "spacing", "phone", "email", "website", "bankDetails", "footerMessage", "invoiceTerms", "quotationTerms", "purchaseOrderTerms", "logo", "letterhead"] as const;
+export const BRAND_FIELDS = ["template", "accentColour", "font", "spacing", "phone", "email", "website", "bankDetails", "bankAccounts", "footerMessage", "invoiceTerms", "quotationTerms", "purchaseOrderTerms", "logo", "letterhead"] as const;
 const ONE_OF: Record<string, readonly string[]> = { template: TEMPLATES, font: FONTS, spacing: SPACINGS };
 const TEXT_MAX: Record<string, number> = { phone: 40, email: 120, website: 120, bankDetails: 400, footerMessage: 200, invoiceTerms: 800, quotationTerms: 800, purchaseOrderTerms: 800 };
 const MULTILINE = new Set(["bankDetails", "invoiceTerms", "quotationTerms", "purchaseOrderTerms", "footerMessage"]);
@@ -80,6 +101,7 @@ export function checkBrandChange(v: unknown): Checked<BrandChange> {
     if (x === undefined) continue;
     if (x === null) { out[k] = null; continue; }
     if (k === "letterhead") { if (typeof x !== "boolean") return { ok: false, reason: "letterhead must be true or false" }; out[k] = x ? true : null; continue; }
+    if (k === "bankAccounts") { if (Array.isArray(x) && x.length === 0) { out[k] = null; continue; } const a = checkPayAccounts(x); if (!a.ok) return a; out[k] = a.value; continue; }
     if (k === "logo") { const l = checkLogo(x); if (!l.ok) return l; out.logo = l.value; continue; }
     if (typeof x !== "string" || !x.trim()) return { ok: false, reason: `${k} must be text` };
     const t = MULTILINE.has(k) ? x.split(/\r?\n/).map((l) => l.trim().replace(/[ \t]+/g, " ")).filter(Boolean).join("\n") : x.trim().replace(/\s+/g, " ");
@@ -105,9 +127,11 @@ export function applyBrand(current: BrandSettings, change: BrandChange): { ok: t
   return { ok: true, next: next as BrandSettings };
 }
 
-export async function currentBrand(env: Env): Promise<BrandSettings> {
+/** The brand as it stood just before event [upTo]: how a paper looked when a link to it was made. */
+export const currentBrand = (env: Env): Promise<BrandSettings> => brandAsOf(env, Number.MAX_SAFE_INTEGER);
+export async function brandAsOf(env: Env, upTo: number): Promise<BrandSettings> {
   let b: BrandSettings = {};
-  for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'business.brand_set' ORDER BY id")) {
+  for (const e of await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'business.brand_set' AND id <= ? ORDER BY id", upTo)) {
     const c = checkBrandChange(parse(e.payload_json));
     if (c.ok) { const a = applyBrand(b, c.value); if (a.ok) b = a.next; }
   }
@@ -119,7 +143,7 @@ export function brandGaps(b: BrandSettings): string[] {
   const gaps: string[] = [];
   if (!b.logo) gaps.push("a logo");
   else if (b.logo.quality === "soft") gaps.push("a sharper logo (the one on file will print soft)");
-  if (!b.bankDetails) gaps.push("bank details, so customers know where to pay");
+  if (!b.bankDetails && !b.bankAccounts?.some((a) => a.final)) gaps.push("bank details, so customers know where to pay");
   if (!b.footerMessage) gaps.push("a footer message");
   if (!b.phone && !b.email) gaps.push("a phone number or email on the page");
   return gaps;

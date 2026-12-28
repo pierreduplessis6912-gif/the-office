@@ -5,6 +5,7 @@ import { getRoleCapabilities, getSessionToken, readSessionPayload } from "./auth
 import { forgetPush, pushDevices, recordDevice, savePush } from "./devices";
 import { permissionsFor, type EnginePermission } from "./engine/permissions";
 import { saidYes } from "./engine/quote-door";
+import { paidNews } from "./engine/pay-door";
 import type { Env } from "./types";
 
 interface Account { client_email: string; private_key: string; project_id: string }
@@ -82,6 +83,15 @@ export async function tellSaidYes(env: Env, documentId: number): Promise<number>
   const y = await saidYes(env, documentId); if (!y) return 0;
   return tell(env, "quotation.manage", { title: `${y.customer} said yes${y.taken ? ` to ${y.taken}` : ""}`, body: `Quotation #${y.number}. Tap to approve it.`, open: "quote", id: documentId });
 }
+
+/** A customer said on their page that an invoice is paid. */
+export async function tellSaidPaid(env: Env, documentId: number): Promise<number> {
+  if (!account(env)) return 0;
+  const n = await paidNews(env, documentId); if (!n) return 0;
+  return tell(env, "payment.record", { title: `${n.customer} says they paid`, body: `Invoice #${n.number}. Look in your bank before you approve it.`, open: n.open, id: n.id });
+}
+/** The bank details customers pay into were changed: every owner hears of it, on every phone, so a change nobody meant is not found out by a customer. */
+export const tellBankChanged = (env: Env): Promise<number> => (account(env) ? tell(env, "business.manage", { title: "Your bank details were changed", body: "Customers now see the new ones. If this was not you, look under Settings now.", open: "bank_accounts", id: 0 }) : Promise.resolve(0));
 
 /** The rehearsal app is built already signed in, with a sign-in that carries no number of its own (staging.yml, mode live-apk), so one is worked out from it. On staging only: anywhere else such a sign-in gets no news. */
 async function rehearsalPhone(env: Env, request: Request): Promise<string | undefined> {

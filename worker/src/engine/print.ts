@@ -14,6 +14,7 @@ import { madeOf } from "./quote-reopen";
 import { depositOf } from "./deposit";
 import { quotationSummary } from "./quotations";
 import { partWords } from "./won";
+import { bankText, placeOf } from "./pay-to";
 import { invokeRead, type Member, type ReadOutcome } from "./operations";
 import { partyProfile } from "./parties";
 
@@ -64,14 +65,14 @@ async function businessHeader(env: Env): Promise<PrintModel["business"]> {
 const TERMS_OF: Record<string, "invoiceTerms" | "quotationTerms" | "purchaseOrderTerms"> = { invoice: "invoiceTerms", quotation: "quotationTerms", purchase_order: "purchaseOrderTerms" };
 /** The brand a page is drawn in. A PREVIEW is unsaved choices laid over the current brand for this page only (how the setup screen shows a change on the owner's own invoice before saving); nothing is recorded. */
 export type BrandPreview = Record<string, unknown>;
-async function brandFor(env: Env, kind: string | null, preview?: BrandPreview): Promise<PrintBrand> {
+async function brandFor(env: Env, kind: string | null, preview?: BrandPreview, paper?: { id: number; number: string }): Promise<PrintBrand> {
   let b = await currentBrand(env);
   if (preview) { const c = checkBrandChange(preview); if (c.ok) { const a = applyBrand(b, c.value); if (a.ok) b = a.next; } }
-  const termsKey = kind ? TERMS_OF[kind] : undefined;
+  const termsKey = kind ? TERMS_OF[kind] : undefined, place = kind === null ? null : paper ? await placeOf(env, paper.id, kind) : kind === "invoice" ? "final" : null;
   return {
     template: b.template ?? "classic", accent: b.accentColour ?? DEFAULT_ACCENT, font: b.font ?? "sans", spacing: b.spacing ?? "standard",
     letterhead: b.letterhead === true, contact: [b.phone, b.email, b.website].filter((x): x is string => !!x).join("  |  "),
-    bankDetails: kind === "invoice" ? b.bankDetails ?? null : null, footerMessage: b.footerMessage ?? null, terms: termsKey ? b[termsKey] ?? null : null,
+    bankDetails: place === null ? null : bankText(b, place, paper?.number ? `${kind} ${paper.number}` : null), footerMessage: b.footerMessage ?? null, terms: termsKey ? b[termsKey] ?? null : null,
     logo: b.logo ? { key: b.logo.key, format: b.logo.format, width: b.logo.width, height: b.logo.height, crop: b.logo.crop, quality: b.logo.quality, pale: b.logo.pale === true } : null,
   };
 }
@@ -108,11 +109,11 @@ async function documentModel(env: Env, view: RecordLike, id: number, preview?: B
     const both = [{ lines: lines as unknown as OtherOption["lines"], made: await madeOf(env, id, lines.length) }, offer];
     const tables = both.map((o, i) => { const t = documentTotals(o.lines.map((l) => ({ description: l.description, quantityMilli: l.quantityMilli, unit: l.unit, unitPriceMinor: l.unitPriceMinor, taxBp: l.taxBp }))); return table(`Option ${i + 1}: ${optionName(o, both[i === 0 ? 1 : 0])}`, cols, rowsOf(o.lines as unknown as Array<Record<string, unknown>>), [["Subtotal", "", "", "", "", money(t.netMinor, currency)], ["VAT", "", "", "", "", money(t.taxMinor, currency)], ["Total", "", "", "", "", money(t.grossMinor, currency)], ...asked(o.lines).map(([l, m]) => [l, "", "", "", "", m])]); });
     const no = text(f.get("number"));
-    return { title: titleCase(kind), subtitle: no ? `#${no}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables, totals: [], notes: ["Choose one of the two options.", ...notes], fileName: slug(`${kind}-${no || id}`) };
+    return { title: titleCase(kind), subtitle: no ? `#${no}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview, { id, number: text(f.get("number")) }), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables, totals: [], notes: ["Choose one of the two options.", ...notes], fileName: slug(`${kind}-${no || id}`) };
   }
   const number = text(f.get("number"));
   const part = kind === "invoice" ? await partWords(env, id, (m) => money(m, currency)) : null;   // a deposit or a balance still says what the work is
-  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: [...(rows.length ? [table(null, cols, rows)] : []), ...(part ? [table("The work this is for", [{ label: "Description", align: L, weight: 5 }, { label: "Qty", align: R, weight: 1.1 }, { label: "Unit", align: L, weight: 1 }], part.work.map((l) => [l.description, qty(l.quantityMilli), text(l.unit)]))] : [])], totals, notes: [...(part?.notes ?? []), ...notes], fileName: slug(`${kind}-${number || id}`) };
+  return { title: titleCase(kind), subtitle: number ? `#${number}` : null, kind, business: await businessHeader(env), brand: await brandFor(env, kind, preview, { id, number: text(f.get("number")) }), to: toLines.length ? { heading: HEADING[kind] ?? "To", lines: toLines } : null, meta, tables: [...(rows.length ? [table(null, cols, rows)] : []), ...(part ? [table("The work this is for", [{ label: "Description", align: L, weight: 5 }, { label: "Qty", align: R, weight: 1.1 }, { label: "Unit", align: L, weight: 1 }], part.work.map((l) => [l.description, qty(l.quantityMilli), text(l.unit)]))] : [])], totals, notes: [...(part?.notes ?? []), ...notes], fileName: slug(`${kind}-${number || id}`) };
 }
 
 interface RecordLike { title: string; fields: Array<{ key: string; label: string; value: string | number | boolean | null }>; collections: Record<string, unknown[]> }

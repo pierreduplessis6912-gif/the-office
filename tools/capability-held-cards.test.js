@@ -45,7 +45,7 @@ module.exports = kit.guard('approval cards', async ({ check }) => {
 
   const all = Object.entries(SAMPLES).flatMap(([t, ps]) => ps.map((p) => [t, p]));
   const drawn = await cards(all);
-  check(drawn.length === all.length && drawn.every((r) => r.card && r.card.title === (/"what": ?"card"/.test(JSON.stringify(JSON.parse(r.payload))) ? "Somebody's business card" : eng.heldCards.TITLES[r.type]) && r.card.lines.length > 0), 'every sample gets its card, with its own title');
+  check(drawn.length === all.length && drawn.every((r) => r.card && r.card.title === (/"what": ?"card"/.test(JSON.stringify(JSON.parse(r.payload))) ? "Somebody's business card" : /"bankAccounts"/.test(r.payload) ? 'Change your bank details' : eng.heldCards.TITLES[r.type]) && r.card.lines.length > 0), 'every sample gets its card, with its own title');
   drawn.forEach((r, i) => {
     if (all[i][1].what === 'card') return;   // says no place and no money on purpose; pinned in capability-contact-card.test.js
     if (r.type === 'engine.invoice.issue') return;   // holds only the draft's number; pinned below

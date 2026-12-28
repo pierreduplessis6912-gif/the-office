@@ -18,6 +18,10 @@ import { CARD, documentPicture } from "./preview-picture";
 import { chooseOption, offerPage, offerPhoto } from "./engine/quote-door";
 import { MADE_WITH, officeSite } from "./made-with";
 import { quoteHtml } from "./quote-page";
+import { maySayPaid, payPage, sayPaid } from "./engine/pay-door";
+import { warningFor } from "./engine/pay-to";
+import { logCapture } from "./memory";
+import { MOST_BYTES, payHtml, proofKind } from "./pay-page";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
   const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
@@ -38,20 +42,26 @@ function pictureOf(env: Env, m: PrintModel): Promise<{ bytes: Uint8Array; type: 
 
 export const isPrintDoor = (path: string): boolean => path === "/engine/export" || path === "/engine/export/link" || path === "/engine/export/share";
 
+/** Other bank details than on what this customer was sent before (engine/pay-to.ts). Never in the way of sending. */
+async function differs(env: Env, documentId: number): Promise<string | null> {
+  try { return await warningFor(env, documentId); } catch { return null; }
+}
+
 export async function handlePrintDoor(env: Env, url: URL, member: Member): Promise<Response> {
   if (url.pathname === "/engine/export/share") {
     if (url.searchParams.get("look") === "1") {   // the send screen, before anything is sent: no link is made, and the picture for it is drawn meanwhile
       const seen = await lookAtShare(env, member, url.searchParams.get("record"));
       if (seen.status !== "ok") return refusal(seen);
       try { const o = await printAsked(env, member, { record: `document/${seen.id}` }); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* drawn when the link is made, then */ }
-      return Response.json({ status: "ok", result: { to: seen.to.name, phone: seen.to.phone, title: seen.title, businessName: seen.businessName, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000 } });
+      return Response.json({ status: "ok", result: { to: seen.to.name, phone: seen.to.phone, warning: await differs(env, seen.id), title: seen.title, businessName: seen.businessName, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000 } });
     }
+    const about = Number(url.searchParams.get("record")?.split("/")[1]), warning = Number.isSafeInteger(about) ? await differs(env, about) : null;   // before this link is made: it is held against what went out earlier
     const made = await makeShare(env, member, url.searchParams.get("record"), CUSTOMER_LINK_TTL_MS);
     if (made.status !== "ok") return refusal(made);
     try { const o = await openShareLink(env, made.path); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* the link is worth sending without a picture */ }   // ready before the chat is open
     const sig = await signDocumentPath(env, made.path, CUSTOMER_LINK_TTL_MS);
     const long = `${made.path}?sig=${sig}`, short = await shorten(env, long, made.title, CUSTOMER_LINK_TTL_MS);
-    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message: made.to.message, shareId: made.shareId, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
+    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message: made.to.message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
   }
   const asked = parsePrintAsk(url);
   if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });
@@ -94,8 +104,31 @@ async function quotePage(env: Env, url: URL, model: PrintModel, documentId: numb
   return p && new Response(quoteHtml(p, at, officeSite(env)), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
 }
 
+/** The page behind an invoice's link: what is owed and where to pay it, and their word that it is paid (engine/pay-door.ts). A proof is kept only when they may say it, and only when its own bytes are a picture or a PDF. */
+async function invoicePage(env: Env, url: URL, model: PrintModel, documentId: number, shareId: string, visit: { method?: string; short?: string | null; form?: () => Promise<FormData>; paid?: (documentId: number) => void }): Promise<Response | null> {
+  if (url.searchParams.get("pdf") === "1") return null;
+  const long = `${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}`, own = visit.short && /^\/d\/[a-z0-9-]{10,80}$/.test(visit.short) ? visit.short : null, at = (part: string): string => (own ? `${own}/${part}` : `${long}&${part}=1`);
+  let trouble: string | null = null; const says = visit.method === "POST" && url.searchParams.get("paid") === "1";   // nothing else sent here is their word that it is paid
+  if (says && await maySayPaid(env, documentId)) {
+    let photoId: number | null = null;
+    try {
+      const file = (await visit.form!()).get("proof") as unknown as { size: number; arrayBuffer(): Promise<ArrayBuffer> } | string | null;
+      if (file && typeof file !== "string" && file.size > 0) {
+        const bytes = file.size <= MOST_BYTES ? new Uint8Array(await file.arrayBuffer()) : null, kind = bytes && proofKind(bytes);
+        if (!bytes) trouble = "That file is too big. Send a photo or a PDF of at most 10 MB, or leave it out.";
+        else if (!kind) trouble = "That is not a photo or a PDF. Choose another, or leave it out.";
+        else { const key = `engine-captures/proof/${Date.now()}-${crypto.randomUUID()}.${kind}`; await env.OFFICE_VAULT.put(key, bytes); photoId = await logCapture(env, "[proof of payment, from the customer's page]", kind === "pdf" ? "document" : "photo", key); if (photoId === null) trouble = "That could not be kept just now. Please try again."; }
+      }
+    } catch { trouble = "That could not be read. Please try again, or leave the proof out."; }
+    if (!trouble && await sayPaid(env, documentId, shareId, photoId)) visit.paid?.(documentId);
+  }
+  if (says && !trouble) return new Response(null, { status: 303, headers: { Location: own ?? long } });
+  const p = await payPage(env, documentId, model), nonce = crypto.randomUUID().replace(/-/g, "");
+  return p && new Response(payHtml(p, at, nonce, officeSite(env), trouble), { status: trouble ? 422 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'` } });
+}
+
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
-export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null; said?: (documentId: number) => void } = {}): Promise<Response> {
+export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null; said?: (documentId: number) => void; form?: () => Promise<FormData>; paid?: (documentId: number) => void } = {}): Promise<Response> {
   const wantsPicture = url.searchParams.get("picture") === "1";
   const part = wantsPicture || visit.method === "POST" || url.searchParams.has("photo") || url.searchParams.has("pdf");
   const o = await openShareLink(env, url.pathname, { userAgent: part ? null : userAgent });   // fetching the picture is not the customer opening the document
@@ -105,7 +138,7 @@ export async function handleSharedPage(env: Env, url: URL, userAgent: string | n
     return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
-  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null, visit.said) : null) ?? await pdfResponse(o.model, env);
+  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null, visit.said) : o.model.kind === "invoice" ? await invoicePage(env, url, o.model, o.documentId, o.shareId, visit) : null) ?? await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

@@ -1,6 +1,7 @@
 // WHAT NEEDS ATTENTION (docs/decisions/needs-attention.md): ONE list, DERIVED on every read from what the engine already knows, that a person would otherwise have to remember to look for. It writes nothing and stores nothing:
 // every item names the record it came from and says in plain words why it is there. A section is included only for a viewer who may read what it is made from (and only where that read is available to the business).
 // The only rule that is not a recorded fact is the 30 days given to a customer invoice: invoices carry no due date yet, so one still owing 30 days after it was issued is listed, and the item SAYS that is the rule it used.
+import { claimsWaiting, paidNews } from "./pay-door";
 import { wonWaiting } from "./won";
 import type { Env } from "../types";
 import { allBills } from "./bills";
@@ -19,7 +20,7 @@ import { capacityFor, addDays as addIsoDays } from "./capacity";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
 // R5 (docs/decisions/reminders.md, "Suggestions"): an item that is about one invoice, bill or job offers a reminder about it, tomorrow at 09:00. It is only an OFFER: nothing is recorded until the person taps it, and the tap is the ordinary add-a-reminder act (direct, attributed, undoable). Not offered while that record already has an open reminder.
 export interface ReminderSuggestion { text: string; about: { kind: "document" | "job"; id: number }; dueOn: string; dueTime: string }
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null; suggestion?: ReminderSuggestion }
@@ -43,7 +44,7 @@ const daysBetween = (from: string, to: string): number => Math.round((Date.parse
 const rand = (minor: number): string => { const [whole, rest] = (Math.abs(minor) / 100).toFixed(2).split("."); return `${minor < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`; };   // as every other amount in The Office is written
 const ago = (days: number): string => days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["quote_chosen", "quote_won", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -117,6 +118,11 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
       if (q.status !== "open" || q.validUntil === null || q.validUntil >= today) continue;
       out.push({ kind: "quote_expired", title: `Quotation${q.number === null ? "" : ` #${q.number}`} ran out without an answer: ${rand(q.grossMinor)}`, detail: `It was valid until ${q.validUntil} and has not been accepted.`, ref: { kind: "document", id: q.id }, dueOn: q.validUntil, amountMinor: q.grossMinor });
     }
+  }
+
+  // a customer said on their page that an invoice is paid: somebody looks in the bank, and only then is it recorded (pay-door.ts)
+  if (may("payment.record", "payment.record") && (viewer.perms as ReadonlySet<string>).has("receivables.read")) for (const c of await claimsWaiting(env)) {
+    const n = await paidNews(env, c.documentId); if (n) out.push({ kind: "payment_said", title: `${n.customer} says they paid`, detail: `${rand(c.amountMinor)} for invoice #${n.number}${c.photoId !== null ? ", with a proof" : ""}. Look in your bank before you approve it.`, ref: { kind: n.open === "after_yes" ? "after_yes" : "document", id: n.id }, dueOn: null, amountMinor: c.amountMinor });
   }
 
   // a yes that nobody has done anything about, and work that is done with money still to be invoiced (won.ts)

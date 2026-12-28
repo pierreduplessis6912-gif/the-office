@@ -60,6 +60,7 @@ import 'features/quoting/after_yes_page.dart';
 import 'features/quoting/quote_maker_page.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
+import 'features/settings/pay_accounts_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/setup/import_page.dart';
 import 'features/setup/try_it_page.dart';
@@ -142,6 +143,7 @@ class LiveHome {
 RecordDoor homeDoor(EngineApi api) => (kind, id) => switch (kind) {
       'quote' => api is QuoteReopenApi && api is QuoteDraftApi ? QuoteMakerPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
       'after_yes' => api is AfterYesApi ? AfterYesPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
+      'bank_accounts' => RoomPage(name: 'Where customers pay', from: 'Settings', tabs: [RoomTab('page', 'Where customers pay', (_) => PayAccountsPage(api: api))]),
       _ => recordDoorFor(api)(kind, id),
     };
 
@@ -210,11 +212,12 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
       RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
     ]),
     attention: (a, _) => RoomPage(name: 'What needs attention', tabs: [
-      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
+      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => i.refKind == 'after_yes' ? homeDoor(a)('after_yes', i.refId!)! : door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
       RoomTab('review', 'Review my business', (_) => ReviewRoom(api: a)),
     ]),
     settings: (a, _) => SettingsPage(api: a, summary: summary, news: news, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [
       SettingsEntry('Your business details', (_) => BusinessDetailsPage(api: a), note: 'Name, address, where it is on the map, VAT'),
+      SettingsEntry('Where customers pay', (_) => PayAccountsPage(api: a), note: 'Bank accounts, and which papers show them'),
       SettingsEntry('Logo and documents', (_) => StationeryRoom(api: a), note: 'How your quotes and invoices look'),
       SettingsEntry('Your business card', (_) => CardPage(api: a, details: (_) => _details(a)), note: 'A page to send instead of a paper card'),
       SettingsEntry('Links you sent', (_) => SharedLinks(api: a), note: 'Who opened them, and stopping one'),

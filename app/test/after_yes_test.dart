@@ -156,6 +156,19 @@ void main() {
     expect(_words(t, 'yes-next'), 'Back to your quotes');
   });
 
+  testWidgets('they said on their page that it is paid: the bank is looked at, and that very payment is confirmed', (t) async {
+    final api = _Api()..drawn.add(<String, Object?>{'id': 60, 'number': 55, 'part': 'deposit', 'percent': 80, 'grossMinor': 800000, 'outstandingMinor': 800000, 'credited': false, 'sent': true, 'opened': true, 'said': <String, Object?>{'actionId': 44, 'on': '2026-12-28', 'proof': true}});
+    api.proposed.add(<String, Object?>{'capability': 'payment.record', 'payload': <String, Object?>{}});   // what their page asked for
+    await _open(t, api);
+    expect(_words(t, 'yes-said-deposit'), 'They say they paid, and sent a proof');
+    expect(_words(t, 'yes-next'), 'Is the money in?');
+    await _tap(t, 'yes-go');
+    expect(api.proposed, hasLength(1), reason: 'no second payment is asked for');
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-invoice-deposit'), 'Paid');
+    expect(_words(t, 'yes-next'), 'Plan the job');
+  });
+
   testWidgets('an amount instead of a percentage, and what is not a deposit says why', (t) async {
     final api = _Api();
     await _open(t, api);

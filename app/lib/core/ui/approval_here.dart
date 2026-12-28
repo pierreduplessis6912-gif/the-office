@@ -14,6 +14,8 @@ import 'drill_sheet.dart';
 
 enum ApprovalChoice { approved, notDone, later }
 
+/// The engine's title over a payment that a customer says they made (worker/src/engine/held-card.ts).
+const String moneyIn = 'Is this money in your bank?';
 const String keptForLater = 'Kept for later, under Approve on Home.';
 const String sentToWait = 'Sent. It is waiting under Approve.';
 
@@ -115,9 +117,9 @@ class _ApprovalHereState extends State<ApprovalHere> {
           key: const Key('here-approve'),
           style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 26), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
           onPressed: _working || _open ? null : () => _decide(approve: true),
-          child: Text(_working ? 'One moment…' : 'Approve'),
+          child: Text(_working ? 'One moment…' : card.title == moneyIn ? 'Yes, it is in' : 'Approve'),
         ),
-        TextButton(key: const Key('here-no'), onPressed: _working ? null : () => _decide(approve: false), child: Text(widget.no, style: const TextStyle(color: OfficeColors.ink))),
+        TextButton(key: const Key('here-no'), onPressed: _working ? null : () => _decide(approve: false), child: Text(card.title == moneyIn ? 'Not yet' : widget.no, style: const TextStyle(color: OfficeColors.ink))),
         if (widget.sheet) TextButton(key: const Key('here-later'), onPressed: _working ? null : () => widget.onChoice?.call(ApprovalChoice.later), child: const Text('Decide later', style: TextStyle(color: OfficeColors.quiet))),
       ]),
       Padding(padding: const EdgeInsets.only(top: 6), child: Text(_open ? 'Save or cancel your correction first.' : 'Nothing is recorded until you approve.', style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))),

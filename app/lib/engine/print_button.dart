@@ -63,7 +63,10 @@ class ShareLink {
 
   /// Who it is for, their number when one is saved, and the engine's own words to go with it.
   final String? to, phone, words;
-  const ShareLink({required this.url, required this.title, required this.businessName, required this.days, this.to, this.phone, this.words});
+
+  /// What to check first: other bank details than this customer saw before.
+  final String? warning;
+  const ShareLink({required this.url, required this.title, required this.businessName, required this.days, this.to, this.phone, this.words, this.warning});
 
   /// Where WhatsApp will open: the customer's own chat, or its list of chats.
   String get opensAt => phone != null ? 'To ${to ?? 'the customer'}, $phone' : 'No number is saved for ${to ?? 'this customer'}, so WhatsApp will ask who to send it to. Add one under Change details on their page.';
@@ -80,7 +83,7 @@ class ShareLink {
     final url = r['url'] is String ? r['url'] as String : '';
     if (url.isNotEmpty || (look && r['title'] is String)) {
       final secs = r['expiresInSeconds'];
-      return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60, to: text(r['to']), phone: text(r['phone']), words: text(r['message'])), problem: null);
+      return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60, to: text(r['to']), warning: text(r['warning']), phone: text(r['phone']), words: text(r['message'])), problem: null);
     }
   }
   return (link: null, problem: body is Map && body['message'] is String ? body['message'] as String : 'That could not be shared. Try again.');
@@ -214,6 +217,7 @@ class _SendSheetState extends State<_SendSheet> {
           Text('Send ${a.title}', key: const Key('share-title'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           Text('Anyone with the link can open this one document for ${a.days} days, or until you stop it. It does not need a sign-in.', key: const Key('share-note'), style: const TextStyle(color: OfficeColors.quiet)),
+          if (a.warning != null) Container(key: const Key('share-warning'), margin: const EdgeInsets.only(top: 12), padding: const EdgeInsets.all(12), decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), border: Border.all(color: OfficeColors.orb)), child: Text(a.warning!, style: const TextStyle(height: 1.4))),
           const SizedBox(height: 12),
           ListTile(key: const Key('share-whatsapp'), enabled: !_busy, leading: const Icon(Icons.chat_outlined), title: const Text('Send on WhatsApp'), subtitle: Text(a.opensAt, key: const Key('share-to')), onTap: () => _hand(copy: false)),
           ListTile(key: const Key('share-copy'), enabled: !_busy, leading: const Icon(Icons.link), title: const Text('Copy the link'), onTap: () => _hand(copy: true)),

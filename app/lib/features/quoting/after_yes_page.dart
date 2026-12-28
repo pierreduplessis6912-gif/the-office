@@ -20,7 +20,7 @@ import 'maker_words.dart' show whoShort;
 import 'material_card.dart';
 import 'material_choice.dart';
 
-enum _Step { deposit, send, material, order, job, paid, balance, wait, done }
+enum _Step { deposit, send, material, order, job, said, paid, balance, wait, done }
 
 class AfterYesPage extends StatefulWidget {
   const AfterYesPage({super.key, required this.api, required this.quotationId});
@@ -105,6 +105,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   ({_Step step, String words}) get _next {
     final y = _y!, unsent = _unsent, who = whoShort(y.customer);
     if (y.mayInvoice && unsent != null) return (step: _Step.send, words: 'Send it to $who');
+    if (y.mayPay && y.invoices.any((i) => i.said != null && i.outstandingMinor > 0)) return (step: _Step.said, words: 'Is the money in?');
     if (y.mayInvoice && !y.started && !_noDeposit) return (step: _Step.deposit, words: 'Ask for the deposit');
     if (_material.unsent != null) return (step: _Step.order, words: 'Send order #${_material.unsent!.number ?? _material.unsent!.id}');
     if (_paid && _material.waiting && !(y.job?.done ?? false)) return (step: _Step.material, words: _material.missing ?? _material.words);
@@ -159,6 +160,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
         await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, if (_on.text.isNotEmpty) 'scheduledOn': _on.text, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
       case _Step.balance:
         await _invoice(y.started ? 'balance' : 'full');
+      case _Step.said:
+        await _paidIn(y.invoices.firstWhere((i) => i.said != null && i.outstandingMinor > 0));
       case _Step.paid:
         await _paidIn(y.invoices.firstWhere((i) => i.outstandingMinor > 0));
       case _Step.wait:
@@ -170,10 +173,23 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
 
   Future<void> _workDone() => _send('job.complete', <String, Object?>{'jobId': _y!.job!.id}, 'The work is done');
 
+  Future<void> _confirm(int actionId) async {
+    setState(() => _busy = true);
+    final done = await decideHere(context, widget.api, actionId);
+    if (!mounted) return;
+    await _read();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _problem = done.approved || done.settled ? null : done.said;
+    });
+  }
+
   /// The money came in: all that is owed on it, today, by EFT. The card shows it and each of these can be changed there.
-  Future<void> _paidIn(YesInvoice i) {
+  Future<void> _paidIn(YesInvoice i) async {
+    if (i.said != null) return _confirm(i.said!.actionId);   // they said so themselves: that very payment waits, with their proof
     final d = DateTime.now();
-    return _send('payment.record', <String, Object?>{
+    await _send('payment.record', <String, Object?>{
       'partyId': _y!.customerId,
       'amountMinor': i.outstandingMinor,
       'currency': _y!.currency,
@@ -247,7 +263,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
       const SizedBox(height: 14),
       YesCard(
         title: before?.part == 'full' ? 'The invoice' : 'The deposit',
-        now: step == _Step.deposit || ((step == _Step.send || step == _Step.paid) && after == null),
+        now: step == _Step.deposit || ((step == _Step.send || step == _Step.paid || step == _Step.said) && after == null),
         done: before != null && before.outstandingMinor == 0,
         child: before != null
             ? InvoiceLine(invoice: before, onLook: () => _look(before.id), onSend: () => _share(before), onPaid: y.mayPay && !_busy ? () => _paidIn(before) : null)
@@ -286,7 +302,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
       ),
       YesCard(
         title: 'The balance',
-        now: step == _Step.balance || ((step == _Step.send || step == _Step.paid) && after != null),
+        now: step == _Step.balance || ((step == _Step.send || step == _Step.paid || step == _Step.said) && after != null),
         done: y.leftMinor == 0,
         child: after != null
             ? InvoiceLine(invoice: after, onLook: () => _look(after.id), onSend: () => _share(after), onPaid: y.mayPay && !_busy ? () => _paidIn(after) : null)

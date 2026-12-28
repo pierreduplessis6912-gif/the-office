@@ -14,6 +14,9 @@ import { seenMark } from "./seen";
 import type { PriceListInput } from "./price-list";
 import { priceListCard, systemCard } from "./product-cards";
 import type { SystemInput } from "./product-systems";
+import type { PayAccount } from "./brand";
+import { claimOfAction } from "./pay-door";
+import { accountLines, payWarning } from "./pay-to";
 import { orderCard, type OrderAllInput } from "./quote-order";
 import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
 import { quotationLines, quotationSummary } from "./quotations";
@@ -351,10 +354,15 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     lines.push({ label: "Delivery note number", value: a.deliveryNote || "None", at: "deliveryNote" }, { label: "Note", value: a.note || "None", at: "note" });
     return { title, lines, photos: a.photos };
   }
+  if (type === "engine.business.brand.set" && payload.bankAccounts !== undefined) {
+    const { bankAccounts, ...rest } = payload;
+    return { title: Object.keys(rest).length ? title : "Change your bank details", lines: [...await linesOf(names, rest, where), ...await accountLines(env, bankAccounts as PayAccount[] | null)] };
+  }
   if (type === "engine.quotation.order") return { title, lines: await orderCard(env, payload as unknown as OrderAllInput, (minor) => money(minor, payload.currency), dateWords) };
   if (type === "engine.quotation.invoice") {   // which part it is, then the invoice itself
     const { part, percent, amountMinor, ...rest } = payload;
     lines.push({ label: "This is", value: part === "deposit" ? `The deposit${isInt(percent) ? `, ${percent}% of it` : ""}` : part === "balance" ? "The balance" : "All of it" }, ...await linesOf(names, rest, where));
+    if (documentId !== null) { const differs = await payWarning(env, { place: part === "deposit" ? "deposit" : "final", quotationId: documentId }); if (differs) lines.push({ label: "Other bank details", value: differs }); }
     if (part === "deposit" && documentId !== null) { const all = (await quotationSummary(env, documentId))?.grossMinor; if (all !== undefined) lines.push({ label: "The whole quotation", value: money(all, payload.currency) }); }
     return { title, lines };
   }
@@ -376,12 +384,17 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
   const perms = permissionsFor(caps);
   const out: unknown[] = [];
   for (const r of rows) {
-    const row = r as { type?: unknown; payload?: unknown };
+    const row = r as { id?: unknown; type?: unknown; payload?: unknown };
     if (typeof row.type !== "string" || !row.type.startsWith("engine.")) { out.push(r); continue; }
     try {
       const payload = typeof row.payload === "string" ? JSON.parse(row.payload) as unknown : row.payload;
       if (!isObj(payload)) { out.push(r); continue; }
       const type = row.type, card = await heldCard(env, type, payload, (p) => perms.has(p));
+      const claim = type === "engine.payment.record" && isInt(row.id) ? await claimOfAction(env, row.id) : null;
+      if (claim) {   // asked for by the customer on their page: approving it says that the money is in the bank
+        card.title = "Is this money in your bank?"; if (claim.photoId !== null) card.photos = [claim.photoId];
+        card.lines.unshift({ label: "They say", value: `${claim.who} says invoice #${claim.number} is paid. ${claim.photoId !== null ? "Their proof is below, but a proof is not the money." : "They added no proof."} Look in your bank before you approve.` });
+      }
       const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
       const said = await saidBefore(env, type, payload, perms, email).catch(() => []);   // the person's own words about them, kept at their asking: never on anybody else's card, and never in the way of one

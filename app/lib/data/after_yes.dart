@@ -7,7 +7,10 @@ abstract class AfterYesApi {
 }
 
 class YesInvoice {
-  const YesInvoice({required this.id, required this.number, required this.part, required this.grossMinor, required this.outstandingMinor, required this.sent, required this.opened});
+  const YesInvoice({required this.id, required this.number, required this.part, required this.grossMinor, required this.outstandingMinor, required this.sent, required this.opened, this.said});
+
+  /// They say it is paid: the payment that waits for a look in the bank, and whether they sent a proof.
+  final ({int actionId, bool proof})? said;
   final int id, grossMinor, outstandingMinor;
   final int? number;
 
@@ -92,7 +95,7 @@ AfterYes? parseAfterYes(int status, Object? body) {
       if (list is List)
         for (final i in list)
           if (i is Map && i['id'] is int && i['credited'] != true)
-            YesInvoice(id: i['id'] as int, number: whole(i['number']), part: text(i['part']), grossMinor: whole(i['grossMinor']) ?? 0, outstandingMinor: whole(i['outstandingMinor']) ?? 0, sent: i['sent'] == true, opened: i['opened'] == true),
+            YesInvoice(id: i['id'] as int, number: whole(i['number']), part: text(i['part']), grossMinor: whole(i['grossMinor']) ?? 0, outstandingMinor: whole(i['outstandingMinor']) ?? 0, sent: i['sent'] == true, opened: i['opened'] == true, said: i['said'] is Map && (i['said'] as Map)['actionId'] is int ? (actionId: (i['said'] as Map)['actionId'] as int, proof: (i['said'] as Map)['proof'] == true) : null),
     ],
     job: j is Map && j['id'] is int ? YesJob(id: j['id'] as int, description: text(j['description']), on: j['scheduledOn'] is String ? j['scheduledOn'] as String : null, who: j['who'] is String ? j['who'] as String : null, done: j['done'] == true) : null,
     jobWords: s is Map ? text(s['description']) : '',

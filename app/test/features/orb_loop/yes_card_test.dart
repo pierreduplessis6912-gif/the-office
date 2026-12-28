@@ -68,11 +68,21 @@ void main() {
 
   testWidgets('more than one is still one card, and nothing to say is no card', (t) async {
     await _home(t, _Api(<Object?>[_item('quote_chosen', 5, 'Naidoo said yes to Ash laminate'), _item('quote_won', 6, 'Dube said yes, and nothing is planned yet')], waiting: <int>[5]));
-    expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, '2 quotes need a next step');
+    expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, '2 things need a next step');
     expect(find.text('Naidoo, Dube'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await _home(t, _Api(<Object?>[_item('invoice_late', 9, 'Mokoena')]));
     expect(find.byKey(const Key('home-yes')), findsNothing);
+  });
+
+  testWidgets('somebody who says they paid comes first, and opens where it is confirmed', (t) async {
+    final paid = <String, Object?>{..._item('payment_said', 6, 'Ward says they paid'), 'ref': <String, Object?>{'kind': 'after_yes', 'id': 6}};
+    final opened = await _home(t, _Api(<Object?>[paid]));
+    expect(t.widget<Text>(find.byKey(const Key('home-yes-title'))).data, 'Ward says they paid');
+    expect(find.text('Look in your bank, then tap here.'), findsOneWidget);
+    await t.tap(find.byKey(const Key('home-yes')));
+    await t.pump(const Duration(milliseconds: 500));
+    expect(opened, <String>['after_yes 6']);
   });
 
   test('a yes somebody declined is no longer news; one that could not be checked still is', () {

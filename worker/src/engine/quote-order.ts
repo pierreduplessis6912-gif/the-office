@@ -18,7 +18,7 @@ import { allReservations, itemProfile, onHand, reservedFor, stockForJob, type It
 import { comparePrices } from "./supplier-prices";
 import { convertQuantity, resolveUnit } from "./units";
 import { lineWords } from "./spoken-quote";
-import { jobOf, knownNumber } from "./won";
+import { invoicesOf, jobOf, knownNumber } from "./won";
 
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -180,6 +180,8 @@ export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray
 /** The approval card: what is kept from stock, then each supplier's order with its lines and what it comes to. */
 export async function orderCard(env: Env, v: OrderAllInput, money: (minor: number) => string, day: (iso: string) => string): Promise<Array<{ label: string; value: string }>> {
   const q = await quotationSummary(env, v.quotationId), out = [{ label: "For", value: q ? `Quotation #${await knownNumber(env, q)}` : `#${v.quotationId}` }, { label: "Date", value: day(v.orderedOn) }];
+  const asked = (await invoicesOf(env, v.quotationId)).find((i) => i.part !== "balance" && i.creditedMinor < i.grossMinor);
+  if (asked && asked.outstandingMinor > 0) out.push({ label: asked.part === "deposit" ? "The deposit" : "The invoice", value: `Not paid yet: ${money(asked.outstandingMinor)} is still owed` });
   for (const k of v.keep ?? []) out.push({ label: "Kept from your stock", value: `${k.name}, ${k.quantityMilli / 1000} ${k.unit === "m2" ? "m²" : k.unit}` });
   for (const o of v.orders ?? []) {
     out.push({ label: "Order from", value: o.supplier }, ...o.lines.map((l) => ({ label: l.description, value: lineWords({ description: l.description, quantityMilli: l.quantityMilli, ...(l.unit ? { unit: l.unit } : {}) } as Parameters<typeof lineWords>[0], money(l.unitPriceMinor)) })));

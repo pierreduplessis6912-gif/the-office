@@ -55,6 +55,7 @@ Legend for the columns: **E** engine, **C** CI-tested, **R** real platform, **V*
 | Speaking onto the quote page: a first sentence fills it, a later one changes it (quote-said.ts) | Quoting | ✓ | ✓ | ✓ | - |
 | After the yes: a deposit, balance or full invoice from an accepted quotation (quotation.invoice), the job made from it (job.create with quotationId), and what is still to do (quotes.next) | Quoting | ✓ | ✓ | ✓ | - |
 | Ordering what an accepted quotation needs (quotation.order), and what it needs, from stock and from whom (quotes.material); what arrives is kept for it, and its job draws on what was kept (quote-order.ts) | Quoting / Procurement | ✓ | ✓ | ✓ | - |
+| Where customers pay: bank accounts with a switch for each kind of paper (business.brand.set), other details than before said (pay-to.ts); the page behind an invoice's link and "I've paid this" with a proof, confirmed by a person (pay-door.ts, pay-page.ts) | Money | ✓ | ✓ | ✓ | - |
 | A made quote opened again on the page it was made on (quotes.reopen), changed by quotation.revise | Quoting | ✓ | ✓ | ✓ | - |
 | Quote cost and margin per line (quotes.cost), wanted-margin price | Quoting / Inventory | ✓ | ✓ | ✓ | - |
 | Product systems (item.system.set, item_systems.find/build): companions, wastage, whole-unit rounding | Quoting / Inventory | ✓ | ✓ | ✓ | - |

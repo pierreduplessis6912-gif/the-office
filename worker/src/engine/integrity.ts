@@ -57,6 +57,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "party.revised": { creates: null, note: "a change to a party's name, roles or contact details; it creates no fact row, because the current profile is DERIVED from the party and its revisions (parties.ts)" },
   "quotation.revised": { creates: null, note: "a new quotation document replaces an older one; the event says which, and creates no fact row of its own (the new document is created by the document.issued event beside it)" },
   "quotation.accepted": { creates: null, note: "a quotation is accepted; state is derived from the event, nothing is stored (quotations.ts)" },
+  "invoice.paid_said": { creates: null, note: "the customer said on the page behind their link that an invoice is paid, with a proof if they added one (pay-door.ts): their word, no actor; the payment is recorded only when a person approves it" },
   "quotation.chosen": { creates: null, note: "the customer chose an option on the page behind their link (quote-page.ts): their word, no actor; accepting it stays a person's approval" },
   "item.photo_set": { creates: null, note: "a product's sample photo was set or taken away; the last one stands (quote-photos.ts)" },
   "work.photo_added": { creates: null, note: "a photo of finished work was kept to be shown to customers, with the owner's permission said by the person who kept it (quote-photos.ts)" },

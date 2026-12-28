@@ -36,6 +36,7 @@
   {"live":true,"design":"bold","headline":"Floors and blinds, measured and fitted","services":["Carpets","Blinds"],"area":"Zululand","showAddress":null,"phone":"035 789 1234"}
 ],
 "engine.business.brand.set": [
+  {"bankAccounts":[{"bank":"FNB","holder":"Sample Floors","number":"62012345678","branch":"250655","type":"Cheque","quote":false,"deposit":true,"final":true}]},
   {"spacing":"compact"}
 ],
 "engine.business.profile.set": [
