@@ -1,7 +1,7 @@
 // WHAT NEEDS ATTENTION (docs/decisions/needs-attention.md): ONE list, DERIVED on every read from what the engine already knows, that a person would otherwise have to remember to look for. It writes nothing and stores nothing:
 // every item names the record it came from and says in plain words why it is there. A section is included only for a viewer who may read what it is made from (and only where that read is available to the business).
 // The only rule that is not a recorded fact is the 30 days given to a customer invoice: invoices carry no due date yet, so one still owing 30 days after it was issued is listed, and the item SAYS that is the rule it used.
-import { claimsWaiting, paidNews } from "./pay-door";
+import { claimsWaiting, paidNews } from "./pay-claims";
 import { wonWaiting } from "./won";
 import type { Env } from "../types";
 import { allBills } from "./bills";

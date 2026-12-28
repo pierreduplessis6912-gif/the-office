@@ -15,7 +15,7 @@ import type { PriceListInput } from "./price-list";
 import { priceListCard, systemCard } from "./product-cards";
 import type { SystemInput } from "./product-systems";
 import type { PayAccount } from "./brand";
-import { claimOfAction } from "./pay-door";
+import { claimOfAction } from "./pay-claims";
 import { accountLines, payWarning } from "./pay-to";
 import { orderCard, type OrderAllInput } from "./quote-order";
 import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";

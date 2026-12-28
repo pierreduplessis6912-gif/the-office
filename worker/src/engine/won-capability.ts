@@ -5,7 +5,7 @@ import { allJobs } from "./jobs";
 import { allProfiles, partyProfile } from "./parties";
 import { businessToday, type ReadCapability } from "./capabilities";
 import { quotationLines } from "./quotations";
-import { claimsWaiting } from "./pay-door";
+import { claimsWaiting } from "./pay-claims";
 import { sharesOf } from "./shares";
 import { checkQuoteInvoice, invoiceQuotation, invoicesOf, jobOf, knownNumber, planQuoteInvoice, standing, usualDeposit, whatWasTaken, type QuoteInvoiceInput } from "./won";
 

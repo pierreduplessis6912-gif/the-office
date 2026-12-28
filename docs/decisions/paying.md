@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2026-12-28. **Owns:** worker/src/engine/pay-to.ts, worker/src/engine/pay-door.ts, worker/src/pay-page.ts, app/lib/features/settings/pay_accounts_page.dart, app/lib/features/settings/pay_account_form.dart, app/lib/data/pay_accounts.dart
+> **Status:** real. **Verified:** 2026-12-28. **Owns:** worker/src/engine/pay-to.ts, worker/src/engine/pay-door.ts, worker/src/engine/pay-claims.ts, worker/src/pay-page.ts, app/lib/features/settings/pay_accounts_page.dart, app/lib/features/settings/pay_account_form.dart, app/lib/data/pay_accounts.dart
 
 # Where customers pay, and saying that they did
 

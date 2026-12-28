@@ -5,7 +5,7 @@ import { getRoleCapabilities, getSessionToken, readSessionPayload } from "./auth
 import { forgetPush, pushDevices, recordDevice, savePush } from "./devices";
 import { permissionsFor, type EnginePermission } from "./engine/permissions";
 import { saidYes } from "./engine/quote-door";
-import { paidNews } from "./engine/pay-door";
+import { paidNews } from "./engine/pay-claims";
 import type { Env } from "./types";
 
 interface Account { client_email: string; private_key: string; project_id: string }

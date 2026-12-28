@@ -134,13 +134,6 @@ async function proposeCapabilityInner(
   return { status: "held", actionId: held.id, message: `${contract.label} is held for confirmation.` };
 }
 
-/** Which of these actions nobody has decided yet. */
-export async function stillWaiting(env: Env, ids: readonly number[]): Promise<Set<number>> {
-  const out = new Set<number>(), all = [...new Set(ids)].filter((n) => n > 0);
-  for (let i = 0; i < all.length; i += 50) { const some = all.slice(i, i + 50); for (const r of (await env.OFFICE_DB.prepare(`SELECT id FROM pending_actions WHERE status = 'pending' AND id IN (${some.map(() => "?").join(",")})`).bind(...some).all<{ id: number }>()).results ?? []) out.add(r.id); }
-  return out;
-}
-
 /** Puts a corrected payload in a waiting action, and [record] with it, together or not at all. False when the action was changed or decided in the meantime: then nothing is written. */
 export async function replaceHeld(env: Env, action: { id: number; payload: string }, payload: string, record: (tx: Env) => Promise<void>): Promise<boolean> {
   return atomically(env, async (tx) => {
