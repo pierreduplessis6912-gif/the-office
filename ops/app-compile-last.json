@@ -1,18 +1,21 @@
 {
- "commit": "ffc399b",
- "when": "2026-12-28T16:23:15.822958+00:00",
+ "commit": "f010c35",
+ "when": "2026-12-28T17:07:58.960195+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/pay_accounts_test.dart (failed)",
+  "Failed to load \"/home/runner/work/the-office/the-office/app/test/pay_accounts_test.dart\":"
+ ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/price_list_test.dart: something that cannot be read is never dropped by saving over it",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1010 tests passed."
+  "::error::1012 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
