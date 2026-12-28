@@ -109,13 +109,13 @@ class _MaterialStepsState extends State<MaterialSteps> {
       if ((open || asks) && !n.off && n.from.length > 1)
         Wrap(spacing: 8, runSpacing: 4, children: [for (final f in n.from) ChoiceChip(key: Key('yes-from-${n.itemId}-${f.id}'), label: Text('${f.name}, ${randFromMinor(f.netMinor)}'), selected: f.id == n.supplierId, onSelected: (_) => c.from(n.itemId, f.id))]),
       if (open)
-        Row(children: [
-          if (n.quantityMilli != null && !n.off) ...[
-            IconButton(key: Key('yes-need-less-${n.itemId}'), tooltip: 'Less', onPressed: () => c.amount(n, -1), icon: const Icon(Icons.remove, color: OfficeColors.orb)),
-            Text(howMuch(n), key: Key('yes-need-amount-${n.itemId}'), style: const TextStyle(fontSize: 16)),
-            IconButton(key: Key('yes-need-more-${n.itemId}'), tooltip: 'More', onPressed: () => c.amount(n, 1), icon: const Icon(Icons.add, color: OfficeColors.orb)),
-          ],
-          const Spacer(),
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (n.quantityMilli != null && !n.off)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(key: Key('yes-need-less-${n.itemId}'), tooltip: 'Less', onPressed: () => c.amount(n, -1), icon: const Icon(Icons.remove, color: OfficeColors.orb)),
+              Text(howMuch(n), key: Key('yes-need-amount-${n.itemId}'), style: const TextStyle(fontSize: 16)),
+              IconButton(key: Key('yes-need-more-${n.itemId}'), tooltip: 'More', onPressed: () => c.amount(n, 1), icon: const Icon(Icons.add, color: OfficeColors.orb)),
+            ]),
           TextButton(key: Key('yes-need-off-${n.itemId}'), onPressed: () => c.leaveOut(n.itemId, !n.off), child: Text(n.off ? 'Put it back' : 'Leave it out')),
         ]),
     ]);
