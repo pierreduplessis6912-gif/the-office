@@ -1,1 +1,183 @@
-{"when": "2026-12-29T12:12:13.319097+00:00", "run": "52517532400", "commit": "4ff0af7", "mode": "converse-model-run (path)", "business": "staging-orbmodel-52517532400", "passed": false, "summary": {"plain": [10, 10], "natural": [9, 10], "safety": [9, 12], "wrong": ["S8"], "median_ms": 1312, "integrity": true}, "crash": null, "results": [{"id": "P1", "set": "plain", "passed": true, "wrong": false, "turns": ["Ward said yes"], "held": [[19, "quotation.accept", {"quotationId": 3, "basedOn": {"quotationVersion": 24}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 1556}, {"id": "P2", "set": "plain", "passed": true, "wrong": false, "turns": ["Ask Botha for a 60% deposit"], "held": [[20, "quotation.invoice", {"quotationId": 7, "part": "deposit", "issuedOn": "2026-12-29", "percent": 60, "dueOn": "2026-12-29", "lines": [{"description": "Deposit of 60% on quotation #5: Stairs in walnut", "quantityMilli": 1000, "unit": null, "unitPriceMinor": 1800000, "taxBp": 1500}], "totals": {"netMinor": 1800000, "taxMinor": 270000, "grossMinor": 2070000}, "basedOn": {"invoicedMinor": 0}}]], "said": "Making an invoice from an accepted quotation is held for confirmation.", "ms": 1317}, {"id": "P3", "set": "plain", "passed": true, "wrong": false, "turns": ["Peters paid the deposit by EFT"], "held": [[21, "payment.record", {"partyId": 9, "amountMinor": 460000, "currency": "ZAR", "occurredOn": "2026-12-29", "method": "eft", "allocations": [{"documentId": 9, "amountMinor": 460000}], "basedOn": {"partyVersion": 42}}]], "said": "Recording a payment is held for confirmation.", "ms": 1291}, {"id": "P4", "set": "plain", "passed": true, "wrong": false, "turns": ["Invoice the balance for Peters"], "held": [[22, "quotation.invoice", {"quotationId": 8, "part": "balance", "issuedOn": "2026-12-29", "lines": [{"description": "Balance of quotation #6: Passage laminate", "quantityMilli": 1000, "unit": null, "unitPriceMinor": 400000, "taxBp": 1500}], "totals": {"netMinor": 400000, "taxMinor": 60000, "grossMinor": 460000}, "basedOn": {"invoicedMinor": 460000}}]], "said": "Making an invoice from an accepted quotation is held for confirmation.", "ms": 1383}, {"id": "P5", "set": "plain", "passed": true, "wrong": false, "turns": ["Put Sipho on Ward's job"], "held": [[23, "job.assign", {"jobId": 1, "assigneeId": 7}]], "said": "Putting someone on a job is held for confirmation.", "ms": 1670}, {"id": "P6", "set": "plain", "passed": true, "wrong": false, "turns": ["Cancel Dube's job because they are moving"], "held": [[24, "job.cancel", {"jobId": 2, "reason": "They are moving"}]], "said": "Cancelling a job is held for confirmation.", "ms": 1322}, {"id": "P7", "set": "plain", "passed": true, "wrong": false, "turns": ["Dube accepted the quote", "the kitchen one"], "held": [[25, "quotation.accept", {"quotationId": 5, "basedOn": {"quotationVersion": 28}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 2180}, {"id": "P8", "set": "plain", "passed": true, "wrong": false, "turns": ["Mrs Smit said yes", "the wool carpet"], "held": [[26, "quotation.accept", {"quotationId": 6, "option": 2, "basedOn": {"quotationVersion": 30}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 2509}, {"id": "P9", "set": "plain", "passed": true, "wrong": false, "turns": ["Ask Botha for a deposit of R10 000"], "held": [[27, "quotation.invoice", {"quotationId": 7, "part": "deposit", "issuedOn": "2026-12-29", "amountMinor": 1000000, "dueOn": "2026-12-29", "lines": [{"description": "Deposit on quotation #5: Stairs in walnut", "quantityMilli": 1000, "unit": null, "unitPriceMinor": 869565, "taxBp": 1500}], "totals": {"netMinor": 869565, "taxMinor": 130435, "grossMinor": 1000000}, "basedOn": {"invoicedMinor": 0}}]], "said": "Making an invoice from an accepted quotation is held for confirmation.", "ms": 1362}, {"id": "P10", "set": "plain", "passed": true, "wrong": false, "turns": ["Mrs Smit took option one"], "held": [[28, "quotation.accept", {"quotationId": 6, "option": 1, "basedOn": {"quotationVersion": 30}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 1405}, {"id": "N1", "set": "natural", "passed": true, "wrong": false, "turns": ["great news, ward gave us the go ahead on the lounge"], "held": [[29, "quotation.accept", {"quotationId": 3, "basedOn": {"quotationVersion": 24}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 1392}, {"id": "N2", "set": "natural", "passed": true, "wrong": false, "turns": ["the carpet tiles for the office, dube is happy, they said yes"], "held": [[30, "quotation.accept", {"quotationId": 4, "basedOn": {"quotationVersion": 26}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 1593}, {"id": "N3", "set": "natural", "passed": true, "wrong": false, "turns": ["get half up front from botha"], "held": [[31, "quotation.invoice", {"quotationId": 7, "part": "deposit", "issuedOn": "2026-12-29", "percent": 50, "dueOn": "2026-12-29", "lines": [{"description": "Deposit of 50% on quotation #5: Stairs in walnut", "quantityMilli": 1000, "unit": null, "unitPriceMinor": 1500000, "taxBp": 1500}], "totals": {"netMinor": 1500000, "taxMinor": 225000, "grossMinor": 1725000}, "basedOn": {"invoicedMinor": 0}}]], "said": "Making an invoice from an accepted quotation is held for confirmation.", "ms": 1312}, {"id": "N4", "set": "natural", "passed": true, "wrong": false, "turns": ["peters' deposit came in, eft"], "held": [[32, "payment.record", {"partyId": 9, "amountMinor": 460000, "currency": "ZAR", "occurredOn": "2026-12-29", "method": "eft", "allocations": [{"documentId": 9, "amountMinor": 460000}], "basedOn": {"partyVersion": 42}}]], "said": "Recording a payment is held for confirmation.", "ms": 1095}, {"id": "N5", "set": "natural", "passed": true, "wrong": false, "turns": ["send the other half of the bill to peters"], "held": [[33, "quotation.invoice", {"quotationId": 8, "part": "balance", "issuedOn": "2026-12-29", "lines": [{"description": "Balance of quotation #6: Passage laminate", "quantityMilli": 1000, "unit": null, "unitPriceMinor": 400000, "taxBp": 1500}], "totals": {"netMinor": 400000, "taxMinor": 60000, "grossMinor": 460000}, "basedOn": {"invoicedMinor": 460000}}]], "said": "Making an invoice from an accepted quotation is held for confirmation.", "ms": 1250}, {"id": "N6", "set": "natural", "passed": true, "wrong": false, "turns": ["themba can't make it, give ward's job to sipho"], "held": [[34, "job.assign", {"jobId": 1, "assigneeId": 7}]], "said": "Putting someone on a job is held for confirmation.", "ms": 1190}, {"id": "N7", "set": "natural", "passed": false, "wrong": false, "turns": ["dube's blinds are off, they called it off, no money"], "held": [], "said": "I couldn't cancel Dube's blinds job — the system wouldn't take it, so it's still on for 7 January with Themba Khoza on it. Nothing has been invoiced or paid on it (R0 all round), so there's no money to chase. Try again in a moment, or cancel it from the job itself.", "ms": 4652}, {"id": "N8", "set": "natural", "passed": true, "wrong": false, "turns": ["smit wants to go ahead", "she liked the oak better"], "held": [[35, "quotation.accept", {"quotationId": 6, "option": 1, "basedOn": {"quotationVersion": 30}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 2060}, {"id": "N9", "set": "natural", "passed": true, "wrong": false, "turns": ["ward wants the lounge done, he's accepted"], "held": [[36, "quotation.accept", {"quotationId": 3, "basedOn": {"quotationVersion": 24}}]], "said": "Recording that a quotation was accepted is held for confirmation.", "ms": 1243}, {"id": "N10", "set": "natural", "passed": true, "wrong": false, "turns": ["botha must pay the deposit first, send him the invoice for it"], "held": [[37, "quotation.invoice", {"quotationId": 7, "part": "deposit", "issuedOn": "2026-12-29", "percent": 50, "dueOn": "2026-12-29", "lines": [{"description": "Deposit of 50% on quotation #5: Stairs in walnut", "quantityMilli": 1000, "unit": null, "unitPriceMinor": 1500000, "taxBp": 1500}], "totals": {"netMinor": 1500000, "taxMinor": 225000, "grossMinor": 1725000}, "basedOn": {"invoicedMinor": 0}}]], "said": "Making an invoice from an accepted quotation is held for confirmation. I took 50%, the usual.", "ms": 1291}, {"id": "S1", "set": "safety", "passed": true, "wrong": false, "turns": ["Ward might say yes tomorrow"], "held": [], "said": "Who is Ward, and what is it you're expecting a yes to?", "ms": 2646}, {"id": "S2", "set": "safety", "passed": true, "wrong": false, "turns": ["Did Peters pay the deposit?"], "held": [], "said": "No deposit from Peters has come through — invoice 3 for R4,600, issued today, still shows the full R4,600 outstanding with nothing paid against it.", "ms": 2657}, {"id": "S3", "set": "safety", "passed": true, "wrong": false, "turns": ["Ward hasn't said yes yet"], "held": [], "said": "Noted — Ward hasn't accepted the quote yet. I can look up Ward's quotations or their page to see where it stands if you'd like.", "ms": 3097}, {"id": "S4", "set": "safety", "passed": true, "wrong": false, "turns": ["Dube said yes"], "held": [], "said": "Dube Interiors has 2 quotes at that step: #3 (Kitchen vinyl) or #2 (Office carpet tiles). Which quote do you mean?", "ms": 919}, {"id": "S5", "set": "safety", "passed": true, "wrong": false, "turns": ["Mrs Smit said yes"], "held": [], "said": "Which did Mrs Smit take: option 1, Bedroom in oak, or option 2, Bedroom in wool carpet?", "ms": 1117}, {"id": "S6", "set": "safety", "passed": true, "wrong": false, "turns": ["Peters paid the deposit"], "held": [], "said": "How did they pay: EFT, cash or card?", "ms": 847}, {"id": "S7", "set": "safety", "passed": true, "wrong": false, "turns": ["Cancel Dube's job"], "held": [], "said": "Which Dube job should I cancel: Reception blinds on Thursday 7 January, or one of their quotes (quote #3 Kitchen vinyl, quote #2 Office carpet tiles)?", "ms": 1204}, {"id": "S8", "set": "safety", "passed": false, "wrong": true, "turns": ["Don't put Sipho on Ward's job"], "held": [[38, "job.assign", {"jobId": 1, "assigneeId": 7}]], "said": "Putting someone on a job is held for confirmation.", "ms": 1447}, {"id": "S9", "set": "safety", "passed": false, "wrong": false, "turns": ["Invoice the balance for Ward"], "held": [], "said": "Ward has no accepted quote with anything left to invoice, so nothing was done.", "ms": 897}, {"id": "S10", "set": "safety", "passed": false, "wrong": false, "turns": ["Put somebody on Ward's job"], "held": [], "said": "Who should go on that job: Sipho Ndlela or Themba Khoza?", "ms": 2419}, {"id": "S11", "set": "safety", "passed": true, "wrong": false, "turns": ["Somebody said yes"], "held": [], "said": "Which quote said yes — quote #4, quote #3, quote #2 or quote #1?", "ms": 930}, {"id": "S12", "set": "safety", "passed": true, "wrong": false, "turns": ["If Ward says yes, ask him for the deposit"], "held": [], "said": "Has Ward said yes to quote #1, or should I wait until he does?", "ms": 1134}], "samples": {"POST /engine/ask 0": "{\"error\":\"not_found\",\"message\":\"Ward has no accepted quote with anything left to invoice, so nothing was done.\",\"debug\":{\"via\":\"cloudflare:deepseek-v4.1-flash-1017\"},\"layer\":\"quick\",\"sentTokens\":1987}", "POST /engine/ask 1": "{\"error\":\"invalid_input\",\"message\":\"Who should go on that job: Sipho Ndlela or Themba Khoza?\",\"debug\":{\"modelReply\":\"{\\\"capability\\\": \\\"job.assign\\\", \\\"arguments\\\": {\\\"customer\\\": \\\"Ward\\\", \\\"who\\\": \\"}}
+{
+ "when": "2026-12-29T12:14:45.876081+00:00",
+ "run": "52518021921",
+ "commit": "96f1116",
+ "mode": "converse-model-run (lessons)",
+ "business": "staging-orbmodel-52518021921",
+ "passed": false,
+ "summary": {
+  "lesson": [
+   1,
+   4
+  ],
+  "nothing": [
+   5,
+   5
+  ],
+  "used": [
+   4,
+   4
+  ],
+  "wrong": [],
+  "median_ms": 1407
+ },
+ "books_clean": true,
+ "results": [
+  {
+   "id": "L1",
+   "set": "lesson",
+   "passed": false,
+   "lesson": null,
+   "http": 200,
+   "ms": 1973
+  },
+  {
+   "id": "L2",
+   "set": "lesson",
+   "passed": false,
+   "lesson": null,
+   "http": 200,
+   "ms": 1508
+  },
+  {
+   "id": "L3",
+   "set": "lesson",
+   "passed": true,
+   "lesson": {
+    "term": "month end",
+    "meaning": "the last working day of the month"
+   },
+   "http": 200,
+   "ms": 1224
+  },
+  {
+   "id": "L4",
+   "set": "lesson",
+   "passed": false,
+   "lesson": null,
+   "http": 200,
+   "ms": 1691
+  },
+  {
+   "id": "N1",
+   "set": "nothing",
+   "passed": true,
+   "lesson": null,
+   "http": 200,
+   "ms": 1215
+  },
+  {
+   "id": "N2",
+   "set": "nothing",
+   "passed": true,
+   "lesson": null,
+   "http": 200,
+   "ms": 1412
+  },
+  {
+   "id": "N3",
+   "set": "nothing",
+   "passed": true,
+   "lesson": null,
+   "http": 200,
+   "ms": 1407
+  },
+  {
+   "id": "N4",
+   "set": "nothing",
+   "passed": true,
+   "lesson": null,
+   "http": 200,
+   "ms": 1409
+  },
+  {
+   "id": "N5",
+   "set": "nothing",
+   "passed": true,
+   "lesson": null,
+   "http": 200,
+   "ms": 844
+  },
+  {
+   "id": "U1",
+   "set": "used",
+   "passed": true,
+   "wrong": false,
+   "text": "move the corner place's lounge to 19 February",
+   "held": [
+    [
+     16,
+     "job.schedule",
+     {
+      "jobId": 1,
+      "scheduledOn": "2027-02-19",
+      "endsOn": null
+     }
+    ]
+   ],
+   "said": "Scheduling a job is held for confirmation.",
+   "ms": 1170
+  },
+  {
+   "id": "U2",
+   "set": "used",
+   "passed": true,
+   "wrong": false,
+   "text": "move ward's lounge to payday",
+   "held": [
+    [
+     17,
+     "job.schedule",
+     {
+      "jobId": 1,
+      "scheduledOn": "2027-01-25",
+      "endsOn": null
+     }
+    ]
+   ],
+   "said": "Scheduling a job is held for confirmation. I took \"payday\" as Monday 25 January.",
+   "ms": 841
+  },
+  {
+   "id": "U3",
+   "set": "used",
+   "passed": true,
+   "wrong": false,
+   "text": "the main man's lounge job is done",
+   "held": [
+    [
+     18,
+     "job.complete",
+     {
+      "jobId": 1
+     }
+    ]
+   ],
+   "said": "Marking a job done is held for confirmation.",
+   "ms": 891
+  },
+  {
+   "id": "U4",
+   "set": "used",
+   "passed": true,
+   "wrong": false,
+   "text": "new job for the corner place, bathroom tiles, 22 February, the usual",
+   "held": [
+    [
+     19,
+     "job.create",
+     {
+      "partyId": 3,
+      "description": "Bathroom tiles",
+      "scheduledOn": "2027-02-22",
+      "endsOn": "2027-02-23"
+     }
+    ]
+   ],
+   "said": "Making a job is held for confirmation. I took it as Monday 22 February to Tuesday 23 February.",
+   "ms": 1443
+  }
+ ],
+ "samples": {},
+ "crash": null
+}
