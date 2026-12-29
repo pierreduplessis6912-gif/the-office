@@ -1,6 +1,7 @@
 // Reads the engine's answer to a sentence asked from a page (POST /engine/interpret with the page's scope) into what the orb draws. Pinned by app/test/orb_reply_test.dart. The margin answer is drawn as figures with their sources; any other answer is shown as the engine's own words; a refusal is said plainly. Nothing is worked out here and nothing is recorded.
 import '../core/orb_answer.dart';
 import 'business_answers.dart';
+import 'insight.dart';
 import 'margin_answer.dart';
 import 'margin_history_answer.dart';
 import 'reminders.dart';
@@ -47,7 +48,7 @@ OrbAnswer? _drawn(int status, Object? body) {
     if (said != null) return said;
   }
   if (r != null) {
-    final story = parseWhich(cap, r) ?? parseStory(cap, r);
+    final story = parseWhich(cap, r) ?? insightForOrb(r) ?? parseStory(cap, r);
     if (story != null) return story;
     switch (cap) {
       case 'reports.aged_receivables': return parseAged(r, owed: true);
@@ -75,6 +76,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   final drawn = <String>[];
   String? cap, print, printWords, kept;
   OrbLetter? letter;
+  OrbGo? see;
   final reply = _map(b['reply']);
   final words = reply == null ? null : reply['text'];
   final hasWords = words is String && words.trim().isNotEmpty;
@@ -90,6 +92,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     views.addAll(a.views);
     print = a.print ?? print;
     letter = a.letter ?? letter;
+    see = a.see ?? see;
     // what was put on the person's list, or a message to send, says so itself: never "nothing has been recorded"
     if (a.letter != null || _map(m['result'])?['measure'] == 'reminders_added') kept = a.footer;
     printWords = a.printWords ?? printWords;
@@ -120,5 +123,5 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       : waiting
           ? 'Nothing is done until you approve it.'
           : kept ?? 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, letter: letter, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
+  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, letter: letter, see: see, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
 }

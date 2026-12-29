@@ -24,6 +24,8 @@ import 'package:the_office/data/glossary.dart';
 import 'package:the_office/engine/daily_summary.dart';
 import 'package:the_office/engine/engine_api.dart' show EngineResponse, FixtureEngineApi;
 import 'package:the_office/engine/http_engine_api.dart';
+import 'package:the_office/data/insight.dart';
+import 'package:the_office/features/insight/insight_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
@@ -74,6 +76,15 @@ class _Teaches extends FixtureEngineApi implements GlossaryWriter {
   Future<EngineResponse> read(String path) async => const EngineResponse(200, <String, Object?>{'lesson': <String, Object?>{'term': 'the fancy lady', 'meaning': 'Dube Interiors, the kitchen'}});
   @override
   Future<EngineResponse> saveWord(String term, String meaning) async => const EngineResponse(200, <String, Object?>{});
+}
+
+/// How is business, on two made-up years of work: the engine's own answers (tools/insight-fixture.js), because the sample office is too young to have a year before.
+class _Years extends FixtureEngineApi {
+  _Years(this.answer) : super(<String, EngineResponse>{});
+  final String answer;
+  static final Map<String, Object?> _told = jsonDecode(File('test/fixtures/insight.json').readAsStringSync()) as Map<String, Object?>;
+  @override
+  Future<EngineResponse> read(String path) async => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': _told[path.contains('period=') ? 'year' : answer]});
 }
 
 class Camera {
@@ -482,6 +493,19 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('orb-button')));
     await c.shoot();
   },
+  for (final (i, (k, door, ask)) in const <(String, InsightDoor, Map<String, String>)>[
+    ('year', InsightDoor.ask, <String, String>{'by': 'month'}),
+    ('november', InsightDoor.ask, <String, String>{'by': 'month', 'from': '2026-11-01'}),
+    ('customers', InsightDoor.ask, <String, String>{'by': 'customer'}),
+    ('quotes', InsightDoor.ask, <String, String>{'look': 'quotes_won'}),
+    ('suppliers', InsightDoor.suppliers, <String, String>{'supplierId': '1'}),
+    ('goal', InsightDoor.whatIf, <String, String>{'goalMinor': '1'}),
+  ].indexed)
+    '${107 + i} business $k': (c) async {
+      await c._push(InsightPage(api: _Years(k), start: InsightAsk(door, ask), door: (_) => const SizedBox()));
+      await c.shoot();
+      await c.lower();
+    },
   '106 remember that': (c) async {
     await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: LessonOffer(api: _Teaches(), actionId: 7)))));
     await c.shoot();

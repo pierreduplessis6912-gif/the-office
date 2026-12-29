@@ -21,13 +21,15 @@ priority. Nothing here is less real or less authoritative than
 
 Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECISIONS.md`; "was line N" refers to it. Search a heading here, open its part.
 
-### [insight](docs/decisions/insight.md): Questions about the business, one supplier against another, and what if (7 sections, listed 2026-12-29)
+### [insight](docs/decisions/insight.md): Questions about the business, one supplier against another, what if, and the page How is business (9 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/insight.md) (new)
 - [One question instead of a report for each](docs/decisions/insight.md) (new)
 - [Why a figure moved](docs/decisions/insight.md) (new)
 - [One supplier against another](docs/decisions/insight.md) (new)
 - [What if](docs/decisions/insight.md) (new)
+- [The page: How is business](docs/decisions/insight.md) (new)
+- [Found on the way](docs/decisions/insight.md) (new)
 - [Who sees what, and how fast](docs/decisions/insight.md) (new)
 - [Not built](docs/decisions/insight.md) (new)
 

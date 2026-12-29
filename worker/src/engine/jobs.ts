@@ -216,7 +216,8 @@ export async function planJob(env: Env, input: JobInput): Promise<JobInput> {
     const have = await one<{ job_id: number }>(env, "SELECT job_id FROM eng_job_link WHERE document_id = ?", q.id);
     if (have) throw new EngineError("duplicate", `That quotation already has a job (job ${have.job_id}). Nothing was added.`);
   }
-  const same = (await foldAll(env)).find((f) => !f.cancelled && f.partyId === v.partyId && f.description.toLowerCase() === v.description.toLowerCase());
+  // the same work for the same customer again is ordinary once the earlier job is done (found 2026-12-29: it was refused for good, as "already an open job")
+  let same: { id: number } | undefined; for (const f of await foldAll(env)) if (!f.cancelled && f.partyId === v.partyId && f.description.toLowerCase() === v.description.toLowerCase() && !doneOf(f, await moneyFor(env, f.id))) { same = f; break; }
   if (same) throw new EngineError("duplicate", `There is already an open job like that for ${p.name} (job ${same.id}). Nothing was added.`);
   return v;
 }

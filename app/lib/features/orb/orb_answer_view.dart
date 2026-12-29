@@ -62,13 +62,23 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
         ),
       if (a.words != null && view != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(a.words!, key: const Key('orb-words'), style: const TextStyle(color: _ink, fontSize: 15, height: 1.35))),
       if (view != null) ...[
-        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline, key: const Key('orb-headline'), style: officeFigure(size: 22))),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline.isEmpty ? view.label : view.headline, key: const Key('orb-headline'), style: officeFigure(size: view.headline.isEmpty ? 17 : 22))),
         for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
       ],
       for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
       if (a.letter != null && house?.send != null) LetterCard(key: ValueKey(a.letter), letter: a.letter!, send: house!.send!),
       for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
+      if (a.see != null && house?.go != null && widget.navigator != null)
+        TextButton.icon(
+          key: const Key('orb-see'),
+          onPressed: () {
+            final to = house!.go!(a.see!);
+            if (to != null) widget.navigator!.push(MaterialPageRoute<void>(builder: (_) => to));
+          },
+          icon: const Icon(Icons.show_chart, size: 18),
+          label: const Text('Show me on the page'),
+        ),
       if (a.print != null && house?.print != null && widget.navigator != null) TextButton.icon(key: const Key('orb-print'), onPressed: () => house!.print!(widget.navigator!.context, a.print!), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: Text(a.printWords ?? 'Open as a PDF')),
       if (a.approvals.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
     ]);

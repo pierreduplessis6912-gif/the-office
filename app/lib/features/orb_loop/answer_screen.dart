@@ -18,7 +18,7 @@ import '../../data/speech_input.dart';
 const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
 
 class AnswerScreen extends StatefulWidget {
-  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onPrint, this.onSend, this.voice, this.mic, this.listening = false, this.onVoice});
+  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onSee, this.onPrint, this.onSend, this.voice, this.mic, this.listening = false, this.onVoice});
 
   /// Voice mode: it says the answer, then listens again with the answer still here. Null where there is none.
   final VoiceMode? voice;
@@ -30,6 +30,9 @@ class AnswerScreen extends StatefulWidget {
   /// Opens the page of the record a line is about; and what can be printed of the answer. Null where there is nowhere to go (the gallery): the lines are then only read.
   final void Function(AnswerRow row)? onOpen;
   final void Function(String ask)? onPrint;
+
+  /// Opens the page an answer can be seen on.
+  final void Function(OrbGo go)? onSee;
   final VoidCallback onAgain;
   final VoidCallback onDone;
 
@@ -94,7 +97,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
             child: ChipGroup<int>(options: {for (var i = 0; i < views.length; i++) i: views[i].label}, selected: {_view}, onChanged: (s) => setState(() => _view = s.first)),
           ),
         if (v != null) ...[
-          Figure(value: v.headline, caption: v.label, size: 30),
+          Figure(value: v.headline.isEmpty ? v.label : v.headline, caption: v.headline.isEmpty ? '' : v.label, size: v.headline.isEmpty ? 20 : 30),
           const SizedBox(height: 16),
           for (final row in v.rows)
             Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: _tap(c, row))),
@@ -107,6 +110,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
         if (!deciding) Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
         const SizedBox(height: 12),
         if (a.print != null && widget.onPrint != null) DrillAction(a.printWords ?? 'Open as a PDF', key: const Key('answer-print'), onTap: () => widget.onPrint!(a.print!)),
+        if (a.see != null && widget.onSee != null) DrillAction('Show me on the page', key: const Key('answer-see'), onTap: () => widget.onSee!(a.see!)),
         DrillAction('Ask something else', onTap: widget.onAgain),
         DrillAction('Done', onTap: widget.onDone),
       ]),

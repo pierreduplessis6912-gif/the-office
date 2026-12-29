@@ -3,6 +3,7 @@
 import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { jobFacts, keptOf, lineFacts, paidFacts, productFacts, quoteFacts, SIZES, WAIT_DAYS, type JobFact } from "./insight-facts";
+import { allProfiles } from "./parties";
 import { yearBefore } from "./story";
 
 export const LOOKS = ["kept", "margin", "sales", "jobs", "quotes_won", "days_to_pay"] as const, SPLITS = ["month", "customer", "product", "installer", "quote_size"] as const, AGAINST = ["before", "year_before"] as const;
@@ -10,7 +11,7 @@ export type Look = (typeof LOOKS)[number]; export type Split = (typeof SPLITS)[n
 export interface Question { look: Look; by: Split; from: string; to: string; against: (typeof AGAINST)[number]; partyId?: number; installerId?: number; words?: string }
 type Range = { from: string; to: string };
 /** What a split of each look is worked out from. A pair that is not here cannot be answered, and [why] says so. */
-const CAN: Record<Look, readonly Split[]> = { kept: ["month", "customer", "product", "installer"], margin: ["month", "customer", "product", "installer"], sales: ["month", "customer", "product"], jobs: ["month", "customer", "installer"], quotes_won: ["month", "customer", "quote_size"], days_to_pay: ["month", "customer"] };
+export const CAN: Record<Look, readonly Split[]> = { kept: ["month", "customer", "product", "installer"], margin: ["month", "customer", "product", "installer"], sales: ["month", "customer", "product"], jobs: ["month", "customer", "installer"], quotes_won: ["month", "customer", "quote_size"], days_to_pay: ["month", "customer"] };
 export const NEEDS_COST: readonly Look[] = ["kept", "margin"];
 
 export const rand = (minor: number): string => `${minor < 0 ? "-" : ""}R${String(Math.round(Math.abs(minor) / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")}`;
@@ -73,8 +74,8 @@ export function reasons(now: readonly JobFact[], then: readonly JobFact[]): Reas
   const total = sum(now, keptOf) - sum(then, keptOf), left = sum(then, keptOf) / s0, who = new Map<number, { name: string; x: number; y: number }>();
   for (const [l, k] of [[now, "x"], [then, "y"]] as const) for (const j of l) { const w = who.get(j.partyId) ?? { name: j.customer, x: 0, y: 0 }; w[k] += j.incomeMinor; who.set(j.partyId, w); }
   const each = [...who].map(([partyId, w]) => ({ partyId, ...w, d: Math.round((w.x - w.y) * left) })).filter((w) => w.d !== 0).sort((a, b) => Math.abs(b.d) - Math.abs(a.d) || a.partyId - b.partyId), out: Reason[] = [];
-  // names say something when a few customers carry it. Where most buy once (homes), they do not: then it is how many jobs there were, and how big
-  const weight = (l: typeof each): number => l.reduce((n, w) => n + Math.abs(w.d), 0), few = weight(each.slice(0, 3)) >= weight(each) * 0.6;
+  // names say something when a few customers carry it, and nothing when the question is about one. Where most buy once (homes), they do not: then it is how many jobs there were, and how big
+  const weight = (l: typeof each): number => l.reduce((n, w) => n + Math.abs(w.d), 0), few = who.size > 1 && weight(each.slice(0, 3)) >= weight(each) * 0.6;
   if (!few) {
     const jobs = Math.round((now.length - then.length) * (s0 / then.length) * left), size = Math.round((s1 - s0) * left) - jobs, avg = (s: number, n: number): string => rand(s / n);
     if (jobs !== 0) out.push({ text: `${now.length > then.length ? "More" : "Fewer"} jobs: ${now.length} against ${then.length}`, minor: jobs }); if (size !== 0) out.push({ text: `${size > 0 === left > 0 ? "Bigger" : "Smaller"} jobs: ${avg(s1, now.length)} on average against ${avg(s0, then.length)}`, minor: size });
@@ -109,9 +110,10 @@ export async function insight(env: Env, q: Question, today: string, seesCost: bo
     const months = (r: Range): string[] => { const out: string[] = []; for (let [y, m] = parts(r.from); iso(y, m, 1) <= r.to; m++) out.push(iso(y, m, 1).slice(0, 7)); return out; }, a = months(at), b = months(other); for (const k of a) if (!groups.has(k)) groups.set(k, { now: [], then: [] });
     for (const f of t.facts) { const i = b.indexOf(f.on.slice(0, 7)); if (i >= 0 && i < a.length) put(a[i], "then", f); }
   }
-  let rows = [...groups].map(([name, g]) => { const v = figure(q.look, g.now), o = figure(q.look, g.then), lead = g.now[0] ?? g.then[0]; return { name, ...(q.by === "customer" && lead ? { ref: { kind: "party" as const, id: lead.partyId } } : {}), ...money(q.look, v.value), count: v.of, before: g.then.length ? money(q.look, o.value) : null, change: g.then.length && g.now.length ? moved(q.look, v.value, o.value)?.replace(/ (?:than|as)$/, "") ?? null : null, sort: v.value ?? Number.NEGATIVE_INFINITY }; });
+  let rows = [...groups].map(([name, g]) => { const v = figure(q.look, g.now), o = figure(q.look, g.then), lead = g.now[0] ?? g.then[0]; return { name, ...(q.by === "customer" && lead ? { ref: { kind: "party" as const, id: lead.partyId } } : q.by === "installer" && lead?.installerId ? { ref: { kind: "party" as const, id: lead.installerId } } : {}), ...money(q.look, v.value), count: v.of, before: g.then.length ? money(q.look, o.value) : null, change: g.then.length && g.now.length ? moved(q.look, v.value, o.value)?.replace(/ (?:than|as)$/, "") ?? null : null, sort: v.value ?? Number.NEGATIVE_INFINITY }; });
   rows = q.by === "month" ? rows.sort((a, b) => a.name.localeCompare(b.name)) : q.by === "quote_size" ? rows.sort((a, b) => SIZES.indexOf(a.name as never) - SIZES.indexOf(b.name as never)) : rows.sort((a, b) => b.sort - a.sort || a.name.localeCompare(b.name));
-  const only = [q.partyId !== undefined ? `from ${n.facts[0]?.customer ?? t.facts[0]?.customer ?? "them"}` : "", q.installerId !== undefined ? `on ${n.facts[0]?.installer ?? t.facts[0]?.installer ?? "their"}'s jobs` : "", q.words ? `on ${q.words}` : ""].filter(Boolean).join(" "), m = moved(q.look, total.value, had ? was.value : null);
+  const people = q.partyId === undefined && q.installerId === undefined ? [] : await allProfiles(env), called = (id: number): string => people.find((p) => p.id === id)?.name ?? `#${id}`;
+  const only = [q.partyId !== undefined ? `from ${called(q.partyId)}` : "", q.installerId !== undefined ? `on ${called(q.installerId)}'s jobs` : "", q.words ? `on ${q.words}` : ""].filter(Boolean).join(" "), m = moved(q.look, total.value, had ? was.value : null);
   const says = [total.of === 0 ? `There is nothing to count ${only ? `${only} ` : ""}${during(at)}.` : `${ASKS[q.look](told(q.look, total.value ?? 0))}${only ? ` ${only}` : ""} ${during(at)}${m ? `, ${m} ${during(other)}` : ""}.`];
   const top = rows.filter((r) => r.count > 0); if (q.by !== "month" && q.by !== "quote_size" && top.length > 1) says.push(`${q.look === "days_to_pay" ? "Slowest" : "Most"}: ${top[0].name}, ${told(q.look, top[0].sort)}. ${q.look === "days_to_pay" ? "Quickest" : "Least"}: ${top[top.length - 1].name}, ${told(q.look, top[top.length - 1].sort)}.`);
   let because: Reason[] = [];
@@ -120,7 +122,7 @@ export async function insight(env: Env, q: Question, today: string, seesCost: bo
     because = reasons(await pick(at), await pick(other)); if (because[0]) says.push(`The largest part of the difference: ${because[0].text}, ${because[0].minor > 0 ? "+" : ""}${rand(because[0].minor)}.`);
   }
   const behind = [...n.facts].sort((a, b) => (q.look === "days_to_pay" ? b.a - a.a : b.shows - a.shows)).filter((f, i, l) => l.findIndex((x) => x.ref.kind === f.ref.kind && x.ref.id === f.ref.id) === i);
-  return { question: { look: q.look, by: q.by, ...at, against: q.against, compared: other, ...(q.partyId !== undefined ? { partyId: q.partyId } : {}), ...(q.installerId !== undefined ? { installerId: q.installerId } : {}), ...(q.words ? { words: q.words } : {}) }, says: says.join(" "),
+  return { question: { look: q.look, by: q.by, ...at, against: q.against, compared: other, ...(q.partyId !== undefined ? { partyId: q.partyId, customer: called(q.partyId) } : {}), ...(q.installerId !== undefined ? { installerId: q.installerId, installer: called(q.installerId) } : {}), ...(q.words ? { words: q.words } : {}) }, says: says.join(" "),
     total: { ...money(q.look, total.value), count: total.of }, before: had ? { ...money(q.look, was.value), count: was.of } : null, differenceMinor: (q.look === "kept" || q.look === "sales") && had ? (total.value ?? 0) - (was.value ?? 0) : null,
     rows: rows.slice(0, 24).map(({ sort: _s, ...r }) => r), rowCount: rows.length, because, records: behind.slice(0, 8).map((f) => ({ ref: f.ref, title: f.title, who: f.customer, on: f.on, amountMinor: f.shows })), recordCount: behind.length, notes: n.notes, measure: `insight_${q.look}` };
 }

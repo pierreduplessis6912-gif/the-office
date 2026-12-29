@@ -1,0 +1,1703 @@
+{
+ "year": {
+  "question": {
+   "look": "kept",
+   "by": "month",
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "against": "before",
+   "compared": {
+    "from": "2025-01-01",
+    "to": "2025-12-29"
+   }
+  },
+  "says": "You kept R192,835 from 1 January to 29 December 2026, 27% less than from 1 January to 29 December 2025. The largest part of the difference: Less work from Dube and Daughters Interior Decorators, -R38,616.",
+  "total": {
+   "amountMinor": 19283482,
+   "count": 38
+  },
+  "before": {
+   "amountMinor": 26479337,
+   "count": 46
+  },
+  "differenceMinor": -7195855,
+  "rows": [
+   {
+    "name": "2026-01",
+    "amountMinor": 2519367,
+    "count": 5,
+    "before": {
+     "amountMinor": 1896567
+    },
+    "change": "33% more"
+   },
+   {
+    "name": "2026-02",
+    "amountMinor": 1608967,
+    "count": 3,
+    "before": {
+     "amountMinor": 2657683
+    },
+    "change": "39% less"
+   },
+   {
+    "name": "2026-03",
+    "amountMinor": 1832284,
+    "count": 3,
+    "before": {
+     "amountMinor": 2716767
+    },
+    "change": "33% less"
+   },
+   {
+    "name": "2026-04",
+    "amountMinor": 2913399,
+    "count": 4,
+    "before": {
+     "amountMinor": 1132083
+    },
+    "change": "157% more"
+   },
+   {
+    "name": "2026-05",
+    "amountMinor": 1498033,
+    "count": 3,
+    "before": {
+     "amountMinor": 2777083
+    },
+    "change": "46% less"
+   },
+   {
+    "name": "2026-06",
+    "amountMinor": 1779383,
+    "count": 3,
+    "before": {
+     "amountMinor": 1966351
+    },
+    "change": "10% less"
+   },
+   {
+    "name": "2026-07",
+    "amountMinor": 1332450,
+    "count": 2,
+    "before": {
+     "amountMinor": 1929900
+    },
+    "change": "31% less"
+   },
+   {
+    "name": "2026-08",
+    "amountMinor": 1927583,
+    "count": 4,
+    "before": {
+     "amountMinor": 810784
+    },
+    "change": "138% more"
+   },
+   {
+    "name": "2026-09",
+    "amountMinor": 734134,
+    "count": 2,
+    "before": {
+     "amountMinor": 2723417
+    },
+    "change": "73% less"
+   },
+   {
+    "name": "2026-10",
+    "amountMinor": 1506516,
+    "count": 3,
+    "before": {
+     "amountMinor": 2319885
+    },
+    "change": "35% less"
+   },
+   {
+    "name": "2026-11",
+    "amountMinor": 988099,
+    "count": 3,
+    "before": {
+     "amountMinor": 2845367
+    },
+    "change": "65% less"
+   },
+   {
+    "name": "2026-12",
+    "amountMinor": 643267,
+    "count": 3,
+    "before": {
+     "amountMinor": 2703450
+    },
+    "change": "76% less"
+   }
+  ],
+  "rowCount": 12,
+  "because": [
+   {
+    "text": "Less work from Dube and Daughters Interior Decorators",
+    "minor": -3861593,
+    "about": {
+     "kind": "customer",
+     "name": "Dube and Daughters Interior Decorators",
+     "partyId": 1
+    }
+   },
+   {
+    "text": "Less work from Palm Rentals",
+    "minor": -2842978,
+    "about": {
+     "kind": "customer",
+     "name": "Palm Rentals",
+     "partyId": 2
+    }
+   },
+   {
+    "text": "More work from Lala Lodge",
+    "minor": 1326128,
+    "about": {
+     "kind": "customer",
+     "name": "Lala Lodge",
+     "partyId": 4
+    }
+   },
+   {
+    "text": "Everybody else together",
+    "minor": -949683
+   },
+   {
+    "text": "Materials took more of each rand",
+    "minor": -640924
+   },
+   {
+    "text": "Labour took more of each rand",
+    "minor": -226805
+   }
+  ],
+  "records": [
+   {
+    "ref": {
+     "kind": "job",
+     "id": 48
+    },
+    "title": "Stairs in walnut, unit 62",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-01-08",
+    "amountMinor": 1076317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 59
+    },
+    "title": "Lounge vinyl, unit 77",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-08",
+    "amountMinor": 1024750
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 65
+    },
+    "title": "Office floor, unit 86",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-06-03",
+    "amountMinor": 988383
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 58
+    },
+    "title": "Office floor, unit 76",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-03",
+    "amountMinor": 936683
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 62
+    },
+    "title": "Bedroom carpet, unit 81",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-05-03",
+    "amountMinor": 931967
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 52
+    },
+    "title": "Bedroom carpet, unit 67",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-02-08",
+    "amountMinor": 914717
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 68
+    },
+    "title": "Lounge vinyl, unit 92",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-07-08",
+    "amountMinor": 900317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 55
+    },
+    "title": "Passage laminate, unit 71",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-03-03",
+    "amountMinor": 864267
+   }
+  ],
+  "recordCount": 38,
+  "notes": [
+   "Finished jobs, each on the day of its last invoice, before VAT."
+  ],
+  "measure": "insight_kept"
+ },
+ "november": {
+  "question": {
+   "look": "kept",
+   "by": "month",
+   "from": "2026-11-01",
+   "to": "2026-11-30",
+   "against": "before",
+   "compared": {
+    "from": "2026-10-01",
+    "to": "2026-10-31"
+   }
+  },
+  "says": "You kept R9,881 in November 2026, 34% less than in October 2026. The largest part of the difference: No work from Dube and Daughters Interior Decorators, -R7,188.",
+  "total": {
+   "amountMinor": 988099,
+   "count": 3
+  },
+  "before": {
+   "amountMinor": 1506516,
+   "count": 3
+  },
+  "differenceMinor": -518417,
+  "rows": [
+   {
+    "name": "2026-11",
+    "amountMinor": 988099,
+    "count": 3,
+    "before": {
+     "amountMinor": 1506516
+    },
+    "change": "34% less"
+   }
+  ],
+  "rowCount": 1,
+  "because": [
+   {
+    "text": "No work from Dube and Daughters Interior Decorators",
+    "minor": -718751,
+    "about": {
+     "kind": "customer",
+     "name": "Dube and Daughters Interior Decorators",
+     "partyId": 1
+    }
+   },
+   {
+    "text": "New work from Mrs Naidoo",
+    "minor": 396602,
+    "about": {
+     "kind": "customer",
+     "name": "Mrs Naidoo",
+     "partyId": 3
+    }
+   },
+   {
+    "text": "Less work from Lala Lodge",
+    "minor": -213908,
+    "about": {
+     "kind": "customer",
+     "name": "Lala Lodge",
+     "partyId": 4
+    }
+   },
+   {
+    "text": "Labour took more of each rand",
+    "minor": -163155
+   },
+   {
+    "text": "Materials took less of each rand",
+    "minor": 94316
+   },
+   {
+    "text": "Everybody else together",
+    "minor": 86479
+   }
+  ],
+  "records": [
+   {
+    "ref": {
+     "kind": "job",
+     "id": 80
+    },
+    "title": "Passage laminate, unit 114",
+    "who": "Palm Rentals",
+    "on": "2026-11-18",
+    "amountMinor": 505433
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 81
+    },
+    "title": "Stairs in walnut, unit 115",
+    "who": "Mrs Naidoo",
+    "on": "2026-11-23",
+    "amountMinor": 268583
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 79
+    },
+    "title": "Lounge vinyl, unit 113",
+    "who": "Lala Lodge",
+    "on": "2026-11-13",
+    "amountMinor": 214083
+   }
+  ],
+  "recordCount": 3,
+  "notes": [
+   "Finished jobs, each on the day of its last invoice, before VAT."
+  ],
+  "measure": "insight_kept"
+ },
+ "customers": {
+  "question": {
+   "look": "kept",
+   "by": "customer",
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "against": "before",
+   "compared": {
+    "from": "2025-01-01",
+    "to": "2025-12-29"
+   }
+  },
+  "says": "You kept R192,835 from 1 January to 29 December 2026, 27% less than from 1 January to 29 December 2025. Most: Dube and Daughters Interior Decorators, R113,268. Least: Mrs Naidoo, R18,617. The largest part of the difference: Less work from Dube and Daughters Interior Decorators, -R38,616.",
+  "total": {
+   "amountMinor": 19283482,
+   "count": 38
+  },
+  "before": {
+   "amountMinor": 26479337,
+   "count": 46
+  },
+  "differenceMinor": -7195855,
+  "rows": [
+   {
+    "name": "Dube and Daughters Interior Decorators",
+    "ref": {
+     "kind": "party",
+     "id": 1
+    },
+    "amountMinor": 11326818,
+    "count": 13,
+    "before": {
+     "amountMinor": 15381318
+    },
+    "change": "26% less"
+   },
+   {
+    "name": "Lala Lodge",
+    "ref": {
+     "kind": "party",
+     "id": 4
+    },
+    "amountMinor": 3341465,
+    "count": 9,
+    "before": {
+     "amountMinor": 2141667
+    },
+    "change": "56% more"
+   },
+   {
+    "name": "Palm Rentals",
+    "ref": {
+     "kind": "party",
+     "id": 2
+    },
+    "amountMinor": 2753549,
+    "count": 10,
+    "before": {
+     "amountMinor": 5850102
+    },
+    "change": "53% less"
+   },
+   {
+    "name": "Mrs Naidoo",
+    "ref": {
+     "kind": "party",
+     "id": 3
+    },
+    "amountMinor": 1861650,
+    "count": 6,
+    "before": {
+     "amountMinor": 3106250
+    },
+    "change": "40% less"
+   }
+  ],
+  "rowCount": 4,
+  "because": [
+   {
+    "text": "Less work from Dube and Daughters Interior Decorators",
+    "minor": -3861593,
+    "about": {
+     "kind": "customer",
+     "name": "Dube and Daughters Interior Decorators",
+     "partyId": 1
+    }
+   },
+   {
+    "text": "Less work from Palm Rentals",
+    "minor": -2842978,
+    "about": {
+     "kind": "customer",
+     "name": "Palm Rentals",
+     "partyId": 2
+    }
+   },
+   {
+    "text": "More work from Lala Lodge",
+    "minor": 1326128,
+    "about": {
+     "kind": "customer",
+     "name": "Lala Lodge",
+     "partyId": 4
+    }
+   },
+   {
+    "text": "Everybody else together",
+    "minor": -949683
+   },
+   {
+    "text": "Materials took more of each rand",
+    "minor": -640924
+   },
+   {
+    "text": "Labour took more of each rand",
+    "minor": -226805
+   }
+  ],
+  "records": [
+   {
+    "ref": {
+     "kind": "job",
+     "id": 48
+    },
+    "title": "Stairs in walnut, unit 62",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-01-08",
+    "amountMinor": 1076317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 59
+    },
+    "title": "Lounge vinyl, unit 77",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-08",
+    "amountMinor": 1024750
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 65
+    },
+    "title": "Office floor, unit 86",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-06-03",
+    "amountMinor": 988383
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 58
+    },
+    "title": "Office floor, unit 76",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-03",
+    "amountMinor": 936683
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 62
+    },
+    "title": "Bedroom carpet, unit 81",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-05-03",
+    "amountMinor": 931967
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 52
+    },
+    "title": "Bedroom carpet, unit 67",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-02-08",
+    "amountMinor": 914717
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 68
+    },
+    "title": "Lounge vinyl, unit 92",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-07-08",
+    "amountMinor": 900317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 55
+    },
+    "title": "Passage laminate, unit 71",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-03-03",
+    "amountMinor": 864267
+   }
+  ],
+  "recordCount": 38,
+  "notes": [
+   "Finished jobs, each on the day of its last invoice, before VAT."
+  ],
+  "measure": "insight_kept"
+ },
+ "installers": {
+  "question": {
+   "look": "margin",
+   "by": "installer",
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "against": "before",
+   "compared": {
+    "from": "2025-01-01",
+    "to": "2025-12-29"
+   }
+  },
+  "says": "You kept 34c of every rand from 1 January to 29 December 2026, 2c less than from 1 January to 29 December 2025. Most: Sipho Ndlela, 35c of every rand. Least: Themba Khoza, 31c of every rand.",
+  "total": {
+   "percent": 34.2,
+   "count": 38
+  },
+  "before": {
+   "percent": 35.7,
+   "count": 46
+  },
+  "differenceMinor": null,
+  "rows": [
+   {
+    "name": "Sipho Ndlela",
+    "ref": {
+     "kind": "party",
+     "id": 5
+    },
+    "percent": 35.1,
+    "count": 28,
+    "before": {
+     "percent": 35.3
+    },
+    "change": "the same"
+   },
+   {
+    "name": "Themba Khoza",
+    "ref": {
+     "kind": "party",
+     "id": 6
+    },
+    "percent": 30.9,
+    "count": 10,
+    "before": {
+     "percent": 36.3
+    },
+    "change": "5c less"
+   }
+  ],
+  "rowCount": 2,
+  "because": [],
+  "records": [
+   {
+    "ref": {
+     "kind": "job",
+     "id": 48
+    },
+    "title": "Stairs in walnut, unit 62",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-01-08",
+    "amountMinor": 1076317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 59
+    },
+    "title": "Lounge vinyl, unit 77",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-08",
+    "amountMinor": 1024750
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 65
+    },
+    "title": "Office floor, unit 86",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-06-03",
+    "amountMinor": 988383
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 58
+    },
+    "title": "Office floor, unit 76",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-03",
+    "amountMinor": 936683
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 62
+    },
+    "title": "Bedroom carpet, unit 81",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-05-03",
+    "amountMinor": 931967
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 52
+    },
+    "title": "Bedroom carpet, unit 67",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-02-08",
+    "amountMinor": 914717
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 68
+    },
+    "title": "Lounge vinyl, unit 92",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-07-08",
+    "amountMinor": 900317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 55
+    },
+    "title": "Passage laminate, unit 71",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-03-03",
+    "amountMinor": 864267
+   }
+  ],
+  "recordCount": 38,
+  "notes": [
+   "Finished jobs, each on the day of its last invoice, before VAT."
+  ],
+  "measure": "insight_margin"
+ },
+ "quotes": {
+  "question": {
+   "look": "quotes_won",
+   "by": "quote_size",
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "against": "before",
+   "compared": {
+    "from": "2025-01-01",
+    "to": "2025-12-29"
+   }
+  },
+  "says": "68% of your quotes got a yes from 1 January to 29 December 2026, 9 points less than from 1 January to 29 December 2025.",
+  "total": {
+   "percent": 67.9,
+   "count": 56
+  },
+  "before": {
+   "percent": 76.7,
+   "count": 60
+  },
+  "differenceMinor": null,
+  "rows": [
+   {
+    "name": "Under R10,000",
+    "percent": 50,
+    "count": 12,
+    "before": {
+     "percent": 100
+    },
+    "change": "50 points less"
+   },
+   {
+    "name": "R10,000 to R30,000",
+    "percent": 72.7,
+    "count": 44,
+    "before": {
+     "percent": 73.1
+    },
+    "change": "the same"
+   },
+   {
+    "name": "Over R30,000",
+    "none": true,
+    "count": 0,
+    "before": {
+     "percent": 100
+    },
+    "change": null
+   }
+  ],
+  "rowCount": 3,
+  "because": [],
+  "records": [
+   {
+    "ref": {
+     "kind": "document",
+     "id": 259
+    },
+    "title": "Quote #107: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-10-08",
+    "amountMinor": 2983100
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 214
+    },
+    "title": "Quote #86: yes",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-06-03",
+    "amountMinor": 2960100
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 193
+    },
+    "title": "Quote #77: yes",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-08",
+    "amountMinor": 2933650
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 256
+    },
+    "title": "Quote #106: yes",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-10-03",
+    "amountMinor": 2886500
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 247
+    },
+    "title": "Quote #101: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-09-03",
+    "amountMinor": 2815200
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 190
+    },
+    "title": "Quote #76: yes",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-03",
+    "amountMinor": 2812900
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 156
+    },
+    "title": "Quote #62: yes",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-01-08",
+    "amountMinor": 2719750
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 206
+    },
+    "title": "Quote #82: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-05-08",
+    "amountMinor": 2689850
+   }
+  ],
+  "recordCount": 56,
+  "notes": [],
+  "measure": "insight_quotes_won"
+ },
+ "sales": {
+  "question": {
+   "look": "sales",
+   "by": "month",
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "against": "before",
+   "compared": {
+    "from": "2025-01-01",
+    "to": "2025-12-29"
+   }
+  },
+  "says": "You sold R606,090 from 1 January to 29 December 2026, 18% less than from 1 January to 29 December 2025.",
+  "total": {
+   "amountMinor": 60609000,
+   "count": 41
+  },
+  "before": {
+   "amountMinor": 74139000,
+   "count": 46
+  },
+  "differenceMinor": -13530000,
+  "rows": [
+   {
+    "name": "2026-01",
+    "amountMinor": 7053000,
+    "count": 5,
+    "before": {
+     "amountMinor": 5281000
+    },
+    "change": "34% more"
+   },
+   {
+    "name": "2026-02",
+    "amountMinor": 4491000,
+    "count": 3,
+    "before": {
+     "amountMinor": 6998000
+    },
+    "change": "36% less"
+   },
+   {
+    "name": "2026-03",
+    "amountMinor": 9111000,
+    "count": 6,
+    "before": {
+     "amountMinor": 7491000
+    },
+    "change": "22% more"
+   },
+   {
+    "name": "2026-04",
+    "amountMinor": 7507000,
+    "count": 4,
+    "before": {
+     "amountMinor": 3395000
+    },
+    "change": "121% more"
+   },
+   {
+    "name": "2026-05",
+    "amountMinor": 4161000,
+    "count": 3,
+    "before": {
+     "amountMinor": 7650000
+    },
+    "change": "46% less"
+   },
+   {
+    "name": "2026-06",
+    "amountMinor": 5236000,
+    "count": 3,
+    "before": {
+     "amountMinor": 5977000
+    },
+    "change": "12% less"
+   },
+   {
+    "name": "2026-07",
+    "amountMinor": 3292000,
+    "count": 2,
+    "before": {
+     "amountMinor": 5422000
+    },
+    "change": "39% less"
+   },
+   {
+    "name": "2026-08",
+    "amountMinor": 5818000,
+    "count": 4,
+    "before": {
+     "amountMinor": 2583000
+    },
+    "change": "125% more"
+   },
+   {
+    "name": "2026-09",
+    "amountMinor": 2336000,
+    "count": 2,
+    "before": {
+     "amountMinor": 7487000
+    },
+    "change": "69% less"
+   },
+   {
+    "name": "2026-10",
+    "amountMinor": 5261000,
+    "count": 3,
+    "before": {
+     "amountMinor": 7276000
+    },
+    "change": "28% less"
+   },
+   {
+    "name": "2026-11",
+    "amountMinor": 3691000,
+    "count": 3,
+    "before": {
+     "amountMinor": 7210000
+    },
+    "change": "49% less"
+   },
+   {
+    "name": "2026-12",
+    "amountMinor": 2652000,
+    "count": 3,
+    "before": {
+     "amountMinor": 7369000
+    },
+    "change": "64% less"
+   }
+  ],
+  "rowCount": 12,
+  "because": [],
+  "records": [
+   {
+    "ref": {
+     "kind": "document",
+     "id": 290
+    },
+    "title": "Stick-down adhesive, 5 litre",
+    "who": "Palm Rentals",
+    "on": "2026-03-03",
+    "amountMinor": 2760000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 215
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-06-03",
+    "amountMinor": 2574000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 194
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-08",
+    "amountMinor": 2551000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 257
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-10-03",
+    "amountMinor": 2510000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 191
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-03",
+    "amountMinor": 2446000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 157
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-01-08",
+    "amountMinor": 2365000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 170
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-02-08",
+    "amountMinor": 2320000
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 227
+    },
+    "title": "Floor",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-07-08",
+    "amountMinor": 2179000
+   }
+  ],
+  "recordCount": 41,
+  "notes": [
+   "Sales are what was invoiced, before VAT."
+  ],
+  "measure": "insight_sales"
+ },
+ "dube": {
+  "question": {
+   "look": "kept",
+   "by": "month",
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "against": "before",
+   "compared": {
+    "from": "2025-01-01",
+    "to": "2025-12-29"
+   },
+   "partyId": 1,
+   "customer": "Dube and Daughters Interior Decorators"
+  },
+  "says": "You kept R113,268 from Dube and Daughters Interior Decorators from 1 January to 29 December 2026, 26% less than from 1 January to 29 December 2025. The largest part of the difference: Fewer jobs: 13 against 18, -R42,726.",
+  "total": {
+   "amountMinor": 11326818,
+   "count": 13
+  },
+  "before": {
+   "amountMinor": 15381318,
+   "count": 18
+  },
+  "differenceMinor": -4054500,
+  "rows": [
+   {
+    "name": "2026-01",
+    "amountMinor": 1787317,
+    "count": 2,
+    "before": {
+     "amountMinor": 895550
+    },
+    "change": "100% more"
+   },
+   {
+    "name": "2026-02",
+    "amountMinor": 914717,
+    "count": 1,
+    "before": {
+     "amountMinor": 877450
+    },
+    "change": "4% more"
+   },
+   {
+    "name": "2026-03",
+    "amountMinor": 1559434,
+    "count": 2,
+    "before": {
+     "amountMinor": 1804867
+    },
+    "change": "14% less"
+   },
+   {
+    "name": "2026-04",
+    "amountMinor": 1961433,
+    "count": 2,
+    "before": {
+     "amountMinor": 740000
+    },
+    "change": "165% more"
+   },
+   {
+    "name": "2026-05",
+    "amountMinor": 931967,
+    "count": 1,
+    "before": {
+     "amountMinor": 1733650
+    },
+    "change": "46% less"
+   },
+   {
+    "name": "2026-06",
+    "amountMinor": 1680700,
+    "count": 2,
+    "before": {
+     "amountMinor": 731650
+    },
+    "change": "130% more"
+   },
+   {
+    "name": "2026-07",
+    "amountMinor": 900317,
+    "count": 1,
+    "before": {
+     "amountMinor": 1602650
+    },
+    "change": "44% less"
+   },
+   {
+    "name": "2026-08",
+    "amountMinor": 822450,
+    "count": 1,
+    "before": null,
+    "change": null
+   },
+   {
+    "name": "2026-09",
+    "amountMinor": 0,
+    "count": 0,
+    "before": {
+     "amountMinor": 1730983
+    },
+    "change": null
+   },
+   {
+    "name": "2026-10",
+    "amountMinor": 768483,
+    "count": 1,
+    "before": {
+     "amountMinor": 1679534
+    },
+    "change": "54% less"
+   },
+   {
+    "name": "2026-11",
+    "amountMinor": 0,
+    "count": 0,
+    "before": {
+     "amountMinor": 1777817
+    },
+    "change": null
+   },
+   {
+    "name": "2026-12",
+    "amountMinor": 0,
+    "count": 0,
+    "before": {
+     "amountMinor": 1807167
+    },
+    "change": null
+   }
+  ],
+  "rowCount": 12,
+  "because": [
+   {
+    "text": "Fewer jobs: 13 against 18",
+    "minor": -4272588
+   },
+   {
+    "text": "Materials took less of each rand",
+    "minor": 107292
+   },
+   {
+    "text": "Bigger jobs: R22,290 on average against R22,105",
+    "minor": 92970
+   },
+   {
+    "text": "Labour took less of each rand",
+    "minor": 17826
+   }
+  ],
+  "records": [
+   {
+    "ref": {
+     "kind": "job",
+     "id": 48
+    },
+    "title": "Stairs in walnut, unit 62",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-01-08",
+    "amountMinor": 1076317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 59
+    },
+    "title": "Lounge vinyl, unit 77",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-08",
+    "amountMinor": 1024750
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 65
+    },
+    "title": "Office floor, unit 86",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-06-03",
+    "amountMinor": 988383
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 58
+    },
+    "title": "Office floor, unit 76",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-04-03",
+    "amountMinor": 936683
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 62
+    },
+    "title": "Bedroom carpet, unit 81",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-05-03",
+    "amountMinor": 931967
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 52
+    },
+    "title": "Bedroom carpet, unit 67",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-02-08",
+    "amountMinor": 914717
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 68
+    },
+    "title": "Lounge vinyl, unit 92",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-07-08",
+    "amountMinor": 900317
+   },
+   {
+    "ref": {
+     "kind": "job",
+     "id": 55
+    },
+    "title": "Passage laminate, unit 71",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-03-03",
+    "amountMinor": 864267
+   }
+  ],
+  "recordCount": 13,
+  "notes": [
+   "Finished jobs, each on the day of its last invoice, before VAT."
+  ],
+  "measure": "insight_kept"
+ },
+ "suppliers": {
+  "question": {
+   "supplierId": 7,
+   "otherId": 8,
+   "from": "2025-01-01",
+   "to": "2026-12-29"
+  },
+  "suppliers": [
+   {
+    "ref": {
+     "kind": "party",
+     "id": 7
+    },
+    "name": "Mill Floors"
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 8
+    },
+    "name": "Coast Flooring"
+   }
+  ],
+  "rowCount": 3,
+  "notes": [
+   "What each product was sold for, against what each supplier charged for it at the time, on the same quantities: what you sold. It is not whose goods went out on a job, because stock is held at one average cost."
+  ],
+  "measure": "insight_suppliers",
+  "says": "Mill Floors leaves you 40c of every rand, Coast Flooring 38c, on the 3 products that you can get from both and sold from 1 January 2025 to 29 December 2026: R741 on what you sold. But not any more: by 30 June 2026 it had turned, and at today's prices Coast Flooring leaves you 38c and Mill Floors 33c.",
+  "soldForMinor": 4188000,
+  "percent": [
+   39.6,
+   37.8
+  ],
+  "better": 0,
+  "byMinor": 74143,
+  "now": [
+   32.7,
+   37.8
+  ],
+  "turned": {
+   "better": 1,
+   "since": "2026-06-30"
+  },
+  "rows": [
+   {
+    "ref": {
+     "kind": "item",
+     "id": 1
+    },
+    "name": "Stick-down adhesive, 5 litre",
+    "soldForMinor": 2760000,
+    "costMinor": [
+     1673640,
+     1728000
+    ],
+    "percent": [
+     39.4,
+     37.4
+    ],
+    "from": [
+     "bills",
+     "bills"
+    ],
+    "better": 0,
+    "byMinor": 54360
+   },
+   {
+    "ref": {
+     "kind": "item",
+     "id": 3
+    },
+    "name": "Aluminium trim, 2.7 m",
+    "soldForMinor": 1180000,
+    "costMinor": [
+     712613,
+     724000
+    ],
+    "percent": [
+     39.6,
+     38.6
+    ],
+    "from": [
+     "bills",
+     "bills"
+    ],
+    "better": 0,
+    "byMinor": 11387
+   },
+   {
+    "ref": {
+     "kind": "item",
+     "id": 2
+    },
+    "name": "Foam underlay, 3 mm",
+    "soldForMinor": 248000,
+    "costMinor": [
+     143604,
+     152000
+    ],
+    "percent": [
+     42.1,
+     38.7
+    ],
+    "from": [
+     "bills",
+     "bills"
+    ],
+    "better": 0,
+    "byMinor": 8396
+   }
+  ],
+  "over": [
+   {
+    "on": "2025-03-31",
+    "percent": [
+     42.6,
+     37.8
+    ]
+   },
+   {
+    "on": "2025-06-30",
+    "percent": [
+     42.6,
+     37.8
+    ]
+   },
+   {
+    "on": "2025-09-30",
+    "percent": [
+     42.6,
+     37.8
+    ]
+   },
+   {
+    "on": "2025-12-31",
+    "percent": [
+     42.6,
+     37.8
+    ]
+   },
+   {
+    "on": "2026-03-31",
+    "percent": [
+     42.6,
+     37.8
+    ]
+   },
+   {
+    "on": "2026-06-30",
+    "percent": [
+     34,
+     37.8
+    ]
+   },
+   {
+    "on": "2026-09-30",
+    "percent": [
+     32.7,
+     37.8
+    ]
+   },
+   {
+    "on": "2026-12-29",
+    "percent": [
+     32.7,
+     37.8
+    ]
+   }
+  ]
+ },
+ "dream": {
+  "question": {
+   "from": "2026-01-01",
+   "to": "2026-12-29"
+  },
+  "says": "The 38 jobs you finished from 1 January to 29 December 2026 left you R192,835, about R5,075 a job.",
+  "really": {
+   "incomeMinor": 56421000,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "keptMinor": 19283482,
+   "jobs": 38
+  },
+  "would": {
+   "incomeMinor": 56421000,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "monthlyCostsMinor": 0,
+   "keptMinor": 19283482,
+   "jobs": 38
+  },
+  "differenceMinor": 0,
+  "eachJobMinor": 507460,
+  "months": 12,
+  "jobsToBreakEven": null,
+  "jobsYouCouldLose": null,
+  "goal": null,
+  "notes": [
+   "A sum on work you already did, not a forecast: it does not know who would say no to a higher price, or whether the extra work is there to be had."
+  ],
+  "measure": "insight_what_if"
+ },
+ "price": {
+  "question": {
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "pricePercent": 5
+  },
+  "says": "With 5% more for the same work, the 38 jobs you finished from 1 January to 29 December 2026 would have left you R221,045 and not R192,835: R28,211 more. You could lose 4 of those 38 jobs to the higher price and still be where you were.",
+  "really": {
+   "incomeMinor": 56421000,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "keptMinor": 19283482,
+   "jobs": 38
+  },
+  "would": {
+   "incomeMinor": 59242050,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "monthlyCostsMinor": 0,
+   "keptMinor": 22104532,
+   "jobs": 38
+  },
+  "differenceMinor": 2821050,
+  "eachJobMinor": 581698,
+  "months": 12,
+  "jobsToBreakEven": null,
+  "jobsYouCouldLose": 4,
+  "goal": null,
+  "notes": [
+   "A sum on work you already did, not a forecast: it does not know who would say no to a higher price, or whether the extra work is there to be had."
+  ],
+  "measure": "insight_what_if"
+ },
+ "hire": {
+  "question": {
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "monthlyMinor": 1800000
+  },
+  "says": "With R18,000 more to pay every month, the 38 jobs you finished from 1 January to 29 December 2026 would have left you -R23,165 and not R192,835: R216,000 less. To be where you were you would need 43 jobs more like these, about 3.6 a month on top of the 3.2 you do.",
+  "really": {
+   "incomeMinor": 56421000,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "keptMinor": 19283482,
+   "jobs": 38
+  },
+  "would": {
+   "incomeMinor": 56421000,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "monthlyCostsMinor": 21600000,
+   "keptMinor": -2316518,
+   "jobs": 38
+  },
+  "differenceMinor": -21600000,
+  "eachJobMinor": 507460,
+  "months": 12,
+  "jobsToBreakEven": 43,
+  "jobsYouCouldLose": null,
+  "goal": null,
+  "notes": [
+   "A sum on work you already did, not a forecast: it does not know who would say no to a higher price, or whether the extra work is there to be had.",
+   "The monthly cost is counted for 12 months."
+  ],
+  "measure": "insight_what_if"
+ },
+ "goal": {
+  "question": {
+   "from": "2026-01-01",
+   "to": "2026-12-29",
+   "goalMinor": 50000000,
+   "pricePercent": 5
+  },
+  "says": "With 5% more for the same work, the 38 jobs you finished from 1 January to 29 December 2026 would have left you R221,045 and not R192,835: R28,211 more. You could lose 4 of those 38 jobs to the higher price and still be where you were. To keep R500,000 in a year takes about 86 jobs, 7.2 a month; you do about 38 a year now. Or the same work at 47.1% more.",
+  "really": {
+   "incomeMinor": 56421000,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "keptMinor": 19283482,
+   "jobs": 38
+  },
+  "would": {
+   "incomeMinor": 59242050,
+   "materialMinor": 29537100,
+   "labourMinor": 7600418,
+   "monthlyCostsMinor": 0,
+   "keptMinor": 22104532,
+   "jobs": 38
+  },
+  "differenceMinor": 2821050,
+  "eachJobMinor": 581698,
+  "months": 12,
+  "jobsToBreakEven": null,
+  "jobsYouCouldLose": 4,
+  "goal": {
+   "goalMinor": 50000000,
+   "jobsNeeded": 86,
+   "aMonth": 7.2,
+   "nowAMonth": 3.2,
+   "orPricePercent": 47.1
+  },
+  "notes": [
+   "A sum on work you already did, not a forecast: it does not know who would say no to a higher price, or whether the extra work is there to be had."
+  ],
+  "measure": "insight_what_if"
+ },
+ "parties": {
+  "parties": [
+   {
+    "ref": {
+     "kind": "party",
+     "id": 1
+    },
+    "id": 1,
+    "name": "Dube and Daughters Interior Decorators",
+    "roles": [
+     "customer"
+    ]
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 2
+    },
+    "id": 2,
+    "name": "Palm Rentals",
+    "roles": [
+     "customer"
+    ]
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 3
+    },
+    "id": 3,
+    "name": "Mrs Naidoo",
+    "roles": [
+     "customer"
+    ]
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 4
+    },
+    "id": 4,
+    "name": "Lala Lodge",
+    "roles": [
+     "customer"
+    ]
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 7
+    },
+    "id": 7,
+    "name": "Mill Floors",
+    "roles": [
+     "supplier"
+    ]
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 8
+    },
+    "id": 8,
+    "name": "Coast Flooring",
+    "roles": [
+     "supplier"
+    ]
+   }
+  ]
+ }
+}

@@ -14,7 +14,6 @@ import '../../engine/bank_room.dart';
 import '../../engine/books_room.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/expense_form.dart';
-import '../../engine/insights_room.dart';
 import '../../engine/invoice_form.dart';
 import '../../engine/payment_form.dart';
 import '../../engine/refund_form.dart';
@@ -23,7 +22,10 @@ import '../../slice_model.dart' show randFromMinor;
 import 'aged_page.dart';
 
 class MoneyPage extends StatefulWidget {
-  const MoneyPage({super.key, required this.api, required this.door, required this.onFind, this.start});
+  const MoneyPage({super.key, required this.api, required this.door, required this.onFind, this.start, this.insight});
+
+  /// How is business, given by the app's joining file; null in a place that has no such page.
+  final WidgetBuilder? insight;
 
   /// The list to begin on.
   final String? start;
@@ -59,7 +61,7 @@ class _MoneyPageState extends State<MoneyPage> {
     if (mounted) setState(() => _turn += 1);
   }
 
-  /// The bank, the books and the insights: each its own page, one tap from here.
+  /// The bank and the books: each its own page, one tap from here.
   void _page(String key, String name, Widget child) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: name, from: 'Money', tabs: [RoomTab(key, name, (_) => child)])));
 
   Widget _total(int minor) => Padding(
@@ -88,7 +90,7 @@ class _MoneyPageState extends State<MoneyPage> {
             ActionChip(key: const Key('money-owing'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Who owes whom'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AgedPage(api: api, door: widget.door)))),
             ActionChip(key: const Key('money-bank'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The bank'), onPressed: () => _page('the_bank', 'The bank', BankRoom(api: api))),
             ActionChip(key: const Key('money-books'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('The books'), onPressed: () => _page('the_books', 'The books', BooksRoom(api: api))),
-            ActionChip(key: const Key('money-insights'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('Insights'), onPressed: () => _page('insights', 'Insights', InsightsRoom(api: api))),
+            if (widget.insight != null) ActionChip(key: const Key('money-insights'), avatar: const Icon(Icons.chevron_right, size: 18), label: const Text('How is business'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: widget.insight!))),
           ]),
           const SizedBox(height: 6),
           for (final (words, make) in _forms[_kind] ?? const <(String, _Form)>[]) DrillAction(words, key: Key('money-do-$words'), onTap: () => _form(make)),

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'core/config.dart';
+import 'data/insight.dart';
 import 'data/phone_alerts.dart';
 import 'data/phone_alerts_platform.dart';
 import 'data/phone_calendar.dart';
@@ -50,6 +51,7 @@ import 'engine/shared_links_page.dart' show SharedLinks;
 import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
 import 'features/glossary/glossary_page.dart';
+import 'features/insight/insight_page.dart';
 import 'features/jobs/jobs_page.dart';
 import 'features/money/aged_page.dart';
 import 'features/money/money_page.dart';
@@ -149,10 +151,14 @@ RecordDoor homeDoor(EngineApi api) => (kind, id) => switch (kind) {
 
 Widget _details(EngineApi api) => Scaffold(appBar: AppBar(title: const Text('Your business details')), body: SafeArea(child: BusinessDetailsPage(api: api)));
 
+/// How is business: the answers to questions about the business, with the older lists behind it for whoever wants to print them.
+Widget _insight(EngineApi api, FoundDoor found, String from, {InsightAsk? start}) => InsightPage(api: api, door: found, from: from, start: start, lists: (_) => RoomPage(name: 'Lists to print', from: 'How is business', tabs: [RoomTab('insights', 'Lists to print', (_) => InsightsRoom(api: api))]));
+
 /// The page the orb was asked to open, by its key (worker/src/engine/page-keys.ts OPENS; tools/engine-page.test.js fails when one is missing here), or the page of one record.
 GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go) {
       final to = go.record, key = go.room, said = go.quote == null ? null : readSaid(go.quote);
       if (said != null) return QuoteMakerPage(api: api, said: said);
+      if (go.insight case final InsightAsk asked) return _insight(api, found, 'Back', start: asked);
       if (to != null) return found(FoundRecord(kind: to.kind, id: to.id, title: go.title));
       void push(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
       void record(BuildContext c, String kind, int id) {
@@ -180,7 +186,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'invoices' || 'bills' || 'expenses' || 'payments' || 'credits' => room(rooms.money),
         'the_bank' => RoomPage(name: 'The bank', from: 'Back', tabs: [RoomTab('the_bank', 'The bank', (_) => BankRoom(api: api))]),
         'the_books' => RoomPage(name: 'The books', from: 'Back', tabs: [RoomTab('the_books', 'The books', (_) => BooksRoom(api: api))]),
-        'insights' => RoomPage(name: 'Insights', from: 'Back', tabs: [RoomTab('insights', 'Insights', (_) => InsightsRoom(api: api))]),
+        'insights' => _insight(api, found, 'Back'),
         'items' || 'orders' || 'deliveries' => room(rooms.stock),
         'inbox' => room(rooms.inbox),
         'papers' => Builder(builder: (c) => PapersPage(api: api, onOpen: (kind, id) => record(c, kind, id))),
@@ -206,7 +212,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
     people: (a, ways) => PeoplePage(api: a, door: door, addList: addList, start: ways.start),
     quotes: (a, _) => QuotesPage(api: a, door: door),
     jobs: (a, ways) => JobsPage(api: a, door: door, start: ways.start),
-    money: (a, ways) => MoneyPage(api: a, door: door, onFind: ways.find, start: ways.start),
+    money: (a, ways) => MoneyPage(api: a, door: door, onFind: ways.find, start: ways.start, insight: (_) => _insight(a, door, 'Money')),
     stock: (a, ways) => StockRoomPage(api: a, door: door, onCount: ways.count, start: ways.start),
     inbox: (a, _) => RoomPage(name: 'Inbox', tabs: [
       RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
