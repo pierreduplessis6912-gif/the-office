@@ -14,6 +14,7 @@ import '../data/calendar.dart' show CalendarApi;
 import '../data/count_plan.dart' show CountApi;
 import '../data/stock.dart' show StockApi;
 import '../data/price_list.dart' show PriceListApi;
+import '../data/same_sort.dart' show SameSortApi;
 import '../data/quote_compare.dart' show QuoteCompareApi;
 import '../data/http_quotes.dart';
 import '../data/reminders.dart' show RemindersApi;
@@ -29,7 +30,7 @@ import '../data/sent_once.dart';
 import 'assistant_panel.dart' show EngineCaptureFile;
 import 'engine_api.dart';
 
-class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PriceListApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi, PushApi {
+class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker, Importer, TeamAdmin, GlossaryWriter, RemindersApi, CalendarApi, CountApi, StockApi, QuoteCompareApi, PriceListApi, SameSortApi, PendingOne, HeldEdits, PapersApi, FinderApi, OwnCardApi, ProblemsApi, PushApi {
   final String baseUrl;
   final String sessionToken;
   final http.Client client;
@@ -85,6 +86,8 @@ class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker
 
   Future<EngineResponse> _put(String path, Object body) => _change('PUT', path, body);
   Future<EngineResponse> _post(String path, Object body) => _change('POST', path, body);
+
+  @override Future<EngineResponse> notTheSame(List<int> a, List<int> b) => _post('/engine/sorts/no', <String, Object?>{'a': a, 'b': b});
   Future<EngineResponse> _change(String method, String path, Object body, {Duration? wait}) { cache?.clear(); return _postSent(path, body, method: method, first: wait); }
 
   /// Everything sent goes through here: a dropped connection never makes it happen twice (data/sent_once.dart).

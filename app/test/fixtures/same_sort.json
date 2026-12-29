@@ -1,0 +1,493 @@
+{
+ "ask": {
+  "measure": "item_sorts",
+  "sorts": [],
+  "asks": [
+   {
+    "name": "Vinyl click",
+    "unit": "m2",
+    "sides": [
+     {
+      "supplierId": 1,
+      "supplier": "Umvoti Flooring Supplies",
+      "label": "Midlands vinyl click 0.3mm",
+      "items": [
+       {
+        "id": 1,
+        "name": "Midlands Natural Oak vinyl click 0.3mm"
+       },
+       {
+        "id": 2,
+        "name": "Midlands Kiaat vinyl click 0.3mm"
+       },
+       {
+        "id": 3,
+        "name": "Midlands White Ash vinyl click 0.3mm"
+       },
+       {
+        "id": 4,
+        "name": "Midlands Teak vinyl click 0.3mm"
+       },
+       {
+        "id": 5,
+        "name": "Midlands Smoke vinyl click 0.3mm"
+       },
+       {
+        "id": 6,
+        "name": "Midlands Wenge vinyl click 0.3mm"
+       }
+      ],
+      "fromMinor": 25900,
+      "toMinor": 26600
+     },
+     {
+      "supplierId": 2,
+      "supplier": "Berg River Floors",
+      "label": "Tides vinyl click",
+      "items": [
+       {
+        "id": 7,
+        "name": "Tides Natural Oak vinyl click"
+       },
+       {
+        "id": 8,
+        "name": "Tides Kiaat vinyl click"
+       },
+       {
+        "id": 9,
+        "name": "Tides White Ash vinyl click"
+       },
+       {
+        "id": 10,
+        "name": "Tides Teak vinyl click"
+       },
+       {
+        "id": 11,
+        "name": "Tides Smoke vinyl click"
+       }
+      ],
+      "fromMinor": 27900,
+      "toMinor": 28600
+     }
+    ],
+    "into": null,
+    "itemIds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "sizeUnsaid": true,
+    "worthMinor": 2520000
+   },
+   {
+    "name": "Laminate 8mm",
+    "unit": "m2",
+    "sides": [
+     {
+      "supplierId": 1,
+      "supplier": "Umvoti Flooring Supplies",
+      "label": "Savanna laminate 8mm",
+      "items": [
+       {
+        "id": 12,
+        "name": "Savanna Natural Oak laminate 8mm"
+       },
+       {
+        "id": 13,
+        "name": "Savanna Kiaat laminate 8mm"
+       },
+       {
+        "id": 14,
+        "name": "Savanna White Ash laminate 8mm"
+       },
+       {
+        "id": 15,
+        "name": "Savanna Teak laminate 8mm"
+       }
+      ],
+      "fromMinor": 16900,
+      "toMinor": 17600
+     },
+     {
+      "supplierId": 2,
+      "supplier": "Berg River Floors",
+      "label": "Harbour laminate 8mm",
+      "items": [
+       {
+        "id": 16,
+        "name": "Harbour Natural Oak laminate 8 mm"
+       },
+       {
+        "id": 17,
+        "name": "Harbour Kiaat laminate 8 mm"
+       },
+       {
+        "id": 18,
+        "name": "Harbour White Ash laminate 8 mm"
+       },
+       {
+        "id": 19,
+        "name": "Harbour Teak laminate 8 mm"
+       }
+      ],
+      "fromMinor": 15900,
+      "toMinor": 16600
+     }
+    ],
+    "into": null,
+    "itemIds": [
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19
+    ],
+    "sizeUnsaid": false,
+    "worthMinor": 1160000
+   },
+   {
+    "name": "Foam underlay 3mm",
+    "unit": "m2",
+    "sides": [
+     {
+      "supplierId": 2,
+      "supplier": "Berg River Floors",
+      "label": "Foam underlay 3 mm",
+      "items": [
+       {
+        "id": 20,
+        "name": "Foam underlay 3 mm"
+       }
+      ],
+      "fromMinor": 2300,
+      "toMinor": 2300
+     },
+     {
+      "supplierId": 3,
+      "supplier": "Ndlovu Adhesives",
+      "label": "Foam underlay 3mm",
+      "items": [
+       {
+        "id": 21,
+        "name": "Foam underlay 3mm"
+       }
+      ],
+      "fromMinor": 2067,
+      "toMinor": 2067
+     }
+    ],
+    "into": null,
+    "itemIds": [
+     20,
+     21
+    ],
+    "sizeUnsaid": false,
+    "worthMinor": 0
+   }
+  ],
+  "askCount": 3,
+  "note": "Nothing counts as the same sort until a person has said so.",
+  "derivedBy": "sorts.sortAsks"
+ },
+ "told": {
+  "measure": "item_sorts",
+  "sorts": [
+   {
+    "id": 50,
+    "name": "Laminate 8 mm",
+    "unit": "m2",
+    "itemIds": [
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19
+    ],
+    "from": [
+     {
+      "supplierId": 1,
+      "supplier": "Umvoti Flooring Supplies",
+      "items": [
+       {
+        "id": 12,
+        "name": "Savanna Natural Oak laminate 8mm"
+       },
+       {
+        "id": 13,
+        "name": "Savanna Kiaat laminate 8mm"
+       },
+       {
+        "id": 14,
+        "name": "Savanna White Ash laminate 8mm"
+       },
+       {
+        "id": 15,
+        "name": "Savanna Teak laminate 8mm"
+       }
+      ],
+      "fromMinor": 16900,
+      "toMinor": 17600
+     },
+     {
+      "supplierId": 2,
+      "supplier": "Berg River Floors",
+      "items": [
+       {
+        "id": 16,
+        "name": "Harbour Natural Oak laminate 8 mm"
+       },
+       {
+        "id": 17,
+        "name": "Harbour Kiaat laminate 8 mm"
+       },
+       {
+        "id": 18,
+        "name": "Harbour White Ash laminate 8 mm"
+       },
+       {
+        "id": 19,
+        "name": "Harbour Teak laminate 8 mm"
+       }
+      ],
+      "fromMinor": 15900,
+      "toMinor": 16600
+     }
+    ]
+   },
+   {
+    "id": 51,
+    "name": "Vinyl click",
+    "unit": "m2",
+    "itemIds": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11
+    ],
+    "from": [
+     {
+      "supplierId": 1,
+      "supplier": "Umvoti Flooring Supplies",
+      "items": [
+       {
+        "id": 1,
+        "name": "Midlands Natural Oak vinyl click 0.3mm"
+       },
+       {
+        "id": 2,
+        "name": "Midlands Kiaat vinyl click 0.3mm"
+       },
+       {
+        "id": 3,
+        "name": "Midlands White Ash vinyl click 0.3mm"
+       },
+       {
+        "id": 4,
+        "name": "Midlands Teak vinyl click 0.3mm"
+       },
+       {
+        "id": 5,
+        "name": "Midlands Smoke vinyl click 0.3mm"
+       },
+       {
+        "id": 6,
+        "name": "Midlands Wenge vinyl click 0.3mm"
+       }
+      ],
+      "fromMinor": 25900,
+      "toMinor": 26600
+     },
+     {
+      "supplierId": 2,
+      "supplier": "Berg River Floors",
+      "items": [
+       {
+        "id": 7,
+        "name": "Tides Natural Oak vinyl click"
+       },
+       {
+        "id": 8,
+        "name": "Tides Kiaat vinyl click"
+       },
+       {
+        "id": 9,
+        "name": "Tides White Ash vinyl click"
+       },
+       {
+        "id": 10,
+        "name": "Tides Teak vinyl click"
+       },
+       {
+        "id": 11,
+        "name": "Tides Smoke vinyl click"
+       }
+      ],
+      "fromMinor": 27900,
+      "toMinor": 28600
+     }
+    ]
+   }
+  ],
+  "asks": [],
+  "askCount": 0,
+  "note": "Nothing counts as the same sort until a person has said so.",
+  "derivedBy": "sorts.sortAsks"
+ },
+ "compared": {
+  "question": {
+   "supplierId": 1,
+   "otherId": 2,
+   "from": "2025-01-01",
+   "to": "2026-12-29"
+  },
+  "suppliers": [
+   {
+    "ref": {
+     "kind": "party",
+     "id": 1
+    },
+    "name": "Umvoti Flooring Supplies"
+   },
+   {
+    "ref": {
+     "kind": "party",
+     "id": 2
+    },
+    "name": "Berg River Floors"
+   }
+  ],
+  "rowCount": 1,
+  "alike": 1,
+  "notes": [
+   "What each product was sold for, against what each supplier charged for it at the time, on the same quantities: what you sold. It is not whose goods went out on a job, because stock is held at one average cost.",
+   "Laminate 8 mm is held together because you said it is the same sort: 4 from Umvoti Flooring Supplies and 4 from Berg River Floors.",
+   "One more thing looks alike between the two, but nobody has said so yet, so it is not in this.",
+   "Where nothing was bought from one of them, their list price is used.",
+   "1 product you sold comes from only one of the two and is left out."
+  ],
+  "measure": "insight_suppliers",
+  "says": "Berg River Floors leaves you 45c of every rand, Umvoti Flooring Supplies 42c. That is on the one sort (Laminate 8 mm) you can get from both and sold in the last 2 years: R400 on what you sold.",
+  "soldForMinor": 1160000,
+  "percent": [
+   41.7,
+   45.2
+  ],
+  "better": 1,
+  "byMinor": 40000,
+  "now": [
+   41.7,
+   45.2
+  ],
+  "turned": null,
+  "rows": [
+   {
+    "ref": {
+     "kind": "item",
+     "id": 12
+    },
+    "sort": {
+     "id": 50,
+     "products": [
+      4,
+      4
+     ]
+    },
+    "name": "Laminate 8 mm",
+    "soldForMinor": 1160000,
+    "costMinor": [
+     676000,
+     636000
+    ],
+    "percent": [
+     41.7,
+     45.2
+    ],
+    "from": [
+     "list",
+     "list"
+    ],
+    "better": 1,
+    "byMinor": 40000
+   }
+  ],
+  "over": [
+   {
+    "on": "2025-03-31",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2025-06-30",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2025-09-30",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2025-12-31",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2026-03-31",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2026-06-30",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2026-09-30",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   },
+   {
+    "on": "2026-12-29",
+    "percent": [
+     41.7,
+     45.2
+    ]
+   }
+  ]
+ }
+}

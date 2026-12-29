@@ -31,6 +31,7 @@ import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } f
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
 import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
+import { planSort, type NotAlike, type SortInput } from "./sorts";
 import { kindOfName, partyOf, type NewCustomer } from "./spoken-quote";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
 import { arrivalOf, billOf, expenseOf, picturesOf, placeOf, planPages, stampPaper, type PaperInput } from "./papers";
@@ -981,6 +982,17 @@ export async function recordItemSystem(env: Env, input: SystemInput, ctx: Ctx): 
     const eventId = await appendEvent(tx, "item.system", ctx, { itemId: input.itemId, wastageBp: plan.wastageBp, companions: plan.companions });
     return { eventId };
   });
+}
+// THE SAME SORT OF THING (docs/decisions/same-sort.md): the products a person said are the same sort, whoever sells them. One event; the latest per sort stands, and the first one's number is the sort's.
+export async function recordSort(env: Env, input: SortInput, ctx: Ctx): Promise<{ eventId: number; sortId: number }> {
+  return inTransaction(env, async (tx) => {
+    const p = await planSort(tx, input), eventId = await appendEvent(tx, "item.sort", ctx, { ...(p.was ? { sortId: p.was.id } : {}), ...(input.off ? { off: true } : { name: p.name, unit: p.unit, itemIds: p.items.map((i) => i.id) }) });
+    return { eventId, sortId: p.was?.id ?? eventId };
+  });
+}
+/** "No, not the same": kept only so that it is never asked again. It is the member's own answer, recorded at once and attributed; it changes no figure. */
+export async function recordNotAlike(env: Env, input: NotAlike, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "item.sort_no", ctx, { a: input.a, b: input.b }) }));
 }
 // A SCENARIO on a finished quote (docs/decisions/quote-cost.md, C3): a working copy, recorded at once and attributed, never held; it changes nothing on the books. Only what was asked is kept (the quote, the swap, the day whose supplier lists apply); the figures are derived when read.
 export async function addScenario(env: Env, input: ScenarioInput, ctx: Ctx): Promise<{ scenarioId: number }> {

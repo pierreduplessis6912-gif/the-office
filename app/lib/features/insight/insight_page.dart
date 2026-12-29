@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/ui/same_sort_page.dart';
 import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
@@ -103,7 +104,7 @@ class _InsightPageState extends State<InsightPage> {
     final was = _now;
     setState(() {
       if (was != null && was.ask.path != a.ask.path && a.ask.door != InsightDoor.whatIf || was != null && was.ask.door != a.ask.door) _back.add(was);
-      _now = InsightAnswer(ask: InsightAsk(a.ask.door, a.ask.with_, names: <String, String>{...ask.names, ...a.ask.names, if (ask['period'] != null) 'period': periodWords[ask['period']] ?? ''}), says: a.says, notes: a.notes, rows: a.rows, because: a.because, records: a.records, recordCount: a.recordCount, count: a.count, differenceMinor: a.differenceMinor, compared: a.compared, suppliers: a.suppliers, supplierRows: a.supplierRows, over: a.over, overDays: a.overDays, reallyMinor: a.reallyMinor, wouldMinor: a.wouldMinor);
+      _now = InsightAnswer(ask: InsightAsk(a.ask.door, a.ask.with_, names: <String, String>{...ask.names, ...a.ask.names, if (ask['period'] != null) 'period': periodWords[ask['period']] ?? ''}), says: a.says, notes: a.notes, alike: a.alike, rows: a.rows, because: a.because, records: a.records, recordCount: a.recordCount, count: a.count, differenceMinor: a.differenceMinor, compared: a.compared, suppliers: a.suppliers, supplierRows: a.supplierRows, over: a.over, overDays: a.overDays, reallyMinor: a.reallyMinor, wouldMinor: a.wouldMinor);
       _year = year;
       _busy = false;
     });
@@ -192,6 +193,12 @@ class _InsightPageState extends State<InsightPage> {
     }
   }
 
+  /// What a person says is the same counts from then on, so the comparison is asked again on the way back.
+  Future<void> _alike(InsightAnswer n) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SameSortPage(api: widget.api, between: (n.ask['supplierId'] ?? '', n.ask['otherId'] ?? ''))));
+    if (mounted) await _go(n.ask);
+  }
+
   Widget _title(String t) => Padding(padding: const EdgeInsets.only(top: 28, bottom: 6), child: Text(t, style: officeFigure(size: 19)));
 
   List<Widget> _picture(InsightAnswer n) {
@@ -253,6 +260,7 @@ class _InsightPageState extends State<InsightPage> {
         ReasonBars(reasons: n.because, onReason: (r) => _go(a.but(<String, String?>{'partyId': '${r.partyId}', 'by': 'month', 'period': 'last_twelve_months'}, named: <String, String>{'customer': r.customer ?? ''}))),
         const Padding(padding: EdgeInsets.only(top: 6), child: Text('These add up to the whole difference.', style: TextStyle(fontSize: 13, color: OfficeColors.quiet))),
       ],
+      if (n.alike > 0) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton(key: const Key('insight-alike'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy ? null : () => _alike(n), child: Text(n.alike == 1 ? 'One thing looks alike: is it the same?' : '${n.alike} things look alike: are they the same?'))),
       if (n.supplierRows.isNotEmpty) ...[
         _title('Product by product'),
         for (final (i, s) in n.supplierRows.indexed)

@@ -47,6 +47,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
 - [The second real-model run (run 52534306688, 2026-12-29)](docs/decisions/path-by-voice.md) (new)
 
+### [same-sort](docs/decisions/same-sort.md): The same sort of thing: which products of different suppliers count as one, asked once and remembered (5 sections, listed 2026-12-29)
+
+- [What it is](docs/decisions/same-sort.md) (new)
+- [It asks about ranges, not pairs](docs/decisions/same-sort.md) (new)
+- [What it changes](docs/decisions/same-sort.md) (new)
+- [Where](docs/decisions/same-sort.md) (new)
+- [Not done, not proven](docs/decisions/same-sort.md) (new)
+
 ### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (7 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/lessons.md) (new)

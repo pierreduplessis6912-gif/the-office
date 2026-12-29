@@ -13,6 +13,7 @@ import { periodRange } from "./periods";
 import { createDraft, readDraft, saveDraft } from "./drafts";
 import { setPhoto, addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
 import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
+import { sayNotAlike } from "./sort-capability";
 import { checkPhotoAct } from "./quote-photos";
 import { checkDraftInput } from "./quote-draft";
 import { checkSaidInput, quoteSaid } from "./quote-said";
@@ -324,6 +325,14 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   if (request.method === "GET" && path === "/engine/supplier-prices") {
     const num = (k: string) => { const x = url.searchParams.get(k); return x === null ? {} : { [k]: /^\d+$/.test(x) ? Number(x) : x }; };
     return answer(await invokeRead(env, member, "supplier_prices.find", { ...num("supplierId"), ...num("itemId"), ...(url.searchParams.get("asOf") !== null ? { asOf: url.searchParams.get("asOf") } : {}), ...(url.searchParams.get("history") === "true" ? { history: true } : {}) }));
+  }
+  if (request.method === "GET" && path === "/engine/sorts") {
+    const n = (k: string) => { const x = url.searchParams.get(k); return x === null ? {} : { [k]: /^\d+$/.test(x) ? Number(x) : x }; };
+    return answer(await invokeRead(env, member, "item_sorts.find", { ...n("supplierId"), ...n("otherId") }));
+  }
+  if (request.method === "POST" && path === "/engine/sorts/no") {   // "not the same": the member's own answer, kept so that it is not asked again; it changes no figure and needs no approval
+    try { return Response.json({ status: "ok", result: await sayNotAlike(env, member.email, await request.json().catch(() => null)) }); }
+    catch (e) { if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) }); throw e; }
   }
   if (request.method === "GET" && path === "/engine/item-systems") {
     const iid = url.searchParams.get("itemId");

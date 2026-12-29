@@ -104,6 +104,10 @@
 "engine.item.system": [
   {"itemId":1,"companions":[{"itemId":2,"unit":"Roll","rule":{"kind":"coverage","coverageMilli":15000}},{"itemId":5,"rule":{"kind":"per_job","quantityMilli":1000}}],"wastagePercent":10}
 ],
+"engine.item.sort": [
+  {"name":"Plywood 18mm","itemIds":[1,2]},
+  {"sortId":1,"off":true}
+],
 "engine.items.import": [
   {"rows":[{"sku":"IMP-1","name":"Imported one","unit":"each"},{"sku":"IMP-2","name":"Imported two","unit":"m"}]}
 ],

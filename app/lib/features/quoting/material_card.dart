@@ -102,6 +102,7 @@ class _MaterialStepsState extends State<MaterialSteps> {
                 if (change) Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: OfficeColors.quiet),
               ]),
               Text(needWords(n), key: Key('yes-need-words-${n.itemId}'), style: asks ? _quiet.copyWith(color: OfficeColors.orb) : _quiet),
+              if (n.alike case (final who, final what, final percent) when !n.off) Text('$who has the same sort for $percent% less: $what. Ask the customer before you change it.', key: Key('yes-alike-${n.itemId}'), style: _quiet),
             ]),
           ),
         ),

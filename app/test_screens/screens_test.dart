@@ -18,6 +18,7 @@ import 'package:the_office/core/ui/orb_view.dart';
 import 'package:the_office/core/ui/trouble.dart';
 import 'package:the_office/data/phone_alerts.dart';
 import 'package:the_office/core/ui/day_field.dart';
+import 'package:the_office/core/ui/same_sort_page.dart';
 import 'package:the_office/data/phone_calendar.dart';
 import 'package:the_office/data/speech_input.dart';
 import 'package:the_office/data/glossary.dart';
@@ -85,6 +86,13 @@ class _Years extends FixtureEngineApi {
   static final Map<String, Object?> _told = jsonDecode(File('test/fixtures/insight.json').readAsStringSync()) as Map<String, Object?>;
   @override
   Future<EngineResponse> read(String path) async => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': _told[path.contains('period=') ? 'year' : answer]});
+}
+
+class _Sorts extends FixtureEngineApi {
+  _Sorts(this.answer) : super(<String, EngineResponse>{});
+  final String answer;
+  @override
+  Future<EngineResponse> read(String path) async => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': (jsonDecode(File('test/fixtures/same_sort.json').readAsStringSync()) as Map<String, Object?>)[answer]});
 }
 
 class Camera {
@@ -506,6 +514,16 @@ final Map<String, Scene> scenes = <String, Scene>{
       await c.shoot();
       await c.lower();
     },
+  for (final (i, k) in const <String>['ask', 'told'].indexed)
+    '${113 + i} same sort $k': (c) async {
+      await c._push(SameSortPage(api: _Sorts(k)));
+      await c.shoot();
+      await c.lower();
+    },
+  '115 suppliers alike': (c) async {
+    await c._push(InsightPage(api: _Sorts('compared'), start: const InsightAsk(InsightDoor.suppliers, <String, String>{'supplierId': '1', 'otherId': '2'}), door: (_) => const SizedBox()));
+    await c.shoot();
+  },
   '106 remember that': (c) async {
     await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: LessonOffer(api: _Teaches(), actionId: 7)))));
     await c.shoot();

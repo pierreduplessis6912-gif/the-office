@@ -29,6 +29,7 @@ import { STORY_SPEECH } from "./story-speech";
 import { JOB_SPEECH } from "./job-speech";
 import { PATH_SPEECH } from "./path-speech";
 import { INSIGHT_SPEECH } from "./insight-speech";
+import { SORT_SPEECH } from "./sort-speech";
 import type { DaysRead } from "./spoken-days";
 import { pricesAreFrom, type NewCustomer, type SaidLine } from "./spoken-quote";
 
@@ -170,6 +171,7 @@ export const SPEECH: readonly Speech[] = [
   ...JOB_SPEECH,
   ...PATH_SPEECH,
   ...INSIGHT_SPEECH,
+  ...SORT_SPEECH,
   { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },

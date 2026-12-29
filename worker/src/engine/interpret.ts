@@ -174,6 +174,7 @@ function catalogue(): Entry[] {
     speechEntry("insight.ask"),
     speechEntry("insight.suppliers"),
     speechEntry("insight.what_if"),
+    speechEntry("item.sort.set"),
     speechEntry("records.find"),
     speechEntry("reports.aged_receivables"),
     speechEntry("reports.aged_payables"),

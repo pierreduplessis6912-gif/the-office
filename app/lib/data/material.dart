@@ -13,7 +13,7 @@ class NeedFrom {
 }
 
 class Need {
-  const Need({required this.itemId, required this.name, required this.unit, required this.neededMilli, required this.doneMilli, required this.comingMilli, required this.keepMilli, required this.off, required this.supplier, required this.supplierId, required this.quantityMilli, required this.buyUnit, required this.packName, required this.packCount, required this.packHoldsMilli, required this.netMinor, required this.asks, required this.from});
+  const Need({required this.itemId, required this.name, required this.unit, required this.neededMilli, required this.doneMilli, required this.comingMilli, required this.keepMilli, required this.off, required this.supplier, required this.supplierId, required this.quantityMilli, required this.buyUnit, required this.packName, required this.packCount, required this.packHoldsMilli, required this.netMinor, required this.asks, required this.from, this.alike});
   final int itemId, neededMilli, keepMilli, comingMilli;
 
   /// Taken by the job or kept for it.
@@ -28,6 +28,9 @@ class Need {
   /// 'who': several supply it and none was chosen. 'price': nobody has a price for it.
   final String? asks;
   final List<NeedFrom> from;
+
+  /// Another supplier has the same sort for less: who, what, and by how many percent. Only said.
+  final (String, String, int)? alike;
 }
 
 class MadeOrder {
@@ -57,7 +60,7 @@ Material? parseMaterial(int status, Object? body) {
   final rows = <Need>[], orders = r['orders'], made = r['made'];
   for (final n in r['rows'] as List) {
     if (n is! Map || n['itemId'] is! int) return null;
-    final b = n['buy'], p = b is Map ? b['pack'] : null, from = n['from'];
+    final b = n['buy'], p = b is Map ? b['pack'] : null, from = n['from'], like = n['alike'];
     rows.add(Need(
       itemId: n['itemId'] as int,
       name: text(n['name']),
@@ -77,6 +80,7 @@ Material? parseMaterial(int status, Object? body) {
       netMinor: b is Map ? whole(b['netMinor']) : null,
       asks: n['asks'] is String ? n['asks'] as String : null,
       from: <NeedFrom>[if (from is List) for (final f in from) if (f is Map && f['supplierId'] is int) NeedFrom(id: f['supplierId'] as int, name: text(f['supplier']), netMinor: whole(f['netMinor']) ?? 0)],
+      alike: like is Map && like['percent'] is int ? (text(like['supplier']), text(like['name']), like['percent'] as int) : null,
     ));
   }
   int sum(String k) => orders is List ? orders.fold<int>(0, (t, o) => t + (o is Map ? whole(o[k]) ?? 0 : 0)) : 0;

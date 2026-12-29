@@ -97,8 +97,11 @@ class SupplierRow {
 
 class InsightAnswer {
   const InsightAnswer({required this.ask, required this.says, this.notes = const <String>[], this.rows = const <InsightRow>[], this.because = const <InsightReason>[], this.records = const <InsightRecord>[], this.recordCount = 0, this.count = 0, this.differenceMinor, this.compared,
-      this.suppliers = const <String>[], this.supplierRows = const <SupplierRow>[], this.over = const <List<double>>[], this.overDays = const <String>[], this.reallyMinor, this.wouldMinor});
+      this.suppliers = const <String>[], this.supplierRows = const <SupplierRow>[], this.over = const <List<double>>[], this.overDays = const <String>[], this.reallyMinor, this.wouldMinor, this.alike = 0});
   final InsightAsk ask;
+
+  /// Things of the two suppliers that look alike, which nobody has said are the same.
+  final int alike;
 
   /// The engine's own words: the answer first, then what else matters.
   final List<String> says;
@@ -148,7 +151,7 @@ InsightAnswer? readInsight(Object? result) {
     List<double> two(Object? v) => v is List && v.length == 2 ? <double>[_num(v[0]) ?? 0, _num(v[1]) ?? 0] : const <double>[0, 0];
     return InsightAnswer(
       ask: InsightAsk(InsightDoor.suppliers, <String, String>{...kept(const <String>['supplierId', 'otherId', 'words']), ...dates}, names: <String, String>{'supplierId': names[0], 'otherId': names[1]}),
-      says: _said(r['says']), notes: notes, suppliers: names, count: r['rowCount'] is int ? r['rowCount']! as int : 0,
+      says: _said(r['says']), notes: notes, suppliers: names, count: r['rowCount'] is int ? r['rowCount']! as int : 0, alike: r['alike'] is int ? r['alike']! as int : 0,
       supplierRows: <SupplierRow>[for (final x in _list(r['rows'])) SupplierRow('${x['name']}', two(x['percent']), x['better'] is int ? x['better']! as int : null, x['byMinor'] is int ? x['byMinor']! as int : 0)],
       over: <List<double>>[for (final i in const <int>[0, 1]) <double>[for (final o in over) two(o['percent'])[i]]], overDays: <String>[for (final o in over) '${o['on']}'],
     );

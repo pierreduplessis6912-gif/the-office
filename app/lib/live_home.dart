@@ -25,6 +25,7 @@ import 'core/ui/found_list.dart' show FoundDoor;
 import 'core/ui/office_rooms.dart';
 import 'core/ui/papers_page.dart';
 import 'core/ui/room_page.dart';
+import 'core/ui/same_sort_page.dart';
 import 'core/ui/todo_page.dart';
 import 'core/voice_mode.dart';
 import 'data/after_yes.dart' show AfterYesApi;
@@ -187,6 +188,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'the_bank' => RoomPage(name: 'The bank', from: 'Back', tabs: [RoomTab('the_bank', 'The bank', (_) => BankRoom(api: api))]),
         'the_books' => RoomPage(name: 'The books', from: 'Back', tabs: [RoomTab('the_books', 'The books', (_) => BooksRoom(api: api))]),
         'insights' => _insight(api, found, 'Back'),
+        'same_sort' => SameSortPage(api: api),
         'items' || 'orders' || 'deliveries' => room(rooms.stock),
         'inbox' => room(rooms.inbox),
         'papers' => Builder(builder: (c) => PapersPage(api: api, onOpen: (kind, id) => record(c, kind, id))),

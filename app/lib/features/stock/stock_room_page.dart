@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../core/ui/room_page.dart';
+import '../../core/ui/same_sort_page.dart';
 import '../../core/ui/stock_page.dart';
 import '../../data/price_list.dart' show PriceListApi;
+import '../../data/same_sort.dart' show SameSortApi;
 import '../../data/stock.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/item_page.dart';
@@ -30,6 +32,7 @@ class StockRoomPage extends StatelessWidget {
       RoomActions([
         ('New item', () => openForm(context, (close) => ItemForm(api: api, onClose: close))),
         if (api is PriceListApi) ('Price list', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PriceListPage(api: api)))),
+        if (api is SameSortApi) ('Same sort', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SameSortPage(api: api)))),
         ('New place', () => showNewLocationDialog(context, api)),
         ('Count everything', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StocktakePage(api: api)))),
       ]),

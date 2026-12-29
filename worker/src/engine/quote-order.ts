@@ -15,6 +15,7 @@ import { orderProgress, orderSummary, type OrderStatus } from "./purchasing";
 import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary, type QuoteLine } from "./quotations";
 import { packOf, soldWhole } from "./quote-draft";
 import { allReservations, itemProfile, onHand, reservedFor, stockForJob, type ItemProfile, type OrderLineItem } from "./stock";
+import { cheaperAlike, type Cheaper } from "./sorts";
 import { comparePrices } from "./supplier-prices";
 import { convertQuantity, resolveUnit } from "./units";
 import { lineWords } from "./spoken-quote";
@@ -56,6 +57,7 @@ export interface MaterialRow {
   /** Already dealt with: taken by the job, kept for it, and still to come on an order made for it. */ usedMilli: number; keptMilli: number; comingMilli: number;
   /** In stock and promised to nobody, and how much of it this would keep. */ freeMilli: number; keepMilli: number;
   toBuyMilli: number; off: boolean; buy: Buy | null; /** Why it cannot be ordered as it stands. */ asks: "who" | "price" | null; from: Array<{ supplierId: number; supplier: string; netMinor: number }>;
+  /** The same sort from somebody else for less (sorts.ts): only ever said. */ alike: Cheaper | null;
 }
 export interface OrderFor { id: number; number: number | null; supplierId: number; status: OrderStatus; grossMinor: number }
 export interface SupplierOrder { supplierId: number; supplier: string; lines: QuoteLine[]; lineItems: OrderLineItem[]; totals: Totals }
@@ -131,7 +133,8 @@ export async function planMaterial(env: Env, v: MaterialAsk): Promise<Material> 
     let from: (typeof best)[number] | undefined;
     if (c?.supplierId !== undefined) { from = best.find((p) => p.supplierId === c.supplierId); if (!from) throw new EngineError("invalid_input", `That supplier does not list ${item.name}.`); }
     else from = best.find((p) => p.supplierId === item.preferredSupplierId) ?? (best.length === 1 && item.preferredSupplierId === null ? best[0] : undefined);
-    rows.push({ itemId, name: item.name, unit: item.unit, neededMilli, usedMilli, keptMilli, comingMilli, freeMilli, keepMilli, toBuyMilli, off, buy: toBuyMilli > 0 && from ? buyFrom(from) : null, asks: toBuyMilli > 0 && !from ? (best.length ? "who" : "price") : null, from: toBuyMilli > 0 && best.length > 1 ? best.map((p) => { const b = buyFrom(p); return { supplierId: b.supplierId, supplier: b.supplier, netMinor: b.netMinor }; }) : [] });
+    const alike = toBuyMilli > 0 && from ? await cheaperAlike(env, itemId, from.supplierId, from.costPerStockMilliMinor / 1000) : null;
+    rows.push({ alike, itemId, name: item.name, unit: item.unit, neededMilli, usedMilli, keptMilli, comingMilli, freeMilli, keepMilli, toBuyMilli, off, buy: toBuyMilli > 0 && from ? buyFrom(from) : null, asks: toBuyMilli > 0 && !from ? (best.length ? "who" : "price") : null, from: toBuyMilli > 0 && best.length > 1 ? best.map((p) => { const b = buyFrom(p); return { supplierId: b.supplierId, supplier: b.supplier, netMinor: b.netMinor }; }) : [] });
   }
   const vat = v.vat ?? await lastVat(env), orders: SupplierOrder[] = [];
   for (const r of rows) {
