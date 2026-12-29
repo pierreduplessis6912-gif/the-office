@@ -126,6 +126,13 @@ function catalogue(): Entry[] {
     speechEntry("job.create"),
     speechEntry("job.schedule"),
     speechEntry("job.complete"),
+    // from the yes to the money (path-speech.ts)
+    speechEntry("quotation.accept"),
+    speechEntry("quotation.invoice"),
+    speechEntry("quote.paid"),
+    speechEntry("quotation.order"),
+    speechEntry("job.assign"),
+    speechEntry("job.cancel"),
     speechEntry("attention.find"),
     speechEntry("ledger.balance_sheet"),
     // ---- the pack (docs/decisions/speech-table.md): leads, cases, vehicles and tools, who is off, a customer as a whole, best customers. Only these are spoken; every other change in these areas is done on screen.
@@ -529,7 +536,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
     const hint = typeof args.when === "string" ? args.when.trim() : "", flat = (x: string) => x.toLowerCase().replace(/[^a-z0-9]+/g, "");
     if (hint && !daySlot.names && Object.keys(days?.days ?? {}).length === 0 && !days?.ask) return flat(whole).includes(flat(hint)) ? refusedAs("invalid_input", `Which day do you mean by "${hint}"?`) : no();
   }
-  const ctx = { env, member, today, days, pickOn, meant, names, said, text, lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
+  const ctx = { env, member, today, days, pickOn, meant, names, said, text, whole, ...(answering ? { answered: answering.asked } : {}), lines: billLines, priced, newCustomer, reminders: reminderItems, ...(scope ? { scope } : {}) };
   if (s.direct) {
     try {
       const done = await s.direct(values, ctx);
@@ -550,7 +557,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   const note = withNoteBack ? String(obj.note) : "";
   // the asker's own screen can make a quote: it gets what was said, to work on, and nothing is held (quote-said.ts)
   if (s.id === "quotation.create" && !quiet && member.opens?.includes("quote")) return { kind: "quote", understood, quote: await quoteForPage(env, member, payload as Parameters<typeof quoteForPage>[2]) };
-  const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload, transcript: whole, source: "app", interpreter: "model" });
+  const proposed = await proposeCapabilityAs(env, member, { capability: s.makes ?? s.id, payload, transcript: whole, source: "app", interpreter: "model" });
   return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: `${proposed.message}${note}` } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
 }
 

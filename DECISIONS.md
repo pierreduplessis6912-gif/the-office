@@ -21,6 +21,15 @@ priority. Nothing here is less real or less authoritative than
 
 Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECISIONS.md`; "was line N" refers to it. Search a heading here, open its part.
 
+### [path-by-voice](docs/decisions/path-by-voice.md): From the yes to the money, by voice: the yes, the deposit, paid, the material, who goes, cancelled, the balance (6 sections, listed 2026-12-29)
+
+- [What he asked](docs/decisions/path-by-voice.md) (new)
+- [What can be said](docs/decisions/path-by-voice.md) (new)
+- [What the model does and what it does not](docs/decisions/path-by-voice.md) (new)
+- [The quotes in the briefing](docs/decisions/path-by-voice.md) (new)
+- [Not built](docs/decisions/path-by-voice.md) (new)
+- [Pass rule for the real-model run (written before the run)](docs/decisions/path-by-voice.md) (new)
+
 ### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (5 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/lessons.md) (new)

@@ -28,6 +28,9 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const dayName = (iso: string): string => { const d = new Date(`${iso}T00:00:00Z`); return `${cap(DAYS[weekday(iso)])} ${d.getUTCDate()} ${cap(MONTHS[d.getUTCMonth()])}`; };
 const wdOf = (w: string): number => DAYS.findIndex((d) => d.startsWith(w.slice(0, 3)));
 const moOf = (w: string): number => MONTHS.findIndex((m) => m.startsWith(w.slice(0, 3))) + 1;
+/** A number in words or figures, or null. */
+export const numberSaid = (w: string): number | null => { const n = NUMBERS.get(w.trim().toLowerCase()) ?? TENS.get(w.trim().toLowerCase().replace(/ /g, "-")) ?? (/^\d+$/.test(w.trim()) ? Number(w) : undefined); return n ?? null; };
+const TENS = new Map<string, number>(["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"].flatMap((w, i) => [[w, 20 + 10 * i] as [string, number], ...ONES.slice(0, 9).map((o, k) => [`${w}-${o}`, 21 + 10 * i + k] as [string, number])]));
 const numberOf = (w: string): number => { const s = w.trim().replace(/^the\s+/, "").replace(/\s+/g, " "); return NUMBERS.get(s) ?? ORDINALS.get(s) ?? parseInt(s, 10); };
 
 type Day = { day: string } | { ask: string; maybe?: [SaidDays, SaidDays] };

@@ -7,7 +7,7 @@ import { interpretSentence, type InterpretResult, type PageScope } from "./inter
 import type { Member } from "./operations";
 import { VENTS } from "./moments";
 import { speechFor } from "./speech";
-import { aboutJobs, understand } from "./understand";
+import { aboutJobs, aboutPath, understand } from "./understand";
 
 /** A sentence that tells The Office to do something: read by the quick reader first, whatever else is in it ("remind me to compare the quotes"). */
 const TELLS = /^\s*(?:please\s+|(?:can|could) (?:you|we|i)\s+(?:please\s+)?|let'?s\s+)?(?:quote\s+(?!\d|#|number|no\b)|(?:make|do|give|write|prepare)\s+(?:me\s+)?(?:an?|the)\s+(?:new\s+|quick\s+)?quot(?:e|ation)\b(?!\s*#?\d)|open|go to|take me to|bring up|pull up|remind|remember|note|record|add|book|issue|spent|paid|received|move|count|reserve|register|log)\b/i;
@@ -43,7 +43,7 @@ export async function ask(env: Env, member: Member, text: unknown, today: string
   const talk = (): Promise<ConverseOutcome> => converse(env, member, text, today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
   let sent: { sent?: number; passed?: string } = {};
   // something is to be done to a job: read by the model that has the briefing first (understand.ts). It asks, or what it took is checked and held; what it cannot place goes on as before
-  if (!opts.without && typeof text === "string" && aboutJobs(text, opts.history, opts.scope)) {
+  if (!opts.without && typeof text === "string" && (aboutJobs(text, opts.history, opts.scope) || aboutPath(text, opts.history, opts.scope))) {
     const u = await understand(env, member, text.trim(), today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
     if ("ask" in u) return { layer: "conversation", talk: { kind: "conversed", text: u.ask, via: u.via, reads: [], held: [], steps: 1, asked: true }, sent: u.sent };
     if ("do" in u) {

@@ -27,6 +27,7 @@ import { quoteCost } from "./quote-cost";
 import { setScenarioMargin } from "./facts";
 import { STORY_SPEECH } from "./story-speech";
 import { JOB_SPEECH } from "./job-speech";
+import { PATH_SPEECH } from "./path-speech";
 import type { DaysRead } from "./spoken-days";
 import { pricesAreFrom, type NewCustomer, type SaidLine } from "./spoken-quote";
 
@@ -57,8 +58,8 @@ export type Slot =
   | { kind: "reminders" };                                                            // one or several things the person says they need to do: [{what, about?, onJob?, when?}], at most ten; the words must be the person's own, a name and a day are checked by the engine                                               // a month or a financial year, worked out from the books' own year end
 
 /** What the model that knows the business took a sentence for (understand.ts): the job it points at and the days, beside [said] (the sentence, and the ones it answers) and [talk] (all of the talk). Checked against the rules, never taken as it is. */
-export interface Meant { jobId?: number; /** the open jobs that were in its briefing */ among?: number[]; start?: string; days?: number; end?: string; weekends?: boolean; off?: true; /** the business's own words for a time that were said; [said] then holds what they mean as well */ words?: string[]; said: string; talk: string }
-export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; priced?: SaidLine[]; newCustomer?: NewCustomer; reminders?: ReminderItem[]; days?: DaysRead; /** the day that says which job, in answer to "which one?" */ pickOn?: string; meant?: Meant; scope?: { kind: string; id: number } }
+export interface Meant { jobId?: number; /** the open jobs that were in its briefing */ among?: number[]; start?: string; days?: number; end?: string; weekends?: boolean; off?: true; /** the quote it points at, and the ones that were in its briefing (path-speech.ts) */ quoteId?: number; quotes?: number[]; /** the business's own words for a time that were said; [said] then holds what they mean as well */ words?: string[]; said: string; talk: string }
+export interface BuildContext { env: Env; member: Member; today: string; names: Record<string, string>; said: Record<string, string>; text: string; lines?: BillLine[]; /** the sentence with the ones it answers, and what The Office had asked */ whole: string; answered?: string; priced?: SaidLine[]; newCustomer?: NewCustomer; reminders?: ReminderItem[]; days?: DaysRead; /** the day that says which job, in answer to "which one?" */ pickOn?: string; meant?: Meant; scope?: { kind: string; id: number } }
 /** A reminder as the runner worked it out: the person's words, a day the sentence itself said, and the record or page it is about (the page the person is on, unless they named someone else). */
 export interface ReminderItem { text: string; dueOn: string | null; dueTime: string | null; about: { kind: "party" | "document" | "job" | "page"; id?: number; key?: string } | null }
 export interface BillLine { description: string; quantityMilli: number; unit: string | null; unitPriceMinor: number }
@@ -105,6 +106,8 @@ export interface Speech {
   /** a WRITE: builds the engine's payload from the validated words; the contract checks it again. Absent for a read. */
   /** what a member needs, when not simply the capability's own: used by entries that are not a read or a held write (memory, drafts) */
   permissions?: readonly string[];
+  /** the change it proposes, when that is not the entry's own name: another way of saying the same change */
+  makes?: string;
   /** offered only when this other capability is on */
   gate?: string;
   /** offered only for words read from a picture */
@@ -162,6 +165,7 @@ const ITEM_SAYS = "the product name only (or its code), as the person said it, w
 export const SPEECH: readonly Speech[] = [
   ...STORY_SPEECH,
   ...JOB_SPEECH,
+  ...PATH_SPEECH,
   { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },

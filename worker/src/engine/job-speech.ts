@@ -30,7 +30,7 @@ function withoutDays(s: string, today: string): string {
   return !rest || (Object.keys(r.days).length === 0 && r.ask === null && r.clock === null) ? s : rest.charAt(0).toUpperCase() + rest.slice(1);
 }
 /** Which open job is meant: the one on the page they are on, or the one that fits whose it is, what it is and the day it is on. More than one, or none, is asked, never guessed. */
-async function theJob(v: Record<string, string | number | boolean>, c: BuildContext): Promise<{ one: JobView } | ReturnType<typeof askInstead>> {
+export async function theJob(v: Record<string, string | number | boolean>, c: BuildContext): Promise<{ one: JobView } | ReturnType<typeof askInstead>> {
   const { env, today, scope, said } = c, day = c.days?.theOneOn, words = v.job === undefined ? [] : wordsOf(readDays(String(v.job), today, { move: true }).rest), open = await allJobs(env, { status: "open" }, today);
   const named = v.customer !== undefined || words.length > 0 || day !== undefined || c.pickOn !== undefined;
   if (!named) {
@@ -121,7 +121,7 @@ export function agreed(rules: Days | Asked, meant: Days | null, read: DaysRead |
   return alike(said, meant) ? { out: said, note: "" } : { out: askInstead("invalid_input", `Do you mean ${full(meant)}, or ${full(said)}?`), note: "" };
 }
 /** The job the model pointed at, only when what was said points there too: more words of the sentence fit it than any other open job. As many fit another one: asked. */
-async function theirJob(c: BuildContext): Promise<{ one: JobView } | Asked> {
+export async function theirJob(c: BuildContext): Promise<{ one: JobView } | Asked> {
   const open = await allJobs(c.env, { status: "open" }, c.today, c.meant!.among ? (j) => c.meant!.among!.includes(j.id) : undefined), it = open.find((j) => j.id === c.meant!.jobId);
   if (!it) return askInstead("invalid_input", "Which job do you mean?");
   const parts = (j: JobView): string[] => `${j.partyName} ${j.assigneeName ?? ""} ${j.description} ${j.siteAddress ?? ""} ${j.reference ?? ""}`.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
