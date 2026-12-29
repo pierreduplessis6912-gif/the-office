@@ -1,17 +1,11 @@
 {
- "commit": "cdd1cb0",
- "when": "2026-12-29T18:38:00.234513+00:00",
+ "commit": "4084c5b",
+ "when": "2026-12-29T18:42:58.036997+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/where_test.dart: a location pasted into \"Where\" is the exact spot, and the words beside it stay (failed)",
-  "Expected: not null",
-  "Actual: <null>",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/where_test.dart: the orb: one place is a sentence and the map, several are each named, and only a map is ever opened (failed)",
-  "Expected: (String, List<String>):<(Open the map, [It is there.])>",
-  "Actual: (String, List<String>):<(Open the map, [It is there.])>",
   "::group::\u274c /home/runner/work/the-office/the-office/app/test/party_edit_form_test.dart: nothing changed, an empty name and a term that is not whole days are not sent (failed)",
   "Expected: exactly one matching candidate",
   "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing whole number of days:",
@@ -23,7 +17,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::1047 tests passed, 3 failed."
+  "::error::1049 tests passed, 1 failed."
  ],
  "build": "skipped"
 }
