@@ -83,7 +83,7 @@ void main() {
     await t.tap(find.byKey(const Key('order-vat-off')));
     await t.pumpAndSettle();
     expect(find.text('20 boxes'), findsOneWidget);
-    expect(next('Approve 2 orders, R12 520.00'), findsOneWidget);
+    expect(next('Approve 2 orders, R12,520.00'), findsOneWidget);
     await t.tap(find.byKey(const Key('more-9-1')));
     await t.pumpAndSettle();
     expect(find.text('21 boxes'), findsOneWidget);
