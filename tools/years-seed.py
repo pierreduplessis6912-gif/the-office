@@ -35,8 +35,9 @@ def main():
     today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=2))).date(); seed = [11]
     def rnd(n): seed[0] = (seed[0] * 16807) % 2147483647; return seed[0] % n
     def person(name, role, kind="organisation"):
-        find = lambda: next((p["id"] for p in rows("/engine/parties?role=" + role) if p["name"] == name), None)
+        find = lambda: next((p["id"] for p in rows("/engine/parties?role=" + role + "&name=" + urllib.parse.quote(name)) if p["name"] == name), None)
         if find() is None: step(name, "party.create", {"kind": kind, "name": name, "roles": [role]})
+        if find() is None: raise RuntimeError(name + " was added but cannot be found again")
         return find()
     dubula, palm, lodge, estate = person("Dubula Interiors", "customer"), person("Palm Row Rentals", "customer"), person("Lala Lodge", "customer"), person("Umdloti Estates", "customer")
     men = [person("Sipho Ndlela", "installer", "person"), person("Themba Khoza", "installer", "person")]; mill, coast = person("Millside Floors", "supplier"), person("Coastline Flooring", "supplier")
@@ -48,10 +49,12 @@ def main():
     st, stock = call("GET", "/engine/stock"); text = json.dumps(stock); at = text.find('"locationId": ')
     place = int(text[at + 14:].split(",")[0].split("}")[0]) if at >= 0 else step("Stock place", "location.create", {"name": "Shop", "kind": "warehouse"})["locationId"]
     def month(back, day): m = today.year * 12 + today.month - 1 - back; return datetime.date(m // 12, m % 12 + 1, day).isoformat()
-    held = {j["description"] for s in ("done", "open") for j in rows(f"/engine/jobs?status={s}")}
+    held = {j["description"] for c in (dubula, palm, lodge, estate) for s in ("done", "open") for j in rows(f"/engine/jobs?status={s}&partyId={c}")}   # by customer: a list is cut at 100
     # what both suppliers charged, three times over the two years; Millside put its prices up in the last eight months
     if not any(d.startswith("Sample ") for d in held):
+        had = {(w, o["orderedOn"]) for w in (mill, coast) for o in rows(f"/engine/purchase-orders?status=any&supplierId={w}")}   # a run that was cut short made some already
         for back, who in ((23, mill), (23, coast), (14, mill), (13, coast), (7, mill), (6, coast), (3, mill)):
+            if (who, month(back, 1)) in had: continue
             lines = [(p, q, round(p[4] * (p[6] if back < 9 else 1)) if who == mill else p[5]) for p, q in zip(product.values(), (20, 400, 30))]
             order = step("An order", "purchase_order.create", {"supplierId": who, "orderedOn": month(back, 1), "currency": "ZAR", "lines": [{"description": p[1], "quantityMilli": q * 1000, "unit": p[2], "unitPriceMinor": c, "taxBp": 1500} for p, q, c in lines], "lineItems": [{"lineNo": n + 1, "itemId": x[0][0]} for n, x in enumerate(lines)]})
             came = step("It came", "goods.receive", {"orderId": order.get("documentId") or order.get("orderId"), "receivedOn": month(back, 2), "lines": [{"lineNo": n + 1, "quantityMilli": x[1] * 1000} for n, x in enumerate(lines)]})
