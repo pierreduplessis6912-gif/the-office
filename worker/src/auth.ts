@@ -916,6 +916,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/stock\/ledger$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/reservations$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/count-plan$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "POST", path: /^\/engine\/deliveries\/photo$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "POST", path: /^\/engine\/stock\/order-plan$/, anyOf: ["can_manage_invoices"] },
   { method: "GET", path: /^\/engine\/stock\/line$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/reorder$/, anyOf: ["can_manage_invoices", "can_know_materials"] },

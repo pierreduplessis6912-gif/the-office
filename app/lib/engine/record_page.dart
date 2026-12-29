@@ -8,7 +8,7 @@ import '../core/page_scope.dart';
 import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../core/ui/approval_here.dart';
-import '../core/ui/evidence_photos.dart';
+import '../core/ui/evidence_photos.dart'; import '../core/ui/photo_kinds.dart';
 import '../core/ui/paper_button.dart';
 import '../core/ui/person_records.dart';
 import '../core/ui/record_facts.dart';
@@ -217,6 +217,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
   }
 
   Future<void> _receiveGoods(SliceRecord r) async {
+    if (!await askWhatCame(context, widget.api, r.ref.id) || !mounted) return;
     final progress = r.collections['progress'] ?? const <Map<String, Object?>>[];
     final open = progress.where((p) => p['remainingMilli'] is int && (p['remainingMilli'] as int) > 0).toList();
     if (open.isEmpty) {
@@ -361,9 +362,11 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
         ),
         if (_person) PersonRecords(api: widget.api, door: foundDoorFor(widget.api), partyId: widget.id, customer: _field(r, 'roles').toLowerCase().contains('customer'), supplier: _field(r, 'roles').toLowerCase().contains('supplier'), mayChange: r.actions.any((a) => a.capability == 'party.edit' && a.valid)),
         for (final e in r.collections.entries)
-          if (e.value.isNotEmpty && !_person && !_behind.contains(e.key)) ...[
-            _heading(_label(e.key).toUpperCase()),
-            if (e.key == 'photos' && widget.api is HeldEdits)
+          if (e.value.isNotEmpty && !_person && !_behind.contains(e.key) && !(e.key == 'photos' && r.collections.containsKey('photoKinds'))) ...[
+            _heading(e.key == 'photoKinds' ? 'DELIVERY NOTE AND PHOTOS' : _label(e.key).toUpperCase()),
+            if (e.key == 'photoKinds' && widget.api is HeldEdits)
+              DeliveryPhotos(api: widget.api, documentId: r.ref.id, rows: r.collections['photos'] ?? const <Map<String, Object?>>[], kinds: photoKindsFrom(e.value), onAdded: reload)
+            else if (e.key == 'photos' && widget.api is HeldEdits)
               EvidencePhotos(engine: widget.api as HeldEdits, photos: [for (final row in e.value) if (row['photoId'] is int) row['photoId'] as int])
             else
              for (final row in e.value)

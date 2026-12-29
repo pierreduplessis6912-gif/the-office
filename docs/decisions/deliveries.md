@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-22 (against `worker/src/engine/deliveries.ts` and `tools/capability-deliveries.test.js`; not staged, not seen on a phone). **Owns:** `worker/src/engine/deliveries.ts`, `worker/src/engine/delivery-capability.ts`, `app/lib/core/ui/evidence_photos.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-29 (against `worker/src/engine/deliveries.ts` and `tools/capability-deliveries.test.js`; section 5 is not staged and not seen on a phone). **Owns:** worker/src/engine/delivery-photos.ts, app/lib/core/ui/photo_kinds.dart, `worker/src/engine/deliveries.ts`, `worker/src/engine/delivery-capability.ts`, `app/lib/core/ui/evidence_photos.dart`.
 
 # A delivery arrived: one card, with what was wrong
 
@@ -19,3 +19,13 @@ It puts stock away, so it needs both permissions. Field staff who may only say w
 
 ## 4. Not built
 Credit from a supplier (a supplier credit note, money owed back), damage and photos for field staff, saying it to the orb, goods that need a lot or serial number going into stock on the same card, and freight on the same card.
+
+## 5. The signed note, and what a photo shows (2026-12-29)
+Pierre, 22:44, on photographing damage: "The same goes for a signed delivery note". Until then "It came" did not offer to read the note, photos stood on a delivery without saying what they showed, and none could be added once it was approved.
+
+1. **"It came" asks one thing first**: "All of it came", or "Photograph the delivery note", which The Office reads and fills in. Both end on one card, where damage and photos are added.
+2. **A photo says what it shows**, by the button it was taken with: "Signed delivery note", or "Damage", to a line that was said to be damaged (asked when there are several). The words stand under it, on the card and on the order's page and the delivery's. A page the delivery was read from is marked "Delivery note"; that it was signed is only ever said by a person.
+3. **Later too.** The order's page and the delivery's have the same buttons after approval: the driver's copy signed afterwards, or damage found when the box was opened. That is the member's own act, kept at once with who and when (event `delivery.photo_added`), and changes no figure. Damage found later does not take the goods out of stock by itself.
+4. Whoever may receive goods may add them, so also somebody in the field.
+
+Not built: a note signed by the customer when goods are delivered to them; saying that the signed note is still missing; claiming damage found later from the supplier.

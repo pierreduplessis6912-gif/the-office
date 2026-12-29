@@ -805,6 +805,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [2. What was decided](docs/decisions/deliveries.md) (new)
 - [3. Who](docs/decisions/deliveries.md) (new)
 - [4. Not built](docs/decisions/deliveries.md) (new)
+- [5. The signed note, and what a photo shows (2026-12-29)](docs/decisions/deliveries.md) (new)
 - [1. Why finding](docs/decisions/finding.md) (new)
 - [2. The rule of finding](docs/decisions/finding.md) (new)
 - [3. What was decided on finding](docs/decisions/finding.md) (new)

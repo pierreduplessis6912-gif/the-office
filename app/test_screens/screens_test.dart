@@ -33,6 +33,7 @@ import 'package:the_office/features/insight/insight_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
+import 'package:the_office/core/ui/photo_kinds.dart';
 import 'package:the_office/core/ui/room_page.dart';
 import 'package:the_office/data/stock_line.dart';
 import 'package:the_office/features/stock/back_page.dart';
@@ -544,6 +545,13 @@ final Map<String, Scene> scenes = <String, Scene>{
   '116 worth knowing': (c) async {
     await c._push(InsightPage(api: _Worth(), door: (_) => const SizedBox()));
     await c.shoot();
+  },
+  '123 a delivery came': (c) async {
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Builder(builder: (x) => Center(child: TextButton(onPressed: () => askWhatCame(x, HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now()), 41), child: const Text('It came')))))));
+    await c.tap(find.text('It came'));
+    await c.shoot('asked');
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: DeliveryPhotos(api: HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now()), documentId: 41, rows: const <Map<String, Object?>>[<String, Object?>{'photoId': 5, 'label': 'Signed delivery note'}, <String, Object?>{'photoId': 6, 'label': 'Damage: Laminate 8 mm, light ash'}], kinds: const <PhotoKind>[(value: 'signed', label: 'Signed delivery note'), (value: 'damage:1', label: 'Damage: Laminate')])))));
+    await c.shoot('photos');
   },
   '118 stock now': (c) async {
     await c._push(RoomPage(name: 'Stock', tabs: [RoomTab('stock_now', 'Now', (_) => StockNow(api: StockLineFixture())), RoomTab('items', 'Items', (_) => const SizedBox()), RoomTab('orders', 'Orders', (_) => const SizedBox())]));

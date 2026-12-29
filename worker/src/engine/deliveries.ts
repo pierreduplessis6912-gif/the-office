@@ -6,7 +6,8 @@ import type { CardField } from "./card-edit";
 import { checkDate } from "./quotations";
 import { EngineError } from "./errors";
 import { partyProfile } from "./parties";
-import { allOrders, checkShortText, orderProgress, orderSummary, planReceipt } from "./purchasing";
+import { receiptsOf, allOrders, checkShortText, orderProgress, orderSummary, planReceipt } from "./purchasing";
+import { checkPhotoOf, kindsFor, photosOf, type PhotoKind, type PhotoOf } from "./delivery-photos";
 import { allLocations, requireItem, requireLocation } from "./stock";
 import { convertQuantity, resolveUnit } from "./units";
 
@@ -23,12 +24,12 @@ export const FATES: Record<string, string> = { "": "Nothing was wrong", sent_bac
 /** arrivedMilli is everything that came for the order line; badMilli is how much of that was damaged or wrong. */
 export interface ArrivalLine { lineNo: number; arrivedMilli: number; badMilli: number; fate: string; note: string }
 export interface ArrivalPlanLine { lineNo: number; description: string; unit: string | null; expectedMilli: number; arrivedMilli: number; badMilli: number; goodMilli: number; stock: "in" | "lot" | "no_place" | "not_stock" }
-export interface ArrivalInput { orderId: number; receivedOn: string; locationId: number | null; lines?: ArrivalLine[]; deliveryNote: string; note: string; photos: number[]; plan?: ArrivalPlanLine[]; basedOn?: { orderVersion: number } }
+export interface ArrivalInput { orderId: number; receivedOn: string; locationId: number | null; lines?: ArrivalLine[]; deliveryNote: string; note: string; photos: number[]; /** What each of them shows (delivery-photos.ts). */ photoOf?: PhotoOf; plan?: ArrivalPlanLine[]; basedOn?: { orderVersion: number } }
 
 const optionalText = (v: unknown, label: string, max: number): Checked<string> => (v === undefined || v === "" ? { ok: true, value: "" } : checkShortText(v, label, max));
 export function checkArrival(v: unknown): Checked<ArrivalInput> {
   if (!isObj(v)) return { ok: false, reason: "the delivery must be an object" };
-  const stray = Object.keys(v).find((k) => !["orderId", "receivedOn", "locationId", "lines", "deliveryNote", "note", "photos", "plan", "basedOn"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of a delivery` };
+  const stray = Object.keys(v).find((k) => !["orderId", "receivedOn", "locationId", "lines", "deliveryNote", "note", "photos", "photoOf", "plan", "basedOn"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of a delivery` };
   if (!whole(v.orderId, 1)) return { ok: false, reason: "orderId must be a record number" };
   const d = checkDate(v.receivedOn, "receivedOn"); if (!d.ok) return d;
   if (v.locationId !== undefined && v.locationId !== null && !whole(v.locationId, 1)) return { ok: false, reason: "locationId must be a record number" };
@@ -37,6 +38,7 @@ export function checkArrival(v: unknown): Checked<ArrivalInput> {
   const photos = v.photos ?? [];
   if (!Array.isArray(photos) || photos.length > MAX_PHOTOS || photos.some((p) => !whole(p, 1)) || new Set(photos).size !== photos.length) return { ok: false, reason: `photos must be a list of at most ${MAX_PHOTOS} kept photos, each once` };
   const out: ArrivalInput = { orderId: v.orderId, receivedOn: d.value, locationId: (v.locationId as number | null | undefined) ?? null, deliveryNote: dn.value, note: note.value, photos: photos as number[] };
+  if (v.photoOf !== undefined) { const of = checkPhotoOf(v.photoOf, out.photos); if (!of) return { ok: false, reason: "photoOf must say what a photo shows: signed, damage or damage:<line>" }; if (Object.keys(of).length) out.photoOf = of; }
   if (v.lines !== undefined) {
     if (!Array.isArray(v.lines) || v.lines.length === 0 || v.lines.length > 100) return { ok: false, reason: "lines must be a list of 1 to 100 order lines, or left out when everything arrived" };
     const lines: ArrivalLine[] = [];
@@ -133,7 +135,7 @@ export async function fillChoices(env: Env, fields: CardField[]): Promise<CardFi
 
 // ---- reading (derived) ----
 export interface DeliveryProblem { eventId: number; orderId: number; receiptId: number | null; receivedOn: string; lineNo: number; description: string; unit: string | null; quantityMilli: number; fate: string; note: string }
-interface Arrived { eventId: number; orderId: number; receiptId: number | null; receivedOn: string; note: string; photos: number[]; lines: Array<ArrivalPlanLine & { fate: string; note: string }> }
+interface Arrived { eventId: number; orderId: number; receiptId: number | null; receivedOn: string; note: string; photos: number[]; photoOf?: PhotoOf; lines: Array<ArrivalPlanLine & { fate: string; note: string }> }
 export async function arrivalsOf(env: Env, orderId: number): Promise<Arrived[]> {
   return (await eventsAbout(env, "delivery.arrived", "orderId", orderId)).map((e) => ({ ...(JSON.parse(e.payload_json) as Omit<Arrived, "eventId">), eventId: e.id }));
 }
@@ -154,10 +156,12 @@ export async function openProblems(env: Env): Promise<Array<DeliveryProblem & { 
   return out;
 }
 /** For an order's own page, and a goods receipt's: what was wrong, and the photos. */
-export async function deliveryStory(env: Env, orderId: number, receiptId?: number): Promise<{ problems: Obj[]; photos: Obj[]; eventIds: number[] }> {
-  const mine = (await arrivalsOf(env, orderId)).filter((a) => receiptId === undefined || a.receiptId === receiptId);
+export async function deliveryStory(env: Env, orderId: number, receiptId?: number): Promise<{ problems: Obj[]; photos: Obj[]; kinds: PhotoKind[]; eventIds: number[] }> {
+  const mine = (await arrivalsOf(env, orderId)).filter((a) => receiptId === undefined || a.receiptId === receiptId), photos = (await photosOf(env, orderId)).filter((p) => receiptId === undefined || p.receiptId === receiptId);
   return {
     problems: problemsIn(mine).map((p) => ({ on: p.receivedOn, what: `${say(p.quantityMilli, p.unit)} of ${p.description} damaged or wrong`, now: p.fate === "kept" ? "kept to claim" : "sent back", note: p.note })),
-    photos: mine.flatMap((a) => a.photos.map((photoId) => ({ photoId, on: a.receivedOn }))), eventIds: mine.map((a) => a.eventId),
+    photos: photos.map(({ photoId, on, label }) => ({ photoId, on, ...(label ? { label } : {}) })), eventIds: [...new Set([...mine.map((a) => a.eventId), ...photos.map((p) => p.eventId)])],
+    // what can still be photographed, once something has arrived
+    kinds: mine.length || receiptId !== undefined || (await receiptsOf(env, orderId)).length ? kindsFor((await orderProgress(env, orderId)).filter((l) => l.receivedMilli > 0 || mine.some((a) => a.lines.some((x) => x.lineNo === l.lineNo && x.arrivedMilli > 0)))) : [],
   };
 }

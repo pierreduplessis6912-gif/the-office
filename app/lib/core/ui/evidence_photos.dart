@@ -6,7 +6,9 @@ import '../../data/approvable.dart';
 import '../../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../../engine/capture_picker.dart';
 import '../office_theme.dart';
+import '../plain_words.dart';
 import 'kept_file.dart';
+import 'photo_kinds.dart';
 
 /// Where a photo comes from; tests put their own here.
 Future<EngineCaptureFile?> Function(bool camera) pickEvidence = (camera) => camera ? pickFromCamera() : pickFromGallery();
@@ -77,19 +79,23 @@ class _PaperPictureState extends State<PaperPicture> {
 }
 
 class EvidencePhotos extends StatelessWidget {
-  const EvidencePhotos({super.key, required this.photos, required this.engine, this.onAdd, this.onRemove, this.busy = false, this.problem});
+  const EvidencePhotos({super.key, required this.photos, required this.engine, this.onAdd, this.onRemove, this.busy = false, this.problem, this.labels = const <int, String>{}, this.kinds = const <PhotoKind>[]});
   final List<int> photos;
+
+  /// What each of them shows, under it; and what a new one can be said to show.
+  final Map<int, String> labels;
+  final List<PhotoKind> kinds;
   final HeldEdits engine;
 
   /// Null where nothing can be added (the photos of a delivery already recorded).
-  final ValueChanged<EngineCaptureFile>? onAdd;
+  final void Function(EngineCaptureFile file, String? of)? onAdd;
   final ValueChanged<int>? onRemove;
   final bool busy;
   final String? problem;
 
   Future<void> _take(bool camera) async {
     final file = await pickEvidence(camera);
-    if (file != null) onAdd?.call(file);
+    if (file != null) onAdd?.call(file, null);
   }
 
   @override
@@ -102,7 +108,7 @@ class EvidencePhotos extends StatelessWidget {
         if (photos.isNotEmpty)
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final id in photos)
-              Stack(children: [
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Stack(children: [
                 Semantics(
                   button: true,
                   label: 'Open the photo',
@@ -114,11 +120,12 @@ class EvidencePhotos extends StatelessWidget {
                     top: 0,
                     child: IconButton.filledTonal(key: Key('photo-remove-$id'), tooltip: 'Take this photo off', iconSize: 16, visualDensity: VisualDensity.compact, onPressed: busy ? null : () => onRemove!(id), icon: const Icon(Icons.close)),
                   ),
-              ]),
+              ]), if (labels[id] != null) SizedBox(width: 92, child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(plain(labels[id]!), key: Key('photo-label-$id'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.25, color: OfficeColors.quiet))))]),
           ]),
         if (problem != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(problem!, key: const Key('photo-problem'), style: const TextStyle(color: OfficeColors.orb))),
         if (adds && busy) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('One moment…', style: TextStyle(color: OfficeColors.quiet))),
-        if (adds && !busy)
+        if (adds && !busy && kinds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: PhotoKinds(kinds: kinds, onAdd: (f, of) => onAdd!(f, of))),
+        if (adds && !busy && kinds.isEmpty)
           Wrap(spacing: 4, children: [
             TextButton.icon(key: const Key('photo-take'), onPressed: () => _take(true), icon: const Icon(Icons.photo_camera_outlined, color: OfficeColors.orb), label: const Text('Take a photo', style: link)),
             TextButton(key: const Key('photo-choose'), onPressed: () => _take(false), child: const Text('Choose one', style: link)),

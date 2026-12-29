@@ -16,6 +16,8 @@ import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
 import { sayNotAlike } from "./sort-capability";
 import { sayKnown } from "./findings-known";
 import { checkPhotoAct } from "./quote-photos";
+import { checkLaterPhoto } from "./delivery-photos";
+import { addDeliveryPhoto } from "./facts";
 import { checkDraftInput } from "./quote-draft";
 import { checkSaidInput, quoteSaid } from "./quote-said";
 import { EngineError } from "./errors";
@@ -382,6 +384,15 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     return answer(await invokeRead(env, member, path.endsWith("/order-plan") ? "stock.order_plan" : path.endsWith("/draft") ? "quotes.draft" : path.endsWith("/reopen") ? "quotes.reopen" : path.endsWith("/next") ? "quotes.next" : path.endsWith("/material") ? "quotes.material" : "quotes.products", b));
+  }
+  // A photo kept with a delivery after it was recorded (delivery-photos.ts): the member's own act, recorded at once and attributed; it changes no figure.
+  if (request.method === "POST" && path === "/engine/deliveries/photo") {
+    const v = checkLaterPhoto(await request.json().catch(() => null)); if (!v.ok) return Response.json({ error: "invalid_input", message: v.reason }, { status: 422 });
+    if (!permissionsFor(member.caps).has("goods.receive")) return Response.json({ error: "not_permitted", message: "Adding a photo to a delivery needs permission you do not have." }, { status: 403 });
+    try { return Response.json({ status: "ok", result: await addDeliveryPhoto(env, v.value, { actorEmail: member.email, contract: "delivery.photo.http", contractVersion: 1 }) }); } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
   }
   // Photos to show with a quote (quote-photos.ts): what a person says about one is their own act, recorded at once and attributed; it changes no figure.
   if (request.method === "GET" && path === "/engine/quotes/photos") return answer(await invokeRead(env, member, "quotes.photos", {}));

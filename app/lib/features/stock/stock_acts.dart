@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/ui/approval_here.dart';
+import '../../core/ui/photo_kinds.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
@@ -20,6 +21,7 @@ Future<void> sendOrder(BuildContext context, EngineApi api, int orderId) => open
 
 /// One card with everything still to come filled in as arrived. Somebody who may only say what came gets the order itself, where the earlier way is.
 Future<void> itCame(BuildContext context, EngineApi api, int orderId) async {
+  if (!await askWhatCame(context, api, orderId) || !context.mounted) return;
   final sent = await sendAndDecide(context, api, 'delivery.arrive', <String, Object?>{'orderId': orderId, 'receivedOn': _today()}, 'A delivery arrived', failed: 'The Office could not take that. Try again.');
   if (!context.mounted) return;
   if (const <String>{'not_permitted', 'unknown_capability', 'capability_unavailable'}.contains(sent.refused)) {

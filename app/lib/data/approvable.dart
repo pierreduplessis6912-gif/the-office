@@ -76,12 +76,12 @@ class Approvable {
   }
 
   /// Keeps a photo and puts it on the card.
-  Future<CardEdit> addPhoto(HeldCard card, List<int> bytes, {required String filename, required String contentType}) async {
+  Future<CardEdit> addPhoto(HeldCard card, List<int> bytes, {required String filename, required String contentType, String? of}) async {
     try {
       final r = await api.captureImage(bytes, kind: 'photo', intent: 'evidence', idempotencyKey: 'evidence-$actionId-${DateTime.now().microsecondsSinceEpoch}', filename: filename, contentType: contentType);
       final body = r.body;
       final id = r.status == 200 && body is Map ? body['captureId'] : null;
-      if (id is int) return edit(card, <String, String>{'photos.add': '$id'});
+      if (id is int) return edit(card, <String, String>{'photos.add': of == null ? '$id' : '$id|$of'});
       final said = body is Map ? body['message'] : null;
       return CardEdit(problem: said is String && said.isNotEmpty ? said : 'The photo could not be sent. Try again.');
     } catch (_) {

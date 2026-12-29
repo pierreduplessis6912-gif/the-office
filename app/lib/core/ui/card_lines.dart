@@ -123,7 +123,7 @@ class _CardLinesState extends State<CardLines> {
     await _photo(() => widget.approvable.addPages(widget.card, <EngineCaptureFile>[file]), page: true);
   }
 
-  Future<CardEdit> _add(EngineCaptureFile f) => widget.approvable.addPhoto(widget.card, f.bytes, filename: f.filename, contentType: f.contentType);
+  Future<CardEdit> _add(EngineCaptureFile f, String? of) => widget.approvable.addPhoto(widget.card, f.bytes, filename: f.filename, contentType: f.contentType, of: of);
 
   /// More answers than fit as chips: a list that opens. (The small orb sits above the pages, where nothing can open: there they stay chips.)
   Widget _longChoice(CardField f) => Padding(
@@ -236,7 +236,9 @@ class _CardLinesState extends State<CardLines> {
           engine: engine as HeldEdits,
           busy: _sending && !_paging,
           problem: _paging ? null : _photoProblem,
-          onAdd: can && _open == null && widget.card.title != moneyIn ? (f) => _photo(() => _add(f)) : null,
+          labels: widget.card.photoLabels,
+          kinds: widget.card.photoKinds,
+          onAdd: can && _open == null && widget.card.title != moneyIn ? (f, of) => _photo(() => _add(f, of)) : null,
           onRemove: can && _open == null && widget.card.title != moneyIn ? (id) => _photo(() => widget.approvable.edit(widget.card, <String, String>{'photos.remove': '$id'})) : null,
         ),
     ]);

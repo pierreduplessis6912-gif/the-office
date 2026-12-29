@@ -11,6 +11,7 @@ import { fieldsFor, withCards } from "./held-card";
 import { outstandingForDocument } from "./ledger";
 import { documentTotals } from "./money";
 import { addPages, type MorePages } from "./paper-pages";
+import { PHOTO_OF } from "./delivery-photos";
 import { followPaper, PAPER, type PaperInput } from "./papers";
 import { permissionsFor } from "./permissions";
 import { CHANGED_SINCE, seenMark } from "./seen";
@@ -69,10 +70,13 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
   for (const c of request.changes) {
     // a photo already kept (POST /engine/capture/photo, intent evidence) is added to a delivery, or taken off it; planArrival checks that it is one
     if ((action.type === "engine.delivery.arrive" || action.type === PAPER) && isObj(c) && (c.path === "photos.add" || c.path === "photos.remove")) {
-      const id = Number(c.value);
+      const said = /^(\d{1,12})(?:\|(.{1,20}))?$/.exec(String(c.value)), id = Number(said?.[1]), of = said?.[2];   // "12|signed": the photo, and what it shows
+      if (of !== undefined && (!PHOTO_OF.test(of) || of === "note")) return no(422, "invalid_payload", "That is not something a photo of a delivery shows.");
       if (action.type === PAPER && id === next.captureId) return no(422, "invalid_payload", "That is the paper itself. Decline the card if it should not be kept.");
       const had = next.photos as number[], now = c.path === "photos.add" ? [...had.filter((p) => p !== id), id] : had.filter((p) => p !== id);
-      changed.push({ path: "photos", from: had, to: now }); next.photos = now; continue;
+      changed.push({ path: "photos", from: had, to: now }); next.photos = now;
+      const tags = { ...(isObj(next.photoOf) ? next.photoOf : {}) }; if (c.path === "photos.remove") delete tags[id]; else if (of !== undefined) tags[id] = of; if (Object.keys(tags).length) next.photoOf = tags; else delete next.photoOf;
+      continue;
     }
     const field = isObj(c) && typeof c.path === "string" ? fields.get(c.path) : undefined;
     if (!field) return no(422, "invalid_payload", "That part cannot be changed on the card.");

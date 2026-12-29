@@ -23,6 +23,7 @@ import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } fr
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, receiptInfo, receiptLineSource, type ReceiptLineInput } from "./purchasing";
 import { keepArrived } from "./quote-order";
+import { planLaterPhoto, type LaterPhoto } from "./delivery-photos";
 import { backFromJob, loadJob, type JobMaterialInput } from "./job-material";
 import { makeStockOrder, type StockOrderInput } from "./stock-order";
 import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
@@ -920,7 +921,7 @@ export async function recordArrival(env: Env, input: ArrivalInput, ctx: Ctx): Pr
       const stock = good.map((l, i) => ({ lineNo: i + 1, quantityMilli: l.goodMilli, into: l.stock === "in" })).filter((l) => l.into).map(({ lineNo, quantityMilli }) => ({ lineNo, quantityMilli }));   // a receipt numbers its own lines 1, 2, 3
       if (stock.length > 0 && p.locationId !== null) moveIds = (await receiveDelivery(tx, { receiptId, locationId: p.locationId, receivedOn: input.receivedOn, lines: stock }, ctx)).moveIds;
     }
-    const eventId = await appendEvent(tx, "delivery.arrived", ctx, { orderId: input.orderId, receiptId, receivedOn: input.receivedOn, deliveryNote: input.deliveryNote, note: input.note, photos: input.photos, lines: p.plan.map((l) => ({ ...l, fate: says.get(l.lineNo)?.fate ?? "", note: says.get(l.lineNo)?.note ?? "" })) });
+    const eventId = await appendEvent(tx, "delivery.arrived", ctx, { orderId: input.orderId, receiptId, receivedOn: input.receivedOn, deliveryNote: input.deliveryNote, note: input.note, photos: input.photos, ...(input.photoOf ? { photoOf: input.photoOf } : {}), lines: p.plan.map((l) => ({ ...l, fate: says.get(l.lineNo)?.fate ?? "", note: says.get(l.lineNo)?.note ?? "" })) });
     return { receiptId, moveIds, eventId };
   });
 }
@@ -949,6 +950,11 @@ export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promis
     const eventId = await appendEvent(tx, "paper.recorded", ctx, { captureId: p.captureId, what: p.what, from: p.what === "card" ? plan.who!.name : p.supplierName, number: p.number, date: p.date, note: p.note, pages: 1 + p.pages.length, photos: picturesOf(p), sentBy: plan.sentBy, documentId, orderId, jobId, jobIds, ...(partyId !== null ? { partyId } : {}) });
     return { eventId, documentId, orderId, jobId, supplierId, ...(partyId !== null ? { partyId } : {}) };
   });
+}
+
+/** A photo kept with a delivery that was already recorded (delivery-photos.ts): the signed note, or damage found when the box was opened. No figure changes. */
+export async function addDeliveryPhoto(env: Env, input: LaterPhoto, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "delivery.photo_added", ctx, { ...(await planLaterPhoto(tx, input)), photoId: input.photoId, of: input.of }) }));
 }
 
 /** Pages photographed after the paper was approved: kept with it, in order, as the member's own act. No figure changes. */

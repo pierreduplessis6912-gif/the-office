@@ -5,6 +5,7 @@ import { planBill, type BillInput } from "./bills";
 import type { CardField } from "./card-edit";
 import { AS, checkWho, planWho, startWho, whoChoices, whoLines, WHO_PATHS, type WhoCard, type WhoPlan } from "./contact-card";
 import { arrivalWords, checkArrival, FATES, MAX_PHOTOS, planArrival, requirePhotos, sentBy, type ArrivalInput, type ArrivalLine, type ArrivalPlanLine } from "./deliveries";
+import { checkPhotoOf, type PhotoOf } from "./delivery-photos";
 import { EngineError } from "./errors";
 import { docLinesOf, EXPENSE_CATEGORIES, EXPENSE_METHODS, planExpense, type ExpenseInput } from "./expenses";
 import type { JobShare } from "./job-shares";
@@ -39,7 +40,7 @@ export interface PaperInput {
   captureId: number; what: string; place: string; supplierName: string; number: string; date: string; dueOn: string; vat: string; method: string; category: string; taxInvoice: string; lines: PaperLine[]; printedTotalMinor: number; note: string; photos: number[];
   /** The pages after the first, in order, and how many pages nobody could read. [photos] are other pictures put with it (the damage on a delivery). */
   pages: number[]; notRead: number;
-  delivery?: { orderId: number; locationId: number | null; lines: ArrivalLine[] }; plan?: PaperPlan;
+  photoOf?: PhotoOf; delivery?: { orderId: number; locationId: number | null; lines: ArrivalLine[] }; plan?: PaperPlan;
   /** Only on a business card: who it is for (contact-card.ts). */
   who?: WhoCard;
 }
@@ -56,7 +57,7 @@ const LIVES: Record<string, readonly string[]> = { slip: ["general", "job", "spl
 
 export function checkPaper(v: unknown): Checked<PaperInput> {
   if (!isObj(v)) return { ok: false, reason: "the paper must be an object" };
-  const known = ["captureId", "what", "place", "supplierName", "number", "date", "dueOn", "vat", "method", "category", "taxInvoice", "lines", "printedTotalMinor", "note", "photos", "pages", "notRead", "delivery", "plan", "who"], stray = Object.keys(v).find((k) => !known.includes(k));
+  const known = ["captureId", "what", "place", "supplierName", "number", "date", "dueOn", "vat", "method", "category", "taxInvoice", "lines", "printedTotalMinor", "note", "photos", "photoOf", "pages", "notRead", "delivery", "plan", "who"], stray = Object.keys(v).find((k) => !known.includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a paper` };
   if (!whole(v.captureId, 1)) return { ok: false, reason: "captureId must be a kept photo" };
   if (typeof v.what !== "string" || !Object.hasOwn(WHAT, v.what)) return { ok: false, reason: `what must be one of ${Object.keys(WHAT).join(", ")}` };
@@ -69,6 +70,7 @@ export function checkPaper(v: unknown): Checked<PaperInput> {
   if (v.printedTotalMinor !== undefined) { if (!whole(v.printedTotalMinor, 0)) return { ok: false, reason: "printedTotalMinor must be whole cents" }; out.printedTotalMinor = v.printedTotalMinor; }
   const photos = v.photos ?? []; if (!Array.isArray(photos) || photos.length >= MAX_PHOTOS || photos.some((x) => !whole(x, 1) || x === v.captureId) || new Set(photos).size !== photos.length) return { ok: false, reason: `a paper may have at most ${MAX_PHOTOS - 1} more photos, each once` };
   out.photos = photos as number[];
+  if (v.photoOf !== undefined) { const of = checkPhotoOf(v.photoOf, out.photos); if (!of) return { ok: false, reason: "photoOf must say what a photo shows" }; if (Object.keys(of).length) out.photoOf = of; }
   const pages = v.pages ?? []; if (!Array.isArray(pages) || pages.length >= MAX_PAGES || pages.some((x) => !whole(x, 1) || x === v.captureId || out.photos.includes(x)) || new Set(pages).size !== pages.length) return { ok: false, reason: `a paper may have at most ${MAX_PAGES} pages, each once` };
   out.pages = pages as number[];
   if (v.notRead !== undefined) { if (!whole(v.notRead, 0, 1000)) return { ok: false, reason: "notRead must be a number of pages" }; out.notRead = v.notRead; }
@@ -126,7 +128,7 @@ export async function billOf(env: Env, p: PaperInput, supplierId: number): Promi
   }
   return { ...head, lines: p.lines.map((l) => { const no = matchLine(l.description, order); return { ...(no !== null ? { orderLineNo: no } : {}), description: l.description, quantityMilli: l.quantityMilli, unit: l.unit || null, unitPriceMinor: p.vat === "included" ? before(l.unitPriceMinor) : l.unitPriceMinor, taxBp: tax }; }) } as BillInput;
 }
-export const arrivalOf = (p: PaperInput): ArrivalInput => ({ orderId: p.delivery!.orderId, receivedOn: p.date, locationId: p.delivery!.locationId, lines: p.delivery!.lines, deliveryNote: p.number, note: p.note, photos: picturesOf(p) });
+export const arrivalOf = (p: PaperInput): ArrivalInput => ({ orderId: p.delivery!.orderId, receivedOn: p.date, locationId: p.delivery!.locationId, lines: p.delivery!.lines, deliveryNote: p.number, note: p.note, photos: picturesOf(p), photoOf: { ...Object.fromEntries(pagesOf(p).map((id) => [id, "note"])), ...p.photoOf } });
 
 /** Starts the delivery from the paper: what it lists that the order still waits for has arrived. When none of its lines can be told apart on the order, everything still to come is offered, for the person to correct. */
 async function startDelivery(env: Env, p: PaperInput, orderId: number): Promise<NonNullable<PaperInput["delivery"]>> {

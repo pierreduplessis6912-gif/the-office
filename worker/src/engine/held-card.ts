@@ -8,7 +8,7 @@ import { bankAccounts } from "./bank-accounts";
 import { STANDARD_RATE_BP, businessProfile } from "./business";
 import { readDraft } from "./drafts";
 import { editableFields, type CardField } from "./card-edit";
-import { arrivalWords, fillChoices, type ArrivalInput } from "./deliveries";
+import { arrivalWords, fillChoices, type ArrivalInput, type ArrivalPlanLine } from "./deliveries";
 import { PAPER, pagesOf, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
 import { seenMark } from "./seen";
 import type { PriceListInput } from "./price-list";
@@ -20,6 +20,7 @@ import type { PayAccount } from "./brand";
 import { claimOfAction } from "./pay-claims";
 import { accountLines, payWarning } from "./pay-to";
 import { orderCard, type OrderAllInput } from "./quote-order";
+import { kindsOnCard, photoWords, type PhotoKind, type PhotoOf } from "./delivery-photos";
 import { materialCard, type JobMaterialInput } from "./job-material";
 import { stockOrderCard, type StockOrderInput } from "./stock-order";
 import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
@@ -33,14 +34,14 @@ const QUOTE = "engine.quotation.create";
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
 export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
 /** [photos]: the kept photos on a delivery, which can take more. [paper]: the photographed paper the whole card was read from (papers.ts), drawn above the lines so the two can be compared; [pages]: all its pages in order. */
-export interface HeldCard { title: string; lines: CardLine[]; photos?: number[]; paper?: number; pages?: number[] }
+export interface HeldCard { title: string; lines: CardLine[]; photos?: number[]; /** What each photo shows, and what one can be said to show (delivery-photos.ts). */ photoLabels?: Record<string, string>; photoKinds?: PhotoKind[]; paper?: number; pages?: number[] }
 type Obj = Record<string, unknown>;
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 
 /** Bookkeeping: version stamps the engine checks for itself, rounding left over from a unit (the entered and the stock quantity are both drawn), and the indexes that tie a line to an item or to an order line (the lines themselves, and any difference from the order, are drawn). */
-export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineItems", "made", /* drawn by offerCard: */ "other", "photos", "option", "listedPrice", "orderLineNo", "roundingMicro", "costRoundingMicro", "currency"];
+export const INTERNAL: readonly string[] = ["basedOn", "expectedVersion", "lineItems", "made", /* drawn by offerCard: */ "other", "photos", "photoOf", "option", "listedPrice", "orderLineNo", "roundingMicro", "costRoundingMicro", "currency"];
 /** Per action: a field that is not drawn because another field of the same payload says the same thing more fully. */
 export const SHOWN_BY: Record<string, Record<string, string>> = {
   "engine.stock.count": { lines: "variances" },
@@ -344,7 +345,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   }
   if (type === PAPER) {
     const p = payload as unknown as PaperInput, into = p.delivery?.locationId ?? null;
-    return { title: p.what === "card" ? "Somebody's business card" : "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos };
+    return { title: p.what === "card" ? "Somebody's business card" : "A paper to file", lines: paperCard(p, await placeLabel(env, p), into === null ? "" : (await names.place(into)) ?? `#${into}`), paper: p.captureId, pages: pagesOf(p), photos: p.photos, ...(p.what === "delivery" && p.plan?.arrival ? photoCard(p.photos, p.photoOf, p.plan.arrival, true) : {}) };
   }
   if (type === "engine.price_list.load") return { title, lines: await priceListCard(env, payload as unknown as PriceListInput, isInt(payload.supplierId) ? (await names.party(payload.supplierId)) ?? `#${payload.supplierId}` : "", (minor) => money(minor, null), dateWords) };
   if (type === "engine.item.sort") return { title, lines: await sortCard(env, payload as unknown as SortInput, (minor) => money(minor, "ZAR")) };
@@ -360,7 +361,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     a.plan.forEach((p, i) => lines.push({ label: p.description, value: arrivalWords(p, a.lines[i]), at: `lines.${i}` }));
     if (a.locationId !== null) lines.push({ label: "Goes into", value: (await names.place(a.locationId)) ?? `#${a.locationId}`, at: "locationId" });
     lines.push({ label: "Delivery note number", value: a.deliveryNote || "None", at: "deliveryNote" }, { label: "Note", value: a.note || "None", at: "note" });
-    return { title, lines, photos: a.photos };
+    return { title, lines, photos: a.photos, ...photoCard(a.photos, a.photoOf, a.plan, false) };
   }
   if (type === "engine.business.brand.set" && payload.bankAccounts !== undefined) {
     const { bankAccounts, ...rest } = payload;
@@ -381,6 +382,9 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
   if ((type === "engine.quotation.revise" || type === "engine.quotation.reprice") && documentId !== null && isObj(payload.totals)) { const was = (await quotationSummary(env, documentId))?.grossMinor; if (was !== undefined && was !== payload.totals.grossMinor) lines.push({ label: "The total was", value: money(was, payload.currency) }); lines.push(...await vatInside(env, payload.totals, payload.currency)); }
   return { title, lines: await offerCard(env, type, payload, lines, documentId) };
 }
+
+/** [noted]: the note itself is what the card was read from, so only damage is asked for beside it. */
+const photoCard = (photos: readonly number[], of: PhotoOf | undefined, plan: ArrivalPlanLine[], noted: boolean): Pick<HeldCard, "photoLabels" | "photoKinds"> => ({ photoLabels: Object.fromEntries(photos.map((id) => [id, photoWords(of?.[id], plan)] as const).filter((x) => x[1])), photoKinds: kindsOnCard(plan).filter((k) => !noted || k.value !== "signed") });
 
 /** What may be corrected on this action's card, with the answers each choice allows. */
 export async function fieldsFor(env: Env, type: string, payload: Obj, perms: Set<EnginePermission>): Promise<CardField[]> {
@@ -408,7 +412,7 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
       const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
       const said = await saidBefore(env, type, payload, perms, email).catch(() => []);   // the person's own words about them, kept at their asking: never on anybody else's card, and never in the way of one
-      out.push({ ...row, card: { title: card.title, lines, ...(said.length ? { said } : {}), ...(card.photos ? { photos: card.photos } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
+      out.push({ ...row, card: { title: card.title, lines, ...(said.length ? { said } : {}), ...(card.photos ? { photos: card.photos } : {}), ...(card.photoKinds ? { photoKinds: card.photoKinds, photoLabels: card.photoLabels } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;

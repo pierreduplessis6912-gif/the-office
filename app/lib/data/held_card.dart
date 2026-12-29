@@ -40,7 +40,11 @@ class HeldCard {
   final List<int> pages;
   /// What this person said about them before, and asked to have kept, with what has happened since. Only ever on their own card.
   final List<String> said;
-  const HeldCard(this.title, this.lines, {this.said = const <String>[], this.seen, this.photos, this.paper, this.pages = const <int>[]});
+  const HeldCard(this.title, this.lines, {this.said = const <String>[], this.seen, this.photos, this.paper, this.pages = const <int>[], this.photoLabels = const <int, String>{}, this.photoKinds = const <({String value, String label})>[]});
+
+  /// What each photo shows, and what a new one can be said to show; empty on a card that does not ask.
+  final Map<int, String> photoLabels;
+  final List<({String value, String label})> photoKinds;
 }
 
 /// Null when there is no card or any part of it cannot be read: half a card would hide something from the person approving.
@@ -55,7 +59,7 @@ HeldCard? parseHeldCard(Object? v) {
     lines.add(HeldLine(l['label'] as String, l['value'] as String, edit: _fields(l['edit'])));
   }
   final seen = v['seen'];
-  return HeldCard(title, lines, said: v['said'] is List ? (v['said'] as List).whereType<String>().toList() : const <String>[], seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null, paper: v['paper'] is int ? v['paper'] as int : null, pages: v['pages'] is List ? (v['pages'] as List).whereType<int>().toList() : const <int>[]);
+  return HeldCard(title, lines, said: v['said'] is List ? (v['said'] as List).whereType<String>().toList() : const <String>[], seen: seen is String && seen.isNotEmpty ? seen : null, photos: v['photos'] is List ? (v['photos'] as List).whereType<int>().toList() : null, photoLabels: <int, String>{if (v['photoLabels'] is Map) for (final e in (v['photoLabels'] as Map).entries) if (int.tryParse('${e.key}') != null && e.value is String) int.parse('${e.key}'): e.value as String}, photoKinds: <({String value, String label})>[if (v['photoKinds'] is List) for (final k in v['photoKinds'] as List) if (k is Map && k['value'] is String && k['label'] is String) (value: k['value'] as String, label: k['label'] as String)], paper: v['paper'] is int ? v['paper'] as int : null, pages: v['pages'] is List ? (v['pages'] as List).whereType<int>().toList() : const <int>[]);
 }
 
 List<CardField> _fields(Object? v) => <CardField>[
