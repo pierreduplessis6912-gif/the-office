@@ -485,11 +485,11 @@
   "how": "exact path, any method",
   "none": 401,
   "owner": "A",
-  "accountant": 403,
+  "accountant": "A",
   "installer": 403,
-  "sales": 403,
-  "admin": 403,
-  "class": "owner only"
+  "sales": "A",
+  "admin": "A",
+  "class": "some roles"
  },
  {
   "route": "GET /engine/capture/photo",

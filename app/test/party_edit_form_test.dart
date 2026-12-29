@@ -42,6 +42,8 @@ const _mokoena = PartyEntry(id: 3, name: 'Mokoena', roles: <String>['customer'],
 const _supplier = PartyEntry(id: 4, name: 'Timber Supplies', roles: <String>['supplier'], email: '', phone: '');
 
 Future<void> _form(WidgetTester tester, EngineApi api, PartyEntry p, {VoidCallback? onClose}) async {
+  tester.view.physicalSize = const Size(2400, 4200);   // the whole form on one screen
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(home: Scaffold(body: PartyEditForm(key: UniqueKey(), api: api, party: p, onClose: onClose ?? () {}))));
   await tester.pump();
 }
@@ -99,10 +101,10 @@ void main() {
     await _enter(tester, 'party-edit-name', 'Mokoena');
     await _enter(tester, 'party-edit-terms', '30.5');
     await _send(tester);
-    expect(find.textContaining('whole number of days', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('whole number of days'), findsOneWidget);
     await _enter(tester, 'party-edit-terms', '400');
     await _send(tester);
-    expect(find.textContaining('at most 365', skipOffstage: false), findsOneWidget);
+    expect(find.textContaining('at most 365'), findsOneWidget);
     expect(api.proposed, isEmpty);
   });
 

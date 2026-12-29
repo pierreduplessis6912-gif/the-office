@@ -8,7 +8,7 @@ const NOT_AT = /\b(?:is|was)(?:n'?t| not)\b/i;
 const ask = (m: string) => askInstead("invalid_input", m), ASKS = /^\s*(?:where|what|which|who|when|how|is|are|do|does|did|can|could|take|show|open|find|get|give|directions?|navigate|drive)\b|\?\s*$/i;
 const WHO = { customer: "whose job it is or which customer, as the person said it, only if they said", job: "which work it is, in the person's words, only if they said" }, SLOTS = { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true } } as const;
 export const PLACE_SPEECH: readonly Speech[] = [
-  { id: "place.find", tryIt: { say: "Take me to my next job", after: "customer" }, describes: "WHERE a job or a customer IS, on the map: the address, directions, how to get there (\"where is Ward's job?\", \"take me to Mrs Naidoo\", \"directions to the job\", \"what is Dube's address?\"). Never for a page of the app (page.open is) and never for where stock is.",
+  { id: "place.find", tryIt: { say: "Take me to my next job", after: "customer" }, describes: "WHERE a job or a customer IS, on the map: the address, directions, how to get there (\"where is Ward's job?\", \"take me to Mrs Adams\", \"directions to the job\", \"what is Dube's address?\"). Never for a page of the app (page.open is) and never for where stock is.",
     arguments: WHO, slots: SLOTS,
     direct: async (v, c) => {
       const next = /\bnext (?:job|one|place|stop)\b/i.test(c.text) && v.customer === undefined;
