@@ -22,7 +22,7 @@ String amountWords(int milli, String unit, Pack? pack) {
     final n = milli / pack.holdsMilli, r = n.round();
     if ((n - r).abs() < 0.002) return '$r ${r == 1 ? pack.name.toLowerCase() : _many(pack.name.toLowerCase())}';
   }
-  final u = plain(unit), one = milli == 1000 || !RegExp(r'^[a-z]{3,}$').hasMatch(u) || u == 'each';
+  final u = switch (unit) { 'm2' => 'm²', 'm3' => 'm³', _ => plain(unit) }, one = milli == 1000 || !RegExp(r'^[a-z]{3,}$').hasMatch(u) || u == 'each';
   return '${qtyText(milli)}${u.isEmpty || u == 'each' ? '' : ' ${one ? u : _many(u)}'}';
 }
 

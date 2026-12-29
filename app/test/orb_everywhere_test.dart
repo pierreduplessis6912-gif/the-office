@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/data/stock_line.dart' show StockLineApi;
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
@@ -35,7 +36,10 @@ class _Mic implements SpeechInput {
   }
 }
 
-class _Office extends FixtureEngineApi implements FinderApi {
+class _Office extends FixtureEngineApi implements FinderApi, StockLineApi {
+  @override
+  Future<EngineResponse> stockOrderPlan(Map<String, Object?> ask) async => const EngineResponse(404, null);
+
   _Office() : super(const <String, EngineResponse>{});
 
   @override
