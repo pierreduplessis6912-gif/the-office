@@ -35,3 +35,7 @@ Rules 1 and 6 leave out what comes to less than R250, or a thousandth of a year'
 
 ## Pass rule for the real-model run (written before the run)
 Staging mode `converse-model-run`, models `standout`, `tools/standout-model-run.py`, a fresh business; it judges the spoken sentence of `same-sort.md` too. PASS = at least 3 of the 4 "the same as" sentences put up exactly the right products, all 5 that must not do so put up nothing wrong, at least 3 of the 4 ways of asking what stands out look there, both questions about lost quotes ask the quotes, all 3 that belong elsewhere stay there, no wrong card, no crash, and the books still agree. When it fails the phone app is not built.
+
+## The real-model run (run 52576905949, 2026-12-29)
+PASSED: "the same as" 4 of 4, nothing wrong put up 5 of 5, what stands out 4 of 4, lost quotes 2 of 2, elsewhere 3 of 3, about 1.9 seconds. The test business had nothing that stands out, so what was read is the question, not a finding in words. Seen, not fixed: "the same customer phoned again about the click floor" looked up three things and came back with no sentence of its own.
+STAGED straight after: run 52577457414, commit `2ecaec7`, `live-apk`, passed.
