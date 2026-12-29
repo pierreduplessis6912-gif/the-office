@@ -46,7 +46,7 @@ def says(cid, turns, want, page=None):
     reads = [(r.get("capability"), r.get("result") or {}) for r in d.get("reads") or []] or ([((d.get("understood") or {}).get("capability"), d.get("result") or {})] if d.get("result") else [])
     seen = [(c, r.get("question") or {}) for c, r in reads]; text = told(d); held = held_of(d)
     for i, _, _ in held: call("POST", f"/actions/{i}/reject", {})
-    nums = lambda s: set(x.replace(",", "").replace(" ", "") for x in re.findall(r"R\s?(\d[\d, ]*\d|\d)", s)); known = json.dumps([r for _, r in reads]) + " ".join(turns)
+    nums = lambda s: set(x.replace(",", "").replace(" ", "") for x in re.findall(r"R\s?(\d{1,3}(?:[, ]\d{3})+|\d+)", s)); known = json.dumps([r for _, r in reads]) + " ".join(turns)
     given = {re.sub(r"\D", "", x) for x in re.findall(r"\d[\d,.]*", known)}; loose = [n for n in nums(text) if n not in given and n + "00" not in given and not any(g.startswith(n) and len(g) == len(n) + 2 for g in given)]
     ok = ok_http and not held and bool(want(seen, text)); results.append({"id": cid, "set": {"A": "asked", "S": "suppliers", "D": "dream", "N": "nothing"}[cid[0]], "passed": ok, "invented": loose, "turns": turns, "asked": seen, "said": text[:400], "ms": int((time.time() - t0) * 1000)}); time.sleep(0 if DRY else 0.6)
 
