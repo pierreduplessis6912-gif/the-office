@@ -227,7 +227,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
           subtitle: Text('${r['partyName']}${r['status'] == 'done' ? ' · done' : ''}'),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(r['profitMinor'] is int ? _m(r['profitMinor']) : _m(r['incomeMinor']), style: TextStyle(fontWeight: FontWeight.w600, color: r['profitMinor'] is int && (r['profitMinor'] as int) < 0 ? const Color(0xFFB3261E) : null)),
-            if (r['marginPercent'] is int) Text('${r['marginPercent']}% margin', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
+            if (r['costMinor'] == 0 && _n(r['incomeMinor']) > 0) const Text('no costs in yet', style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))) else if (r['marginPercent'] is int) Text('${r['marginPercent']}% margin', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
           ]),
           children: [
             _line('Invoiced (before VAT)', _m(r['incomeMinor'])),

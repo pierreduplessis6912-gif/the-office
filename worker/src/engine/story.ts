@@ -13,6 +13,7 @@ import { priceChange } from "./measures";
 import { lineNetMinor } from "./money";
 import { dayOf, sinceThen } from "./since";
 import { partyProfile } from "./parties";
+import { quotationLines } from "./quotations";
 import type { ViewerContext } from "./records";
 import { itemProfile, marginReport } from "./stock";
 
@@ -22,7 +23,8 @@ const daysBetween = (a: string, b: string): number => Math.round((Date.parse(`${
 const percent = (part: number, whole: number): number | null => (whole > 0 ? Math.round((part * 1000) / whole) / 10 : null);
 
 // ---- the words for a stretch of time ----
-export const PERIOD_WORDS = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month", "last_three_months", "this_year", "last_year"] as const;
+export const PERIOD_WORDS = ["today", "yesterday", "this_week", "last_week", "this_month", "last_month", "last_three_months", "last_six_months", "last_twelve_months", "last_two_years", "this_year", "last_year"] as const;
+const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 const iso = (d: Date): string => d.toISOString().slice(0, 10);
 const at = (y: number, m: number, d: number): Date => new Date(Date.UTC(y, m, d));
 /** A period word as dates, worked out from the business's today: a period that is still running ends today. Null for a word that is not one. */
@@ -38,7 +40,14 @@ export function periodOf(word: string, today: string): { from: string; to: strin
     case "last_three_months": return { from: iso(at(y, mo - 2, 1)), to: today };
     case "this_year": return { from: `${y}-01-01`, to: today };
     case "last_year": return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
-    default: return null;
+    // whole months, the one that is running counted as one of them
+    case "last_six_months": return { from: iso(at(y, mo - 5, 1)), to: today };
+    case "last_twelve_months": return { from: iso(at(y, mo - 11, 1)), to: today };
+    case "last_two_years": return { from: iso(at(y, mo - 23, 1)), to: today };
+    default: {   // a month by its name is the last one of that name that has begun
+      const k = MONTHS.indexOf(word); if (k < 0) return null;
+      const year = k <= mo ? y : y - 1; return { from: iso(at(year, k, 1)), to: k === mo ? today : iso(at(year, k + 1, 0)) };
+    }
   }
 }
 /** The same days one year earlier (29 February becomes the 28th), so part of a year is never held against a whole one. */
@@ -96,20 +105,30 @@ export async function owedNow(env: Env, partyId: number): Promise<number> { retu
 export const SALES_SORTS = ["margin", "margin_percent", "sales", "quantity"] as const;
 export type SalesSort = (typeof SALES_SORTS)[number];
 interface Sold { key: string; name: string; itemId: number | null; quantityMilli: number; netMinor: number; costedNetMinor: number; costMinor: number; invoices: Set<number> }
-async function sold(env: Env, r: { from: string; to: string }, words: string[]): Promise<Map<string, Sold>> {
-  const cost = new Map((await marginReport(env, r)).map((l) => [`${l.invoiceId}/${l.lineNo}`, l])), out = new Map<string, Sold>(), names = new Map<number, { name: string; sku: string }>();
-  const lines = await many<{ id: number; line_no: number; description: string; quantity_milli: number; unit_price_minor: number; share: string | null }>(env, "SELECT d.id, json_extract(d.terms_json, '$.quotation.share') AS share, l.line_no, l.description, l.quantity_milli, l.unit_price_minor FROM eng_document d JOIN eng_document_line l ON l.document_id = d.id WHERE d.kind = 'invoice' AND d.direction = 'sell' AND d.issued_on >= ? AND d.issued_on <= ? AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) ORDER BY d.id, l.line_no", r.from, r.to);
+/** One thing that was sold: a line of an invoice still in force, before VAT, with what it cost where that is known in full. */
+export interface SoldLine { invoiceId: number; on: string; partyId: number; itemId: number | null; name: string; hay: string; quantityMilli: number; /** What the quantity is counted in, as it was written; null when nothing was. */ unit: string | null; netMinor: number; costMinor: number | null }
+export async function soldLines(env: Env, r: { from: string; to: string }): Promise<SoldLine[]> {
+  const cost = new Map((await marginReport(env, r)).map((l) => [`${l.invoiceId}/${l.lineNo}`, l])), out: SoldLine[] = [], names = new Map<number, { name: string; sku: string }>();
+  const lines = await many<{ id: number; issued_on: string; party_id: number; quote: number | null; unit: string | null; line_no: number; description: string; quantity_milli: number; unit_price_minor: number; share: string | null }>(env, "SELECT d.id, d.issued_on, d.party_id, json_extract(d.terms_json, '$.quotation.share') AS share, json_extract(d.terms_json, '$.quotation.id') AS quote, l.unit, l.line_no, l.description, l.quantity_milli, l.unit_price_minor FROM eng_document d JOIN eng_document_line l ON l.document_id = d.id WHERE d.kind = 'invoice' AND d.direction = 'sell' AND d.issued_on >= ? AND d.issued_on <= ? AND NOT EXISTS (SELECT 1 FROM eng_reversal r WHERE r.document_id = d.id) ORDER BY d.id, l.line_no", r.from, r.to);
   // a deposit or a balance says "Deposit on quotation #13"; what of each product it stands for is kept with it (won.ts), and that is what was sold
   const each = lines.flatMap((l) => (l.share === null ? [{ ...l, itemId: undefined as number | null | undefined, net: lineNetMinor(l.quantity_milli, l.unit_price_minor) }] : l.line_no !== 1 ? [] : (JSON.parse(l.share) as Share[]).map((s) => ({ ...l, description: s.description, quantity_milli: s.quantityMilli, itemId: s.itemId as number | null | undefined, net: s.netMinor }))));
   for (const l of each) {
+    const unit = l.share !== null && l.quote !== null ? (await quotationLines(env, l.quote)).find((x) => x.description === l.description)?.unit ?? null : l.unit;
     const m = l.itemId === undefined ? cost.get(`${l.id}/${l.line_no}`) : undefined, itemId = l.itemId === undefined ? m?.itemId ?? null : l.itemId;
     if (itemId !== null && !names.has(itemId)) { const i = await itemProfile(env, itemId); names.set(itemId, { name: i?.name ?? l.description, sku: i?.sku ?? "" }); }
-    const item = itemId === null ? null : names.get(itemId)!, name = item?.name ?? l.description.trim().replace(/\s+/g, " "), hay = `${name} ${item?.sku ?? ""} ${l.description}`.toLowerCase();
-    if (!words.every((w) => hay.includes(w))) continue;
-    const key = itemId !== null ? `i${itemId}` : `d${name.toLowerCase()}`, net = l.net;
-    const s = out.get(key) ?? { key, name, itemId, quantityMilli: 0, netMinor: 0, costedNetMinor: 0, costMinor: 0, invoices: new Set<number>() };
-    s.quantityMilli += l.quantity_milli; s.netMinor += net; s.invoices.add(l.id);
-    if (m && m.costed === "full") { s.costedNetMinor += net; s.costMinor += m.costMinor; }
+    const item = itemId === null ? null : names.get(itemId)!, name = item?.name ?? l.description.trim().replace(/\s+/g, " ");
+    out.push({ invoiceId: l.id, on: l.issued_on, partyId: l.party_id, itemId, name, hay: `${name} ${item?.sku ?? ""} ${l.description}`.toLowerCase(), quantityMilli: l.quantity_milli, unit, netMinor: l.net, costMinor: m && m.costed === "full" ? m.costMinor : null });
+  }
+  return out;
+}
+async function sold(env: Env, r: { from: string; to: string }, words: string[]): Promise<Map<string, Sold>> {
+  const out = new Map<string, Sold>();
+  for (const l of await soldLines(env, r)) {
+    if (!words.every((w) => l.hay.includes(w))) continue;
+    const key = l.itemId !== null ? `i${l.itemId}` : `d${l.name.toLowerCase()}`;
+    const s = out.get(key) ?? { key, name: l.name, itemId: l.itemId, quantityMilli: 0, netMinor: 0, costedNetMinor: 0, costMinor: 0, invoices: new Set<number>() };
+    s.quantityMilli += l.quantityMilli; s.netMinor += l.netMinor; s.invoices.add(l.invoiceId);
+    if (l.costMinor !== null) { s.costedNetMinor += l.netMinor; s.costMinor += l.costMinor; }
     out.set(key, s);
   }
   return out;

@@ -168,6 +168,10 @@ function catalogue(): Entry[] {
     speechEntry("page.open"),
     speechEntry("reports.product_sales"),
     speechEntry("party.story"),
+    // questions about the business and what ifs (insight-speech.ts)
+    speechEntry("insight.ask"),
+    speechEntry("insight.suppliers"),
+    speechEntry("insight.what_if"),
     speechEntry("records.find"),
     speechEntry("reports.aged_receivables"),
     speechEntry("reports.aged_payables"),

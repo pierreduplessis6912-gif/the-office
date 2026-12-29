@@ -2,6 +2,7 @@
 // Authentication and the role gate have already run (auth.ts), the mode gate has already refused a legacy business (boundary.ts), and the member's permissions are the engine's, not the route's.
 import { actOnReminder, remindFor } from "./reminder-acts";
 import { businessToday } from "./capabilities";
+import { periodOf } from "./story";
 import type { Env } from "../types";
 import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
 import type { Told } from "./explain";
@@ -299,6 +300,12 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (sp.get("itemId") !== null) p.itemId = /^\d+$/.test(sp.get("itemId") as string) ? Number(sp.get("itemId")) : sp.get("itemId");
     if (sp.get("since")) p.since = sp.get("since");
     return answer(await invokeRead(env, member, "reports.price_change", p));
+  }
+  const ins = path.match(/^\/engine\/insight\/(ask|suppliers|what-if)$/);
+  if (request.method === "GET" && ins) {   // the page asks the same questions as the orb: numbers as numbers, the rest as it was written; the read checks all of it
+    const p: Record<string, unknown> = {}; let from: string | null = null; for (const [k, v] of url.searchParams) if (k === "period") from = v; else p[k] = /(?:Id|Minor|Percent)$/.test(k) && /^-?\d+(?:\.\d+)?$/.test(v) ? Number(v) : v;
+    if (from !== null) { const r = periodOf(from, businessToday()); if (!r) return Response.json({ error: "invalid_payload", message: "period is not one that is known" }, { status: 422 }); Object.assign(p, r); }
+    return answer(await invokeRead(env, member, ins[1] === "what-if" ? "insight.what_if" : `insight.${ins[1]}`, p));
   }
   if (request.method === "GET" && path === "/engine/reports/customer-sales") {
     const sp = url.searchParams, p: Record<string, unknown> = {};

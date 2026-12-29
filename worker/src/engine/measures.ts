@@ -187,12 +187,18 @@ export interface PriceReceipt { moveId: number; documentId: number | null; on: s
 export interface PriceChangeRow { itemId: number; itemName: string; unit: string; supplierId: number | null; supplierName: string | null; receipts: number; latest: PriceReceipt; baseline: PriceReceipt | null; changeMinor: number | null; changePercent: number | null; direction: "up" | "down" | "same" | null; note: string | null }
 export interface PriceChangeResult { costShown: boolean; since: string | null; rows: PriceChangeRow[]; withheld: string[]; measure: string }
 
+/** Everything that came in and was not turned back, oldest first, with whose bill it came in on. */
+export interface StockReceipt { id: number; item_id: number; name: string; unit: string; q: number; v: number; on: string; doc: number | null; sid: number | null; sname: string | null }
+export async function stockReceipts(env: Env, itemId?: number): Promise<StockReceipt[]> {
+  return many<StockReceipt>(env,
+    "SELECT m.id AS id, m.item_id AS item_id, i.name AS name, i.unit AS unit, m.quantity_milli AS q, m.value_minor AS v, m.occurred_on AS \"on\", m.source_document_id AS doc, d.party_id AS sid, p.name AS sname FROM eng_stock_move m JOIN eng_item i ON i.id = m.item_id LEFT JOIN eng_document d ON d.id = m.source_document_id LEFT JOIN eng_party p ON p.id = d.party_id WHERE m.kind = 'receive' AND m.value_minor > 0 AND NOT EXISTS (SELECT 1 FROM eng_stock_move r WHERE r.reverses_move_id = m.id)" + (itemId !== undefined ? " AND m.item_id = ?" : "") + " ORDER BY m.occurred_on, m.id",
+    ...(itemId !== undefined ? [itemId] : []));
+}
+
 export async function priceChange(env: Env, showStockValue: boolean, scope: { itemId?: number; since?: string }): Promise<PriceChangeResult> {
   const base = { costShown: showStockValue, since: scope.since ?? null, measure: "supplier_price_change" };
   if (!showStockValue) return { ...base, rows: [], withheld: ["what the products cost to buy, because this member may not see stock values"] };
-  const recs = await many<{ id: number; item_id: number; name: string; unit: string; q: number; v: number; on: string; doc: number | null; sid: number | null; sname: string | null }>(env,
-    "SELECT m.id AS id, m.item_id AS item_id, i.name AS name, i.unit AS unit, m.quantity_milli AS q, m.value_minor AS v, m.occurred_on AS \"on\", m.source_document_id AS doc, d.party_id AS sid, p.name AS sname FROM eng_stock_move m JOIN eng_item i ON i.id = m.item_id LEFT JOIN eng_document d ON d.id = m.source_document_id LEFT JOIN eng_party p ON p.id = d.party_id WHERE m.kind = 'receive' AND m.value_minor > 0 AND NOT EXISTS (SELECT 1 FROM eng_stock_move r WHERE r.reverses_move_id = m.id)" + (scope.itemId !== undefined ? " AND m.item_id = ?" : "") + " ORDER BY m.occurred_on, m.id",
-    ...(scope.itemId !== undefined ? [scope.itemId] : []));
+  const recs = await stockReceipts(env, scope.itemId);
   const groups = new Map<string, typeof recs>();
   for (const r of recs) { const k = `${r.item_id}/${r.sid ?? "none"}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(r); }
   const rows: PriceChangeRow[] = [];

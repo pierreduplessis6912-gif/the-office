@@ -150,7 +150,7 @@ export async function previewSupplierPrices(env: Env, input: { supplierId: numbe
 /** Another trusted supplier is only worth a mention when it is cheaper than the preferred one by at least this percent. It is a suggestion; nothing ever switches supplier on its own. */
 export const CHEAPER_MARGIN_PERCENT = 5;
 const divRound = (n: bigint, d: bigint): bigint => (2n * n + d) / (2n * d);
-const factorFor = (item: ItemProfile, unit: string): number | null => { const u = resolveUnit(item, unit); return u === null ? null : u === "stock" ? 1_000_000 : u.factorMicro; };
+export const factorFor = (item: ItemProfile, unit: string): number | null => { const u = resolveUnit(item, unit); return u === null ? null : u === "stock" ? 1_000_000 : u.factorMicro; };
 /** A cost per unit expressed per ONE stock unit, in thousandths of a cent (so two suppliers who sell in different units compare exactly, with no rounding to whole cents). */
 export function perStockMilliMinor(costMinor: number, factorMicro: number): number { return Number(divRound(BigInt(costMinor) * 1_000_000_000n, BigInt(factorMicro))); }
 
