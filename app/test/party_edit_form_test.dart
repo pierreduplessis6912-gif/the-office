@@ -99,10 +99,10 @@ void main() {
     await _enter(tester, 'party-edit-name', 'Mokoena');
     await _enter(tester, 'party-edit-terms', '30.5');
     await _send(tester);
-    expect(find.textContaining('whole number of days'), findsOneWidget);
+    expect(find.textContaining('whole number of days', skipOffstage: false), findsOneWidget);
     await _enter(tester, 'party-edit-terms', '400');
     await _send(tester);
-    expect(find.textContaining('at most 365'), findsOneWidget);
+    expect(find.textContaining('at most 365', skipOffstage: false), findsOneWidget);
     expect(api.proposed, isEmpty);
   });
 

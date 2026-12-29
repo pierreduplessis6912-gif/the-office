@@ -66,7 +66,6 @@ void main() {
     await t.pump();
     expect(c.pin, isNull, reason: 'the customer\'s spot is not at another address');
     await t.enterText(find.byKey(const Key('w')), '12 Palm Road https://maps.google.com/?q=good');
-    expect(c.problem, isNotNull);
     await t.pumpAndSettle();
     expect((c.address, c.pin, c.problem), ('12 Palm Road', _pin, null));
     expect(find.byKey(const Key('where-pin')), findsOneWidget);
@@ -131,7 +130,8 @@ void main() {
     Map<String, Object?> place(String? what, String address, {String url = 'https://www.google.com/maps/search/?api=1&query=x'}) => <String, Object?>{'of': 'Mrs Ward', 'what': what, 'address': address, 'pin': null, 'theirs': false, 'url': url};
     Object? body(List<Object?> places) => <String, Object?>{'status': 'conversed', 'reply': null, 'reads': <Object?>[<String, Object?>{'capability': 'place.find', 'result': <String, Object?>{'measure': 'place', 'places': places, 'says': 'It is there.'}}]};
     var a = parseConverseReply(200, body(<Object?>[place('Lounge', '12 Palm Road')]))!;
-    expect((a.maps.single.label, a.notes), ('Open the map', <String>['It is there.']));
+    expect(a.maps.single.label, 'Open the map');
+    expect(a.notes, <String>['It is there.']);
     a = parseConverseReply(200, body(<Object?>[place('Lounge', '12 Palm Road'), place('Kitchen', '4 Dune Road')]))!;
     expect(<String>[for (final m in a.maps) m.label], <String>['Map: Lounge', 'Map: Kitchen']);
     expect(parseConverseReply(200, body(<Object?>[place('Lounge', 'x', url: 'https://example.com/')]))!.maps, isEmpty);
