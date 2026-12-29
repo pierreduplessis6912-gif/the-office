@@ -1,18 +1,35 @@
 {
- "commit": "6ce9969",
- "when": "2026-12-29T18:54:31.551229+00:00",
+ "commit": "2bd1bc0",
+ "when": "2026-12-29T20:13:40.808430+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_line_test.dart: amounts are said as a person counts them (failed)",
+  "Expected: '19 m\u00b2'",
+  "Actual: '19 m2'",
+  "Which: is different.",
+  "Expected: 19 m\u00b2",
+  "Actual: 19 m2",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_line_test.dart: an order: what is open is asked first, amounts go by the box, and only what is chosen is sent (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"For Mrs Ward, 48 m\u00b2. 4.8 m\u00b2 more is on your",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/orb_everywhere_test.dart: every room has the orb, and it knows which one it is in (failed)",
+  "Expected: 'stock_now'",
+  "Actual: 'items'",
+  "Which: is different.",
+  "Expected: stock_now",
+  "Actual: items"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1050 tests passed."
+  "::error::1054 tests passed, 3 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
