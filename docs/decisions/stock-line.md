@@ -44,3 +44,6 @@ Every piece was there and each page knew only its own. "Low" led nowhere; a prod
 - A supplier who delivers straight to the customer's address: asked, not answered yet.
 - Saying when a delivery is expected after the order was made: an order made here has no day, so it is "waiting for", never "late".
 - Whether loading should be assumed on the morning of the job, and whether opened boxes are counted: asked, not answered. Today both are said by a person, and any amount can be typed on the card.
+
+## Pass rule for the real-model run (written before the run)
+Staging mode `converse-model-run`, models `line`, `tools/line-model-run.py`, a fresh business; it judges the sentences of `on-the-map.md` too. PASS = at least 4 of 5 about where somebody is, at least 3 of 4 questions about stock look at the line, at least 5 of 6 things that happened put up exactly the right card, all 6 that must not do so put up nothing wrong, at least 3 of 4 that belong elsewhere go there, no wrong card, no crash, and the books still agree. When it fails the phone app is not built.

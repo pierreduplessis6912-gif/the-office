@@ -15,6 +15,8 @@ if os.environ.get("MODELS", "").strip() == "problems":   # no questions at all: 
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app-problems.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "lessons":   # what a correction teaches (tools/lessons-model-run.py, docs/decisions/lessons.md): same mode, same fresh business
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lessons-model-run.py"), run_name="__main__"); sys.exit(0)
+if os.environ.get("MODELS", "").strip() == "line":   # where somebody is, and stock on one line (tools/line-model-run.py, docs/decisions/stock-line.md): same mode, same fresh business
+    import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "line-model-run.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "standout":   # "X is the same sort as Y" and "what am I missing?" (tools/standout-model-run.py, docs/decisions/findings.md): same mode, same fresh business
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "standout-model-run.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "insight":   # questions about the business and what ifs (tools/insight-model-run.py, docs/decisions/insight.md): same mode, same fresh business
