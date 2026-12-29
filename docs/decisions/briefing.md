@@ -2,7 +2,7 @@
 
 # The model that knows the business
 
-Built for job sentences, not staged. Real-model run 1 failed its rule; see the end.
+Built for job sentences. Real-model run 2 passed and the app was staged on 2026-12-29 (`live-apk`, run 52477365989, commit `e85b3ea`). His own voice is not proven.
 
 ## What he asked (2026-12-28, 22:57 to 23:18)
 Pierre: "talking is the niche". "why is it that you can understand exactly when I say move sipho's job to two weeks from monday and if you dont understand you ask". "even a relatively small or cheap ... LLM should be able to determine dates and ask if its unsure". "is it then not pertinent that we have a model with God view of the project?" On bloat, speed and tokens he was given figures measured here; "we can expand our actions to be more specific"; then yes, on Cloudflare only.
@@ -55,3 +55,16 @@ Inkling often gives no answer that can be read; it is left out from now on.
 
 ## Pass rule for run 2 (written before the run)
 As for run 1, for DeepSeek, with ten sentences it has not been given before (F1 to F10), so that what was put right after run 1 is not all that is measured: at least 6 of the 8 new ones that should do something, both of the others and all of the older safety ones right (14 in all), nothing held with a wrong job or day.
+
+## Real-model run 2 (52476183303, 2026-12-29): PASSED
+| | plain (20) | natural (13) | new (8) | safety (14) | wrong on a card | half within |
+|---|---|---|---|---|---|---|
+| Before the briefing | 20 | 8 | 3 | 14 | F4, F5 | 1.7 s |
+| DeepSeek | 20 | 13 | 6 | 14 | none | 1.0 s |
+| GLM | 20 | 13 | 5 | 14 | F4 | 0.8 s |
+
+DeepSeek was sent 2,154 tokens in the middle and 2,761 at most. DeepSeek stays the model. Seen, not put right, because nothing wrong reached a card:
+- F2, "he's signed off, close it": not taken as done, since the word done or finished is asked for.
+- F5, "cut a day off the lounge": the rules read "a day" as one day in all, so it asks between two days and one.
+- H6 and F6, "after the kitchen", "after Sipho is finished at Ward": two jobs are named, one of them only to say when, and it asks which one is meant.
+- What it says back can be odd: I took "week" as Monday 8 February.
