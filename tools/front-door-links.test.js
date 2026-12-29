@@ -8,7 +8,8 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   const env = { ...shared.env, BUSINESS_ID: undefined, BUSINESS_MODE: 'object', ENGINE_REHEARSAL: '1', SESSION_SECRET: 's'.repeat(40), ADMIN_KEY: 'k-admin', ADMIN_CONFIRM_KEY: 'k-confirm', ENVIRONMENT: 'staging' };
   const vault = new Map(), reads = [], copy = (v) => new Uint8Array(v).slice().buffer;
   env.OFFICE_VAULT = { get: async (k) => { reads.push(k); return vault.has(k) ? { arrayBuffer: async () => copy(vault.get(k)) } : null; }, put: async (k, v) => { vault.set(k, copy(v)); }, head: async () => null, delete: async (k) => { vault.delete(k); }, list: async () => ({ objects: [], truncated: false }) };
-  env.BUSINESS = { idFromName: (n) => n, get: (n) => { if (!objects.has(n)) objects.set(n, new app.BusinessObject(objectState(n.replace(/^business-/, '')), env)); return objects.get(n); } };
+  env.BUSINESS = { idFromName: (n) => n, get: (n) => { if (!objects.has(n)) objects.set(n, new app.BusinessObject(objectState(n.replace(/^business-/, '')), env)); const o = objects.get(n); return { fetch: async (r) => { if (broken && new URL(r.url).pathname.startsWith('/engine/share/')) return new Response('{}', { status: 500 }); const a = await o.fetch(r), to = a.headers.get('Location'); return to && a.status >= 300 && a.status < 400 && r.redirect !== 'manual' ? o.fetch(new Request(new URL(to, r.url), { headers: r.headers })) : a; } }; } };   // Cloudflare follows a redirect from an object by itself unless told not to (checked on its own runtime, 2026-12-29)
+  let broken = false;
   const ctx = { waitUntil: (p) => { Promise.resolve(p).catch(() => undefined); }, passThroughOnException() {} };
   const call = (path, { method = 'GET', body, headers = {} } = {}) => app.default.fetch(new Request('https://office.example' + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), env, ctx);
   const admin = { 'X-Admin-Key': 'k-admin', 'X-Admin-Confirm': 'k-confirm', 'X-Target-Business': B };
@@ -36,12 +37,13 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   const doc = await json(await call('/engine/export/share?record=document/1', { headers: me })), found = JSON.stringify(doc).match(/\/d\/[a-z0-9-]+/);
   if (found) { const inv = await call(found[0]); check(inv.status === 200, `a customer opens an invoice from its short link (${inv.status})`); } else check(false, `no short invoice link: ${JSON.stringify(doc).slice(0, 300)}`);
 
+  const pagesOf = (r) => (r.status === 303 ? r.headers.get('Location') : null), waitingPays = async () => ((await json(await call('/actions/pending', { headers: me }))).pending || []).filter((a) => a.type === 'engine.payment.record').length;
   // ---- "I've paid this", with a proof, as a browser sends it ----
   const proof = new FormData(); proof.set('proof', new Blob([new Uint8Array([255, 216, 255, 9])], { type: 'image/jpeg' }), 'pop.jpg');
   const said = await app.default.fetch(new Request(`https://office.example${found[0]}/paid`, { method: 'POST', headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0' }, body: proof }), env, ctx), after = await (await call(found[0])).text();
   const payWaits = ((await json(await call('/actions/pending', { headers: me }))).pending || []).find((a) => a.type === 'engine.payment.record');
   check(said.status === 303 && said.headers.get('Location') === found[0] && /You said this is paid/.test(after) && payWaits?.card.title === 'Is this money in your bank?' && payWaits.card.photos?.length === 1 && (await call(`/engine/evidence?photoId=${payWaits.card.photos[0]}`, { headers: me })).status === 200 && (await call(`/engine/evidence?photoId=${payWaits.card.photos[0]}`)).status === 401, `their word and their proof come all the way through and wait for the owner (${said.status} ${JSON.stringify(payWaits && payWaits.card.lines)})`);
-  check((await call(`${found[0]}/pdf`)).headers.get('Content-Type') === 'application/pdf' && (await call(`${found[0]}/paid`)).status === 404, 'the PDF has its own address, and saying it is never a link that a robot can open');
+  check((await call(`${found[0]}/pdf`)).headers.get('Content-Type') === 'application/pdf' && pagesOf(await call(`${found[0]}/paid`)) === found[0] && (await waitingPays()) === 1, 'the PDF has its own address; the address an answer goes to, opened again, is the page and says nothing');
 
   // ---- the picture under it, as a chat app fetches it: ready before anybody asks (2026-12-25: an invoice reached WhatsApp without one) ----
   const robot = { headers: { 'User-Agent': 'WhatsApp/2.24.25 A' } }, kept = () => [...vault.keys()].filter((k) => k.includes('previews/')), before = kept();
@@ -70,6 +72,17 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   check(pick.status === 303 && pick.headers.get('Location') === link && /You chose Option 2: Ash/.test(await (await call(link)).text()) && !!hers && hers.card.lines.some((l) => l.value === 'Option 2: Ash'), `her choice comes back to her page and waits for the owner (${pick.status} ${JSON.stringify(hers && hers.card.lines)})`);
   const direct = new URL(await (async () => { const S2 = kit.bundle('short-links.ts', 'front-door-short'); return (await S2.expand(new Request('https://office.example' + link), env)).url; })());
   check((await call(direct.pathname + '?sig=wrong&choose=1', { method: 'POST' })).status === 403, 'a link with a wrong signature takes no choice');
+
+  // ---- what the customer reads after a tap that went wrong, or one of ours that did ----
+  await propose('party.create', { kind: 'person', name: 'Mrs Late', roles: ['customer'] }); const late = (await json(await call('/engine/parties?name=Mrs%20Late', { headers: me }))).result.parties[0].id;
+  await propose('quotation.create', { partyId: late, issuedOn: '2026-12-20', currency: 'ZAR', lines: [{ description: 'Work', quantityMilli: 1000, unitPriceMinor: 50000, taxBp: 0 }] }); const asked = (await json(await call(`/engine/quotations?partyId=${late}`, { headers: me }))).result.quotations[0].id;
+  await propose('quotation.accept', { quotationId: asked }); await propose('quotation.invoice', { quotationId: asked, part: 'full' }); const theirs = (await json(await call(`/engine/invoices?partyId=${late}`, { headers: me }))).result.invoices[0].id;
+  const other = JSON.stringify(await json(await call(`/engine/export/share?record=document/${theirs}`, { headers: me }))).match(/\/d\/[a-z0-9-]+/)[0], notes = new FormData(); notes.set('proof', new Blob(['just words'], { type: 'text/plain' }), 'note.txt');
+  const wrong = await app.default.fetch(new Request(`https://office.example${other}/paid`, { method: 'POST', headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0' }, body: notes }), env, ctx), words = await wrong.text();
+  check(wrong.status === 422 && /not a photo or a PDF/.test(words) && !/no longer works/.test(words) && (await waitingPays()) === 1, `a proof that cannot be used says why, on the page (${wrong.status})`);
+  broken = true; const down = await call(other), sorry = await down.text(); broken = false;
+  check(down.status === 503 && /open it again/.test(sorry) && !/no longer works/.test(sorry), `trouble on our side is not called a dead link (${down.status})`);
+  check(/no longer works/.test(await (await call('/d/invoice-1-aaaaaaaaaa')).text()) && /no longer works/.test(await (await call(`${other}/other`)).text()), 'and a link that is not there still is');
 
   // ---- the register ----
   const rows = () => shared.db.prepare('SELECT id, name, status FROM businesses').all();

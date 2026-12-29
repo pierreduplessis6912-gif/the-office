@@ -69,7 +69,7 @@ export async function forwardToBusiness(request: Request, env: Env, businessId: 
   headers.delete("X-Target-Business");
   headers.set("X-Business-Id", businessId);
   try {
-    return await namespace.get(namespace.idFromName(objectNameFor(businessId)), { locationHint: "weur" }).fetch(new Request(request, { headers }));
+    return await namespace.get(namespace.idFromName(objectNameFor(businessId)), { locationHint: "weur" }).fetch(new Request(request, { headers, redirect: "manual" }));   // "go and look there" is for the browser: left to itself the platform follows it INSIDE the business, where a short address means nothing (a customer who had just said yes read "This link no longer works", 2026-12-29)
   } catch (error) {
     // An object that throws would otherwise reach the person as Cloudflare's bare "error code: 1101". The reason is logged for everyone and shown only to a caller holding the admin key.
     const reason = String((error as { message?: string } | null)?.message ?? error).slice(0, 400);

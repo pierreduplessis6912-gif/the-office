@@ -46,7 +46,7 @@ import { takeSnapshot } from "./backup";
 import { readOnlyRefusal } from "./freeze";
 import { adminTargetBusiness, callBusiness, forwardToBusiness, routeRequest } from "./routing";
 import { isBusinessId, lookupAccessForEmail, normaliseEmail } from "./directory";
-import { expand, isShortPath, linkEnded } from "./short-links";
+import { answerShort, expand, isShortPath } from "./short-links";
 import { cardOff, expandCard, isCardPath } from "./card-link";
 import { handlePlace } from "./map-place";
 import { handleCardDoor, handleCardPhoto, handlePublicCard, isCardDoor, isCardPhotoDoor, isPublicCard } from "./engine-card";
@@ -4317,7 +4317,7 @@ export default {
     // A short link to a customer's document (short-links.ts): the same request with its long address, checked exactly as the long one is. Whatever stops it, the person reads plain words.
     if (isShortPath(new URL(request.url).pathname)) {
       const long = await expand(request, env), opened = long === null ? null : await answerRequest(long, env, ctx);
-      return opened?.ok || opened?.status === 303 ? opened : linkEnded(env);
+      return answerShort(request, env, opened);
     }
     if (isCardPath(new URL(request.url).pathname)) {
       const card = await expandCard(request, env), opened = card === null ? null : await answerRequest(card, env, ctx);

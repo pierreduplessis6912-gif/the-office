@@ -832,12 +832,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Turning it on for staging](docs/decisions/notifications.md) (new)
 - [Not built and not proven](docs/decisions/notifications.md) (new)
 
-### [paying](docs/decisions/paying.md): Where customers pay, and saying that they did (4 sections, listed 2026-12-28)
+### [paying](docs/decisions/paying.md): Where customers pay, and saying that they did (5 sections, listed 2026-12-28)
 
 - [What he decided (2026-12-28)](docs/decisions/paying.md) (new)
 - [Where they pay](docs/decisions/paying.md) (new)
 - [I've paid this](docs/decisions/paying.md) (new)
 - [Not built](docs/decisions/paying.md) (new)
+- [After the tap (2026-12-29)](docs/decisions/paying.md) (new)
 
 ### [order-from-quote](docs/decisions/order-from-quote.md): Ordering what an accepted quotation needs, less what is in stock (5 sections, listed 2026-12-28)
 

@@ -25,3 +25,10 @@ Pierre, 18:49: should the step after the 80% be set off "with a tap from the wha
 - Reading the amount and reference off a proof to point out a difference.
 - Paying by card or instant EFT on the page.
 - Another choice of accounts for one single invoice.
+
+## After the tap (2026-12-29)
+Pierre, 16:54, with a picture: a customer who tapped "Yes, please go ahead" or "I've paid this" read "This link no longer works".
+- **Cause.** The answer was kept, and the reply was "go and look at the page again". That is for the customer's browser. Cloudflare follows it by itself when a request to a business's object does not say otherwise, and inside the business a short address means nothing, so it came back as not found. Checked on Cloudflare's own runtime: `follow` gives 404, `manual` gives the 303. What they said was not lost. `forwardToBusiness` (`worker/src/routing.ts`) now always says `manual`.
+- **Why no test saw it.** The stand-in for the object handed the reply back as it was. In `tools/front-door-links.test.js` it now follows it as Cloudflare does.
+- **Found beside it, same words.** A proof that is too big or no picture now says so on the page. The address an answer was sent to, opened again (a reload), is the page. Trouble on our side says "Nothing is wrong with your link. Please open it again in a minute." Only a link that has ended, was stopped or never was says "no longer works" (`answerShort`, `worker/src/short-links.ts`).
+- Not proven: on a real phone.

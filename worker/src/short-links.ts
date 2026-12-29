@@ -44,6 +44,16 @@ export async function expand(request: Request, env: Env, now = Date.now()): Prom
   } catch { return null; }   // no table yet: no link was ever made
 }
 
+const plainPage = (env: Env | undefined, status: number, title: string, words: string): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><body style="font-family:system-ui,sans-serif;background:#F6F1E9;color:#2B2622;margin:0;padding:18vh 24px;text-align:center"><h1 style="font-size:22px">${title}</h1><p>${words}</p>${madeWithHtml(officeSite(env))}</body></html>`,
+  { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
 /** What a person sees when a link no longer opens: plain words, and nothing about why or whose it was. */
-export const linkEnded = (env?: Env): Response => new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>This link no longer works</title><body style="font-family:system-ui,sans-serif;background:#F6F1E9;color:#2B2622;margin:0;padding:18vh 24px;text-align:center"><h1 style="font-size:22px">This link no longer works</h1><p>Please ask the business that sent it to you for a new one.</p>${madeWithHtml(officeSite(env))}</body></html>`,
-  { status: 404, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
+export const linkEnded = (env?: Env): Response => plainPage(env, 404, "This link no longer works", "Please ask the business that sent it to you for a new one.");
+
+/** What goes back to the customer: the page itself, the way back to it after an answer, or what is wrong with what they sent (a proof too big). Our own trouble is never called a dead link: they would ask for a new one that fails the same way. */
+export async function answerShort(request: Request, env: Env, opened: Response | null): Promise<Response> {
+  if (opened?.ok || opened?.status === 303 || (opened?.status === 422 && /^text\/html/.test(opened.headers.get("Content-Type") ?? ""))) return opened;
+  const again = new URL(request.url).pathname.match(/^(\/d\/[a-z0-9-]{10,80})\/(?:choose|paid)$/);
+  if (request.method === "GET" && again) return new Response(null, { status: 303, headers: { Location: again[1], "Cache-Control": "no-store" } });   // the address an answer was sent to, opened again (a reload, a tab brought back): the page, and nothing is said twice
+  if (opened && opened.status >= 500) return plainPage(env, 503, "That did not go through", "Nothing is wrong with your link. Please open it again in a minute.");
+  return linkEnded(env);
+}
