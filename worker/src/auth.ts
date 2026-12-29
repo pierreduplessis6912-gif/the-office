@@ -864,6 +864,7 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/engine\/card$/ },   // any member may see and send the business card: it is made to be handed out; changing it is a held change (business.manage)
   { method: "GET", path: /^\/engine\/card\/photo$/ },   // the photo of the business's own printed card, seen by whoever may send it
   { method: "POST", path: /^\/engine\/problem$/ },   // any member: a screen that broke on their phone says so itself; it holds nothing of the business (app-problems.ts)
+  { method: "GET", path: /^\/engine\/lesson$/ },   // what a card may teach: answered only to somebody who may approve that card (checked when it runs)
   { method: "GET", path: /^\/engine\/glossary$/ },   // any member: the business's own words
   { method: "POST", path: /^\/engine\/glossary$/ },   // a member's own act, direct and attributed, like any memory
   { method: "GET", path: /^\/engine\/memory$/ },   // any member: each memory is shown only to someone who may see the record it is about (checked when it runs)

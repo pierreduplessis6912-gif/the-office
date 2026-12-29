@@ -550,7 +550,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   const note = withNoteBack ? String(obj.note) : "";
   // the asker's own screen can make a quote: it gets what was said, to work on, and nothing is held (quote-said.ts)
   if (s.id === "quotation.create" && !quiet && member.opens?.includes("quote")) return { kind: "quote", understood, quote: await quoteForPage(env, member, payload as Parameters<typeof quoteForPage>[2]) };
-  const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload, transcript: text, source: "app", interpreter: "model" });
+  const proposed = await proposeCapabilityAs(env, member, { capability: s.id, payload, transcript: whole, source: "app", interpreter: "model" });
   return proposed.status === "held" ? { kind: "held", understood, actionId: proposed.actionId, message: `${proposed.message}${note}` } : { kind: "refused", understood, code: proposed.code, message: proposed.message };
 }
 

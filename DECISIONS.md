@@ -21,6 +21,14 @@ priority. Nothing here is less real or less authoritative than
 
 Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECISIONS.md`; "was line N" refers to it. Search a heading here, open its part.
 
+### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (5 sections, listed 2026-12-29)
+
+- [What he asked](docs/decisions/lessons.md) (new)
+- [Their own words are in the briefing](docs/decisions/lessons.md) (new)
+- [Should I remember that?](docs/decisions/lessons.md) (new)
+- [Not built](docs/decisions/lessons.md) (new)
+- [Pass rule for the real-model run (written before the run)](docs/decisions/lessons.md) (new)
+
 ### [strategy-and-philosophy](docs/decisions/strategy-and-philosophy.md): pinned ideas, the UX vision, go-to-market, the Succession reframe, direction given by Pierre (10 sections)
 
 - [Why `characters` is a separate table, not a `type` column on `customers`](docs/decisions/strategy-and-philosophy.md) (was line 20)

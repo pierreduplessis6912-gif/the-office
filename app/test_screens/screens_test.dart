@@ -13,13 +13,16 @@ import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
 import 'package:the_office/core/ui/drill_sheet.dart' show DrillAction;
+import 'package:the_office/core/ui/lesson_offer.dart';
 import 'package:the_office/core/ui/orb_view.dart';
 import 'package:the_office/core/ui/trouble.dart';
 import 'package:the_office/data/phone_alerts.dart';
 import 'package:the_office/core/ui/day_field.dart';
 import 'package:the_office/data/phone_calendar.dart';
 import 'package:the_office/data/speech_input.dart';
+import 'package:the_office/data/glossary.dart';
 import 'package:the_office/engine/daily_summary.dart';
+import 'package:the_office/engine/engine_api.dart' show EngineResponse, FixtureEngineApi;
 import 'package:the_office/engine/http_engine_api.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
@@ -63,6 +66,15 @@ class _Phone {
 }
 
 const List<_Phone> phones = <_Phone>[_Phone('small', Size(360, 640), 1), _Phone('large', Size(412, 892), 1), _Phone('letters', Size(360, 740), 1.3)];
+
+/// An engine with one thing to learn: the real one only finds it with a model.
+class _Teaches extends FixtureEngineApi implements GlossaryWriter {
+  _Teaches() : super(<String, EngineResponse>{});
+  @override
+  Future<EngineResponse> read(String path) async => const EngineResponse(200, <String, Object?>{'lesson': <String, Object?>{'term': 'the fancy lady', 'meaning': 'Dube Interiors, the kitchen'}});
+  @override
+  Future<EngineResponse> saveWord(String term, String meaning) async => const EngineResponse(200, <String, Object?>{});
+}
 
 class Camera {
   Camera(this.t, this.phone, this.name);
@@ -468,6 +480,10 @@ final Map<String, Scene> scenes = <String, Scene>{
   '90 small orb': (c) async {
     await c.record('document', 'invoice');
     await c.tap(find.byKey(const Key('orb-button')));
+    await c.shoot();
+  },
+  '106 remember that': (c) async {
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: LessonOffer(api: _Teaches(), actionId: 7)))));
     await c.shoot();
   },
   '91 words kept': (c) => c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: UnclearView(canSpeak: true, onTryAgain: () {}, onBack: () {}, kept: 'Quote Mrs Naidoo for forty square metres of vinyl in the lounge at R385 a metre, plus fitting', onSendAgain: () {}))).then((_) => c.shoot()),

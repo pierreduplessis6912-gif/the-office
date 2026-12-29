@@ -11,6 +11,7 @@ import '../office_theme.dart';
 import '../page_scope.dart';
 import 'card_lines.dart';
 import 'drill_sheet.dart';
+import 'lesson_offer.dart';
 
 enum ApprovalChoice { approved, notDone, later }
 
@@ -49,6 +50,7 @@ class _ApprovalHereState extends State<ApprovalHere> {
   bool _open = false;
   String? _note;
   String? _outcome;
+  bool _approved = false;
 
   @override
   void initState() {
@@ -83,6 +85,7 @@ class _ApprovalHereState extends State<ApprovalHere> {
       _working = false;
       if (out.ok) {
         _outcome = out.message;
+        _approved = approve;
       } else {
         _note = out.message;
       }
@@ -98,7 +101,15 @@ class _ApprovalHereState extends State<ApprovalHere> {
     final card = _card;
     if (card == null) return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(widget.fallback, key: const Key('here-elsewhere'), style: quiet));
     final outcome = _outcome;
-    if (outcome != null) return Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(outcome, key: const Key('here-outcome'), style: const TextStyle(fontSize: 16, color: OfficeColors.ink)));
+    if (outcome != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(outcome, key: const Key('here-outcome'), style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
+          if (_approved && !widget.sheet) LessonOffer(api: widget.approvable.api, actionId: widget.approvable.actionId),
+        ]),
+      );
+    }
     final what = Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       DrillStory(card.title),
       CardLines(card: card, approvable: widget.approvable, enabled: !_working, onOpen: (v) => setState(() => _open = v), onCard: (c) => setState(() {

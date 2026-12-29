@@ -60,7 +60,7 @@ async function otherDays(v: Record<string, string | number | boolean>, c: BuildC
   const j = found.one, rules = await ruleDays(j, c); if (!c.meant) return { out: rules, note: "" };
   // moved with nothing said about how long: the rules leave the last day to the engine, so it is worked out here to hold the two side by side
   const read = !asked(rules) && rules.scheduledOn !== null && rules.endsOn === undefined ? { ...rules, ...meantDays({ start: rules.scheduledOn, said: "", talk: "" }, j) } : rules;
-  const a = agreed(read, meantDays(c.meant, j), c.days, { scheduledOn: j.scheduledOn, endsOn: j.endsOn, ...(j.weekends ? { weekends: true as const } : {}) });
+  const a = agreed(read, meantDays(c.meant, j), c.days, { scheduledOn: j.scheduledOn, endsOn: j.endsOn, ...(j.weekends ? { weekends: true as const } : {}) }, c.meant.words);
   return { out: asked(a.out) ? a.out : { jobId: j.id, ...a.out }, note: a.note };
 }
 async function ruleDays(j: JobView, c: BuildContext): Promise<({ jobId: number } & Days) | Asked> {
@@ -105,15 +105,19 @@ export function meantDays(m: Meant, j: Pick<JobView, "scheduledOn" | "endsOn" | 
 const full = (d: Days): string => (d.scheduledOn === null ? "off the calendar" : `${dayName(d.scheduledOn)}${d.endsOn ? ` to ${dayName(d.endsOn)}${d.weekends ? ", weekends too" : ""}` : ""}`);
 const alike = (a: Days, b: Days): boolean => a.scheduledOn === b.scheduledOn && (a.endsOn ?? null) === (b.endsOn ?? null) && (a.weekends === true) === (b.weekends === true);
 /** The two readings, side by side. The same: it goes on. Two different days: the person is asked which. Words only the model could place: its reading is taken and said back. Days that nobody said are never the model's to add. [was] is a job's days now. */
-export function agreed(rules: Days | Asked, meant: Days | null, read: DaysRead | undefined, was: Days | null): { out: Days | Asked; note: string } {
+export function agreed(rules: Days | Asked, meant: Days | null, read: DaysRead | undefined, was: Days | null, words: readonly string[] = []): { out: Days | Asked; note: string } {
   if (meant === null) return { out: rules, note: "" };
   if (asked(rules)) {
     if (read?.oneOf && meant.scheduledOn !== null && read.oneOf.includes(meant.scheduledOn)) return { out: meant, note: ` I took it as ${full(meant)}.` };
-    if (read?.unplaced === undefined) return { out: rules, note: "" };
+    // no day the rules know of, but a word of the business's own: what it means was in the briefing
+    const own = read?.ask === null && Object.keys(read.days).length === 0 ? words[0] : undefined, placed = read?.unplaced ?? own;
+    if (placed === undefined) return { out: rules, note: "" };
     if (was && alike(was, meant)) return { out: rules, note: "" };
-    return { out: meant, note: ` I took "${read.unplaced}" as ${full(meant)}.` };
+    return { out: meant, note: ` I took "${placed}" as ${full(meant)}.` };
   }
   const { jobId: _id, ...said } = rules as Days & { jobId?: number }; void _id;
+  // the first day is agreed and nobody said how long, but for a word of the business's own ("the usual"): that is what it means
+  if (words.length > 0 && !alike(said, meant) && said.scheduledOn === meant.scheduledOn && read?.days.count === undefined && read?.days.endsOn === undefined && read?.days.more === undefined) return { out: meant, note: ` I took it as ${full(meant)}.` };
   return alike(said, meant) ? { out: said, note: "" } : { out: askInstead("invalid_input", `Do you mean ${full(meant)}, or ${full(said)}?`), note: "" };
 }
 /** The job the model pointed at, only when what was said points there too: more words of the sentence fit it than any other open job. As many fit another one: asked. */
@@ -142,7 +146,8 @@ export const JOB_SPEECH: readonly Speech[] = [
       const d = r?.days ?? {}, anything = Object.keys(d).some((k) => k !== "none"), what = withoutDays(String(v.description), today);
       const rules = r?.ask ? askInstead("invalid_input", r.ask) : anything && d.on === undefined ? askInstead("invalid_input", WHICH_DAY) : d.on === undefined ? null : span(d.on, d, d.weekends === true);
       // no day was said: one the model put there is not taken
-      const a = rules === null ? { out: {}, note: "" } : meant ? agreed(rules, meantDays(meant, null), r, null) : { out: rules, note: "" };
+      const own = rules === null && meant?.words?.length ? askInstead("invalid_input", WHICH_DAY) : null, theirs = own && meantDays(meant!, null);
+      const a = own && theirs ? agreed(own, theirs, r, null, meant!.words) : rules === null ? { out: {}, note: "" } : meant ? agreed(rules, meantDays(meant, null), r, null, meant.words) : { out: rules, note: "" };
       if (asked(a.out)) return a.out;
       const at = a.out, end = (at as { endsOn?: string | null }).endsOn;
       // a job has days and no times: a time that was said stays in its words, where it can be seen

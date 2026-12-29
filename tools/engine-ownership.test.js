@@ -98,7 +98,7 @@ module.exports = kit.guard('engine ownership', async ({ check }) => {
     }
   }
   check(r3bad.length === 0, `R3: engine files import from outside the engine only ../types, ../atomic, ../capability-contract, ../still-waiting and ../model-routes, never a package or any other module${r3bad.length ? ' [VIOLATIONS: ' + r3bad.join('; ') + ']' : ''}`);
-  const PINNED_OUT = { '../atomic': ['atomically'], '../capability-contract': ['CapabilityContract', 'CapabilityRequest', 'CapabilityResult', 'ConfirmedAction'], '../model-routes': ['chat'], '../types': ['Env'], '../still-waiting': ['stillWaiting'] };
+  const PINNED_OUT = { '../atomic': ['atomically'], '../capability-contract': ['CapabilityContract', 'CapabilityRequest', 'CapabilityResult', 'ConfirmedAction'], '../model-routes': ['chat'], '../types': ['Env'], '../still-waiting': ['declinedJustBefore', 'heldAction', 'stillWaiting'] };
   const got = Object.fromEntries(Object.entries(outside).map(([m, s]) => [m, [...s].sort()]));
   check(JSON.stringify(Object.keys(got).sort()) === JSON.stringify(Object.keys(PINNED_OUT).sort()), `R3: the legacy modules the engine depends on are exactly ${Object.keys(PINNED_OUT).join(', ')} [seen: ${JSON.stringify(got)}]`);
 
