@@ -8,6 +8,7 @@ import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart' show DrillAction;
+import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../data/finder.dart';
 import '../../data/insight.dart';
 import '../../data/orb_asker.dart';
@@ -69,7 +70,10 @@ class _InsightPageState extends State<InsightPage> {
   /// What was kept says nothing before a job is finished with its costs in, and is not for everybody: then it opens on sales.
   Future<void> _open() async {
     final start = widget.start;
-    if (start != null) return _go(start);
+    if (start != null) {
+      await _go(start);
+      return;
+    }
     setState(() => _busy = true);
     var (a, why) = await _read(const InsightAsk.kept());
     if (a == null || a.count == 0) {

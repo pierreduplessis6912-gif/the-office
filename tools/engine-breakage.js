@@ -134,7 +134,7 @@ const MUTATIONS = [
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: unfinished jobs are counted", find: "done = all.filter((j) => j.done), use", replace: "done = all, use" },
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: cost is told to anybody", find: "if (!seesCost && NEEDS_COST.includes(q.look)) throw", replace: "if (false) throw" },
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: the cents of rounding are lost", find: "if (off !== 0 && out.length)", replace: "if (false)" },
-  { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: names where names say nothing", find: "few = weight(each.slice(0, 3)) >= weight(each) * 0.6", replace: "few = true" },
+  { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: names where names say nothing", find: "&& weight(each.slice(0, 3)) >= weight(each) * 0.6;", replace: ";" },
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: a new quote is a no already", find: "all.filter((x) => x.answer !== \"waiting\").map", replace: "all.map" },
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: a whole month against part of one", find: "to: r.to === endOf(r.to) ? iso(ty, tm - n + 1, 0) : iso(", replace: "to: iso(" },
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: a split that means nothing", find: "if (!CAN[q.look].includes(q.by)) why", replace: "if (false) why" },
