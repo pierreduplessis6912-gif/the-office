@@ -29,9 +29,9 @@ class PhotoKinds extends StatelessWidget {
   final List<PhotoKind> kinds;
   final void Function(EngineCaptureFile file, String of) onAdd;
 
-  Future<PhotoKind?> _which(BuildContext context, String title, List<PhotoKind> among) async => among.length == 1
-      ? among.single
-      : showModalBottomSheet<PhotoKind>(
+  Future<PhotoKind?> _which(BuildContext context, String title, List<PhotoKind> among) async {
+    if (among.length == 1) return among.single;
+    return showModalBottomSheet<PhotoKind>(
           context: context,
           isScrollControlled: true,
           builder: (c) => SafeArea(
@@ -44,6 +44,7 @@ class PhotoKinds extends StatelessWidget {
             ),
           ),
         );
+  }
 
   Future<void> _take(BuildContext context, List<PhotoKind> among) async {
     final k = await _which(context, 'Damage to what?', among);
