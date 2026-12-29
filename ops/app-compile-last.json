@@ -1,23 +1,18 @@
 {
- "commit": "4084c5b",
- "when": "2026-12-29T18:42:58.036997+00:00",
+ "commit": "f6e9127",
+ "when": "2026-12-29T18:48:28.318268+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/party_edit_form_test.dart: nothing changed, an empty name and a term that is not whole days are not sent (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _TextContainingWidgetFinder:<Found 0 widgets with text containing whole number of days:",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::1049 tests passed, 1 failed."
+  "\ud83c\udf89 1050 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
