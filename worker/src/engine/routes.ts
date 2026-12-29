@@ -378,10 +378,10 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       throw e;
     }
   }
-  if (request.method === "POST" && (path === "/engine/quotes/draft" || path === "/engine/quotes/products" || path === "/engine/quotes/reopen" || path === "/engine/quotes/next" || path === "/engine/quotes/material")) {   // the page a quote is made on (quote-draft.ts): it only works things out, nothing is kept
+  if (request.method === "POST" && (path === "/engine/quotes/draft" || path === "/engine/quotes/products" || path === "/engine/quotes/reopen" || path === "/engine/quotes/next" || path === "/engine/quotes/material" || path === "/engine/stock/order-plan")) {   // the page a quote is made on (quote-draft.ts): it only works things out, nothing is kept
     const b = await request.json().catch(() => null);
     if (!b || typeof b !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
-    return answer(await invokeRead(env, member, path.endsWith("/draft") ? "quotes.draft" : path.endsWith("/reopen") ? "quotes.reopen" : path.endsWith("/next") ? "quotes.next" : path.endsWith("/material") ? "quotes.material" : "quotes.products", b));
+    return answer(await invokeRead(env, member, path.endsWith("/order-plan") ? "stock.order_plan" : path.endsWith("/draft") ? "quotes.draft" : path.endsWith("/reopen") ? "quotes.reopen" : path.endsWith("/next") ? "quotes.next" : path.endsWith("/material") ? "quotes.material" : "quotes.products", b));
   }
   // Photos to show with a quote (quote-photos.ts): what a person says about one is their own act, recorded at once and attributed; it changes no figure.
   if (request.method === "GET" && path === "/engine/quotes/photos") return answer(await invokeRead(env, member, "quotes.photos", {}));
@@ -440,6 +440,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const q = (k: string) => url.searchParams.get(k), num = (k: string) => (q(k) !== null ? { [k]: /^\d+$/.test(q(k) as string) ? Number(q(k)) : q(k) } : {});
     return answer(await invokeRead(env, member, "stock.count_plan", { ...(q("on") !== null ? { on: q("on") } : {}), ...num("locationId"), ...num("limit") }));
   }
+  if (request.method === "GET" && path === "/engine/stock/line") return answer(await invokeRead(env, member, "stock.line", {}));
   if (request.method === "GET" && path === "/engine/stock/reorder") return answer(await invokeRead(env, member, "stock.reorder_suggestions", {}));
   if (request.method === "GET" && path === "/engine/stock/ledger") {
     const q = (k: string) => url.searchParams.get(k);

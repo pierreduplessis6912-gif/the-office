@@ -208,7 +208,8 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
   final here = spots.where((s) => s.quantityMilli > 0).toList();
   if (here.isEmpty) return _say(context, 'There is none of $itemName in stock to issue.');
   final qty = TextEditingController();
-  final job = TextEditingController();
+  final job = TextEditingController(); int? jobId; List<JobEntry> jobs = <JobEntry>[]; try { final r = await api.jobs(); jobs = parseJobList(r.status, r.body) ?? jobs; } catch (_) {}   // chosen from the open jobs, not typed
+  if (!context.mounted) return;
   var from = here.first.id;
   var reason = 'job';
   final ok = await showDialog<bool>(
@@ -238,7 +239,7 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
               ],
               onChanged: (v) => setInner(() => reason = v ?? 'job'),
             ),
-            if (reason == 'job') TextField(key: const Key('issue-job'), controller: job, decoration: const InputDecoration(labelText: 'Which job (its reference)')),
+            if (reason == 'job') jobs.isEmpty ? TextField(key: const Key('issue-job'), controller: job, decoration: const InputDecoration(labelText: 'Which job (its reference)')) : DropdownButtonFormField<int>(isExpanded: true, key: const Key('issue-which-job'), decoration: const InputDecoration(labelText: 'Which job'), initialValue: jobId, items: [for (final j in jobs) DropdownMenuItem<int>(value: j.id, child: Text('${j.customer}, ${j.description}', overflow: TextOverflow.ellipsis))], onChanged: (v) => setInner(() => jobId = v)),
           ]),
         ),
         actions: [
@@ -252,8 +253,8 @@ Future<void> showIssueDialog(BuildContext context, EngineApi api, {required int 
   final jobRef = job.text.trim();
   if (ok != true || !context.mounted) return;
   if (milli == null || milli < 1) return _say(context, 'Type how much as a number above zero, for example 2.5.');
-  if (reason == 'job' && jobRef.isEmpty) return _say(context, 'Name the job it is for.');
-  await _send(context, api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': reason, if (reason == 'job') 'jobRef': jobRef}, 'Issue $itemName');
+  if (reason == 'job' && jobRef.isEmpty && jobId == null) return _say(context, 'Name the job it is for.');
+  await _send(context, api, 'stock.issue', <String, Object?>{'itemId': itemId, 'locationId': from, 'quantityMilli': milli, 'issuedOn': _today(clock), 'reason': reason, if (reason == 'job' && jobId != null) 'jobId': jobId else if (reason == 'job') 'jobRef': jobRef}, 'Issue $itemName');
 }
 
 /// Stock moved from one location to another (no change in value).

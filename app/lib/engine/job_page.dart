@@ -15,6 +15,7 @@ import '../data/papers.dart';
 import '../data/place.dart';
 import '../data/orb_asker.dart';
 import '../features/quoting/after_yes_page.dart';
+import '../features/stock/stock_acts.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -169,9 +170,16 @@ class _JobView extends StatelessWidget {
             ),
           if (j.time.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Total ${hoursText(j.labourMinutes)}${j.labourCostMinor == null ? '' : ' · labour cost ${randFromMinor(j.labourCostMinor!)}'}', key: const Key('job-time-total'), style: const TextStyle(fontWeight: FontWeight.w600))),
           _heading('STOCK'),
+          if (j.stockHeld.isNotEmpty || j.stockIssued.isNotEmpty) Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              if (j.stockHeld.isNotEmpty && j.status == 'open') FilledButton.icon(key: const Key('job-load'), onPressed: () => loadTheJob(context, api, j.id), icon: const Icon(Icons.local_shipping_outlined), label: const Text('Load what is here for it')),
+              if (j.stockIssued.isNotEmpty) OutlinedButton.icon(key: const Key('job-came-back'), onPressed: () => whatCameBack(context, api, j.id), icon: const Icon(Icons.undo, size: 18), label: const Text('Something came back')),
+            ]),
+          ),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(key: const Key('job-issue-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: true), icon: const Icon(Icons.output_outlined), label: const Text('Issue stock to this job')),
-            OutlinedButton.icon(key: const Key('job-hold-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: false), icon: const Icon(Icons.bookmark_border), label: const Text('Hold stock for this job')),
+            OutlinedButton.icon(key: const Key('job-issue-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: true), icon: const Icon(Icons.output_outlined), label: const Text('Take one product out')),
+            OutlinedButton.icon(key: const Key('job-hold-stock'), onPressed: () => showJobStockDialog(context, api, job: j, issue: false), icon: const Icon(Icons.bookmark_border), label: const Text('Keep one product for it')),
           ]),
           if (j.stockIssued.isEmpty && j.stockHeld.isEmpty) const Padding(padding: EdgeInsets.only(top: 8), child: Text('No stock has been issued or held for this job.', key: Key('job-no-stock'))),
           if (j.stockHeld.isNotEmpty) ...[

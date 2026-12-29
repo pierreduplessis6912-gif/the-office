@@ -20,6 +20,8 @@ import type { PayAccount } from "./brand";
 import { claimOfAction } from "./pay-claims";
 import { accountLines, payWarning } from "./pay-to";
 import { orderCard, type OrderAllInput } from "./quote-order";
+import { materialCard, type JobMaterialInput } from "./job-material";
+import { stockOrderCard, type StockOrderInput } from "./stock-order";
 import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
 import { quotationLines, quotationSummary } from "./quotations";
 import { offerOf, optionName, type OtherOption } from "./quote-other";
@@ -64,7 +66,7 @@ export const TITLES: Record<string, string> = {
   "engine.case.edit": "Correct a service case", "engine.asset.edit": "Correct a vehicle or tool", "engine.case.open": "Open a service case", "engine.case.assign": "Put someone on a service case", "engine.case.resolve": "Close a service case",
   "engine.asset.register": "Add a vehicle or tool", "engine.asset.service": "Record a service", "engine.asset.retire": "A vehicle or tool is gone", "engine.timeoff.record": "Record time off", "engine.timeoff.cancel": "Cancel time off",
   "engine.item.create": "Add a stock item", "engine.item.revise": "Change a stock item", "engine.item.price": "Set a selling price", "engine.location.create": "Add a place for stock", "engine.stock.receive": "Put goods into stock",
-  "engine.stock.issue": "Take stock out", "engine.stock.transfer": "Move stock", "engine.stock.relot": "Split a lot", "engine.stock.adjust": "Adjust stock", "engine.stock.reverse": "Undo a stock movement", "engine.stock.reserve": "Set stock aside",
+  "engine.stock.issue": "Take stock out", "engine.stock.order": "Order what is needed", "engine.job.load": "Load the job", "engine.job.returned": "What came back", "engine.stock.transfer": "Move stock", "engine.stock.relot": "Split a lot", "engine.stock.adjust": "Adjust stock", "engine.stock.reverse": "Undo a stock movement", "engine.stock.reserve": "Set stock aside",
   "engine.stock.release": "Let go of stock set aside", "engine.stock.return": "Take returned goods back",
 };
 
@@ -364,6 +366,8 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     const { bankAccounts, ...rest } = payload;
     return { title: Object.keys(rest).length ? title : "Change your bank details", lines: [...await linesOf(names, rest, where), ...await accountLines(env, bankAccounts as PayAccount[] | null)] };
   }
+  if (type === "engine.stock.order") return { title, lines: await stockOrderCard(env, payload as unknown as StockOrderInput, (minor) => money(minor, payload.currency), dateWords) };
+  if (type === "engine.job.load" || type === "engine.job.returned") return { title, lines: await materialCard(env, payload as unknown as JobMaterialInput, type === "engine.job.returned", dateWords) };
   if (type === "engine.quotation.order") return { title, lines: await orderCard(env, payload as unknown as OrderAllInput, (minor) => money(minor, payload.currency), dateWords) };
   if (type === "engine.quotation.invoice") {   // which part it is, then the invoice itself
     const { part, percent, amountMinor, ...rest } = payload;

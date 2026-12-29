@@ -125,7 +125,7 @@ void main() {
       (rooms.quotes, const <String>[], 'quotes'),
       (rooms.jobs, <String>['jobs', 'off', 'assets'], 'jobs'),
       (rooms.money, const <String>[], 'invoices'),
-      (rooms.stock, <String>['items', 'orders', 'deliveries'], 'items'),
+      (rooms.stock, <String>['stock_now', 'items', 'orders', 'deliveries'], 'stock_now'),
       (rooms.inbox, const <String>[], 'inbox'),
       (rooms.attention, <String>['attention', 'review'], 'attention'),
       (rooms.settings, const <String>[], 'settings'),

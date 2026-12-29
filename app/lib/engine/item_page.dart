@@ -7,6 +7,8 @@ import '../core/plain_words.dart';
 import '../core/records_changed.dart';
 import '../core/ui/goes_with.dart';
 import '../slice_model.dart' show randFromMinor;
+import '../data/stock_line.dart' show StockLineApi;
+import '../features/stock/item_line.dart';
 import 'assistant_model.dart' show quantityFromMilli;
 import 'engine_api.dart';
 import 'item_edit_page.dart';
@@ -174,6 +176,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
           OutlinedButton.icon(key: const Key('item-edit'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ItemEditPage(api: widget.api, itemId: widget.itemId, item: it))), icon: const Icon(Icons.edit_outlined), label: const Text('Edit')),
           OutlinedButton.icon(key: const Key('item-writedown'), onPressed: () => showWriteDownDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name), icon: const Icon(Icons.trending_down), label: const Text('Write down')),
         ]),
+        if (widget.api is StockLineApi) ItemLine(api: widget.api, itemId: widget.itemId, unit: (it['unit'] as String?) ?? ''),
         GoesWith(api: widget.api, itemId: widget.itemId, name: widget.name, unit: (it['unit'] as String?) ?? ''),
         _heading('WHERE IT IS'),
         for (final l in _rows(it['locations'])) _line('${l['locationName'] ?? 'Location'}', '${_q(l['quantityMilli'])}$unit'),

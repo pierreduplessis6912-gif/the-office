@@ -31,6 +31,7 @@ import { PATH_SPEECH } from "./path-speech";
 import { INSIGHT_SPEECH } from "./insight-speech";
 import { SORT_SPEECH } from "./sort-speech";
 import { PLACE_SPEECH } from "./place-speech";
+import { STOCK_LINE_SPEECH } from "./stock-line-speech";
 import type { DaysRead } from "./spoken-days";
 import { pricesAreFrom, type NewCustomer, type SaidLine } from "./spoken-quote";
 
@@ -174,13 +175,14 @@ export const SPEECH: readonly Speech[] = [
   ...INSIGHT_SPEECH,
   ...SORT_SPEECH,
   ...PLACE_SPEECH,
+  ...STOCK_LINE_SPEECH,
   { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },
   { id: "quotations.find", describes: "Look up the quotations made for a customer, or all of them.", arguments: { customer: "the customer's name, only if the person gave one" }, slots: { customer: { kind: "customer", param: "partyId", optional: true } } },
   { id: "expenses.find", describes: "Look up expenses the business has recorded.", arguments: { category: CATEGORY_SAYS, period: "this_month or last_month, only if the person said" },
     slots: { category: { kind: "enum", param: "category", values: EXPENSE_CATEGORIES, optional: true }, period: { kind: "month", optional: true } } },
-  { id: "stock.reorder_suggestions", describes: "What stock needs to be reordered.", arguments: {}, slots: {} },
+  { id: "stock.reorder_suggestions", describes: "The products that are below the level they are kept at, with the numbers. What must be ordered altogether is stock.line.", arguments: {}, slots: {} },
   { id: "goods.unbilled", describes: "Goods that have been received but not yet invoiced by the supplier.", arguments: {}, slots: {} },
   { id: "vat.summary", describes: "The VAT position for a month.", arguments: { period: "this_month or last_month: required" }, slots: { period: { kind: "month" } } },
   { id: "ledger.profit_and_loss", describes: "Profit and loss for a month: what the business earned, what it cost and what it spent, and the profit.", arguments: { period: FIN_PERIODS }, slots: { period: { kind: "range" } } },

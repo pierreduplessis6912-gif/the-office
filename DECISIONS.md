@@ -47,6 +47,15 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
 - [The second real-model run (run 52534306688, 2026-12-29)](docs/decisions/path-by-voice.md) (new)
 
+### [stock-line](docs/decisions/stock-line.md): Stock on one line: to order, on the way, here, on the job; one order for each supplier, a job loaded at once, and what came back (6 sections, listed 2026-12-29)
+
+- [What was wrong](docs/decisions/stock-line.md) (new)
+- [What there is now](docs/decisions/stock-line.md) (new)
+- [The rules](docs/decisions/stock-line.md) (new)
+- [By voice](docs/decisions/stock-line.md) (new)
+- [Found on the way](docs/decisions/stock-line.md) (new)
+- [Not done, not proven](docs/decisions/stock-line.md) (new)
+
 ### [on-the-map](docs/decisions/on-the-map.md): An address is a place on the map: a tap opens it, a pasted location is the exact spot, and it can be asked and said (4 sections, listed 2026-12-29)
 
 - [What it does](docs/decisions/on-the-map.md) (new)

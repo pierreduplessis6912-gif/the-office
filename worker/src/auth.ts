@@ -526,7 +526,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.location.create": ["can_manage_invoices"],
   // the person on site may PROPOSE a stock movement (the legacy materials capability), but a money role approves it
   "engine.stock.receive": ["can_manage_invoices"],
-  "engine.stock.issue": ["can_manage_invoices"],
+  "engine.stock.issue": ["can_manage_invoices"], "engine.stock.order": ["can_manage_invoices"], "engine.job.load": ["can_manage_invoices"], "engine.job.returned": ["can_manage_invoices"],
   "engine.stock.transfer": ["can_manage_invoices"],
   "engine.stock.relot": ["can_manage_invoices"],
   "engine.stock.adjust": ["can_manage_invoices"],
@@ -916,6 +916,8 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/stock\/ledger$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/reservations$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/count-plan$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
+  { method: "POST", path: /^\/engine\/stock\/order-plan$/, anyOf: ["can_manage_invoices"] },
+  { method: "GET", path: /^\/engine\/stock\/line$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/reorder$/, anyOf: ["can_manage_invoices", "can_know_materials"] },
   { method: "GET", path: /^\/engine\/stock\/writedowns$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },
   { method: "GET", path: /^\/engine\/stock\/valuation$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },

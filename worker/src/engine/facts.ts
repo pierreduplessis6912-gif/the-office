@@ -21,8 +21,10 @@ import { offerOf, takenOption, type OtherOption } from "./quote-other";
 import { showFile, workPhotos, type PhotoAct, type QuotePhoto } from "./quote-photos";
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
-import { planCancel, planOrder, planReceipt, receiptInfo, type ReceiptLineInput } from "./purchasing";
+import { planCancel, planOrder, planReceipt, receiptInfo, receiptLineSource, type ReceiptLineInput } from "./purchasing";
 import { keepArrived } from "./quote-order";
+import { backFromJob, loadJob, type JobMaterialInput } from "./job-material";
+import { makeStockOrder, type StockOrderInput } from "./stock-order";
 import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
 import { drawFor, itemProfile } from "./stock";
 import { checkWriteDownInput, planWriteDown, type WriteDownInput } from "./stock";
@@ -659,12 +661,12 @@ export async function voidExpense(env: Env, input: { expenseId: number; reason: 
 
 // A PURCHASE ORDER is a document of kind purchase_order (a commitment: no payable, not a tax document, no money); a GOODS RECEIPT is a document of kind goods_receipt tied to ONE order by a goods.received event; a CANCELLATION of the
 // remainder is a purchase_order.cancelled event. Nothing is edited: what state an order is in is derived (purchasing.ts). The receipt takes the order's own price and tax rate for each line, never a new one.
-export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number; /** Or line by line (stock-order.ts). */ forLines?: Array<{ lineNo: number; quotationId: number }> }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const supplierId = id(input.supplierId, "supplier");
   return inTransaction(env, async (tx) => {
     await planOrder(tx, { supplierId, orderedOn: input.orderedOn, expectedOn: input.expectedOn });
     if (input.lineItems) await planLineItems(tx, input.lineItems, input.lines.map((l) => ({ unit: l.unit ?? null })));
-    const doc = await recordDocument(tx, { kind: "purchase_order", direction: "buy", partyId: supplierId, currency: input.currency, reference: input.reference ?? null, issuedOn: input.orderedOn, terms: { ...(input.expectedOn ? { expectedOn: input.expectedOn } : {}), ...(input.lineItems ? { lineItems: input.lineItems } : {}), ...(input.forQuotation !== undefined ? { forQuotation: input.forQuotation } : {}) }, lines: input.lines }, ctx);
+    const doc = await recordDocument(tx, { kind: "purchase_order", direction: "buy", partyId: supplierId, currency: input.currency, reference: input.reference ?? null, issuedOn: input.orderedOn, terms: { ...(input.expectedOn ? { expectedOn: input.expectedOn } : {}), ...(input.lineItems ? { lineItems: input.lineItems } : {}), ...(input.forQuotation !== undefined ? { forQuotation: input.forQuotation } : {}), ...(input.forLines?.length ? { forLines: input.forLines } : {}) }, lines: input.lines }, ctx);
     return { documentId: doc.id, number: doc.number, eventId: doc.eventId, totals: doc.totals };
   });
 }
@@ -896,9 +898,16 @@ export async function receiveDelivery(env: Env, input: DeliveryInput, ctx: Ctx):
       eventIds.push(eventId);
       moveIds.push(await insertMove(tx, { itemId: l.itemId, locationId: input.locationId, kind: "receive", quantityMilli: l.quantityMilli, valueMinor: l.valueMinor, occurredOn: input.receivedOn, sourceDocumentId: input.receiptId, sourceLineNo: l.lineNo, reason: "goods receipt", ...(l.landedMinor ? { landedMinor: l.landedMinor } : {}), eventId }, ctx));
     }
-    const from = await receiptInfo(tx, input.receiptId); if (from) await keepArrived(tx, from.orderId, plan.lines.map((l) => ({ itemId: l.itemId, quantityMilli: l.quantityMilli })), input.receivedOn, ctx);   // an order made for a quotation: kept for it
+    const from = await receiptInfo(tx, input.receiptId), came = []; for (const l of plan.lines) { const s = await receiptLineSource(tx, input.receiptId, l.lineNo); if (s) came.push({ lineNo: s.orderLineNo, itemId: l.itemId, quantityMilli: l.quantityMilli }); } if (from) await keepArrived(tx, from.orderId, came, input.receivedOn, ctx);   // an order made for a quotation: kept for it
     return { moveIds, eventIds };
   });
+}
+
+/** ALL OF IT AT ONCE (docs/decisions/stock-line.md): the orders for what quotes and the shelf need; a job's material loaded; and what came back, with that it was asked and answered. Each one unit: all of it or none of it. */
+export const orderStock = (env: Env, input: StockOrderInput, ctx: Ctx) => inTransaction(env, (tx) => makeStockOrder(tx, input, ctx));
+export const loadJobMaterial = (env: Env, input: JobMaterialInput, ctx: Ctx) => inTransaction(env, (tx) => loadJob(tx, input, ctx));
+export async function jobMaterialBack(env: Env, input: JobMaterialInput, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const lines = await backFromJob(tx, input, ctx); return { eventId: await appendEvent(tx, "stock.job_answered", ctx, { jobId: input.jobId, answeredOn: input.on, lines }) }; });
 }
 
 /** A DELIVERY ARRIVED (deliveries.ts): the good goods are received on the order and put into stock, and what was damaged or wrong is kept with why, what happened to it and the photos. One unit: all of it or none of it. */

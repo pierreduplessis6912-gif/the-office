@@ -172,13 +172,13 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
   }
 
   /// What can be done from here. Each is only a PROPOSAL: it is offered for approval on the spot, like every other change.
+  /// An order that still waits for goods: saying that they came is what its page is opened for.
+  bool _waits(SliceRecord r) => _field(r, 'kind') == 'purchase_order' && !const {'received', 'cancelled', 'closed'}.contains(_field(r, 'status'));
+
   List<Widget> _actionButtons(SliceRecord r) {
     final kind = _field(r, 'kind');
     final status = _field(r, 'status');
     final out = <Widget>[];
-    if (kind == 'purchase_order' && status != 'received' && status != 'cancelled' && status != 'closed') {
-      out.add(OutlinedButton.icon(key: const Key('action-receive-goods'), onPressed: () => _receiveGoods(r), icon: const Icon(Icons.local_shipping_outlined), label: const Text('A delivery arrived')));
-    }
     if (kind == 'goods_receipt') {
       out.add(OutlinedButton.icon(key: const Key('action-into-stock'), onPressed: () => _intoStock(r), icon: const Icon(Icons.inventory_2_outlined), label: const Text('Put into stock')));
     }
@@ -353,6 +353,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       body = ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 88), children: [
         Text(r.title, key: const Key('record-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
+        if (_waits(r)) Padding(padding: const EdgeInsets.only(bottom: 10), child: FilledButton.icon(key: const Key('action-receive-goods'), onPressed: () => _receiveGoods(r), icon: const Icon(Icons.local_shipping_outlined), label: const Text('A delivery arrived'))),
         RecordFacts(
           fields: r.fields.where((f) => f.key != 'currency' && !(widget.kind == 'document' && (f.key == 'kind' || f.key == 'number'))).toList(),
           person: widget.kind == 'party',

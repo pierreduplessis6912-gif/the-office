@@ -59,7 +59,7 @@ module.exports = kit.guard('order from quote', async ({ check }) => {
   // ---- the job is made after it, half of the order comes, then the rest
   const jobId = (await doIt('job.create', { partyId: cust, description: 'Floor', quotationId: q })).jobId, kept = async (id) => (await read('quotes.material', { quotationId: q })).rows.find((r) => r.itemId === id);
   await doIt('delivery.arrive', { orderId: po, receivedOn: today, locationId: store, lines: [{ lineNo: 1, arrivedMilli: 20000 }] });
-  let o = await kept(oak); check(o.keptMilli === 26645 && o.comingMilli === 17655 && o.toBuyMilli === 0 && o.keepMilli === 0, `what came is kept for it, as far as what is still coming does not cover it (${J(o)})`);
+  let o = await kept(oak); check(o.keptMilli === 26860 && o.comingMilli === 17655 && o.toBuyMilli === 0 && o.keepMilli === 0, `all that came is kept for it, also while the rest is still to come (${J(o)})`);
   await doIt('delivery.arrive', { orderId: po, receivedOn: today, locationId: store });
   o = await kept(oak); check(o.keptMilli === 44300 && o.comingMilli === 0 && o.freeMilli === 215, `kept up to what it needs; what the last box holds beyond that is free (${J(o)})`);
   check((await kept(lay)).keptMilli === 40000 && (await kept(lay)).freeMilli === 5000, 'rolls are kept by the metre');

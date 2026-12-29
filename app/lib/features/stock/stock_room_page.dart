@@ -8,11 +8,13 @@ import '../../core/ui/stock_page.dart';
 import '../../data/price_list.dart' show PriceListApi;
 import '../../data/same_sort.dart' show SameSortApi;
 import '../../data/stock.dart';
+import '../../data/stock_line.dart' show StockLineApi;
 import '../../engine/engine_api.dart';
 import '../../engine/item_page.dart';
 import '../../engine/orders_room.dart';
 import '../../engine/stock_forms.dart';
 import '../../engine/stocktake_page.dart';
+import 'now_page.dart';
 import 'price_list_page.dart';
 
 class StockRoomPage extends StatelessWidget {
@@ -42,6 +44,7 @@ class StockRoomPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RoomPage(name: 'Stock', start: start, tabs: [
+        if (api is StockLineApi) RoomTab('stock_now', 'Now', (_) => StockNow(api: api)),
         RoomTab('items', 'Items', _items),
         RoomTab('orders', 'Orders', (_) => OrdersRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'orders', box: 'A supplier, a number or an item', empty: 'No orders yet.'), allWords: 'Arrived and cancelled ones too'),
         RoomTab('deliveries', 'Deliveries', (_) => FoundScroll(api: api, door: door, kind: 'deliveries', box: 'A supplier, a number or an item', empty: 'No deliveries yet.')),

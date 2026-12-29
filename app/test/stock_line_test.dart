@@ -1,0 +1,128 @@
+// Stock on one line (lib/features/stock, docs/decisions/stock-line.md). Pinned: Stock opens on what needs doing, each with one button, and the red button names the first; each stop shows what stands there; an order is put together with the engine's figures after every tap, what is open is asked first, and only what is chosen is sent; what came back starts at none, goes by whole boxes, and "nothing" is an answer too; boxes are said as boxes. Recorded answers, no network.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:the_office/data/stock_line.dart';
+import 'package:the_office/features/stock/back_page.dart';
+import 'package:the_office/features/stock/item_line.dart';
+import 'package:the_office/features/stock/now_page.dart';
+import 'package:the_office/features/stock/order_page.dart';
+import 'package:the_office/features/stock/stage_page.dart';
+
+import 'stock_line_data.dart';
+
+Future<void> _show(WidgetTester t, Widget w) async {
+  t.view.physicalSize = const Size(1200, 4500);   // all of it on one screen
+  addTearDown(t.view.reset);
+  await t.pumpWidget(MaterialApp(home: Scaffold(body: w)));
+  await t.pumpAndSettle();
+}
+
+void main() {
+  test('amounts are said as a person counts them', () {
+    const box = (name: 'Box', holdsMilli: 2400);
+    expect(amountWords(50400, 'm2', box), '21 boxes');
+    expect(amountWords(2400, 'm2', box), '1 box');
+    expect(amountWords(19000, 'm2', box), '19 m²');
+    expect(amountInFull(50400, 'm2', box), '21 boxes, 50.4 m²');
+    expect(amountWords(6000, 'tub', null), '6 tubs');
+    expect(amountWords(1000, 'tub', null), '1 tub');
+    expect(parseStockLine(200, <String, Object?>{'result': <String, Object?>{}}), isNull);
+  });
+
+  testWidgets('Stock opens on what needs doing, and the red button names the first', (t) async {
+    final api = StockLineFixture();
+    await _show(t, StockNow(api: api));
+    expect(find.text('4 things to do'), findsOneWidget);
+    expect(find.text('Midland Supplies delivers today'), findsOneWidget);
+    expect(find.text('Order 41, for Mr Dube.'), findsOneWidget);
+    expect(find.text('For Mrs Ward and your shelf.'), findsOneWidget);
+    expect(find.text('Everything is here'), findsOneWidget);
+    expect(find.text('2 on the way'), findsOneWidget);
+    expect(find.text('Finished. Did anything come back?'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('next-go')), matching: find.text('The Midland Supplies delivery came')), findsOneWidget);
+    await t.tap(find.byKey(const Key('next-go')));
+    await t.pump();
+    expect(api.sent.single.$1, 'delivery.arrive');
+    expect(api.sent.single.$2['orderId'], 41);
+  });
+
+  testWidgets('a whole job is loaded with one tap', (t) async {
+    final api = StockLineFixture();
+    await _show(t, StockNow(api: api));
+    await t.tap(find.text('Load it'));
+    await t.pump();
+    expect(api.sent.single, isA<(String, Map<String, Object?>)>().having((x) => x.$1, 'what', 'job.load').having((x) => x.$2['jobId'], 'job', 1));
+    expect(api.sent.single.$2.containsKey('lines'), isFalse, reason: 'the engine knows what is kept for it');
+  });
+
+  testWidgets('each stop shows what stands there', (t) async {
+    await _show(t, StagePage(api: StockLineFixture(), stage: Stage.way));
+    expect(find.text('Midland Supplies, order 41'), findsOneWidget);
+    expect(find.text('14 boxes'), findsOneWidget);
+    expect(find.text('For your shelf'), findsOneWidget);
+    expect(find.byKey(const Key('way-came-42')), findsOneWidget);
+    await t.tap(find.byKey(const Key('track-here')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('stage-load-1')), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const Key('stage-load-2')), matching: find.text('Load what is here')), findsOneWidget);
+    await t.tap(find.byKey(const Key('track-out')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const Key('stage-back-4')), findsOneWidget);
+  });
+
+  testWidgets('an order: what is open is asked first, amounts go by the box, and only what is chosen is sent', (t) async {
+    final api = StockLineFixture();
+    await _show(t, OrderPage(api: api, quoteIds: const <int>[9], shelf: const <({int itemId, int milli})>[(itemId: 3, milli: 60000)], maybe: const <({int id, String customer, int number})>[(id: 12, customer: 'Mr Pillay', number: 12)]));
+    Finder next(String s) => find.descendant(of: find.byKey(const Key('next-go')), matching: find.text(s));
+    expect(find.text('First say this'), findsOneWidget);
+    expect(next('Choose the supplier'), findsOneWidget);
+    expect(find.text('For Mrs Ward, 48 m². 4.8 m² more is on your shelf'), findsOneWidget);
+    await t.tap(find.byKey(const Key('order-from-shelf-3-2')));
+    await t.pumpAndSettle();
+    expect(next('Say if VAT is added'), findsOneWidget);
+    await t.tap(find.byKey(const Key('order-vat-off')));
+    await t.pumpAndSettle();
+    expect(find.text('20 boxes'), findsOneWidget);
+    expect(next('Approve 2 orders, R12 520.00'), findsOneWidget);
+    await t.tap(find.byKey(const Key('more-9-1')));
+    await t.pumpAndSettle();
+    expect(find.text('21 boxes'), findsOneWidget);
+    await t.tap(find.byKey(const Key('order-maybe-12')));
+    await t.pumpAndSettle();
+    expect(find.text('For Mr Pillay, 48 m². 4.8 m² more is on your shelf'), findsOneWidget);
+    await t.tap(find.byKey(const Key('order-maybe-12')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('next-go')));
+    await t.pump();
+    expect(api.sent.single.$1, 'stock.order');
+    expect(api.sent.single.$2, <String, Object?>{
+      'vat': false,
+      'quotes': <Object?>[<String, Object?>{'quotationId': 9, 'choose': <Object?>[<String, Object?>{'itemId': 1, 'quantityMilli': 21 * 2400 - 21}]}],
+      'shelf': <Object?>[<String, Object?>{'itemId': 3, 'supplierId': 2, 'stockMilli': 60000}],
+    });
+  });
+
+  testWidgets('what came back starts at none, goes by whole boxes, and nothing is an answer', (t) async {
+    final api = StockLineFixture();
+    await _show(t, BackPage(api: api, jobId: 4));
+    expect(find.text('From Mr Botha'), findsOneWidget);
+    expect(find.text('None'), findsNWidgets(2));
+    expect(find.text('Nothing came back'), findsOneWidget);
+    await t.tap(find.byKey(const Key('more-6')));
+    await t.pump();
+    expect(find.text('1 box'), findsOneWidget);
+    await t.tap(find.text('Check and approve'));
+    await t.pump();
+    expect(api.sent.single.$1, 'job.returned');
+    expect(api.sent.single.$2, <String, Object?>{'jobId': 4, 'lines': <Object?>[<String, Object?>{'itemId': 6, 'quantityMilli': 2400}]});
+  });
+
+  testWidgets('a product: where all of it stands, and more can be ordered from here', (t) async {
+    await _show(t, SingleChildScrollView(child: ItemLine(api: StockLineFixture(), itemId: 5, unit: 'tub')));
+    expect(find.text('Mrs Naidoo'), findsOneWidget);
+    expect(find.text('On the way from Tides Flooring, order 42'), findsOneWidget);
+    await t.tap(find.byKey(const Key('item-order')));
+    await t.pumpAndSettle();
+    expect(find.byType(OrderPage), findsOneWidget);
+  });
+}

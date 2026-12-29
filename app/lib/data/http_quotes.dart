@@ -7,8 +7,9 @@ import 'quote_draft.dart';
 import 'quote_made.dart';
 import 'quote_photos.dart';
 import 'quote_said.dart';
+import 'stock_line.dart' show StockLineApi;
 
-mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi {
+mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi {
   /// A POST that only works something out: nothing is recorded, so nothing read before is out of date.
   Future<EngineResponse> askEngine(String path, Map<String, Object?> body);
 
@@ -16,6 +17,8 @@ mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePh
   Future<EngineResponse> tellEngine(String path, Map<String, Object?> body);
   Future<EngineResponse> read(String path);
 
+  @override
+  Future<EngineResponse> stockOrderPlan(Map<String, Object?> ask) => askEngine('/engine/stock/order-plan', ask);
   @override
   Future<EngineResponse> findingKnown(String key) => tellEngine('/engine/insight/known', <String, Object?>{'key': key});
   @override

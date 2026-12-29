@@ -10,7 +10,7 @@ import { recordPurchaseOrder, reserveStock, type Ctx } from "./facts";
 import { jobOrThrow } from "./jobs";
 import { isEffective } from "./ledger";
 import { documentTotals, type Totals } from "./money";
-import { oneOfMany } from "./once";
+import { once } from "./once";
 import { orderProgress, orderSummary, type OrderStatus } from "./purchasing";
 import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary, type QuoteLine } from "./quotations";
 import { packOf, soldWhole } from "./quote-draft";
@@ -63,26 +63,31 @@ export interface OrderFor { id: number; number: number | null; supplierId: numbe
 export interface SupplierOrder { supplierId: number; supplier: string; lines: QuoteLine[]; lineItems: OrderLineItem[]; totals: Totals }
 export interface Material { quotation: QuotationSummary; number: number; currency: string; jobId: number | null; rows: MaterialRow[]; notStock: string[]; vat: boolean | null; keep: Array<{ itemId: number; name: string; unit: string; quantityMilli: number }>; orders: SupplierOrder[]; made: OrderFor[] }
 
-/** The quotation an order was made for, or null. */
-export async function forQuotation(env: Env, orderId: number): Promise<number | null> {
-  const q = (await many<{ q: number | null }>(env, "SELECT json_extract(terms_json, '$.forQuotation') AS q FROM eng_document WHERE id = ? AND kind = 'purchase_order'", orderId))[0]?.q;
-  return whole(q, 1) ? q : null;
+/** Which quotation each line of an order is for: all of them (`forQuotation`), or line by line where one order carries several customers' material and the shelf's (`forLines`, stock-order.ts). */
+function linesFor(termsJson: string | null): { all: number | null; lines: Map<number, number> } {
+  let t: Record<string, unknown> = {}; try { const p = JSON.parse(termsJson ?? "{}"); if (isObj(p)) t = p; } catch { /* no terms */ }
+  return { all: whole(t.forQuotation, 1) ? t.forQuotation : null, lines: new Map((Array.isArray(t.forLines) ? t.forLines : []).filter(isObj).filter((l) => whole(l.lineNo, 1) && whole(l.quotationId, 1)).map((l) => [l.lineNo as number, l.quotationId as number])) };
 }
-/** The orders made for a quotation that still stand, oldest first. */
-async function ordersFor(env: Env, quotationId: number): Promise<OrderFor[]> {
-  type Row = { id: number; q: number };
-  const read = (one: boolean) => many<Row>(env, `SELECT id, json_extract(terms_json, '$.forQuotation') AS q FROM eng_document WHERE kind = 'purchase_order' AND json_extract(terms_json, '$.forQuotation') ${one ? "= ?" : "IS NOT NULL"} ORDER BY id`, ...(one ? [quotationId] : []));
-  const rows = await oneOfMany<readonly Row[]>(env, "orders for a quotation", quotationId, () => read(true), async () => { const out = new Map<number, Row[]>(); for (const r of await read(false)) out.set(r.q, [...(out.get(r.q) ?? []), r]); return out; }, []);
-  const out: OrderFor[] = [];
-  for (const { id } of rows) { const s = await orderSummary(env, id); if (s && await isEffective(env, "document", id)) out.push({ id, number: s.number, supplierId: s.supplierId, status: s.status, grossMinor: s.grossMinor }); }
+/** The quotation a line of an order is for, or null. */
+export async function forQuotation(env: Env, orderId: number, lineNo: number): Promise<number | null> {
+  const t = linesFor((await many<{ terms_json: string | null }>(env, "SELECT terms_json FROM eng_document WHERE id = ? AND kind = 'purchase_order'", orderId))[0]?.terms_json ?? null); return t.all ?? t.lines.get(lineNo) ?? null;
+}
+/** The orders with something for a quotation that still stand, oldest first. [lines]: which of its lines, null for all. */
+async function ordersFor(env: Env, quotationId: number): Promise<Array<OrderFor & { lines: Set<number> | null }>> {
+  type Row = { id: number; terms_json: string };
+  const rows = await once(env, "orders for quotations", async () => { const out = new Map<number, Array<{ id: number; lines: Set<number> | null }>>(), put = (q: number, x: { id: number; lines: Set<number> | null }) => out.set(q, [...(out.get(q) ?? []), x]);
+    for (const r of await many<Row>(env, "SELECT id, terms_json FROM eng_document WHERE kind = 'purchase_order' AND (json_extract(terms_json, '$.forQuotation') IS NOT NULL OR json_extract(terms_json, '$.forLines') IS NOT NULL) ORDER BY id")) { const t = linesFor(r.terms_json); if (t.all !== null) put(t.all, { id: r.id, lines: null }); else for (const q of new Set(t.lines.values())) put(q, { id: r.id, lines: new Set([...t.lines].filter((l) => l[1] === q).map((l) => l[0])) }); }
+    return out; });
+  const out: Array<OrderFor & { lines: Set<number> | null }> = [];
+  for (const { id, lines } of rows.get(quotationId) ?? []) { const s = await orderSummary(env, id); if (s && await isEffective(env, "document", id)) out.push({ id, number: s.number, supplierId: s.supplierId, status: s.status, grossMinor: s.grossMinor, lines }); }
   return out;
 }
 /** Whether VAT came on top the last time something was ordered; null when nothing ever was, and then it is asked. */
-async function lastVat(env: Env): Promise<boolean | null> {
+export async function lastVat(env: Env): Promise<boolean | null> {
   const r = (await many<{ t: number | null }>(env, "SELECT MAX(l.tax_bp) AS t FROM eng_document_line l WHERE l.document_id = (SELECT MAX(id) FROM eng_document WHERE kind = 'purchase_order')"))[0];
   return r?.t === null || r?.t === undefined ? null : r.t > 0;
 }
-const inStockUnit = (item: ItemProfile, unit: string | null, quantityMilli: number): number => {
+export const inStockUnit = (item: ItemProfile, unit: string | null, quantityMilli: number): number => {
   const u = unit === null ? "stock" : resolveUnit(item, unit); if (u === "stock" || u === null) return quantityMilli;
   const c = convertQuantity(quantityMilli, u.factorMicro); return c.ok ? c.value.stockMilli : 0;
 };
@@ -111,36 +116,47 @@ function amount(item: ItemProfile, unit: string, stockMilli: number, asked: numb
   return { quantityMilli: asked ?? stockMilli, pack: null };
 }
 
-export async function planMaterial(env: Env, v: MaterialAsk): Promise<Material> {
+/** Who sells it and what [toBuyMilli] of it would cost there: the one that was chosen, the preferred one, or the only one; asked when it cannot be known. */
+export async function offersFor(env: Env, item: ItemProfile, toBuyMilli: number, c: { supplierId?: number; quantityMilli?: number } | undefined) {
+  const prices = (await comparePrices(env, item.id)).prices, best = [...new Map([...prices].reverse().map((p) => [p.supplierId, p])).values()].reverse();   // cheapest first; of one supplier's units the cheapest
+  const buyFrom = (p: (typeof best)[number]): Buy => { const a = amount(item, p.unit, toBuyMilli, c?.quantityMilli); return { supplierId: p.supplierId, supplier: p.supplierName ?? `Supplier ${p.supplierId}`, unit: p.unit, ...a, unitPriceMinor: p.costMinor, netMinor: documentTotals([{ quantityMilli: a.quantityMilli, unitPriceMinor: p.costMinor, taxBp: 0 }]).netMinor }; };
+  let from: (typeof best)[number] | undefined;
+  if (c?.supplierId !== undefined) { from = best.find((p) => p.supplierId === c.supplierId); if (!from) throw new EngineError("invalid_input", `That supplier does not list ${item.name}.`); }
+  else from = best.find((p) => p.supplierId === item.preferredSupplierId) ?? (best.length === 1 && item.preferredSupplierId === null ? best[0] : undefined);
+  const wants = toBuyMilli > 0;
+  return { listed: best.length > 0, from, buy: wants && from ? buyFrom(from) : null, asks: (wants && !from ? (best.length ? "who" : "price") : null) as "who" | "price" | null, choice: wants && best.length > 1 ? best.map((p) => { const b = buyFrom(p); return { supplierId: b.supplierId, supplier: b.supplier, netMinor: b.netMinor }; }) : [] };
+}
+/** One line of an order to a supplier, saying how many boxes the metres are. */
+export const orderLine = (name: string, b: Buy, vat: boolean): QuoteLine => {
+  const p = b.pack, boxes = p && p.holdsMilli !== 1000 ? ` (${p.count} ${p.count === 1 ? p.name.toLowerCase() : manyOf(p.name.toLowerCase())})` : "";
+  return { description: `${name.slice(0, 200 - boxes.length)}${boxes}`, quantityMilli: b.quantityMilli, unit: b.unit, unitPriceMinor: b.unitPriceMinor, taxBp: vat ? STANDARD_RATE_BP : 0 };
+};
+
+/** [claimed]: free stock that something else in the same breath already takes (stock-order.ts). */
+export async function planMaterial(env: Env, v: MaterialAsk, claimed?: ReadonlyMap<number, number>): Promise<Material> {
   const q = await quotationSummary(env, v.quotationId); if (!q) throw new EngineError("not_found", "There is no such quotation.");
   if (q.status !== "accepted") throw new EngineError("invalid_state", q.status === "superseded" ? "That quotation was replaced by a newer one, so order from the one the customer accepted." : "The customer has not accepted that quotation yet, so nothing is ordered for it.");
   const { need, words } = await needed(env, q.id), jobId = await jobOf(env, q.id), made = await ordersFor(env, q.id), kept = new Map<number, number>(), used = new Map<number, number>(), coming = new Map<number, number>(), add = (m: Map<number, number>, id: number, n: number) => m.set(id, (m.get(id) ?? 0) + n);
   for (const r of await allReservations(env, { status: "outstanding" })) if (r.forDocumentId === q.id || (jobId !== null && r.forJobId === jobId)) add(kept, r.itemId, r.remainingMilli);
-  if (jobId !== null) for (const i of (await stockForJob(env, jobId, null)).issued) add(used, i.itemId, i.quantityMilli);
+  if (jobId !== null) for (const i of (await stockForJob(env, jobId, null)).taken) add(used, i.itemId, i.quantityMilli);
   for (const o of made) for (const l of await orderProgress(env, o.id)) {
-    if (l.itemId === null) continue; const left = (o.status === "cancelled" || o.status === "closed" ? l.receivedMilli : l.orderedMilli) - l.stockedMilli, item = await itemProfile(env, l.itemId);
+    if (l.itemId === null || (o.lines && !o.lines.has(l.lineNo))) continue; const left = (o.status === "cancelled" || o.status === "closed" ? l.receivedMilli : l.orderedMilli) - l.stockedMilli, item = await itemProfile(env, l.itemId);
     if (left > 0 && item) add(coming, l.itemId, inStockUnit(item, l.unit, left));
   }
   const rows: MaterialRow[] = [], notStock = [...words], choice = new Map((v.choose ?? []).map((c) => [c.itemId, c])), stranger = (v.choose ?? []).find((c) => !need.has(c.itemId));
   if (stranger) throw new EngineError("invalid_input", "One of those products is not on that quotation.");
   for (const [itemId, neededMilli] of need) {
-    const item = (await itemProfile(env, itemId))!, c = choice.get(itemId), all = (await onHand(env, itemId)).quantityMilli, freeMilli = Math.max(0, all - await reservedFor(env, itemId));
+    const item = (await itemProfile(env, itemId))!, c = choice.get(itemId), all = (await onHand(env, itemId)).quantityMilli, freeMilli = Math.max(0, all - await reservedFor(env, itemId) - (claimed?.get(itemId) ?? 0));
     const usedMilli = used.get(itemId) ?? 0, keptMilli = kept.get(itemId) ?? 0, comingMilli = coming.get(itemId) ?? 0, open = Math.max(0, neededMilli - usedMilli - keptMilli - comingMilli);
-    const prices = (await comparePrices(env, itemId)).prices, best = [...new Map([...prices].reverse().map((p) => [p.supplierId, p])).values()].reverse();   // cheapest first; of one supplier's units the cheapest
-    if (!best.length && item.preferredSupplierId === null && all === 0 && !usedMilli && !keptMilli && !comingMilli) { notStock.push(item.name); continue; }   // labour: nobody sells it to us and it was never on a shelf
-    const off = c?.off === true, keepMilli = off ? 0 : Math.min(open, freeMilli), toBuyMilli = off ? 0 : open - keepMilli;
-    const buyFrom = (p: (typeof best)[number]): Buy => { const a = amount(item, p.unit, toBuyMilli, c?.quantityMilli); return { supplierId: p.supplierId, supplier: p.supplierName ?? `Supplier ${p.supplierId}`, unit: p.unit, ...a, unitPriceMinor: p.costMinor, netMinor: documentTotals([{ quantityMilli: a.quantityMilli, unitPriceMinor: p.costMinor, taxBp: 0 }]).netMinor }; };
-    let from: (typeof best)[number] | undefined;
-    if (c?.supplierId !== undefined) { from = best.find((p) => p.supplierId === c.supplierId); if (!from) throw new EngineError("invalid_input", `That supplier does not list ${item.name}.`); }
-    else from = best.find((p) => p.supplierId === item.preferredSupplierId) ?? (best.length === 1 && item.preferredSupplierId === null ? best[0] : undefined);
-    const alike = toBuyMilli > 0 && from ? await cheaperAlike(env, itemId, from.supplierId, from.costPerStockMilliMinor / 1000) : null;
-    rows.push({ alike, itemId, name: item.name, unit: item.unit, neededMilli, usedMilli, keptMilli, comingMilli, freeMilli, keepMilli, toBuyMilli, off, buy: toBuyMilli > 0 && from ? buyFrom(from) : null, asks: toBuyMilli > 0 && !from ? (best.length ? "who" : "price") : null, from: toBuyMilli > 0 && best.length > 1 ? best.map((p) => { const b = buyFrom(p); return { supplierId: b.supplierId, supplier: b.supplier, netMinor: b.netMinor }; }) : [] });
+    const off = c?.off === true, keepMilli = off ? 0 : Math.min(open, freeMilli), toBuyMilli = off ? 0 : open - keepMilli, o = await offersFor(env, item, toBuyMilli, c);
+    if (!o.listed && item.preferredSupplierId === null && all === 0 && !usedMilli && !keptMilli && !comingMilli) { notStock.push(item.name); continue; }   // labour: nobody sells it to us and it was never on a shelf
+    const alike = toBuyMilli > 0 && o.from ? await cheaperAlike(env, itemId, o.from.supplierId, o.from.costPerStockMilliMinor / 1000) : null;
+    rows.push({ alike, itemId, name: item.name, unit: item.unit, neededMilli, usedMilli, keptMilli, comingMilli, freeMilli, keepMilli, toBuyMilli, off, buy: o.buy, asks: o.asks, from: o.choice });
   }
   const vat = v.vat ?? await lastVat(env), orders: SupplierOrder[] = [];
   for (const r of rows) {
     if (!r.buy) continue; let o = orders.find((x) => x.supplierId === r.buy!.supplierId); if (!o) { o = { supplierId: r.buy.supplierId, supplier: r.buy.supplier, lines: [], lineItems: [], totals: { netMinor: 0, taxMinor: 0, grossMinor: 0 } }; orders.push(o); }
-    const p = r.buy.pack, boxes = p && p.holdsMilli !== 1000 ? ` (${p.count} ${p.count === 1 ? p.name.toLowerCase() : manyOf(p.name.toLowerCase())})` : "";
-    o.lines.push({ description: `${r.name.slice(0, 200 - boxes.length)}${boxes}`, quantityMilli: r.buy.quantityMilli, unit: r.buy.unit, unitPriceMinor: r.buy.unitPriceMinor, taxBp: vat ? STANDARD_RATE_BP : 0 }); o.lineItems.push({ lineNo: o.lines.length, itemId: r.itemId });
+    o.lines.push(orderLine(r.name, r.buy, vat === true)); o.lineItems.push({ lineNo: o.lines.length, itemId: r.itemId });
   }
   for (const o of orders) o.totals = documentTotals(o.lines);
   return { quotation: q, number: await knownNumber(env, q), currency: q.currency, jobId, rows, notStock, vat, keep: rows.filter((r) => r.keepMilli > 0).map((r) => ({ itemId: r.itemId, name: r.name, unit: r.unit, quantityMilli: r.keepMilli })), orders, made };
@@ -150,8 +166,8 @@ export const manyOf = (name: string): string => (/(s|x|ch|sh)$/.test(name) ? `${
 
 export interface OrderAllInput extends MaterialAsk { orderedOn: string; currency?: string; keep?: Material["keep"]; orders?: SupplierOrder[] }
 /** What would be kept and ordered, or why it cannot be yet: when it is asked for, and again when it is approved. */
-export async function planOrderAll(env: Env, v: MaterialAsk): Promise<Material> {
-  const m = await planMaterial(env, v), who = m.rows.find((r) => r.asks === "who"), price = m.rows.find((r) => r.asks === "price");
+export async function planOrderAll(env: Env, v: MaterialAsk, claimed?: ReadonlyMap<number, number>): Promise<Material> {
+  const m = await planMaterial(env, v, claimed), who = m.rows.find((r) => r.asks === "who"), price = m.rows.find((r) => r.asks === "price");
   if (who) throw new EngineError("invalid_input", `More than one supplier lists ${who.name}. Say who it comes from, or leave it out.`);
   if (price) throw new EngineError("invalid_input", `No supplier has a price for ${price.name}. Leave it out here and order it by hand, or load a price list.`);
   if (!m.orders.length && !m.keep.length) throw new EngineError("invalid_state", "There is nothing left to order or keep for that quotation.");
@@ -168,15 +184,17 @@ export async function orderAll(env: Env, v: OrderAllInput, ctx: Ctx): Promise<{ 
   return (env as unknown as { __atomic?: boolean }).__atomic ? body(env) : atomically(env, body);
 }
 
-/** What arrived and went into stock on an order made for a quotation is kept for it, up to what it still needs. Called inside the transaction that put it there. */
-export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray<{ itemId: number; quantityMilli: number }>, on: string, ctx: Ctx): Promise<void> {
-  const id = await forQuotation(env, orderId); if (id === null) return;
-  const q = await quotationSummary(env, id); if (!q || q.status !== "accepted") return;
-  const { jobId, rows } = await planMaterial(env, { quotationId: id }); if (jobId !== null && (await jobOrThrow(env, jobId)).cancelled) return;
-  for (const itemId of new Set(came.map((c) => c.itemId))) {
-    const r = rows.find((x) => x.itemId === itemId); if (!r) continue;
-    const n = Math.min(r.keepMilli, came.filter((c) => c.itemId === itemId).reduce((t, c) => t + c.quantityMilli, 0));
-    if (n > 0) await reserveStock(env, { itemId, quantityMilli: n, reservedOn: on, forDocumentId: id, ...(jobId !== null ? { jobId } : {}) }, ctx);
+/** What arrived and went into stock on a line that was ordered for a quotation is kept for it, up to what it still needs (what is still to come does not count: this is here). Called inside the transaction that put it there. */
+export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray<{ lineNo: number; itemId: number; quantityMilli: number }>, on: string, ctx: Ctx): Promise<void> {
+  const by = new Map<number, Array<(typeof came)[number]>>(); for (const c of came) { const q = await forQuotation(env, orderId, c.lineNo); if (q !== null) by.set(q, [...(by.get(q) ?? []), c]); }
+  for (const [id, mine] of by) {
+    const q = await quotationSummary(env, id); if (!q || q.status !== "accepted") continue;
+    const { jobId, rows } = await planMaterial(env, { quotationId: id }); if (jobId !== null && (await jobOrThrow(env, jobId)).cancelled) continue;
+    for (const itemId of new Set(mine.map((c) => c.itemId))) {
+      const r = rows.find((x) => x.itemId === itemId); if (!r) continue;
+      const n = Math.min(Math.max(0, r.neededMilli - r.usedMilli - r.keptMilli), r.freeMilli, mine.filter((c) => c.itemId === itemId).reduce((t, c) => t + c.quantityMilli, 0));
+      if (n > 0) await reserveStock(env, { itemId, quantityMilli: n, reservedOn: on, forDocumentId: id, ...(jobId !== null ? { jobId } : {}) }, ctx);
+    }
   }
 }
 

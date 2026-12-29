@@ -33,7 +33,15 @@ import 'package:the_office/features/insight/insight_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
+import 'package:the_office/core/ui/room_page.dart';
+import 'package:the_office/data/stock_line.dart';
+import 'package:the_office/features/stock/back_page.dart';
+import 'package:the_office/features/stock/now_page.dart';
+import 'package:the_office/features/stock/order_page.dart';
+import 'package:the_office/features/stock/stage_page.dart';
 import 'package:the_office/live_home.dart';
+
+import '../test/stock_line_data.dart';
 
 final Map<String, Object?> office = jsonDecode(File(Platform.environment['SCREENS_OFFICE'] ?? '/tmp/screens-office.json').readAsStringSync()) as Map<String, Object?>;
 final Map<String, Object?> ids = office['ids']! as Map<String, Object?>;
@@ -535,6 +543,28 @@ final Map<String, Scene> scenes = <String, Scene>{
   },
   '116 worth knowing': (c) async {
     await c._push(InsightPage(api: _Worth(), door: (_) => const SizedBox()));
+    await c.shoot();
+  },
+  '118 stock now': (c) async {
+    await c._push(RoomPage(name: 'Stock', tabs: [RoomTab('stock_now', 'Now', (_) => StockNow(api: StockLineFixture())), RoomTab('items', 'Items', (_) => const SizedBox()), RoomTab('orders', 'Orders', (_) => const SizedBox())]));
+    await c.shoot();
+    await c.lower();
+  },
+  for (final (i, s) in const <Stage>[Stage.way, Stage.here].indexed)
+    '${119 + i} stock ${s.name}': (c) async {
+      await c._push(StagePage(api: StockLineFixture(), stage: s));
+      await c.shoot();
+    },
+  '121 stock order': (c) async {
+    await c._push(OrderPage(api: StockLineFixture(), quoteIds: const <int>[9], shelf: const <({int itemId, int milli})>[(itemId: 3, milli: 60000)], maybe: const <({int id, String customer, int number})>[(id: 12, customer: 'Mr Pillay', number: 12)]));
+    await c.shoot('open');
+    await c.tap(find.byKey(const Key('order-from-shelf-3-2')));
+    await c.shoot();
+    await c.lower();
+  },
+  '122 stock came back': (c) async {
+    await c._push(BackPage(api: StockLineFixture(), jobId: 4));
+    await c.tap(find.byKey(const Key('more-6')));
     await c.shoot();
   },
   '117 job on the map': (c) async {

@@ -1,0 +1,175 @@
+// The line material moves along (docs/decisions/stock-line.md): to order, on the way, here, on the job, as the engine sent it, and what needs doing now. Every figure is the engine's. No widgets.
+import '../core/plain_words.dart';
+import '../engine/engine_api.dart';
+import 'stock.dart' show qtyText;
+
+abstract class StockLineApi {
+  /// POST /engine/stock/order-plan: what ordering this would come to. Nothing is recorded.
+  Future<EngineResponse> stockOrderPlan(Map<String, Object?> ask);
+}
+
+enum Stage { order, way, here, out }
+
+const Map<Stage, String> stageWords = <Stage, String>{Stage.order: 'To order', Stage.way: 'On the way', Stage.here: 'Here', Stage.out: 'On the job'};
+
+typedef Pack = ({String name, int holdsMilli});
+
+String _many(String s) => RegExp(r'(s|x|ch|sh)$').hasMatch(s) ? '${s}es' : '${s}s';
+
+/// "21 boxes" when it is only sold whole and comes out whole, else "50.4 m²".
+String amountWords(int milli, String unit, Pack? pack) {
+  if (pack != null && pack.holdsMilli > 0) {
+    final n = milli / pack.holdsMilli, r = n.round();
+    if ((n - r).abs() < 0.002) return '$r ${r == 1 ? pack.name.toLowerCase() : _many(pack.name.toLowerCase())}';
+  }
+  final u = plain(unit), one = milli == 1000 || !RegExp(r'^[a-z]{3,}$').hasMatch(u) || u == 'each';
+  return '${qtyText(milli)}${u.isEmpty || u == 'each' ? '' : ' ${one ? u : _many(u)}'}';
+}
+
+/// The same with the metres behind the boxes: "21 boxes, 50.4 m²".
+String amountInFull(int milli, String unit, Pack? pack) {
+  final short = amountWords(milli, unit, pack), own = amountWords(milli, unit, null);
+  return pack == null || short == own || pack.holdsMilli == 1000 ? short : '$short, $own';
+}
+
+class LineOf {
+  const LineOf({required this.itemId, required this.name, required this.unit, required this.milli, this.pack, this.stage = Stage.way, this.orderId, this.forWho});
+  final int itemId, milli;
+  final String name, unit;
+  final Pack? pack;
+  final Stage stage;
+  final int? orderId;
+
+  /// Whose it is, on an order; null for the shelf.
+  final String? forWho;
+  String get words => amountWords(milli, unit, pack);
+}
+
+class JobMaterial {
+  const JobMaterial({required this.jobId, required this.quotationId, required this.customer, required this.what, required this.from, required this.to, required this.done, required this.lines, required this.stands});
+  final int? jobId, quotationId;
+  final String customer, what;
+  final String? from, to;
+  final bool done;
+  final List<LineOf> lines;
+  final Stage stands;
+  Iterable<LineOf> at(Stage s) => lines.where((l) => l.stage == s);
+}
+
+class WayOrder {
+  const WayOrder({required this.id, required this.number, required this.supplier, required this.orderedOn, required this.expectedOn, required this.sent, required this.due, required this.lines, required this.forWho, required this.shelf});
+  final int id;
+  final int? number;
+  final String supplier, orderedOn, due;
+  final String? expectedOn;
+  final bool sent, shelf;
+  final List<LineOf> lines;
+  final List<String> forWho;
+}
+
+/// One thing that needs doing. [kind]: send, arrived, load, order or back.
+class StockTask {
+  const StockTask({required this.kind, this.id, this.number, this.supplier = '', this.customer = '', this.what = '', this.due = '', this.on, this.things = 0, this.forWho = const <String>[], this.shelf = false});
+  final String kind, supplier, customer, what, due;
+  final int? id, number;
+  final String? on;
+  final int things;
+  final List<String> forWho;
+  final bool shelf;
+}
+
+class StockLine {
+  const StockLine({required this.counts, required this.jobs, required this.way, required this.tasks, required this.quoteIds, required this.maybe, required this.shelf, required this.mayOrder, required this.mayReceive, required this.mayMove});
+  final Map<Stage, int> counts;
+  final List<JobMaterial> jobs;
+  final List<WayOrder> way;
+  final List<StockTask> tasks;
+
+  /// What is to be ordered: accepted quotes, and what the shelf runs short of ([itemId], how much).
+  final List<int> quoteIds;
+  final List<({int itemId, int milli})> shelf;
+
+  /// A yes whose deposit is not in: offered, never put on by itself.
+  final List<({int id, String customer, int number})> maybe;
+  final bool mayOrder, mayReceive, mayMove;
+  bool get empty => jobs.isEmpty && way.isEmpty && tasks.isEmpty && maybe.isEmpty;
+}
+
+List<Object?> _list(Object? v) => v is List ? v : const <Object?>[];
+int? _int(Object? v) => v is int ? v : null;
+String _s(Object? v) => v is String ? v : '';
+Pack? _pack(Object? v) => v is Map && v['name'] is String && v['holdsMilli'] is int ? (name: v['name'] as String, holdsMilli: v['holdsMilli'] as int) : null;
+Stage? _stage(Object? v) => Stage.values.where((s) => s.name == v).firstOrNull;
+List<LineOf> _lines(Object? v) => <LineOf>[
+      for (final l in _list(v))
+        if (l is Map && l['name'] is String && l['quantityMilli'] is int) LineOf(itemId: _int(l['itemId']) ?? 0, name: l['name'] as String, unit: _s(l['unit']), milli: l['quantityMilli'] as int, pack: _pack(l['pack']), stage: _stage(l['stage']) ?? Stage.way, orderId: _int(l['orderId']), forWho: l['forWho'] is String ? l['forWho'] as String : null),
+    ];
+List<String> _names(Object? v) => _list(v).whereType<String>().toList();
+
+StockLine? parseStockLine(int status, Object? body) {
+  final r = status == 200 && body is Map ? body['result'] : null, c = r is Map ? r['counts'] : null, need = r is Map ? r['toOrder'] : null, may = r is Map ? r['may'] : null;
+  if (r is! Map || c is! Map || need is! Map) return null;
+  return StockLine(
+    counts: <Stage, int>{for (final s in Stage.values) s: _int(c[s.name]) ?? 0},
+    jobs: <JobMaterial>[
+      for (final j in _list(r['jobs']))
+        if (j is Map) JobMaterial(jobId: _int(j['jobId']), quotationId: _int(j['quotationId']), customer: _s(j['customer']), what: _s(j['what']), from: j['from'] is String ? j['from'] as String : null, to: j['to'] is String ? j['to'] as String : null, done: j['done'] == true, lines: _lines(j['lines']), stands: _stage(j['stands']) ?? Stage.out),
+    ],
+    way: <WayOrder>[
+      for (final o in _list(r['way']))
+        if (o is Map && o['orderId'] is int) WayOrder(id: o['orderId'] as int, number: _int(o['number']), supplier: _s(o['supplier']), orderedOn: _s(o['orderedOn']), expectedOn: o['expectedOn'] is String ? o['expectedOn'] as String : null, sent: o['sent'] == true, due: _s(o['due']), lines: _lines(o['lines']), forWho: _names(o['forWho']), shelf: o['shelf'] == true),
+    ],
+    tasks: <StockTask>[
+      for (final t in _list(r['tasks']))
+        if (t is Map && const <String>{'send', 'arrived', 'load', 'order', 'back'}.contains(t['kind']))
+          StockTask(kind: t['kind'] as String, id: _int(t['orderId']) ?? _int(t['jobId']), number: _int(t['number']), supplier: _s(t['supplier']), customer: _s(t['customer']), what: _s(t['what']), due: _s(t['due']), on: t['expectedOn'] is String ? t['expectedOn'] as String : (t['from'] is String ? t['from'] as String : null), things: _int(t['things']) ?? 0, forWho: _names(t['forWho']), shelf: t['shelf'] == true),
+    ],
+    quoteIds: <int>[for (final q in _list(need['quotes'])) if (q is Map && q['quotationId'] is int) q['quotationId'] as int],
+    maybe: <({int id, String customer, int number})>[for (final q in _list(need['maybe'])) if (q is Map && q['quotationId'] is int) (id: q['quotationId'] as int, customer: _s(q['customer']), number: _int(q['number']) ?? q['quotationId'] as int)],
+    shelf: <({int itemId, int milli})>[for (final s in _list(need['shelf'])) if (s is Map && s['itemId'] is int && s['quantityMilli'] is int) (itemId: s['itemId'] as int, milli: s['quantityMilli'] as int)],
+    mayOrder: may is Map && may['order'] == true,
+    mayReceive: may is Map && may['receive'] == true,
+    mayMove: may is Map && may['move'] == true,
+  );
+}
+
+/// One line of what would be ordered.
+class PlanRow {
+  const PlanRow({required this.itemId, required this.quotationId, required this.customer, required this.name, required this.unit, required this.wantMilli, required this.keepMilli, required this.leftMilli, required this.off, required this.asks, required this.from, this.supplierId, this.supplier = '', this.buyMilli = 0, this.buyUnit = '', this.pack, this.packCount, this.netMinor});
+  final int itemId, wantMilli, keepMilli, leftMilli, buyMilli;
+  final int? quotationId, supplierId, packCount, netMinor;
+  final String? customer, asks;
+  final String name, unit, supplier, buyUnit;
+  final bool off;
+  final Pack? pack;
+  final List<({int id, String name, int netMinor})> from;
+}
+
+class OrderPlan {
+  const OrderPlan({required this.rows, required this.vat, required this.orders});
+  final List<PlanRow> rows;
+  final bool? vat;
+  final List<({int supplierId, String supplier, int netMinor, int grossMinor})> orders;
+  int get grossMinor => orders.fold(0, (t, o) => t + o.grossMinor);
+}
+
+OrderPlan? parseOrderPlan(int status, Object? body) {
+  final r = status == 200 && body is Map ? body['result'] : null;
+  if (r is! Map || r['rows'] is! List) return null;
+  return OrderPlan(
+    vat: r['vat'] is bool ? r['vat'] as bool : null,
+    orders: <({int supplierId, String supplier, int netMinor, int grossMinor})>[for (final o in _list(r['orders'])) if (o is Map && o['supplierId'] is int) (supplierId: o['supplierId'] as int, supplier: _s(o['supplier']), netMinor: _int(o['netMinor']) ?? 0, grossMinor: _int(o['grossMinor']) ?? 0)],
+    rows: <PlanRow>[
+      for (final x in _list(r['rows']))
+        if (x is Map && x['itemId'] is int)
+          () {
+            final b = x['buy'] is Map ? x['buy'] as Map : null, p = b?['pack'];
+            return PlanRow(
+              itemId: x['itemId'] as int, quotationId: _int(x['quotationId']), customer: x['customer'] is String ? x['customer'] as String : null, name: _s(x['name']), unit: _s(x['unit']), wantMilli: _int(x['stockMilli']) ?? 0, keepMilli: _int(x['keepMilli']) ?? 0, leftMilli: _int(x['leftMilli']) ?? 0, off: x['off'] == true, asks: x['asks'] is String ? x['asks'] as String : null,
+              from: <({int id, String name, int netMinor})>[for (final f in _list(x['from'])) if (f is Map && f['supplierId'] is int) (id: f['supplierId'] as int, name: _s(f['supplier']), netMinor: _int(f['netMinor']) ?? 0)],
+              supplierId: _int(b?['supplierId']), supplier: _s(b?['supplier']), buyMilli: _int(b?['quantityMilli']) ?? 0, buyUnit: _s(b?['unit']), pack: _pack(p), packCount: p is Map ? _int(p['count']) : null, netMinor: _int(b?['netMinor']),
+            );
+          }(),
+    ],
+  );
+}

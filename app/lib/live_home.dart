@@ -189,7 +189,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'the_books' => RoomPage(name: 'The books', from: 'Back', tabs: [RoomTab('the_books', 'The books', (_) => BooksRoom(api: api))]),
         'insights' => _insight(api, found, 'Back'),
         'same_sort' => SameSortPage(api: api),
-        'items' || 'orders' || 'deliveries' => room(rooms.stock),
+        'stock_now' || 'items' || 'orders' || 'deliveries' => room(rooms.stock),
         'inbox' => room(rooms.inbox),
         'papers' => Builder(builder: (c) => PapersPage(api: api, onOpen: (kind, id) => record(c, kind, id))),
         'calendar' when api is CalendarApi => Builder(builder: (c) => CalendarPage(api: api as CalendarApi, onOpen: (e) => entry(c, e))),
