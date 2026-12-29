@@ -50,3 +50,4 @@ Staging mode `converse-model-run`, models `line`, `tools/line-model-run.py`, a f
 
 ## The real-model run (run 52615675998, 2026-12-29)
 PASSED: where somebody is 4 of 5, stock 4 of 4, the right card 6 of 6, nothing wrong put up 6 of 6, elsewhere 4 of 4, no wrong card, about 1.6 seconds. The miss: "take me to Mrs Adams" opened her page. Fixed by a rule and proved on that same reading (`tools/engine-on-the-map.test.js`); the model was not asked again.
+Staged with the Jobs list, addresses on the map and delivery photos: `live-apk`, run 52620366996, commit `9d43fd0`, 2026-12-29, passed.
