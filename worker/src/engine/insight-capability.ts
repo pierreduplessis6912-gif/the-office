@@ -49,7 +49,7 @@ export const insightSuppliers: ReadCapability<{ from: string; to: string; suppli
   async run(env, _v, q) {
     const a = q.supplierId ?? (q.one ? await named(env, q.one, "supplier") : undefined), b = q.otherId ?? (q.other ? await named(env, q.other, "supplier") : undefined);
     if (a === undefined || b === undefined) { const l = (await allProfiles(env)).filter((p) => p.roles.includes("supplier") && p.id !== (a ?? b)).slice(0, 6).map((p) => p.name); throw new EngineError("invalid_input", l.length < (a ?? b ? 1 : 2) ? "There are not two suppliers on the books to compare." : a ?? b ? `Against which supplier: ${l.join(", ")}?` : `Which two suppliers: ${l.join(", ")}?`); }
-    return { ...(await compareSuppliers(env, { supplierId: a, otherId: b, from: q.from, to: q.to, ...(q.words ? { words: q.words.trim() } : {}) })), derivedBy: "insight-suppliers.compareSuppliers" };
+    return { ...(await compareSuppliers(env, { supplierId: a, otherId: b, from: q.from, to: q.to, ...(q.words ? { words: q.words.trim() } : {}) }, businessToday())), derivedBy: "insight-suppliers.compareSuppliers" };
   },
 };
 export const insightWhatIf: ReadCapability<Omit<Dream, "withoutId"> & { withoutId?: number; without?: string }> = {

@@ -209,7 +209,7 @@ class _InsightPageState extends State<InsightPage> {
   List<Widget> _next(InsightAnswer n) {
     final last = monthName('${DateTime(DateTime.now().year, DateTime.now().month - 1).toIso8601String().substring(0, 7)}-01');
     final all = <(String, String, VoidCallback)>[
-      ('why', 'Why was $last better or worse?', () => _go(const InsightAsk(InsightDoor.ask, <String, String>{'look': 'kept', 'by': 'month', 'period': 'last_month'}))),
+      ('why', 'What happened in $last?', () => _go(const InsightAsk(InsightDoor.ask, <String, String>{'look': 'kept', 'by': 'month', 'period': 'last_month'}))),
       ('dream', 'What if?', () => _go(const InsightAsk(InsightDoor.whatIf, <String, String>{'period': 'last_twelve_months'}))),
       ('best', 'Who is my best customer?', _best),
       ('pay', 'Who takes longest to pay?', () => _go(const InsightAsk(InsightDoor.ask, <String, String>{'look': 'days_to_pay', 'by': 'customer', 'period': 'last_twelve_months'}))),
@@ -229,9 +229,9 @@ class _InsightPageState extends State<InsightPage> {
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.title, style: const TextStyle(fontSize: 15, color: OfficeColors.ink)), Text('${r.who} · ${dayWords(r.on)}', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))])),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(r.title, style: const TextStyle(fontSize: 15, color: OfficeColors.ink)), Text(r.who, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))])),
                 const SizedBox(width: 12),
-                Text(wholeRand(r.minor), style: const TextStyle(fontSize: 15, color: OfficeColors.ink)),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, children: [Text(wholeRand(r.minor), style: const TextStyle(fontSize: 15, color: OfficeColors.ink)), Text(dayWords(r.on), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))]),
               ]),
             ),
           ),
@@ -239,10 +239,10 @@ class _InsightPageState extends State<InsightPage> {
       ];
 
   List<Widget> _body(InsightAnswer n) {
-    final a = n.ask, diff = n.differenceMinor;
+    final a = n.ask, diff = n.differenceMinor, more = n.says.skip(1).where((s) => n.because.isEmpty || !s.startsWith('The largest part')).join(' ');
     return <Widget>[
       if (n.says.isNotEmpty) Text(plain(n.says.first), key: const Key('insight-says'), style: officeFigure(size: n.says.first.length > 110 ? 21 : 25).copyWith(height: 1.2)),
-      for (final s in n.says.skip(1)) if (!(n.because.isNotEmpty && s.startsWith('The largest part'))) Padding(padding: const EdgeInsets.only(top: 10), child: Text(plain(s), style: const TextStyle(fontSize: 16, height: 1.4, color: OfficeColors.ink))),
+      if (more.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(plain(more), key: const Key('insight-more'), style: const TextStyle(fontSize: 16, height: 1.4, color: OfficeColors.ink))),
       if (a.door == InsightDoor.whatIf) WhatIf(key: const Key('what-if'), api: widget.api, answer: n, busy: _busy, onAsk: _go) else ...[
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 2, children: _words(n)),

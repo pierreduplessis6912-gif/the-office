@@ -77,6 +77,9 @@ class _WhatIfState extends State<WhatIf> {
         Row(children: [Expanded(child: Text(words, style: const TextStyle(fontSize: 15, color: OfficeColors.ink))), Text(_said(_at(k)), key: Key('what-if-says-$k'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: OfficeColors.ink))]),
         Slider(
           key: Key('what-if-slide-$k'),
+          activeColor: OfficeColors.edge,
+          inactiveColor: OfficeColors.edge,
+          thumbColor: OfficeColors.orb,
           min: -50,
           max: 50,
           divisions: 100,

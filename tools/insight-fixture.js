@@ -27,7 +27,7 @@ const fs = require('fs'), path = require('path'), kit = require('./engine-kit.js
   const year = { from: '2026-01-01', to: T, against: 'before' }, ask = (q) => Q.insight(w.env, { look: 'kept', by: 'month', ...year, ...q }, T, true), both = { supplierId: mill, otherId: coast, from: '2025-01-01', to: T }, dream = (d) => D.dream(w.env, { from: year.from, to: T, ...d }, T);
   const out = {
     year: await ask({}), november: await ask({ from: '2026-11-01', to: '2026-11-30' }), customers: await ask({ by: 'customer' }), installers: await ask({ look: 'margin', by: 'installer' }), quotes: await ask({ look: 'quotes_won', by: 'quote_size' }), sales: await ask({ look: 'sales' }), dube: await ask({ partyId: who[names[0]] }),
-    suppliers: await S.compareSuppliers(w.env, both), dream: await dream({}), price: await dream({ pricePercent: 5 }), hire: await dream({ monthlyMinor: 1800000 }), goal: await dream({ goalMinor: 50000000, pricePercent: 5 }),
+    suppliers: await S.compareSuppliers(w.env, both, T), dream: await dream({}), price: await dream({ pricePercent: 5 }), hire: await dream({ monthlyMinor: 1800000 }), goal: await dream({ goalMinor: 50000000, pricePercent: 5 }),
     parties: { parties: [...names.map((n) => ({ ref: { kind: 'party', id: who[n] }, id: who[n], name: n, roles: ['customer'] })), { ref: { kind: 'party', id: mill }, id: mill, name: 'Mill Floors', roles: ['supplier'] }, { ref: { kind: 'party', id: coast }, id: coast, name: 'Coast Flooring', roles: ['supplier'] }] },
   };
   fs.writeFileSync(path.join(__dirname, '..', 'app', 'test', 'fixtures', 'insight.json'), `${JSON.stringify(out, null, 1)}\n`);

@@ -127,7 +127,7 @@ class InsightAnswer {
   if (m['percent'] is num) return (_num(m['percent']), '${(m['percent'] as num).round()}%');
   if (m['days'] is num) return (_num(m['days']), '${m['days']} ${m['days'] == 1 ? 'day' : 'days'}');
   if (m['jobs'] is num) return (_num(m['jobs']), '${m['jobs']}');
-  return (null, 'nothing');
+  return (null, 'none');
 }
 
 /// Whole rand: on a chart the cents are noise.

@@ -32,8 +32,19 @@ export function spoken(r: Range): string {
   return `${fd} ${MONTH[fm]} ${fy} to ${td} ${MONTH[tm]} ${ty}`;
 }
 
-/** "in November 2026", "from 1 January 2026 to 29 December 2026". */
-export const during = (r: Range): string => { const s = spoken(r); return s.includes(" to ") ? `from ${s}` : `in ${s}`; };
+/** How many whole months a stretch takes in when it begins on a first and ends today or at a month's end; 0 otherwise. */
+const whole = (r: Range, today: string): number => { const [fy, fm, fd] = parts(r.from), [ty, tm] = parts(r.to); return fd === 1 && (r.to === today || r.to === endOf(r.to)) ? (ty - fy) * 12 + tm - fm + 1 : 0; };
+const many = (n: number): string => (n === 12 ? "12 months" : n % 12 === 0 ? `${n / 12} years` : `${n} months`);
+/** The days in as few words as they take: "in November 2026", "so far in December 2026", "in the last 12 months", "from 5 May to 9 June 2026". */
+export function during(r: Range, today: string): string {
+  const n = whole(r, today); if (n > 1 && r.to === today) return `in the last ${many(n)}`; if (n === 1 && r.to === today && r.to !== endOf(r.to)) return `so far in ${spoken({ from: r.from, to: endOf(r.to) })}`;
+  const s = spoken(r); return s.includes(" to ") ? `from ${s}` : `in ${s}`;
+}
+/** The time it is held against, said beside the first. */
+function beside(r: Range, other: Range, against: Question["against"], today: string): string {
+  const n = whole(r, today); if (n > 1 && r.to === today) return against === "before" ? `in the ${many(n)} before` : "in the same months a year before";
+  if (n === 1 && r.to === today && r.to !== endOf(r.to)) { const [y, m] = parts(other.from); return `in the same days of ${MONTH[m]} ${y}`; } return during(other, "");
+}
 
 /** One thing that counts: when, whose, and the two figures its measure is made of ([a] over [b], or [a] alone). */
 interface Fact { on: string; partyId: number; customer: string; installerId?: number | null; installer?: string | null; product?: string; size?: string; a: number; b: number; ref: { kind: "job" | "document"; id: number }; title: string; shows: number }
@@ -114,7 +125,7 @@ export async function insight(env: Env, q: Question, today: string, seesCost: bo
   rows = q.by === "month" ? rows.sort((a, b) => a.name.localeCompare(b.name)) : q.by === "quote_size" ? rows.sort((a, b) => SIZES.indexOf(a.name as never) - SIZES.indexOf(b.name as never)) : rows.sort((a, b) => b.sort - a.sort || a.name.localeCompare(b.name));
   const people = q.partyId === undefined && q.installerId === undefined ? [] : await allProfiles(env), called = (id: number): string => people.find((p) => p.id === id)?.name ?? `#${id}`;
   const only = [q.partyId !== undefined ? `from ${called(q.partyId)}` : "", q.installerId !== undefined ? `on ${called(q.installerId)}'s jobs` : "", q.words ? `on ${q.words}` : ""].filter(Boolean).join(" "), m = moved(q.look, total.value, had ? was.value : null);
-  const says = [total.of === 0 ? `There is nothing to count ${only ? `${only} ` : ""}${during(at)}.` : `${ASKS[q.look](told(q.look, total.value ?? 0))}${only ? ` ${only}` : ""} ${during(at)}${m ? `, ${m} ${during(other)}` : ""}.`];
+  const says = [total.of === 0 ? `There is nothing to count ${only ? `${only} ` : ""}${during(at, today)}.` : `${ASKS[q.look](told(q.look, total.value ?? 0))}${only ? ` ${only}` : ""} ${during(at, today)}${m ? `, ${m} ${beside(at, other, q.against, today)}` : ""}.`];
   const top = rows.filter((r) => r.count > 0); if (q.by !== "month" && q.by !== "quote_size" && top.length > 1) says.push(`${q.look === "days_to_pay" ? "Slowest" : "Most"}: ${top[0].name}, ${told(q.look, top[0].sort)}. ${q.look === "days_to_pay" ? "Quickest" : "Least"}: ${top[top.length - 1].name}, ${told(q.look, top[top.length - 1].sort)}.`);
   let because: Reason[] = [];
   if (q.look === "kept" && !q.words && q.by !== "product" && total.of > 0 && had) {

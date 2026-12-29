@@ -11,7 +11,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "You kept R192,835 from 1 January to 29 December 2026, 27% less than from 1 January to 29 December 2025. The largest part of the difference: Less work from Dube and Daughters Interior Decorators, -R38,616.",
+  "says": "You kept R192,835 in the last 12 months, 27% less than in the 12 months before. The largest part of the difference: Less work from Dube and Daughters Interior Decorators, -R38,616.",
   "total": {
    "amountMinor": 19283482,
    "count": 38
@@ -386,7 +386,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "You kept R192,835 from 1 January to 29 December 2026, 27% less than from 1 January to 29 December 2025. Most: Dube and Daughters Interior Decorators, R113,268. Least: Mrs Naidoo, R18,617. The largest part of the difference: Less work from Dube and Daughters Interior Decorators, -R38,616.",
+  "says": "You kept R192,835 in the last 12 months, 27% less than in the 12 months before. Most: Dube and Daughters Interior Decorators, R113,268. Least: Mrs Naidoo, R18,617. The largest part of the difference: Less work from Dube and Daughters Interior Decorators, -R38,616.",
   "total": {
    "amountMinor": 19283482,
    "count": 38
@@ -592,7 +592,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "You kept 34c of every rand from 1 January to 29 December 2026, 2c less than from 1 January to 29 December 2025. Most: Sipho Ndlela, 35c of every rand. Least: Themba Khoza, 31c of every rand.",
+  "says": "You kept 34c of every rand in the last 12 months, 2c less than in the 12 months before. Most: Sipho Ndlela, 35c of every rand. Least: Themba Khoza, 31c of every rand.",
   "total": {
    "percent": 34.2,
    "count": 38
@@ -732,7 +732,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "68% of your quotes got a yes from 1 January to 29 December 2026, 9 points less than from 1 January to 29 December 2025.",
+  "says": "68% of your quotes got a yes in the last 12 months, 9 points less than in the 12 months before.",
   "total": {
    "percent": 67.9,
    "count": 56
@@ -871,7 +871,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "You sold R606,090 from 1 January to 29 December 2026, 18% less than from 1 January to 29 December 2025.",
+  "says": "You sold R606,090 in the last 12 months, 18% less than in the 12 months before.",
   "total": {
    "amountMinor": 60609000,
    "count": 41
@@ -1095,7 +1095,7 @@
    "partyId": 1,
    "customer": "Dube and Daughters Interior Decorators"
   },
-  "says": "You kept R113,268 from Dube and Daughters Interior Decorators from 1 January to 29 December 2026, 26% less than from 1 January to 29 December 2025. The largest part of the difference: Fewer jobs: 13 against 18, -R42,726.",
+  "says": "You kept R113,268 from Dube and Daughters Interior Decorators in the last 12 months, 26% less than in the 12 months before. The largest part of the difference: Fewer jobs: 13 against 18, -R42,726.",
   "total": {
    "amountMinor": 11326818,
    "count": 13
@@ -1348,7 +1348,7 @@
    "What each product was sold for, against what each supplier charged for it at the time, on the same quantities: what you sold. It is not whose goods went out on a job, because stock is held at one average cost."
   ],
   "measure": "insight_suppliers",
-  "says": "Mill Floors leaves you 40c of every rand, Coast Flooring 38c, on the 3 products that you can get from both and sold from 1 January 2025 to 29 December 2026: R741 on what you sold. But not any more: by 30 June 2026 it had turned, and at today's prices Coast Flooring leaves you 38c and Mill Floors 33c.",
+  "says": "Mill Floors leaves you 40c of every rand, Coast Flooring 38c. That is on the 3 products you can get from both and sold in the last 2 years: R741 on what you sold. But not any more: by 30 June 2026 it had turned, and at today's prices Coast Flooring leaves you 38c and Mill Floors 33c.",
   "soldForMinor": 4188000,
   "percent": [
    39.6,
@@ -1496,7 +1496,7 @@
    "from": "2026-01-01",
    "to": "2026-12-29"
   },
-  "says": "The 38 jobs you finished from 1 January to 29 December 2026 left you R192,835, about R5,075 a job.",
+  "says": "The 38 jobs you finished in the last 12 months left you R192,835, about R5,075 a job.",
   "really": {
    "incomeMinor": 56421000,
    "materialMinor": 29537100,
@@ -1529,7 +1529,7 @@
    "to": "2026-12-29",
    "pricePercent": 5
   },
-  "says": "With 5% more for the same work, the 38 jobs you finished from 1 January to 29 December 2026 would have left you R221,045 and not R192,835: R28,211 more. You could lose 4 of those 38 jobs to the higher price and still be where you were.",
+  "says": "You would have kept R221,045 instead of R192,835: R28,211 more. That is with 5% more for the same work, on the 38 jobs you finished in the last 12 months. You could lose 4 of those 38 jobs to the higher price and still be where you were.",
   "really": {
    "incomeMinor": 56421000,
    "materialMinor": 29537100,
@@ -1562,7 +1562,7 @@
    "to": "2026-12-29",
    "monthlyMinor": 1800000
   },
-  "says": "With R18,000 more to pay every month, the 38 jobs you finished from 1 January to 29 December 2026 would have left you -R23,165 and not R192,835: R216,000 less. To be where you were you would need 43 jobs more like these, about 3.6 a month on top of the 3.2 you do.",
+  "says": "You would have been R23,165 short instead of keeping R192,835: R216,000 less. That is with R18,000 more to pay every month, on the 38 jobs you finished in the last 12 months. To be where you were you would need 43 jobs more like these, about 3.6 a month on top of the 3.2 you do.",
   "really": {
    "incomeMinor": 56421000,
    "materialMinor": 29537100,
@@ -1597,7 +1597,7 @@
    "goalMinor": 50000000,
    "pricePercent": 5
   },
-  "says": "With 5% more for the same work, the 38 jobs you finished from 1 January to 29 December 2026 would have left you R221,045 and not R192,835: R28,211 more. You could lose 4 of those 38 jobs to the higher price and still be where you were. To keep R500,000 in a year takes about 86 jobs, 7.2 a month; you do about 38 a year now. Or the same work at 47.1% more.",
+  "says": "You would have kept R221,045 instead of R192,835: R28,211 more. That is with 5% more for the same work, on the 38 jobs you finished in the last 12 months. You could lose 4 of those 38 jobs to the higher price and still be where you were. To keep R500,000 in a year takes about 86 jobs, 7.2 a month; you do about 38 a year now. Or the same work at 47.1% more.",
   "really": {
    "incomeMinor": 56421000,
    "materialMinor": 29537100,

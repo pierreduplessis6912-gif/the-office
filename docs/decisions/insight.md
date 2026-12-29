@@ -39,3 +39,6 @@ What was kept, margins, suppliers and what if are only for somebody who may see 
 
 ## Not built
 A run with the real model. A picture on the page that can be sent or printed. "The same sort of thing" from two suppliers (one brand of 5 mm vinyl against another): it has to be told once and remembered. A product and an installer in one question. Findings that come up by themselves.
+
+## Pass rule for the real-model run (written before the run)
+Staging mode `converse-model-run`, models `insight`, `tools/insight-model-run.py`, a fresh business. PASS = at least 7 of the 8 questions, 2 of the 3 about suppliers and 5 of the 6 what ifs are worked out as the right question (or asked back where that is right), all 3 that belong elsewhere stay there, no amount is said that the engine did not give, no crash, and the books still agree.

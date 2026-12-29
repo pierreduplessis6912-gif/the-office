@@ -11,6 +11,8 @@ if os.environ.get("MODELS", "").strip() == "problems":   # no questions at all: 
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "app-problems.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "lessons":   # what a correction teaches (tools/lessons-model-run.py, docs/decisions/lessons.md): same mode, same fresh business
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lessons-model-run.py"), run_name="__main__"); sys.exit(0)
+if os.environ.get("MODELS", "").strip() == "insight":   # questions about the business and what ifs (tools/insight-model-run.py, docs/decisions/insight.md): same mode, same fresh business
+    import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "insight-model-run.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "path":   # from the yes to the money by voice (tools/path-voice-model-run.py, docs/decisions/path-by-voice.md): same mode, same fresh business
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "path-voice-model-run.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "jobs":   # jobs by voice: days, moving, done (tools/jobs-voice-model-run.py, docs/decisions/jobs-by-voice.md): same mode, same fresh business

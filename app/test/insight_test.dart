@@ -92,7 +92,8 @@ void main() {
     await t.pumpAndSettle();
     expect(api.asked.last, contains('pricePercent='));
     expect(find.text('It would have left you'), findsOneWidget);
-    expect(says(t), contains('5% more for the same work'));
+    expect(says(t), startsWith('You would have kept'));
+    expect(find.textContaining('5% more for the same work'), findsOneWidget);
     await t.tap(find.byKey(const Key('what-if-monthly')));
     await t.pumpAndSettle();
     await t.enterText(find.byKey(const Key('choose-rand')), '18 000');
