@@ -15,13 +15,13 @@ class StockTrack extends StatelessWidget {
   Widget _stop(BuildContext context, Stage s) {
     final v = at[s] ?? '0', some = v != '0', on = chosen == s;
     final stop = Column(mainAxisSize: MainAxisSize.min, children: [
-      Container(
+      IntrinsicWidth(child: Container(
         constraints: const BoxConstraints(minWidth: 46, minHeight: 46),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         alignment: Alignment.center,
         decoration: BoxDecoration(color: on ? OfficeColors.orb : OfficeColors.paper, borderRadius: BorderRadius.circular(23), border: Border.all(width: 2, color: some || on ? OfficeColors.orb : OfficeColors.edge)),
         child: FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: TextStyle(fontSize: 18, fontWeight: some ? FontWeight.w600 : FontWeight.w400, color: on ? OfficeColors.paper : some ? OfficeColors.ink : OfficeColors.quiet))),
-      ),
+      )),
       const SizedBox(height: 5),
       Text(stageWords[s]!, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, height: 1.2, color: on ? OfficeColors.ink : OfficeColors.quiet, fontWeight: on ? FontWeight.w600 : null)),
     ]);

@@ -77,7 +77,7 @@ class _BackPageState extends State<BackPage> {
           Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Crumb(path: const <String>['Back', 'What came back'], onBack: (_) => Navigator.of(context).maybePop())),
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 24), children: [
-              if (_who.isNotEmpty) Text('From $_who', style: Theme.of(context).textTheme.headlineSmall),
+              if (_who.isNotEmpty) Text('From $_who', style: officeFigure(size: 26)),
               if (_what.isNotEmpty) Text(plain(_what), style: const TextStyle(color: OfficeColors.quiet)),
               if (out == null && _problem == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Reading…')),
               if (out != null && out.isEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('No stock is out on this job.', key: Key('back-none'))),

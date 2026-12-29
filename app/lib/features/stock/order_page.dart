@@ -150,7 +150,7 @@ class _OrderPageState extends State<OrderPage> {
 
   Widget _head(String words, [String? right]) => Padding(
         padding: const EdgeInsets.only(top: 22, bottom: 2),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Text(words, style: Theme.of(context).textTheme.titleLarge)), if (right != null) Text(right, style: _quiet)]),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [Expanded(child: Text(words, style: officeFigure(size: 20))), if (right != null) Text(right, style: _quiet)]),
       );
 
   @override
@@ -165,7 +165,12 @@ class _OrderPageState extends State<OrderPage> {
           Expanded(
             child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
               if (p == null && _problem == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Working it out…')),
-              if (open.isNotEmpty) ...[_head('First say this'), for (final r in open) _row(r)],
+              if (open.isNotEmpty || (p != null && p.orders.isNotEmpty && p.vat == null)) _head('First say this'),
+              if (p != null && p.orders.isNotEmpty && p.vat == null) ...[
+                  const Text('Does VAT still come on top of these prices?', style: _quiet),
+                  Wrap(spacing: 8, children: [for (final v in [true, false]) ChoiceChip(key: Key('order-vat-${v ? 'on' : 'off'}'), label: Text(v ? 'Yes, add it' : 'No'), selected: false, onSelected: (_) { _vat = v; unawaited(_work()); })]),
+              ],
+              for (final r in open) _row(r),
               for (final o in p?.orders ?? const <({int supplierId, String supplier, int netMinor, int grossMinor})>[]) ...[
                 _head(o.supplier, randFromMinor(o.grossMinor)),
                 for (final r in rows.where((r) => r.supplierId == o.supplierId && !r.off)) _row(r),
@@ -179,10 +184,7 @@ class _OrderPageState extends State<OrderPage> {
               ],
               if (p != null && p.orders.isNotEmpty) ...[
                 const SizedBox(height: 16),
-                if (p.vat == null) ...[
-                  const Text('Does VAT still come on top of these prices?', style: _quiet),
-                  Wrap(spacing: 8, children: [for (final v in [true, false]) ChoiceChip(key: Key('order-vat-${v ? 'on' : 'off'}'), label: Text(v ? 'Yes, add it' : 'No'), selected: false, onSelected: (_) { _vat = v; unawaited(_work()); })]),
-                ] else
+                if (p.vat != null)
                   Row(children: [Expanded(child: Text(p.vat! ? 'With VAT' : 'No VAT added', style: _quiet)), TextButton(key: const Key('order-vat'), onPressed: () { _vat = !p.vat!; unawaited(_work()); }, child: Text(p.vat! ? 'No VAT' : 'Add VAT'))]),
               ],
               if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('order-problem'), style: const TextStyle(color: OfficeColors.orb))),

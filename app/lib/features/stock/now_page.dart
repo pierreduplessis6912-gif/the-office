@@ -71,11 +71,16 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
           head: switch (t.due) { 'today' => '${t.supplier} delivers today', 'late' => '${t.supplier} is late', _ => 'Waiting for ${t.supplier}' },
           under: '${order[0].toUpperCase()}${order.substring(1)}, for ${namesOf(t.forWho, shelf: t.shelf)}.${t.due == 'late' && t.on != null ? ' It was due ${plain(t.on!)}.' : ''}',
           button: 'It came', next: 'The ${t.supplier} delivery came', go: () => itCame(context, api, id)),
-      'load' when id != null && l.mayMove => (head: '${t.customer}, ${t.on == null ? 'no day yet' : jobDaysWords(t.on!, null, year: false)}', under: 'Everything for ${plain(t.what)} is here.', button: 'Load it', next: 'Load ${t.customer}\'s job', go: () => loadTheJob(context, api, id)),
+      'load' when id != null && l.mayMove => (head: '${t.customer}, ${t.on == null ? 'no day yet' : _day(t.on!)}', under: '${plain(t.what)}. Everything for it is here.', button: 'Load it', next: 'Load ${t.customer}\'s job', go: () => loadTheJob(context, api, id)),
       'order' when l.mayOrder => (head: '${t.things} ${t.things == 1 ? 'thing' : 'things'} to order', under: 'For ${namesOf(t.forWho, shelf: t.shelf)}.', button: 'Order', next: t.things == 1 ? 'Order what is needed' : 'Order all ${t.things}', go: _order),
       'back' when id != null && l.mayMove => (head: '${t.customer}\'s job is finished', under: 'Did any of the material come back?', button: 'Say what', next: 'What came back from ${t.customer}?', go: () => whatCameBack(context, api, id)),
       _ => null,
     };
+  }
+
+  String _day(String iso) {
+    final now = DateTime.now(), d = DateTime.tryParse(iso), n = d == null ? null : DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inHours;
+    return n == null || n < -12 || n > 36 ? jobDaysWords(iso, null, year: false) : n < 12 ? 'today' : 'tomorrow';
   }
 
   Future<void> _order() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderPage(api: widget.api, quoteIds: _l!.quoteIds, shelf: _l!.shelf, maybe: _l!.maybe)));
@@ -98,7 +103,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
         child: RefreshIndicator(
           onRefresh: _read,
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
-            Text(tasks.isEmpty ? 'All in order' : tasks.length == 1 ? 'One thing to do' : '${tasks.length} things to do', key: const Key('stock-now-title'), style: Theme.of(context).textTheme.headlineSmall),
+            Text(tasks.isEmpty ? 'All in order' : tasks.length == 1 ? 'One thing to do' : '${tasks.length} things to do', key: const Key('stock-now-title'), style: officeFigure(size: 26)),
             StockTrack(at: <Stage, String>{for (final s in Stage.values) s: '${l.counts[s]}'}, onTap: (s) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StagePage(api: widget.api, stage: s, onOrder: l.mayOrder ? _order : null)))),
             if (tasks.isEmpty) Text(l.empty ? 'What accepted quotes need, what you order and what jobs take all show here.' : 'Nothing to order, receive or load just now.', style: _quiet),
             for (final (i, t) in tasks.indexed)
@@ -113,7 +118,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
                 ]),
               ),
             if (l.maybe.isNotEmpty && l.mayOrder && !l.tasks.any((t) => t.kind == 'order')) TextButton(key: const Key('stock-maybe'), style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 12), alignment: Alignment.centerLeft), onPressed: _order, child: Text('${namesOf([for (final m in l.maybe) m.customer])} said yes, but the deposit is not in. Order anyway')),
-            if (l.jobs.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 24, bottom: 2), child: Text('Jobs and their material', style: Theme.of(context).textTheme.titleLarge)),
+            if (l.jobs.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 24, bottom: 2), child: Text('Jobs and their material', style: officeFigure(size: 20))),
             for (final j in l.jobs)
               InkWell(
                 key: Key('stock-job-${j.jobId ?? 'q${j.quotationId}'}'),
