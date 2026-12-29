@@ -22,7 +22,9 @@ export const STORY_SPEECH: readonly Speech[] = [
     arguments: { page: `a list or room, one of: ${Object.entries(OPENS).map(([k, w]) => `${k} (${w})`).join(", ")}; debtors is everybody who owes the business`, who: "the customer's or supplier's name, only to open that one's own page", paper: `one of ${Object.keys(PAPERS).join(", ")}, only with its number`, number: "the paper's number, only if the person said it" },
     slots: { page: { kind: "enum", param: "page", values: Object.keys(OPENS), optional: true }, who: { kind: "party", param: "partyId", optional: true }, paper: { kind: "enum", param: "paper", values: Object.keys(PAPERS), optional: true }, number: { kind: "whole", min: 1, max: 9_999_999, optional: true } },
     mustSay: OPEN_WORDS, outcome: "opened",
-    direct: async (v, { env, member }) => {
+    direct: async (v, { env, member, text }) => {
+      // "take me to Mrs Adams" is said on the way to the car: where she is, when that is known (docs/decisions/on-the-map.md); her page when it is not, or when a page was said
+      if (typeof v.who === "number" && v.paper === undefined && /\b(?:take|drive|navigate|get|bring|direct) (?:me|us) to\b/i.test(text) && !/\b(?:page|record|details|account|file|profile)\b/i.test(text)) { const at = await invokeRead(env, member, "place.find", { partyId: v.who }); if (at.status === "ok" && ((at.result as { places?: unknown[] }).places ?? []).length > 0) return at; }
       const ask = v.paper !== undefined && v.number !== undefined ? { paper: v.paper, number: v.number } : v.who !== undefined ? { partyId: v.who } : v.page !== undefined ? { page: v.page } : null;
       return ask === null ? askInstead("invalid_input", "Say which page to open, for example the debtors, the bank, a customer, or invoice 8.") : invokeRead(env, member, "page.open", ask as Record<string, unknown>);
     } },

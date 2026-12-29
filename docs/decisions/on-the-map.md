@@ -25,6 +25,6 @@ Pierre, 2026-12-29, 20:24: "in jobs there is a box for where when assigning a fi
 
 ## Not done, not proven
 
-- No real model has read these sentences, and no real phone has opened the map from here.
+- No real phone has opened the map from here. The real model read the sentences in run 52615675998 (`stock-line.md`).
 - Service cases keep an address in words, without an exact spot.
 - No route over several jobs in a day, no travel time, no map inside The Office. No distance is worked out.
