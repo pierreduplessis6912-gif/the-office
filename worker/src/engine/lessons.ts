@@ -35,6 +35,8 @@ export function goodLesson(v: unknown, said: string, known: string, names: reado
   if (!plain(said).includes(plain(term)) || plain(term).trim() === plain(said).trim() || plain(term) === plain(meaning)) return null;
   const own = telling(term), days = readDays(term, today, { move: true });
   if (own.length === 0 && days.unplaced === undefined) return null;   // "Friday", "the job"
+  // words that are on the card already are no nickname: "the blinds" for the job "Bedroom blinds" (run 52534834785, N2)
+  if (own.length > 0 && own.every((w) => plain(known).includes(` ${w} `))) return null;
   // a name that is on the books needs no lesson
   if (own.length > 0 && names.some((n) => { const parts = plain(n); return own.every((w) => parts.includes(` ${w} `)); })) return null;
   const about = telling(meaning).some((w) => plain(known).includes(` ${w} `)), ofDays = DAYISH.test(meaning); if (!about && !ofDays) return null;

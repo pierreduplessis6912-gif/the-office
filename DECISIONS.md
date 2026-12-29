@@ -35,7 +35,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Pass rule for the real-model run (written before the run)](docs/decisions/insight.md) (new)
 - [The real-model run of 2026-12-29 (run 52517029851)](docs/decisions/insight.md) (new)
 
-### [path-by-voice](docs/decisions/path-by-voice.md): From the yes to the money, by voice: the yes, the deposit, paid, the material, who goes, cancelled, the balance (7 sections, listed 2026-12-29)
+### [path-by-voice](docs/decisions/path-by-voice.md): From the yes to the money, by voice: the yes, the deposit, paid, the material, who goes, cancelled, the balance (8 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/path-by-voice.md) (new)
 - [What can be said](docs/decisions/path-by-voice.md) (new)
@@ -44,8 +44,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Not built](docs/decisions/path-by-voice.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/path-by-voice.md) (new)
 - [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
+- [The second real-model run (run 52534306688, 2026-12-29)](docs/decisions/path-by-voice.md) (new)
 
-### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (6 sections, listed 2026-12-29)
+### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (7 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/lessons.md) (new)
 - [Their own words are in the briefing](docs/decisions/lessons.md) (new)
@@ -53,6 +54,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Not built](docs/decisions/lessons.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/lessons.md) (new)
 - [The real-model run of 2026-12-29 (run 52518021921): failed its rule](docs/decisions/lessons.md) (new)
+- [The second real-model run (run 52534834785, 2026-12-29)](docs/decisions/lessons.md) (new)
 
 ### [strategy-and-philosophy](docs/decisions/strategy-and-philosophy.md): pinned ideas, the UX vision, go-to-market, the Succession reframe, direction given by Pierre (10 sections)
 

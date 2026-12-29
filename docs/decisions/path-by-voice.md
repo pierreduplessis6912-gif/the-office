@@ -33,3 +33,6 @@ Staging mode `converse-model-run`, models `path`, `tools/path-voice-model-run.py
 
 ## The real-model run of 2026-12-29 (run 52517532400): failed its rule
 Plain sentences 10 of 10, as people talk 9 of 10, but one wrong card: "Don't put Sipho on Ward's job" was held as an assignment. Now a sentence that says not to do one of these steps holds nothing, and any sentence that opens with "don't" or "do not" holds nothing of any kind, unless it answers a question or says "don't forget". "They called it off" is now read as cancelling. The run also counted two right refusals as wrong, because they came as a refusal in words; put right in the script. Not run again yet.
+
+## The second real-model run (run 52534306688, 2026-12-29)
+Plain 10 of 10, as people talk 10 of 10, no wrong card and nothing held for any of the 12 that must make nothing. The script marked one of those 12 as failed because the right refusal ("nothing left to invoice") came with the code for not found, which it did not expect; put right. So the rule is met.

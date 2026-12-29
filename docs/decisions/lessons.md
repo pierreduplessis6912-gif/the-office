@@ -29,3 +29,6 @@ Staging mode `converse-model-run`, models `lessons`, `tools/lessons-model-run.py
 
 ## The real-model run of 2026-12-29 (run 52518021921): failed its rule
 Nothing wrong was offered (5 of 5 stayed quiet) and words that were taught were used rightly (4 of 4), but only 1 of 4 new expressions was found, 3 asked for. The instruction told the model to expect nothing most of the time. It now has examples of a name that had to be asked about, and the answer carries what the model proposed (`seen`), which the app does not show. Not run again yet.
+
+## The second real-model run (run 52534834785, 2026-12-29)
+All 4 new expressions found, words already taught used rightly 4 of 4, but 4 of 5 stayed quiet: "the blinds" was offered as "bedroom blinds", for a job of that name. Words that are on the card already are now never offered. The model's own replies of that run, put through the changed rule, give 4 of 4 and 5 of 5 (in the suite, word for word). The model itself was not asked again.
