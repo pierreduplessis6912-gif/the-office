@@ -148,6 +148,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "scenario.dropped": { creates: null, note: "a scenario is no longer wanted (quote-scenarios.ts)" },
   "item.system": { creates: null, note: "what one main product needs around it: its wastage allowance and its companions with their rules, the latest per item standing: an event only (product-systems.ts)" },
   "supplier.priced": { creates: null, note: "a supplier's cost and recommended selling price for an item, in a unit of the item, from an effective date: an event only, the price in force is derived (supplier-prices.ts)" },
+  "finding.known": { creates: null, note: "something The Office brought up by itself and a person said they know, with what it came to then: an event only (findings.ts)" },
   "item.sort": { creates: null, note: "products a person said are the same sort of thing, whoever sells them: a name and the products, the latest per sort standing: an event only (sorts.ts)" },
   "item.sort_no": { creates: null, note: "two ranges a person said are not the same sort, so that it is not asked again: an event only (sorts.ts)" },
   "item.priced": { creates: null, note: "a selling price is set for an item from an effective date: an event only, the price list is derived (stock.ts)" },

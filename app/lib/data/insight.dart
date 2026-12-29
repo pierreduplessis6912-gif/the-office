@@ -1,6 +1,7 @@
 // A question about the business, as the page asks it and as the engine answers it (docs/decisions/insight.md; GET /engine/insight/ask, suppliers and what-if). The page works out no figure: it names the question, draws what came back, and says the engine's own sentence. Pinned by app/test/insight_test.dart.
 import '../core/orb_answer.dart';
 import '../slice_model.dart' show randFromMinor;
+import 'findings.dart' show findingsOf;
 
 typedef Json = Map<String, Object?>;
 Json _map(Object? v) => v is Map ? v.cast<String, Object?>() : const <String, Object?>{};
@@ -179,8 +180,16 @@ InsightAnswer? readInsight(Object? result) {
   );
 }
 
+/// What an answer about what stands out is headed with.
+const String worthKnowing = 'Worth knowing';
+
 /// The same answer where there is only the orb: its words, a few lines, and the way to the page that shows it.
 OrbAnswer? insightForOrb(Object? result) {
+  final open = _map(result);
+  if (open['measure'] == 'insight_worth_knowing') {
+    final first = findingsOf(result).firstOrNull, says = '${open['says']}';
+    return OrbAnswer(worthKnowing, const <AnswerView>[], <String>[says], words: says, see: first == null ? null : OrbGo.insight(first.ask, 'what is behind it'));
+  }
   final a = readInsight(result);
   if (a == null) return null;
   final views = <AnswerView>[

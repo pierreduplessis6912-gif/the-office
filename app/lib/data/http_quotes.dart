@@ -1,13 +1,14 @@
 // The quote page's doors over HTTP, apart from the rest of the client (engine/http_engine_api.dart mixes this in and sends the requests).
 import '../engine/engine_api.dart';
 import 'after_yes.dart';
+import 'findings.dart' show FindingsApi;
 import 'material.dart';
 import 'quote_draft.dart';
 import 'quote_made.dart';
 import 'quote_photos.dart';
 import 'quote_said.dart';
 
-mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi {
+mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi {
   /// A POST that only works something out: nothing is recorded, so nothing read before is out of date.
   Future<EngineResponse> askEngine(String path, Map<String, Object?> body);
 
@@ -15,6 +16,8 @@ mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePh
   Future<EngineResponse> tellEngine(String path, Map<String, Object?> body);
   Future<EngineResponse> read(String path);
 
+  @override
+  Future<EngineResponse> findingKnown(String key) => tellEngine('/engine/insight/known', <String, Object?>{'key': key});
   @override
   Future<EngineResponse> quoteDraft(Map<String, Object?> draft) => askEngine('/engine/quotes/draft', draft);
   @override

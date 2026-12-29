@@ -173,6 +173,7 @@ function catalogue(): Entry[] {
     // questions about the business and what ifs (insight-speech.ts)
     speechEntry("insight.ask"),
     speechEntry("insight.suppliers"),
+    speechEntry("insight.worth_knowing"),
     speechEntry("insight.what_if"),
     speechEntry("item.sort.set"),
     speechEntry("records.find"),

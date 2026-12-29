@@ -17,6 +17,7 @@ import '../../engine/engine_api.dart';
 import 'insight_charts.dart';
 import 'insight_choose.dart';
 import 'insight_what_if.dart';
+import 'worth_knowing.dart';
 
 class InsightPage extends StatefulWidget {
   const InsightPage({super.key, required this.api, required this.door, this.start, this.lists, this.from = 'Back'});
@@ -117,7 +118,7 @@ class _InsightPageState extends State<InsightPage> {
   /// Said on this page: an answer about the business changes the page; anything else is answered as everywhere.
   Future<OrbAnswer?> _ask(String sentence, String? previous) async {
     final got = await OrbAsker.at(widget.api, const <String, Object?>{'kind': 'room', 'key': 'insights'}).ask(sentence, previous), see = got?.see?.insight;
-    if (!mounted || see is! InsightAsk || !await _go(see)) return got;
+    if (!mounted || got?.title == worthKnowing || see is! InsightAsk || !await _go(see)) return got;   // what stands out is said, not gone into, until Show me
     return OrbAnswer('How is business', const <AnswerView>[], <String>[_now!.says.join(' ')], onPage: true);
   }
 
@@ -307,6 +308,7 @@ class _InsightPageState extends State<InsightPage> {
               if (_failed != null && n == null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => _go(_failed!), child: const Text('Try again'))),
               const SizedBox(height: 16),
             ],
+            if (widget.start == null && _back.isEmpty && n != null) WorthKnowing(api: widget.api, onShow: _go),
             if (n != null) ..._body(n) else if (_busy) const Padding(padding: EdgeInsets.only(top: 80), child: Center(child: CircularProgressIndicator())),
           ]),
         ),

@@ -6,6 +6,7 @@ import { EngineError } from "./errors";
 import { AGAINST, insight, LOOKS, SPLITS, type Look, type Question, type Split } from "./insight";
 import { dream, PERCENTS, type Dream } from "./insight-dream";
 import { compareSuppliers } from "./insight-suppliers";
+import { worthKnowing } from "./findings";
 import { near } from "./names";
 import { allProfiles } from "./parties";
 import { checkDate } from "./quotations";
@@ -63,4 +64,13 @@ export const insightWhatIf: ReadCapability<Omit<Dream, "withoutId"> & { withoutI
   },
   async run(env, _v, { without, ...d }) { const withoutId = d.withoutId ?? (without === undefined ? undefined : await named(env, without, "customer")); return { ...(await dream(env, { ...d, ...(withoutId !== undefined ? { withoutId } : {}) }, businessToday())), derivedBy: "insight-dream.dream" }; },
 };
-export const INSIGHT_READS = [insightAsk, insightSuppliers, insightWhatIf];
+/** What stands out, without a question (findings.ts): at most two, the most money first. */
+export const insightWorthKnowing: ReadCapability<Record<string, never>> = {
+  id: "insight.worth_knowing", label: "What is worth knowing", permissions: ["receivables.read", "job.read", "quotation.read"],
+  validate(p) { return isObj(p) && !Object.keys(p).length ? { ok: true, value: {} } : bad("this request takes nothing"); },
+  async run(env, viewer) {
+    const w = await worthKnowing(env, businessToday(), viewer.perms.has("stock.value")), says = w.findings.length ? w.findings.map((f) => `${f.says} ${f.more}`).join(" ") : "Nothing stands out right now. I look at your prices against your suppliers', quotes that got no, customers who went quiet or pay later, and what you keep of each rand.";
+    return { measure: "insight_worth_knowing", says, ...w, note: "Worked out from the records by fixed rules; it says what changed, never why.", derivedBy: "findings.worthKnowing" };
+  },
+};
+export const INSIGHT_READS = [insightAsk, insightSuppliers, insightWhatIf, insightWorthKnowing];

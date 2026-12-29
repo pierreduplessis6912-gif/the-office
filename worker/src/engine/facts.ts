@@ -994,6 +994,10 @@ export async function recordSort(env: Env, input: SortInput, ctx: Ctx): Promise<
 export async function recordNotAlike(env: Env, input: NotAlike, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "item.sort_no", ctx, { a: input.a, b: input.b }) }));
 }
+/** "Thanks, I know" about something The Office brought up (findings.ts): kept so that it is not said again. */
+export async function recordKnown(env: Env, input: { key: string; worthMinor: number }, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "finding.known", ctx, { key: input.key, worthMinor: input.worthMinor }) }));
+}
 // A SCENARIO on a finished quote (docs/decisions/quote-cost.md, C3): a working copy, recorded at once and attributed, never held; it changes nothing on the books. Only what was asked is kept (the quote, the swap, the day whose supplier lists apply); the figures are derived when read.
 export async function addScenario(env: Env, input: ScenarioInput, ctx: Ctx): Promise<{ scenarioId: number }> {
   return inTransaction(env, async (tx) => {

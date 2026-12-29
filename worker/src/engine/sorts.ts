@@ -51,12 +51,12 @@ export async function planSort(env: Env, v: SortInput): Promise<{ was: Sort | nu
 }
 
 // ---- who sells what, and for how much ----
-/** Every product of every supplier with what one stock unit costs today: their list price in force, or what the last delivery came to when they gave no list. */
-export async function offersOf(env: Env): Promise<Offer[]> {
+/** Every product of every supplier with what one stock unit costs today (or on [asOf]): their list price in force, or what the last delivery came to when they gave no list. */
+export async function offersOf(env: Env, asOf?: string): Promise<Offer[]> {
   const items = new Map((await allItems(env)).filter((i) => i.active).map((i) => [i.id, i])), out = new Map<string, Offer>();
-  for (const r of await stockReceipts(env)) { const it = items.get(r.item_id); if (it && r.sid !== null && r.q > 0) out.set(`${r.sid}|${it.id}`, { itemId: it.id, name: it.name, unit: it.unit, supplierId: r.sid, costMinor: (r.v * 1000) / r.q }); }
+  for (const r of await stockReceipts(env)) { const it = items.get(r.item_id); if (it && r.sid !== null && r.q > 0 && (asOf === undefined || r.on <= asOf)) out.set(`${r.sid}|${it.id}`, { itemId: it.id, name: it.name, unit: it.unit, supplierId: r.sid, costMinor: (r.v * 1000) / r.q }); }
   const best = new Map<string, Offer>();
-  for (const p of inForce(await supplierPriceHistory(env, {}))) { const it = items.get(p.itemId), f = it && p.costMinor ? factorFor(it, p.unit) : null; if (!it || !f) continue; const k = `${p.supplierId}|${it.id}`, c = (p.costMinor! * 1_000_000) / f, b = best.get(k); if (!b || c < b.costMinor) best.set(k, { itemId: it.id, name: it.name, unit: it.unit, supplierId: p.supplierId, costMinor: c }); }
+  for (const p of inForce(await supplierPriceHistory(env, {}), asOf)) { const it = items.get(p.itemId), f = it && p.costMinor ? factorFor(it, p.unit) : null; if (!it || !f) continue; const k = `${p.supplierId}|${it.id}`, c = (p.costMinor! * 1_000_000) / f, b = best.get(k); if (!b || c < b.costMinor) best.set(k, { itemId: it.id, name: it.name, unit: it.unit, supplierId: p.supplierId, costMinor: c }); }
   for (const [k, o] of best) out.set(k, o);
   return [...out.values()].filter((o) => o.costMinor > 0);
 }

@@ -88,6 +88,12 @@ class _Years extends FixtureEngineApi {
   Future<EngineResponse> read(String path) async => EngineResponse(200, <String, Object?>{'status': 'ok', 'result': _told[path.contains('period=') ? 'year' : answer]});
 }
 
+class _Worth extends _Years {
+  _Worth() : super('year');
+  @override
+  Future<EngineResponse> read(String path) async => path.endsWith('worth-knowing') ? EngineResponse(200, <String, Object?>{'status': 'ok', 'result': _Years._told['worth']}) : super.read(path);
+}
+
 class _Sorts extends FixtureEngineApi {
   _Sorts(this.answer) : super(<String, EngineResponse>{});
   final String answer;
@@ -522,6 +528,10 @@ final Map<String, Scene> scenes = <String, Scene>{
     },
   '115 suppliers alike': (c) async {
     await c._push(InsightPage(api: _Sorts('compared'), start: const InsightAsk(InsightDoor.suppliers, <String, String>{'supplierId': '1', 'otherId': '2'}), door: (_) => const SizedBox()));
+    await c.shoot();
+  },
+  '116 worth knowing': (c) async {
+    await c._push(InsightPage(api: _Worth(), door: (_) => const SizedBox()));
     await c.shoot();
   },
   '106 remember that': (c) async {

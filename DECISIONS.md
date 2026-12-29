@@ -47,6 +47,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
 - [The second real-model run (run 52534306688, 2026-12-29)](docs/decisions/path-by-voice.md) (new)
 
+### [findings](docs/decisions/findings.md): What is worth knowing, without being asked: six rules, at most two at a time, and I know (4 sections, listed 2026-12-29)
+
+- [The six rules](docs/decisions/findings.md) (new)
+- [What is told](docs/decisions/findings.md) (new)
+- [Where](docs/decisions/findings.md) (new)
+- [Not done, not proven](docs/decisions/findings.md) (new)
+
 ### [same-sort](docs/decisions/same-sort.md): The same sort of thing: which products of different suppliers count as one, asked once and remembered (5 sections, listed 2026-12-29)
 
 - [What it is](docs/decisions/same-sort.md) (new)

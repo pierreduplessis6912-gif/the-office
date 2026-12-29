@@ -1,7 +1,7 @@
 // A MADE-UP BUSINESS FOR THE TESTS AND PICTURES OF "HOW IS BUSINESS" (app/test/insight_test.dart, app/test_screens): two years of small work recorded through the engine, and the engine's own answers to the questions the page asks, written to app/test/fixtures/insight.json. Nothing in it is real. Run again after a change to what the engine answers: node tools/insight-fixture.js
 const fs = require('fs'), path = require('path'), kit = require('./engine-kit.js');
 (async () => {
-  const T = '2026-12-29', eng = kit.loadEngine(), { facts } = eng, Q = kit.bundle('engine/insight.ts', 'fix-q'), S = kit.bundle('engine/insight-suppliers.ts', 'fix-s'), D = kit.bundle('engine/insight-dream.ts', 'fix-d');
+  const T = '2026-12-29', eng = kit.loadEngine(), { facts } = eng, Q = kit.bundle('engine/insight.ts', 'fix-q'), S = kit.bundle('engine/insight-suppliers.ts', 'fix-s'), D = kit.bundle('engine/insight-dream.ts', 'fix-d'), F = kit.bundle('engine/findings.ts', 'fix-f');
   const w = kit.makeWorld(); w.configure({ mode: 'engine', available: eng.capabilities.CAPABILITY_IDS, currency: 'ZAR' });
   const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 }; let seed = 11; const rnd = (n) => { seed = (seed * 16807) % 2147483647; return seed % n; };
   const party = async (name, role) => (await facts.recordParty(w.env, { kind: 'organisation', name, roles: [role] }, CTX)).id, who = {};
@@ -25,7 +25,9 @@ const fs = require('fs'), path = require('path'), kit = require('./engine-kit.js
     await facts.recordDocument(w.env, { kind: 'invoice', direction: 'sell', partyId: who[names[1]], currency: 'ZAR', issuedOn: '2026-03-03', lines: [line(name, 40, unit, sell)], terms: { lineItems: [{ lineNo: 1, itemId: item }] } }, CTX);
   }
   const year = { from: '2026-01-01', to: T, against: 'before' }, ask = (q) => Q.insight(w.env, { look: 'kept', by: 'month', ...year, ...q }, T, true), both = { supplierId: mill, otherId: coast, from: '2025-01-01', to: T }, dream = (d) => D.dream(w.env, { from: year.from, to: T, ...d }, T);
+  const stands = await F.worthKnowing(w.env, T, true), worth = { measure: 'insight_worth_knowing', says: stands.findings.map((f) => `${f.says} ${f.more}`).join(' '), ...stands };
   const out = {
+    worth,
     year: await ask({}), november: await ask({ from: '2026-11-01', to: '2026-11-30' }), customers: await ask({ by: 'customer' }), installers: await ask({ look: 'margin', by: 'installer' }), quotes: await ask({ look: 'quotes_won', by: 'quote_size' }), sales: await ask({ look: 'sales' }), dube: await ask({ partyId: who[names[0]] }),
     suppliers: await S.compareSuppliers(w.env, both, T), dream: await dream({}), price: await dream({ pricePercent: 5 }), hire: await dream({ monthlyMinor: 1800000 }), goal: await dream({ goalMinor: 50000000, pricePercent: 5 }),
     parties: { parties: [...names.map((n) => ({ ref: { kind: 'party', id: who[n] }, id: who[n], name: n, roles: ['customer'] })), { ref: { kind: 'party', id: mill }, id: mill, name: 'Mill Floors', roles: ['supplier'] }, { ref: { kind: 'party', id: coast }, id: coast, name: 'Coast Flooring', roles: ['supplier'] }] },

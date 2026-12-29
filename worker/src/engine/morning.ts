@@ -1,8 +1,10 @@
 // THE MORNING NOTE (docs/decisions/orb-conversational-bi.md, slice 6): the unprompted half of the margin suggestions. The same rules the orb answers with when asked (measures.ts), run over the
 // business instead of one job, once a day, and quiet when nothing qualifies. Nothing is written, nothing is worded by a model, and every item names its rule and carries the facts it rests on.
 // What it looks at: jobs that are done and whose latest invoice was issued in the last RECENT_JOB_DAYS (a finished job is looked at once, not for ever), and supplier price rises whose newest receipt is in the last
-// RECENT_PRICE_DAYS. A member who may not see stock values gets nothing and is told why. At most MAX_ITEMS items, the ones that matter most first.
+// RECENT_PRICE_DAYS. First comes what stands out over the whole business and was not there a week ago (findings.ts): it is said in the mornings of its first week, and after that only on the page.
+//  A member who may not see stock values gets nothing and is told why. At most MAX_ITEMS items, the ones that matter most first.
 import type { Env } from "../types";
+import { allFindings, worthKnowing } from "./findings";
 import { allJobs } from "./jobs";
 import { marginSuggestions, priceChange, SUGGEST_PRICE_RISE_PERCENT, type Evidence } from "./measures";
 
@@ -38,13 +40,15 @@ export async function morningNote(env: Env, today: string, showStockValue: boole
       items.push({ ...x, jobId: j.id, jobDescription: j.description, partyName: j.partyName, text: `${j.description} (${j.partyName}): ${x.text}` });
     }
   }
+  const stands = (await worthKnowing(env, today, true)).findings.filter((f) => f.fresh), behind = new Set((await allFindings(env, today, true)).map((f) => f.key));
   const sinceReceipt = daysAgo(today, RECENT_PRICE_DAYS);
   for (const r of (await priceChange(env, true, {})).rows) {
-    if (r.changePercent === null || !r.baseline || r.changePercent < SUGGEST_PRICE_RISE_PERCENT || r.latest.on < sinceReceipt) continue;
+    if (r.changePercent === null || !r.baseline || r.changePercent < SUGGEST_PRICE_RISE_PERCENT || r.latest.on < sinceReceipt || behind.has(`price_behind:${r.itemId}`)) continue;   // said as a finding, with what it comes to
     items.push({ rule: "supplier_price_rose", kind: "suggestion", text: `${r.supplierName ?? "A supplier"}'s price for ${r.itemName} has gone up ${r.changePercent}%, from ${randText(r.baseline.unitCostMinor)} to ${randText(r.latest.unitCostMinor)} per ${r.unit}. Quote new work on the current price.`,
       evidence: [{ label: `Earlier receipt (${r.baseline.on})`, valueMinor: r.baseline.unitCostMinor, moveId: r.baseline.moveId, documentId: r.baseline.documentId ?? undefined, on: r.baseline.on }, { label: `Latest receipt (${r.latest.on})`, valueMinor: r.latest.unitCostMinor, moveId: r.latest.moveId, documentId: r.latest.documentId ?? undefined, on: r.latest.on }] });
   }
   items.sort((a, b) => ORDER.indexOf(a.rule) - ORDER.indexOf(b.rule));
+  items.unshift(...stands.map((f): MorningItem => ({ rule: f.rule, kind: "suggestion", text: f.says, evidence: [{ label: f.more, valueMinor: f.worthMinor }] })));
   const top = items.slice(0, MAX_ITEMS);
   if (items.length > top.length) notes.push(`${items.length - top.length} more items were left out of the note.`);
   return { ...base, items: top, count: top.length, quiet: top.length === 0, lookedAt: { jobs: jobs.length }, withheld: [], notes };

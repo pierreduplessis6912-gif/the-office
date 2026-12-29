@@ -4,7 +4,7 @@ import { actOnReminder, remindFor } from "./reminder-acts";
 import { businessToday } from "./capabilities";
 import { periodOf } from "./story";
 import type { Env } from "../types";
-import { invokeRead, proposeCapabilityAs, type Member } from "./operations";
+import { invokeRead, proposeCapabilityAs, viewerOf, type Member } from "./operations";
 import type { Told } from "./explain";
 import { interpretSentence, isModelName, validScope } from "./interpret";
 import { ask } from "./ask";
@@ -14,6 +14,7 @@ import { createDraft, readDraft, saveDraft } from "./drafts";
 import { setPhoto, addScenario, dropScenario, setScenarioMargin, addMemory, voidMemory, addMessage, matchMessage } from "./facts";
 import { checkMarginInput, checkScenarioInput } from "./quote-scenarios";
 import { sayNotAlike } from "./sort-capability";
+import { sayKnown } from "./findings-known";
 import { checkPhotoAct } from "./quote-photos";
 import { checkDraftInput } from "./quote-draft";
 import { checkSaidInput, quoteSaid } from "./quote-said";
@@ -302,6 +303,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     if (sp.get("itemId") !== null) p.itemId = /^\d+$/.test(sp.get("itemId") as string) ? Number(sp.get("itemId")) : sp.get("itemId");
     if (sp.get("since")) p.since = sp.get("since");
     return answer(await invokeRead(env, member, "reports.price_change", p));
+  }
+  if (request.method === "GET" && path === "/engine/insight/worth-knowing") return answer(await invokeRead(env, member, "insight.worth_knowing", {}));
+  if (request.method === "POST" && path === "/engine/insight/known") {   // "Thanks, I know": the member's own answer, kept so that it is not said again; it changes no figure and needs no approval
+    try { return Response.json({ status: "ok", result: await sayKnown(env, member.email, (await viewerOf(env, member)).perms.has("stock.value"), await request.json().catch(() => null)) }); }
+    catch (e) { if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) }); throw e; }
   }
   const ins = path.match(/^\/engine\/insight\/(ask|suppliers|what-if)$/);
   if (request.method === "GET" && ins) {   // the page asks the same questions as the orb: numbers as numbers, the rest as it was written; the read checks all of it

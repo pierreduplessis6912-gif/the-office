@@ -18,6 +18,7 @@ import '../../core/ui/todo_page.dart';
 import '../../data/calendar.dart';
 import '../../data/count_plan.dart';
 import '../../data/finder.dart' show FoundRecord;
+import '../../data/findings.dart' show parseFindings;
 import '../../data/orb_asker.dart';
 import '../../data/papers.dart';
 import '../../data/phone_alerts.dart';
@@ -89,6 +90,21 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     await widget.alerts?.reconcile(planned);
   }
 
+  /// The first thing that stands out, for the line under How is business. Read behind everything else and at most twice an hour: Home never waits for it.
+  String? _worth;
+  DateTime? _worthAt;
+  Future<void> _readWorth() async {
+    final now = DateTime.now(), last = _worthAt;
+    if (widget.go == null || last != null && now.difference(last) < const Duration(minutes: 30)) return;
+    _worthAt = now;
+    try {
+      final r = await widget.api.read('/engine/insight/worth-knowing');
+      _worth = parseFindings(r.status, r.body).firstOrNull?.says;
+    } on Object {
+      _worthAt = null;
+    }
+  }
+
   Future<List<EmberCount>> _loadEmbers() async {
     List<HeldAction>? held;
     var attention = <AttentionEntry>[];
@@ -117,6 +133,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     }
     _attention = attention;
     _said = yesesFrom(attention, held);
+    unawaited(_readWorth());
     return embersFrom(held: held?.length ?? 0, attention: attention, todo: todo);
   }
 
@@ -237,7 +254,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   void _everything() {
     final api = widget.api, r = widget.rooms;
     _open(RoomsPage(onFind: widget.find == null ? null : _find, rooms: [
-      if (widget.go != null && r != null) RoomEntry('How is business', () => _goTo(const OrbGo.room('insights', 'How is business')), note: 'What you keep, why it moves, what if'),
+      if (widget.go != null && r != null) RoomEntry('How is business', () => _goTo(const OrbGo.room('insights', 'How is business')), note: _worth ?? 'What you keep, why it moves, what if'),
       if (r != null) ...[
         RoomEntry('People', () => _room(r.people), note: 'Customers, suppliers, leads'),
         RoomEntry('Quotes', () => _room(r.quotes), note: 'Quotes, options, margins'),

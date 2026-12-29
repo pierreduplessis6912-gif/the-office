@@ -77,7 +77,8 @@ def main():
             net2 = net + round(q * pick[3]); gross = net2 + round(net2 * 0.15); slow = {dubula: 44, palm: 58}.get(cust, 12); when = min(datetime.date.fromisoformat(on) + datetime.timedelta(days=slow + rnd(9)), today).isoformat()
             step("Paid", "payment.record", {"partyId": cust, "amountMinor": gross, "currency": "ZAR", "occurredOn": when, "method": "eft", "allocations": [{"documentId": inv, "amountMinor": gross}]}); made += 1
     st, year = call("GET", "/engine/insight/ask?period=last_twelve_months"); st2, two = call("GET", f"/engine/insight/suppliers?supplierId={mill}&otherId={coast}&period=last_two_years")
-    return {"jobs": made, "there_already": passed, "held": sum(d.startswith("Sample ") for d in held), "says": [(year.get("result") or year).get("says"), (two.get("result") or two).get("says")], "codes": [st, st2], **({} if st == 200 == st2 else {"refused": [json.dumps(year)[:300], json.dumps(two)[:300]]})}
+    st3, stands = call("GET", "/engine/insight/worth-knowing")
+    return {"jobs": made, "there_already": passed, "held": sum(d.startswith("Sample ") for d in held), "says": [(year.get("result") or year).get("says"), (two.get("result") or two).get("says")], "stands": (stands.get("result") or stands), "codes": [st, st2], **({} if st == 200 == st2 else {"refused": [json.dumps(year)[:300], json.dumps(two)[:300]]})}
 
 crash, out, t0 = None, {}, time.time()
 try: out = main()

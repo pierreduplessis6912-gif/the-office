@@ -1,4 +1,42 @@
 {
+ "worth": {
+  "measure": "insight_worth_knowing",
+  "says": "Dube and Daughters Interior Decorators has bought nothing for 3 months. They used to buy about every 4 weeks. In the year up to 3 October 2026 they were R396,550 of your sales before VAT, 56c of every rand. You keep 27c of every rand on jobs finished in the last three months. It was 36c in the half year before. Materials took 9c more of each rand. On those 9 jobs that comes to R10,310.",
+  "findings": [
+   {
+    "key": "gone_quiet:1",
+    "rule": "gone_quiet",
+    "worthMinor": 3230495,
+    "says": "Dube and Daughters Interior Decorators has bought nothing for 3 months. They used to buy about every 4 weeks.",
+    "more": "In the year up to 3 October 2026 they were R396,550 of your sales before VAT, 56c of every rand.",
+    "show": {
+     "door": "ask",
+     "with": {
+      "look": "sales",
+      "by": "month",
+      "partyId": 1
+     }
+    },
+    "fresh": false
+   },
+   {
+    "key": "keeps_less",
+    "rule": "keeps_less",
+    "worthMinor": 1030955,
+    "says": "You keep 27c of every rand on jobs finished in the last three months. It was 36c in the half year before.",
+    "more": "Materials took 9c more of each rand. On those 9 jobs that comes to R10,310.",
+    "show": {
+     "door": "ask",
+     "with": {
+      "look": "margin",
+      "by": "month"
+     }
+    },
+    "fresh": false
+   }
+  ],
+  "waiting": 2
+ },
  "year": {
   "question": {
    "look": "kept",
