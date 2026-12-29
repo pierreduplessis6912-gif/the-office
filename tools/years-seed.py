@@ -77,9 +77,9 @@ def main():
             net2 = net + round(q * pick[3]); gross = net2 + round(net2 * 0.15); slow = {dubula: 44, palm: 58}.get(cust, 12); when = min(datetime.date.fromisoformat(on) + datetime.timedelta(days=slow + rnd(9)), today).isoformat()
             step("Paid", "payment.record", {"partyId": cust, "amountMinor": gross, "currency": "ZAR", "occurredOn": when, "method": "eft", "allocations": [{"documentId": inv, "amountMinor": gross}]}); made += 1
     st, year = call("GET", "/engine/insight/ask?period=last_twelve_months"); st2, two = call("GET", f"/engine/insight/suppliers?supplierId={mill}&otherId={coast}&period=last_two_years")
-    return {"jobs": made, "there_already": passed, "held": sum(d.startswith("Sample ") for d in held), "says": [(year.get("result") or year).get("says"), (two.get("result") or two).get("says")]}
+    return {"jobs": made, "there_already": passed, "held": sum(d.startswith("Sample ") for d in held), "says": [(year.get("result") or year).get("says"), (two.get("result") or two).get("says")], "codes": [st, st2], **({} if st == 200 == st2 else {"refused": [json.dumps(year)[:300], json.dumps(two)[:300]]})}
 
 crash, out, t0 = None, {}, time.time()
 try: out = main()
 except Exception as x: crash = str(x)[:600]
-print(json.dumps({"what": "years-seed", "business": BIZ, "commit": os.environ.get("GITHUB_SHA", "")[:7], "passed": crash is None and (out.get("jobs", 0) >= 50 or out.get("held", 0) >= 50), "crash": crash, "steps": len(done), "seconds": round(time.time() - t0), **out}, ensure_ascii=False))
+print(json.dumps({"what": "years-seed", "business": BIZ, "commit": os.environ.get("GITHUB_SHA", "")[:7], "passed": crash is None and out.get("codes") == [200, 200] and (out.get("jobs", 0) >= 50 or out.get("held", 0) >= 50), "crash": crash, "steps": len(done), "seconds": round(time.time() - t0), **out}, ensure_ascii=False))
