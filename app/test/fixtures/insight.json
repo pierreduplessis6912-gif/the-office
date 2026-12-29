@@ -732,7 +732,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "68% of your quotes got a yes in the last 12 months, 9 points less than in the 12 months before. 18 got a no, R309,385 together with VAT. The largest: quote #107 for Dube and Daughters Interior Decorators, R29,831; quote #101 for Dube and Daughters Interior Decorators, R28,152; quote #82 for Dube and Daughters Interior Decorators, R26,899.",
+  "says": "68% of your quotes got a yes in the last 12 months, 9 points less than in the 12 months before. You lost 18, R309,385 together with VAT. The largest: quote #107 for Dube and Daughters Interior Decorators, R29,831; quote #101 for Dube and Daughters Interior Decorators, R28,152; quote #82 for Dube and Daughters Interior Decorators, R26,899.",
   "total": {
    "percent": 67.9,
    "count": 56
@@ -1344,6 +1344,7 @@
    }
   ],
   "rowCount": 3,
+  "alike": 0,
   "notes": [
    "What each product was sold for, against what each supplier charged for it at the time, on the same quantities: what you sold. It is not whose goods went out on a job, because stock is held at one average cost."
   ],

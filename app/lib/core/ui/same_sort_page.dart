@@ -150,7 +150,7 @@ class _SameSortPageState extends State<SameSortPage> {
         TextField(key: const Key('sort-name'), controller: _name, maxLength: 80, decoration: const InputDecoration(labelText: 'Call it', counterText: '')),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('sort-problem'), style: const TextStyle(color: OfficeColors.orb))),
         Padding(padding: const EdgeInsets.only(top: 18), child: FilledButton(key: const Key('sort-yes'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => _yes(a), child: Text(_busy ? 'One moment…' : 'Yes, the same sort'))),
-        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           TextButton(key: const Key('sort-no'), onPressed: _busy ? null : () => _no(a), child: const Text('No, different')),
           TextButton(key: const Key('sort-later'), onPressed: _busy ? null : () => setState(() {
                 _later.add(a.key);

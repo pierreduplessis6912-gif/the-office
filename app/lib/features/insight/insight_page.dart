@@ -250,6 +250,7 @@ class _InsightPageState extends State<InsightPage> {
     return <Widget>[
       if (n.says.isNotEmpty) Text(plain(n.says.first), key: const Key('insight-says'), style: officeFigure(size: n.says.first.length > 110 ? 21 : 25).copyWith(height: 1.2)),
       if (more.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 10), child: Text(plain(more), key: const Key('insight-more'), style: const TextStyle(fontSize: 16, height: 1.4, color: OfficeColors.ink))),
+      if (n.alike > 0) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton(key: const Key('insight-alike'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy ? null : () => _alike(n), child: Text(n.alike == 1 ? 'One thing looks alike: is it the same?' : '${n.alike} things look alike: are they the same?'))),
       if (a.door == InsightDoor.whatIf) WhatIf(key: const Key('what-if'), api: widget.api, answer: n, busy: _busy, onAsk: _go) else ...[
         const SizedBox(height: 12),
         Wrap(spacing: 8, runSpacing: 2, children: _words(n)),
@@ -260,7 +261,6 @@ class _InsightPageState extends State<InsightPage> {
         ReasonBars(reasons: n.because, onReason: (r) => _go(a.but(<String, String?>{'partyId': '${r.partyId}', 'by': 'month', 'period': 'last_twelve_months'}, named: <String, String>{'customer': r.customer ?? ''}))),
         const Padding(padding: EdgeInsets.only(top: 6), child: Text('These add up to the whole difference.', style: TextStyle(fontSize: 13, color: OfficeColors.quiet))),
       ],
-      if (n.alike > 0) Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton(key: const Key('insight-alike'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy ? null : () => _alike(n), child: Text(n.alike == 1 ? 'One thing looks alike: is it the same?' : '${n.alike} things look alike: are they the same?'))),
       if (n.supplierRows.isNotEmpty) ...[
         _title('Product by product'),
         for (final (i, s) in n.supplierRows.indexed)

@@ -49,5 +49,5 @@ Questions 7 of 8, suppliers 2 of 3, what ifs 6 of 6, 3 of 3 left where they belo
 ## Which quotes are we losing (2026-12-29)
 In the real-model run 52517029851 "which quotes are we losing" was looked up among the leads, there were none, and the answer was "We're not losing any quotes right now": sure of itself, and wrong.
 - A sentence about quotes that were lost or won now asks the quotes, whichever reader picked the leads (`instead` in `speech.ts`, in the one runner both readers use). Leads that are named as leads stay leads.
-- The answer names them: how many got a no, worth how much with VAT, and the three largest; they come first in the records behind it. As before, a quote with no answer in 30 days counts as a no, and newer ones are said to be waiting.
+- The answer names them: how many were lost, worth how much with VAT, and the three largest; they come first in the records behind it. As before, a quote with no answer in 30 days counts as a no, and newer ones are said to be waiting.
 - Not asked of the real model again.
