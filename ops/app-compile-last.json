@@ -1,18 +1,13 @@
 {
- "commit": "14e3b43",
- "when": "2026-12-29T20:27:49.615202+00:00",
- "analyze": "success",
- "analyze_errors": 0,
- "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
- "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
-  "::endgroup::",
-  "",
-  "\ud83c\udf89 1057 tests passed."
+ "commit": "f319720",
+ "when": "2026-12-29T20:51:21.662247+00:00",
+ "analyze": "failure",
+ "analyze_errors": 1,
+ "analyze_error_lines": [
+  "error \u2022 A value of type 'Object' can't be returned from the method '_which' because it has a return type of 'Future<PhotoKind?>' \u2022 lib/core/ui/photo_kinds.dart:32:97 \u2022 return_of_invalid_type"
  ],
- "build": "success"
+ "tests": "skipped",
+ "failing_lines": [],
+ "test_tail": [],
+ "build": "skipped"
 }
