@@ -116,6 +116,31 @@ void main() {
     expect(find.text('No date yet'), findsWidgets);
   });
 
+  testWidgets('many overdue jobs do not bury the one that starts today, and a job is found by its customer', (tester) async {
+    final many = _ok(<String, Object?>{
+      'jobs': [for (var i = 1; i <= 20; i++) _job(i, 'Old work $i', on: '2026-10-${(i + 9).toString().padLeft(2, '0')}', overdue: true), _job(40, 'Stairs for today', on: '2026-11-17'), _job(41, 'Nobody gave a day')],
+      'count': 22,
+    });
+    await _room(tester, _JApi(fixtures, _held, many));
+    expect(find.text('Overdue, the newest 2 of 20'), findsOneWidget);
+    expect(find.byKey(const Key('job-row-20')), findsOneWidget);
+    expect(find.byKey(const Key('job-row-1')), findsNothing);
+    expect(find.byKey(const Key('job-row-40')), findsOneWidget);
+    expect(find.byKey(const Key('job-row-41')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('jobs-find')), 'work 3');
+    await tester.pump();
+    expect(find.byKey(const Key('job-row-3')), findsOneWidget);
+    expect(find.byKey(const Key('job-row-40')), findsNothing);
+    await tester.enterText(find.byKey(const Key('jobs-find')), 'zanzibar');
+    await tester.pump();
+    expect(find.byKey(const Key('jobs-none-fit')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('jobs-find')), '');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('jobs-all-late')));
+    await tester.pump();
+    expect(find.byKey(const Key('job-row-1'), skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('an empty list and an unreadable answer say so', (tester) async {
     await _room(tester, _JApi(fixtures, _held, _ok(<String, Object?>{'jobs': <Object?>[], 'count': 0})));
     expect(find.byKey(const Key('jobs-empty')), findsOneWidget);

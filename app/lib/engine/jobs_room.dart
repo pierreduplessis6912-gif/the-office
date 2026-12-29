@@ -29,12 +29,29 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
   bool _failed = false;
   bool _adding = false;
   bool _showDone = false;
+
+  /// Every overdue job, not only the newest two: a long tail of them must not push today's work out of sight (Pierre, 2026-12-29: his job was number 57 of 76).
+  bool _allLate = false;
+  final TextEditingController _find = TextEditingController();
+  static const int _lateShown = 2;
   String? _said;
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _find.dispose();
+    super.dispose();
+  }
+
+  /// Every word that was typed is in the customer, the work, the place or the reference.
+  bool _fits(JobEntry j) {
+    final hay = '${j.customer} ${j.description} ${j.site} ${j.reference} ${j.assignee}'.toLowerCase();
+    return _find.text.toLowerCase().split(RegExp(r'\s+')).every(hay.contains);
   }
 
   Future<void> _load() async {
@@ -111,10 +128,12 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
     if (_adding) return JobForm(key: const ValueKey<String>('job-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); }, clock: widget.clock);
     final today = (widget.clock ?? DateTime.now)();
     final from = _day(today), to = _day(today.add(const Duration(days: 6)));
-    final overdue = _rows.where((j) => j.overdue).toList();
-    final week = _rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
-    final later = _rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
-    final undated = _rows.where((j) => j.scheduledOn.isEmpty).toList();
+    final finding = _find.text.trim().isNotEmpty, rows = finding ? _rows.where(_fits).toList() : _rows;
+    final overdue = rows.where((j) => j.overdue).toList().reversed.toList();   // the newest first
+    final late = _allLate || finding || overdue.length <= _lateShown + 1 ? overdue : overdue.take(_lateShown).toList();
+    final week = rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
+    final later = rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
+    final undated = rows.where((j) => j.scheduledOn.isEmpty).toList();
     Widget body;
     if (_loading) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
@@ -122,9 +141,14 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('The jobs could not be read. Try again.', key: Key('jobs-error')));
     } else if (_rows.isEmpty) {
       body = Padding(padding: const EdgeInsets.all(12), child: Text(_showDone ? 'No done jobs.' : 'No open jobs.', key: const Key('jobs-empty')));
+    } else if (rows.isEmpty) {
+      body = const Padding(padding: EdgeInsets.all(12), child: Text('No job here fits that. "Every job" looks through the finished and cancelled ones too.', key: Key('jobs-none-fit')));
+    } else if (_showDone) {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const SizedBox(height: 8), for (final j in rows) _row(j)]);
     } else {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ..._group('overdue', 'Overdue', overdue),
+        ..._group('overdue', overdue.length > late.length ? 'Overdue, the newest ${late.length} of ${overdue.length}' : 'Overdue', late),
+        if (overdue.length > late.length) TextButton(key: const Key('jobs-all-late'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => setState(() => _allLate = true), child: Text('See all ${overdue.length} overdue jobs')),
         ..._group('week', 'This week', week),
         ..._group('later', 'Later', later),
         ..._group('undated', 'No date yet', undated),
@@ -141,6 +165,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
           ChoiceChip(key: const Key('jobs-show-open'), label: const Text('Open'), selected: !_showDone, onSelected: (_) { setState(() => _showDone = false); _load(); }),
           ChoiceChip(key: const Key('jobs-show-done'), label: const Text('Done'), selected: _showDone, onSelected: (_) { setState(() => _showDone = true); _load(); }),
         ]),
+        if (_rows.length > 8 && !_loading) TextField(key: const Key('jobs-find'), controller: _find, onChanged: (_) => setState(() {}), decoration: const InputDecoration(hintText: 'A customer, an address or the work', prefixIcon: Icon(Icons.search))),
         if (_said != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_said!, key: const Key('jobs-said'))),
         body,
       ]),

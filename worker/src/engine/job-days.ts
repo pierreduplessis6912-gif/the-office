@@ -6,6 +6,8 @@ export interface JobDays { scheduledOn: string | null; endsOn: string | null; we
 export const nextDay = (iso: string, n = 1): string => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const isWeekend = (iso: string): boolean => [0, 6].includes(new Date(`${iso}T00:00:00Z`).getUTCDay());
 /** The last day it is on: the first one when it takes a day, null when it has no day yet. */
+/** The business's own date, for a check that is given none. */
+export const todayHere = (): string => new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10);
 export const lastDay = (j: Pick<JobDays, "scheduledOn" | "endsOn">): string | null => j.endsOn ?? j.scheduledOn;
 /** Every day somebody works on it, in order. */
 export function workDays(j: JobDays): string[] {

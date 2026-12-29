@@ -141,5 +141,17 @@ module.exports = kit.guard('after the yes', async ({ check }) => {
   const s5 = (await doIt('quotation.revise', { quotationId: s4, depositPercent: 0 })).documentId; await doIt('quotation.accept', { quotationId: s5 }); n = await read('quotes.next', { quotationId: s5 });
   check(n.noDeposit === true && !(await print.printRecord(w.env, owner, 'document', s5)).model.totals.some((t) => /Deposit/.test(t.label)) && (await draft()).depositPercent === 0, 'no deposit is remembered as none, and the customer is not told of one');
   check((await eng.verifyIntegrity(w.env)).ok === true, 'the books verify with all of it in them');
+
+  // ---- the list of jobs (2026-12-29: a job from a quote was number 57 of 76, behind every overdue one)
+  {
+    const v = kit.makeWorld(); v.configure({ mode: 'engine', available: eng.capabilities.CAPABILITY_IDS, currency: 'ZAR' }); v.env.SESSION_SECRET = 's'.repeat(40); const who = (await facts.recordParty(v.env, { kind: 'person', name: 'Mrs Early', roles: ['customer'] }, CTX)).id, day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+    const jobs = async (p = {}) => (await eng.operations.invokeRead(v.env, owner, 'jobs.find', p)).result, make = async (description, scheduledOn) => (await facts.createJob(v.env, { partyId: who, description, ...(scheduledOn ? { scheduledOn } : {}) }, CTX)).jobId;
+    const paid = async (jobId) => { const d = (await facts.recordDocument(v.env, { kind: 'invoice', direction: 'sell', partyId: who, currency: 'ZAR', issuedOn: today, lines: [{ description: 'Floor', quantityMilli: 1000, unitPriceMinor: 100000, taxBp: 0 }] }, CTX)).id; await facts.linkToJob(v.env, { jobId, documentId: d }, CTX); await facts.recordPayment(v.env, { direction: 'in', partyId: who, amountMinor: 100000, currency: 'ZAR', occurredOn: today, method: 'eft', allocations: [{ documentId: d, amountMinor: 100000 }] }, CTX); };
+    const soon = await make('Floor next week', day(7)), past = await make('Floor last week', day(-7)); await paid(soon); await paid(past);
+    const open = (await jobs()).jobs.map((x) => x.id), done = (await jobs({ status: 'done' })).jobs.map((x) => x.id); check(open.includes(soon) && !done.includes(soon) && done.includes(past), `all of it paid in advance: the job stays until its days are over (${JSON.stringify([open, done])})`);
+    await facts.completeJob(v.env, { jobId: soon }, CTX); check((await jobs({ status: 'done' })).jobs[0].id === soon, 'marked done it is done, and the finished ones come newest first');
+    for (let k = 0; k < 110; k++) await make(`Old ${k}`, day(-200 + k)); const now = await make('Today', today), none = await make('No day yet'), l = await jobs();
+    check(l.count === 112 && l.truncated && l.jobs.length === 100 && [now, none].every((x) => l.jobs.some((j2) => j2.id === x)) && !l.jobs.some((j2) => j2.description === 'Old 0') && l.jobs.some((j2) => j2.description === 'Old 109'), `a list that is too long loses the oldest overdue ones, never what is still to be done (${l.jobs.length} of ${l.count})`);
+  }
 });
 if (require.main === module) kit.standalone(module.exports);

@@ -6,7 +6,7 @@ import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { jobDocuments, sharesOf, verifyShares } from "./job-shares";
 import { allProfiles, partyProfile } from "./parties";
-import { daysTrouble, endFor, lastDay, workDays } from "./job-days";
+import { daysTrouble, endFor, lastDay, workDays, todayHere } from "./job-days";
 import { once, rowsOf } from "./once";
 import { allQuotations, checkDate, quotationSummary } from "./quotations";
 import { allocatedToDocument, documentTotals, isEffective } from "./ledger";
@@ -136,9 +136,10 @@ async function foldJobs(env: Env): Promise<Folded[]> {
 export interface JobFilter { id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string }
 
 // DONE is derived, never stored as a state: no open snag, and either someone said "mark it done" or the job has invoices tied to it and they are all paid in full. An open snag always wins: a job with one is not done.
-export function doneOf(f: { cancelled: boolean; completed: boolean; snags: Snag[] }, money: JobMoney): boolean {
+export function doneOf(f: { cancelled: boolean; completed: boolean; snags: Snag[]; scheduledOn: string | null; endsOn: string | null }, money: JobMoney, today = todayHere()): boolean {
   if (f.cancelled || f.snags.some((s) => s.open)) return false;
   if (money.aheadOfWork) return f.completed;   // a deposit that is paid does not mean the floor is down (won.ts)
+  if (!f.completed && (lastDay(f) ?? "") >= today) return false;   // all of it paid before the days are over: the work is still to be done, and it must not leave the list (found 2026-12-29)
   return f.completed || (money.invoicedMinor > 0 && money.paidMinor >= money.invoicedMinor);
 }
 
@@ -154,7 +155,7 @@ export async function allJobs(env: Env, filter: JobFilter, today: string, keep?:
     if (filter.assigneeId !== undefined && f.assigneeId !== filter.assigneeId) continue;
     if (keep && (f.cancelled || f.completed && !f.snags.some((s) => s.open) || !keep(f))) continue;
     const money = await moneyFor(env, f.id);
-    const done = doneOf(f, money);
+    const done = doneOf(f, money, today);
     const status = f.cancelled ? "cancelled" : done ? "done" : "open";
     if (want !== "any" && want !== status) continue;
     if ((filter.from !== undefined || filter.to !== undefined) && f.scheduledOn === null) continue;

@@ -172,6 +172,8 @@ const MUTATIONS = [
   { suite: 'engine-findings.test.js', file: 'worker/src/engine/findings.ts', name: "findings: what is known is said again", find: "return !k || days", replace: "return true || !k || days" },
   { suite: 'engine-findings.test.js', file: 'worker/src/engine/findings.ts', name: "findings: two of a kind", find: "&& !kinds.has(f.rule)", replace: "" },
   { suite: 'engine-findings.test.js', file: 'worker/src/engine/morning.ts', name: "findings: old news in the morning", find: ".filter((f) => f.fresh)", replace: "" },
+  { suite: 'capability-after-yes.test.js', file: 'worker/src/engine/jobs.ts', name: 'job list: paid in advance, it is done before it began', find: 'if (!f.completed && (lastDay(f) ?? "") >= today) return false;', replace: '' },
+  { suite: 'capability-after-yes.test.js', file: 'worker/src/engine/capabilities.ts', name: 'job list: cut from the wrong end', find: 'all.filter((j) => !gone.has(j.id)).slice(0, 100)', replace: 'all.slice(0, 100)' },
   { suite: 'engine-briefing.test.js', file: 'worker/src/engine/briefing.ts', name: "briefing: it has no limit", find: "if (t > room) break;", replace: "" },
   { suite: 'engine-briefing.test.js', file: 'worker/src/engine/briefing.ts', name: "briefing: somebody who may not see jobs is told of them", find: "may.has(\"job.read\") ? await allJobs", replace: "true ? await allJobs" },
   { suite: 'engine-briefing.test.js', file: 'worker/src/engine/understand.ts', name: "briefing: a wrong day is asked in its words", find: "if (!right) return null;", replace: "" },
