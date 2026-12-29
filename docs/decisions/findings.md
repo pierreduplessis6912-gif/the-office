@@ -32,3 +32,6 @@ Rules 1 and 6 leave out what comes to less than R250, or a thousandth of a year'
 - The limits above are chosen, not learned from real use. They stand in one file and are easy to move.
 - It notices; it does not yet offer the next step (a message to the quiet customer, the new price on the product).
 - First reading on five years of work takes about 1.7 seconds, after that it is kept until something is recorded.
+
+## Pass rule for the real-model run (written before the run)
+Staging mode `converse-model-run`, models `standout`, `tools/standout-model-run.py`, a fresh business; it judges the spoken sentence of `same-sort.md` too. PASS = at least 3 of the 4 "the same as" sentences put up exactly the right products, all 5 that must not do so put up nothing wrong, at least 3 of the 4 ways of asking what stands out look there, both questions about lost quotes ask the quotes, all 3 that belong elsewhere stay there, no wrong card, no crash, and the books still agree. When it fails the phone app is not built.
