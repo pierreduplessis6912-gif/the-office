@@ -1,23 +1,18 @@
 {
- "commit": "ec3edb7",
- "when": "2026-12-29T20:17:47.206561+00:00",
+ "commit": "a195211",
+ "when": "2026-12-29T20:22:59.502449+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_line_test.dart: an order: what is open is asked first, amounts go by the box, and only what is chosen is sent (failed)",
-  "Expected: exactly one matching candidate",
-  "Actual: _DescendantWidgetFinder:<Found 0 widgets with text \"Approve 2 orders, R12 520.00\"",
-  "Which: means none were found but one was expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::1056 tests passed, 1 failed."
+  "\ud83c\udf89 1057 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
