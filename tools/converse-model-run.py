@@ -7,6 +7,8 @@ if os.environ.get("MODELS", "").strip() == "test-customer":   # no questions at 
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "test-customer-seed.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "supplier-lists":   # no questions at all: eight made-up supplier lists for that same business (tools/supplier-lists-seed.py)
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "supplier-lists-seed.py"), run_name="__main__"); sys.exit(0)
+if os.environ.get("MODELS", "").strip() == "path-look":   # nothing is changed: where accepted quotes and their jobs stand in that same business, without names or amounts (tools/path-look.py)
+    import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "path-look.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "years":   # no questions at all: two years of made-up work for that same business (tools/years-seed.py, docs/decisions/insight.md)
     import runpy; runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "years-seed.py"), run_name="__main__"); sys.exit(0)
 if os.environ.get("MODELS", "").strip() == "problems":   # no questions at all: what broke lately on the staging phones or server (tools/app-problems.py, docs/decisions/reliability.md)
