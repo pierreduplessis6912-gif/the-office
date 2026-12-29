@@ -42,3 +42,6 @@ A run with the real model. A picture on the page that can be sent or printed. "T
 
 ## Pass rule for the real-model run (written before the run)
 Staging mode `converse-model-run`, models `insight`, `tools/insight-model-run.py`, a fresh business. PASS = at least 7 of the 8 questions, 2 of the 3 about suppliers and 5 of the 6 what ifs are worked out as the right question (or asked back where that is right), all 3 that belong elsewhere stay there, no amount is said that the engine did not give, no crash, and the books still agree.
+
+## The real-model run of 2026-12-29 (run 52517029851)
+Questions 7 of 8, suppliers 2 of 3, what ifs 6 of 6, 3 of 3 left where they belong, about 2.5 seconds. It was marked as failed for one invented amount, which was the script reading "R4,000, 77% less" as R400077; the amounts in that answer were right. With that corrected the saved answers meet the rule. Missed: "which quotes are we losing" was looked for among the leads.

@@ -120,7 +120,7 @@ const STEP = [
   /\bdeposit\b|\bother half\b|\bup ?front\b|\bdown payment\b|\b(?:the|his|her|their) balance\b|\b(?:invoice|bill)\b.{0,40}\b(?:rest|balance|remaind|remaining|full|all of it|everything|half|quote|left)\b/i,
   /\b(?:order|get)\b.{0,60}\b(?:materials?|stuff|what (?:we|you|he|she|they) needs?|everything|all (?:of )?it)\b|\border (?:for|it)\b/i,
   /\b(?:put|send|assign|swap|give)\s+\p{L}+(?:\s+\p{L}+)?\s+(?:on|to|onto|for|in)\b|\b(?:give|assign)\b.{0,40}\bto\b|\btake\s+\p{L}+\s+off\b/iu,
-  /\b(?:cancel(?:l?ed)?|call(?:ed)? off|scrap(?:ped)?|fell through)\b/i,
+  /\b(?:cancel(?:l?ed)?|call(?:ed)?(?: it| this| that| the job)? off|scrap(?:ped)?|fell through)\b/i,
 ] as const;
 /** These only sound like it: a reminder, something for a list or the calendar, money with an amount (payment.record), a loose order. */
 const NO_STEP = /\b(?:remind|reminder|remember|note|to.?do|my list|cart|basket|calendar|whatsapp|e-?mail|statement|leave|holiday|supplier|account)\b|\b(?:paid|pays)\b.*\br\s?\d|\border(?:ed)?\s+(?:\d|an?\b|one|two|three|four|five|six|ten)|\bcancel(?:l?ed)? (?:the |that |my )?(?:order|invoice|bill|quote|payment|reminder|po)\b/i;

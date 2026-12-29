@@ -45,6 +45,9 @@ module.exports = kit.guard('jobs by voice', async ({ check }) => {
   await is('a day only the model understood is asked about', 'job.create', { ...N, when: "Valentine's day" }, "New job for Ward, lounge floor, on Valentine's day", /\?$/);
   await is('and words about a day that the engine does not know as such', 'job.create', { ...N, when: 'at Easter' }, 'New job for Ward, lounge floor, at Easter', /^Which day do you mean by "at Easter"\?$/);
 
+  // told not to: nothing of any kind is held, whatever the model made of it; as the answer to a question it is an answer
+  const PAY = { customer: 'Ward', amountCents: 50000 }; await is("don't", 'payment.record', PAY, "Don't record R500 from Ward", /not_understood/); await is('do not, with a please', 'payment.record', PAY, 'Please do not record R500 from Ward', /not_understood/);
+  check(!/not_understood/.test(J(await say('payment.record', PAY, 'Record R500 from Ward'))), 'the same without the word is taken up'); check(!/not_understood/.test(J(await say('payment.record', PAY, "Don't forget to record R500 from Ward"))), "and don't forget is a yes"); check(!/not_understood/.test(J(await say('payment.record', PAY, "don't know", { answering: { before: ['Record R500 from Ward'], asked: 'How was it paid?' } }))), 'an answer is read as one');
   const lounge = await job(ward, 'Lounge floor', '2027-01-05', '2027-01-07'), M = { customer: 'Ward' };
   await is('moved: the engine keeps its length', 'job.schedule', M, "Move Ward's job to Monday", { jobId: lounge, scheduledOn: '2027-01-04', endsOn: '2027-01-06' });
   await is('longer', 'job.schedule', M, "Make Ward's job four days", { jobId: lounge, scheduledOn: '2027-01-05', endsOn: '2027-01-08' });

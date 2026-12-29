@@ -21,7 +21,7 @@ priority. Nothing here is less real or less authoritative than
 
 Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECISIONS.md`; "was line N" refers to it. Search a heading here, open its part.
 
-### [insight](docs/decisions/insight.md): Questions about the business, one supplier against another, what if, and the page How is business (10 sections, listed 2026-12-29)
+### [insight](docs/decisions/insight.md): Questions about the business, one supplier against another, what if, and the page How is business (11 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/insight.md) (new)
 - [One question instead of a report for each](docs/decisions/insight.md) (new)
@@ -33,8 +33,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Who sees what, and how fast](docs/decisions/insight.md) (new)
 - [Not built](docs/decisions/insight.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/insight.md) (new)
+- [The real-model run of 2026-12-29 (run 52517029851)](docs/decisions/insight.md) (new)
 
-### [path-by-voice](docs/decisions/path-by-voice.md): From the yes to the money, by voice: the yes, the deposit, paid, the material, who goes, cancelled, the balance (6 sections, listed 2026-12-29)
+### [path-by-voice](docs/decisions/path-by-voice.md): From the yes to the money, by voice: the yes, the deposit, paid, the material, who goes, cancelled, the balance (7 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/path-by-voice.md) (new)
 - [What can be said](docs/decisions/path-by-voice.md) (new)
@@ -42,14 +43,16 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The quotes in the briefing](docs/decisions/path-by-voice.md) (new)
 - [Not built](docs/decisions/path-by-voice.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/path-by-voice.md) (new)
+- [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
 
-### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (5 sections, listed 2026-12-29)
+### [lessons](docs/decisions/lessons.md): What a correction teaches: their own words in the briefing, and Should I remember that? (6 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/lessons.md) (new)
 - [Their own words are in the briefing](docs/decisions/lessons.md) (new)
 - [Should I remember that?](docs/decisions/lessons.md) (new)
 - [Not built](docs/decisions/lessons.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/lessons.md) (new)
+- [The real-model run of 2026-12-29 (run 52518021921): failed its rule](docs/decisions/lessons.md) (new)
 
 ### [strategy-and-philosophy](docs/decisions/strategy-and-philosophy.md): pinned ideas, the UX vision, go-to-market, the Succession reframe, direction given by Pierre (10 sections)
 

@@ -192,7 +192,8 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   // What an approved card may teach (lessons.ts): one of their own expressions, offered and kept only on a yes, through the glossary's own door below.
   if (request.method === "GET" && path === "/engine/lesson") {
     const id = Number(url.searchParams.get("action")); if (!Number.isInteger(id) || id < 1) return Response.json({ error: "invalid_payload", message: "action must be a number" }, { status: 422 });
-    return Response.json({ status: "ok", lesson: await lessonFrom(env, member, id, businessToday()) });
+    let seen: string | undefined; const lesson = await lessonFrom(env, member, id, businessToday(), (raw) => { seen = raw.slice(0, 300); });
+    return Response.json({ status: "ok", lesson, ...((env as { ENVIRONMENT?: string }).ENVIRONMENT === "staging" && seen !== undefined ? { seen } : {}) });   // on a rehearsal only: what the model proposed, so a lesson that was missed can be understood
   }
   // The business's own words (glossary.ts): any member reads the list (the conversation uses it for everyone); writing a word is the member's own act, direct and attributed, like any memory. Removing one uses POST /engine/memory/void.
   if (request.method === "GET" && path === "/engine/glossary") return answer(await invokeRead(env, member, "memory.glossary", {}));

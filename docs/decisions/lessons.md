@@ -26,3 +26,6 @@ Lessons from anything but jobs. The offer under a card approved later, in the Ap
 
 ## Pass rule for the real-model run (written before the run)
 Staging mode `converse-model-run`, models `lessons`, `tools/lessons-model-run.py`, a fresh business. PASS = all five cards that teach nothing are offered nothing, at least 3 of the 4 lessons are found, none of them wrong, at least 3 of the 4 sentences with taught words are right, no wrong card, and the books clean.
+
+## The real-model run of 2026-12-29 (run 52518021921): failed its rule
+Nothing wrong was offered (5 of 5 stayed quiet) and words that were taught were used rightly (4 of 4), but only 1 of 4 new expressions was found, 3 asked for. The instruction told the model to expect nothing most of the time. It now has examples of a name that had to be asked about, and a rehearsal shows what the model proposed. Not run again yet.

@@ -4,7 +4,7 @@ import type { Env } from "../types";
 import { stillWaiting } from "../still-waiting";
 import { telling as tellingWords } from "./briefing";
 import { allJobs, type JobView } from "./jobs";
-import { theirJob, theJob } from "./job-speech";
+import { TOLD_NOT, theirJob, theJob } from "./job-speech";
 import { near } from "./names";
 import { allProfiles } from "./parties";
 import { claimsWaiting } from "./pay-claims";
@@ -22,7 +22,7 @@ const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]>
 const saidIn = (c: BuildContext): string => c.meant?.said ?? c.whole, or = (l: string[]): string => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} or ${l[l.length - 1]}`);
 const ASKED = [/^\s*(?:when|what|did|does|do|is|are|was|were|how|who|which|has|have|should)\b/i, /^(?!\s*(?:can|could|will|would) (?:you|we)\b)[\s\S]*\?\s*$/i] as const;
 /** Not yet so, or only perhaps. */
-const NOT_SO = /\b(?:not(?! sure about)|isn'?t|hasn'?t|didn'?t|doesn'?t|won'?t|never|nearly|almost|until|when|once|if|maybe|might|may (?:say|accept|take|go|pay)|thinks?|thinking|hopes?|hoping|will (?!take\b|you\b)|going to say|supposed)\b/i;
+const NOT_SO = /\b(?:not(?! sure about)|isn'?t|hasn'?t|don'?t|didn'?t|doesn'?t|won'?t|never|nearly|almost|until|when|once|if|maybe|might|may (?:say|accept|take|go|pay)|thinks?|thinking|hopes?|hoping|will (?!take\b|you\b)|going to say|supposed)\b/i;
 /** Words of the steps themselves: nobody is looked for by them. */
 const STEPS = new Set("said says yes yeah accept accepted accepts approve approved agreed agree ahead took take takes taking option first second deposit balance rest remaining percent upfront front full whole half invoice invoiced bill quote quotes quotation order ordered material materials stuff everything stock vat paid pays payment cash eft card bank transfer transferred send assign give swap cancel cancelled called call scrap because send ask him her them they she number latest newest one".split(" "));
 const telling = (t: string): string[] => tellingWords(t).filter((w) => !STEPS.has(w));
@@ -120,7 +120,7 @@ export const PATH_SPEECH: readonly Speech[] = [
       if (took === null) return ask(`Which did ${f.who} take: option 1, ${one}, or option 2, ${two}?`);
       return chosen && chosen.option !== took ? withNote({ quotationId: f.q.id, option: took }, ` On their page they chose option ${chosen.option}.`) : { quotationId: f.q.id, option: took };
     } } },
-  { id: "quotation.invoice", describes: "Ask a customer for the DEPOSIT, invoice the BALANCE or all of it, from a quote they accepted; no lines or prices are needed (it is only proposed; a person approves it).", notWhen: [...ASKED, /\b(?:paid|pays|received|reflect(?:s|ed)|in the bank|don'?t|do not)\b/i],
+  { id: "quotation.invoice", describes: "Ask a customer for the DEPOSIT, invoice the BALANCE or all of it, from a quote they accepted; no lines or prices are needed (it is only proposed; a person approves it).", notWhen: [...ASKED, /\b(?:paid|pays|received|reflect(?:s|ed)|in the bank)\b/i, TOLD_NOT],
     mustSay: /\b(?:deposit|balance|up ?front|down payment|invoice|bill|the rest|remaining|what(?:'s| is) left|per\s?cent)\b|\d\s*%/i, arguments: QUOTE_SAYS, slots: QUOTE_SLOTS,
     write: { build: async (v, c) => {
       const said = saidIn(c), f = await theQuote(v, c, async (q) => q.status === "accepted" && leftOf(q, await invoicesOf(c.env, q.id)) > 0, (who) => `${who} has no accepted quote with anything left to invoice, so nothing was done.`, "Who is that for?"); if (asked(f)) return f;
@@ -169,7 +169,7 @@ export const PATH_SPEECH: readonly Speech[] = [
       if (vat === null && open.length > 0 && (await planMaterial(c.env, { quotationId: f.q.id, ...(choose.length ? { choose } : {}) })).vat === null) return ask("Do your suppliers add VAT to these prices: with VAT, or no VAT?");
       return { quotationId: f.q.id, ...(vat !== null ? { vat } : {}), ...(choose.length ? { choose } : {}) };
     } } },
-  { id: "job.assign", describes: "Put somebody ON a job, or take them off it: who goes, who does it (it is only proposed; a person approves it).", notWhen: [...ASKED, /\b(?:off (?:the calendar|sick)|not sure)\b/i],
+  { id: "job.assign", describes: "Put somebody ON a job, or take them off it: who goes, who does it (it is only proposed; a person approves it).", notWhen: [...ASKED, TOLD_NOT, /\b(?:off (?:the calendar|sick)|not sure)\b/i],
     mustSay: /\b(?:put|send|assign|give|get|take|swap|book|goes|does|do(?:ing)?)\b/i, arguments: { ...JOB_ARGS, who: "the name of the person who goes, as the person said it" }, slots: { ...JOB_SLOTS, who: { kind: "text", param: "who", max: 80, optional: true } },
     write: { build: async (v, c) => {
       const said = saidIn(c), off = /\btake\b[\s\S]{1,60}\boff\b/i.test(said) && !/\bput\b/i.test(said), w = await whoGoes(c); if (asked(w) && !off) return w;
@@ -178,11 +178,11 @@ export const PATH_SPEECH: readonly Speech[] = [
       const who = w as { id: number; name: string }, busy = (await allJobs(c.env, { status: "open" }, c.today, (x) => x.assigneeId === who.id && x.id !== j.one.id)).filter((x) => x.days.some((d) => j.one.days.includes(d)));
       return busy.length ? withNote({ jobId: j.one.id, assigneeId: who.id }, ` ${who.name} is also on ${busy[0].description} for ${busy[0].partyName} on those days.`) : { jobId: j.one.id, assigneeId: who.id };
     } } },
-  { id: "job.cancel", describes: "CANCEL a job that will not happen (it is only proposed; a person approves it). Never for moving it.", notWhen: [...ASKED, /\b(?:don'?t|do not|not) cancel\b|\b(?:all|every|everything)\b/i], mustSay: /\b(?:cancel(?:l?ed)?|call(?:ed)? off|scrap(?:ped)?|fell through)\b/i,
+  { id: "job.cancel", describes: "CANCEL a job that will not happen (it is only proposed; a person approves it). Never for moving it.", notWhen: [...ASKED, TOLD_NOT, /\bnot cancel\b|\b(?:all|every|everything)\b/i], mustSay: /\b(?:cancel(?:l?ed)?|call(?:ed)?(?: it| this| that| the job)? off|scrap(?:ped)?|fell through)\b/i,
     arguments: { ...JOB_ARGS, reason: "why, in the person's words, only if they said" }, slots: { ...JOB_SLOTS, reason: { kind: "text", param: "reason", max: 200, optional: true } },
     write: { build: async (v, c) => {
       const j = await jobFor(v, c); if (asked(j)) return j;
-      const said = saidIn(c), m = /\b(?:because|since|as|cause)\s+(.{3,200})/i.exec(said) ?? /\b(?:cancel(?:l?ed)?|call(?:ed)? off|scrap(?:ped)?)\b[^,;.\n]*[,;.]\s*(.{3,200})/i.exec(said), why = m?.[1] ?? (/\bwhy\b/i.test(c.answered ?? "") ? c.text : null);
+      const said = saidIn(c), m = /\b(?:because|since|as|cause)\s+(.{3,200})/i.exec(said) ?? /\b(?:cancel(?:l?ed)?|call(?:ed)?(?: it| this| that| the job)? off|scrap(?:ped)?)\b[^,;.\n]*[,;.]\s*(.{3,200})/i.exec(said), why = m?.[1] ?? (/\bwhy\b/i.test(c.answered ?? "") ? c.text : null);
       if (why === null) return ask(`Why is ${j.one.description} for ${j.one.partyName} cancelled?`);
       const reason = why.split("\n")[0].trim().replace(/[.\s]+$/, ""); return { jobId: j.one.id, reason: (reason.charAt(0).toUpperCase() + reason.slice(1)).slice(0, 200) };
     } } },

@@ -71,6 +71,8 @@ module.exports = kit.guard('path by voice', async ({ check }) => {
   r = await say("Cancel Dube's job", step('job.cancel', { job: `J${other}`, reason: 'They changed their minds' })); asks('a reason nobody gave is not taken from the model', r, /^Why is Office carpet for Dube Interiors cancelled\?$/);
   r = await say('they went with somebody else', step('job.cancel', { job: `J${other}` }), { history: after("Cancel Dube's job", r.said) }); is('and the answer is the reason', r, 'job.cancel', { jobId: other, reason: 'They went with somebody else' });
   r = await say("Cancel Dube's job because they are moving", step('job.cancel', { job: `J${other}` })); is('or said at once', r, 'job.cancel', { jobId: other, reason: 'They are moving' });
+  for (const [t, a] of [["Don't put Sipho on Ward's job", step('job.assign', { job: `J${job}`, who: 'Sipho' })], ["Please don\u2019t send Sipho to Ward's job", step('job.assign', { job: `J${job}`, who: 'Sipho' })], ["Do not move Ward's job to Friday", step('job.schedule', { job: `J${job}` })], ["Don't mark Ward's job as done", step('job.complete', { job: `J${job}` })], ["Don't make a new job for Ward", step('job.create', { customer: 'Ward', description: 'Floor' })], ["Don't order the material for Ward", ORDER]]) { r = await say(t, a); check(r.held === null, `told not to: "${t}" (${J(r.held)})`); }
+  r = await say("Dube's job, they called it off because there is no money", step('job.cancel', { job: `J${other}` })); is('called it off', r, 'job.cancel', { jobId: other, reason: 'There is no money' });
   r = await say("Don't cancel Dube's job", step('job.cancel', { job: `J${other}`, reason: 'x' })); check(r.held === null, 'told not to cancel');
 
   // ---- the rest of it

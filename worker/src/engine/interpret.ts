@@ -70,6 +70,8 @@ function jobPeriod(word: string, today: string): { from?: string; to: string } |
   return null;
 }
 
+/** A sentence that opens by telling The Office not to never records, holds or changes anything, whatever a model made of it (run 52517532400, S8). As an answer to something that was asked it is an answer ("don't charge VAT"). */
+const TOLD_NOT_TO = /^\s*(?:(?:please|no|ok|okay|wait|hey|actually)[,\s]+)*(?:don['\u2019]?t|do not|never)\s+(?!forget)/i;
 const NUMBER_WORDS: Record<string, number> = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12, half: 0.5, zero: 0, none: 0, nothing: 0 };
 /** Does the sentence itself say this number, as digits (a comma may be the decimal point) or as a plain number word? A number the model produced from words like "some" or "a few" is not the person's. */
 function saysNumber(text: string, n: number): boolean {
@@ -300,6 +302,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   const names: Record<string, string> = {};
   const whole = [...(answering?.before ?? []), text].join("\n");
   if (s.mustSay && !s.mustSay.test(whole)) return no();
+  if (s.write && !answering && TOLD_NOT_TO.test(text)) return no();
   if (s.notWhen?.some((re) => re.test(text))) return no();   // a sentence that narrows, names or acts is not the plain question this entry answers
   const said: Record<string, string> = {};
   let billLines: BillLine[] | undefined;

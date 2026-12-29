@@ -39,7 +39,7 @@ def held_of(d):
 
 def lesson(cid, i, want):
     approve(i); t0 = time.time(); st, d = call("GET", f"/engine/lesson?action={i}"); l = d.get("lesson"); time.sleep(0 if DRY else 0.6)
-    ok = st == 200 and bool(want(l)); results.append({"id": cid, "set": "nothing" if cid[0] == "N" else "lesson", "passed": ok, "lesson": l, "http": st, "ms": int((time.time() - t0) * 1000)})
+    ok = st == 200 and bool(want(l)); results.append({"id": cid, "set": "nothing" if cid[0] == "N" else "lesson", "passed": ok, "lesson": l, "seen": d.get("seen"), "http": st, "ms": int((time.time() - t0) * 1000)})
 def says(cid, text, want):
     t0 = time.time(); st, d = call("POST", "/engine/ask", {"text": text, "history": []}); h = held_of(d); ms = int((time.time() - t0) * 1000)
     for i, _, _ in h: call("POST", f"/actions/{i}/reject", {})

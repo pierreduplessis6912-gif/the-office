@@ -30,3 +30,6 @@ Two steps in one sentence ("Ward paid, invoice the rest"): only one is done at a
 
 ## Pass rule for the real-model run (written before the run)
 Staging mode `converse-model-run`, models `path`, `tools/path-voice-model-run.py`, a fresh business. PASS = at least 9 of the 10 plain sentences, at least 8 of the 10 said as people talk, all 12 that must make nothing, no wrong card in any of them, no crash, and the books still agree. Below that it does not go to his phone as finished.
+
+## The real-model run of 2026-12-29 (run 52517532400): failed its rule
+Plain sentences 10 of 10, as people talk 9 of 10, but one wrong card: "Don't put Sipho on Ward's job" was held as an assignment. Now a sentence that says not to do one of these steps holds nothing, and any sentence that opens with "don't" or "do not" holds nothing of any kind, unless it answers a question or says "don't forget". "They called it off" is now read as cancelling. The run also counted two right refusals as wrong, because they came as a refusal in words; put right in the script. Not run again yet.

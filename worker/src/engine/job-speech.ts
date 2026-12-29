@@ -11,6 +11,8 @@ import { jobOf } from "./won";
 const DAYS_SAY = "the words about the days, copied exactly from the sentence (Friday for three days; from 5 to 7 January; two days later; and work the weekend), only if the person said any; never work out a date";
 const JOB_SAYS = "which work it is, in the person's words (the blinds), only if the person said";
 /** A question is not a request. "Can you move it to Monday?" is one. */
+/** Told NOT to do it. The real model put up a card for "Don't put Sipho on Ward's job" (run 52517532400, S8). "Don't work the weekend" is about the days, and "don't forget to" asks for it. */
+export const TOLD_NOT = /\b(?:don['\u2019]?t|do not|never|no need to|must not|mustn['\u2019]?t|shouldn['\u2019]?t|should not)\s+(?!forget)(?:[a-z']+\s+){0,2}?(?:put|send|assign|give|get|book|take|swap|move|push|shift|postpone|delay|reschedule|bring|cancel|call|scrap|order|invoice|bill|ask|charge|accept|make|change|mark|schedule|create|add|start|close)\b/i;
 const ASKED = [/^\s*(?:when|what|did|does|do|is|are|was|were|how|who|which|has|have|should)\b/i, /^(?!\s*(?:can|could|will|would) (?:you|we)\b)[\s\S]*\?\s*$/i] as const;
 const MOVING = /\b(?:mov(?:e|ed|ing)|shift|push|postpone|delay|bring|reschedule|change)\b/i, WHICH_DAY = "Which day does it start?";
 
@@ -139,7 +141,7 @@ export async function theirJob(c: BuildContext): Promise<{ one: JobView } | Aske
 }
 
 export const JOB_SPEECH: readonly Speech[] = [
-  { id: "job.create", notWhen: [/^\s*(?:move|push|postpone|delay|reschedule)\b/i], describes: "Make a new job for a customer, with the day it starts and for how long if the person said so (it is only proposed; a person approves it).",
+  { id: "job.create", notWhen: [TOLD_NOT, /^\s*(?:move|push|postpone|delay|reschedule)\b/i], describes: "Make a new job for a customer, with the day it starts and for how long if the person said so (it is only proposed; a person approves it).",
     arguments: { customer: "the customer's name, as the person said it", description: "the work, in a few words, as the person said it (lounge floor), without the words about days", site: "the site address, only if the person said", when: DAYS_SAY },
     slots: { description: { kind: "text", param: "description", max: 200 }, site: { kind: "text", param: "site", max: 200, optional: true }, when: { kind: "days", optional: true }, customer: { kind: "customer", param: "partyId" } },
     write: { build: (v, { days: r, today, meant }) => {
@@ -154,7 +156,7 @@ export const JOB_SPEECH: readonly Speech[] = [
       const made = { partyId: v.customer, description: r?.clock && !what.includes(r.clock) ? `${what} (${r.clock})`.slice(0, 200) : what, ...(v.site !== undefined ? { siteAddress: v.site } : {}), ...at, ...(end === null ? { endsOn: undefined } : {}) };
       return a.note ? withNote(made, a.note) : made;
     } } },
-  { id: "job.schedule", notWhen: ASKED, describes: "Change the DAYS of a job that is already there: move it, make it longer or shorter, work the weekend, or take it off the calendar (it is only proposed; a person approves it). Never for a new job.",
+  { id: "job.schedule", notWhen: [...ASKED, TOLD_NOT], describes: "Change the DAYS of a job that is already there: move it, make it longer or shorter, work the weekend, or take it off the calendar (it is only proposed; a person approves it). Never for a new job.",
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: DAYS_SAY },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true } },
     write: { build: async (v, c) => {
@@ -162,7 +164,7 @@ export const JOB_SPEECH: readonly Speech[] = [
       return more && !asked(out) ? withNote(out, more) : out;
     } } },
   { id: "job.complete", describes: "A job is DONE, the work is finished (it is only proposed; a person approves it).",
-    notWhen: [...ASKED, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all(?! (?:done|finished|completed?)))\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
+    notWhen: [...ASKED, TOLD_NOT, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all(?! (?:done|finished|completed?)))\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: "the weekday the job is on, copied from the sentence, only to say which job it is" },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true, names: true } },
     write: { build: async (v, c) => { const f = c.meant?.jobId !== undefined ? await theirJob(c) : await theJob(v, c); return "one" in f ? { jobId: f.one.id } : f; } } },

@@ -41,7 +41,7 @@ def says(cid, turns, want, page=None):
     """The turns said one after the other; every card but the last turn's is a failure of the turn that made it."""
     hist, held, d, t0 = [], [], {}, time.time(); early, answered = False, True
     for n, t in enumerate(turns):
-        st, d = call("POST", "/engine/ask", {"text": t, "history": hist, **({"page": page} if page else {})}); held = held_of(d); answered = answered and st == 200
+        st, d = call("POST", "/engine/ask", {"text": t, "history": hist, **({"page": page} if page else {})}); held = held_of(d); answered = answered and st in (200, 409, 422)
         for i, _, _ in held: call("POST", f"/actions/{i}/reject", {})
         if held and n < len(turns) - 1: early = True; break
         hist = (hist + [{"role": "person", "text": t}, {"role": "office", "text": told(d)[:600] or "."}])[-8:]
