@@ -141,6 +141,8 @@ const HINTS: Record<string, string> = {
   "year.reopen": "payload {yearEnd, reason}: reopen the latest closed year (the closing journal is reversed and the lock moves back).",
   "job.create": "payload {partyId (a customer), description, siteAddress?, scheduledOn? (its first day, YYYY-MM-DD), endsOn? (its last day, when it takes more than one), weekends? (true when Saturdays and Sundays in between are worked), assigneeId? (an installer), reference?, quotationId? (the accepted quotation it is the work of: it and its invoices are tied to the job)}: make a job for a customer. The same work for the same customer while one is open is refused, not added twice.",
   "job.schedule": "payload {jobId, scheduledOn (its first day, YYYY-MM-DD, or null to take it off the calendar), endsOn? (its last day; left out, it keeps as many days as it had; null for one day), weekends?}: put a job on a date or move it.",
+  "job.place": "payload {jobId, siteAddress? (or null), mapPin? (latitude,longitude with at least 4 decimals, or null)}: where a job is. A new address takes the old spot off.",
+  "place.find": "params {jobId} or {partyId}: where a job or a customer is, with a link to the map. A job with no address of its own is at its customer's.",
   "job.assign": "payload {jobId, assigneeId (an installer, or null to take the person off)}: put someone on a job.",
   "job.cancel": "payload {jobId, reason}: cancel a job, with a reason. It stays on record.",
   "job.link": "payload {jobId, documentId}: tie an existing quotation, invoice or expense to an open job (a quotation or invoice must be for the job's customer). The job then shows what it quoted, invoiced, was paid and spent.",

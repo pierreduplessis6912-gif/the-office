@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/records_changed.dart';
+import '../core/ui/where.dart';
 import '../data/job_days.dart';
+import '../data/place.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -50,7 +52,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
 
   /// Every word that was typed is in the customer, the work, the place or the reference.
   bool _fits(JobEntry j) {
-    final hay = '${j.customer} ${j.description} ${j.site} ${j.reference} ${j.assignee}'.toLowerCase();
+    final hay = '${j.customer} ${j.description} ${j.place?.address ?? j.site} ${j.reference} ${j.assignee}'.toLowerCase();
     return _find.text.toLowerCase().split(RegExp(r'\s+')).every(hay.contains);
   }
 
@@ -89,7 +91,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${j.customer} · ${j.description}', style: const TextStyle(fontWeight: FontWeight.w600)),
-              if (j.site.isNotEmpty) Text(j.site, style: grey),
+              if (j.place != null || j.site.isNotEmpty) MapAddress(j.place ?? Place(address: j.site), key: Key('job-address-${j.id}'), style: grey),
               if (j.assignee.isNotEmpty) Text('With ${j.assignee}', style: grey),
               if (j.reference.isNotEmpty) Text('Ref ${j.reference}', style: grey),
               for (final n in j.snagNotes) Text('Snag: $n', key: Key('job-snag-${j.id}'), style: const TextStyle(fontSize: 12, color: Color(0xFFB3261E))),

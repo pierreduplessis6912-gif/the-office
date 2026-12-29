@@ -111,6 +111,10 @@
 "engine.items.import": [
   {"rows":[{"sku":"IMP-1","name":"Imported one","unit":"each"},{"sku":"IMP-2","name":"Imported two","unit":"m"}]}
 ],
+"engine.job.place": [
+  {"jobId":1,"siteAddress":"12 Palm Road, Empangeni","mapPin":"-28.783112,32.037654"},
+  {"jobId":1,"siteAddress":null,"mapPin":null}
+],
 "engine.job.assign": [
   {"jobId":1,"assigneeId":null}
 ],

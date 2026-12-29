@@ -1,9 +1,11 @@
 // What a record says about itself (docs/decisions/screens.md): what a person looks for first, and the bookkeeping behind "More details"; and what happened to it, in words. Nothing is left out, only put second.
 import 'package:flutter/material.dart';
 
+import '../../data/place.dart';
 import '../../slice_model.dart';
 import '../office_theme.dart';
 import '../plain_words.dart';
+import 'where.dart';
 
 /// A field as a person reads it: "Part paid", "No", "25 Dec 2026". The engine's own words stay as they are everywhere they are compared.
 String shownField(SliceField f) => switch (f.display) {
@@ -28,19 +30,22 @@ class RecordFacts extends StatelessWidget {
   /// Shown last under "More details".
   final List<Widget> more;
 
+  static const Set<String> _places = <String>{'address', 'siteAddress', 'mapPin'};
+  String? get _pin => fields.where((f) => f.key == 'mapPin' && f.display.isNotEmpty).map((f) => f.display).firstOrNull;
+
   Widget _line(SliceField f) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 124, child: Text(f.label, style: const TextStyle(color: OfficeColors.quiet))),
           const SizedBox(width: 12),
-          Expanded(child: Text(shownField(f), style: const TextStyle(fontWeight: FontWeight.w500))),
+          Expanded(child: _places.contains(f.key) ? MapAddress(Place(address: f.key == 'mapPin' ? '' : f.display, pin: _pin)) : Text(shownField(f), style: const TextStyle(fontWeight: FontWeight.w500))),
         ]),
       );
 
   @override
   Widget build(BuildContext context) {
     // the name is already the heading of a person's page
-    final shown = fields.where((f) => f.display.isNotEmpty && !(person && f.key == 'name'));
+    final shown = fields.where((f) => f.display.isNotEmpty && !(person && f.key == 'name') && !(f.key == 'mapPin' && fields.any((a) => a.key == 'address' && a.display.isNotEmpty)));
     final first = shown.where((f) => !isDetail(f, person: person)), second = shown.where((f) => isDetail(f, person: person));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final f in first) _line(f),

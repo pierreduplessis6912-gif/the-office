@@ -36,6 +36,3 @@ class BusinessDetails {
     message: null,
   );
 }
-
-/// The map with a pin on exactly this spot.
-Uri mapOf(String pin) => Uri.https('www.google.com', '/maps/search/', <String, String>{'api': '1', 'query': pin});

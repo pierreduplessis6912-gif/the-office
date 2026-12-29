@@ -31,6 +31,7 @@ import { planDelivery, planLineItems, type DeliveryInput, type OrderLineItem } f
 import { planCount, planRelease, planReserve, type CountInput, type ReleaseInput, type ReserveInput } from "./stock";
 import { planAdjust, planRelot, planIssue, planItem, planItemRevision, planLocation, planReceive, planReverse, planTransfer, type AdjustInput, type RelotInput, type IssueInput, type ItemInput, type ItemRevision, type LocationInput, type ReceiveInput, type StockReverseInput, type TransferInput } from "./stock";
 import { planSystem, type SystemInput } from "./product-systems";
+import { planPlace, type PlaceInput } from "./job-place";
 import { planSort, type NotAlike, type SortInput } from "./sorts";
 import { kindOfName, partyOf, type NewCustomer } from "./spoken-quote";
 import { liveScenarios, planMargin, planScenario, scenarioById, type MarginInput, type ScenarioInput } from "./quote-scenarios";
@@ -161,11 +162,15 @@ export async function addBankAccount(env: Env, input: { name: string }, ctx: Ctx
 export async function createJob(env: Env, input: JobInput, ctx: Ctx): Promise<{ jobId: number; eventId: number }> {
   return inTransaction(env, async (tx) => {
     const v = await planJob(tx, input);
-    const eventId = await appendEvent(tx, "job.created", ctx, { partyId: v.partyId, description: v.description, ...(v.siteAddress !== undefined ? { siteAddress: v.siteAddress } : {}), ...(v.reference !== undefined ? { reference: v.reference } : {}), ...(v.scheduledOn !== undefined ? { scheduledOn: v.scheduledOn } : {}), ...(v.endsOn !== undefined ? { endsOn: v.endsOn } : {}), ...(v.weekends ? { weekends: true } : {}), ...(v.assigneeId !== undefined ? { assigneeId: v.assigneeId } : {}) });
+    const eventId = await appendEvent(tx, "job.created", ctx, { partyId: v.partyId, description: v.description, ...(v.siteAddress !== undefined ? { siteAddress: v.siteAddress } : {}), ...(v.mapPin !== undefined ? { mapPin: v.mapPin } : {}), ...(v.reference !== undefined ? { reference: v.reference } : {}), ...(v.scheduledOn !== undefined ? { scheduledOn: v.scheduledOn } : {}), ...(v.endsOn !== undefined ? { endsOn: v.endsOn } : {}), ...(v.weekends ? { weekends: true } : {}), ...(v.assigneeId !== undefined ? { assigneeId: v.assigneeId } : {}) });
     const row = await one<{ id: number }>(tx, "INSERT INTO eng_job (party_id, event_id) VALUES (?, ?) RETURNING id", v.partyId, eventId);
     if (v.quotationId !== undefined) for (const documentId of await papersOfQuotation(tx, v.quotationId)) await linkToJob(tx, { jobId: Number(row!.id), documentId }, ctx);
     return { jobId: Number(row!.id), eventId };
   });
+}
+/** Where it is, as it now stands: its address and its exact spot (job-place.ts). */
+export async function placeJob(env: Env, input: PlaceInput, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planPlace(tx, input); return { eventId: await appendEvent(tx, "job.placed", ctx, { ...p }) }; });
 }
 export async function scheduleJob(env: Env, input: ScheduleInput, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {

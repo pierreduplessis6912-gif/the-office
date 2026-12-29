@@ -579,6 +579,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.job.create": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.schedule": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.assign": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.place": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.cancel": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.link": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.complete": ["can_manage_invoices", "can_make_quotes"],
@@ -921,6 +922,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/stock\/rollforward$/, anyOf: ["can_manage_invoices", "can_know_material_prices"] },
   // The books (G4, read-only): the owner (settings) and whoever may know profit; the same pair the engine's own ledger.read permission is mapped from (permissions.ts).
   { method: "GET", path: /^\/engine\/ledger\/(trial-balance|account|profit-and-loss|balance-sheet|suspense|reconciliation|bank-suggestions|bank-reconciliation|bank-accounts|cash-flow|cash-flow-indirect|years)$/, anyOf: ["can_know_profit", "can_manage_settings"] },
+  { method: "GET", path: /^\/engine\/business\/place$/, anyOf: ["can_manage_invoices", "can_make_quotes", "can_manage_settings"] },
   { method: "GET", path: /^\/engine\/sorts$/, anyOf: ["can_manage_invoices"] },
   { method: "POST", path: /^\/engine\/sorts\/no$/, anyOf: ["can_manage_invoices"] },
   { method: "GET", path: /^\/engine\/item-systems$/, anyOf: ["can_make_quotes"] },

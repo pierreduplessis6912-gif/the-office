@@ -98,12 +98,15 @@ class OrbAnswer {
   /// Where this answer can be seen and worked with: offered under it, never opened by itself.
   final OrbGo? see;
 
+  /// Places in this answer that can be opened on the map, by a tap.
+  final List<({String label, Uri url})> maps;
+
   /// The page itself did what was said and shows it: the orb steps back, and only says it aloud to somebody who spoke.
   final bool onPage;
-  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.letter, this.go, this.see, this.onPage = false, this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.letter, this.go, this.see, this.onPage = false, this.maps = const <({String label, Uri url})>[], this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
 
   OrbAnswer copyWith({String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
-      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, letter: letter, go: go, see: see, onPage: onPage, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
+      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, letter: letter, go: go, see: see, onPage: onPage, maps: maps, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

@@ -8,7 +8,7 @@ import 'dart:convert';
 import '../core/plain_words.dart';
 import '../data/reminder_offer.dart';
 import '../slice_model.dart' show randFromMinor;
-import '../data/held_card.dart';
+import '../data/held_card.dart'; import '../data/place.dart';
 export '../data/held_card.dart';
 
 const int _maxList = 50;
@@ -627,7 +627,7 @@ class JobEntry {
   final int partyId;
   final String customer;
   final String description;
-  final String site;
+  final String site; final Place? place;   // its own address; where it is, with the customer's when it has none
   final String reference;
   final String scheduledOn; final String endsOn; final bool weekends;   // its first day, and its last one when it takes more than a day
   final String assignee;
@@ -649,7 +649,7 @@ class JobEntry {
   final List<JobTimeLine> time;
   final int labourMinutes;
   final int? labourCostMinor;
-  const JobEntry({required this.id, required this.partyId, required this.customer, required this.description, required this.site, required this.reference, required this.scheduledOn, required this.assignee, required this.overdue, this.endsOn = '', this.weekends = false, this.linked = 0, this.quotedMinor = 0, this.invoicedMinor = 0, this.paidMinor = 0, this.spentMinor = 0, this.leftOverMinor = 0, this.openSnags = 0, this.snagNotes = const <String>[], this.openSnagList = const <JobSnag>[], this.status = 'open', this.documents = const <JobDocument>[], this.stockIssued = const <JobStockLine>[], this.stockHeld = const <JobStockLine>[], this.stockCostMinor, this.time = const <JobTimeLine>[], this.labourMinutes = 0, this.labourCostMinor});
+  const JobEntry({required this.id, required this.partyId, required this.customer, required this.description, required this.site, required this.reference, required this.scheduledOn, required this.assignee, required this.overdue, this.place, this.endsOn = '', this.weekends = false, this.linked = 0, this.quotedMinor = 0, this.invoicedMinor = 0, this.paidMinor = 0, this.spentMinor = 0, this.leftOverMinor = 0, this.openSnags = 0, this.snagNotes = const <String>[], this.openSnagList = const <JobSnag>[], this.status = 'open', this.documents = const <JobDocument>[], this.stockIssued = const <JobStockLine>[], this.stockHeld = const <JobStockLine>[], this.stockCostMinor, this.time = const <JobTimeLine>[], this.labourMinutes = 0, this.labourCostMinor});
 }
 
 /// The jobs the engine listed, or null when the answer cannot be read. A row without a number or a description is left out; nothing is guessed.
@@ -665,7 +665,7 @@ List<JobEntry>? parseJobList(int status, Object? body) {
     final what = m == null ? null : _text(m['description']);
     if (m == null || id == null || what == null) continue;
     final money = _map(m['money']);
-    rows.add(JobEntry(id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', endsOn: _text(m['endsOn']) ?? '', weekends: m['weekends'] == true, assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', time: _jobTime(_map(m['labour'])), labourMinutes: _int(_map(m['labour'])?['minutes']) ?? 0, labourCostMinor: _int(_map(m['labour'])?['costMinor']), stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
+    rows.add(JobEntry(id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', place: Place.read(m['place']), reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', endsOn: _text(m['endsOn']) ?? '', weekends: m['weekends'] == true, assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', time: _jobTime(_map(m['labour'])), labourMinutes: _int(_map(m['labour'])?['minutes']) ?? 0, labourCostMinor: _int(_map(m['labour'])?['costMinor']), stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
   }
   return rows;
 }
@@ -718,7 +718,7 @@ class PartyEntry {
   final List<String> roles;
   final String email;
   final String phone;
-  final String address, contactPerson;   // the person to ask for at a business
+  final String address, contactPerson; final String? mapPin;   // the person to ask for at a business
   final String vatNumber;
 
   /// The customer's default payment term in whole days, as the engine holds it ('' when none).
@@ -726,7 +726,7 @@ class PartyEntry {
 
   /// A worker's own hourly cost in whole cents ('' when none is on file, or when the viewer may not see costs).
   final String hourlyRateMinor;
-  const PartyEntry({required this.id, required this.name, required this.roles, required this.email, required this.phone, this.address = '', this.contactPerson = '', this.vatNumber = '', this.paymentTermsDays = '', this.hourlyRateMinor = ''});
+  const PartyEntry({required this.id, required this.name, required this.roles, required this.email, required this.phone, this.address = '', this.mapPin, this.contactPerson = '', this.vatNumber = '', this.paymentTermsDays = '', this.hourlyRateMinor = ''});
 
   bool get isCustomer => roles.contains('customer');
   bool get isWorker => roles.contains('worker');
@@ -782,7 +782,7 @@ List<PartyEntry>? parsePartyList(int status, Object? body) {
     final name = m == null ? null : _text(m['name']);
     if (m == null || id == null || name == null) continue;
     final contact = _map(m['contact']);
-    rows.add(PartyEntry(id: id, name: name, roles: <String>[for (final x in _list(m['roles'])) if (_text(x) != null) _text(x)!], email: contact == null ? '' : (_text(contact['email']) ?? ''), phone: contact == null ? '' : (_text(contact['phone']) ?? ''), address: contact == null ? '' : (_text(contact['address']) ?? ''), contactPerson: contact == null ? '' : (_text(contact['contactPerson']) ?? ''), vatNumber: contact == null ? '' : (_text(contact['vatNumber']) ?? ''), paymentTermsDays: contact == null ? '' : (_text(contact['paymentTermsDays']) ?? ''), hourlyRateMinor: contact == null ? '' : (_text(contact['hourlyRateMinor']) ?? '')));
+    rows.add(PartyEntry(id: id, name: name, roles: <String>[for (final x in _list(m['roles'])) if (_text(x) != null) _text(x)!], email: contact == null ? '' : (_text(contact['email']) ?? ''), phone: contact == null ? '' : (_text(contact['phone']) ?? ''), address: contact == null ? '' : (_text(contact['address']) ?? ''), mapPin: contact == null ? null : _text(contact['mapPin']), contactPerson: contact == null ? '' : (_text(contact['contactPerson']) ?? ''), vatNumber: contact == null ? '' : (_text(contact['vatNumber']) ?? ''), paymentTermsDays: contact == null ? '' : (_text(contact['paymentTermsDays']) ?? ''), hourlyRateMinor: contact == null ? '' : (_text(contact['hourlyRateMinor']) ?? '')));
   }
   return rows;
 }

@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 
 import '../core/ui/days_field.dart';
+import '../core/ui/where.dart';
 import '../data/job_days.dart';
+import '../data/where_choice.dart';
 import '../core/ui/approval_here.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -20,7 +22,7 @@ class JobForm extends StatefulWidget {
 
 class _JobFormState extends State<JobForm> {
   final _what = TextEditingController();
-  final _site = TextEditingController();
+  final _site = WhereChoice();
   final _days = JobDaysChoice();
   final _reference = TextEditingController();
   List<PartyEntry> _customers = <PartyEntry>[];
@@ -73,12 +75,14 @@ class _JobFormState extends State<JobForm> {
     if (c == null) return setState(() => _problem = 'Choose the customer first.');
     final what = _what.text.trim();
     if (what.isEmpty) return setState(() => _problem = 'Say what the work is.');
-    final site = _site.text.trim();
+    final site = _site.address;
+    if (_site.problem != null) return setState(() => _problem = _site.problem);
     final ref = _reference.text.trim();
     final payload = <String, Object?>{
       'partyId': c.id,
       'description': what,
       if (site.isNotEmpty) 'siteAddress': site,
+      if (_site.pin != null) 'mapPin': _site.pin,
       ..._days.made,
       if (_installer != null) 'assigneeId': _installer!.id,
       if (ref.isNotEmpty) 'reference': ref,
@@ -126,10 +130,14 @@ class _JobFormState extends State<JobForm> {
           decoration: const InputDecoration(labelText: 'Customer'),
           initialValue: _customer?.id,
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
-          onChanged: (id) => setState(() => _customer = id == null ? null : _customers.firstWhere((c) => c.id == id)),
+          onChanged: (id) => setState(() {
+            final c = _customer = id == null ? null : _customers.firstWhere((c) => c.id == id);
+            final at = c == null ? null : Place(address: c.address, pin: c.mapPin, theirs: true);
+            _site.theirs = at == null || at.none ? null : at;
+          }),
         ),
         TextField(key: const Key('job-form-what'), controller: _what, decoration: const InputDecoration(labelText: 'The work (for example, lounge floor)')),
-        TextField(key: const Key('job-form-site'), controller: _site, decoration: const InputDecoration(labelText: 'Site address (optional)')),
+        WhereField(fieldKey: const Key('job-form-site'), choice: _site, api: widget.api, label: 'Where (optional)'),
         DaysField(choice: _days, dayKey: const Key('job-form-date')),
         if (_installers.isNotEmpty)
           DropdownButtonFormField<int>(

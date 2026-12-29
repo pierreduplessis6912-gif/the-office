@@ -50,6 +50,7 @@ class AfterYes {
     required this.job,
     required this.jobWords,
     required this.site,
+    this.pin,
     required this.people,
     required this.mayInvoice,
     required this.mayJob,
@@ -58,6 +59,9 @@ class AfterYes {
   });
   final int id, number, customerId, grossMinor, leftMinor;
   final String customer, what, jobWords, site, currency;
+
+  /// The customer's exact spot, when it is set.
+  final String? pin;
   final bool accepted, started, mayInvoice, mayJob, mayPay;
 
   /// The quote said that no deposit is asked for.
@@ -103,6 +107,7 @@ AfterYes? parseAfterYes(int status, Object? body) {
     job: j is Map && j['id'] is int ? YesJob(id: j['id'] as int, description: text(j['description']), on: j['scheduledOn'] is String ? j['scheduledOn'] as String : null, who: j['who'] is String ? j['who'] as String : null, done: j['done'] == true, to: j['endsOn'] is String ? j['endsOn'] as String : null, weekends: j['weekends'] == true) : null,
     jobWords: s is Map ? text(s['description']) : '',
     site: s is Map ? text(s['siteAddress']) : '',
+    pin: s is Map && s['mapPin'] is String ? s['mapPin'] as String : null,
     people: <({int id, String name})>[if (people is List) for (final p in people) if (p is Map && p['id'] is int) (id: p['id'] as int, name: text(p['name']))],
     mayInvoice: may is Map && may['invoice'] == true,
     mayJob: may is Map && may['job'] == true,

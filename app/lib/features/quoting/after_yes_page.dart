@@ -13,6 +13,7 @@ import '../../core/ui/days_field.dart';
 import '../../data/after_yes.dart';
 import '../../data/job_days.dart';
 import '../../data/material.dart' show MadeOrder;
+import '../../data/where_choice.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/job_page.dart' show openJob;
 import '../../engine/print_button.dart' show openShareSheet;
@@ -41,7 +42,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
   int? _percent, _amountMinor;
   int _asked = 0;
   Timer? _soon;
-  final TextEditingController _site = TextEditingController(), _words = TextEditingController();
+  final TextEditingController _words = TextEditingController();
+  final WhereChoice _site = WhereChoice();
   final JobDaysChoice _days = JobDaysChoice();
   int? _who;
   late final MaterialChoice _material = MaterialChoice(widget.api, widget.quotationId)..addListener(() => mounted ? setState(() {}) : null);
@@ -57,9 +59,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     _soon?.cancel();
     _material.dispose();
     _days.dispose();
-    for (final c in [_site, _words]) {
-      c.dispose();
-    }
+    _site.dispose();
+    _words.dispose();
     super.dispose();
   }
 
@@ -84,7 +85,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     setState(() {
       if (y != null) {
         if (_y == null) {
-          _site.text = y.site;
+          _site.start(y.site, y.pin);
           _words.text = y.jobWords;
           _noDeposit = y.noDeposit || (y.job != null && !y.started);   // planned with nothing asked for: that was decided
         }
@@ -163,8 +164,9 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
       case _Step.order:
         await _sendOrder(_material.unsent!);
       case _Step.job:
-        final words = _words.text.trim(), site = _site.text.trim();
-        await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, ..._days.made, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
+        final words = _words.text.trim(), site = _site.address;
+        if (_site.problem != null) return setState(() => _problem = _site.problem);
+        await _send('job.create', <String, Object?>{'partyId': y.customerId, 'description': words.isEmpty ? y.jobWords : words, 'quotationId': y.id, if (site.isNotEmpty) 'siteAddress': site, if (_site.pin != null) 'mapPin': _site.pin, ..._days.made, if (_who != null) 'assigneeId': _who}, 'The job, from the quote');
       case _Step.balance:
         await _invoice(y.started ? 'balance' : 'full');
       case _Step.said:
@@ -321,7 +323,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
             ? JobLine(job: y.job!, onOpen: _busy || step == _Step.open ? null : _openJob, onDays: y.mayJob && !y.job!.done && !_busy && step != _Step.days ? _changeDays : null, onDone: y.mayJob && !y.job!.done && !_busy && step != _Step.wait ? _workDone : null)
             : !y.mayJob
                 ? const Text('Somebody who plans the work makes the job.', style: TextStyle(color: OfficeColors.quiet))
-                : JobPlan(words: _words, site: _site, days: _days, people: y.people, who: _who, onWho: (w) => setState(() => _who = w), short: step != _Step.job),
+                : JobPlan(api: widget.api, words: _words, site: _site, days: _days, people: y.people, who: _who, onWho: (w) => setState(() => _who = w), short: step != _Step.job),
       ),
       YesCard(
         title: 'The balance',

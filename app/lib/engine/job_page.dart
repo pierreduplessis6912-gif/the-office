@@ -8,9 +8,11 @@ import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/paper_button.dart';
+import '../core/ui/where.dart';
 import '../data/after_yes.dart' show AfterYesApi;
 import '../data/job_days.dart';
 import '../data/papers.dart';
+import '../data/place.dart';
 import '../data/orb_asker.dart';
 import '../features/quoting/after_yes_page.dart';
 import '../slice_model.dart' show randFromMinor;
@@ -78,11 +80,13 @@ class _JobView extends StatelessWidget {
         child: Text(text, style: const TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600)),
       );
 
-  Widget _line(String label, String value) => Padding(
+  Widget _line(String label, String value) => _said(label, Text(value, style: const TextStyle(fontWeight: FontWeight.w500)));
+
+  Widget _said(String label, Widget value) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 130, child: Text(label, style: const TextStyle(color: Color(0xFF6B625B)))),
-          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500))),
+          Expanded(child: value),
         ]),
       );
 
@@ -114,7 +118,7 @@ class _JobView extends StatelessWidget {
             child: _line('Customer', '${j.customer}  ›'),
           ),
           _line('Status', choiceWords(j.status)),
-          if (j.site.isNotEmpty) _line('Site', j.site),
+          if (j.place != null || j.site.isNotEmpty) _said('Where', MapAddress(j.place ?? Place(address: j.site), key: const Key('job-address'), note: true)),
           _line('When', j.scheduledOn.isEmpty ? 'No day yet' : jobDaysWords(j.scheduledOn, j.endsOn)),
           if (j.assignee.isNotEmpty) _line('With', j.assignee),
           if (j.reference.isNotEmpty) _line('Reference', j.reference),
@@ -123,6 +127,7 @@ class _JobView extends StatelessWidget {
               padding: const EdgeInsets.only(top: 12),
               child: Wrap(spacing: 8, runSpacing: 8, children: [
                 if (j.status == 'open') OutlinedButton.icon(key: const Key('job-days'), onPressed: () => _act(context, JobAction.move), icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(j.scheduledOn.isEmpty ? 'Choose the days' : 'Change the days')),
+                if (j.status == 'open' && j.place == null && j.site.isEmpty) OutlinedButton.icon(key: const Key('job-where-add'), onPressed: () => _act(context, JobAction.where), icon: const Icon(Icons.place_outlined, size: 18), label: const Text('Say where it is')),
                 if (quote != null) OutlinedButton.icon(key: const Key('job-next'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: api, quotationId: quote.id))), icon: const Icon(Icons.checklist, size: 18), label: const Text('Material and money')),
               ]),
             ),

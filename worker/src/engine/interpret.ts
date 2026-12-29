@@ -176,6 +176,8 @@ function catalogue(): Entry[] {
     speechEntry("insight.worth_knowing"),
     speechEntry("insight.what_if"),
     speechEntry("item.sort.set"),
+    speechEntry("place.find"),
+    speechEntry("job.place"),
     speechEntry("records.find"),
     speechEntry("reports.aged_receivables"),
     speechEntry("reports.aged_payables"),
@@ -585,7 +587,7 @@ export interface Understood { capability: string; interpreter: "model" }
 const NOT_UNDERSTOOD = "I did not understand that as something I can do, so nothing was done.";
 
 /** What an assistant outside The Office may reach in words (docs/decisions/engine-mcp.md). Everything that acts at once is left out unless it is named here: only these look things up, and only these two (the person's own reminder and note, which need no approval in the app either) are done by a key that may propose. */
-const OUTSIDE_LOOKS = new Set(["reminders.find", "memory.recall", "records.find"]), OUTSIDE_DOES = new Set(["reminder.add", "memory.note"]);
+const OUTSIDE_LOOKS = new Set(["place.find", "reminders.find", "memory.recall", "records.find"]), OUTSIDE_DOES = new Set(["reminder.add", "memory.note"]);
 export function outsideMay(id: string, may: "look" | "propose"): boolean {
   const s = speechFor(id);
   if (!s) return false;

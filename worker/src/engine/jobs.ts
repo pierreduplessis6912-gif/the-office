@@ -7,6 +7,7 @@ import { EngineError } from "./errors";
 import { jobDocuments, sharesOf, verifyShares } from "./job-shares";
 import { allProfiles, partyProfile } from "./parties";
 import { daysTrouble, endFor, lastDay, workDays, todayHere } from "./job-days";
+import { mapPin } from "./map-pin";
 import { once, rowsOf } from "./once";
 import { allQuotations, checkDate, quotationSummary } from "./quotations";
 import { allocatedToDocument, documentTotals, isEffective } from "./ledger";
@@ -17,8 +18,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
-export interface JobInput { partyId: number; description: string; siteAddress?: string; scheduledOn?: string; /** Its last day, when it takes more than one (job-days.ts). */ endsOn?: string; weekends?: true; assigneeId?: number; reference?: string; /** The accepted quotation this job is the work of: it and the invoices made from it are tied to the job in the same step. */ quotationId?: number }
-export const JOB_EVENTS = ["job.created", "job.scheduled", "job.assigned", "job.cancelled", "job.linked", "job.completed", "job.snag_raised", "job.snag_closed", "job.time_logged", "job.time_voided"] as const;
+export interface JobInput { partyId: number; description: string; siteAddress?: string; /** The exact spot (map-pin.ts). */ mapPin?: string; scheduledOn?: string; /** Its last day, when it takes more than one (job-days.ts). */ endsOn?: string; weekends?: true; assigneeId?: number; reference?: string; /** The accepted quotation this job is the work of: it and the invoices made from it are tied to the job in the same step. */ quotationId?: number }
+export const JOB_EVENTS = ["job.created", "job.scheduled", "job.assigned", "job.cancelled", "job.linked", "job.completed", "job.snag_raised", "job.snag_closed", "job.time_logged", "job.time_voided", "job.placed"] as const;
 
 const text = (v: unknown, label: string, max: number): Checked<string> => {
   if (typeof v !== "string" || !v.trim()) return { ok: false, reason: `${label} must be text` };
@@ -37,12 +38,13 @@ function endOf(v: Record<string, unknown>, from: string | undefined): Checked<{ 
 
 export function checkJobInput(v: unknown): Checked<JobInput> {
   if (!isObj(v)) return { ok: false, reason: "the job must be an object" };
-  const stray = Object.keys(v).find((k) => !["partyId", "description", "siteAddress", "scheduledOn", "endsOn", "weekends", "assigneeId", "reference", "quotationId"].includes(k));
+  const stray = Object.keys(v).find((k) => !["partyId", "description", "siteAddress", "scheduledOn", "endsOn", "weekends", "assigneeId", "reference", "quotationId", "mapPin"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of a job` };
   if (!whole(v.partyId)) return { ok: false, reason: "partyId must be a record number" };
   const d = text(v.description, "description", 200); if (!d.ok) return d;
   const out: JobInput = { partyId: v.partyId, description: d.value };
-  if (v.siteAddress !== undefined) { const s = text(v.siteAddress, "siteAddress", 200); if (!s.ok) return s; out.siteAddress = s.value; }
+  if (v.siteAddress !== undefined) { const s = text(v.siteAddress, "siteAddress", 300); if (!s.ok) return s; out.siteAddress = s.value; }
+  if (v.mapPin !== undefined) { const p = typeof v.mapPin === "string" ? mapPin(v.mapPin) : null; if (!p) return { ok: false, reason: "mapPin must be a spot on the map, like -28.783112,32.037654" }; out.mapPin = p; }
   if (v.reference !== undefined) { const r = text(v.reference, "reference", 60); if (!r.ok) return r; out.reference = r.value; }
   if (v.scheduledOn !== undefined) { const s = checkDate(v.scheduledOn, "scheduledOn"); if (!s.ok) return s; out.scheduledOn = s.value; }
   const e = endOf(v, out.scheduledOn); if (!e.ok) return e; if (e.value.endsOn) out.endsOn = e.value.endsOn; if (e.value.weekends) out.weekends = true;
@@ -83,8 +85,10 @@ export function checkCancelInput(v: unknown): Checked<{ jobId: number; reason: s
 }
 
 // ---- the state of a job, derived ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+/** [theirs]: the job has no place of its own, so it is the customer's. */
+export interface Place { address: string | null; pin: string | null; theirs: boolean }
 export interface JobView {
-  id: number; partyId: number; partyName: string; description: string; siteAddress: string | null; reference: string | null;
+  id: number; partyId: number; partyName: string; description: string; siteAddress: string | null; mapPin: string | null; place: Place | null; reference: string | null;
   scheduledOn: string | null; endsOn: string | null; weekends: boolean; /** Every day somebody works on it. */ days: string[]; assigneeId: number | null; assigneeName: string | null; status: "open" | "done" | "cancelled"; cancelledReason: string | null; overdue: boolean;
   money: JobMoney; snags: Snag[]; openSnags: number; markedDone: boolean;
 }
@@ -96,7 +100,7 @@ export interface Snag { id: number; note: string; open: boolean }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
 export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), so payment says nothing about the work. */ aheadOfWork?: true }
-interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; reference: string | null; scheduledOn: string | null; endsOn: string | null; weekends: boolean; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
+interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; mapPin: string | null; reference: string | null; scheduledOn: string | null; endsOn: string | null; weekends: boolean; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
 
 async function foldAll(env: Env): Promise<Folded[]> { return [...(await once(env, "jobs", () => foldJobs(env)))]; }
 async function foldJobs(env: Env): Promise<Folded[]> {
@@ -106,13 +110,14 @@ async function foldJobs(env: Env): Promise<Folded[]> {
   const byId = new Map<number, Folded>(), days = (f: Folded, p: Record<string, unknown>) => { f.scheduledOn = typeof p.scheduledOn === "string" ? p.scheduledOn : null; f.endsOn = f.scheduledOn !== null && typeof p.endsOn === "string" ? p.endsOn : null; f.weekends = f.endsOn !== null && p.weekends === true; };
   const events = await many<{ id: number; type: string; reason: string | null; payload_json: string }>(env, `SELECT id, type, reason, payload_json FROM eng_event WHERE type IN (${JOB_EVENTS.map(() => "?").join(", ")}) ORDER BY id`, ...JOB_EVENTS);
   const parse = (s: string): Record<string, unknown> => { try { const p = JSON.parse(s); return isObj(p) ? p : {}; } catch { return {}; } };
-  for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, reference: null, scheduledOn: null, endsOn: null, weekends: false, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [], time: [] });
+  for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, mapPin: null, reference: null, scheduledOn: null, endsOn: null, weekends: false, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [], time: [] });
   for (const e of events) {
     const p = parse(e.payload_json);
     if (e.type === "job.created") {
       const f = byCreate.get(e.id); if (!f) continue;
       f.description = typeof p.description === "string" ? p.description : "";
       f.siteAddress = typeof p.siteAddress === "string" ? p.siteAddress : null;
+      f.mapPin = typeof p.mapPin === "string" ? p.mapPin : null;
       f.reference = typeof p.reference === "string" ? p.reference : null;
       days(f, p);
       f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
@@ -122,6 +127,7 @@ async function foldJobs(env: Env): Promise<Folded[]> {
     const f = typeof p.jobId === "number" ? byId.get(p.jobId) : undefined;
     if (!f) continue;
     if (e.type === "job.scheduled") days(f, p);
+    else if (e.type === "job.placed") { f.siteAddress = typeof p.siteAddress === "string" ? p.siteAddress : null; f.mapPin = typeof p.mapPin === "string" ? p.mapPin : null; }
     else if (e.type === "job.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
     else if (e.type === "job.cancelled") { f.cancelled = true; f.reason = e.reason; }
     else if (e.type === "job.completed") f.completed = true;
@@ -146,7 +152,8 @@ export function doneOf(f: { cancelled: boolean; completed: boolean; snags: Snag[
 // Dated jobs first (earliest first), then the ones with no date yet; cancelled jobs only when asked for. `today` is the business's own date: an open job dated before it is overdue (nothing is moved silently).
 /** [keep] leaves jobs out before their money is looked at, which is what takes the time. */
 export async function allJobs(env: Env, filter: JobFilter, today: string, keep?: (j: { id: number; partyId: number; assigneeId: number | null; scheduledOn: string | null; endsOn: string | null }) => boolean): Promise<JobView[]> {
-  const profiles = new Map((await allProfiles(env)).map((p) => [p.id, p.name]));
+  const people = await allProfiles(env), profiles = new Map(people.map((p) => [p.id, p.name])), contact = new Map(people.map((p) => [p.id, p.contact]));
+  const placeOf = (f: Folded): Place | null => { if (f.siteAddress || f.mapPin) return { address: f.siteAddress, pin: f.mapPin, theirs: false }; const c = contact.get(f.partyId); return c?.address || c?.mapPin ? { address: c.address ?? null, pin: c.mapPin ?? null, theirs: true } : null; };
   const want = filter.status ?? "open";
   const out: JobView[] = [];
   for (const f of await foldAll(env)) {
@@ -161,7 +168,7 @@ export async function allJobs(env: Env, filter: JobFilter, today: string, keep?:
     if ((filter.from !== undefined || filter.to !== undefined) && f.scheduledOn === null) continue;
     if (filter.from !== undefined && f.scheduledOn !== null && lastDay(f)! < filter.from) continue;
     if (filter.to !== undefined && f.scheduledOn !== null && f.scheduledOn > filter.to) continue;
-    out.push({ id: f.id, partyId: f.partyId, partyName: profiles.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, reference: f.reference, scheduledOn: f.scheduledOn, endsOn: f.endsOn, weekends: f.weekends, days: workDays(f), assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : profiles.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, cancelledReason: f.reason, overdue: status === "open" && f.scheduledOn !== null && lastDay(f)! < today, money, snags: f.snags, openSnags: f.snags.filter((s) => s.open).length, markedDone: f.completed });
+    out.push({ id: f.id, partyId: f.partyId, partyName: profiles.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, mapPin: f.mapPin, place: placeOf(f), reference: f.reference, scheduledOn: f.scheduledOn, endsOn: f.endsOn, weekends: f.weekends, days: workDays(f), assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : profiles.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, cancelledReason: f.reason, overdue: status === "open" && f.scheduledOn !== null && lastDay(f)! < today, money, snags: f.snags, openSnags: f.snags.filter((s) => s.open).length, markedDone: f.completed });
   }
   return out.sort((a, b) => (a.scheduledOn === null ? 1 : 0) - (b.scheduledOn === null ? 1 : 0) || (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? "") || a.id - b.id);
 }
@@ -394,7 +401,7 @@ export async function planLink(env: Env, input: { jobId: number; documentId: num
 // The integrity check: every job is for a party that exists and has the customer role as far as the fact goes (roles can change later, so only existence is a violation), and every job event names a real job.
 export async function verifyJobs(env: Env, report: (code: string, detail: string) => void): Promise<void> {
   const ids = new Set((await many<{ id: number }>(env, "SELECT id FROM eng_job")).map((r) => Number(r.id)));
-  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('job.scheduled', 'job.assigned', 'job.cancelled', 'job.linked', 'job.completed', 'job.snag_raised', 'job.time_logged', 'job.time_voided', 'job.snag_closed')")) {
+  for (const e of await many<{ id: number; type: string; payload_json: string }>(env, "SELECT id, type, payload_json FROM eng_event WHERE type IN ('job.scheduled', 'job.assigned', 'job.cancelled', 'job.linked', 'job.completed', 'job.snag_raised', 'job.time_logged', 'job.time_voided', 'job.snag_closed', 'job.placed')")) {
     let p: Record<string, unknown> = {}; try { const x = JSON.parse(e.payload_json); if (isObj(x)) p = x; } catch { /* reported as a malformed payload elsewhere */ }
     if (typeof p.jobId !== "number" || !ids.has(p.jobId)) report("job_inconsistent", `event ${e.id} (${e.type}) names a job that does not exist`);
   }

@@ -4,17 +4,20 @@ import 'package:flutter/material.dart';
 
 import '../core/ui/days_field.dart';
 import '../core/ui/approval_here.dart';
+import '../core/ui/where.dart';
+import '../data/where_choice.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
 
-enum JobAction { done, snag, closeSnag, move, cancel, tie }
+enum JobAction { done, snag, closeSnag, move, where, cancel, tie }
 
 String jobActionLabel(JobAction a) => switch (a) {
       JobAction.done => 'Mark done',
       JobAction.snag => 'Note a snag',
       JobAction.closeSnag => 'Close a snag',
       JobAction.move => 'Change the days',
+      JobAction.where => 'Change where it is',
       JobAction.cancel => 'Cancel the job',
       JobAction.tie => 'Tie money to it',
     };
@@ -36,6 +39,40 @@ Future<String?> _ask(BuildContext context, String title, String label) {
       ],
     ),
   );
+}
+
+/// Where the job is: words, the exact spot, or nothing, which is the customer's own address.
+class _WhereDialog extends StatefulWidget {
+  const _WhereDialog(this.api, this.job);
+  final EngineApi api;
+  final JobEntry job;
+
+  @override
+  State<_WhereDialog> createState() => _WhereDialogState();
+}
+
+class _WhereDialogState extends State<_WhereDialog> {
+  late final Place? _at = widget.job.place;
+  late final WhereChoice _where = _at != null && _at.theirs ? WhereChoice(theirs: _at) : WhereChoice(address: _at?.address ?? widget.job.site, pin: _at?.pin);
+
+  @override
+  void dispose() {
+    _where.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _where,
+        builder: (context, _) => AlertDialog(
+          title: const Text('Where the job is'),
+          content: SizedBox(width: 420, child: SingleChildScrollView(child: WhereField(fieldKey: const Key('job-where'), choice: _where, api: widget.api))),
+          actions: [
+            TextButton(key: const Key('job-action-cancel'), onPressed: () => Navigator.of(context).pop(), child: const Text('Back')),
+            FilledButton(key: const Key('job-action-ok'), onPressed: _where.problem != null ? null : () => Navigator.of(context).pop(<String, Object?>{'siteAddress': _where.address.isEmpty ? null : _where.address, 'mapPin': _where.pin}), child: const Text('Continue')),
+          ],
+        ),
+      );
 }
 
 Future<int?> _choose(BuildContext context, String title, List<MapEntry<int, String>> options) {
@@ -94,6 +131,10 @@ Future<String?> runJobAction(BuildContext context, EngineApi api, JobEntry job, 
       final days = await askDays(context, from: job.scheduledOn, to: job.endsOn.isEmpty ? null : job.endsOn, weekends: job.weekends);
       if (days == null || !context.mounted) return null;
       return sendJobProposal(context, api, 'job.schedule', <String, Object?>{'jobId': job.id, ...days});
+    case JobAction.where:
+      final at = await showDialog<Map<String, Object?>>(context: context, builder: (_) => _WhereDialog(api, job));
+      if (at == null || !context.mounted) return null;
+      return sendJobProposal(context, api, 'job.place', <String, Object?>{'jobId': job.id, ...at});
     case JobAction.cancel:
       final why = await _ask(context, 'Cancel the job', 'Why?');
       if (why == null) return null;

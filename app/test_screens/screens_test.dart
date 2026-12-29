@@ -26,6 +26,9 @@ import 'package:the_office/engine/daily_summary.dart';
 import 'package:the_office/engine/engine_api.dart' show EngineResponse, FixtureEngineApi;
 import 'package:the_office/engine/http_engine_api.dart';
 import 'package:the_office/data/insight.dart';
+import 'package:the_office/data/place.dart';
+import 'package:the_office/engine/assistant_model.dart';
+import 'package:the_office/engine/job_page.dart';
 import 'package:the_office/features/insight/insight_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
@@ -533,6 +536,13 @@ final Map<String, Scene> scenes = <String, Scene>{
   '116 worth knowing': (c) async {
     await c._push(InsightPage(api: _Worth(), door: (_) => const SizedBox()));
     await c.shoot();
+  },
+  '117 job on the map': (c) async {
+    await c._push(JobPage(api: _Worth(), job: const JobEntry(id: 4, partyId: 3, customer: 'Mrs Ward', description: 'Lounge floor in oak vinyl', site: '', place: Place(address: '3 Hill Street, Empangeni, KwaZulu-Natal', theirs: true), reference: '', scheduledOn: '2027-01-04', endsOn: '2027-01-06', assignee: 'Sipho', overdue: false)));
+    await c.shoot();
+    await c.tap(find.byKey(const Key('job-page-menu')));
+    await c.tap(find.text('Change where it is'));
+    await c.shoot('where');
   },
   '106 remember that': (c) async {
     await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: LessonOffer(api: _Teaches(), actionId: 7)))));

@@ -13,6 +13,7 @@ import '../../core/ui/orb_view.dart';
 import '../../core/ui/room_row.dart';
 import '../../core/ui/voice_switch.dart';
 import '../../core/voice_mode.dart';
+import '../../data/where_choice.dart' show openMap;
 import '../../data/speech_input.dart';
 
 const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
@@ -110,6 +111,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
         if (!deciding) Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
         const SizedBox(height: 12),
         if (a.print != null && widget.onPrint != null) DrillAction(a.printWords ?? 'Open as a PDF', key: const Key('answer-print'), onTap: () => widget.onPrint!(a.print!)),
+        for (final m in a.maps) DrillAction(m.label, key: ValueKey('answer-map-${m.label}'), onTap: () => openMap(m.url)),
         if (a.see != null && widget.onSee != null) DrillAction('Show me on the page', key: const Key('answer-see'), onTap: () => widget.onSee!(a.see!)),
         DrillAction('Ask something else', onTap: widget.onAgain),
         DrillAction('Done', onTap: widget.onDone),

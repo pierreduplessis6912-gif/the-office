@@ -6,6 +6,7 @@ import 'margin_answer.dart';
 import 'margin_history_answer.dart';
 import 'reminders.dart';
 import 'story_answers.dart';
+import 'place_answer.dart';
 
 Map<String, Object?>? _map(Object? v) => v is Map<String, Object?> ? v : (v is Map ? v.cast<String, Object?>() : null);
 
@@ -47,6 +48,7 @@ OrbAnswer? _drawn(int status, Object? body) {
     final said = parseReminderAnswer(r, DateTime.now());
     if (said != null) return said;
   }
+  if (r != null && r['measure'] == 'place') return parsePlaces(r);
   if (r != null) {
     final story = parseWhich(cap, r) ?? insightForOrb(r) ?? parseStory(cap, r);
     if (story != null) return story;
@@ -77,6 +79,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   String? cap, print, printWords, kept;
   OrbLetter? letter;
   OrbGo? see;
+  final maps = <({String label, Uri url})>[], places = <String>[];
   final reply = _map(b['reply']);
   final words = reply == null ? null : reply['text'];
   final hasWords = words is String && words.trim().isNotEmpty;
@@ -88,6 +91,10 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     if (m == null || c is! String) continue;
     final a = _read(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': c}, 'result': m['result']});
     if (a?.go != null) return a;   // a page was asked for: it is opened, and nothing else is said
+    if (a != null && a.title == 'Where it is') {
+      maps.addAll(a.maps);
+      places.add(a.words!);
+    }
     if (a == null || a.views.isEmpty) continue;
     views.addAll(a.views);
     print = a.print ?? print;
@@ -100,6 +107,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     cap = c;
   }
   notes.addAll(drawn);
+  if (!hasWords) notes.addAll(places);
   final beside = List<String>.of(notes);
   final ids = <int>[];
   final held = b['held'];
@@ -114,7 +122,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     if (m == null || m['term'] is! String) continue;
     notes.add(m['forgot'] == true ? 'Removed from your glossary: ${m['term']}.' : 'Added to your glossary: ${m['term']} means ${m['meaning']}.');
   }
-  if (!hasWords && letter == null && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
+  if (!hasWords && letter == null && places.isEmpty && views.isNotEmpty) notes.insert(0, 'I could not put that into words just now; these are the figures the engine gave.');
   if (notes.isEmpty && views.isEmpty) notes.add('I could not answer that from what I can look at. Nothing was done.');
   final said = learnt is List && learnt.isNotEmpty;
   final waiting = held is List && held.isNotEmpty;
@@ -123,5 +131,5 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       : waiting
           ? 'Nothing is done until you approve it.'
           : kept ?? 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, letter: letter, see: see, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
+  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, letter: letter, see: see, maps: maps, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
 }

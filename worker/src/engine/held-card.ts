@@ -58,7 +58,7 @@ export const TITLES: Record<string, string> = {
   "engine.payment.refund": "Refund an overpayment", "engine.expense.record": "Record an expense", "engine.expense.void": "Cancel an expense", "engine.purchase_order.create": "Order from a supplier", "engine.goods.receive": "Record a delivery", "engine.delivery.arrive": "A delivery arrived", "engine.paper.record": "A paper to file",
   "engine.purchase_order.cancel": "Cancel an order", "engine.supplier_invoice.record": "Record a supplier bill", "engine.supplier_invoice.void": "Cancel a supplier bill", "engine.supplier_payment.record": "Pay a supplier",
   "engine.stock.count": "Record a stock count", "engine.stock.receive_delivery": "Put a delivery into stock", "engine.stock.write_down": "Write stock down", "engine.job.create": "Make a job", "engine.job.schedule": "Schedule a job",
-  "engine.job.assign": "Put someone on a job", "engine.job.cancel": "Cancel a job", "engine.job.complete": "Mark a job done", "engine.job.snag_raise": "Note a snag", "engine.job.log_time": "Log time on a job", "engine.job.time_void": "Remove logged time",
+  "engine.job.assign": "Put someone on a job", "engine.job.place": "Where the job is", "engine.job.cancel": "Cancel a job", "engine.job.complete": "Mark a job done", "engine.job.snag_raise": "Note a snag", "engine.job.log_time": "Log time on a job", "engine.job.time_void": "Remove logged time",
   "engine.job.snag_close": "Close a snag", "engine.job.link": "Tie money to a job", "engine.supplier_prices.import": "Record a supplier's price list", "engine.price_list.load": "Load a supplier's price list", "engine.item.system": "Record what goes with a product", "engine.item.sort": "The same sort of thing",
   "engine.lead.create": "Note a new lead", "engine.lead.advance": "Move a lead along", "engine.lead.win": "A lead became a customer", "engine.lead.lose": "A lead did not go ahead", "engine.lead.edit": "Correct a lead",
   "engine.case.edit": "Correct a service case", "engine.asset.edit": "Correct a vehicle or tool", "engine.case.open": "Open a service case", "engine.case.assign": "Put someone on a service case", "engine.case.resolve": "Close a service case",
@@ -153,7 +153,8 @@ const COSTS = ["valueMinor", "unitCostMinor", "landedMinor", "amountMinor", "cos
 
 /** One plain value. */
 async function valueOf(names: Names, key: string, v: unknown, w: Where): Promise<string> {
-  if (v === null && key === "mapPin") return "Taken off. Set it again under Your business details";
+  if (v === null && key === "mapPin") return "None";
+  if (key === "mapPin" && typeof v === "string") return `Set, at ${v}`;
   if (v === null) return key === "assigneeId" ? "Nobody" : key === "scheduledOn" ? "No date" : /\.(edit|revise|correct)$/.test(w.type) ? "Cleared" : "None";
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (typeof v === "number") {

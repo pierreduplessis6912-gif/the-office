@@ -1,10 +1,10 @@
 // YOUR BUSINESS DETAILS: the name, the address, the exact spot on the map and the VAT number, in one place (docs/decisions/business-card.md, section 7). Until 2026-12-25 they could only be told to the orb. A change is held and approved on the spot like any other; the engine decides what may be kept.
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/office_theme.dart';
 import '../../core/ui/approval_here.dart';
 import '../../data/business_details.dart';
+import '../../data/where_choice.dart' show mapOf, openMap, readSpot;
 import '../../data/whereabouts.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show LinkOpener;
@@ -108,15 +108,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       _finding = true;
       _spot = null;
     });
-    String? pin, said;
-    try {
-      final r = await widget.api.read('/engine/business/place?text=${Uri.encodeQueryComponent(text)}'), body = r.body, got = body is Map ? body['result'] : null;
-      if (r.status == 200 && got is Map && got['pin'] is String) {
-        pin = got['pin'] as String;
-      } else if (body is Map && body['message'] is String) {
-        said = body['message'] as String;
-      }
-    } catch (_) {}
+    final (:pin, :said) = await readSpot(widget.api, text);
     if (!mounted) return;
     setState(() {
       _finding = false;
@@ -129,10 +121,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
   }
 
   Future<void> _look() async {
-    var opened = false;
-    try {
-      opened = await (widget.opener ?? (u) => launchUrl(u, mode: LaunchMode.externalApplication, webOnlyWindowName: '_blank'))(mapOf(_pin!));
-    } catch (_) {}
+    final opened = await (widget.opener ?? openMap)(mapOf(_pin!));
     if (!opened && mounted) setState(() => _spot = 'The map could not be opened on this device.');
   }
 

@@ -2,12 +2,13 @@
 // The current profile is derived here, by folding the party.created event's details and then each revision in the order it was recorded, so nothing is ever lost and the integrity verifier still compares the original rows with the
 // event that created them. This file only READS; facts.ts is the one write path. The same rules (what a valid name, role or contact detail is, and what an edit may do) serve the capability contracts and the fact layer, so they cannot disagree.
 import type { Env } from "../types";
+import { mapPin } from "./map-pin";
 import { eventsAbout, once, oneOfMany } from "./once";
 
 export const PARTY_ROLES = ["customer", "supplier", "worker", "installer"] as const;
 export type PartyRole = (typeof PARTY_ROLES)[number];
-export interface Contact { contactPerson?: string; email?: string; phone?: string; address?: string; vatNumber?: string; paymentTermsDays?: string; hourlyRateMinor?: string }
-export const CONTACT_FIELDS = ["contactPerson", "email", "phone", "address", "vatNumber", "paymentTermsDays", "hourlyRateMinor"] as const;
+export interface Contact { contactPerson?: string; email?: string; phone?: string; address?: string; /** The exact spot (map-pin.ts). */ mapPin?: string; vatNumber?: string; paymentTermsDays?: string; hourlyRateMinor?: string }
+export const CONTACT_FIELDS = ["contactPerson", "email", "phone", "address", "mapPin", "vatNumber", "paymentTermsDays", "hourlyRateMinor"] as const;
 export interface PartyProfile { id: number; kind: string; name: string; roles: string[]; contact: Contact; revisionEventIds: number[] }
 export interface Revision { name?: string; addRoles?: string[]; removeRoles?: string[]; contact?: Record<string, string | null> }
 
@@ -36,6 +37,7 @@ const CHECKS: Record<(typeof CONTACT_FIELDS)[number], (s: string) => string | nu
   email: (s) => (s.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? null : "email must look like name@example.com"),
   phone: (s) => (/^\+?[0-9][0-9 ()-]{3,28}[0-9]$/.test(s) ? null : "phone must be a phone number"),
   address: (s) => (s.length <= 300 ? null : "address must be at most 300 characters"),
+  mapPin: (s) => (mapPin(s) === s ? null : "mapPin must be a spot on the map, like -28.783112,32.037654"),
   paymentTermsDays: (s) => (/^(0|[1-9][0-9]{0,2})$/.test(s) && Number(s) <= 365 ? null : "paymentTermsDays must be a whole number of days from 0 to 365"),
   hourlyRateMinor: (s) => (/^(0|[1-9][0-9]{0,8})$/.test(s) && Number(s) <= 100_000_000 ? null : "hourlyRateMinor must be the hourly cost in whole cents, 0 to 100000000"),
   vatNumber: (s) => (/^[A-Za-z0-9]{5,20}$/.test(s) ? null : "vatNumber must be 5 to 20 letters or digits, no spaces"),
@@ -44,7 +46,7 @@ const CHECKS: Record<(typeof CONTACT_FIELDS)[number], (s: string) => string | nu
 export function checkContact(v: unknown, allowNull: boolean): Checked<Record<string, string | null>> {
   if (!isObj(v)) return { ok: false, reason: "contact must be an object" };
   const stray = Object.keys(v).find((k) => !(CONTACT_FIELDS as readonly string[]).includes(k));
-  if (stray) return { ok: false, reason: `${stray} is not a contact field (contactPerson, email, phone, address, vatNumber, paymentTermsDays, hourlyRateMinor)` };
+  if (stray) return { ok: false, reason: `${stray} is not a contact field (contactPerson, email, phone, address, mapPin, vatNumber, paymentTermsDays, hourlyRateMinor)` };
   const out: Record<string, string | null> = {};
   for (const k of CONTACT_FIELDS) {
     const x = v[k];
@@ -65,6 +67,7 @@ export function applyRevision(p: PartyProfile, r: Revision): { ok: true; next: P
   for (const x of r.removeRoles ?? []) { if (!roles.has(x)) return { ok: false, code: "invalid_state", reason: `This party is not a ${x}, so that role cannot be removed.` }; roles.delete(x); }
   if (roles.size === 0) return { ok: false, code: "invalid_state", reason: "A party must keep at least one role (customer, supplier, worker or installer)." };
   const contact: Contact = { ...p.contact };
+  if (r.contact?.address !== undefined && r.contact.mapPin === undefined && r.contact.address !== p.contact.address) delete contact.mapPin;   // a new address: the old spot is not there
   for (const [k, v] of Object.entries(r.contact ?? {})) { if (v === null) delete (contact as Record<string, string>)[k]; else (contact as Record<string, string>)[k] = v; }
   const next: PartyProfile = { ...p, name: r.name ?? p.name, roles: [...roles].sort(), contact };
   if (JSON.stringify([next.name, next.roles, next.contact]) === JSON.stringify([p.name, [...p.roles].sort(), p.contact])) return { ok: false, code: "invalid_input", reason: "That would change nothing." };

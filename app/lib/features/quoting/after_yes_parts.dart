@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
 import '../../core/ui/days_field.dart';
+import '../../core/ui/where.dart';
 import '../../data/after_yes.dart';
 import '../../data/job_days.dart';
+import '../../data/where_choice.dart';
+import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show randFromMinor;
 import 'percent_step.dart';
 
@@ -158,8 +161,10 @@ class JobLine extends StatelessWidget {
 
 /// What the quote does not say about the work: when, and who. The rest is filled in and can be changed.
 class JobPlan extends StatelessWidget {
-  const JobPlan({super.key, required this.words, required this.site, required this.days, required this.people, required this.who, required this.onWho, required this.short});
-  final TextEditingController words, site;
+  const JobPlan({super.key, required this.api, required this.words, required this.site, required this.days, required this.people, required this.who, required this.onWho, required this.short});
+  final EngineApi api;
+  final TextEditingController words;
+  final WhereChoice site;
   final JobDaysChoice days;
   final List<({int id, String name})> people;
   final int? who;
@@ -177,7 +182,7 @@ class JobPlan extends StatelessWidget {
             const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: Text('Who does it', style: _quiet)),
             Wrap(spacing: 8, children: [for (final p in people) ChoiceChip(key: Key('yes-who-${p.id}'), label: Text(p.name), selected: who == p.id, onSelected: (v) => onWho(v ? p.id : null))]),
           ],
-          TextField(key: const Key('yes-site'), controller: site, decoration: const InputDecoration(labelText: 'Where')),
+          WhereField(fieldKey: const Key('yes-site'), choice: site, api: api),
           TextField(key: const Key('yes-words'), controller: words, maxLength: 200, decoration: const InputDecoration(labelText: 'What', counterText: '')),
         ]);
 }

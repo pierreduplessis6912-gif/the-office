@@ -47,6 +47,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
 - [The second real-model run (run 52534306688, 2026-12-29)](docs/decisions/path-by-voice.md) (new)
 
+### [on-the-map](docs/decisions/on-the-map.md): An address is a place on the map: a tap opens it, a pasted location is the exact spot, and it can be asked and said (4 sections, listed 2026-12-29)
+
+- [What it does](docs/decisions/on-the-map.md) (new)
+- [What is kept](docs/decisions/on-the-map.md) (new)
+- [By voice](docs/decisions/on-the-map.md) (new)
+- [Not done, not proven](docs/decisions/on-the-map.md) (new)
+
 ### [findings](docs/decisions/findings.md): What is worth knowing, without being asked: six rules, at most two at a time, and I know (6 sections, listed 2026-12-29)
 
 - [The six rules](docs/decisions/findings.md) (new)

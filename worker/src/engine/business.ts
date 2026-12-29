@@ -3,6 +3,7 @@
 // docs/decisions/credit-note-follow-ups.md. Two rules matter most. (1) The tax lock only moves FORWARD, and invoices and credit notes must be dated AFTER it (Xero's behaviour, chosen over Odoo's silent re-dating because South African
 // law dates a credit note's adjustment by its issue date and re-dating would falsify the document). (2) The completeness check FLAGS what a tax document still lacks (the vendor's name, address and VAT number; the recipient's address above
 // R5,000); it never blocks issuing, and it is the gate for any future send. This file only READS and validates; facts.ts is the one write path.
+import { mapPin } from "./map-pin";
 import type { Env } from "../types";
 import { EngineError } from "./errors";
 import { creditOf } from "./credits";
@@ -27,12 +28,6 @@ export const ABRIDGED_LIMIT_MINOR = 500000;   // R5,000.00 VAT-inclusive: above 
 
 // ---- validation (pure) -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 const TEXT: Record<string, number> = { legalName: 120, tradingName: 120, address: 300 };
-/** A spot as it is kept, or null when it is not one, or is too rough to find a door by (four decimals is about ten metres). */
-export function mapPin(v: string): string | null {
-  const m = /^(-?\d{1,2}\.\d{4,}), ?(-?\d{1,3}\.\d{4,})$/.exec(v.trim()); if (!m) return null;
-  const lat = Number(m[1]), lng = Number(m[2]);
-  return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat !== 0 || lng !== 0) ? `${lat.toFixed(6)},${lng.toFixed(6)}` : null;
-}
 export function checkProfileChange(v: unknown): Checked<ProfileChange> {
   if (!isObj(v)) return { ok: false, reason: "the profile must be an object" };
   const stray = Object.keys(v).find((k) => !(PROFILE_FIELDS as readonly string[]).includes(k));

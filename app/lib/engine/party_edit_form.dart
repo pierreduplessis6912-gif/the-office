@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/ui/approval_here.dart';
+import '../core/ui/where.dart';
+import '../data/where_choice.dart';
 import 'assistant_model.dart';
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -23,7 +25,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
   late final _phone = TextEditingController(text: widget.party.phone);
   late final _email = TextEditingController(text: widget.party.email);
   late final _person = TextEditingController(text: widget.party.contactPerson);
-  late final _address = TextEditingController(text: widget.party.address);
+  late final _address = WhereChoice(address: widget.party.address, pin: widget.party.mapPin);
   late final _terms = TextEditingController(text: widget.party.paymentTermsDays);
   late final _hourly = TextEditingController(text: widget.party.hourlyRateMinor.isEmpty ? '' : (int.parse(widget.party.hourlyRateMinor) / 100).toStringAsFixed(2));
   bool _sending = false;
@@ -45,6 +47,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
   Future<void> _send() async {
     final p = widget.party;
     final name = _name.text.trim();
+    if (_address.problem != null) return setState(() => _problem = _address.problem);
     if (name.isEmpty) return setState(() => _problem = 'The name cannot be empty.');
     final terms = _terms.text.trim();
     if (p.isCustomer && terms.isNotEmpty) {
@@ -68,7 +71,9 @@ class _PartyEditFormState extends State<PartyEditForm> {
     detail('contactPerson', _person.text.trim(), p.contactPerson);
     detail('phone', _phone.text.trim(), p.phone);
     detail('email', _email.text.trim(), p.email);
-    detail('address', _address.text.trim(), p.address);
+    detail('address', _address.address, p.address.trim().replaceAll(RegExp(r'\s+'), ' '));
+    // a new address takes the old spot off, so one that is still meant is said again
+    if (_address.pin != p.mapPin || (_address.pin != null && contact['address'] is String)) contact['mapPin'] = _address.pin;
     if (p.isCustomer) detail('paymentTermsDays', terms, p.paymentTermsDays);
     if (p.isWorker) detail('hourlyRateMinor', hourly == null ? '' : hourly.toString(), p.hourlyRateMinor);
     final payload = <String, Object?>{
@@ -110,7 +115,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
         TextField(key: const Key('party-edit-person'), controller: _person, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Person to ask for')),
         TextField(key: const Key('party-edit-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone')),
         TextField(key: const Key('party-edit-email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email')),
-        TextField(key: const Key('party-edit-address'), controller: _address, decoration: const InputDecoration(labelText: 'Address')),
+        WhereField(fieldKey: const Key('party-edit-address'), choice: _address, api: widget.api, label: 'Address'),
         if (widget.party.isWorker) TextField(key: const Key('party-edit-hourly'), controller: _hourly, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you, in rand')),
         if (widget.party.isCustomer) TextField(key: const Key('party-edit-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days')),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-edit-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),

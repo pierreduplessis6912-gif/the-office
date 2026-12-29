@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/data/business_details.dart';
+import 'package:the_office/data/place.dart';
 import 'package:the_office/data/whereabouts.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/features/business/details_page.dart';

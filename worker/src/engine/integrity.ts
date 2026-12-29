@@ -105,6 +105,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "job.snag_raised": { creates: null, note: "a snag is noted on a job; its number is this event's number; it stays open until a job.snag_closed names it" },
   "job.snag_closed": { creates: null, note: "a snag is closed" },
   "job.scheduled": { creates: null, note: "a job is put on a date, moved, or taken off the calendar; the current date is DERIVED by folding the events (jobs.ts)" },
+  "job.placed": { creates: null, note: "where a job is: its address and its exact spot on the map, the latest standing; the current place is DERIVED (jobs.ts)" },
   "job.assigned": { creates: null, note: "a person (an installer) is put on a job or taken off it; the current person is DERIVED (jobs.ts)" },
   "job.cancelled": { creates: null, note: "a job is cancelled with a reason; its status is DERIVED (jobs.ts)" },
   "bank_account.added": { creates: null, note: "a bank account added: an ordinary asset account in the chart, listed as a bank account (the default account is the one with the bank role)" },
