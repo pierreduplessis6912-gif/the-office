@@ -91,7 +91,7 @@ class _Years extends FixtureEngineApi {
 class _Worth extends _Years {
   _Worth() : super('year');
   @override
-  Future<EngineResponse> read(String path) async => path.endsWith('worth-knowing') ? EngineResponse(200, <String, Object?>{'status': 'ok', 'result': _Years._told['worth']}) : super.read(path);
+  Future<EngineResponse> read(String path) async => path.endsWith('worth-knowing') ? EngineResponse(200, <String, Object?>{'status': 'ok', 'result': _Years._told['worth']}) : await super.read(path);
 }
 
 class _Sorts extends FixtureEngineApi {
