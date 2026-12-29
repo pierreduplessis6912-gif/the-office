@@ -1,1 +1,1 @@
-{"what": "years-seed", "business": "staging-preview", "commit": "59603e0", "passed": false, "crash": "Quote: 422 {\"error\": \"invalid_payload\", \"message\": \"partyId must be a record number, so nothing was done.\"}", "steps": 46, "seconds": 30}
+{"what": "years-seed", "business": "staging-preview", "commit": "8342b96", "passed": true, "crash": null, "steps": 739, "seconds": 329, "jobs": 72, "there_already": 0, "held": 0, "says": [null, null]}
