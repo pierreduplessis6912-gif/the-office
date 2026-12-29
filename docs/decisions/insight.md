@@ -45,3 +45,9 @@ Staging mode `converse-model-run`, models `insight`, `tools/insight-model-run.py
 
 ## The real-model run of 2026-12-29 (run 52517029851)
 Questions 7 of 8, suppliers 2 of 3, what ifs 6 of 6, 3 of 3 left where they belong, about 2.5 seconds. It was marked as failed for one invented amount, which was the script reading "R4,000, 77% less" as R400077; the amounts in that answer were right. With that corrected the saved answers meet the rule. Missed: "which quotes are we losing" was looked for among the leads.
+
+## Which quotes are we losing (2026-12-29)
+In the real-model run 52517029851 "which quotes are we losing" was looked up among the leads, there were none, and the answer was "We're not losing any quotes right now": sure of itself, and wrong.
+- A sentence about quotes that were lost or won now asks the quotes, whichever reader picked the leads (`instead` in `speech.ts`, in the one runner both readers use). Leads that are named as leads stay leads.
+- The answer names them: how many got a no, worth how much with VAT, and the three largest; they come first in the records behind it. As before, a quote with no answer in 30 days counts as a no, and newer ones are said to be waiting.
+- Not asked of the real model again.

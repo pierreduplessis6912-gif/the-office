@@ -152,6 +152,8 @@ const MUTATIONS = [
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: "insight: one customer is named as their own reason", find: "few = who.size > 1 &&", replace: "few =" },
   { suite: 'engine-insight.test.js', file: 'worker/src/engine/jobs.ts', name: "insight: the same work can never be done again", find: "&& !doneOf(f, await moneyFor(env, f.id))) { same = f;", replace: ") { same = f;" },
   { suite: 'engine-insight.test.js', file: 'app/lib/data/insight.dart', name: "insight: the page offers a split the engine has not", find: "'days_to_pay': <String>['month', 'customer']}", replace: "'days_to_pay': <String>['month', 'customer', 'product']}" },
+  { suite: 'engine-insight.test.js', file: 'worker/src/engine/interpret.ts', name: 'insight: lost quotes are looked for among the leads', find: 's.instead.when.test(text) &&', replace: 'false &&' },
+  { suite: 'engine-insight.test.js', file: 'worker/src/engine/insight.ts', name: 'insight: the quotes that got a yes are named as lost', find: 'n.facts.filter((f) => f.a === 0)', replace: 'n.facts.filter((f) => f.a === 1)' },
   { suite: 'engine-briefing.test.js', file: 'worker/src/engine/briefing.ts', name: "briefing: it has no limit", find: "if (t > room) break;", replace: "" },
   { suite: 'engine-briefing.test.js', file: 'worker/src/engine/briefing.ts', name: "briefing: somebody who may not see jobs is told of them", find: "may.has(\"job.read\") ? await allJobs", replace: "true ? await allJobs" },
   { suite: 'engine-briefing.test.js', file: 'worker/src/engine/understand.ts', name: "briefing: a wrong day is asked in its words", find: "if (!right) return null;", replace: "" },

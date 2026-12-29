@@ -11,7 +11,7 @@ import { ENGINE_CONTRACTS, READS } from "./capabilities";
 import { STANDARD_RATE_BP } from "./business";
 import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./expenses";
 import { periodRange, yearsView } from "./periods";
-import { periodOf } from "./story";
+import { PERIOD_WORDS, periodOf } from "./story";
 import { accountNamed } from "./bank-accounts";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { didYouMean, nearParties, type Named } from "./names";
@@ -298,6 +298,8 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   // quiet: a tool call inside a conversation (converse.ts) that is not understood is told to the model and records nothing
   const no = (): Promise<InterpretOutcome> => quiet ? Promise.resolve({ kind: "not_understood", message: NOT_UNDERSTOOD }) : notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
+  const other = s.instead && s.instead.when.test(text) && !s.instead.unless.test(text) ? speechFor(s.instead.id) : undefined;
+  if (other) { const period = PERIOD_WORDS.find((p) => text.toLowerCase().includes(p.replaceAll("_", " "))); return runSpeech(env, member, other, { ...s.instead!.args, ...(period ? { period } : {}) }, text, today, { ...understood, capability: other.id }, scope, quiet, answering, meant); }
   const values: Record<string, string | number | boolean> = {};
   const names: Record<string, string> = {};
   const whole = [...(answering?.before ?? []), text].join("\n");

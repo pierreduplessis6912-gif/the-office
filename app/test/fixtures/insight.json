@@ -732,7 +732,7 @@
     "to": "2025-12-29"
    }
   },
-  "says": "68% of your quotes got a yes in the last 12 months, 9 points less than in the 12 months before.",
+  "says": "68% of your quotes got a yes in the last 12 months, 9 points less than in the 12 months before. 18 got a no, R309,385 together with VAT. The largest: quote #107 for Dube and Daughters Interior Decorators, R29,831; quote #101 for Dube and Daughters Interior Decorators, R28,152; quote #82 for Dube and Daughters Interior Decorators, R26,899.",
   "total": {
    "percent": 67.9,
    "count": 56
@@ -787,36 +787,6 @@
    {
     "ref": {
      "kind": "document",
-     "id": 214
-    },
-    "title": "Quote #86: yes",
-    "who": "Dube and Daughters Interior Decorators",
-    "on": "2026-06-03",
-    "amountMinor": 2960100
-   },
-   {
-    "ref": {
-     "kind": "document",
-     "id": 193
-    },
-    "title": "Quote #77: yes",
-    "who": "Dube and Daughters Interior Decorators",
-    "on": "2026-04-08",
-    "amountMinor": 2933650
-   },
-   {
-    "ref": {
-     "kind": "document",
-     "id": 256
-    },
-    "title": "Quote #106: yes",
-    "who": "Dube and Daughters Interior Decorators",
-    "on": "2026-10-03",
-    "amountMinor": 2886500
-   },
-   {
-    "ref": {
-     "kind": "document",
      "id": 247
     },
     "title": "Quote #101: no",
@@ -827,32 +797,62 @@
    {
     "ref": {
      "kind": "document",
-     "id": 190
-    },
-    "title": "Quote #76: yes",
-    "who": "Dube and Daughters Interior Decorators",
-    "on": "2026-04-03",
-    "amountMinor": 2812900
-   },
-   {
-    "ref": {
-     "kind": "document",
-     "id": 156
-    },
-    "title": "Quote #62: yes",
-    "who": "Dube and Daughters Interior Decorators",
-    "on": "2026-01-08",
-    "amountMinor": 2719750
-   },
-   {
-    "ref": {
-     "kind": "document",
      "id": 206
     },
     "title": "Quote #82: no",
     "who": "Dube and Daughters Interior Decorators",
     "on": "2026-05-08",
     "amountMinor": 2689850
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 234
+    },
+    "title": "Quote #96: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-08-03",
+    "amountMinor": 2502400
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 168
+    },
+    "title": "Quote #66: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-02-03",
+    "amountMinor": 2455250
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 225
+    },
+    "title": "Quote #91: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-07-03",
+    "amountMinor": 2193050
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 248
+    },
+    "title": "Quote #102: no",
+    "who": "Dube and Daughters Interior Decorators",
+    "on": "2026-09-08",
+    "amountMinor": 2132100
+   },
+   {
+    "ref": {
+     "kind": "document",
+     "id": 210
+    },
+    "title": "Quote #84: no",
+    "who": "Lala Lodge",
+    "on": "2026-05-18",
+    "amountMinor": 1733050
    }
   ],
   "recordCount": 56,

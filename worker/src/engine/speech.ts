@@ -115,6 +115,8 @@ export interface Speech {
   readingOnly?: true;
   /** a sentence containing any of these is not understood (a question that narrows or acts is not the plain question this entry answers) */
   notWhen?: readonly RegExp[];
+  /** the sentence is really the question another look answers: that one is asked instead, whichever reader chose this one (a period the sentence names goes with it) */
+  instead?: { when: RegExp; unless: RegExp; id: string; args: Record<string, string> };
   /** NOT held for approval: a direct action that is the engine's own working copy or memory, answered in words */
   direct?: (values: Record<string, string | number | boolean>, ctx: BuildContext) => Promise<ReadOutcome | ReturnType<typeof askInstead>>;
   /** what a direct entry leaves behind, so nobody is told the wrong thing about it: "done" has already been recorded and waits for no approval; "ready" is something for the person to check and send themselves, neither sent nor recorded; "opened" is a page the app opens by itself */
@@ -343,7 +345,9 @@ export const SPEECH: readonly Speech[] = [
   { id: "inbox.find", anyOf: ["party.read"], describes: "Look up messages that arrived (WhatsApps, emails, texts, call notes, voice notes, photos): from a customer, or the ones not yet matched to anyone.",
     arguments: { customer: "the customer's name, only if the person gave one", channel: `one of ${CHANNELS.join(", ")}, only if the person said`, status: "unmatched only if the person asked for the messages that are not matched to anyone yet; otherwise leave it out" },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, channel: { kind: "enum", param: "channel", values: CHANNELS, optional: true }, status: { kind: "enum", param: "status", values: ["unmatched"], optional: true } } },
-  { id: "leads.find", describes: "Look up leads (people who asked about work and are not customers yet) and the pipeline: how many are at each stage.",
+  // "which quotes are we losing" was looked up here and answered "We're not losing any quotes" (real-model run 52517029851, A4): there were no leads, and quotes are not leads
+  { id: "leads.find", instead: { when: /\bquot(?:e|es|ation|ations)\b.*\b(?:los(?:e|es|ing|t)|win|wins|winning|won|(?:say|says|said|saying|got|get|getting) (?:a )?(?:no|yes)|turned down)\b|\b(?:los(?:e|es|ing|t)|win|winning|won)\b.*\bquot(?:e|es|ation|ations)\b/i, unless: /\b(?:leads?|enquir(?:y|ies))\b/i, id: "insight.ask", args: { look: "quotes_won" } },
+    describes: "Look up LEADS (people who asked about work and are not customers yet) and the pipeline: how many are at each stage. Never for quotes: which quotes are won or lost is insight.ask.",
     arguments: { status: "won or lost only if the person asked for those; otherwise leave it out (open leads are the default)", stage: `one of new, contacted, quoted, only if the person said`, words: "a name or a few words to look for, only if the person gave some" },
     slots: { status: { kind: "enum", param: "status", values: ["won", "lost"], optional: true }, stage: { kind: "enum", param: "stage", values: ["new", "contacted", "quoted"], optional: true }, words: { kind: "text", param: "q", max: 200, optional: true } } },
   { id: "lead.create", describes: "Note a new lead: someone who asked about work and is not a customer yet (it is only proposed; a person approves it).",

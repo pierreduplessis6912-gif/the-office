@@ -21,7 +21,7 @@ priority. Nothing here is less real or less authoritative than
 
 Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECISIONS.md`; "was line N" refers to it. Search a heading here, open its part.
 
-### [insight](docs/decisions/insight.md): Questions about the business, one supplier against another, what if, and the page How is business (11 sections, listed 2026-12-29)
+### [insight](docs/decisions/insight.md): Questions about the business, one supplier against another, what if, and the page How is business (12 sections, listed 2026-12-29)
 
 - [What he asked](docs/decisions/insight.md) (new)
 - [One question instead of a report for each](docs/decisions/insight.md) (new)
@@ -34,6 +34,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Not built](docs/decisions/insight.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/insight.md) (new)
 - [The real-model run of 2026-12-29 (run 52517029851)](docs/decisions/insight.md) (new)
+- [Which quotes are we losing (2026-12-29)](docs/decisions/insight.md) (new)
 
 ### [path-by-voice](docs/decisions/path-by-voice.md): From the yes to the money, by voice: the yes, the deposit, paid, the material, who goes, cancelled, the balance (8 sections, listed 2026-12-29)
 
