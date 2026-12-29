@@ -17,7 +17,7 @@ Rules 1 and 6 leave out what comes to less than R250, or a thousandth of a year'
 ## What is told
 - At most two, the most money first, never two of a kind. The rest is counted, not shown.
 - It says what changed, never why: the records do not know why.
-- "Thanks, I know" is kept (`finding.known`), a direct act that changes no figure. It is said again when it has become half as much again, or after a quarter of a year.
+- "I know" is kept (`finding.known`), a direct act that changes no figure. It is said again when it has become half as much again, or after a quarter of a year.
 - What rests on costs is left out for whoever may not see them.
 - A made-up business of five busy years in which nothing changes gets nothing. That is as important as the rest.
 

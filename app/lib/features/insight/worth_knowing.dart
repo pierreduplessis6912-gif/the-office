@@ -69,9 +69,9 @@ class _WorthKnowingState extends State<WorthKnowing> {
         if (f.more.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(plain(f.more), key: const Key('worth-more'), style: const TextStyle(fontSize: 15, height: 1.4, color: OfficeColors.ink))),
         if (_failed) const Padding(padding: EdgeInsets.only(top: 6), child: Text('That could not be kept just now. Try again.', key: Key('worth-failed'), style: TextStyle(color: OfficeColors.orb))),
         Wrap(spacing: 4, children: [
-          TextButton(key: const Key('worth-show'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 12)), onPressed: () => widget.onShow(f.ask), child: const Text('Show me')),
-          TextButton(key: const Key('worth-know'), onPressed: _busy ? null : () => _know(f), child: const Text('Thanks, I know')),
-          if (_all.length > 1) TextButton(key: const Key('worth-next'), onPressed: () => setState(() => _at = (_at + 1) % _all.length), child: Text(_at == 0 ? 'One more' : 'Back')),
+          TextButton(key: const Key('worth-show'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 8)), onPressed: () => widget.onShow(f.ask), child: const Text('Show me')),
+          TextButton(key: const Key('worth-know'), onPressed: _busy ? null : () => _know(f), child: const Text('I know')),
+          if (_all.length > 1) TextButton(key: const Key('worth-next'), onPressed: () => setState(() => _at = (_at + 1) % _all.length), child: Text(_at == 0 ? 'Next' : 'Back')),
         ]),
       ]),
     );
