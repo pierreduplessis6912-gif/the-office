@@ -84,7 +84,7 @@ void main() {
   testWidgets('"I\'m there now", and what is empty is at the customer\'s', (t) async {
     final c = WhereChoice(theirs: const Place(address: '3 Hill Street', theirs: true), locate: () async => const Whereabouts(pin: _pin, metres: 8));
     await show(t, WhereField(choice: c, api: _Api(), fieldKey: const Key('w')));
-    expect(find.text('Left empty, it is at 3 Hill Street.'), findsOneWidget);
+    expect(find.textContaining('Left empty, it is at 3 Hill Street.'), findsOneWidget);
     await t.tap(find.byKey(const Key('where-look')));
     expect(asked(), '3 Hill Street');
     await t.tap(find.byKey(const Key('where-here')));

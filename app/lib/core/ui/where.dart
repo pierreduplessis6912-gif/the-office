@@ -26,7 +26,7 @@ class MapAddress extends StatelessWidget {
         child: InkWell(
           onTap: () => showOnMap(context, at),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.only(bottom: 6),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Flexible(child: Text('${at.address.isEmpty ? 'The exact spot, on the map' : at.address}${note && at.theirs ? ' (the customer\'s address)' : ''}', style: style.copyWith(decoration: TextDecoration.underline, decorationColor: OfficeColors.line))),
               const SizedBox(width: 6),
@@ -78,7 +78,7 @@ class _WhereFieldState extends State<WhereField> {
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 labelText: widget.label,
-                helperText: theirs != null ? 'Left empty, it is at ${theirs.address.isEmpty ? 'the customer\'s spot on the map' : theirs.address}.' : 'Type it, or paste a location somebody sent you.',
+                helperText: theirs != null ? 'Left empty, it is at ${theirs.address.isEmpty ? 'the customer\'s spot on the map' : theirs.address}. Type another, or paste a location somebody sent you.' : 'Type it, or paste a location somebody sent you.',
                 helperMaxLines: 3,
               ),
             ),
