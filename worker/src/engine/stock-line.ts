@@ -23,7 +23,7 @@ export interface JobMaterial { jobId: number | null; quotationId: number | null;
 export interface WayOrder { orderId: number; number: number | null; supplier: string; orderedOn: string; expectedOn: string | null; sent: boolean; due: "late" | "today" | "later" | "unknown"; lines: Array<LineItem & { forWho: string | null; quotationId: number | null }>; forWho: string[]; shelf: boolean }
 export interface ShelfNeed extends LineItem { leftMilli: number; levelMilli: number; supplierId: number | null; supplier: string | null; asks: "who" | "price" | null; netMinor: number | null; buyMilli: number | null; buyUnit: string | null; from: Array<{ supplierId: number; supplier: string; netMinor: number }> }
 export interface QuoteNeed { quotationId: number; number: number; customer: string; paid: boolean; rows: MaterialRow[] }
-export type Task = { kind: "send"; orderId: number; number: number | null; supplier: string } | { kind: "arrived"; orderId: number; number: number | null; supplier: string; due: WayOrder["due"]; expectedOn: string | null; forWho: string[]; shelf: boolean } | { kind: "short"; jobId: number; customer: string; what: string; from: string; things: number; local: number; names: string[] } | { kind: "order"; things: number; forWho: string[]; shelf: boolean } | { kind: "back"; jobId: number; customer: string; what: string };
+export type Task = { kind: "send"; orderId: number; number: number | null; supplier: string } | { kind: "arrived"; orderId: number; number: number | null; supplier: string; due: WayOrder["due"]; expectedOn: string | null; forWho: string[]; shelf: boolean } | { kind: "short"; jobId: number; customer: string; what: string; from: string | null; things: number; local: number; names: string[] } | { kind: "order"; things: number; forWho: string[]; shelf: boolean } | { kind: "back"; jobId: number; customer: string; what: string };
 export interface StockLine { counts: Record<Stage, number>; toOrder: { quotes: QuoteNeed[]; maybe: QuoteNeed[]; shelf: ShelfNeed[] }; way: WayOrder[]; jobs: JobMaterial[]; /** Jobs that start soon, or have, and what is not here for them. */ short: ShortJob[]; tasks: Task[] }
 
 async function line(env: Env, itemId: number, quantityMilli: number): Promise<LineItem | null> { const i = await itemProfile(env, itemId); return i && quantityMilli > 0 ? { itemId, name: i.name, unit: i.unit, quantityMilli, pack: boxOf(i) } : null; }
@@ -34,8 +34,8 @@ export async function stockLine(env: Env, today = todayHere()): Promise<StockLin
   const quotes: QuoteNeed[] = [], maybe: QuoteNeed[] = [];
   for (const w of await wonWaiting(env, today)) {
     if (w.what === "said_yes" || w.what === "balance" || w.what === "finish") continue; if (w.what !== "material" && w.paid) continue;   // paid, and passed by when the job was planned
-    const m = await planMaterial(env, { quotationId: w.id }); if (m.made.length || !m.rows.some((r) => r.toBuyMilli > 0)) continue;
-    (w.what === "material" ? quotes : maybe).push({ quotationId: w.id, number: w.number, customer: w.customer, paid: w.paid, rows: m.rows.filter((r) => r.toBuyMilli > 0 || r.keepMilli > 0) });
+    const m = await planMaterial(env, { quotationId: w.id }); if (m.made.length || !m.rows.some((r) => r.toBuyMilli > 0 && !r.local)) continue;
+    (w.what === "material" ? quotes : maybe).push({ quotationId: w.id, number: w.number, customer: w.customer, paid: w.paid, rows: m.rows.filter((r) => !r.local && (r.toBuyMilli > 0 || r.keepMilli > 0)) });
   }
   const shelf: ShelfNeed[] = [];
   for (const s of await reorderSuggestions(env)) {
@@ -89,7 +89,7 @@ export async function stockLine(env: Env, today = todayHere()): Promise<StockLin
   // what needs doing, the most pressing first
   const tasks: Task[] = [];
   const arrives = (due: boolean): Task[] => way.filter((o) => (o.due === "late" || o.due === "today") === due && (o.sent || o.orderedOn < nextDay(today, -SEND_DAYS)) && o.due !== "later").slice(0, due ? 20 : 3).map((o) => ({ kind: "arrived", orderId: o.orderId, number: o.number, supplier: o.supplier, due: o.due, expectedOn: o.expectedOn, forWho: o.forWho, shelf: o.shelf }));
-  tasks.push(...short.map((j): Task => ({ kind: "short", jobId: j.jobId, customer: j.customer, what: j.what, from: j.from, things: j.lines.length, local: j.lines.filter((l) => l.local).length, names: [...new Set(j.lines.map((l) => l.name))] })));
+  tasks.push(...short.filter((j) => j.lines.length).map((j): Task => ({ kind: "short", jobId: j.jobId, customer: j.customer, what: j.what, from: j.from, things: j.lines.length, local: j.lines.filter((l) => l.local).length, names: [...new Set(j.lines.map((l) => l.name))] })));
   for (const o of way) if (!o.sent && o.orderedOn >= nextDay(today, -SEND_DAYS)) tasks.push({ kind: "send", orderId: o.orderId, number: o.number, supplier: o.supplier });
   tasks.push(...arrives(true));
   const things = quotes.reduce((t, q) => t + q.rows.filter((r) => r.toBuyMilli > 0).length, 0) + shelf.length;
@@ -105,7 +105,7 @@ export function lineSays(l: StockLine, f: { stage?: Stage | "short"; customer?: 
   const and = (a: string[], most = 4): string => { const s = a.slice(0, most), more = a.length - s.length; if (more > 0) s.push(`${more} more`); return s.length < 2 ? s.join("") : `${s.slice(0, -1).join(", ")} and ${s[s.length - 1]}`; };
   if (f.stage === "short") {
     const mine = l.short.filter((j) => (f.jobId === undefined || j.jobId === f.jobId) && (f.customer === undefined || j.customer === f.customer)); if (!mine.length) return f.customer !== undefined ? `Everything for ${f.customer} is here, or the job is not planned for the next few days.` : "Nothing is missing for the jobs of the next few days.";
-    return mine.slice(0, 4).map((j) => { const near = j.lines.filter((x) => x.local).map(boxes), wait = j.lines.filter((x) => !x.local).map((x) => `${boxes(x)}${x.why === "order" ? ", not ordered yet" : x.supplier ? ` from ${x.supplier}` : ""}`); return `${j.customer}${j.started ? ", under way" : j.from === nextDay(today) ? ", tomorrow" : `, ${dayWords(j.from)}`}: ${[near.length ? `get ${and(near)} locally` : "", wait.length ? `still to come, ${and(wait)}` : ""].filter(Boolean).join("; ")}.`; }).join(" ") + (mine.length > 4 ? ` And ${mine.length - 4} more jobs.` : "");
+    return mine.slice(0, 4).map((j) => { const near = j.lines.filter((x) => x.local).map(boxes), wait = j.lines.filter((x) => !x.local).map((x) => `${boxes(x)}${x.why === "order" ? ", not ordered yet" : x.supplier ? ` from ${x.supplier}` : ""}`); return `${j.customer}${j.started ? ", under way" : j.from === nextDay(today) ? ", tomorrow" : j.from === null ? ", no day yet" : `, ${j.soon ? dayWords(j.from) : `on ${j.from}`}`}: ${[near.length ? `get ${and(near)} locally` : "", wait.length ? `still to come, ${and(wait)}` : ""].filter(Boolean).join("; ")}.`; }).join(" ") + (mine.length > 4 ? ` And ${mine.length - 4} more jobs.` : "");
   }
   if (f.jobId !== undefined || f.customer !== undefined) {
     const mine = l.jobs.filter((j) => (f.jobId !== undefined ? j.jobId === f.jobId : j.customer === f.customer)), who = f.customer ?? mine[0]?.customer ?? "that job", of = (s: Stage) => mine.flatMap((j) => j.lines.filter((x) => x.stage === s)).map(boxes);

@@ -84,6 +84,22 @@ class MaterialChoice extends ChangeNotifier {
     _change(n.itemId, (c) => c.quantityMilli = n.packHoldsMilli == null ? count * 1000 : count * holds - (holds > count ? count : 0));   // a hair under a whole number of packs, so rounding never adds one
   }
 
+  /// Got from a shop close by, or not after all: kept at once, and nothing is ordered for it. Why it could not be, or null.
+  Future<String?> local(m.Need n, bool on) async {
+    final api = _api;
+    if (api is! m.MaterialApi) return null;
+    String? why = 'That could not be kept. Try again.';
+    try {
+      final r = await (api as m.MaterialApi).quoteLocal(quotationId, n.itemId, on), b = r.body;
+      why = r.status == 200 ? null : b is Map && b['message'] is String ? b['message'] as String : why;
+    } catch (_) {/* said below */}
+    if (why == null) await read();
+    return why;
+  }
+
+  /// What was chosen and is not here yet: the shopping list.
+  List<m.Need> get shopping => <m.Need>[for (final n in now?.rows ?? const <m.Need>[]) if (n.local && n.lack != null) n];
+
   void setVat(bool v) {
     _vat = v;
     read();

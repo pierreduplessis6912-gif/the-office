@@ -56,7 +56,7 @@ class _ShortPageState extends State<ShortPage> with ReloadOnChange<ShortPage> {
   }
 
   String _why(ShortLine l) {
-    if (!l.ordered) return l.local ? 'Not ordered, and too late for the supplier' : 'Not ordered yet';
+    if (!l.ordered) return l.chosen ? 'You chose to get it locally' : l.local ? 'Not ordered, and too late for the supplier' : 'Not ordered yet';
     final from = '${l.supplier ?? 'The supplier'}${l.number == null ? '' : ', order ${l.number}'}';
     return l.expectedOn == null ? 'On the way from $from. No day was given' : 'On the way from $from, due ${plain(l.expectedOn!)}';
   }
@@ -90,7 +90,7 @@ class _ShortPageState extends State<ShortPage> with ReloadOnChange<ShortPage> {
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    InkWell(onTap: () => openJob(context, widget.api, j.jobId), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.customer, style: officeFigure(size: 20)), Text('${plain(j.what)}. ${j.started ? 'Began' : 'Begins'} ${jobDaysWords(j.from, null, year: false)}', style: _quiet)])),
+                    InkWell(onTap: () => openJob(context, widget.api, j.jobId), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(j.customer, style: officeFigure(size: 20)), Text(j.from.isEmpty ? '${plain(j.what)}. No day yet' : '${plain(j.what)}. ${j.started ? 'Began' : 'Begins'} ${jobDaysWords(j.from, null, year: false)}', style: _quiet)])),
                     if (j.lines.any((x) => x.local)) _part('Get it locally', <Widget>[for (final x in j.lines) if (x.local) _line(l, j, x)]),
                     if (j.lines.any((x) => !x.local)) _part('Still to come', <Widget>[for (final x in j.lines) if (!x.local) _line(l, j, x)]),
                     if (j.lines.any((x) => x.local)) PaperButton(api: widget.api, place: 'job:${j.jobId}', words: 'Photograph the slip', onDone: _read),

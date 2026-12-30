@@ -31,6 +31,18 @@ class _Api extends FixtureEngineApi {
   }
 }
 
+class _Streets extends FixtureEngineApi {
+  _Streets() : super(const <String, EngineResponse>{});
+  final List<String> typed = <String>[];
+  bool down = false;
+  @override
+  Future<EngineResponse> read(String path) async {
+    if (down) throw Exception('down');
+    typed.add(Uri.parse(path).queryParameters['typing']!);
+    return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'found': <Object?>[<String, Object?>{'address': '15 Sea View Road, Sezela', 'pin': null}, <String, Object?>{'address': '15 Sea View Drive, Umkomaas', 'pin': _pin}]}});
+  }
+}
+
 Map<String, Object?> _job({String? site, Object? place}) => <String, Object?>{'id': 4, 'partyId': 3, 'partyName': 'Mrs Ward', 'description': 'Lounge floor', 'siteAddress': site, 'place': place, 'status': 'open'};
 JobEntry _read(Map<String, Object?> j) => parseJobList(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'jobs': <Object?>[j]}})!.single;
 
@@ -78,6 +90,36 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('There is no spot in that link.'), findsOneWidget);
     expect(c.problem, isNotNull);
+    c.dispose();
+  });
+
+  testWidgets('streets while somebody types: asked when the finger rests, and a tap takes one', (t) async {
+    final api = _Streets(), c = WhereChoice();
+    await show(t, WhereField(choice: c, api: api, fieldKey: const Key('w')));
+    for (final s in const <String>['15', '15 Se', '15 Sea Vi']) {
+      await t.enterText(find.byKey(const Key('w')), s);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(api.typed, <String>['15 Sea Vi'], reason: 'never for each letter');
+    expect(find.text('15 Sea View Road, Sezela'), findsOneWidget);
+    await t.tap(find.byKey(const Key('where-found-1')));
+    await t.pump();
+    expect((c.address, c.pin), ('15 Sea View Drive, Umkomaas', _pin));
+    expect(find.byKey(const Key('where-found')), findsNothing);
+    await t.enterText(find.byKey(const Key('w')), '15 Sea View Drive, Umkomaas, the back gate');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(c.pin, isNull, reason: 'other words, so not that spot any more');
+    await t.tap(find.byKey(const Key('where-keep')));
+    await t.pump();
+    expect((c.address, find.byKey(const Key('where-found')).evaluate().length), ('15 Sea View Drive, Umkomaas, the back gate', 0));
+    api.down = true;
+    await t.enterText(find.byKey(const Key('w')), '9 Shell Road');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect((c.address, c.problem), ('9 Shell Road', null), reason: 'without the search, typing works as it did');
     c.dispose();
   });
 

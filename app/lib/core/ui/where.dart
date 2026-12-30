@@ -82,6 +82,27 @@ class _WhereFieldState extends State<WhereField> {
                 helperMaxLines: 3,
               ),
             ),
+            if (c.found.isNotEmpty)
+              Container(
+                key: const Key('where-found'),
+                margin: const EdgeInsets.only(top: 8),
+                decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(12), border: Border.all(color: OfficeColors.edge)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  for (final (i, p) in c.found.indexed)
+                    InkWell(
+                      key: Key('where-found-$i'),
+                      onTap: () => c.take(p),
+                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Row(children: [Icon(p.pin == null ? Icons.map_outlined : Icons.place_outlined, size: 18, color: OfficeColors.orb), const SizedBox(width: 10), Expanded(child: Text(p.address))])),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Row(children: [
+                      const Expanded(child: Text('Streets from OpenStreetMap', style: TextStyle(fontSize: 12, color: OfficeColors.quiet))),
+                      TextButton(key: const Key('where-keep'), onPressed: c.closeFound, child: const Text('Keep mine')),
+                    ]),
+                  ),
+                ]),
+              ),
             if (c.pin != null)
               Row(children: [
                 const Icon(Icons.place_outlined, size: 18, color: OfficeColors.orb),

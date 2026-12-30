@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2026-12-29. **Owns:** worker/src/engine/stock-line.ts, worker/src/engine/stock-order.ts, worker/src/engine/job-material.ts, worker/src/engine/job-ready.ts, app/lib/features/stock/short_page.dart, worker/src/engine/stock-line-capability.ts, worker/src/engine/stock-line-speech.ts, app/lib/features/stock/now_page.dart, app/lib/features/stock/order_page.dart, app/lib/features/stock/stage_page.dart, app/lib/features/stock/back_page.dart, app/lib/features/stock/item_line.dart, app/lib/features/stock/stock_acts.dart, app/lib/core/ui/stock_track.dart, app/lib/data/stock_line.dart.
+> **Status:** real. **Verified:** 2026-12-29. **Owns:** worker/src/engine/stock-line.ts, worker/src/engine/stock-order.ts, worker/src/engine/job-material.ts, worker/src/engine/job-ready.ts, worker/src/engine/local-choice.ts, app/lib/features/stock/short_page.dart, worker/src/engine/stock-line-capability.ts, worker/src/engine/stock-line-speech.ts, app/lib/features/stock/now_page.dart, app/lib/features/stock/order_page.dart, app/lib/features/stock/stage_page.dart, app/lib/features/stock/back_page.dart, app/lib/features/stock/item_line.dart, app/lib/features/stock/stock_acts.dart, app/lib/core/ui/stock_track.dart, app/lib/data/stock_line.dart.
 
 # Stock on one line: to order, on the way, here, on the job
 
@@ -72,3 +72,13 @@ The same run (`line`), with six sentences more: what must be got locally, what t
 PASSED: where somebody is 4 of 5, stock 4 of 4, the right card 6 of 6, nothing wrong put up 6 of 6, elsewhere 4 of 4, the day of the job 6 of 6, no wrong card, about 1.6 seconds. The one counted as a miss was right: "take me to Mrs Adams" gave her address, and the check looked only at the name of the action. The check is put right. Changed after it, words only: "7 each of Aluminium trim" is now "7 Aluminium trim".
 
 Staged: `live-apk`, run 52698437279, commit `9b17157`, 2026-12-30, passed.
+
+## Chosen by a person
+Pierre, 2026-12-30, 10:13, with the page after a yes: "I dont see the source locally button and the whatsapp shopping list". They were only in Stock, and only for jobs of the next two days.
+
+- On the page after a yes, everything that is not here yet has **Get it locally**, ordered or not, however far off the job is. What was chosen is on no order made after that and is not asked to be ordered; an order that already went stays, and the line says so. Tapping again takes it back.
+- As soon as one thing is chosen: **Send the shopping list** (WhatsApp), and **Got it** on each once the job is planned.
+- Stock lists it too, also for a job of next month; the morning's list only when the job is near.
+- It is a plan (`material.local`), recorded at once with who and when; it moves no stock and no money.
+
+Not done: by voice; "Got it" before a job is planned.

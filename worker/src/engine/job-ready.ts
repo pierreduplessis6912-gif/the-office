@@ -57,10 +57,10 @@ export async function takeAssumed(tx: Env, jobId: number, material: MaterialLine
 export async function bookBeforeBack(tx: Env, jobId: number, ctx: Ctx): Promise<void> { const j = await jobOrThrow(tx, jobId); if (!j.completed && hasStarted(j, todayHere())) await takeAssumed(tx, jobId, undefined, ctx); }
 
 // ---- what is not here ----
-export interface ShortLine { itemId: number; name: string; unit: string; quantityMilli: number; pack: Boxed; why: "order" | "way"; supplier: string | null; orderId: number | null; number: number | null; expectedOn: string | null; /** It cannot be here in time from the supplier: get it from a shop close by. */ local: boolean }
-export interface ShortJob { jobId: number; quotationId: number; customer: string; what: string; from: string; started: boolean; lines: ShortLine[] }
+export interface ShortLine { itemId: number; name: string; unit: string; quantityMilli: number; pack: Boxed; why: "order" | "way"; supplier: string | null; orderId: number | null; number: number | null; expectedOn: string | null; /** It cannot be here in time from the supplier, or somebody chose it: get it from a shop close by. */ local: boolean; /** Somebody chose it. */ chosen: boolean }
+export interface ShortJob { jobId: number; quotationId: number; customer: string; what: string; /** Its first day, or null while it has none. */ from: string | null; started: boolean; /** Within the days that are looked ahead to. */ soon: boolean; lines: ShortLine[] }
 /** Whole boxes: nobody sells half of one. */
-const boxed = (n: number, p: Boxed): number => (p ? Math.ceil(n / p.holdsMilli - 0.0005) * p.holdsMilli : n);
+export const boxed = (n: number, p: Boxed): number => (p ? Math.ceil(n / p.holdsMilli - 0.0005) * p.holdsMilli : n);
 async function lacks(env: Env, jobId: number, from: string, today: string): Promise<{ quotationId: number; lines: ShortLine[] } | null> {
   const m = await materialOf(env, jobId); if (!m) return null; const lines: ShortLine[] = [], soon = from <= nextWorking(today);
   for (const r of m.rows) {
@@ -68,20 +68,20 @@ async function lacks(env: Env, jobId: number, from: string, today: string): Prom
     if (r.comingMilli > 0) for (const o of m.made) for (const l of await orderProgress(env, o.id)) {
       if (left <= 0 || l.itemId !== r.itemId || l.remainingMilli <= 0 || o.status === "cancelled" || o.status === "closed" || (await forQuotation(env, o.id, l.lineNo)) !== m.quotation.id) continue;
       const n = Math.min(left, inStockUnit(i, l.unit, l.remainingMilli)), due = (await orderSummary(env, o.id))?.expectedOn ?? null; left -= n;
-      lines.push({ ...base, quantityMilli: boxed(n, pack), why: "way", supplier: (await partyProfile(env, o.supplierId))?.name ?? null, orderId: o.id, number: o.number, expectedOn: due, local: due === null ? from <= today : due < today || due > from });
+      lines.push({ ...base, quantityMilli: boxed(n, pack), why: "way", supplier: (await partyProfile(env, o.supplierId))?.name ?? null, orderId: o.id, number: o.number, expectedOn: due, chosen: r.local, local: r.local || (due === null ? from <= today : due < today || due > from) });
     }
-    const buy = Math.min(left, r.toBuyMilli); if (buy > 0) lines.push({ ...base, quantityMilli: boxed(buy, pack), why: "order", supplier: r.buy?.supplier ?? null, orderId: null, number: null, expectedOn: null, local: soon });
+    const buy = Math.min(left, r.toBuyMilli); if (buy > 0) lines.push({ ...base, quantityMilli: boxed(buy, pack), why: "order", supplier: r.buy?.supplier ?? null, orderId: null, number: null, expectedOn: null, chosen: r.local, local: r.local || soon });
   }
   return { quotationId: m.quotation.id, lines };
 }
 /** Every job that starts soon, or has started, and lacks something its quotation needs. */
 export async function shortJobs(env: Env, today: string): Promise<ShortJob[]> {
-  const out: ShortJob[] = [], until = aheadTo(today), since = nextDay(today, -LATE_DAYS);
+  const out: ShortJob[] = [], until = aheadTo(today), since = nextDay(today, -LATE_DAYS), picked = new Set((await many<{ j: number }>(env, "SELECT DISTINCT l.job_id AS j FROM eng_event e JOIN eng_job_link l ON l.document_id = json_extract(e.payload_json, '$.quotationId') WHERE e.type = 'material.local'")).map((r) => r.j));   // what somebody chose to get is said however far off the job is
   for (const j of await allJobs(env, { status: "open" }, today)) {
-    if (j.scheduledOn === null || j.scheduledOn > until || lastDay(j)! < since || j.markedDone) continue;
-    const s = await lacks(env, j.id, j.scheduledOn, today); if (s?.lines.length) out.push({ jobId: j.id, quotationId: s.quotationId, customer: j.partyName, what: j.description, from: j.scheduledOn, started: j.scheduledOn <= today, lines: s.lines });
+    if (j.markedDone || (j.scheduledOn !== null && lastDay(j)! < since)) continue; const soon = j.scheduledOn !== null && j.scheduledOn <= until; if (!soon && !picked.has(j.id)) continue;
+    const s = await lacks(env, j.id, j.scheduledOn ?? "9999-12-31", today), lines = (s?.lines ?? []).filter((l) => soon || l.chosen); if (s && lines.length) out.push({ jobId: j.id, quotationId: s.quotationId, customer: j.partyName, what: j.description, from: j.scheduledOn, started: j.scheduledOn !== null && j.scheduledOn <= today, soon, lines });
   }
-  return out.sort((a, b) => a.from.localeCompare(b.from) || a.jobId - b.jobId);
+  return out.sort((a, b) => (a.from ?? "9999").localeCompare(b.from ?? "9999") || a.jobId - b.jobId);
 }
 
 // ---- got from a shop close by ----

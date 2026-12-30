@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/orb_answer.dart' show OrbLetter;
 import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
@@ -12,11 +13,12 @@ import '../../core/ui/crumb.dart';
 import '../../core/ui/days_field.dart';
 import '../../data/after_yes.dart';
 import '../../data/job_days.dart';
-import '../../data/material.dart' show MadeOrder;
+import '../../data/material.dart' show MadeOrder, Need;
+import '../../data/stock_line.dart' show ShortJob, ShortLine, shoppingWords;
 import '../../data/where_choice.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/job_page.dart' show openJob;
-import '../../engine/print_button.dart' show openShareSheet;
+import '../../engine/print_button.dart' show openShareSheet, sendLetter;
 import '../../engine/record_page.dart' show RecordPage;
 import '../../slice_model.dart' show randFromMinor;
 import 'after_yes_parts.dart';
@@ -138,6 +140,21 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     await _material.read();
     _material.toSend.addAll(<int>[for (final o in _material.now?.made ?? const <MadeOrder>[]) if (!had.contains(o.id)) o.id]);
     if (mounted) setState(() {});
+  }
+
+  Future<void> _local(Need n, bool on) async {
+    final why = await _material.local(n, on);
+    if (mounted) setState(() => _problem = why);
+  }
+
+  Future<void> _got(Need n) async {
+    if (await _send('job.sourced', <String, Object?>{'jobId': _y!.job!.id, 'lines': <Object?>[<String, Object?>{'itemId': n.itemId, 'quantityMilli': n.lack!.milli}]}, 'Got it locally')) await _material.read();
+  }
+
+  Future<void> _list() async {
+    final y = _y!, words = shoppingWords(<ShortJob>[ShortJob(jobId: y.job?.id ?? 0, customer: y.customer, what: y.what, from: '', started: false, lines: <ShortLine>[for (final n in _material.shopping) ShortLine(of: n.lack!, ordered: false, local: true)])]);
+    final said = await sendLetter(widget.api, OrbLetter(to: '', message: words), words, copy: false);
+    if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(said)));
   }
 
   /// Looked at once is enough: some suppliers are phoned.
@@ -313,7 +330,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
           title: 'The material',
           now: step == _Step.material || step == _Step.order,
           done: _material.now != null && _material.now!.ready && _material.now!.rows.every((r) => r.comingMilli == 0),
-          child: MaterialSteps(choice: _material, now: step == _Step.material, paid: _paid, busy: _busy, onOrder: _order, onLook: (o) => _look(o.id), onSend: _sendOrder),
+          child: MaterialSteps(choice: _material, now: step == _Step.material, paid: _paid, busy: _busy, onOrder: _order, onLook: (o) => _look(o.id), onSend: _sendOrder, onLocal: _local, onGot: y.job == null || y.job!.done ? null : _got, onList: _list),
         ),
       YesCard(
         title: 'The job',

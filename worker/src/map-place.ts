@@ -1,6 +1,7 @@
 // THE SPOT A PASTED MAP LINK STANDS FOR (docs/decisions/business-card.md, section 7): GET /engine/business/place?text=... takes what a person copied out of Google Maps, numbers or a link, and answers with the exact spot. A short link says nothing by itself, so it is followed, only on Google's own map addresses, and only
 // its address is read, never its page. A link that only says what part of the map was on the screen is refused: that is "close to", which is what this is here to end. Nothing is recorded; saving the business's details is the held change.
 import { mapPin } from "./engine/map-pin";
+import { suggest } from "./map-suggest";
 import type { Member } from "./engine/operations";
 import { permissionsFor } from "./engine/permissions";
 
@@ -25,9 +26,10 @@ export async function findSpot(text: string, get: typeof fetch = fetch): Promise
   }
   return null;
 }
-export async function handlePlace(url: URL, member: Member): Promise<Response> {
+export async function handlePlace(url: URL, member: Member, nearBusiness: () => Promise<string | null> = async () => null, get: typeof fetch = fetch): Promise<Response> {
   const no = (status: number, error: string, message: string): Response => Response.json({ error, message }, { status });
   const may = permissionsFor(member.caps); if (!may.has("business.manage") && !may.has("job.manage") && !may.has("party.manage")) return no(403, "not_permitted", "Saying where something is needs permission you do not have.");
+  const typing = url.searchParams.get("typing"); if (typing !== null) return Response.json({ status: "ok", result: { found: await suggest(typing, await nearBusiness().catch(() => null), get) } }, { headers: { "Cache-Control": "private, no-store" } });
   const text = (url.searchParams.get("text") ?? "").trim(); if (text === "" || text.length > 2000) return no(422, "invalid_payload", "Paste a link or the numbers from Google Maps.");
   const pin = await findSpot(text);
   return pin ? Response.json({ status: "ok", result: { pin } }, { headers: { "Cache-Control": "private, no-store" } }) : no(422, "no_spot", "I could not find the exact spot in that. In Google Maps, press and hold on the place until a pin drops, then copy the numbers it shows and paste those.");

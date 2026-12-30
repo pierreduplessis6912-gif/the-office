@@ -60,6 +60,9 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Assumed on the day](docs/decisions/stock-line.md) (new)
 - [Pass rule for the day of the job (written before the run)](docs/decisions/stock-line.md) (new)
 - [The second real-model run (run 52698010297, 2026-12-30)](docs/decisions/stock-line.md) (new)
+- [Chosen by a person](docs/decisions/stock-line.md) (new)
+- [Streets while you type](docs/decisions/on-the-map.md) (new)
+- [Photos on a job: before, during and after](docs/decisions/job-photos.md) (new)
 
 ### [on-the-map](docs/decisions/on-the-map.md): An address is a place on the map: a tap opens it, a pasted location is the exact spot, and it can be asked and said (4 sections, listed 2026-12-29)
 

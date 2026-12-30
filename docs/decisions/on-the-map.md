@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2026-12-29. **Owns:** worker/src/engine/map-pin.ts, worker/src/engine/job-place.ts, worker/src/engine/place-speech.ts, app/lib/core/ui/where.dart, app/lib/data/where_choice.dart.
+> **Status:** real. **Verified:** 2026-12-29. **Owns:** worker/src/map-suggest.ts, worker/src/engine/map-pin.ts, worker/src/engine/job-place.ts, worker/src/engine/place-speech.ts, app/lib/core/ui/where.dart, app/lib/data/where_choice.dart.
 
 # An address is a place on the map
 
@@ -28,3 +28,13 @@ Pierre, 2026-12-29, 20:24: "in jobs there is a box for where when assigning a fi
 - No real phone has opened the map from here. The real model read the sentences in run 52615675998 (`stock-line.md`).
 - Service cases keep an address in words, without an exact spot.
 - No route over several jobs in a day, no travel time, no map inside The Office. No distance is worked out.
+
+## Streets while you type
+Pierre, 2026-12-30, 10:13: "Can we make the map search the street while you type?". Everywhere an address is typed, whole addresses appear under it when the finger rests; a tap takes one, "Keep mine" closes the list.
+
+- The search is Photon (photon.komoot.io), over OpenStreetMap: free, no key, "please be fair", and no promise that it is up. When it is down or slow nothing appears and typing works as before. Another search can take its place in one function (`ask`, `map-suggest.ts`).
+- Only the typed words leave the server, and roughly (ten kilometres) where the business is, so that its own streets come first. Never whose address it is.
+- OpenStreetMap knows few house numbers in South Africa. The typed number is kept in front of the street, and the exact spot is set only when that very number was found.
+- South Africa only, in one constant, until businesses have a country (`claude/COUNTRY_SETTINGS.md`).
+
+Not proven: how many South African streets it finds. On the day it was built the service could not be reached from the workspace, so it was tested with made-up answers. `tools/place-look.py` (staging mode `converse-model-run`, models `places`) asks it for ten real streets. If that is poor, the better one is Google's address search: it needs a Google Cloud key with a bank card behind it; 10,000 requests a month are free, then about $2.83 for each 1,000 (Google's price list, read 2026-12-30).

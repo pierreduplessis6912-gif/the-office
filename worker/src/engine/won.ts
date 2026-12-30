@@ -183,7 +183,7 @@ async function nextStep(env: Env, q: QuotationSummary, acceptedOn: string, since
   // paid, and the material was never dealt with. A job planned after the money came in means that somebody passed that step by.
   const ids = made.map((i) => i.id), pays = ids.length ? (await many<{ d: string | null; m: number | null }>(env, `SELECT MAX(mm.occurred_on) AS d, MAX(a.event_id) AS m FROM eng_allocation a JOIN eng_money_movement mm ON mm.id = a.movement_id WHERE a.document_id IN (${ids.map(() => "?").join(",")})`, ...ids))[0] : null;
   const fresh = [...made.map((i) => i.issuedOn), pays?.d ?? ""].sort().pop()! >= since, planned = jobId === null ? null : (await many<{ e: number }>(env, "SELECT event_id AS e FROM eng_job_link WHERE document_id = ?", q.id))[0]?.e ?? null;
-  if (fresh && paid && (planned === null || (pays?.m ?? 0) > planned)) { const m = await planMaterial(env, { quotationId: q.id }); if (!m.made.length && m.rows.some((r) => r.toBuyMilli > 0 && r.asks !== "price")) return { what: "material", paid }; }
+  if (fresh && paid && (planned === null || (pays?.m ?? 0) > planned)) { const m = await planMaterial(env, { quotationId: q.id }); if (!m.made.length && m.rows.some((r) => r.toBuyMilli > 0 && r.asks !== "price" && !r.local)) return { what: "material", paid }; }
   if (job === null) return fresh && !(paid && left <= 0) ? { what: "job", paid } : null;   // all of it paid and never a job: it was only supplied
   // the job is planned: it comes back when it has no days, when material is still on its way as it starts, and on its last day (Pierre, 2026-12-28: "the job itself goes nowhere")
   const on = { paid, jobId: jobId!, ...(job.scheduledOn ? { from: job.scheduledOn, to: lastDay(job)! } : {}) };

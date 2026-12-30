@@ -59,6 +59,7 @@ import { recordsFind } from "./finder-capability";
 import { STORY_READS } from "./story-capability";
 import { INSIGHT_READS } from "./insight-capability";
 import { itemSortSet, itemSortsFind } from "./sort-capability";
+import { photosOfJob } from "./job-photos";
 import { assumedFor, checkTaken } from "./job-ready";
 import { jobLoad, jobReturned, jobSourced, stockLineRead, stockOrder, stockOrderPlan } from "./stock-line-capability";
 import { checkPlaceInput, placeOf, planPlace, type PlaceInput } from "./job-place";
@@ -1841,7 +1842,7 @@ export const jobsFind: ReadCapability<{ id?: number; partyId?: number; assigneeI
     const all = await allJobs(env, filter, today), stockMoney = showValue(viewer);
     // a long list is never cut from the wrong end: finished jobs are the newest first, and of open ones the oldest overdue go before anything that is still to be done
     if (value.status === "done") all.reverse(); const late = all.filter((j) => j.overdue), spare = Math.max(0, all.length - 100), gone = new Set(late.slice(0, spare).map((j) => j.id));
-    return { jobs: await Promise.all(all.filter((j) => !gone.has(j.id)).slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); const lab = await labourFor(env, j.id); return { ...j, labour: { minutes: lab.minutes, costMinor: stockMoney ? lab.costMinor : null, entries: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, rateMinor: stockMoney ? t.rateMinor : null, costMinor: stockMoney ? t.costMinor : null, workerId: t.workerId, note: t.note })) }, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
+    return { jobs: await Promise.all(all.filter((j) => !gone.has(j.id)).slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); const lab = await labourFor(env, j.id); return { ...j, photos: value.id === undefined ? undefined : await photosOfJob(env, j.id), labour: { minutes: lab.minutes, costMinor: stockMoney ? lab.costMinor : null, entries: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, rateMinor: stockMoney ? t.rateMinor : null, costMinor: stockMoney ? t.costMinor : null, workerId: t.workerId, note: t.note })) }, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
   },
 };
 

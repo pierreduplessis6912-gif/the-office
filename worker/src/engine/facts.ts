@@ -25,6 +25,9 @@ import { planCancel, planOrder, planReceipt, receiptInfo, receiptLineSource, typ
 import { keepArrived } from "./quote-order";
 import { planLaterPhoto, type LaterPhoto } from "./delivery-photos";
 import { bookBeforeBack, planSourced, takeAssumed, takeStraight } from "./job-ready";
+import { planJobPhoto, type JobPhotoAct } from "./job-photos";
+import { planMaterial } from "./quote-order";
+import { chosenLocal, requireNeeded, type LocalInput } from "./local-choice";
 import { backFromJob, loadJob, type JobMaterialInput } from "./job-material";
 import { makeStockOrder, type StockOrderInput } from "./stock-order";
 import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
@@ -958,6 +961,14 @@ export async function recordPaper(env: Env, input: PaperInput, ctx: Ctx): Promis
 /** A photo kept with a delivery that was already recorded (delivery-photos.ts): the signed note, or damage found when the box was opened. No figure changes. */
 export async function addDeliveryPhoto(env: Env, input: LaterPhoto, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "delivery.photo_added", ctx, { ...(await planLaterPhoto(tx, input)), photoId: input.photoId, of: input.of }) }));
+}
+
+/** A photo of a job, before, during or after the work, kept or taken off (job-photos.ts); and what is to be got locally for a quotation (local-choice.ts). Each is the member's own act; no figure changes. */
+export async function setJobPhoto(env: Env, v: JobPhotoAct, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { await planJobPhoto(tx, v); return { eventId: await appendEvent(tx, v.remove ? "job.photo_removed" : "job.photo_added", ctx, { jobId: v.jobId, photoId: v.photoId, ...(v.of ? { of: v.of } : {}) }) }; });
+}
+export async function setLocal(env: Env, v: LocalInput, ctx: Ctx): Promise<{ eventId: number | null }> {
+  return inTransaction(env, async (tx) => { requireNeeded((await planMaterial(tx, { quotationId: v.quotationId })).rows, v.itemId); return { eventId: (await chosenLocal(tx, v.quotationId)).has(v.itemId) === v.local ? null : await appendEvent(tx, "material.local", ctx, { ...v }) }; });
 }
 
 /** Pages photographed after the paper was approved: kept with it, in order, as the member's own act. No figure changes. */

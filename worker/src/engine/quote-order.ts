@@ -10,6 +10,7 @@ import { recordPurchaseOrder, reserveStock, type Ctx } from "./facts";
 import { jobOrThrow } from "./jobs";
 import { isEffective } from "./ledger";
 import { documentTotals, type Totals } from "./money";
+import { chosenLocal } from "./local-choice";
 import { once } from "./once";
 import { orderProgress, orderSummary, type OrderStatus } from "./purchasing";
 import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary, type QuoteLine } from "./quotations";
@@ -56,7 +57,7 @@ export interface MaterialRow {
   itemId: number; name: string; unit: string; neededMilli: number;
   /** Already dealt with: taken by the job, kept for it, and still to come on an order made for it. */ usedMilli: number; keptMilli: number; comingMilli: number;
   /** In stock and promised to nobody, and how much of it this would keep. */ freeMilli: number; keepMilli: number;
-  toBuyMilli: number; off: boolean; buy: Buy | null; /** Why it cannot be ordered as it stands. */ asks: "who" | "price" | null; from: Array<{ supplierId: number; supplier: string; netMinor: number }>;
+  toBuyMilli: number; off: boolean; /** Somebody chose to get it from a shop close by: it is still missing, and on no order. */ local: boolean; buy: Buy | null; /** Why it cannot be ordered as it stands. */ asks: "who" | "price" | null; from: Array<{ supplierId: number; supplier: string; netMinor: number }>;
   /** The same sort from somebody else for less (sorts.ts): only ever said. */ alike: Cheaper | null;
 }
 export interface OrderFor { id: number; number: number | null; supplierId: number; status: OrderStatus; grossMinor: number }
@@ -143,15 +144,15 @@ export async function planMaterial(env: Env, v: MaterialAsk, claimed?: ReadonlyM
     if (l.itemId === null || (o.lines && !o.lines.has(l.lineNo))) continue; const left = (o.status === "cancelled" || o.status === "closed" ? l.receivedMilli : l.orderedMilli) - l.stockedMilli, item = await itemProfile(env, l.itemId);
     if (left > 0 && item) add(coming, l.itemId, inStockUnit(item, l.unit, left));
   }
-  const rows: MaterialRow[] = [], notStock = [...words], choice = new Map((v.choose ?? []).map((c) => [c.itemId, c])), stranger = (v.choose ?? []).find((c) => !need.has(c.itemId));
+  const rows: MaterialRow[] = [], notStock = [...words], choice = new Map((v.choose ?? []).map((c) => [c.itemId, c])), local = await chosenLocal(env, q.id), stranger = (v.choose ?? []).find((c) => !need.has(c.itemId));
   if (stranger) throw new EngineError("invalid_input", "One of those products is not on that quotation.");
   for (const [itemId, neededMilli] of need) {
     const item = (await itemProfile(env, itemId))!, c = choice.get(itemId), all = (await onHand(env, itemId)).quantityMilli, freeMilli = Math.max(0, all - await reservedFor(env, itemId) - (claimed?.get(itemId) ?? 0));
     const usedMilli = used.get(itemId) ?? 0, keptMilli = kept.get(itemId) ?? 0, comingMilli = coming.get(itemId) ?? 0, open = Math.max(0, neededMilli - usedMilli - keptMilli - comingMilli);
-    const off = c?.off === true, keepMilli = off ? 0 : Math.min(open, freeMilli), toBuyMilli = off ? 0 : open - keepMilli, o = await offersFor(env, item, toBuyMilli, c);
-    if (!o.listed && item.preferredSupplierId === null && all === 0 && !usedMilli && !keptMilli && !comingMilli) { notStock.push(item.name); continue; }   // labour: nobody sells it to us and it was never on a shelf
-    const alike = toBuyMilli > 0 && o.from ? await cheaperAlike(env, itemId, o.from.supplierId, o.from.costPerStockMilliMinor / 1000) : null;
-    rows.push({ alike, itemId, name: item.name, unit: item.unit, neededMilli, usedMilli, keptMilli, comingMilli, freeMilli, keepMilli, toBuyMilli, off, buy: o.buy, asks: o.asks, from: o.choice });
+    const off = c?.off === true, keepMilli = off ? 0 : Math.min(open, freeMilli), toBuyMilli = off ? 0 : open - keepMilli, near = local.has(itemId), o = await offersFor(env, item, near ? 0 : toBuyMilli, c);
+    if (!near && !o.listed && item.preferredSupplierId === null && all === 0 && !usedMilli && !keptMilli && !comingMilli) { notStock.push(item.name); continue; }   // labour: nobody sells it to us and it was never on a shelf
+    const alike = !near && toBuyMilli > 0 && o.from ? await cheaperAlike(env, itemId, o.from.supplierId, o.from.costPerStockMilliMinor / 1000) : null;
+    rows.push({ alike, itemId, name: item.name, unit: item.unit, neededMilli, usedMilli, keptMilli, comingMilli, freeMilli, keepMilli, toBuyMilli, off, local: near, buy: o.buy, asks: o.asks, from: o.choice });
   }
   const vat = v.vat ?? await lastVat(env), orders: SupplierOrder[] = [];
   for (const r of rows) {

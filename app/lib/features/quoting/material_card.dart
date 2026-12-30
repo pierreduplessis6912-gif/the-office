@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
 import '../../data/material.dart' show MadeOrder, Need;
+import '../../data/stock_line.dart' show amountInFull;
 import '../../slice_model.dart' show randFromMinor;
 import 'material_choice.dart';
 
@@ -29,6 +30,7 @@ String howMuch(Need n) => n.packCount != null ? _many(n.packCount!, n.packName!)
 /// Where one thing comes from, in a sentence.
 String needWords(Need n) {
   if (n.off) return 'Left out';
+  if (n.local && n.lack != null) return '${amountInFull(n.lack!.milli, n.lack!.unit, n.lack!.pack)} to get locally${n.comingMilli > 0 ? '. It is still on order too' : ''}';
   final stock = n.keepMilli > 0 ? '${_units(n.keepMilli, n.unit)} from your stock' : null;
   if (n.asks == 'who') return <String>[if (stock != null) stock, 'Who supplies it?'].join('. ');
   if (n.asks == 'price') return <String>[if (stock != null) stock, 'No supplier has a price for it, so order it by hand'].join('. ');
@@ -38,7 +40,7 @@ String needWords(Need n) {
 }
 
 class MaterialSteps extends StatefulWidget {
-  const MaterialSteps({super.key, required this.choice, required this.now, required this.paid, required this.busy, required this.onOrder, required this.onLook, required this.onSend});
+  const MaterialSteps({super.key, required this.choice, required this.now, required this.paid, required this.busy, required this.onOrder, required this.onLook, required this.onSend, required this.onLocal, this.onGot, this.onList});
   final MaterialChoice choice;
 
   /// It is the step the red button is about.
@@ -48,6 +50,15 @@ class MaterialSteps extends StatefulWidget {
   final bool paid, busy;
   final VoidCallback onOrder;
   final ValueChanged<MadeOrder> onLook, onSend;
+
+  /// Get it from a shop close by, or not after all.
+  final void Function(Need need, bool on) onLocal;
+
+  /// Somebody has it; null while no job is planned to put it on.
+  final ValueChanged<Need>? onGot;
+
+  /// Sends the shopping list.
+  final VoidCallback? onList;
 
   @override
   State<MaterialSteps> createState() => _MaterialStepsState();
@@ -63,6 +74,10 @@ class _MaterialStepsState extends State<MaterialSteps> {
     final waiting = c.waiting, orders = m.orders;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (final n in m.rows) n.asks == 'who' && n == m.rows.firstWhere((r) => r.asks == 'who') ? KeyedSubtree(key: c.question, child: _row(n)) : _row(n),
+      if (c.shopping.isNotEmpty) ...[
+        Padding(padding: const EdgeInsets.only(top: 6, bottom: 2), child: OutlinedButton.icon(key: const Key('yes-shopping'), onPressed: widget.busy ? null : widget.onList, icon: const Icon(Icons.shopping_basket_outlined, size: 18), label: const Text('Send the shopping list'))),
+        if (widget.onGot == null) const Text('Once the job is planned, you can say here that you got it.', style: _quiet),
+      ],
       for (final o in m.made) _made(o),
       if (c.skipped) Row(children: [const Expanded(child: Text('Nothing is ordered from here.', style: _quiet)), TextButton(key: const Key('yes-material-after-all'), onPressed: () => c.skip(false), child: const Text('Order it'))]),
       if (waiting && orders > 0) ...[
@@ -107,6 +122,11 @@ class _MaterialStepsState extends State<MaterialSteps> {
           ),
         ),
       ),
+      if (n.lack != null && !n.off)
+        Wrap(spacing: 4, children: [
+          if (n.local && widget.onGot != null) TextButton(key: Key('yes-got-${n.itemId}'), style: _left, onPressed: widget.busy ? null : () => widget.onGot!(n), child: const Text('Got it')),
+          TextButton(key: Key('yes-local-${n.itemId}'), style: _left, onPressed: widget.busy || c.working ? null : () => widget.onLocal(n, !n.local), child: Text(n.local ? 'Not locally after all' : 'Get it locally')),
+        ]),
       if ((open || asks) && !n.off && n.from.length > 1)
         Wrap(spacing: 8, runSpacing: 4, children: [for (final f in n.from) ChoiceChip(key: Key('yes-from-${n.itemId}-${f.id}'), label: Text('${f.name}, ${randFromMinor(f.netMinor)}'), selected: f.id == n.supplierId, onSelected: (_) => c.from(n.itemId, f.id))]),
       if (open)

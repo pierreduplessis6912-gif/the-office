@@ -93,7 +93,7 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
   }
 
   // what is not here for a job that starts soon: still on the way, or to be got locally (job-ready.ts)
-  const lacking = may("stock.line", "stock.read") && (viewer.perms as ReadonlySet<string>).has("job.read") ? await shortJobs(env, today) : [], lackIds = new Set(lacking.map((j) => j.jobId));
+  const lacking = may("stock.line", "stock.read") && (viewer.perms as ReadonlySet<string>).has("job.read") ? (await shortJobs(env, today)).filter((j) => j.soon) : [], lackIds = new Set(lacking.map((j) => j.jobId));
   for (const j of lacking) {
     const near = [...new Set(j.lines.filter((l) => l.local).map((l) => l.name))], wait = [...new Set(j.lines.filter((l) => !l.local).map((l) => l.name))], n = new Set(j.lines.map((l) => l.itemId)).size;
     out.push({ kind: "material_short", title: `${j.customer}: ${n === 1 ? "one thing is" : `${n} things are`} not here for the job`, detail: `${j.started ? `It started ${j.from}` : j.from === addDays(today, 1) ? "It starts tomorrow" : `It starts ${j.from}`}.${near.length ? ` Get locally: ${near.join(", ")}.` : ""}${wait.length ? ` Still to come: ${wait.join(", ")}.` : ""}`, ref: { kind: "job", id: j.jobId }, dueOn: j.from, amountMinor: null });

@@ -17,7 +17,10 @@ import { sayNotAlike } from "./sort-capability";
 import { sayKnown } from "./findings-known";
 import { checkPhotoAct } from "./quote-photos";
 import { checkLaterPhoto } from "./delivery-photos";
-import { addDeliveryPhoto } from "./facts";
+import { checkJobPhoto, type JobPhotoAct } from "./job-photos";
+import { checkLocal, type LocalInput } from "./local-choice";
+import { standing } from "./won";
+import { addDeliveryPhoto, setJobPhoto, setLocal } from "./facts";
 import { checkDraftInput } from "./quote-draft";
 import { checkSaidInput, quoteSaid } from "./quote-said";
 import { EngineError } from "./errors";
@@ -390,6 +393,16 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const v = checkLaterPhoto(await request.json().catch(() => null)); if (!v.ok) return Response.json({ error: "invalid_input", message: v.reason }, { status: 422 });
     if (!permissionsFor(member.caps).has("goods.receive")) return Response.json({ error: "not_permitted", message: "Adding a photo to a delivery needs permission you do not have." }, { status: 403 });
     try { return Response.json({ status: "ok", result: await addDeliveryPhoto(env, v.value, { actorEmail: member.email, contract: "delivery.photo.http", contractVersion: 1 }) }); } catch (e) {
+      if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
+      throw e;
+    }
+  }
+  // A photo of a job, and what is to be got locally for a quotation: the member's own acts, recorded at once and attributed; no figure changes (job-photos.ts, local-choice.ts).
+  if (request.method === "POST" && (path === "/engine/jobs/photo" || path === "/engine/quotes/local")) {
+    const photo = path === "/engine/jobs/photo", b = await request.json().catch(() => null), v = photo ? checkJobPhoto(b) : checkLocal(b); if (!v.ok) return Response.json({ error: "invalid_input", message: v.reason }, { status: 422 });
+    const may = permissionsFor(member.caps); if (photo ? !may.has("job.read") : !may.has("purchase.manage") || !may.has("quotation.read")) return Response.json({ error: "not_permitted", message: photo ? "Keeping photos of a job needs permission you do not have." : "Choosing where material comes from needs permission you do not have." }, { status: 403 });
+    const ctx = { actorEmail: member.email, contract: photo ? "job.photo.http" : "material.local.http", contractVersion: 1 };
+    try { return Response.json({ status: "ok", result: photo ? await setJobPhoto(env, v.value as JobPhotoAct, ctx) : await setLocal(env, { ...(v.value as LocalInput), quotationId: (await standing(env, (v.value as LocalInput).quotationId)).id }, ctx) }); } catch (e) {
       if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
       throw e;
     }

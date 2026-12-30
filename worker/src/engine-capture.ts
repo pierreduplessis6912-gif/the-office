@@ -12,6 +12,7 @@ import { addMessage, matchMessage } from "./engine/facts";
 import { invokeRead, type Member } from "./engine/operations";
 import { EngineError } from "./engine/errors";
 import { permissionsFor } from "./engine/permissions";
+import { isJobPhoto } from "./engine/job-photos";
 import { mayOpenPaper } from "./engine/papers";
 import { SHOW_PREFIX } from "./engine/quote-photos";
 
@@ -170,13 +171,13 @@ export async function engineCaptureImage(request: Request, env: Env, member: { e
   return await finish(answer.status, { ...answer.body, description, captureId });
 }
 
-/** GET /engine/evidence?photoId=N: a photo kept for a delivery, for a member who may see orders, or a photographed paper, for a member who may see the record it belongs to. Any other number answers as one that does not exist. */
+/** GET /engine/evidence?photoId=N: a photo kept for a delivery, for a member who may see orders, or with a job, for one who may see jobs, or a photographed paper, for a member who may see the record it belongs to. Any other number answers as one that does not exist. */
 export async function engineEvidencePhoto(env: Env, member: Member, url: URL): Promise<Response> {
   const none = refuse(404, "not_found", "There is no such photo."), id = Number(url.searchParams.get("photoId"));
   if (!Number.isInteger(id) || id < 1) return none;
   const perms = permissionsFor(member.caps);
   const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>();
-  const may = row?.r2_key?.startsWith("engine-captures/proof/") ? perms.has("payment.record") : row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith(SHOW_PREFIX) ? perms.has("quotation.read") : false;
+  const may = row?.r2_key?.startsWith("engine-captures/proof/") ? perms.has("payment.record") : row?.r2_key?.startsWith("engine-captures/evidence/") ? perms.has("purchase.read") || (perms.has("job.read") && await isJobPhoto(env, id)) || await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith("engine-captures/paper/") ? await mayOpenPaper(env, id, (p) => perms.has(p)) : row?.r2_key?.startsWith(SHOW_PREFIX) ? perms.has("quotation.read") : false;
   const stored = may && row?.r2_key ? await env.OFFICE_VAULT.get(row.r2_key) : null;
   if (!stored) return none;
   return new Response(await stored.arrayBuffer(), { headers: { "Content-Type": ({ png: "image/png", webp: "image/webp", pdf: "application/pdf" } as Record<string, string>)[row!.r2_key!.split(".").pop()!] ?? "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });

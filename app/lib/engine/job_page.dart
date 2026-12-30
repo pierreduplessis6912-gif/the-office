@@ -7,10 +7,12 @@ import '../core/plain_words.dart';
 import '../core/orb_answer.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
+import '../core/ui/job_photos.dart';
 import '../core/ui/paper_button.dart';
 import '../core/ui/where.dart';
 import '../data/after_yes.dart' show AfterYesApi;
 import '../data/job_days.dart';
+import '../data/job_photos.dart' show JobPhotoApi;
 import '../data/papers.dart';
 import '../data/place.dart';
 import '../data/orb_asker.dart';
@@ -62,14 +64,15 @@ class _JobPageState extends State<JobPage> with ReloadOnChange<JobPage> {
   }
 
   @override
-  Widget build(BuildContext context) => _JobView(api: widget.api, job: _job, fromQuote: widget.fromQuote);
+  Widget build(BuildContext context) => _JobView(api: widget.api, job: _job, fromQuote: widget.fromQuote, onChanged: reload);
 }
 
 class _JobView extends StatelessWidget {
   final EngineApi api;
   final JobEntry job;
   final bool fromQuote;
-  const _JobView({required this.api, required this.job, required this.fromQuote});
+  final VoidCallback onChanged;
+  const _JobView({required this.api, required this.job, required this.fromQuote, required this.onChanged});
 
   Future<void> _act(BuildContext context, JobAction a) async {
     final said = await runJobAction(context, api, job, a);
@@ -132,6 +135,7 @@ class _JobView extends StatelessWidget {
                 if (quote != null) OutlinedButton.icon(key: const Key('job-next'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: api, quotationId: quote.id))), icon: const Icon(Icons.checklist, size: 18), label: const Text('Material and money')),
               ]),
             ),
+          if (api is JobPhotoApi) ...[_heading('PHOTOS'), JobPhotos(api: api, jobId: j.id, photos: j.photos, open: j.status != 'cancelled', onChanged: onChanged)],
           if (j.linked > 0) ...[
             _heading('MONEY'),
             _line('Quoted', randFromMinor(j.quotedMinor)),

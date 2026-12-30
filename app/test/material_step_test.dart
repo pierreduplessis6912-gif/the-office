@@ -16,6 +16,13 @@ class _Api extends FixtureEngineApi implements AfterYesApi, MaterialApi, Pending
   int owed;
   final bool may;
   bool ordered = false;
+  final Set<int> locals = <int>{};
+
+  @override
+  Future<EngineResponse> quoteLocal(int quotationId, int itemId, bool local) async {
+    local ? locals.add(itemId) : locals.remove(itemId);
+    return _ok(<String, Object?>{'eventId': 1});
+  }
   final List<Map<String, Object?>> asked = <Map<String, Object?>>[], proposed = <Map<String, Object?>>[];
 
   @override
@@ -37,7 +44,7 @@ class _Api extends FixtureEngineApi implements AfterYesApi, MaterialApi, Pending
     final choose = <int, Map<String, Object?>>{for (final c in (say['choose'] as List<Object?>? ?? const <Object?>[])) (c! as Map)['itemId'] as int: (c as Map).cast<String, Object?>()};
     Map<String, Object?> row(int id, String name, {int keep = 0, int count = 0, int? supplier, String? asks, int kept = 0, int coming = 0}) {
       final q = choose[id]?['quantityMilli'] as int?, off = choose[id]?['off'] == true, n = q == null ? count : (q / 2215).ceil();
-      return <String, Object?>{'itemId': id, 'name': name, 'unit': 'm2', 'neededMilli': 44300, 'usedMilli': 0, 'keptMilli': kept, 'comingMilli': coming, 'keepMilli': off ? 0 : keep, 'off': off, 'asks': off ? null : asks, 'buy': supplier == null || off ? null : <String, Object?>{'supplierId': supplier, 'supplier': supplier == 5 ? 'Mill Floors' : 'Glue Co', 'unit': 'm2', 'quantityMilli': n * 2215, 'pack': <String, Object?>{'name': 'Box', 'count': n, 'holdsMilli': 2215}, 'netMinor': n * 44300}, 'from': id == 2 ? <Object?>[<String, Object?>{'supplierId': 5, 'supplier': 'Mill Floors', 'netMinor': 45000}, <String, Object?>{'supplierId': 6, 'supplier': 'Glue Co', 'netMinor': 54000}] : <Object?>[]};
+      return <String, Object?>{'local': locals.contains(id), if (coming > 0 || count > 0) 'lack': <String, Object?>{'quantityMilli': 4430, 'pack': <String, Object?>{'name': 'Box', 'holdsMilli': 2215}}, 'itemId': id, 'name': name, 'unit': 'm2', 'neededMilli': 44300, 'usedMilli': 0, 'keptMilli': kept, 'comingMilli': coming, 'keepMilli': off ? 0 : keep, 'off': off, 'asks': off ? null : asks, 'buy': supplier == null || off ? null : <String, Object?>{'supplierId': supplier, 'supplier': supplier == 5 ? 'Mill Floors' : 'Glue Co', 'unit': 'm2', 'quantityMilli': n * 2215, 'pack': <String, Object?>{'name': 'Box', 'count': n, 'holdsMilli': 2215}, 'netMinor': n * 44300}, 'from': id == 2 ? <Object?>[<String, Object?>{'supplierId': 5, 'supplier': 'Mill Floors', 'netMinor': 45000}, <String, Object?>{'supplierId': 6, 'supplier': 'Glue Co', 'netMinor': 54000}] : <Object?>[]};
     }
 
     if (ordered) {
@@ -100,6 +107,20 @@ Future<void> _tap(WidgetTester t, String key) async {
 String _words(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
+  testWidgets('what is ordered can be got locally instead, with a list to send, and taken back', (t) async {
+    final api = _Api()..ordered = true;
+    await _open(t, api);
+    expect(find.text('Get it locally'), findsOneWidget);
+    expect(find.byKey(const Key('yes-shopping')), findsNothing);
+    await _tap(t, 'yes-local-1');
+    expect(_words(t, 'yes-need-words-1'), '2 boxes, 4.43 m² to get locally. It is still on order too');
+    expect(find.text('Send the shopping list'), findsOneWidget);
+    expect(find.text('Got it'), findsNothing, reason: 'no job yet to put it on');
+    expect(find.textContaining('Once the job is planned'), findsOneWidget);
+    await _tap(t, 'yes-local-1');
+    expect((api.locals.length, find.byKey(const Key('yes-shopping')).evaluate().length), (0, 0));
+  });
+
   testWidgets('who supplies it and VAT are asked, then it is ordered and each order is sent', (t) async {
     final api = _Api();
     await _open(t, api);

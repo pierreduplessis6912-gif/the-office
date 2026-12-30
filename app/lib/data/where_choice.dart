@@ -1,5 +1,7 @@
 // What a person puts into "Where" (docs/decisions/on-the-map.md): words, a location somebody sent (read into a spot by the engine), or where this phone is now; and opening the phone's own map.
-import 'package:flutter/widgets.dart' show TextEditingController, ChangeNotifier;
+import 'dart:async' show Timer;
+
+import 'package:flutter/widgets.dart' show TextEditingController, TextSelection, ChangeNotifier;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../engine/engine_api.dart';
@@ -32,6 +34,16 @@ Future<({String? pin, String? said})> readSpot(EngineApi api, String text) async
   }
 }
 
+/// Whole addresses for what was typed so far; none when the search is down, and typing goes on as it did.
+Future<List<Place>> findStreets(EngineApi api, String typed) async {
+  try {
+    final r = await api.read('/engine/business/place?typing=${Uri.encodeQueryComponent(typed)}'), body = r.body, got = body is Map ? body['result'] : null, found = got is Map ? got['found'] : null;
+    return <Place>[if (r.status == 200 && found is List) for (final f in found) if (Place.read(f) case final p? when p.address.isNotEmpty) p];
+  } catch (_) {
+    return const <Place>[];
+  }
+}
+
 /// A map link, or the two numbers of a spot, somewhere in what was pasted.
 final RegExp _sent = RegExp(r'https?://\S+|-?\d{1,2}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}');
 
@@ -48,6 +60,10 @@ class WhereChoice extends ChangeNotifier {
   /// Where it is when nothing is said here: the customer's own address.
   Place? theirs;
   String? said;
+
+  /// Addresses that fit what was typed; a tap takes one.
+  List<Place> found = const <Place>[];
+  Timer? _soon;
   bool busy = false;
   EngineApi? api;
 
@@ -80,6 +96,38 @@ class WhereChoice extends ChangeNotifier {
     said = null;
     final m = _sent.firstMatch(text.text);
     if (m != null && !busy && api != null) _pasted(m.group(0)!);
+    _look(m == null);
+    notifyListeners();
+  }
+
+  /// Asked when the finger rests, never for each letter.
+  void _look(bool words) {
+    _soon?.cancel();
+    final typed = address;
+    if (!words || typed.length < 4 || api == null) {
+      found = const <Place>[];
+      return;
+    }
+    _soon = Timer(const Duration(milliseconds: 350), () async {
+      final got = await findStreets(api!, typed);
+      if (_gone || address != typed) return;   // typed on meanwhile
+      found = <Place>[for (final p in got) if (p.address.toLowerCase() != typed.toLowerCase()) p];
+      notifyListeners();
+    });
+  }
+
+  void take(Place p) {
+    _soon?.cancel();
+    found = const <Place>[];
+    start(p.address, p.pin);
+    text.selection = TextSelection.collapsed(offset: p.address.length);
+    notifyListeners();
+  }
+
+  void closeFound() {
+    _soon?.cancel();
+    if (found.isEmpty) return;
+    found = const <Place>[];
     notifyListeners();
   }
 
@@ -129,6 +177,7 @@ class WhereChoice extends ChangeNotifier {
   @override
   void dispose() {
     _gone = true;
+    _soon?.cancel();
     text.dispose();
     super.dispose();
   }

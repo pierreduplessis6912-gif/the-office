@@ -1,9 +1,13 @@
 // What an accepted quote needs (docs/decisions/order-from-quote.md), as the engine works it out: from stock, from which supplier, and what was already ordered for it. Every figure is the engine's; this only carries what a person chose.
 import '../engine/engine_api.dart';
+import 'stock_line.dart' show LineOf, packOf;
 
 abstract class MaterialApi {
   /// POST /engine/quotes/material: [say] holds vat and choose, as they are sent with the order too.
   Future<EngineResponse> quoteMaterial(int quotationId, Map<String, Object?> say);
+
+  /// POST /engine/quotes/local: somebody gets it from a shop close by, or not after all. Kept at once.
+  Future<EngineResponse> quoteLocal(int quotationId, int itemId, bool local);
 }
 
 class NeedFrom {
@@ -13,7 +17,7 @@ class NeedFrom {
 }
 
 class Need {
-  const Need({required this.itemId, required this.name, required this.unit, required this.neededMilli, required this.doneMilli, required this.comingMilli, required this.keepMilli, required this.off, required this.supplier, required this.supplierId, required this.quantityMilli, required this.buyUnit, required this.packName, required this.packCount, required this.packHoldsMilli, required this.netMinor, required this.asks, required this.from, this.alike});
+  const Need({this.local = false, this.lack, required this.itemId, required this.name, required this.unit, required this.neededMilli, required this.doneMilli, required this.comingMilli, required this.keepMilli, required this.off, required this.supplier, required this.supplierId, required this.quantityMilli, required this.buyUnit, required this.packName, required this.packCount, required this.packHoldsMilli, required this.netMinor, required this.asks, required this.from, this.alike});
   final int itemId, neededMilli, keepMilli, comingMilli;
 
   /// Taken by the job or kept for it.
@@ -28,6 +32,12 @@ class Need {
   /// 'who': several supply it and none was chosen. 'price': nobody has a price for it.
   final String? asks;
   final List<NeedFrom> from;
+
+  /// Somebody chose to get it from a shop close by.
+  final bool local;
+
+  /// What is not here yet, in whole boxes; null when nothing is missing.
+  final LineOf? lack;
 
   /// Another supplier has the same sort for less: who, what, and by how many percent. Only said.
   final (String, String, int)? alike;
@@ -70,6 +80,8 @@ Material? parseMaterial(int status, Object? body) {
       comingMilli: whole(n['comingMilli']) ?? 0,
       keepMilli: whole(n['keepMilli']) ?? 0,
       off: n['off'] == true,
+      local: n['local'] == true,
+      lack: n['lack'] is Map && (n['lack'] as Map)['quantityMilli'] is int ? LineOf(itemId: n['itemId'] as int, name: text(n['name']), unit: text(n['unit']), milli: (n['lack'] as Map)['quantityMilli'] as int, pack: packOf((n['lack'] as Map)['pack'])) : null,
       supplier: b is Map ? text(b['supplier']) : null,
       supplierId: b is Map ? whole(b['supplierId']) : null,
       quantityMilli: b is Map ? whole(b['quantityMilli']) : null,

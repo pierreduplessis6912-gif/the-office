@@ -35,6 +35,10 @@ import 'package:the_office/features/orb_loop/thinking_view.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
 import 'package:the_office/core/ui/photo_kinds.dart';
 import 'package:the_office/core/ui/room_page.dart';
+import 'package:the_office/core/ui/job_photos.dart';
+import 'package:the_office/core/ui/where.dart';
+import 'package:the_office/data/job_photos.dart';
+import 'package:the_office/data/where_choice.dart';
 import 'package:the_office/data/stock_line.dart';
 import 'package:the_office/features/stock/back_page.dart';
 import 'package:the_office/features/stock/now_page.dart';
@@ -570,6 +574,14 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('order-from-shelf-3-2')));
     await c.shoot();
     await c.lower();
+  },
+  '125 job photos': (c) async {
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      JobPhotos(api: HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now()), jobId: 4, open: true, photos: const <JobPhoto>[JobPhoto(photoId: 5, of: JobPhase.before), JobPhoto(photoId: 6, of: JobPhase.before), JobPhoto(photoId: 7, of: JobPhase.after)]),
+      const SizedBox(height: 40),
+      WhereField(choice: WhereChoice(address: '15 Sea Vi')..found = const <Place>[Place(address: '15 Sea View Road, Sezela, KwaZulu-Natal'), Place(address: '15 Sea View Drive, Umkomaas, KwaZulu-Natal', pin: '-30.2,30.79')], api: StockLineFixture(), fieldKey: const Key('w')),
+    ]))))));
+    await c.shoot();
   },
   '124 stock missing': (c) async {
     await c._push(ShortPage(api: StockLineFixture()));

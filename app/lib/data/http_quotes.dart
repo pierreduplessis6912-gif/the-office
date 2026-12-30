@@ -2,6 +2,7 @@
 import '../engine/engine_api.dart';
 import '../core/ui/photo_kinds.dart' show DeliveryPhotoApi;
 import 'after_yes.dart';
+import 'job_photos.dart' show JobPhotoApi;
 import 'findings.dart' show FindingsApi;
 import 'material.dart';
 import 'quote_draft.dart';
@@ -10,7 +11,7 @@ import 'quote_photos.dart';
 import 'quote_said.dart';
 import 'stock_line.dart' show StockLineApi;
 
-mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi, DeliveryPhotoApi {
+mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi, DeliveryPhotoApi, JobPhotoApi {
   /// A POST that only works something out: nothing is recorded, so nothing read before is out of date.
   Future<EngineResponse> askEngine(String path, Map<String, Object?> body);
 
@@ -20,6 +21,10 @@ mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePh
 
   @override
   Future<EngineResponse> deliveryPhoto(Map<String, Object?> body) => tellEngine('/engine/deliveries/photo', body);
+  @override
+  Future<EngineResponse> quoteLocal(int quotationId, int itemId, bool local) => tellEngine('/engine/quotes/local', <String, Object?>{'quotationId': quotationId, 'itemId': itemId, 'local': local});
+  @override
+  Future<EngineResponse> jobPhoto(Map<String, Object?> body) => tellEngine('/engine/jobs/photo', body);
   @override
   Future<EngineResponse> stockOrderPlan(Map<String, Object?> ask) => askEngine('/engine/stock/order-plan', ask);
   @override

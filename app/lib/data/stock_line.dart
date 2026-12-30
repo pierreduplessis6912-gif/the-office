@@ -61,9 +61,12 @@ class JobMaterial {
 
 /// Something a job that starts soon still lacks. [local]: it cannot come in time, so it is got from a shop close by.
 class ShortLine {
-  const ShortLine({required this.of, required this.ordered, required this.local, this.supplier, this.number, this.expectedOn});
+  const ShortLine({required this.of, required this.ordered, required this.local, this.chosen = false, this.supplier, this.number, this.expectedOn});
   final LineOf of;
   final bool ordered, local;
+
+  /// Somebody chose it, however far off the job is.
+  final bool chosen;
   final String? supplier, expectedOn;
   final int? number;
 }
@@ -125,11 +128,11 @@ class StockLine {
 List<Object?> _list(Object? v) => v is List ? v : const <Object?>[];
 int? _int(Object? v) => v is int ? v : null;
 String _s(Object? v) => v is String ? v : '';
-Pack? _pack(Object? v) => v is Map && v['name'] is String && v['holdsMilli'] is int ? (name: v['name'] as String, holdsMilli: v['holdsMilli'] as int) : null;
+Pack? packOf(Object? v) => v is Map && v['name'] is String && v['holdsMilli'] is int ? (name: v['name'] as String, holdsMilli: v['holdsMilli'] as int) : null;
 Stage? _stage(Object? v) => Stage.values.where((s) => s.name == v).firstOrNull;
 List<LineOf> _lines(Object? v) => <LineOf>[
       for (final l in _list(v))
-        if (l is Map && l['name'] is String && l['quantityMilli'] is int) LineOf(itemId: _int(l['itemId']) ?? 0, name: l['name'] as String, unit: _s(l['unit']), milli: l['quantityMilli'] as int, pack: _pack(l['pack']), stage: _stage(l['stage']) ?? Stage.way, orderId: _int(l['orderId']), forWho: l['forWho'] is String ? l['forWho'] as String : null, assumed: l['assumed'] == true),
+        if (l is Map && l['name'] is String && l['quantityMilli'] is int) LineOf(itemId: _int(l['itemId']) ?? 0, name: l['name'] as String, unit: _s(l['unit']), milli: l['quantityMilli'] as int, pack: packOf(l['pack']), stage: _stage(l['stage']) ?? Stage.way, orderId: _int(l['orderId']), forWho: l['forWho'] is String ? l['forWho'] as String : null, assumed: l['assumed'] == true),
     ];
 List<String> _names(Object? v) => _list(v).whereType<String>().toList();
 
@@ -147,7 +150,7 @@ StockLine? parseStockLine(int status, Object? body) {
         if (j is Map && j['jobId'] is int)
           ShortJob(jobId: j['jobId'] as int, customer: _s(j['customer']), what: _s(j['what']), from: _s(j['from']), started: j['started'] == true, lines: <ShortLine>[
             for (final l in _list(j['lines']))
-              if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
+              if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, chosen: l['chosen'] == true, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
           ]),
     ],
     way: <WayOrder>[
@@ -203,7 +206,7 @@ OrderPlan? parseOrderPlan(int status, Object? body) {
             return PlanRow(
               itemId: x['itemId'] as int, quotationId: _int(x['quotationId']), customer: x['customer'] is String ? x['customer'] as String : null, name: _s(x['name']), unit: _s(x['unit']), wantMilli: _int(x['stockMilli']) ?? 0, keepMilli: _int(x['keepMilli']) ?? 0, leftMilli: _int(x['leftMilli']) ?? 0, off: x['off'] == true, asks: x['asks'] is String ? x['asks'] as String : null,
               from: <({int id, String name, int netMinor})>[for (final f in _list(x['from'])) if (f is Map && f['supplierId'] is int) (id: f['supplierId'] as int, name: _s(f['supplier']), netMinor: _int(f['netMinor']) ?? 0)],
-              supplierId: _int(b?['supplierId']), supplier: _s(b?['supplier']), buyMilli: _int(b?['quantityMilli']) ?? 0, buyUnit: _s(b?['unit']), pack: _pack(p), packCount: p is Map ? _int(p['count']) : null, netMinor: _int(b?['netMinor']),
+              supplierId: _int(b?['supplierId']), supplier: _s(b?['supplier']), buyMilli: _int(b?['quantityMilli']) ?? 0, buyUnit: _s(b?['unit']), pack: packOf(p), packCount: p is Map ? _int(p['count']) : null, netMinor: _int(b?['netMinor']),
             );
           }(),
     ],

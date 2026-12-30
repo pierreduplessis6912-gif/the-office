@@ -1,4 +1,5 @@
 export { TrialObject } from "./trial";
+import { businessProfile } from "./engine/business";
 import { isWholeRefusal, type Refusal } from "./refusals";
 import { checkContextRequest, contextFromHeader, parseContext } from "./context";
 import { decisionOf, parseHistoryParams, readHistory, recordDecision, recordInteraction, recordUpload, resolveScope } from "./history";
@@ -525,7 +526,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
       if (request.method === "GET" && isCardDoor(url.pathname)) return handleCardDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // the business card and its address (engine-card.ts)
       if (url.pathname === "/engine/problem" && request.method === "POST") return handleProblem(request, env);   // a screen that broke says so itself, with nothing of the business in it (app-problems.ts)
-      if (request.method === "GET" && url.pathname === "/engine/business/place") return handlePlace(url, { email: engineMember.email, caps: engineMember.caps });   // the spot a pasted map link stands for (map-place.ts)
+      if (request.method === "GET" && url.pathname === "/engine/business/place") return handlePlace(url, { email: engineMember.email, caps: engineMember.caps }, async () => (await businessProfile(env)).mapPin ?? null);   // the spot a pasted map link stands for, and streets while somebody types (map-place.ts, map-suggest.ts)
       if (isCardPhotoDoor(url.pathname)) return handleCardPhoto(request, env, { email: engineMember.email, caps: engineMember.caps });   // the photo of their own printed card (engine-card.ts)
       if (isBrandLogoDoor(url.pathname)) return handleBrandLogo(request, env, { email: engineMember.email, caps: engineMember.caps });   // the logo picture (engine-brand.ts)
       if (request.method === "GET" && isPrintDoor(url.pathname)) return handlePrintDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // a printed page, or a link to one (engine-print.ts)
