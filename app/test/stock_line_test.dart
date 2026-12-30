@@ -133,6 +133,8 @@ void main() {
       await t.pumpAndSettle();
     }
     expect(find.text('The job did without it'), findsNWidgets(3));
+    await t.pump(const Duration(seconds: 5));   // what was said about the last card makes way for the button
+    await t.pumpAndSettle();
     expect(find.byKey(const Key('done-came-41')), findsNothing, reason: 'nothing on that order is still to be said');
     await t.tap(find.byKey(const Key('next-go')));
     await t.pumpAndSettle();
