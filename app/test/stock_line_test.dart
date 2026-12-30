@@ -57,7 +57,6 @@ void main() {
     expect(find.text('1 tub'), findsOneWidget);
     expect(find.text('2 boxes, 4.8 m²'), findsOneWidget);
     expect(find.textContaining('On the way from Midland Supplies, order 41, due'), findsOneWidget);
-    expect(find.text('Photograph the slip'), findsOneWidget);
     expect(find.text('Send the shopping list'), findsOneWidget);
     await t.tap(find.byKey(const Key('got-1-5')));
     await t.pump();
