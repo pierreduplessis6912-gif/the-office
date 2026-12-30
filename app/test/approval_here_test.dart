@@ -117,7 +117,7 @@ class _Editable extends _Api implements HeldEdits {
 /// A new customer's card, whose address is corrected like every address: with streets and the spot.
 class _Address extends _Editable {
   @override
-  Future<EngineResponse> read(String path) async => path.contains('typing=') ? const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'found': <Object?>[<String, Object?>{'address': '15 Sea View Drive, Umkomaas', 'pin': '-30.200000,30.790000'}]}}) : super.read(path);
+  Future<EngineResponse> read(String path) async => path.contains('typing=') ? const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'found': <Object?>[<String, Object?>{'address': '15 Sea View Drive, Umkomaas', 'pin': '-30.200000,30.790000'}]}}) : await super.read(path);
   @override
   EngineResponse _now(int id) => EngineResponse(200, <String, Object?>{
         'pending': <Object?>[
@@ -218,6 +218,7 @@ Future<List<String>> _sendForm(WidgetTester t, _Api api) async {
   await t.pumpWidget(MaterialApp(home: Scaffold(body: PartyForm(api: api, onClose: () => closed.add('closed')))));
   await t.pump();
   await t.enterText(find.byKey(const Key('party-form-name')), 'Dlamini Timber');
+  await t.ensureVisible(find.byKey(const Key('party-form-send')));
   await t.tap(find.byKey(const Key('party-form-send')));
   await _settle(t);
   return closed;
