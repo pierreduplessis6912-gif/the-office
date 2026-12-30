@@ -3,12 +3,13 @@
 import type { Env } from "../types";
 import { contractForHeldType, isAvailable, memberMayDo, memberMayUse, replaceHeld } from "../capability-contract";
 import { withEngineAvailability } from "./availability";
-import { readPath, typedValue, writePath, type CardField } from "./card-edit";
+import { readPath, spotOf, typedValue, writePath, type CardField } from "./card-edit";
 import { EngineError } from "./errors";
 import { docLinesOf, type ExpenseInput } from "./expenses";
 import { recordCorrection } from "./facts";
 import { fieldsFor, withCards } from "./held-card";
 import { outstandingForDocument } from "./ledger";
+import { mapPin } from "./map-pin";
 import { documentTotals } from "./money";
 import { addPages, type MorePages } from "./paper-pages";
 import { PHOTO_OF } from "./delivery-photos";
@@ -32,6 +33,8 @@ async function follow(env: Env, type: string, before: Obj, p: Obj, paths: readon
     }
     p.allocations = out;
   }
+  // another address: the spot that was set for the one before it is not there (docs/decisions/on-the-map.md)
+  for (const [at, o] of [["siteAddress", p], ["address", p], ["contact.address", p.contact]] as const) if (paths.includes(at) && !paths.includes(spotOf(at)) && isObj(o) && o.mapPin !== undefined) delete o.mapPin;
   if (type === PAPER) followPaper(p as unknown as PaperInput, paths);
   // what was paid is what the slip comes to
   if (type === "engine.expense.record" && hit("amountMinor")) p.amountPaidMinor = documentTotals(docLinesOf(p as unknown as ExpenseInput)).grossMinor;
@@ -78,6 +81,15 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
       const tags = { ...(isObj(next.photoOf) ? next.photoOf : {}) }; if (c.path === "photos.remove") delete tags[id]; else if (of !== undefined) tags[id] = of; if (Object.keys(tags).length) next.photoOf = tags; else delete next.photoOf;
       continue;
     }
+    // the exact spot that came with an address: only beside an address that can be corrected here, and only a real one; "" takes it off
+    const beside = isObj(c) && typeof c.path === "string" ? [...fields.values()].find((f) => typeof f.pin === "string" && spotOf(f.path) === c.path) : undefined;
+    if (beside && isObj(c)) {
+      const spot = typeof c.value === "string" && c.value !== "" ? mapPin(c.value) : null; if (c.value !== "" && spot === null) return no(422, "invalid_payload", "That is not a spot on the map.");
+      const path = spotOf(beside.path), from = readPath(before, path) ?? null; if (spot === null && from === null) continue;
+      if (spot !== null) writePath(next, path, spot); else delete (beside.path.includes(".") ? readPath(next, path.slice(0, path.lastIndexOf("."))) as Obj : next).mapPin;
+      changed.push({ path, from, to: spot });
+      continue;
+    }
     const field = isObj(c) && typeof c.path === "string" ? fields.get(c.path) : undefined;
     if (!field) return no(422, "invalid_payload", "That part cannot be changed on the card.");
     const typed = typedValue(field, (c as Obj).value); if (!typed.ok) return no(422, "invalid_payload", typed.reason);
@@ -102,7 +114,7 @@ export async function editHeld(env: Env, action: { id: number; type: string; pay
     if (contract.check) await contract.check(scoped, value);
     const kept = changed.find((c) => { if (/\.apart(Milli|Minor)$/.test(c.path)) return false;   // an instruction, used up when it was followed
       const now = readPath(value, c.path); return typeof c.to === "string" ? typeof now !== "string" : typeof c.to === "number" && now !== c.to; });
-    if (kept) return no(422, "invalid_payload", `${fields.get(kept.path)!.label} is worked out by The Office here, so it cannot be typed over.`);
+    if (kept) return no(422, "invalid_payload", `${fields.get(kept.path)?.label ?? "The exact spot"} is worked out by The Office here, so it cannot be typed over.`);
     const payload = JSON.stringify(value);
     if (payload === action.payload) return answer(payload);
     const ctx = { actorEmail: member.email, proposalId: action.id, contract: contract.id, contractVersion: contract.version ?? 1 };

@@ -3,6 +3,8 @@
 // was done) closes it. Nothing is edited: the status and the person are DERIVED by folding the events in order. A resolved case that comes back is a new case. A case is in no figure of the books.
 import type { Env } from "../types";
 import { EngineError } from "./errors";
+import type { Place } from "./jobs";
+import { mapPin } from "./map-pin";
 import { allProfiles, partyProfile } from "./parties";
 
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
@@ -12,20 +14,21 @@ const whole = (v: unknown): v is number => typeof v === "number" && Number.isSaf
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 
 export const CASE_EVENTS = ["case.opened", "case.edited", "case.assigned", "case.resolved"] as const;
-export interface CaseInput { partyId: number; description: string; siteAddress?: string; jobId?: number }
+export interface CaseInput { partyId: number; description: string; siteAddress?: string; /** The exact spot (map-pin.ts). */ mapPin?: string; jobId?: number }
 export const MAX_CASES = 100;
 /** A correction to an open case: what is wrong, or where. Each is checked as when the case is opened; nothing is cleared. */
-export function checkCaseEditInput(v: unknown): Checked<{ caseId: number; changes: { description?: string; siteAddress?: string } }> {
+export function checkCaseEditInput(v: unknown): Checked<{ caseId: number; changes: { description?: string; siteAddress?: string; mapPin?: string } }> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
   const { caseId, ...rest } = v;
   if (!whole(caseId)) return { ok: false, reason: "caseId must be a record number" };
   const keys = Object.keys(rest);
   if (keys.length === 0) return { ok: false, reason: "say what is to change" };
-  const stray = keys.find((k) => k !== "description" && k !== "siteAddress"); if (stray) return { ok: false, reason: `${stray} cannot be changed on a case` };
+  const stray = keys.find((k) => !["description", "siteAddress", "mapPin"].includes(k)); if (stray) return { ok: false, reason: `${stray} cannot be changed on a case` };
   const c = checkCaseInput({ partyId: 1, description: "Placeholder", ...rest }); if (!c.ok) return c;
-  const changes: { description?: string; siteAddress?: string } = {};
+  const changes: { description?: string; siteAddress?: string; mapPin?: string } = {};
   if (keys.includes("description")) changes.description = c.value.description;
   if (keys.includes("siteAddress")) changes.siteAddress = c.value.siteAddress;
+  if (keys.includes("mapPin")) changes.mapPin = c.value.mapPin;
   return { ok: true, value: { caseId, changes } };
 }
 
@@ -38,11 +41,12 @@ const only = (v: Record<string, unknown>, keys: string[]): string | undefined =>
 
 export function checkCaseInput(v: unknown): Checked<CaseInput> {
   if (!isObj(v)) return { ok: false, reason: "the case must be an object" };
-  const s = only(v, ["partyId", "description", "siteAddress", "jobId"]); if (s) return { ok: false, reason: `${s} is not a field of a case` };
+  const s = only(v, ["partyId", "description", "siteAddress", "mapPin", "jobId"]); if (s) return { ok: false, reason: `${s} is not a field of a case` };
   if (!whole(v.partyId)) return { ok: false, reason: "partyId must be a record number" };
   const d = text(v.description, "description", 300); if (!d.ok) return d;
   const out: CaseInput = { partyId: v.partyId, description: d.value };
   if (v.siteAddress !== undefined) { const a = text(v.siteAddress, "siteAddress", 200); if (!a.ok) return a; out.siteAddress = a.value; }
+  if (v.mapPin !== undefined) { const p = typeof v.mapPin === "string" ? mapPin(v.mapPin) : null; if (!p) return { ok: false, reason: "mapPin must be a spot on the map, like -28.783112,32.037654" }; out.mapPin = p; }
   if (v.jobId !== undefined) { if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" }; out.jobId = v.jobId; }
   return { ok: true, value: out };
 }
@@ -62,10 +66,10 @@ export function checkResolveInput(v: unknown): Checked<{ caseId: number; resolut
 }
 
 export interface CaseView {
-  id: number; partyId: number; partyName: string; description: string; siteAddress: string | null; jobId: number | null;
+  id: number; partyId: number; partyName: string; description: string; siteAddress: string | null; mapPin: string | null; /** Where to go: its own address or spot, or else the customer's, as with a job. */ place: Place | null; jobId: number | null;
   assigneeId: number | null; assigneeName: string | null; status: "open" | "resolved"; resolution: string | null; openedAt: string; daysOpen: number | null;
 }
-interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; jobId: number | null; assigneeId: number | null; resolution: string | null; openedAt: string }
+interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; mapPin: string | null; jobId: number | null; assigneeId: number | null; resolution: string | null; openedAt: string }
 
 async function foldAll(env: Env): Promise<Folded[]> {
   const rows = await many<{ id: number; party_id: number; event_id: number }>(env, "SELECT id, party_id, event_id FROM eng_case ORDER BY id");
@@ -73,12 +77,12 @@ async function foldAll(env: Env): Promise<Folded[]> {
   const byCreate = new Map<number, Folded>(), byId = new Map<number, Folded>();
   const events = await many<{ id: number; type: string; reason: string | null; payload_json: string; occurred_at: string }>(env, `SELECT id, type, reason, payload_json, occurred_at FROM eng_event WHERE type IN (${CASE_EVENTS.map(() => "?").join(", ")}) ORDER BY id`, ...CASE_EVENTS);
   const parse = (s: string): Record<string, unknown> => { try { const p = JSON.parse(s); return isObj(p) ? p : {}; } catch { return {}; } };
-  for (const r of rows) { const f: Folded = { id: r.id, partyId: r.party_id, description: "", siteAddress: null, jobId: null, assigneeId: null, resolution: null, openedAt: "" }; byCreate.set(r.event_id, f); byId.set(r.id, f); }
+  for (const r of rows) { const f: Folded = { id: r.id, partyId: r.party_id, description: "", siteAddress: null, mapPin: null, jobId: null, assigneeId: null, resolution: null, openedAt: "" }; byCreate.set(r.event_id, f); byId.set(r.id, f); }
   for (const e of events) {
     const p = parse(e.payload_json);
     if (e.type === "case.opened") {
       const f = byCreate.get(e.id); if (!f) continue;
-      f.description = typeof p.description === "string" ? p.description : ""; f.siteAddress = typeof p.siteAddress === "string" ? p.siteAddress : null;
+      f.description = typeof p.description === "string" ? p.description : ""; f.siteAddress = typeof p.siteAddress === "string" ? p.siteAddress : null; f.mapPin = typeof p.mapPin === "string" ? p.mapPin : null;
       f.jobId = typeof p.jobId === "number" ? p.jobId : null; f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null; f.openedAt = e.occurred_at;
       continue;
     }
@@ -86,7 +90,8 @@ async function foldAll(env: Env): Promise<Folded[]> {
     if (!f) continue;
     if (e.type === "case.edited" && isObj(p.changes)) {
       if (typeof p.changes.description === "string") f.description = p.changes.description;
-      if (typeof p.changes.siteAddress === "string") f.siteAddress = p.changes.siteAddress;
+      if (typeof p.changes.siteAddress === "string") { if (p.changes.siteAddress !== f.siteAddress) f.mapPin = null; f.siteAddress = p.changes.siteAddress; }   // a new address: the old spot is not there
+      if (typeof p.changes.mapPin === "string") f.mapPin = p.changes.mapPin;
     } else if (e.type === "case.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
     else if (e.type === "case.resolved") f.resolution = e.reason ?? "";
   }
@@ -99,7 +104,8 @@ export interface CaseFilter { status?: "open" | "resolved" | "any"; partyId?: nu
 export async function allCases(env: Env, filter: CaseFilter, today: string): Promise<{ cases: CaseView[]; truncated: boolean; openCount: number }> {
   const want = filter.status ?? "open";
   const words = String(filter.q ?? "").toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
-  const names = new Map((await allProfiles(env)).map((p) => [p.id, p.name]));
+  const people = await allProfiles(env), names = new Map(people.map((p) => [p.id, p.name])), contact = new Map(people.map((p) => [p.id, p.contact]));
+  const placeOf = (f: Folded): Place | null => { if (f.siteAddress || f.mapPin) return { address: f.siteAddress, pin: f.mapPin, theirs: false }; const c = contact.get(f.partyId); return c?.address || c?.mapPin ? { address: c.address ?? null, pin: c.mapPin ?? null, theirs: true } : null; };
   const out: CaseView[] = [];
   let openCount = 0;
   for (const f of await foldAll(env)) {
@@ -110,7 +116,7 @@ export async function allCases(env: Env, filter: CaseFilter, today: string): Pro
     if (filter.assigneeId !== undefined && f.assigneeId !== filter.assigneeId) continue;
     const hay = [f.description, f.siteAddress, names.get(f.partyId)].filter(Boolean).join(" ").toLowerCase();
     if (!words.every((w) => hay.includes(w))) continue;
-    out.push({ id: f.id, partyId: f.partyId, partyName: names.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, jobId: f.jobId, assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : names.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, resolution: f.resolution, openedAt: f.openedAt, daysOpen: status === "open" ? daysBetween(f.openedAt, today) : null });
+    out.push({ id: f.id, partyId: f.partyId, partyName: names.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, mapPin: f.mapPin, place: placeOf(f), jobId: f.jobId, assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : names.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, resolution: f.resolution, openedAt: f.openedAt, daysOpen: status === "open" ? daysBetween(f.openedAt, today) : null });
   }
   out.sort((a, b) => (a.status === b.status ? (a.status === "open" ? a.id - b.id : b.id - a.id) : a.status === "open" ? -1 : 1));
   const limit = filter.all ? Number.POSITIVE_INFINITY : Math.min(Math.max(filter.limit ?? 50, 1), MAX_CASES);
@@ -151,7 +157,7 @@ export async function planCaseAssign(env: Env, input: { caseId: number; assignee
   if (f.assigneeId === c.value.assigneeId) throw new EngineError("invalid_state", c.value.assigneeId === null ? "Nobody is on that case already." : "That person is already on that case. Nothing was changed.");
   return { caseId: f.id, assigneeId: c.value.assigneeId, previousId: f.assigneeId };
 }
-export async function planCaseEdit(env: Env, input: Record<string, unknown>): Promise<{ caseId: number; changes: { description?: string; siteAddress?: string } }> {
+export async function planCaseEdit(env: Env, input: Record<string, unknown>): Promise<{ caseId: number; changes: { description?: string; siteAddress?: string; mapPin?: string } }> {
   const c = checkCaseEditInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await openCase(env, c.value.caseId);
   return { caseId: f.id, changes: c.value.changes };

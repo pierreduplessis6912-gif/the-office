@@ -34,11 +34,12 @@ class _Api extends FixtureEngineApi {
 class _Streets extends FixtureEngineApi {
   _Streets() : super(const <String, EngineResponse>{});
   final List<String> typed = <String>[];
-  bool down = false;
+  bool down = false, none = false;
   @override
   Future<EngineResponse> read(String path) async {
     if (down) throw Exception('down');
     typed.add(Uri.parse(path).queryParameters['typing']!);
+    if (none) return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'found': <Object?>[]}});
     return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'found': <Object?>[<String, Object?>{'address': '15 Sea View Road, Sezela', 'pin': null}, <String, Object?>{'address': '15 Sea View Drive, Umkomaas', 'pin': _pin}]}});
   }
 }
@@ -120,6 +121,16 @@ void main() {
     await t.pump(const Duration(milliseconds: 400));
     await t.pump();
     expect((c.address, c.problem), ('9 Shell Road', null), reason: 'without the search, typing works as it did');
+    expect(find.textContaining('does not answer just now'), findsOneWidget, reason: 'a search that is down is never silent');
+    api
+      ..down = false
+      ..none = true;
+    await t.enterText(find.byKey(const Key('w')), '9 Shell Roads');
+    await t.pump();
+    expect(find.text('Looking for streets…'), findsOneWidget);
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(find.textContaining('No street found'), findsOneWidget);
     c.dispose();
   });
 
@@ -150,6 +161,40 @@ void main() {
     await t.pumpAndSettle();
     expect(api.sent.single.$1, 'job.place');
     expect(api.sent.single.$2, <String, Object?>{'jobId': 4, 'siteAddress': '12 Palm Road', 'mapPin': null});
+  });
+
+  testWidgets('streets come up on the card "Where the job is" too, with the keyboard open', (t) async {
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    t.view.viewInsets = const FakeViewPadding(bottom: 1000);
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: JobPage(api: _Streets(), job: _read(_job()))));
+    await t.tap(find.byKey(const Key('job-where-add')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const Key('job-where')), '15 Sea Vi');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    expect(find.byKey(const Key('where-found-0')).hitTestable(), findsOneWidget, reason: 'seen without scrolling');
+    await t.tap(find.byKey(const Key('where-found-0')));
+    await t.pump();
+    expect(find.text('15 Sea View Road, Sezela'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('an address read off a paper: streets, but no spot, because none can be kept', (t) async {
+    final c = WhereChoice(spot: false);
+    await show(t, WhereField(choice: c, api: _Streets(), fieldKey: const Key('w')));
+    expect(find.byKey(const Key('where-here')), findsNothing);
+    await t.enterText(find.byKey(const Key('w')), '15 Sea Vi');
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pump();
+    await t.tap(find.byKey(const Key('where-found-1')));
+    await t.pump();
+    expect((c.address, c.pin), ('15 Sea View Drive, Umkomaas', null));
+    await t.enterText(find.byKey(const Key('w')), 'https://maps.google.com/?q=good');
+    await t.pump();
+    expect(c.problem, isNotNull);
+    c.dispose();
   });
 
   testWidgets('a customer: the address opens the spot, and a new address says a spot again only when it was set again', (t) async {

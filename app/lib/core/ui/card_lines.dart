@@ -5,11 +5,13 @@ import 'package:flutter/material.dart';
 import '../../data/approvable.dart';
 import '../../data/held_card.dart';
 import '../../data/papers.dart';
+import '../../data/where_choice.dart';
 import '../../engine/assistant_panel.dart' show EngineCaptureFile;
 import '../office_theme.dart';
 import 'drill_sheet.dart';
 import 'evidence_photos.dart';
 import 'paper_pages.dart' show mostPages;
+import 'where.dart';
 
 class CardLines extends StatefulWidget {
   const CardLines({super.key, required this.card, required this.approvable, required this.onCard, required this.onOpen, this.enabled = true});
@@ -30,6 +32,9 @@ class CardLines extends StatefulWidget {
 class _CardLinesState extends State<CardLines> {
   int? _open;
   Map<String, TextEditingController> _typed = <String, TextEditingController>{};
+
+  /// The addresses among them, typed with streets and the map like everywhere else.
+  Map<String, WhereChoice> _places = <String, WhereChoice>{};
   bool _saving = false;
   String? _problem;
   bool _sending = false;
@@ -40,29 +45,38 @@ class _CardLinesState extends State<CardLines> {
 
   @override
   void dispose() {
-    _drop(_typed);
+    _drop(_typed, _places);
     super.dispose();
   }
 
-  void _drop(Map<String, TextEditingController> old) {
+  void _drop(Map<String, TextEditingController> old, Map<String, WhereChoice> places) {
     for (final c in old.values) {
+      c.dispose();
+    }
+    for (final c in places.values) {
       c.dispose();
     }
   }
 
   void _show(int? index) {
     if (_saving) return;
-    final old = _typed;
+    final old = _typed, places = _places;
     setState(() {
       _open = index;
       _problem = null;
       _typed = <String, TextEditingController>{
         if (index != null)
-          for (final f in widget.card.lines[index].edit) f.path: TextEditingController(text: f.value),
+          for (final f in widget.card.lines[index].edit)
+            if (!f.place) f.path: TextEditingController(text: f.value),
+      };
+      _places = <String, WhereChoice>{
+        if (index != null)
+          for (final f in widget.card.lines[index].edit)
+            if (f.place) f.path: WhereChoice(address: f.value, pin: (f.pin ?? '').isEmpty ? null : f.pin, spot: f.pin != null),
       };
     });
     // the fields that showed the old ones are gone after this frame
-    WidgetsBinding.instance.addPostFrameCallback((_) => _drop(old));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _drop(old, places));
     widget.onOpen(index != null);
   }
 
@@ -70,8 +84,15 @@ class _CardLinesState extends State<CardLines> {
     if (_saving) return;
     final changes = <String, String>{
       for (final f in line.edit)
-        if (_typed[f.path]!.text.trim() != f.value) f.path: _typed[f.path]!.text.trim(),
+        if (!f.place && _typed[f.path]!.text.trim() != f.value) f.path: _typed[f.path]!.text.trim(),
     };
+    for (final f in line.edit.where((f) => f.place)) {
+      final c = _places[f.path]!, pin = c.pin ?? '', moved = c.address != f.value;
+      if (c.problem != null) return setState(() => _problem = c.problem);
+      if (moved) changes[f.path] = c.address;
+      // a new address takes the old spot off, so one that is still meant is said again
+      if (f.pin != null && (pin != f.pin || (moved && pin.isNotEmpty))) changes[f.spotPath] = pin;
+    }
     if (changes.isEmpty) return _show(null);
     setState(() {
       _saving = true;
@@ -159,6 +180,7 @@ class _CardLinesState extends State<CardLines> {
 
   Widget _field(CardField f) {
     if (f.kind == 'choice') return f.options.length > 6 && Navigator.maybeOf(context) != null ? _longChoice(f) : _choice(f);
+    if (f.place) return Padding(padding: const EdgeInsets.only(top: 10), child: WhereField(fieldKey: Key('edit-${f.path}'), choice: _places[f.path]!, api: widget.approvable.api, label: f.label, enabled: !_saving));
     final number = f.kind == 'money' || f.kind == 'quantity' || f.kind == 'number';
     // the small orb sits above the pages, where there is nothing to open a calendar on: there the date is typed
     final calendar = f.kind == 'date' && Navigator.maybeOf(context) != null;

@@ -118,6 +118,18 @@ module.exports = kit.guard('correcting a card', async ({ check }) => {
   check(status(f.r) === 200 && text(f.now).includes('Quantity: 8 m2') && text(f.now).includes('Value: R400.00'), 'stock is valued again at the corrected quantity');
   check(editableFields('engine.stock.receive', SAMPLES['engine.stock.receive'][1], true, (k) => k).every((x) => !/Minor/.test(x.path)) && editableFields('engine.stock.receive', SAMPLES['engine.stock.receive'][1], false, (k) => k).some((x) => x.path === 'unitCostMinor'), 'a cost someone may not see is not offered to them');
   check(editableFields('engine.stock.receive', SAMPLES['engine.stock.receive'][0], false, (k) => k).map((x) => x.path).join() === 'receivedOn', 'a quantity typed in another unit is not half changed');
+
+  // ---- an address: the spot goes with it, or goes away with the old one (docs/decisions/on-the-map.md) ----
+  const PIN = '-28.783112,32.037654', NEW = '-29.500001,31.200002', AT = { kind: 'person', name: 'Mrs Ward', roles: ['customer'], contact: { address: '3 Hill Street', mapPin: PIN } }, spots = (r) => JSON.stringify(((fields((body(r).pending || [])[0]).find((x) => x.path === 'contact.address')) || {}).pin);
+  f = await fix([], 'party.create', AT, [{ path: 'contact.address', value: '9 New Street' }], 1);
+  check(fields(f.row).find((x) => x.path === 'contact.address').pin === PIN && fields(f.row).filter((x) => x.pin !== undefined).length === 1, 'the card says which part is an address, and the spot beside it');
+  check(status(f.r) === 200 && spots(f.r) === '""', `another address: the old spot is not there (${spots(f.r)})`);
+  f = await fix([], 'party.create', AT, [{ path: 'contact.address', value: '9 New Street' }, { path: 'contact.mapPin', value: NEW }], 1); check(spots(f.r) === JSON.stringify(NEW), 'unless one comes with it');
+  f = await fix([], 'party.create', AT, [{ path: 'contact.address', value: '9 New Street' }, { path: 'contact.mapPin', value: PIN }], 1); check(spots(f.r) === JSON.stringify(PIN), 'or the same one is said again');
+  f = await fix([], 'party.create', AT, [{ path: 'contact.mapPin', value: '' }], 1); check(spots(f.r) === '""' && text(f.now).includes('3 Hill Street'), 'a spot can be taken off alone');
+  f = await fix([], 'party.create', AT, [{ path: 'contact.mapPin', value: 'the back gate' }], 1); check(status(f.r) === 422, 'words are not a spot');
+  f = await fix([], 'party.create', P, [{ path: 'contact.mapPin', value: PIN }], 1); check(status(f.r) === 422, 'a spot is only put beside an address that is on the card');
+  { const at = editableFields('engine.paper.record', SAMPLES['engine.paper.record'].find((x) => x.what === 'card'), false, (k) => k).filter((x) => x.pin !== undefined); check(at.length === 1 && /address$/.test(at[0].path) && at[0].pin === null, 'a photographed card keeps only the words of an address'); }
   r = await run({ before: [], method: 'POST', path: '/actions/9/edit-field', role: 'owner', body: { seen: 'x', changes: [{ path: 'name', value: 'y' }] } });
   check(status(r) >= 400, 'a number that is not waiting is refused');
 });

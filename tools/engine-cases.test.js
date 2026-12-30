@@ -71,6 +71,11 @@ module.exports = kit.guard('engine service cases', async ({ check }) => {
   // ---- nothing else moved
   const ev = await w.env.OFFICE_DB.prepare("SELECT type, COUNT(*) AS n FROM eng_event WHERE type LIKE 'case.%' GROUP BY type").all();
   const byType = Object.fromEntries((ev.results || []).map((x) => [x.type, x.n]));
+  { // where a case is: like a job (docs/decisions/on-the-map.md)
+    const C = kit.bundle('engine/cases.ts', 'case-place'), PIN = '-28.783112,32.037654';
+    const all = (await C.allCases(w.env, { status: 'any', all: true }, '2026-12-30')).cases; check(all.length > 0 && all.every((c) => (c.siteAddress || c.mapPin ? c.place.address === c.siteAddress && c.place.theirs === false : c.place === null || c.place.theirs === true)), 'a case is at its own address, or else at its customer\'s');
+    const o = C.checkCaseInput({ partyId: 1, description: 'x', mapPin: PIN }), e = C.checkCaseEditInput({ caseId: 1, mapPin: PIN }); check(o.ok && o.value.mapPin === PIN && e.ok && e.value.changes.mapPin === PIN && !C.checkCaseInput({ partyId: 1, description: 'x', mapPin: 'the gate' }).ok, 'an exact spot is taken, words are not');
+  }
   check(byType['case.opened'] === 3 && byType['case.assigned'] === 3 && byType['case.resolved'] === 1, 'three cases, three assignments and one resolution were recorded, each as its own event');
   check((await w.env.OFFICE_DB.prepare("SELECT COUNT(*) AS n FROM eng_journal_entry").first()).n === 0, 'no entry in the books was made by any of it');
   check((await verifyIntegrity(w.env)).ok === true, 'the integrity verifier is clean');

@@ -582,6 +582,18 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('which-new')));
     await c.shoot('new');
   },
+  '127 every address': (c) async {
+    const at = Key('w');
+    WhereChoice says(String words, Streets how) => WhereChoice(address: words)..streets = how;
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      WhereField(choice: says('15 Sea Vi', Streets.looking), api: StockLineFixture(), fieldKey: at),
+      const SizedBox(height: 24),
+      WhereField(choice: says('The farm past the dam', Streets.none), api: StockLineFixture(), fieldKey: const Key('x'), label: 'Business address', help: 'It is on your invoices. Your card shows it only if you say so there.', outlined: true),
+      const SizedBox(height: 24),
+      WhereField(choice: says('9 Shell Road', Streets.down), api: StockLineFixture(), fieldKey: const Key('y'), label: 'Address (optional)'),
+    ])))));
+    await c.shoot();
+  },
   '125 job photos': (c) async {
     await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       JobPhotos(api: HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now()), jobId: 4, open: true, photos: const <JobPhoto>[JobPhoto(photoId: 5, of: JobPhase.before), JobPhoto(photoId: 6, of: JobPhase.before), JobPhoto(photoId: 7, of: JobPhase.after)]),

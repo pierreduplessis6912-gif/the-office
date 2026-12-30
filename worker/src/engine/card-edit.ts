@@ -5,7 +5,10 @@ import { PAPER, PAPER_CHOICES, PAPER_DATES, PAPER_EMPTY, PAPER_LABELS, paperPath
 type Obj = Record<string, unknown>;
 export type EditKind = "text" | "date" | "money" | "quantity" | "number" | "choice";
 /** [options] are the answers a choice allows; an [optional] text may be left empty. */
-export interface CardField { path: string; label: string; kind: EditKind; value: string; options?: Array<{ value: string; label: string }>; optional?: boolean }
+export interface CardField { path: string; label: string; kind: EditKind; value: string; options?: Array<{ value: string; label: string }>; optional?: boolean; /** Only on an address: the exact spot beside it ("" when there is none), or null where a spot cannot be kept. It tells the app to offer streets and the map (docs/decisions/on-the-map.md). */ pin?: string | null }
+const PLACES = ["address", "siteAddress"];
+/** Where the exact spot of an address is kept: beside it. */
+export const spotOf = (path: string): string => `${path.slice(0, path.lastIndexOf(".") + 1)}mapPin`;
 
 const PRICED = ["lines.*.description", "lines.*.quantityMilli", "lines.*.unitPriceMinor"];
 const CONTACT = ["contact.contactPerson", "contact.phone", "contact.email", "contact.address", "contact.paymentTermsDays"];
@@ -26,7 +29,7 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.stock.adjust": ["adjustedOn", "quantityMilli", "note"], "engine.stock.reserve": ["reservedOn", "quantityMilli", "forRef", "note"], "engine.stock.release": ["reason", "releasedOn"], "engine.stock.return": ["returnedOn", "quantityMilli", "note"],
   "engine.stock.reverse": ["reason", "reversedOn"], "engine.stock.write_down": ["amountMinor", "evidence", "writtenDownOn"],
   "engine.item.create": ["sku", "name", "reorderLevelMilli", "reorderQtyMilli"], "engine.item.revise": ["name", "reorderLevelMilli", "reorderQtyMilli"], "engine.item.price": ["unitPriceMinor", "effectiveFrom", "note"], "engine.location.create": ["name"],
-  "engine.job.create": ["description", "siteAddress", "scheduledOn", "endsOn"], "engine.job.schedule": ["scheduledOn", "endsOn"], "engine.job.cancel": ["reason"], "engine.job.snag_raise": ["note"], "engine.job.log_time": ["workedOn", "note"],
+  "engine.job.create": ["description", "siteAddress", "scheduledOn", "endsOn"], "engine.job.place": ["siteAddress"], "engine.job.schedule": ["scheduledOn", "endsOn"], "engine.job.cancel": ["reason"], "engine.job.snag_raise": ["note"], "engine.job.log_time": ["workedOn", "note"],
   "engine.lead.create": ["name", "description", "phone", "email", "estimateMinor"], "engine.lead.edit": ["name", "description", "phone", "email", "estimateMinor"], "engine.lead.lose": ["reason"],
   "engine.case.open": ["description", "siteAddress"], "engine.case.edit": ["description", "siteAddress"], "engine.case.resolve": ["resolution"],
   "engine.asset.register": ["name", "identifier", "since"], "engine.asset.edit": ["name", "identifier"], "engine.asset.service": ["on", "note"], "engine.asset.retire": ["reason"],
@@ -65,7 +68,7 @@ export function editableFields(type: string, payload: Obj, hideCost: boolean, la
   if (type === PAPER) {   // a paper offers what its kind has (papers.ts), and what the photo did not show is offered empty
     for (const path of paperPaths(payload as unknown as PaperInput)) {
       const key = path.slice(path.lastIndexOf(".") + 1), v = key.startsWith("apart") ? 0 : key === "forJob" ? readPath(payload, path) ?? "" : readPath(payload, path), kind = PAPER_CHOICES.includes(key) ? "choice" : PAPER_DATES.includes(key) ? "date" : kindOf(key, v);
-      if (kind !== null) out.push({ path, label: PAPER_LABELS[key] ?? label(key), kind, value: v === null ? "" : shown(kind, v), ...(PAPER_EMPTY.includes(key) ? { optional: true } : {}) });
+      if (kind !== null) out.push({ path, label: PAPER_LABELS[key] ?? label(key), kind, value: v === null ? "" : shown(kind, v), ...(PAPER_EMPTY.includes(key) ? { optional: true } : {}), ...(PLACES.includes(key) ? { pin: null } : {}) });
     }
     return out;
   }
@@ -74,7 +77,7 @@ export function editableFields(type: string, payload: Obj, hideCost: boolean, la
     if (kind === null || (hideCost && COSTS.includes(key))) continue;
     // a quantity typed in another unit (3 rolls), or one that is really a list of serial numbers, is held as several figures that must agree
     if ((key === "quantityMilli" || key === "unitCostMinor") && !path.includes(".") && (payload.entered !== undefined || payload.serials !== undefined)) continue;
-    out.push({ path, label: label(key), kind, value: v === null ? "" : shown(kind, v), ...((type === DELIVERY && MAY_BE_EMPTY.includes(key)) || SPOKEN_EMPTY.includes(path) ? { optional: true } : {}) });
+    out.push({ path, label: label(key), kind, value: v === null ? "" : shown(kind, v), ...((type === DELIVERY && MAY_BE_EMPTY.includes(key)) || SPOKEN_EMPTY.includes(path) ? { optional: true } : {}), ...(PLACES.includes(key) ? { pin: String(readPath(payload, spotOf(path)) ?? "") } : {}) });
   }
   return out;
 }

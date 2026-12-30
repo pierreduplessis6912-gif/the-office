@@ -4,6 +4,7 @@
 //   R2  `package:http` (and dart:io HttpClient) only inside lib/data/, plus the one file in the baseline that is still to move there
 //   R3  a screen (a file that builds a Scaffold) never reaches the network itself
 //   R4  one feature never imports another feature (they share through lib/core/ and lib/data/)
+//   R6  an address is typed in one box only, WhereField (core/ui/where.dart), so streets, a pasted location, "I'm there now" and the map work everywhere alike (docs/decisions/on-the-map.md)
 //   R5  no new file in the flat lib/engine/ folder: new code goes in lib/core/, lib/data/ or lib/features/<area>/
 // Usage: node tools/app-structure.test.js   (add --write-baseline once, to record today's state)
 const fs = require('fs');
@@ -46,6 +47,10 @@ function checkStructure(files, baseline) {
     }
     if (touchesNetwork(src) && !f.startsWith('data/') && !httpOk.has(f)) problems.push(`R2 ${f} reaches the network outside lib/data/`);
     if (/\bScaffold\s*\(/.test(src) && touchesNetwork(src)) problems.push(`R3 ${f} builds a screen and reaches the network itself`);
+    if (f !== 'core/ui/where.dart' && f !== 'main.dart') for (const m of src.matchAll(/\b(?:TextField|TextFormField|_field|_box)\(/g)) {
+      const near = src.slice(m.index, m.index + 420).split(/;\n|\n\s*\n|\),\n/)[0], label = near.match(/'[^'\n]*\b(address|site|where)\b[^'\n]*'/i);
+      if (label && !/e-?mail|find|search|where they/i.test(near)) problems.push(`R6 ${f} types an address in a plain box (${label[0]}); use WhereField`);
+    }
     const feature = (f.match(/^features\/([^/]+)\//) || [])[1];
     if (feature) for (const m of src.matchAll(/import\s+['"]([^'"]+)['"]/g)) {
       const target = m[1].replace(/^package:[^/]+\//, '');

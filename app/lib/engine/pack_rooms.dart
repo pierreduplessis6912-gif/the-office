@@ -6,6 +6,8 @@ import '../core/plain_words.dart';
 import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/message_file_page.dart';
+import '../core/ui/where.dart';
+import '../data/place.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
 import 'engine_api.dart';
@@ -36,7 +38,9 @@ class PackRow {
   final String? fileKind;
   /// What came attached to an email and was kept (name, type, size), in order: attachment number k is `files[k]`.
   final List<PackFile> files;
-  const PackRow(this.title, this.detail, {this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId, this.fileKind, this.files = const <PackFile>[]});
+  /// Where to go for it, opened on the map by a tap.
+  final Place? place;
+  const PackRow(this.title, this.detail, {this.place, this.tag = '', this.warn = false, this.partyId, this.matchMessageId, this.recordId, this.fileKind, this.files = const <PackFile>[]});
 }
 
 class PackView {
@@ -119,7 +123,7 @@ PackView? parseCases(int status, Object? body) {
     if (description.isEmpty) continue;
     final assignee = _s(c['assigneeName']);
     final days = _i(c['daysOpen']);
-    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : switch (days) { <= 0 => 'since today', 1 => 'since yesterday', _ => '$days days open' }]), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId']), recordId: _i(c['id'])));
+    rows.add(PackRow(_s(c['partyName']).isEmpty ? 'A customer' : _s(c['partyName']), _join([_cut(description, 120), assignee.isEmpty ? 'nobody is on it' : assignee, days == null ? '' : switch (days) { <= 0 => 'since today', 1 => 'since yesterday', _ => '$days days open' }]), tag: 'open', warn: assignee.isEmpty, partyId: _i(c['partyId']), recordId: _i(c['id']), place: Place.read(c['place'])));
   }
   return PackView(rows, truncated: r['truncated'] == true);
 }
@@ -306,7 +310,7 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
             child: ListTile(
               leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFFB3261E) : const Color(0xFF6B625B)),
               title: Text(plain(view.rows[i].title), style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: view.rows[i].detail.isEmpty ? null : Text(plain(view.rows[i].detail)),
+              subtitle: view.rows[i].detail.isEmpty ? null : view.rows[i].place == null ? Text(plain(view.rows[i].detail)) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(plain(view.rows[i].detail)), const SizedBox(height: 6), MapAddress(view.rows[i].place!, key: Key('$p-place-$i'), note: true)]),
               trailing: _trailing(view.rows[i], i),
               onTap: view.rows[i].matchMessageId != null ? () => _match(view.rows[i].matchMessageId!) : view.rows[i].partyId == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartyOverviewPage(api: widget.api, partyId: view.rows[i].partyId!, name: view.rows[i].title))),
             ),

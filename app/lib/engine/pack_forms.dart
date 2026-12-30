@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../core/ui/day_field.dart';
 
 import '../core/ui/approval_here.dart';
+import '../core/ui/where.dart';
+import '../data/where_choice.dart';
 import 'assistant_model.dart' show PartyEntry, parsePartyList;
 import 'engine_api.dart';
 import 'money_input.dart';
@@ -119,11 +121,13 @@ class CaseForm extends StatefulWidget {
 }
 
 class _CaseFormState extends State<CaseForm> {
-  final _description = TextEditingController(), _site = TextEditingController();
+  final _description = TextEditingController();
+  final WhereChoice _site = WhereChoice();
+  @override
+  void dispose() { _site.dispose(); super.dispose(); }   // the search it may still be waiting for goes with it
   List<PartyEntry> _customers = <PartyEntry>[];
   PartyEntry? _customer;
-  bool _loading = true;
-  bool _failed = false;
+  bool _loading = true, _failed = false;
 
   @override
   void initState() {
@@ -136,9 +140,7 @@ class _CaseFormState extends State<CaseForm> {
     try {
       final r = await widget.api.parties(role: 'customer');
       list = parsePartyList(r.status, r.body);
-    } catch (_) {
-      list = null;
-    }
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _customers = (list ?? <PartyEntry>[]).where((x) => x.isCustomer).toList();
@@ -163,19 +165,20 @@ class _CaseFormState extends State<CaseForm> {
           decoration: const InputDecoration(labelText: 'Customer', border: OutlineInputBorder()),
           items: [for (final c in _customers) DropdownMenuItem<int>(value: c.id, child: Text(c.name))],
           onChanged: (id) {
-            _customer = id == null ? null : _customers.firstWhere((c) => c.id == id);
+            final c = _customer = id == null ? null : _customers.firstWhere((c) => c.id == id), at = c == null ? null : Place(address: c.address, pin: c.mapPin, theirs: true);
+            _site.theirs = at == null || at.none ? null : at;
             changed();
           },
         ),
         const SizedBox(height: 10),
         _field('case-description', _description, 'What is wrong', lines: 3),
-        _field('case-site', _site, 'Site address (optional)'),
+        WhereField(fieldKey: const Key('case-site'), choice: _site, api: widget.api, label: 'Where (optional)', outlined: true),
       ],
       build: () {
         final c = _customer;
         if (c == null) return (payload: null, missing: 'Choose the customer first.');
-        if (_description.text.trim().isEmpty) return (payload: null, missing: 'Say what is wrong first.');
-        return (payload: <String, Object?>{'partyId': c.id, 'description': _description.text.trim(), if (_opt(_site) != null) 'siteAddress': _opt(_site)}, missing: null);
+        if (_description.text.trim().isEmpty || _site.problem != null) return (payload: null, missing: _site.problem ?? 'Say what is wrong first.');
+        return (payload: <String, Object?>{'partyId': c.id, 'description': _description.text.trim(), ..._site.asSite}, missing: null);
       },
     );
   }
@@ -475,7 +478,10 @@ class CaseEditAction extends StatefulWidget {
 }
 
 class _CaseEditActionState extends State<CaseEditAction> {
-  final _description = TextEditingController(), _site = TextEditingController();
+  final _description = TextEditingController();
+  final WhereChoice _site = WhereChoice();
+  @override
+  void dispose() { _site.dispose(); super.dispose(); }   // the search it may still be waiting for goes with it
 
   @override
   Widget build(BuildContext context) => _FormShell(
@@ -486,10 +492,11 @@ class _CaseEditActionState extends State<CaseEditAction> {
         fields: (_) => [
           const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Fill in only what is wrong. Anything left empty stays as it is.')),
           _field('case-edit-description', _description, 'What is wrong', lines: 3),
-          _field('case-edit-site', _site, 'Site address'),
+          WhereField(fieldKey: const Key('case-edit-site'), choice: _site, api: widget.api, outlined: true),
         ],
         build: () {
-          final p = <String, Object?>{'caseId': widget.caseId, if (_opt(_description) != null) 'description': _opt(_description), if (_opt(_site) != null) 'siteAddress': _opt(_site)};
+          if (_site.problem != null) return (payload: null, missing: _site.problem);
+          final p = <String, Object?>{'caseId': widget.caseId, if (_opt(_description) != null) 'description': _opt(_description), ..._site.asSite};
           return p.length == 1 ? (payload: null, missing: 'Fill in what is to change first.') : (payload: p, missing: null);
         },
       );

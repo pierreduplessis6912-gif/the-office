@@ -29,7 +29,7 @@ export async function findSpot(text: string, get: typeof fetch = fetch): Promise
 export async function handlePlace(url: URL, member: Member, nearBusiness: () => Promise<string | null> = async () => null, get: typeof fetch = fetch): Promise<Response> {
   const no = (status: number, error: string, message: string): Response => Response.json({ error, message }, { status });
   const may = permissionsFor(member.caps); if (!may.has("business.manage") && !may.has("job.manage") && !may.has("party.manage")) return no(403, "not_permitted", "Saying where something is needs permission you do not have.");
-  const typing = url.searchParams.get("typing"); if (typing !== null) return Response.json({ status: "ok", result: { found: await suggest(typing, await nearBusiness().catch(() => null), get) } }, { headers: { "Cache-Control": "private, no-store" } });
+  const typing = url.searchParams.get("typing"); if (typing !== null) return Response.json({ status: "ok", result: await suggest(typing, await nearBusiness().catch(() => null), get) }, { headers: { "Cache-Control": "private, no-store" } });
   const text = (url.searchParams.get("text") ?? "").trim(); if (text === "" || text.length > 2000) return no(422, "invalid_payload", "Paste a link or the numbers from Google Maps.");
   const pin = await findSpot(text);
   return pin ? Response.json({ status: "ok", result: { pin } }, { headers: { "Cache-Control": "private, no-store" } }) : no(422, "no_spot", "I could not find the exact spot in that. In Google Maps, press and hold on the place until a pin drops, then copy the numbers it shows and paste those.");

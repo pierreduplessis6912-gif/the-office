@@ -17,7 +17,14 @@ class CardField {
 
   /// The answers of a choice (kind 'choice'): what is sent, and the words for it.
   final List<MapEntry<String, String>> options;
-  const CardField({required this.path, required this.label, required this.kind, required this.value, this.options = const <MapEntry<String, String>>[]});
+  const CardField({required this.path, required this.label, required this.kind, required this.value, this.options = const <MapEntry<String, String>>[], this.place = false, this.pin});
+
+  /// An address: typed with streets and the map. [pin] is the exact spot beside it, empty when there is none, null where one cannot be kept.
+  final bool place;
+  final String? pin;
+
+  /// Where that spot is kept, beside the address.
+  String get spotPath => '${path.substring(0, path.lastIndexOf('.') + 1)}mapPin';
 }
 
 /// The engine's title over a payment that a customer says they made (worker/src/engine/held-card.ts). The proof on it is theirs.
@@ -66,7 +73,7 @@ List<CardField> _fields(Object? v) => <CardField>[
       if (v is List)
         for (final f in v)
           if (f is Map && f['path'] is String && f['label'] is String && f['kind'] is String && f['value'] is String)
-            CardField(path: f['path'] as String, label: f['label'] as String, kind: f['kind'] as String, value: f['value'] as String, options: <MapEntry<String, String>>[
+            CardField(path: f['path'] as String, label: f['label'] as String, kind: f['kind'] as String, value: f['value'] as String, place: f.containsKey('pin'), pin: f['pin'] is String ? f['pin'] as String : null, options: <MapEntry<String, String>>[
               if (f['options'] is List)
                 for (final o in f['options'] as List)
                   if (o is Map && o['value'] is String && o['label'] is String) MapEntry<String, String>(o['value'] as String, o['label'] as String),

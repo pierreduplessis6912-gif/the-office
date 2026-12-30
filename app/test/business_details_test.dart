@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/data/business_details.dart';
-import 'package:the_office/data/place.dart';
+import 'package:the_office/data/where_choice.dart';
 import 'package:the_office/data/whereabouts.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/features/business/details_page.dart';
@@ -35,26 +35,28 @@ void main() {
     expect(mapOf('-28.7,32.0').toString(), 'https://www.google.com/maps/search/?api=1&query=-28.7%2C32.0');
   });
 
-  Future<void> show(WidgetTester t, _Api api, {Locate? locate, List<Uri>? opened}) async {
+  Future<void> show(WidgetTester t, _Api api, {Locate? locate}) async {
     t.view.physicalSize = const Size(1080, 4200);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
-    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: BusinessDetailsPage(api: api, locate: locate ?? () async => const Whereabouts(problem: 'Off.'), opener: (u) async {
-      opened?.add(u);
-      return true;
-    }))));
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: BusinessDetailsPage(api: api, locate: locate ?? () async => const Whereabouts(problem: 'Off.')))));
     await t.pumpAndSettle();
   }
 
-  testWidgets('the address is typed, the spot is set by standing there, looked at and saved', (t) async {
-    final api = _Api(<String, Object?>{'legalName': 'Zulu Interiors'}), opened = <Uri>[];
-    await show(t, api, locate: () async => const Whereabouts(pin: '-28.783112,32.037654', metres: 6), opened: opened);
-    expect(find.textContaining('Not set'), findsOneWidget);
+  testWidgets('the address is typed as everywhere else, the spot is set by standing there, looked at and saved', (t) async {
+    final api = _Api(<String, Object?>{'legalName': 'Zulu Interiors'}), opened = <Uri>[], before = openLink;
+    openLink = (u) async {
+      opened.add(u);
+      return true;
+    };
+    addTearDown(() => openLink = before);
+    await show(t, api, locate: () async => const Whereabouts(pin: '-28.783112,32.037654', metres: 6));
+    expect(find.textContaining('No exact spot yet'), findsOneWidget);
     await t.enterText(find.byKey(const Key('details-address')), '12 Main Road, Empangeni');
-    await t.tap(find.byKey(const Key('details-here')));
+    await t.tap(find.byKey(const Key('where-here')));
     await t.pumpAndSettle();
     expect(find.textContaining('within 6 metres'), findsOneWidget);
-    await t.tap(find.byKey(const Key('details-look')));
+    await t.tap(find.byKey(const Key('where-look')));
     expect(opened.single.queryParameters['query'], '-28.783112,32.037654');
     await t.tap(find.byKey(const Key('details-save')));
     await t.pumpAndSettle();
@@ -66,19 +68,18 @@ void main() {
   testWidgets('or from a map link; one without a spot says so, and so does a phone that may not look', (t) async {
     final api = _Api(<String, Object?>{'legalName': 'Zulu Interiors', 'address': '1 Old Road'});
     await show(t, api);
-    await t.tap(find.byKey(const Key('details-here')));
+    await t.tap(find.byKey(const Key('where-here')));
     await t.pumpAndSettle();
     expect(find.text('Off.'), findsOneWidget);
-    await t.tap(find.byKey(const Key('details-paste')));
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const Key('details-link')), 'near the garage');
-    await t.tap(find.byKey(const Key('details-link-use')));
+    await t.enterText(find.byKey(const Key('details-address')), '1 Old Road https://example.com/x');
     await t.pumpAndSettle();
     expect(find.text('No exact spot in that.'), findsOneWidget);
-    await t.enterText(find.byKey(const Key('details-link')), 'https://maps.app.goo.gl/abc');
-    await t.tap(find.byKey(const Key('details-link-use')));
+    await t.tap(find.byKey(const Key('details-save')));
     await t.pumpAndSettle();
-    expect(find.textContaining('Set. Directions'), findsOneWidget);
+    expect(api.sent, isNull, reason: 'a link that was not read is not an address');
+    await t.enterText(find.byKey(const Key('details-address')), '1 Old Road https://maps.app.goo.gl/abc');
+    await t.pumpAndSettle();
+    expect(find.textContaining('go exactly there'), findsOneWidget);
     await t.tap(find.byKey(const Key('details-save')));
     await t.pumpAndSettle();
     expect(api.sent, <String, Object?>{'mapPin': '-28.783112,32.037654'});

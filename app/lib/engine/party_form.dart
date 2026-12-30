@@ -4,6 +4,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/ui/approval_here.dart';
+import '../core/ui/where.dart';
+import '../data/where_choice.dart';
 import 'engine_api.dart';
 import 'money_input.dart';
 
@@ -21,6 +23,7 @@ class _PartyFormState extends State<PartyForm> {
   final _person = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
+  final WhereChoice _address = WhereChoice();
   final _terms = TextEditingController();
   final _hourly = TextEditingController();
   bool _organisation = false;
@@ -37,6 +40,7 @@ class _PartyFormState extends State<PartyForm> {
     _person.dispose();
     _phone.dispose();
     _email.dispose();
+    _address.dispose();
     _terms.dispose();
     _hourly.dispose();
     super.dispose();
@@ -52,10 +56,13 @@ class _PartyFormState extends State<PartyForm> {
     final terms = _terms.text.trim();
     if (_customer && terms.isNotEmpty && !RegExp(r'^(0|[1-9][0-9]{0,2})$').hasMatch(terms)) return setState(() => _problem = 'The payment term is a whole number of days, like 30.');
     if (_customer && terms.isNotEmpty && int.parse(terms) > 365) return setState(() => _problem = 'The payment term can be at most 365 days.');
+    if (_address.problem != null) return setState(() => _problem = _address.problem);
     final contact = <String, Object?>{
       if (_organisation && _person.text.trim().isNotEmpty) 'contactPerson': _person.text.trim(),
       if (_phone.text.trim().isNotEmpty) 'phone': _phone.text.trim(),
       if (_email.text.trim().isNotEmpty) 'email': _email.text.trim(),
+      if (_address.address.isNotEmpty) 'address': _address.address,
+      if (_address.pin != null) 'mapPin': _address.pin,
       if (_customer && terms.isNotEmpty) 'paymentTermsDays': terms,
       if (_worker && hourly != null) 'hourlyRateMinor': hourly.toString(),
     };
@@ -112,6 +119,7 @@ class _PartyFormState extends State<PartyForm> {
         if (_organisation) TextField(key: const Key('party-form-person'), controller: _person, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Person to ask for (optional)')),
         TextField(key: const Key('party-form-phone'), controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Phone (optional)')),
         TextField(key: const Key('party-form-email'), controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email (optional)')),
+        WhereField(fieldKey: const Key('party-form-address'), choice: _address, api: widget.api, label: 'Address (optional)'),
         if (_customer) TextField(key: const Key('party-form-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days (optional)')),
         if (_worker) TextField(key: const Key('party-form-hourly'), controller: _hourly, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you, in rand (optional)')),
         if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),

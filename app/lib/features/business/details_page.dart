@@ -1,29 +1,29 @@
-// YOUR BUSINESS DETAILS: the name, the address, the exact spot on the map and the VAT number, in one place (docs/decisions/business-card.md, section 7). Until 2026-12-25 they could only be told to the orb. A change is held and approved on the spot like any other; the engine decides what may be kept.
+// YOUR BUSINESS DETAILS: the name, the address, the exact spot on the map (core/ui/where.dart, like every address) and the VAT number, in one place (docs/decisions/business-card.md, section 7). Until 2026-12-25 they could only be told to the orb. A change is held and approved on the spot like any other; the engine decides what may be kept.
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
 import '../../core/ui/approval_here.dart';
 import '../../data/business_details.dart';
-import '../../data/where_choice.dart' show mapOf, openMap, readSpot;
+import '../../core/ui/where.dart';
+import '../../data/where_choice.dart';
 import '../../data/whereabouts.dart';
 import '../../engine/engine_api.dart';
-import '../../engine/print_button.dart' show LinkOpener;
 
 class BusinessDetailsPage extends StatefulWidget {
-  const BusinessDetailsPage({super.key, required this.api, this.locate = whereNow, this.opener});
+  const BusinessDetailsPage({super.key, required this.api, this.locate = whereNow});
   final EngineApi api;
   final Locate locate;
-  final LinkOpener? opener;
 
   @override
   State<BusinessDetailsPage> createState() => _BusinessDetailsPageState();
 }
 
 class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
-  final TextEditingController _name = TextEditingController(), _trading = TextEditingController(), _address = TextEditingController(), _reg = TextEditingController(), _vat = TextEditingController(), _link = TextEditingController();
+  final TextEditingController _name = TextEditingController(), _trading = TextEditingController(), _reg = TextEditingController(), _vat = TextEditingController();
+  late final WhereChoice _address = WhereChoice(locate: widget.locate)..addListener(_changed);
   BusinessDetails? _on;
-  bool _loading = true, _busy = false, _finding = false, _pasting = false, _registered = false;
-  String? _pin, _spot, _problem, _refused;
+  bool _loading = true, _busy = false, _registered = false;
+  String? _problem, _refused;
 
   @override
   void initState() {
@@ -33,11 +33,14 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _trading, _address, _reg, _vat, _link]) {
+    for (final c in <TextEditingController>[_name, _trading, _reg, _vat]) {
       c.dispose();
     }
+    _address.dispose();
     super.dispose();
   }
+
+  void _changed() => setState(() {});
 
   Future<void> _load() async {
     ({BusinessDetails? details, String? message}) got = (details: null, message: null);
@@ -54,19 +57,19 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       if (d == null) return;
       _name.text = d.name;
       _trading.text = d.trading;
-      _address.text = d.address;
+      _address.start(d.address, d.pin);
       _reg.text = d.registration;
       _vat.text = d.vat;
       _registered = d.vatRegistered;
-      _pin = d.pin;
     });
   }
 
-  BusinessDetails get _now => BusinessDetails(name: _name.text, trading: _trading.text, address: _address.text, registration: _reg.text, vat: _vat.text, vatRegistered: _registered, pin: _pin);
+  BusinessDetails get _now => BusinessDetails(name: _name.text, trading: _trading.text, address: _address.address, registration: _reg.text, vat: _vat.text, vatRegistered: _registered, pin: _address.pin);
 
   Future<void> _save() async {
     final on = _on;
     if (on == null || _busy) return;
+    if (_address.problem != null) return setState(() => _problem = _address.problem);
     final changes = _now.changesFrom(on);
     if (changes.isEmpty) return setState(() => _problem = 'Nothing has changed.');
     setState(() {
@@ -78,75 +81,16 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
     setState(() {
       _busy = false;
       _problem = sent.problem;
-      if (sent.approved) _spot = null;
     });
     if (sent.approved) await _load();
   }
 
-  Future<void> _here() async {
-    setState(() {
-      _finding = true;
-      _spot = null;
-    });
-    final w = await widget.locate();
-    if (!mounted) return;
-    setState(() {
-      _finding = false;
-      if (w.pin == null) {
-        _spot = w.problem;
-        return;
-      }
-      _pin = w.pin;
-      _spot = w.metres > 30 ? 'The phone is only sure to within ${w.metres} metres. Step outside and try again, or look at it on the map first.' : 'Found, to within ${w.metres} metres. Look at it on the map, then save.';
-    });
-  }
-
-  Future<void> _paste() async {
-    final text = _link.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _finding = true;
-      _spot = null;
-    });
-    final (:pin, :said) = await readSpot(widget.api, text);
-    if (!mounted) return;
-    setState(() {
-      _finding = false;
-      _spot = pin == null ? said ?? 'That could not be read. Try again.' : 'Got it. Look at it on the map, then save.';
-      if (pin == null) return;
-      _pin = pin;
-      _pasting = false;
-      _link.clear();
-    });
-  }
-
-  Future<void> _look() async {
-    final opened = await (widget.opener ?? openMap)(mapOf(_pin!));
-    if (!opened && mounted) setState(() => _spot = 'The map could not be opened on this device.');
-  }
-
   static const TextStyle _head = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: OfficeColors.ink), _quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4);
 
-  Widget _box(String key, String label, TextEditingController c, {int lines = 1, String? help, TextInputType? type}) => Padding(
+  Widget _box(String key, String label, TextEditingController c, {String? help, TextInputType? type}) => Padding(
         padding: const EdgeInsets.only(bottom: 12),
-        child: TextField(key: Key('details-$key'), controller: c, minLines: 1, maxLines: lines, keyboardType: type, textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2, border: const OutlineInputBorder())),
+        child: TextField(key: Key('details-$key'), controller: c, keyboardType: type, textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2, border: const OutlineInputBorder())),
       );
-
-  List<Widget> _place() => <Widget>[
-        const Padding(padding: EdgeInsets.only(top: 14, bottom: 6), child: Text('The exact spot on the map', style: _head)),
-        Text(_pin == null ? 'Not set. Maps then looks for the address in words, and may stop close by.' : 'Set. Directions on your business card go exactly there.', key: const Key('details-pin'), style: _quiet),
-        Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          OutlinedButton.icon(key: const Key('details-here'), onPressed: _finding ? null : _here, icon: const Icon(Icons.my_location), label: Text(_finding ? 'One moment…' : 'I\'m there now')),
-          TextButton(key: const Key('details-paste'), onPressed: _finding ? null : () => setState(() => _pasting = !_pasting), child: const Text('Paste it from Google Maps')),
-          if (_pin != null) TextButton(key: const Key('details-look'), onPressed: _look, child: const Text('See it on the map')),
-          if (_pin != null) TextButton(key: const Key('details-unpin'), onPressed: () => setState(() => _pin = null), child: const Text('Take it off')),
-        ]),
-        if (_pasting) ...[
-          const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('In Google Maps, press and hold on your building until a pin drops. Copy the numbers it shows, or share it and copy the link.', style: _quiet)),
-          TextField(key: const Key('details-link'), controller: _link, minLines: 1, maxLines: 3, onSubmitted: (_) => _paste(), decoration: InputDecoration(labelText: 'Link or numbers', border: const OutlineInputBorder(), suffixIcon: IconButton(key: const Key('details-link-use'), tooltip: 'Use this', onPressed: _finding ? null : _paste, icon: const Icon(Icons.check)))),
-        ],
-        if (_spot != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_spot!, key: const Key('details-spot'), style: _quiet)),
-      ];
 
   @override
   Widget build(BuildContext context) {
@@ -155,8 +99,8 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
     return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 110), children: [
       _box('name', 'Business name', _name),
       _box('trading', 'Trading name, if it is different', _trading),
-      _box('address', 'Business address', _address, lines: 3, help: 'It is on your invoices. Your card shows it only if you say so there.'),
-      ..._place(),
+      WhereField(fieldKey: const Key('details-address'), choice: _address, api: widget.api, label: 'Business address', help: 'It is on your invoices. Your card shows it only if you say so there.', outlined: true),
+      Padding(padding: const EdgeInsets.only(top: 4), child: Text(_address.pin == null ? 'No exact spot yet, so maps may stop close by.' : 'Directions on your business card go exactly there.', key: const Key('details-pin'), style: _quiet)),
       const Padding(padding: EdgeInsets.only(top: 26, bottom: 4), child: Text('Registration', style: _head)),
       SwitchListTile(key: const Key('details-vat-on'), contentPadding: EdgeInsets.zero, value: _registered, onChanged: (v) => setState(() => _registered = v), title: const Text('Registered for VAT')),
       if (_registered) _box('vat', 'VAT number', _vat, type: TextInputType.number),

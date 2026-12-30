@@ -38,11 +38,17 @@ class MapAddress extends StatelessWidget {
 }
 
 class WhereField extends StatefulWidget {
-  const WhereField({super.key, required this.choice, required this.api, required this.fieldKey, this.label = 'Where'});
+  const WhereField({super.key, required this.choice, required this.api, required this.fieldKey, this.label = 'Where', this.help, this.outlined = false, this.enabled = true});
   final WhereChoice choice;
   final EngineApi api;
   final Key fieldKey;
   final String label;
+
+  /// Said before how it works.
+  final String? help;
+
+  /// Among boxes with a border of their own.
+  final bool outlined, enabled;
 
   @override
   State<WhereField> createState() => _WhereFieldState();
@@ -68,20 +74,31 @@ class _WhereFieldState extends State<WhereField> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: widget.choice,
         builder: (context, _) {
-          final c = widget.choice, at = c.at, theirs = c.address.isEmpty && c.pin == null ? c.theirs : null;
+          final c = widget.choice, at = c.at, how = c.spot ? 'Type it, or paste a location somebody sent you.' : 'Type it.', theirs = c.address.isEmpty && c.pin == null ? c.theirs : null;
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             TextField(
               key: widget.fieldKey,
               controller: c.text,
+              enabled: widget.enabled,
               minLines: 1,
               maxLines: 3,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 labelText: widget.label,
-                helperText: theirs != null ? 'Left empty, it is at ${theirs.address.isEmpty ? 'the customer\'s spot on the map' : theirs.address}. Type another, or paste a location somebody sent you.' : 'Type it, or paste a location somebody sent you.',
-                helperMaxLines: 3,
+                border: widget.outlined ? const OutlineInputBorder() : null,
+                helperText: theirs != null ? 'Left empty, it is at ${theirs.address.isEmpty ? 'the customer\'s spot on the map' : theirs.address}. Type another, or paste a location somebody sent you.' : widget.help == null ? how : '${widget.help} $how',
+                helperMaxLines: 4,
               ),
             ),
+            if (c.streets != Streets.quiet)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  switch (c.streets) { Streets.looking => 'Looking for streets…', Streets.none => 'No street found for that. Your own words are fine.', _ => 'The street search does not answer just now. Your own words are fine.' },
+                  key: const Key('where-streets'),
+                  style: _quiet,
+                ),
+              ),
             if (c.found.isNotEmpty)
               Container(
                 key: const Key('where-found'),
@@ -113,7 +130,7 @@ class _WhereFieldState extends State<WhereField> {
             if (c.said != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text(c.said!, key: const Key('where-said'), style: _quiet)),
             Wrap(children: [
               if (at != null && !c.busy) TextButton(key: const Key('where-look'), style: _left, onPressed: () => showOnMap(context, at), child: const Text('See it on the map')),
-              TextButton(key: const Key('where-here'), style: _left, onPressed: c.busy ? null : c.here, child: Text(c.busy ? 'One moment…' : 'I\'m there now')),
+              if (c.spot) TextButton(key: const Key('where-here'), style: _left, onPressed: c.busy || !widget.enabled ? null : c.here, child: Text(c.busy ? 'One moment…' : 'I\'m there now')),
             ]),
           ]);
         },

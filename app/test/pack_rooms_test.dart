@@ -226,7 +226,7 @@ void main() {
       tester,
       _ok(<String, Object?>{
         'cases': [
-          <String, Object?>{'id': 1, 'partyName': 'Mokoena Properties', 'description': 'Vinyl lifting at the door', 'assigneeName': null, 'daysOpen': 4},
+          <String, Object?>{'id': 1, 'partyName': 'Mokoena Properties', 'description': 'Vinyl lifting at the door', 'assigneeName': null, 'daysOpen': 4, 'place': <String, Object?>{'address': '12 Palm Road', 'pin': null, 'theirs': false}},
           <String, Object?>{'id': 2, 'partyName': 'Patel Builders', 'description': 'Skirting loose', 'assigneeName': 'Themba Fitter', 'daysOpen': 1},
         ],
         'truncated': false,
@@ -236,6 +236,8 @@ void main() {
     expect(find.textContaining('nobody is on it'), findsOneWidget);
     expect(find.textContaining('Themba Fitter'), findsOneWidget);
     expect(find.textContaining('4 days open'), findsOneWidget);
+    expect(find.byKey(const Key('cases-place-0')), findsOneWidget, reason: 'its address opens the map');
+    expect(find.byKey(const Key('cases-place-1')), findsNothing);
   });
 
   testWidgets('assets: says when a service was due, is due, or is not scheduled', (tester) async {

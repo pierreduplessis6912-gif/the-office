@@ -34,22 +34,28 @@ Future<({String? pin, String? said})> readSpot(EngineApi api, String text) async
   }
 }
 
-/// Whole addresses for what was typed so far; none when the search is down, and typing goes on as it did.
-Future<List<Place>> findStreets(EngineApi api, String typed) async {
+/// Whole addresses for what was typed so far; [down] when the search did not answer, and typing goes on as it did.
+Future<({List<Place> found, bool down})> findStreets(EngineApi api, String typed) async {
   try {
     final r = await api.read('/engine/business/place?typing=${Uri.encodeQueryComponent(typed)}'), body = r.body, got = body is Map ? body['result'] : null, found = got is Map ? got['found'] : null;
-    return <Place>[if (r.status == 200 && found is List) for (final f in found) if (Place.read(f) case final p? when p.address.isNotEmpty) p];
+    if (r.status != 200 || got is! Map || got['down'] == true || found is! List) return (found: const <Place>[], down: true);
+    return (found: <Place>[for (final f in found) if (Place.read(f) case final p? when p.address.isNotEmpty) p], down: false);
   } catch (_) {
-    return const <Place>[];
+    return (found: const <Place>[], down: true);
   }
 }
 
 /// A map link, or the two numbers of a spot, somewhere in what was pasted.
 final RegExp _sent = RegExp(r'https?://\S+|-?\d{1,2}\.\d{4,}\s*,\s*-?\d{1,3}\.\d{4,}');
 
+/// How the search for streets stands. It always says so: silence looked like a box without a search (Pierre, 2026-12-30: "on this card it doesnt come up with search").
+enum Streets { quiet, looking, none, down }
+
+final RegExp _aWord = RegExp(r'\p{L}{3}', unicode: true);
+
 /// What a person says about where something is: words, an exact spot, or both.
 class WhereChoice extends ChangeNotifier {
-  WhereChoice({String address = '', String? pin, this.theirs, this.locate = whereNow}) {
+  WhereChoice({String address = '', String? pin, this.theirs, this.locate = whereNow, this.spot = true}) {
     start(address, pin);
     text.addListener(_typed);
   }
@@ -57,12 +63,16 @@ class WhereChoice extends ChangeNotifier {
   final TextEditingController text = TextEditingController();
   final Locate locate;
 
+  /// False where only words are kept, like the address read off a photographed paper: streets are offered, a spot is not.
+  final bool spot;
+
   /// Where it is when nothing is said here: the customer's own address.
   Place? theirs;
   String? said;
 
   /// Addresses that fit what was typed; a tap takes one.
   List<Place> found = const <Place>[];
+  Streets streets = Streets.quiet;
   Timer? _soon;
   bool busy = false;
   EngineApi? api;
@@ -79,7 +89,10 @@ class WhereChoice extends ChangeNotifier {
   Place? get at => address.isEmpty && pin == null ? theirs : Place(address: address, pin: pin);
 
   /// Why it cannot be sent as it is, or null.
-  String? get problem => busy ? 'One moment, the spot is still being read.' : _sent.hasMatch(text.text) ? 'That location could not be read yet. Take it out of "Where", or paste it again.' : null;
+  String? get problem => busy ? 'One moment, the spot is still being read.' : _sent.hasMatch(text.text) ? !spot ? 'Only the address in words can be kept here.' : 'That location could not be read yet. Take it out of "Where", or paste it again.' : null;
+
+  /// As a job and a service case are told it: only what was said.
+  Map<String, Object?> get asSite => <String, Object?>{if (address.isNotEmpty) 'siteAddress': address, if (pin != null) 'mapPin': pin};
 
   void start(String address, String? pin) {
     _with = address.trim().replaceAll(RegExp(r'\s+'), ' ');
@@ -95,7 +108,7 @@ class WhereChoice extends ChangeNotifier {
     _last = text.text;
     said = null;
     final m = _sent.firstMatch(text.text);
-    if (m != null && !busy && api != null) _pasted(m.group(0)!);
+    if (m != null && spot && !busy && api != null) _pasted(m.group(0)!);
     _look(m == null);
     notifyListeners();
   }
@@ -104,14 +117,17 @@ class WhereChoice extends ChangeNotifier {
   void _look(bool words) {
     _soon?.cancel();
     final typed = address;
-    if (!words || typed.length < 4 || api == null) {
+    if (!words || typed.length < 4 || !_aWord.hasMatch(typed) || api == null) {
       found = const <Place>[];
+      streets = Streets.quiet;
       return;
     }
+    streets = Streets.looking;
     _soon = Timer(const Duration(milliseconds: 350), () async {
       final got = await findStreets(api!, typed);
       if (_gone || address != typed) return;   // typed on meanwhile
-      found = <Place>[for (final p in got) if (p.address.toLowerCase() != typed.toLowerCase()) p];
+      found = <Place>[for (final p in got.found) if (p.address.toLowerCase() != typed.toLowerCase()) p];
+      streets = got.down ? Streets.down : got.found.isEmpty ? Streets.none : Streets.quiet;
       notifyListeners();
     });
   }
@@ -119,7 +135,8 @@ class WhereChoice extends ChangeNotifier {
   void take(Place p) {
     _soon?.cancel();
     found = const <Place>[];
-    start(p.address, p.pin);
+    streets = Streets.quiet;
+    start(p.address, spot ? p.pin : null);
     text.selection = TextSelection.collapsed(offset: p.address.length);
     notifyListeners();
   }

@@ -114,6 +114,34 @@ class _Editable extends _Api implements HeldEdits {
   }
 }
 
+/// A new customer's card, whose address is corrected like every address: with streets and the spot.
+class _Address extends _Editable {
+  @override
+  Future<EngineResponse> read(String path) async => path.contains('typing=') ? const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'found': <Object?>[<String, Object?>{'address': '15 Sea View Drive, Umkomaas', 'pin': '-30.200000,30.790000'}]}}) : super.read(path);
+  @override
+  EngineResponse _now(int id) => EngineResponse(200, <String, Object?>{
+        'pending': <Object?>[
+          <String, Object?>{
+            'id': id,
+            'type': 'engine.party.create',
+            'payload': '{}',
+            'card': <String, Object?>{
+              'title': 'Add a customer or supplier',
+              'seen': 'r$reading',
+              'lines': <Object?>[
+                <String, Object?>{'label': 'Address', 'value': '3 Hill Street', 'edit': <Object?>[<String, Object?>{'path': 'contact.address', 'label': 'Address', 'kind': 'text', 'value': '3 Hill Street', 'pin': ''}]},
+              ],
+            },
+          },
+        ],
+      });
+  @override
+  Future<EngineResponse> editHeld(int actionId, String seen, Map<String, String> changes) async {
+    sent.add(changes);
+    return _now(actionId);
+  }
+}
+
 /// A delivery card: a line with a choice, and photos.
 class _Delivery extends _Api implements HeldEdits {
   final List<Map<String, String>> sent = <Map<String, String>>[];
@@ -210,6 +238,23 @@ class _ReadsState extends State<_Reads> with ReloadOnChange<_Reads> {
 }
 
 void main() {
+  testWidgets('an address on a card is corrected with streets, and its spot goes with it', (t) async {
+    final api = _Address();
+    await _sendForm(t, api);
+    await t.tap(find.byKey(const Key('line-0')));
+    await _settle(t);
+    await t.enterText(find.byKey(const Key('edit-contact.address')), '15 Sea Vi');
+    await _settle(t);
+    await t.ensureVisible(find.byKey(const Key('where-found-0')));
+    await t.tap(find.byKey(const Key('where-found-0')));
+    await _settle(t);
+    await t.ensureVisible(find.byKey(const Key('edit-save')));
+    await t.tap(find.byKey(const Key('edit-save')));
+    await _settle(t);
+    expect(api.sent.single, <String, String>{'contact.address': '15 Sea View Drive, Umkomaas', 'contact.mapPin': '-30.200000,30.790000'});
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a form opens the card over itself; Approve records it and the form is done', (t) async {
     final api = _Api();
     final closed = await _sendForm(t, api);
