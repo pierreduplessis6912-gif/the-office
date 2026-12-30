@@ -1,3 +1,5 @@
+> **Status:** real. **Verified:** 2026-12-30. **Owns:** worker/src/engine/sale-stock.ts
+
 # A straight invoice and the stock
 
 Pierre, 2026-12-30, 15:55: "lets say its a straight invoice bypassing the whole quote, order, job system, in my mind it will be invoiced out and whatever is in stock gets booked out, if the quantity is zero it will go into a negative and flag to order?" 15:58, on doing that or insisting on the quote route: "I need pros and cons", then "Yes good call" to keeping the straight invoice, letting it book out stock, and offering a quote instead.

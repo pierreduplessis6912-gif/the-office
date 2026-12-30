@@ -167,3 +167,6 @@ Moved (verbatim) to [docs/archive/SECURITY_PROGRESS_LOG.md](docs/archive/SECURIT
 
 ## Notifications to a closed app (2026-12-27)
 Any member may give, end and test the notification address of their own signed-in device (`/auth/push`, `worker/src/push.ts`); nobody can see or change another's. Who is told of a customer's yes is decided at that moment by what each active member may do (`quotation.manage`). The service account key is a Worker secret (`FIREBASE_SERVICE_ACCOUNT`), never given to the app, and signs only for sending messages. The news passes through Google and holds a customer's name, what they chose and the quotation number, no amounts or contact details. Rules: `docs/decisions/notifications.md`.
+
+## Stock on a straight invoice (2026-12-30)
+`sale.handover` (`engine.sale.handover` in `worker/src/auth.ts`) is held like any other change and approved by whoever may manage invoices. Asking for it needs `stock.move`; saying that the customer has all of it, which also corrects the count, needs `stock.manage`. Whoever may approve an invoice approves the stock that goes out with it on the same card (`docs/decisions/straight-invoice.md`).
