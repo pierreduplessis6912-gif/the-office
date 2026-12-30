@@ -42,3 +42,13 @@ Not proven: how many South African streets it finds. On the day it was built the
 The first check (run 52728870624, 2026-12-30) asked nothing: its script forgot to put the fresh test business on the engine. Put right; not run again yet.
 
 Staged: `live-apk`, run 52729133822, commit `f692b6d`, 2026-12-30, passed.
+
+## One address box everywhere
+Pierre, 2026-12-30, 13:34, with the card "Where the job is": "On this card it doesnt come up with search, look for every instance where adresses get used and make it uniform".
+
+- **Why no streets, as far as can be told from here.** The card already used the shared box. Two faults in the search were found: it asked for the best eight streets in the whole world and then threw away those outside South Africa, so a common name could leave nothing; and a search that failed said nothing at all. Now only the country is searched, and the box says "Looking for streets…", "No street found for that" or "The street search does not answer just now". Whether the service answers at all from Cloudflare is still not proven; the box will now say so.
+- **One box, `WhereField` (`app/lib/core/ui/where.dart`):** a new job, where a job is, the page after a yes, a new customer or supplier (which had no address at all), changing one, a new or corrected service case, the business's own address, and an address corrected on an approval card. Rule R6 in `tools/app-structure.test.js` fails when an address is typed in a plain box.
+- **Service cases keep an exact spot** (`mapPin`), are at their customer's when they have no address of their own, and their address opens the map in the list.
+- **On an approval card** the spot travels with the address: another address takes the old spot off, unless one comes with it. Before this a corrected address kept the old one's spot.
+- **Only words** are kept for an address read off a photographed business card: streets are offered there, a spot is not.
+- Not changed: the old app (`main.dart`), and a new customer said inside a spoken quote, which has no address field.
