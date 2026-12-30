@@ -1,5 +1,7 @@
 // The jobs room: the open jobs as the engine lists them (GET /engine/jobs), grouped for reading: overdue, this week, later, and the ones with no date yet. It only READS; a job is made, moved, given to
 // someone or cancelled through a held proposal the person approves. "Overdue" is the engine's own flag; the groups are only where a row is shown, nothing here changes a date.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/records_changed.dart';
@@ -35,6 +37,9 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
   /// Every overdue job, not only the newest two: a long tail of them must not push today's work out of sight (Pierre, 2026-12-29: his job was number 57 of 76).
   bool _allLate = false;
   final TextEditingController _find = TextEditingController();
+  /// What the engine found for the words in the box, over every job there is, finished and cancelled ones too. The list on the screen may be a part of them (Pierre, 2026-12-30: his job was not in it, and the box said that there was none).
+  List<JobEntry>? _found;
+  Timer? _soon;
   static const int _lateShown = 2;
   String? _said;
 
@@ -46,6 +51,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
 
   @override
   void dispose() {
+    _soon?.cancel();
     _find.dispose();
     super.dispose();
   }
@@ -54,6 +60,23 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
   bool _fits(JobEntry j) {
     final hay = '${j.customer} ${j.description} ${j.place?.address ?? j.site} ${j.reference} ${j.assignee}'.toLowerCase();
     return _find.text.toLowerCase().split(RegExp(r'\s+')).every(hay.contains);
+  }
+
+  void _typed(String words) {
+    _soon?.cancel();
+    setState(() => _found = null);
+    if (words.trim().isNotEmpty) _soon = Timer(const Duration(milliseconds: 350), () => _look(words));
+  }
+
+  Future<void> _look(String words) async {
+    List<JobEntry>? got;
+    try {
+      final r = await widget.api.read('/engine/jobs?status=any&text=${Uri.encodeQueryComponent(words.trim())}');
+      got = parseJobList(r.status, r.body);
+    } catch (_) {
+      got = null;
+    }
+    if (mounted && _find.text == words) setState(() => _found = got ?? <JobEntry>[]);
   }
 
   Future<void> _load() async {
@@ -130,12 +153,13 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
     if (_adding) return JobForm(key: const ValueKey<String>('job-form'), api: widget.api, onClose: () { setState(() => _adding = false); _load(); }, clock: widget.clock);
     final today = (widget.clock ?? DateTime.now)();
     final from = _day(today), to = _day(today.add(const Duration(days: 6)));
-    final finding = _find.text.trim().isNotEmpty, rows = finding ? _rows.where(_fits).toList() : _rows;
-    final overdue = rows.where((j) => j.overdue).toList().reversed.toList();   // the newest first
+    final finding = _find.text.trim().isNotEmpty, here = finding ? _rows.where(_fits).toList() : _rows, has = here.map((j) => j.id).toSet(), rows = <JobEntry>[...here, if (finding) for (final j in _found ?? const <JobEntry>[]) if (has.add(j.id)) j];
+    final ended = finding && !_showDone ? rows.where((j) => j.status != 'open').toList() : const <JobEntry>[], open = ended.isEmpty ? rows : rows.where((j) => j.status == 'open').toList();
+    final overdue = (open.where((j) => j.overdue).toList()..sort((a, b) => b.scheduledOn.compareTo(a.scheduledOn)));   // the newest first
     final late = _allLate || finding || overdue.length <= _lateShown + 1 ? overdue : overdue.take(_lateShown).toList();
-    final week = rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
-    final later = rows.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
-    final undated = rows.where((j) => j.scheduledOn.isEmpty).toList();
+    final week = open.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
+    final later = open.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
+    final undated = open.where((j) => j.scheduledOn.isEmpty).toList();
     Widget body;
     if (_loading) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
@@ -144,7 +168,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
     } else if (_rows.isEmpty) {
       body = Padding(padding: const EdgeInsets.all(12), child: Text(_showDone ? 'No done jobs.' : 'No open jobs.', key: const Key('jobs-empty')));
     } else if (rows.isEmpty) {
-      body = const Padding(padding: EdgeInsets.all(12), child: Text('No job here fits that. "Every job" looks through the finished and cancelled ones too.', key: Key('jobs-none-fit')));
+      body = Padding(padding: const EdgeInsets.all(12), child: Text(_found == null ? 'Looking through every job…' : 'No job fits that, finished and cancelled ones too.', key: const Key('jobs-none-fit')));
     } else if (_showDone) {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const SizedBox(height: 8), for (final j in rows) _row(j)]);
     } else {
@@ -154,6 +178,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
         ..._group('week', 'This week', week),
         ..._group('later', 'Later', later),
         ..._group('undated', 'No date yet', undated),
+        ..._group('ended', 'Done or cancelled', ended),
       ]);
     }
     return SafeArea(
@@ -167,7 +192,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
           ChoiceChip(key: const Key('jobs-show-open'), label: const Text('Open'), selected: !_showDone, onSelected: (_) { setState(() => _showDone = false); _load(); }),
           ChoiceChip(key: const Key('jobs-show-done'), label: const Text('Done'), selected: _showDone, onSelected: (_) { setState(() => _showDone = true); _load(); }),
         ]),
-        if (_rows.length > 8 && !_loading) TextField(key: const Key('jobs-find'), controller: _find, onChanged: (_) => setState(() {}), decoration: const InputDecoration(hintText: 'A customer, an address or the work', prefixIcon: Icon(Icons.search))),
+        if (_rows.length > 8 && !_loading) TextField(key: const Key('jobs-find'), controller: _find, onChanged: _typed, decoration: const InputDecoration(hintText: 'A customer, an address or the work', prefixIcon: Icon(Icons.search))),
         if (_said != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_said!, key: const Key('jobs-said'))),
         body,
       ]),

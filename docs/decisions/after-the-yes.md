@@ -60,5 +60,6 @@ Pierre: "When you run through the planning it goes to order stock but the job it
 ## The list of jobs (2026-12-29)
 Pierre, 20:03: a customer's job "isnt reflecting in jobs section but it has a job that opens through quotes, I suspect the follow the red button path isnt filing the progress where it should go". Looked at on staging, read only (`tools/path-look.py`, run 52581641243): the path had filed it. The job was there, for the right customer, starting that day, and in the open list, as number 57 of 76: the 54 overdue ones came first, the oldest at the top.
 - The Jobs list now shows the newest two overdue jobs and "See all 54"; then this week, later, and those with no day. With more than eight jobs there is a box to find one by customer, address or work. Finished jobs are one list, the newest first.
+- 2026-12-30: this was only half of it. The app itself still threw away every row after the fiftieth; see [finding](finding.md), "The first fifty".
 - A list of more than a hundred loses the oldest overdue jobs, never what is still to be done.
 - Found on the way: a job whose invoices were all paid counted as done at once, also when its days were still to come, so it would have left the list and the calendar before the work. Now it stays until its last day has passed, or somebody marks it done.

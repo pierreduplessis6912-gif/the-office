@@ -152,6 +152,14 @@ module.exports = kit.guard('after the yes', async ({ check }) => {
     await facts.completeJob(v.env, { jobId: soon }, CTX); check((await jobs({ status: 'done' })).jobs[0].id === soon, 'marked done it is done, and the finished ones come newest first');
     for (let k = 0; k < 110; k++) await make(`Old ${k}`, day(-200 + k)); const now = await make('Today', today), none = await make('No day yet'), l = await jobs();
     check(l.count === 112 && l.truncated && l.jobs.length === 100 && [now, none].every((x) => l.jobs.some((j2) => j2.id === x)) && !l.jobs.some((j2) => j2.description === 'Old 0') && l.jobs.some((j2) => j2.description === 'Old 109'), `a list that is too long loses the oldest overdue ones, never what is still to be done (${l.jobs.length} of ${l.count})`);
+    // 2026-12-30: "You search for Koos, it's not there": words are looked for over every job, before the list is cut
+    const find = async (text, p = {}) => (await jobs({ text, ...p })).jobs.map((x) => x.description);
+    check(JSON.stringify(await find('old 0')).includes('"Old 0"') && (await find('EARLY today')).join() === 'Today' && (await find('zanzibar')).length === 0, 'a job that the list had no room for is found by its words, in any order');
+    check((await find('next week')).length === 0 && (await find('next week', { status: 'any' })).join() === 'Floor next week', 'a finished one too, when every job is asked for');
+    const att = async (p) => (await eng.operations.invokeRead(v.env, owner, 'attention.find', p)).result, short = await att({}), whole = await att({ limit: 1000 });
+    check(short.items.length === 50 && short.truncated && whole.items.length === whole.count && !whole.truncated && whole.count >= 110, `the app is given all that needs attention, a sentence the first fifty (${short.items.length}, ${whole.items.length} of ${whole.count})`);
+    for (let k = 0; k < 60; k++) await facts.recordParty(v.env, { kind: 'person', name: `Client ${k}`, roles: ['customer'] }, CTX);
+    const ppl = async (p) => (await eng.operations.invokeRead(v.env, owner, 'parties.find', p)).result; check((await ppl({})).parties.length === 50 && (await ppl({ limit: 5000 })).parties.length === 61, 'and all of the customers');
   }
 });
 if (require.main === module) kit.standalone(module.exports);

@@ -118,7 +118,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
               onTap: _tap(_rows[i]),
             ),
           ),
-        if (_truncated) const Padding(padding: EdgeInsets.all(8), child: Text('Showing the first 50.', key: Key('attention-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
+        if (_truncated) const Padding(padding: EdgeInsets.all(8), child: Text('Showing the first part of the list.', key: Key('attention-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
       ]),
     );
   }

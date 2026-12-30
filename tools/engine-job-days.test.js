@@ -45,7 +45,9 @@ module.exports = kit.guard('job days', async ({ check }) => {
   await doIt('job.schedule', { jobId: job, scheduledOn: at(10), endsOn: at(12), weekends: true });
   const seen = []; for (const n of [0, 9, 10, 11, 12, 13, 72, 73]) seen.push((await on(at(n)))?.what ?? null);
   check(J(seen) === J(['planned', 'planned', 'planned', 'planned', 'finish', 'finish', 'finish', null]), `it rests until its last day, and then asks (${J(seen)})`);
+  const withJob = async (day) => (await attention.attentionItems(w.env, viewer, day)).filter((a) => a.ref?.id === q && a.kind === 'quote_won').map((a) => a.jobId);
   const news = async (day) => (await attention.attentionItems(w.env, viewer, day)).filter((a) => (a.ref?.id === q || a.ref?.id === job) && ['quote_won', 'job_overdue'].includes(a.kind)).map((a) => [a.title, a.detail]);
+  check(J(await withJob(at(20))) === J([job]), 'the question says which job it is about, so it is under Jobs too');
   check(J(await news(at(5))) === '[]' && (await news(at(12))).length === 1 && (await news(at(12)))[0][0] === 'Ward: is the work done?' && /^Today is its last day/.test((await news(at(12)))[0][1]) && (await news(at(20))).length === 1, `one line for one job, also when it is late (${J(await news(at(20)))})`);
   const listed = (await read('quotations.find')).quotations.find((x) => x.id === q); check(listed.next === null && listed.working.from === at(10) && listed.working.to === at(12), 'the list of quotes says when the work is');
   await doIt('job.complete', { jobId: job }); check((await on(today)).what === 'balance', 'done, with no deposit ever asked for: it is still to be invoiced');

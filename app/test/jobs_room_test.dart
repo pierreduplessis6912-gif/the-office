@@ -141,6 +141,29 @@ void main() {
     expect(find.byKey(const Key('job-row-1'), skipOffstage: false), findsOneWidget);
   });
 
+  // Pierre, 2026-12-30: "You search for Koos, it's not there. Why is that?" The app kept the first 50 rows of any list, the oldest first.
+  testWidgets('a job behind sixty old ones is on the list, and one that was not sent is looked for', (tester) async {
+    final many = _ok(<String, Object?>{
+      'jobs': [for (var i = 1; i <= 60; i++) _job(i, 'Old work $i', on: '2026-0${1 + (i - 1) ~/ 20}-${((i - 1) % 20 + 1).toString().padLeft(2, '0')}', overdue: true), _job(97, 'Budget laminate', on: '2026-11-16', overdue: true), _job(98, 'Stairs', on: '2026-11-18')],
+      'count': 62,
+    });
+    final far = _ok(<String, Object?>{'jobs': [_job(5, 'Old work 5', overdue: true), <String, Object?>{..._job(300, 'Finished long ago', on: '2025-02-01'), 'status': 'done'}], 'count': 2});
+    await _room(tester, _JApi(<String, EngineResponse>{...fixtures, 'read:/engine/jobs?status=any&text=long%20ago': far}, _held, many));
+    expect(find.text('Overdue, the newest 2 of 61'), findsOneWidget);
+    expect(find.byKey(const Key('job-row-97')), findsOneWidget);
+    expect(find.byKey(const Key('job-row-98')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('jobs-find')), 'laminate');
+    await tester.pump();
+    expect(find.byKey(const Key('job-row-97')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('jobs-find')), 'long ago');
+    await tester.pump();
+    expect(find.text('Looking through every job…'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+    expect(find.byKey(const Key('job-row-300')), findsOneWidget);
+    expect(find.text('Done or cancelled'), findsOneWidget);
+  });
+
   testWidgets('an empty list and an unreadable answer say so', (tester) async {
     await _room(tester, _JApi(fixtures, _held, _ok(<String, Object?>{'jobs': <Object?>[], 'count': 0})));
     expect(find.byKey(const Key('jobs-empty')), findsOneWidget);

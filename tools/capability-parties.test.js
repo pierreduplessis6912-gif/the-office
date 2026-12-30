@@ -27,6 +27,9 @@ module.exports = kit.guard('customers and suppliers', async ({ check }) => {
   const patel = { kind: 'organisation', name: 'Patel Builders', roles: ['customer'], contact: { email: 'accounts@patel.example', phone: '+27 82 555 0101', address: '12 Main Road, Empangeni' } };
   const makePatel = [propose('accountant', 'party.create', patel, 'Add Patel Builders as a customer'), confirm('accountant', 1)];   // party 2, action 1
 
+  // ---- 0. THE APP IS GIVEN THE WHOLE LIST (2026-12-30: the fifty-first customer could not be chosen)
+  { const many = []; for (let k = 0; k < 55; k++) many.push(propose('accountant', 'party.create', { kind: 'person', name: `Client ${k}`, roles: ['customer'] }), confirm('accountant', k + 1)); const all = body(await run({ before: many, ...find('accountant') })).result; check(all.parties.length === all.count && all.count >= 56 && !all.truncated, `all ${all.count} people come to the app (${all.parties.length})`); }
+
   // ---- 1. PERMISSIONS: the engine's own vocabulary, decided for every role -----------------------------------------------------------------------------------------------------------------------
   const has = (role, p) => eng.permissions.permissionsFor(member(role).caps).has(p);
   check(['owner', 'accountant', 'admin'].every((r) => has(r, 'party.read') && has(r, 'party.manage')), 'owner, accountant and admin may read and manage customers and suppliers');

@@ -152,16 +152,20 @@ export const recordsGet: ReadCapability<{ kind: RecordKind; id: number }> = {
     return view;
   },
 };
+/** How many rows of a list are sent. A sentence is answered from 50; the app asks for its whole list, because a row that is left out cannot be looked for there (docs/decisions/finding.md, "The first fifty"). */
+const LIST = 50, WHOLE_LIST = 5000;
+const rowsAsked = (v: unknown): v is number | undefined => v === undefined || (whole(v) && v <= WHOLE_LIST);
 // Finding customers and suppliers: by part of the current name, by role, or both; with neither it lists them all (up to 50, and says when there are more).
-export const partiesFind: ReadCapability<{ id?: number; name?: string; role?: string }> = {
+export const partiesFind: ReadCapability<{ id?: number; name?: string; role?: string; limit?: number }> = {
   id: "parties.find",
   label: "Finding customers and suppliers",
   permissions: ["party.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["id", "name", "role"]);
+    const s = stray(params, ["id", "name", "role", "limit"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { id?: number; name?: string; role?: string } = {};
+    if (!rowsAsked(params.limit)) return { ok: false, reason: `limit must be a whole number up to ${WHOLE_LIST}` };
+    const out: { id?: number; name?: string; role?: string; limit?: number } = params.limit !== undefined ? { limit: params.limit } : {};
     if (params.id !== undefined) { if (!whole(params.id)) return { ok: false, reason: "id must be a record number" }; out.id = params.id; }
     if (params.name !== undefined) { if (typeof params.name !== "string" || !params.name.trim()) return { ok: false, reason: "name must be text" }; out.name = params.name.trim(); }
     if (params.role !== undefined) { if (typeof params.role !== "string" || !(PARTY_ROLES as readonly string[]).includes(params.role)) return { ok: false, reason: `role must be ${PARTY_ROLES.join(" or ")}` }; out.role = params.role; }
@@ -171,8 +175,8 @@ export const partiesFind: ReadCapability<{ id?: number; name?: string; role?: st
     const needle = value.name ? value.name.toLowerCase() : null;
     const hits = (await allProfiles(env)).filter((p) => (value.id === undefined || p.id === value.id) && (!needle || p.name.toLowerCase().includes(needle)) && (!value.role || p.roles.includes(value.role)));
     return {
-      parties: hits.slice(0, 50).map((p) => ({ ref: { kind: "party", id: p.id }, id: p.id, name: p.name, kind: p.kind, roles: p.roles, contact: showValue(viewer) ? p.contact : Object.fromEntries(Object.entries(p.contact).filter(([k]) => k !== "hourlyRateMinor")) })),
-      count: hits.length, truncated: hits.length > 50, derivedBy: "parties.allProfiles",
+      parties: hits.slice(0, value.limit ?? LIST).map((p) => ({ ref: { kind: "party", id: p.id }, id: p.id, name: p.name, kind: p.kind, roles: p.roles, contact: showValue(viewer) ? p.contact : Object.fromEntries(Object.entries(p.contact).filter(([k]) => k !== "hourlyRateMinor")) })),
+      count: hits.length, truncated: hits.length > (value.limit ?? LIST), derivedBy: "parties.allProfiles",
     };
   },
 };
@@ -620,15 +624,16 @@ export const quotationAccept: CapabilityContract<QuotationAccept> = {
 // Finding quotations: for one customer or all; by default only the CURRENT ones (not those a revision replaced); status "any" lists the whole history.
 /** What an accepted quotation still needs, in the words of the button that does it. */
 const WAITING_WORDS = { nothing_yet: "Ask for the deposit", material: "Order the material", job: "Plan the job", days: "Choose the days", arrive: "Material on its way", finish: "Is the work done?", balance: "Invoice the balance" } as const;
-export const quotationsFind: ReadCapability<{ partyId?: number; status?: string }> = {
+export const quotationsFind: ReadCapability<{ partyId?: number; status?: string; limit?: number }> = {
   id: "quotations.find",
   label: "Finding quotations",
   permissions: ["quotation.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["partyId", "status"]);
+    const s = stray(params, ["partyId", "status", "limit"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { partyId?: number; status?: string } = {};
+    if (!rowsAsked(params.limit)) return { ok: false, reason: `limit must be a whole number up to ${WHOLE_LIST}` };
+    const out: { partyId?: number; status?: string; limit?: number } = params.limit !== undefined ? { limit: params.limit } : {};
     if (params.partyId !== undefined) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
     if (params.status !== undefined) { if (typeof params.status !== "string" || !(QUOTE_STATUS as readonly string[]).includes(params.status)) return { ok: false, reason: `status must be ${QUOTE_STATUS.join(", ")}` }; out.status = params.status; }
     return { ok: true, value: out };
@@ -639,20 +644,21 @@ export const quotationsFind: ReadCapability<{ partyId?: number; status?: string 
     const yes = new Set(((await env.OFFICE_DB.prepare("SELECT DISTINCT json_extract(payload_json, '$.documentId') AS id FROM eng_event WHERE type = 'quotation.chosen'").all<{ id: number }>()).results ?? []).map((r) => Number(r.id)));   // the customer said yes on their page and nobody approved it yet
     const won = await wonWaiting(env, businessToday()), next = new Map(won.filter((x) => x.what !== "said_yes" && x.what !== "planned").map((x) => [x.id, WAITING_WORDS[x.what as keyof typeof WAITING_WORDS]])), working = new Map(won.filter((x) => x.what === "planned").map((x) => [x.id, { from: x.from!, to: x.to! }]));
     return {
-      quotations: hits.slice(0, 50).map((q) => ({ next: next.get(q.id) ?? null, working: working.get(q.id) ?? null, saidYes: q.status === "open" && yes.has(q.id), ref: { kind: "document", id: q.id }, id: q.id, number: q.number, partyId: q.partyId, partyName: names.get(q.partyId) ?? null, currency: q.currency, issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, netMinor: q.netMinor, taxMinor: q.taxMinor, grossMinor: q.grossMinor, status: q.status, supersedes: q.supersedes, supersededBy: q.supersededBy })),
-      count: hits.length, truncated: hits.length > 50, derivedBy: "quotations.allQuotations",
+      quotations: hits.slice(0, value.limit ?? LIST).map((q) => ({ next: next.get(q.id) ?? null, working: working.get(q.id) ?? null, saidYes: q.status === "open" && yes.has(q.id), ref: { kind: "document", id: q.id }, id: q.id, number: q.number, partyId: q.partyId, partyName: names.get(q.partyId) ?? null, currency: q.currency, issuedOn: q.issuedOn, validUntil: q.validUntil, reference: q.reference, netMinor: q.netMinor, taxMinor: q.taxMinor, grossMinor: q.grossMinor, status: q.status, supersedes: q.supersedes, supersededBy: q.supersededBy })),
+      count: hits.length, truncated: hits.length > (value.limit ?? LIST), derivedBy: "quotations.allQuotations",
     };
   },
 };
 
 // The business-wide invoice list: every customer invoice not reversed, newest first, with what is still owed on each (the same figure receivables.query gives per customer). Derived, never stored.
-export const invoicesFind: ReadCapability<{ partyId?: number; status?: string; asOf?: string }> = {
+export const invoicesFind: ReadCapability<{ partyId?: number; status?: string; asOf?: string; limit?: number }> = {
   id: "invoices.find", label: "Finding invoices", permissions: ["receivables.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["partyId", "status", "asOf"]);
+    const s = stray(params, ["partyId", "status", "asOf", "limit"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { partyId?: number; status?: string; asOf?: string } = {};
+    if (!rowsAsked(params.limit)) return { ok: false, reason: `limit must be a whole number up to ${WHOLE_LIST}` };
+    const out: { partyId?: number; status?: string; asOf?: string; limit?: number } = params.limit !== undefined ? { limit: params.limit } : {};
     if (params.asOf !== undefined) { const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d; out.asOf = d.value; }
     if (params.partyId !== undefined) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
     if (params.status !== undefined) { if (typeof params.status !== "string" || !["owing", "paid", "any"].includes(params.status)) return { ok: false, reason: "status must be owing, paid or any" }; out.status = params.status; }
@@ -670,7 +676,7 @@ export const invoicesFind: ReadCapability<{ partyId?: number; status?: string; a
     }
     const want = value.status ?? "any";
     const hits = rows.filter((r) => want === "any" || r.status === want).sort((a, b) => b.id - a.id);
-    return { invoices: hits.slice(0, 50), count: hits.length, truncated: hits.length > 50, owingMinor: hits.reduce((t, r) => t + Math.max(0, r.outstandingMinor), 0), derivedBy: "ledger.outstandingForParty" };
+    return { invoices: hits.slice(0, value.limit ?? LIST), count: hits.length, truncated: hits.length > (value.limit ?? LIST), owingMinor: hits.reduce((t, r) => t + Math.max(0, r.outstandingMinor), 0), derivedBy: "ledger.outstandingForParty" };
   },
 };
 
@@ -1826,13 +1832,14 @@ export const jobLink: CapabilityContract<{ jobId: number; documentId: number }> 
 
 // The business's own date (the Worker's clock is UTC, the business runs on SAST, UTC+2 with no daylight saving), read as UTC so the shift is applied once.
 export const businessToday = () => new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString().slice(0, 10);
-export const jobsFind: ReadCapability<{ id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string }> = {
+export const jobsFind: ReadCapability<{ id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string; text?: string }> = {
   id: "jobs.find", label: "Finding jobs", permissions: ["job.read"],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["id", "partyId", "assigneeId", "status", "from", "to", "asOf"]);
+    const s = stray(params, ["id", "partyId", "assigneeId", "status", "from", "to", "asOf", "text"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    const out: { id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string } = {};
+    const out: { id?: number; partyId?: number; assigneeId?: number; status?: "open" | "done" | "cancelled" | "any"; from?: string; to?: string; asOf?: string; text?: string } = {};
+    if (params.text !== undefined) { if (typeof params.text !== "string" || !params.text.trim() || params.text.length > 200) return { ok: false, reason: "text must be words to look for" }; out.text = params.text.trim().toLowerCase(); }
     if (params.id !== undefined) { if (!whole(params.id)) return { ok: false, reason: "id must be a record number" }; out.id = params.id; }
     if (params.partyId !== undefined) { if (!whole(params.partyId)) return { ok: false, reason: "partyId must be a record number" }; out.partyId = params.partyId; }
     if (params.assigneeId !== undefined) { if (!whole(params.assigneeId)) return { ok: false, reason: "assigneeId must be a record number" }; out.assigneeId = params.assigneeId; }
@@ -1844,24 +1851,26 @@ export const jobsFind: ReadCapability<{ id?: number; partyId?: number; assigneeI
     return { ok: true, value: out };
   },
   async run(env, viewer, value) {
-    const { asOf, ...filter } = value;
+    const { asOf, text, ...filter } = value;
     const today = asOf ?? businessToday();
-    const all = await allJobs(env, filter, today), stockMoney = showValue(viewer);
+    // looked for before the list is cut: every word is in the customer, the work, the place, the reference or the name of who does it
+    const words = text?.split(/\s+/) ?? [], all = (await allJobs(env, filter, today)).filter((j) => { const hay = `${j.partyName} ${j.description} ${j.place?.address ?? ""} ${j.siteAddress ?? ""} ${j.reference ?? ""} ${j.assigneeName ?? ""}`.toLowerCase(); return words.every((w) => hay.includes(w)); }), stockMoney = showValue(viewer);
     // a long list is never cut from the wrong end: finished jobs are the newest first, and of open ones the oldest overdue go before anything that is still to be done
     if (value.status === "done") all.reverse(); const late = all.filter((j) => j.overdue), spare = Math.max(0, all.length - 100), gone = new Set(late.slice(0, spare).map((j) => j.id));
     return { jobs: await Promise.all(all.filter((j) => !gone.has(j.id)).slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); const lab = await labourFor(env, j.id); return { ...j, photos: await photosOfJob(env, j.id), labour: { minutes: lab.minutes, costMinor: stockMoney ? lab.costMinor : null, entries: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, rateMinor: stockMoney ? t.rateMinor : null, costMinor: stockMoney ? t.costMinor : null, workerId: t.workerId, note: t.note })) }, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
   },
 };
 
-export const attentionFind: ReadCapability<{ asOf?: string }> = {
+export const attentionFind: ReadCapability<{ asOf?: string; limit?: number }> = {
   id: "attention.find", label: "What needs attention", permissions: [],
   validate(params) {
     if (!isObj(params)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(params, ["asOf"]);
+    const s = stray(params, ["asOf", "limit"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
-    if (params.asOf === undefined) return { ok: true, value: {} };
+    if (!rowsAsked(params.limit)) return { ok: false, reason: `limit must be a whole number up to ${WHOLE_LIST}` };
+    const more = params.limit !== undefined ? { limit: params.limit } : {}; if (params.asOf === undefined) return { ok: true, value: more };
     const d = checkDate(params.asOf, "asOf"); if (!d.ok) return d;
-    return { ok: true, value: { asOf: d.value } };
+    return { ok: true, value: { asOf: d.value, ...more } };
   },
   // each section is included only for a viewer who may read what it is made from; the list says nothing about what the viewer cannot see
   async run(env, viewer, value) {
@@ -1869,7 +1878,7 @@ export const attentionFind: ReadCapability<{ asOf?: string }> = {
     const items = await attentionItems(env, viewer, today);
     const counts: Record<string, number> = {};
     for (const i of items) counts[i.kind] = (counts[i.kind] ?? 0) + 1;
-    return { items: items.slice(0, 50), count: items.length, truncated: items.length > 50, counts, today, derivedBy: "attention.attentionItems" };
+    return { items: items.slice(0, value.limit ?? LIST), count: items.length, truncated: items.length > (value.limit ?? LIST), counts, today, derivedBy: "attention.attentionItems" };
   },
 };
 

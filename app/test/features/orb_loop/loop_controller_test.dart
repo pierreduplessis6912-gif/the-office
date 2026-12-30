@@ -34,6 +34,10 @@ void main() {
     final none = embersFrom(held: 0, attention: [item('stock_low')]);
     expect(none.any((x) => x.lit), isFalse);
     expect(itemsFor(EmberKind.money, [item('invoice_late'), item('job_snag')]).single.kind, 'invoice_late');
+    // "is the work done?" is about a job, so it is under Jobs; "order the material" has no job yet, so it stays with the money
+    const work = AttentionEntry(kind: 'quote_won', title: 'Koos: is the work done?', detail: '', jobId: 4);
+    expect(itemsFor(EmberKind.jobs, [work, item('quote_won')]), [work]);
+    expect(itemsFor(EmberKind.money, [work, item('quote_won')]).single.jobId, isNull);
   });
 
   test('speaking goes listening, thinking, answer, and a follow-up carries the last capability', () async {

@@ -15,6 +15,9 @@ const Set<String> _moneyKinds = <String>{'invoice_late', 'bill_overdue', 'bill_d
 const Set<String> _jobKinds = <String>{'job_overdue', 'job_snag', 'capacity_clash', 'material_short', 'sale_owed'};
 const Set<String> _inboxKinds = <String>{'message', 'message_unmatched', 'case_open'};
 
+/// A next step on a quote that is about its job (choose the days, is the work done?) belongs with the jobs, where he looked for it (Pierre, 2026-12-30).
+EmberKind? _of(AttentionEntry a) => a.kind == 'quote_won' && a.jobId != null || _jobKinds.contains(a.kind) ? EmberKind.jobs : _moneyKinds.contains(a.kind) ? EmberKind.money : _inboxKinds.contains(a.kind) ? EmberKind.inbox : null;
+
 class EmberCount {
   const EmberCount(this.kind, this.count);
   final EmberKind kind;
@@ -26,23 +29,15 @@ class EmberCount {
 
 /// All five embers, always in the same order. [held] is how many actions wait for approval; [attention] is the engine's list; [todo] is how many reminders are open (the engine counts them; a due reminder also appears in [attention] as 'reminder_due', which belongs to no other ember, so it is not counted twice).
 List<EmberCount> embersFrom({required int held, required List<AttentionEntry> attention, int todo = 0}) {
-  int of(Set<String> kinds) => attention.where((a) => kinds.contains(a.kind)).length;
+  int of(EmberKind kind) => itemsFor(kind, attention).length;
   return <EmberCount>[
     EmberCount(EmberKind.approve, held),
-    EmberCount(EmberKind.money, of(_moneyKinds)),
-    EmberCount(EmberKind.jobs, of(_jobKinds)),
+    EmberCount(EmberKind.money, of(EmberKind.money)),
+    EmberCount(EmberKind.jobs, of(EmberKind.jobs)),
     EmberCount(EmberKind.todo, todo),
-    EmberCount(EmberKind.inbox, of(_inboxKinds)),
+    EmberCount(EmberKind.inbox, of(EmberKind.inbox)),
   ];
 }
 
 /// The needs-attention items behind one ember, for the page it opens.
-List<AttentionEntry> itemsFor(EmberKind kind, List<AttentionEntry> attention) {
-  final kinds = switch (kind) {
-    EmberKind.money => _moneyKinds,
-    EmberKind.jobs => _jobKinds,
-    EmberKind.inbox => _inboxKinds,
-    EmberKind.approve || EmberKind.todo => const <String>{},
-  };
-  return attention.where((a) => kinds.contains(a.kind)).toList();
-}
+List<AttentionEntry> itemsFor(EmberKind kind, List<AttentionEntry> attention) => attention.where((a) => _of(a) == kind).toList();

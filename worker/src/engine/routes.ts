@@ -68,13 +68,13 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   }
   if (request.method === "GET" && path === "/engine/parties") {
     const name = url.searchParams.get("name"), role = url.searchParams.get("role"), id = url.searchParams.get("id");
-    return answer(await invokeRead(env, member, "parties.find", { ...(id !== null ? { id: /^\d+$/.test(id) ? Number(id) : id } : {}), ...(name !== null ? { name } : {}), ...(role !== null ? { role } : {}) }));
+    return answer(await invokeRead(env, member, "parties.find", { ...(id !== null ? { id: /^\d+$/.test(id) ? Number(id) : id } : {}), ...(name !== null ? { name } : {}), ...(role !== null ? { role } : {}), limit: 5000 }));   // the app's own lists are whole: its boxes look through what they were given
   }
   if (request.method === "GET" && path === "/engine/quotations") {
     const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
-    return answer(await invokeRead(env, member, "quotations.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
+    return answer(await invokeRead(env, member, "quotations.find", { limit: 1000, ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
   }
-  if (request.method === "GET" && path === "/engine/attention") return answer(await invokeRead(env, member, "attention.find", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
+  if (request.method === "GET" && path === "/engine/attention") return answer(await invokeRead(env, member, "attention.find", { limit: 1000, ...(url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}) }));
   if (request.method === "GET" && path === "/engine/review") return answer(await invokeRead(env, member, "review.run", url.searchParams.get("asOf") ? { asOf: url.searchParams.get("asOf") } : {}));
   if (request.method === "GET" && path === "/engine/overview") {
     const sp = url.searchParams, p: Record<string, unknown> = {};
@@ -114,11 +114,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
   if (request.method === "GET" && path === "/engine/jobs") {
     const num = (k: string): number | string | undefined => { const v = url.searchParams.get(k); return v === null ? undefined : /^\d+$/.test(v) ? Number(v) : v; };
     const txt = (k: string): string | undefined => url.searchParams.get(k) ?? undefined;
-    return answer(await invokeRead(env, member, "jobs.find", Object.fromEntries(Object.entries({ id: num("id"), partyId: num("partyId"), assigneeId: num("assigneeId"), status: txt("status"), from: txt("from"), to: txt("to"), asOf: txt("asOf") }).filter(([, v]) => v !== undefined))));
+    return answer(await invokeRead(env, member, "jobs.find", Object.fromEntries(Object.entries({ id: num("id"), partyId: num("partyId"), assigneeId: num("assigneeId"), status: txt("status"), from: txt("from"), to: txt("to"), asOf: txt("asOf"), text: txt("text") }).filter(([, v]) => v !== undefined))));
   }
   if (request.method === "GET" && path === "/engine/invoices") {
     const pid = url.searchParams.get("partyId"), st = url.searchParams.get("status");
-    return answer(await invokeRead(env, member, "invoices.find", { ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
+    return answer(await invokeRead(env, member, "invoices.find", { limit: 1000, ...(pid !== null ? { partyId: /^\d+$/.test(pid) ? Number(pid) : pid } : {}), ...(st !== null ? { status: st } : {}) }));
   }
   // What the business remembers (memory.ts). Reading is a read capability; remembering and withdrawing are the member's own acts, direct and attributed, never held.
   // The inbox (inbox.ts): what arrived on any channel. Reading is a read capability; recording a message and saying where it belongs are the member's own acts, direct and attributed, never held.

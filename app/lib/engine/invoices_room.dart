@@ -110,7 +110,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
         if (_refreshing) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Updating…', key: Key('invoices-updating'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))))),
         if (_staleKept) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Could not refresh, showing the last answer.', key: Key('invoices-stale'), style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))))),
         for (final i in list.rows) _row(i),
-        if (list.truncated) const Text('Showing the latest 50.', key: Key('invoices-truncated'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
+        if (list.truncated) Text('Showing the latest ${list.rows.length}.', key: const Key('invoices-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
       ]);
     }
     return SafeArea(

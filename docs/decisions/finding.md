@@ -35,5 +35,13 @@ Pierre, 2026-12-23: "Leave staging until after all rooms are complete". Everythi
 3. **The earlier app** (`EngineLiveHome`) is no longer behind Everything in the live app. Its files stay, because `main.dart`, which production runs, still uses them. Removing them goes with the day `main.dart` is retired.
 4. **Found on the way:** the inbox asked for its messages with one parameter each, and the database takes at most 100, so it would have stopped opening after the hundredth message. It now sends one list.
 
-## 5. Not carried over
+## 5. The first fifty (2026-12-30)
+Pierre, 21:56: Home asked "Koos: is the work done?", the quote said "In Jobs and on the calendar", and the Jobs room had no Koos, not even when he typed the name. "Why is that?" The job was filed. Three things hid it.
+1. **The app kept the first 50 rows of every list it was sent**, whatever the engine sent, and said nothing. Jobs come oldest first, so with fifty old overdue ones everything newer was thrown away. The work of 2026-12-29 (`after-the-yes.md`, "The list of jobs") repaired the engine's own cut and missed this second one. The cut is gone; how long a list is, is the engine's to say.
+2. **The box looked only through the rows on the screen.** `jobs.find` now takes words, and looks through every job, finished and cancelled ones too, before the list is cut. The box asks it.
+3. **The Jobs dot left him out**, because the question was already counted under Money and shown on Home. A next step that is about a job (choose the days, material on its way, is the work done?) now counts under Jobs. It is still one line for one job.
+
+What needs attention was cut at 50 over all kinds together, so the later kinds and part of the overdue jobs were never counted. The app now asks for its whole lists: people, quotations, invoices, what needs attention. A sentence is still answered from the first 50, and says when there are more. Still cut, and said so: stock items at 200, jobs, bills, orders and expenses at 100 (Money's own lists bring the rest page by page).
+
+## 6. Not carried over
 The earlier app's "keep a voice note as a recording" button. The orb listens and acts on what is said, but the recording itself is not kept from the new home. Not yet decided.

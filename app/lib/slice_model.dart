@@ -6,7 +6,7 @@
 // What it does NOT do: it grants nothing (the engine decides what a member may see and do), it does not call the network, and it is not wired into main.dart yet.
 import 'dart:convert';
 
-const int _maxList = 50;
+const int _maxList = 5000;   // only a guard against nonsense: how long a list may be is the engine's to say (docs/decisions/finding.md, "The first fifty")
 const int _maxText = 400;
 
 String? _text(Object? v) => v is String ? (v.length > _maxText ? v.substring(0, _maxText) : v) : null;
