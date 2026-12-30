@@ -32,6 +32,7 @@ import 'package:the_office/engine/job_page.dart';
 import 'package:the_office/features/insight/insight_page.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/orb_loop/thinking_view.dart';
+import 'package:the_office/features/stock/work_done.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
 import 'package:the_office/core/ui/photo_kinds.dart';
 import 'package:the_office/core/ui/room_page.dart';
@@ -581,6 +582,13 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot();
     await c.tap(find.byKey(const Key('which-new')));
     await c.shoot('new');
+  },
+  '128 done but not here': (c) async {
+    final api = StockLineFixture(), open = parseUnsaid(200, (await api.read('/engine/stock/line?job=2')).body)!;
+    await c._push(WorkDonePage(api: api, jobId: 2, open: open, said: 'x'));
+    await c.shoot();
+    await c.tap(find.byKey(const Key('done-without-4')));
+    await c.lower();
   },
   '127 every address': (c) async {
     const at = Key('w');

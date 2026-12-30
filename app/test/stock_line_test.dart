@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/data/stock_line.dart';
+import 'package:the_office/features/stock/work_done.dart';
 import 'package:the_office/features/stock/back_page.dart';
 import 'package:the_office/features/stock/item_line.dart';
 import 'package:the_office/features/stock/now_page.dart';
@@ -110,6 +111,33 @@ void main() {
       'quotes': <Object?>[<String, Object?>{'quotationId': 9, 'choose': <Object?>[<String, Object?>{'itemId': 1, 'quantityMilli': 21 * 2400 - 21}]}],
       'shelf': <Object?>[<String, Object?>{'itemId': 3, 'supplierId': 2, 'stockMilli': 60000}],
     });
+  });
+
+  testWidgets('the work is done: what never came is asked first, thing by thing', (t) async {
+    final api = StockLineFixture();
+    await _show(t, Builder(builder: (c) => TextButton(onPressed: () => workIsDone(c, api, 2), child: const Text('go'))));
+    await t.tap(find.text('go'));
+    await t.pumpAndSettle();
+    expect(find.text('Did this get to the job?'), findsOneWidget);
+    expect(find.text('Midland Supplies, order 41'), findsOneWidget);
+    expect(find.text('Never ordered'), findsOneWidget);
+    expect(find.text('Still to say: 3 things'), findsOneWidget);
+    await t.ensureVisible(find.byKey(const Key('done-else-5')));
+    await t.tap(find.byKey(const Key('done-else-5')));
+    await t.pumpAndSettle();
+    expect(api.sent.last.$1, 'job.sourced');
+    expect(api.sent.last.$2, <String, Object?>{'jobId': 2, 'lines': <Object?>[<String, Object?>{'itemId': 5, 'quantityMilli': 1000}]});
+    for (final id in const <int>[2, 4, 5]) {
+      await t.ensureVisible(find.byKey(Key('done-without-$id')));
+      await t.tap(find.byKey(Key('done-without-$id')));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('The job did without it'), findsNWidgets(3));
+    expect(find.byKey(const Key('done-came-41')), findsNothing, reason: 'nothing on that order is still to be said');
+    await t.tap(find.byKey(const Key('next-go')));
+    await t.pumpAndSettle();
+    expect(api.sent.last.$2, <String, Object?>{'jobId': 2, 'without': <Object?>[2, 4, 5]});
+    expect(find.text('go'), findsOneWidget, reason: 'and the page is finished with');
   });
 
   testWidgets('what came back starts at none, goes by whole boxes, and nothing is an answer', (t) async {

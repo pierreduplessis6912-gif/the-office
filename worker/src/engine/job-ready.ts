@@ -84,6 +84,15 @@ export async function shortJobs(env: Env, today: string): Promise<ShortJob[]> {
   return out.sort((a, b) => (a.from ?? "9999").localeCompare(b.from ?? "9999") || a.jobId - b.jobId);
 }
 
+/** What nobody has said anything about: still on an order, or never ordered. */
+export async function unaccounted(env: Env, jobId: number): Promise<ShortLine[]> { return (await lacks(env, jobId, (await jobOrThrow(env, jobId)).scheduledOn ?? "9999-12-31", todayHere()))?.lines ?? []; }
+/** Work cannot be done with material that never came, so what became of it is said first; otherwise the delivery, the loading and what came back are all passed by (Pierre, 2026-12-30). */
+export async function checkAccounted(env: Env, v: { jobId: number; without?: number[] }): Promise<void> {
+  const open = (await unaccounted(env, v.jobId)).filter((l) => !v.without?.includes(l.itemId)); if (!open.length) return;
+  const say = open.slice(0, 3).map((l) => `${l.name} (${l.why === "way" ? `${l.supplier ?? "the supplier"}${l.number === null ? "" : `, order ${l.number}`}` : "not ordered"})`).join(", "), more = open.length > 3 ? ` and ${open.length - 3} more` : "";
+  throw new EngineError("material_open", `Nobody has said that this got to the job: ${say}${more}. Say that it came, that you got it elsewhere, or that the job did without it.`);
+}
+
 // ---- got from a shop close by ----
 export async function planSourced(env: Env, v: JobMaterialInput): Promise<MaterialLine[]> {
   const j = await jobOrThrow(env, v.jobId); if (j.cancelled) throw new EngineError("invalid_state", "That job is cancelled."); if (j.completed) throw new EngineError("invalid_state", "That job is already marked done.");

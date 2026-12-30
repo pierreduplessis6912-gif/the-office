@@ -465,7 +465,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     const q = (k: string) => url.searchParams.get(k), num = (k: string) => (q(k) !== null ? { [k]: /^\d+$/.test(q(k) as string) ? Number(q(k)) : q(k) } : {});
     return answer(await invokeRead(env, member, "stock.count_plan", { ...(q("on") !== null ? { on: q("on") } : {}), ...num("locationId"), ...num("limit") }));
   }
-  if (request.method === "GET" && path === "/engine/stock/line") return answer(await invokeRead(env, member, "stock.line", {}));
+  if (request.method === "GET" && path === "/engine/stock/line") return answer(await invokeRead(env, member, "stock.line", /^\d+$/.test(url.searchParams.get("job") ?? "") ? { jobId: Number(url.searchParams.get("job")) } : {}));
   if (request.method === "GET" && path === "/engine/stock/reorder") return answer(await invokeRead(env, member, "stock.reorder_suggestions", {}));
   if (request.method === "GET" && path === "/engine/stock/ledger") {
     const q = (k: string) => url.searchParams.get(k);

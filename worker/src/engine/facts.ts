@@ -199,7 +199,7 @@ export async function cancelJob(env: Env, input: { jobId: number; reason: string
 }
 
 export async function completeJob(env: Env, input: CompleteInput, ctx: Ctx): Promise<{ eventId: number }> {
-  return inTransaction(env, async (tx) => { const p = await planComplete(tx, input); await takeAssumed(tx, p.jobId, input.material, ctx); return { eventId: await appendEvent(tx, "job.completed", ctx, { jobId: p.jobId }) }; });
+  return inTransaction(env, async (tx) => { const p = await planComplete(tx, input); await takeAssumed(tx, p.jobId, input.material, ctx); return { eventId: await appendEvent(tx, "job.completed", ctx, { jobId: p.jobId, ...(input.without?.length ? { without: input.without } : {}) }) }; });
 }
 export async function logJobTime(env: Env, input: TimeLogInput, ctx: Ctx): Promise<{ eventId: number; timeId: number }> {
   return inTransaction(env, async (tx) => { const p = await planTimeLog(tx, input); const eventId = await appendEvent(tx, "job.time_logged", ctx, { ...p }); return { eventId, timeId: eventId }; });

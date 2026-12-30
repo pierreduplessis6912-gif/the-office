@@ -152,7 +152,7 @@ const HINTS: Record<string, string> = {
   "job.assign": "payload {jobId, assigneeId (an installer, or null to take the person off)}: put someone on a job.",
   "job.cancel": "payload {jobId, reason}: cancel a job, with a reason. It stays on record.",
   "job.link": "payload {jobId, documentId}: tie an existing quotation, invoice or expense to an open job (a quotation or invoice must be for the job's customer). The job then shows what it quoted, invoiced, was paid and spent.",
-  "job.complete": "payload {jobId, material?: [{itemId, quantityMilli}]}: mark a job done; what it was taken to have from stock is booked with it. A job also shows as done by itself once its tied invoices are paid in full; an open snag always stops it being done.",
+  "job.complete": "payload {jobId, material?: [{itemId, quantityMilli}], without?: [itemId]}: mark a job done; refused while material of its quotation never came and nobody said what became of it (record the delivery, job.sourced, or name it in without); what it was taken to have from stock is booked with it. A job also shows as done by itself once its tied invoices are paid in full; an open snag always stops it being done.",
   "job.snag_raise": "payload {jobId, note}: note a snag on a job (a small thing still to put right). The job is not done while a snag is open.",
   "job.log_time": "payload {jobId, workedOn: date, minutes (1 to 1440), rateMinor? (the hourly labour cost in cents; may be left out when workerId names a worker with an hourly rate on file, which is then copied into the entry), workerId? (must be a person on staff), note?}: log time worked on a job. It counts as labour cost on the job, with no VAT.",
   "job.time_void": "payload {jobId, timeId}: take back a time entry logged on a job by mistake.",

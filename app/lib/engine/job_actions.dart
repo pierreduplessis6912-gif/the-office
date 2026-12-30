@@ -6,9 +6,12 @@ import '../core/ui/days_field.dart';
 import '../core/ui/approval_here.dart';
 import '../core/ui/where.dart';
 import '../data/where_choice.dart';
+import '../features/stock/work_done.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
+
+export '../features/stock/work_done.dart' show workIsDone;
 
 enum JobAction { done, snag, closeSnag, move, where, cancel, tie }
 
@@ -116,7 +119,7 @@ Future<List<MapEntry<int, String>>> tieOptions(EngineApi api, JobEntry job) asyn
 Future<String?> runJobAction(BuildContext context, EngineApi api, JobEntry job, JobAction action) async {
   switch (action) {
     case JobAction.done:
-      return sendJobProposal(context, api, 'job.complete', <String, Object?>{'jobId': job.id});
+      return (await workIsDone(context, api, job.id, said: 'Added from the Jobs screen')).said;
     case JobAction.snag:
       final note = await _ask(context, 'Note a snag', 'What is still to put right?');
       if (note == null) return null;

@@ -99,7 +99,7 @@ export const timeCostMinor = (minutes: number, rateMinor: number): number => Mat
 export interface Snag { id: number; note: string; open: boolean }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
-export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), so payment says nothing about the work. */ aheadOfWork?: true }
+export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, payment says nothing about the work: the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), or its quotation needs material and none was ever booked to the job, so somebody still has to say that the work is done. */ aheadOfWork?: true }
 interface Folded { id: number; partyId: number; description: string; siteAddress: string | null; mapPin: string | null; reference: string | null; scheduledOn: string | null; endsOn: string | null; weekends: boolean; assigneeId: number | null; cancelled: boolean; reason: string | null; completed: boolean; snags: Snag[]; time: TimeEntry[] }
 
 async function foldAll(env: Env): Promise<Folded[]> { return [...(await once(env, "jobs", () => foldJobs(env)))]; }
@@ -173,6 +173,12 @@ export async function allJobs(env: Env, filter: JobFilter, today: string, keep?:
   return out.sort((a, b) => (a.scheduledOn === null ? 1 : 0) - (b.scheduledOn === null ? 1 : 0) || (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? "") || a.id - b.id);
 }
 
+/** Whether its quotation names products that are bought or kept (labour is neither), and nothing was ever taken for the job. Pierre, 2026-12-30: "work can get done without delivery received, this is a gap, because the whole loading of stock and returning of stock for a job gets bypassed". */
+async function materialUnsaid(env: Env, jobId: number, docs: ReadonlyArray<{ kind: string; document_id: number }>): Promise<boolean> {
+  const needs = await once(env, "quotations with material", async () => new Set((await many<{ id: number }>(env, "SELECT DISTINCT d.id FROM eng_document d, json_each(d.terms_json, '$.lineItems') l WHERE d.kind = 'quotation' AND (json_extract(l.value, '$.itemId') IN (SELECT item_id FROM eng_stock_move) OR json_extract(l.value, '$.itemId') IN (SELECT json_extract(o.value, '$.itemId') FROM eng_document p, json_each(p.terms_json, '$.lineItems') o WHERE p.kind = 'purchase_order') OR json_extract(l.value, '$.itemId') IN (SELECT json_extract(payload_json, '$.itemId') FROM eng_event WHERE type = 'supplier.priced'))")).map((r) => r.id)));
+  if (!docs.some((d) => d.kind === "quotation" && needs.has(d.document_id))) return false;
+  return !(await once(env, "jobs that took stock", async () => new Set((await many<{ j: number }>(env, "SELECT DISTINCT json_extract(payload_json, '$.jobId') AS j FROM eng_event WHERE type = 'stock.issued'")).map((r) => r.j)))).has(jobId);
+}
 export const moneyFor = (env: Env, jobId: number): Promise<JobMoney> => once(env, `job money ${jobId}`, () => addMoney(env, jobId));
 async function addMoney(env: Env, jobId: number): Promise<JobMoney> {
   const docs = await jobDocuments(env, jobId);   // links, and its part of what it shares (job-shares.ts)
@@ -185,7 +191,7 @@ async function addMoney(env: Env, jobId: number): Promise<JobMoney> {
     else if (d.kind === "invoice") { invoiced += gross; paid += await allocatedToDocument(env, d.document_id); const part = (await rowsOf<{ p: string | null }>(env, "part of a quotation", d.document_id, "SELECT id AS of, json_extract(terms_json, '$.quotation.part') AS p FROM eng_document WHERE kind = 'invoice'", "AND id = ?"))[0]?.p; if (part === "deposit" || part === "full") ahead += 1; else after += 1; }
     else if (d.kind === "expense" || d.kind === "supplier_invoice") spent += gross;   // a supplier's bill is a cost of the job whether or not it is paid yet
   }
-  return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked, ...(ahead > 0 && after === 0 ? { aheadOfWork: true as const } : {}) };
+  return { quotedMinor: quoted, invoicedMinor: invoiced, paidMinor: paid, spentMinor: spent, leftOverMinor: paid - spent, linked, ...((ahead > 0 && after === 0) || (invoiced > 0 && await materialUnsaid(env, jobId, docs)) ? { aheadOfWork: true as const } : {}) };
 }
 
 /** The documents tied to a job (quotations, invoices, expenses) that still stand, in the order they were linked, each with its kind and number so a screen can open it. */
@@ -274,16 +280,18 @@ export function checkLinkInput(v: unknown): Checked<{ jobId: number; documentId:
   return { ok: true, value: { jobId: v.jobId, documentId: v.documentId } };
 }
 
-/** [material]: what the job is taken to have used, from the shelf (job-ready.ts). */
-export interface CompleteInput { jobId: number; material?: Array<{ itemId: number; quantityMilli: number }> }
+/** [material]: what the job is taken to have used, from the shelf (job-ready.ts). [without]: products of its quotation that never came to it, and that it did without. */
+export interface CompleteInput { jobId: number; material?: Array<{ itemId: number; quantityMilli: number }>; without?: number[] }
 export function checkCompleteInput(v: unknown): Checked<CompleteInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => k !== "jobId" && k !== "material");
+  const stray = Object.keys(v).find((k) => !["jobId", "material", "without"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
-  if (v.material === undefined) return { ok: true, value: { jobId: v.jobId } };
+  if (v.without !== undefined && (!Array.isArray(v.without) || v.without.length > 100 || !v.without.every(whole))) return { ok: false, reason: "without must be a list of at most 100 record numbers" };
+  const without = Array.isArray(v.without) && v.without.length ? { without: [...new Set(v.without as number[])] } : {};
+  if (v.material === undefined) return { ok: true, value: { jobId: v.jobId, ...without } };
   if (!Array.isArray(v.material) || v.material.length > 100 || v.material.some((l) => !isObj(l) || Object.keys(l).some((k) => k !== "itemId" && k !== "quantityMilli") || !whole(l.itemId) || typeof l.quantityMilli !== "number" || !Number.isSafeInteger(l.quantityMilli) || l.quantityMilli < 0 || l.quantityMilli > 1_000_000_000)) return { ok: false, reason: "material must be a list of at most 100 {itemId, quantityMilli}" };
-  return { ok: true, value: { jobId: v.jobId, material: v.material as CompleteInput["material"] } };
+  return { ok: true, value: { jobId: v.jobId, material: v.material as CompleteInput["material"], ...without } };
 }
 export function checkSnagRaiseInput(v: unknown): Checked<{ jobId: number; note: string }> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };

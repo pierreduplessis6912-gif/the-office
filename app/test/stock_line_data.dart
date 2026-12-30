@@ -68,8 +68,15 @@ class StockLineFixture extends FixtureEngineApi implements StockLineApi {
   final List<(String, Map<String, Object?>)> sent = <(String, Map<String, Object?>)>[];
   final List<Map<String, Object?>> asked = <Map<String, Object?>>[];
 
+  /// What nobody has said anything about for the job; emptied by a delivery that came.
+  List<Object?> unsaid = <Object?>[
+    <String, Object?>{...lineOf(2, 'Laminate 8 mm, light ash', 'm2', 33600, pack: _box), 'why': 'way', 'supplier': 'Midland Supplies', 'orderId': 41, 'number': 41, 'expectedOn': '2026-12-29', 'local': false},
+    <String, Object?>{...lineOf(4, 'Aluminium trim, 2.7 m', 'length', 3000), 'why': 'way', 'supplier': 'Midland Supplies', 'orderId': 41, 'number': 41, 'expectedOn': '2026-12-29', 'local': false},
+    <String, Object?>{...lineOf(5, 'Flooring adhesive, 5 litre', 'tub', 1000), 'why': 'order', 'supplier': 'Tides Flooring', 'orderId': null, 'number': null, 'expectedOn': null, 'local': true},
+  ];
+
   @override
-  Future<EngineResponse> read(String path) async => path == '/engine/stock/line' ? EngineResponse(200, stockLineBody) : await super.read(path);
+  Future<EngineResponse> read(String path) async => path.startsWith('/engine/stock/line?job=') ? EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'measure': 'stock_line_said', 'unsaid': unsaid, 'jobs': <Object?>[], 'may': <String, Object?>{'receive': true, 'source': true}}}) : path == '/engine/stock/line' ? EngineResponse(200, stockLineBody) : await super.read(path);
   @override
   Future<EngineResponse> stockOrderPlan(Map<String, Object?> ask) async {
     asked.add(ask);
@@ -79,6 +86,7 @@ class StockLineFixture extends FixtureEngineApi implements StockLineApi {
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
     sent.add((capability, payload));
+    if (capability == 'job.complete' && payload['without'] == null && unsaid.isNotEmpty) return const EngineResponse(409, <String, Object?>{'error': 'material_open', 'message': 'Nobody has said that this got to the job.'});
     return const EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 9, 'message': 'Waiting for approval.'});
   }
 }

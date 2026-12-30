@@ -17,6 +17,7 @@ import '../../data/material.dart' show MadeOrder, Need;
 import '../../data/stock_line.dart' show ShortJob, ShortLine, shoppingWords;
 import '../../data/where_choice.dart';
 import '../../engine/engine_api.dart';
+import '../../engine/job_actions.dart' show workIsDone;
 import '../../engine/job_page.dart' show openJob;
 import '../../engine/print_button.dart' show openShareSheet, sendLetter;
 import '../../engine/record_page.dart' show RecordPage;
@@ -213,7 +214,20 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     await _read();
   }
 
-  Future<void> _workDone() => _send('job.complete', <String, Object?>{'jobId': _y!.job!.id}, 'The work is done');
+  /// Asks first what became of material that never came, and after it what came back.
+  Future<void> _workDone() async {
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    final sent = await workIsDone(context, widget.api, _y!.job!.id);
+    if (!mounted) return;
+    await _read();
+    if (mounted) setState(() {
+      _busy = false;
+      if (!sent.approved) _problem = sent.said;
+    });
+  }
 
   Future<void> _confirm(int actionId) async {
     setState(() => _busy = true);

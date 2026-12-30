@@ -60,7 +60,7 @@ import { STORY_READS } from "./story-capability";
 import { INSIGHT_READS } from "./insight-capability";
 import { itemSortSet, itemSortsFind } from "./sort-capability";
 import { photosOfJob } from "./job-photos";
-import { assumedFor, checkTaken } from "./job-ready";
+import { assumedFor, checkAccounted, checkTaken } from "./job-ready";
 import { jobLoad, jobReturned, jobSourced, stockLineRead, stockOrder, stockOrderPlan } from "./stock-line-capability";
 import { checkPlaceInput, placeOf, planPlace, type PlaceInput } from "./job-place";
 import { history as recordHistory } from "./records";
@@ -1782,8 +1782,8 @@ export const jobCancel: CapabilityContract<{ jobId: number; reason: string }> = 
 export const jobComplete: CapabilityContract<CompleteInput> = {
   id: "job.complete", heldType: "engine.job.complete", label: "Marking a job done", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkCompleteInput(payload); },
-  async stamp(env, v) { await planComplete(env, v); const material = v.material ?? await assumedFor(env, v.jobId); return { jobId: v.jobId, ...(material.length ? { material } : {}) }; },
-  async check(env, value) { await planComplete(env, value); await checkTaken(env, value); },
+  async stamp(env, v) { await planComplete(env, v); await checkAccounted(env, v); const material = v.material ?? await assumedFor(env, v.jobId); return { jobId: v.jobId, ...(material.length ? { material } : {}), ...(v.without?.length ? { without: v.without } : {}) }; },
+  async check(env, value) { await planComplete(env, value); await checkAccounted(env, value); await checkTaken(env, value); },
   async execute(env, v, c) { const r = await facts.completeJob(env, { ...v, material: v.material ?? [] }, ctxOf(c, "job.complete")); return { eventId: r.eventId }; },
 };
 export const jobSnagRaise: CapabilityContract<{ jobId: number; note: string }> = {

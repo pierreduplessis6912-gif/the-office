@@ -174,6 +174,8 @@ const MUTATIONS = [
   { suite: 'engine-stock-line.test.js', file: 'worker/src/engine/quote-order.ts', name: "line: what came back is ordered again", find: "(await stockForJob(env, jobId, null)).taken)", replace: "(await stockForJob(env, jobId, null)).issued)" },
   { suite: 'engine-stock-line.test.js', file: 'worker/src/engine/stock-line.ts', name: "line: a deposit that is not in counts as ordered for", find: "(w.what === \"material\" ? quotes : maybe).push", replace: "quotes.push" },
   { suite: 'engine-job-day.test.js', file: 'worker/src/engine/job-ready.ts', name: "day: a job of next week is said to lack things now", find: "j.scheduledOn > until || ", replace: "" },
+  { suite: 'engine-job-day.test.js', file: 'worker/src/engine/job-ready.ts', name: "done gap: the work is done without its delivery", find: "if (!open.length) return;", replace: "return;" },
+  { suite: 'engine-job-day.test.js', file: 'worker/src/engine/jobs.ts', name: "done gap: a payment passes the material by", find: "|| (invoiced > 0 && await materialUnsaid(env, jobId, docs))", replace: "" },
   { suite: 'engine-job-day.test.js', file: 'worker/src/engine/job-ready.ts', name: "day: free stock is not taken to be on the job", find: "?.keep ?? []) {", replace: "?.keep.slice(0, 0) ?? []) {" },
   { suite: 'engine-job-day.test.js', file: 'worker/src/engine/job-ready.ts', name: "day: late from the supplier is waited for", find: "due < today || due > from", replace: "false" },
   { suite: 'engine-job-day.test.js', file: 'worker/src/engine/job-ready.ts', name: "day: loaded in the meantime and taken twice", find: "if (v.material.some((l) => l.quantityMilli > 0 && !now.has(l.itemId)))", replace: "if (false)" },

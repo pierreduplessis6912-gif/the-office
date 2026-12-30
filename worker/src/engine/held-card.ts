@@ -370,9 +370,10 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     return { title: Object.keys(rest).length ? title : "Change your bank details", lines: [...await linesOf(names, rest, where), ...await accountLines(env, bankAccounts as PayAccount[] | null)] };
   }
   if (type === "engine.stock.order") return { title, lines: await stockOrderCard(env, payload as unknown as StockOrderInput, (minor) => money(minor, payload.currency), dateWords) };
-  if (type === "engine.job.complete" && Array.isArray(payload.material)) {   // what it was taken to have goes in the books with the same yes
+  if (type === "engine.job.complete" && (Array.isArray(payload.material) || Array.isArray(payload.without))) {   // what it was taken to have goes in the books with the same yes
     lines.push(...await linesOf(names, { jobId: payload.jobId }, where));
-    for (const [n, m] of (payload.material as Array<{ itemId: number; quantityMilli: number }>).entries()) { const i = await itemProfile(env, m.itemId); lines.push({ label: i?.name ?? `Item ${m.itemId}`, value: m.quantityMilli ? `${m.quantityMilli / 1000} ${i?.unit === "m2" ? "m²" : i?.unit ?? ""} went to it from your stock` : "None of it went to the job", at: `material.${n}` }); }
+    for (const [n, m] of ((payload.material ?? []) as Array<{ itemId: number; quantityMilli: number }>).entries()) { const i = await itemProfile(env, m.itemId); lines.push({ label: i?.name ?? `Item ${m.itemId}`, value: m.quantityMilli ? `${m.quantityMilli / 1000} ${i?.unit === "m2" ? "m²" : i?.unit ?? ""} went to it from your stock` : "None of it went to the job", at: `material.${n}` }); }
+    for (const id of (payload.without ?? []) as number[]) lines.push({ label: (await itemProfile(env, id))?.name ?? `Item ${id}`, value: "Never came to it: the job did without. An order for it stays open" });
     return { title, lines };
   }
   if (type === "engine.job.sourced") return { title, lines: await sourcedCard(env, payload as unknown as JobMaterialInput, dateWords) };

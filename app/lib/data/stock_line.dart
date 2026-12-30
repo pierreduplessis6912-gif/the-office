@@ -125,6 +125,13 @@ class StockLine {
   bool get empty => jobs.isEmpty && way.isEmpty && tasks.isEmpty && maybe.isEmpty;
 }
 
+/// What nobody has said anything about for one job (GET /engine/stock/line?job=N), what this person may say, and whether anything is out on it.
+({List<ShortLine> lines, bool mayReceive, bool maySource, bool out})? parseUnsaid(int status, Object? body) {
+  final r = status == 200 && body is Map ? body['result'] : null, may = r is Map ? r['may'] : null;
+  if (r is! Map || r['unsaid'] is! List) return null;
+  return (lines: _short(r['unsaid']), mayReceive: may is Map && may['receive'] == true, maySource: may is Map && may['source'] == true, out: _list(r['jobs']).any((j) => j is Map && _lines(j['lines']).any((l) => l.stage == Stage.out)));
+}
+
 List<Object?> _list(Object? v) => v is List ? v : const <Object?>[];
 int? _int(Object? v) => v is int ? v : null;
 String _s(Object? v) => v is String ? v : '';
@@ -133,6 +140,10 @@ Stage? _stage(Object? v) => Stage.values.where((s) => s.name == v).firstOrNull;
 List<LineOf> _lines(Object? v) => <LineOf>[
       for (final l in _list(v))
         if (l is Map && l['name'] is String && l['quantityMilli'] is int) LineOf(itemId: _int(l['itemId']) ?? 0, name: l['name'] as String, unit: _s(l['unit']), milli: l['quantityMilli'] as int, pack: packOf(l['pack']), stage: _stage(l['stage']) ?? Stage.way, orderId: _int(l['orderId']), forWho: l['forWho'] is String ? l['forWho'] as String : null, assumed: l['assumed'] == true),
+    ];
+List<ShortLine> _short(Object? v) => <ShortLine>[
+      for (final l in _list(v))
+        if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, chosen: l['chosen'] == true, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
     ];
 List<String> _names(Object? v) => _list(v).whereType<String>().toList();
 
@@ -148,10 +159,7 @@ StockLine? parseStockLine(int status, Object? body) {
     short: <ShortJob>[
       for (final j in _list(r['short']))
         if (j is Map && j['jobId'] is int)
-          ShortJob(jobId: j['jobId'] as int, customer: _s(j['customer']), what: _s(j['what']), from: _s(j['from']), started: j['started'] == true, lines: <ShortLine>[
-            for (final l in _list(j['lines']))
-              if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, chosen: l['chosen'] == true, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
-          ]),
+          ShortJob(jobId: j['jobId'] as int, customer: _s(j['customer']), what: _s(j['what']), from: _s(j['from']), started: j['started'] == true, lines: _short(j['lines'])),
     ],
     way: <WayOrder>[
       for (final o in _list(r['way']))

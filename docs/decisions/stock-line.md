@@ -82,3 +82,17 @@ Pierre, 2026-12-30, 10:13, with the page after a yes: "I dont see the source loc
 - It is a plan (`material.local`), recorded at once with who and when; it moves no stock and no money.
 
 Not done: by voice; "Got it" before a job is planned.
+
+## Done asks what became of the material
+Pierre, 2026-12-30, 14:53: "I found a bit of a disconnect, work can get done without delivery received, this is a gap, because the whole loading of stock and returning of stock for a job gets bypassed".
+
+He was right, in two ways. A job was marked done while its order was still out: nothing was booked to it, what it lacked left every list, and "Something came back" was refused because nothing had gone out. And a job whose balance was paid counted as done by itself once its days were over, so nobody was ever asked.
+
+- **A job is not marked done while its quotation still needs something nobody has spoken for** (engine refusal `material_open`, so by tap, by voice and through an assistant alike). Each thing is asked: **It came** (the ordinary delivery card, with photos and damage), **Got it elsewhere** (`job.sourced`, the slip carries the cost), or **Not used** (`without` on `job.complete`: said on the card, kept with the event; an order for it stays open and what arrives later is free stock).
+- **What came** is booked to the job by the same yes that says the work is done, as before.
+- **What came back is asked right after that yes**, not only in Stock.
+- **A payment no longer says that the work is done** when the quotation names products and none was ever booked to the job. Work with labour only is as it was.
+
+`job-ready.ts` (`unaccounted`, `checkAccounted`), `jobs.ts` (`materialUnsaid`), `app/lib/features/stock/work_done.dart`.
+
+Known: older jobs that were paid and never marked done come back into the list of open jobs once, if they had material. A job without a quotation has nothing to compare with, so nothing is asked. "The job did without the glue" cannot be said by voice yet. Not staged, not tried on a phone.
