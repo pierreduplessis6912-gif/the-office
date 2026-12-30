@@ -64,3 +64,6 @@ Pierre, 2026-12-30, 07:59, on the three questions: suppliers delivering straight
 By voice: "What must I get locally?", "What is missing for tomorrow's jobs?" (`stock.line`), "I got the glue for Ward's job" (`job.sourced`), "The Midland delivery went straight to Ward" (`delivery.arrive`).
 
 Not done, not proven: a stock count on the day of a job finds less than the books say until the job is marked done (load it by hand first, or count another day); a job without a quotation has nothing to compare with, so only what is kept for it is assumed; what is tracked by lot or serial number is still taken out by hand; there is no undo for "Got it". No real model has read these sentences and nothing of it was tried on a real phone.
+
+## Pass rule for the day of the job (written before the run)
+The same run (`line`), with six sentences more: what must be got locally, what tomorrow's jobs lack, trims that were got, trims still to get, a question about them, and a delivery that went straight to the customer. PASS = the rule above, and at least 5 of these 6, with no wrong card.
