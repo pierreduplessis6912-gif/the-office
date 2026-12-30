@@ -1,18 +1,23 @@
 {
- "commit": "4520421",
- "when": "2026-12-30T11:49:45.339224+00:00",
+ "commit": "9aa3294",
+ "when": "2026-12-30T13:03:06.706232+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_line_test.dart: the work is done: what never came is asked first, thing by thing (failed)",
+  "Expected: {'jobId': 2, 'without': [2, 4, 5]}",
+  "Actual: {'jobId': 2, 'lines': [{'itemId': 5, 'quantityMilli': 1000}]}",
+  "Which: is missing map key 'without'"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1071 tests passed."
+  "::error::1071 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
