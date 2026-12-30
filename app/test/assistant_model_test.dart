@@ -203,10 +203,10 @@ void main() {
       expect(parseInterpret(500, null).kind, AssistantKind.unusable);
     });
 
-    test('lists and text are bounded', () {
+    test('a list is kept whole (2026-12-30: rows after the fiftieth were dropped without a word), and long text is bounded', () {
       final many = <Object?>[for (var i = 1; i <= 200; i++) <String, Object?>{'id': i, 'name': 'Customer $i', 'roles': <Object?>['customer']}];
       final t = parseInterpret(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'parties.find'}, 'result': <String, Object?>{'parties': many}});
-      expect(t.parties.length, 50);
+      expect(t.parties.length, 200);
       final long = parseInterpret(200, <String, Object?>{'status': 'ok', 'understood': <String, Object?>{'capability': 'parties.find'}, 'result': <String, Object?>{'parties': <Object?>[<String, Object?>{'id': 1, 'name': 'x' * 5000, 'roles': <Object?>[]}]}});
       expect(long.parties.first.name.length, 400);
     });

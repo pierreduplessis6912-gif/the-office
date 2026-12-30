@@ -148,7 +148,7 @@ void main() {
       'count': 62,
     });
     final far = _ok(<String, Object?>{'jobs': [_job(5, 'Old work 5', overdue: true), <String, Object?>{..._job(300, 'Finished long ago', on: '2025-02-01'), 'status': 'done'}], 'count': 2});
-    await _room(tester, _JApi(<String, EngineResponse>{...fixtures, 'read:/engine/jobs?status=any&text=long%20ago': far}, _held, many));
+    await _room(tester, _JApi(<String, EngineResponse>{...fixtures, 'read:/engine/jobs?status=any&text=long+ago': far}, _held, many));
     expect(find.text('Overdue, the newest 2 of 61'), findsOneWidget);
     expect(find.byKey(const Key('job-row-97')), findsOneWidget);
     expect(find.byKey(const Key('job-row-98')), findsOneWidget);
