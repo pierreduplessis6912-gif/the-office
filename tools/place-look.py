@@ -7,6 +7,8 @@ ASK = [("sea view sez", "sezela"), ("umhlanga rocks dri", "umhlanga"), ("12 comm
 results, crash = [], None
 try:
     urllib.request.urlopen(urllib.request.Request(BASE + "/debug/create-membership", data=json.dumps({"google_email": f"staging-orbmodel-owner-{RUN}@example.com", "role": "owner"}).encode(), headers=ADMIN, method="POST"), timeout=60).read()
+    for path in ("/admin/engine/provision-sample", "/admin/engine/refresh-available"):   # the street search belongs to the engine, so the fresh business has to be on it first
+        urllib.request.urlopen(urllib.request.Request(BASE + path, data=json.dumps({"confirm": BIZ}).encode(), headers=ADMIN, method="POST"), timeout=120).read()
     for typed, want in ASK:
         t0 = time.time(); r = urllib.request.urlopen(urllib.request.Request(BASE + "/engine/business/place?typing=" + urllib.parse.quote(typed), headers={"Cookie": COOKIE, "User-Agent": "curl/8.5.0"}), timeout=60); found = json.loads(r.read())["result"]["found"]
         results.append({"id": typed, "typed": typed, "found": [f["address"] for f in found], "passed": any(want in f["address"].lower() for f in found), "wrong": False, "ms": int((time.time() - t0) * 1000)}); time.sleep(1.2)   # the service asks for no more than about one a second
