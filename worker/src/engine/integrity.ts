@@ -153,6 +153,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "item.sort": { creates: null, note: "products a person said are the same sort of thing, whoever sells them: a name and the products, the latest per sort standing: an event only (sorts.ts)" },
   "item.sort_no": { creates: null, note: "two ranges a person said are not the same sort, so that it is not asked again: an event only (sorts.ts)" },
   "item.priced": { creates: null, note: "a selling price is set for an item from an effective date: an event only, the price list is derived (stock.ts)" },
+  "job.sourced": { creates: null, note: "somebody got material for a job from a shop close by: what and how much, so that it is not ordered or missed again; what it cost comes with its slip" },
   "stock.job_answered": { creates: null, note: "what came back from a job was asked and answered (nothing, or how much of what); the returns themselves are their own stock.returned events" },
   "stock.returned": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in that returns issued goods at the original cost of the issue it reverses" },
   "stock.written_down": { creates: "stock_move", note: "one eng_stock_move of kind adjust_out or adjust_in: the two halves of a write-down (the stock out at its carrying value and back in at the lower one). The second says by how much, why and on what evidence" },

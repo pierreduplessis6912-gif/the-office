@@ -1081,7 +1081,7 @@ export async function reorderSuggestions(env: Env): Promise<ReorderSuggestion[]>
 }
 
 /** What stock a job has taken and what is held for it. A row is tied by the job's RECORD (its id was named when the stock was issued or held: tied "job") or, for older rows that only named it, by the job's reference (tied "name"). Issues that were reversed do not count. */
-export interface JobStock { issued: Array<{ moveId: number; itemId: number; name: string; unit: string; quantityMilli: number; valueMinor: number; occurredOn: string; tied: "job" | "name" }>; held: Array<{ reservationId: number; itemId: number; name: string; unit: string; quantityMilli: number; remainingMilli: number; tied: "job" | "name" }>; costMinor: number; /** All that was ever taken, also what came back: what the job still needs is not asked for twice. */ taken: Array<{ itemId: number; quantityMilli: number }> }
+export interface JobStock { issued: Array<{ moveId: number; itemId: number; name: string; unit: string; quantityMilli: number; valueMinor: number; occurredOn: string; tied: "job" | "name" }>; held: Array<{ reservationId: number; itemId: number; name: string; unit: string; quantityMilli: number; remainingMilli: number; tied: "job" | "name" }>; costMinor: number; /** All that was ever taken, also what came back, and what was got from a shop: what the job still needs is not asked for twice. */ taken: Array<{ itemId: number; quantityMilli: number }> }
 interface IssueRow { id: number; item_id: number; name: string; unit: string; quantity_milli: number; value_minor: number; occurred_on: string; job_ref: string | null; job_id: number | null }
 export async function stockForJob(env: Env, jobId: number, reference: string | null): Promise<JobStock> {
   const ref = reference && reference.trim() ? reference.trim().toLowerCase() : null;
@@ -1104,5 +1104,6 @@ export async function stockForJob(env: Env, jobId: number, reference: string | n
     const it = await itemProfile(env, r.itemId);
     held.push({ reservationId: r.id, itemId: r.itemId, name: it ? it.name : `Item ${r.itemId}`, unit: it ? it.unit : "", quantityMilli: r.quantityMilli, remainingMilli: r.remainingMilli, tied: (byId ? "job" : "name") as "job" | "name" });
   }
-  return { issued, held, costMinor: issued.reduce((sum, r) => sum + r.valueMinor, 0), taken: mine.map((r) => ({ itemId: r.item_id, quantityMilli: r.quantity_milli })) };
+  const local = (await eventsAbout(env, "job.sourced", "jobId", jobId)).flatMap((e) => (JSON.parse(e.payload_json) as { lines: Array<{ itemId: number; quantityMilli: number }> }).lines);   // got from a shop close by (job-ready.ts)
+  return { issued, held, costMinor: issued.reduce((sum, r) => sum + r.valueMinor, 0), taken: [...mine.map((r) => ({ itemId: r.item_id, quantityMilli: r.quantity_milli })), ...local] };
 }

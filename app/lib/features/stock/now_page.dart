@@ -11,6 +11,7 @@ import '../../engine/engine_api.dart';
 import '../../engine/job_page.dart' show openJob;
 import '../../engine/record_page.dart' show RecordPage;
 import 'order_page.dart';
+import 'short_page.dart';
 import 'stage_page.dart';
 import 'stock_acts.dart';
 
@@ -26,7 +27,7 @@ String standsWords(JobMaterial j) => j.done
         Stage.order => '${j.at(Stage.order).length} still to order',
         Stage.way => '${j.at(Stage.way).length} on the way',
         Stage.here => 'Everything is here',
-        Stage.out => 'Loaded',
+        Stage.out => j.lines.any((l) => l.assumed) ? 'With the job' : 'Loaded',
       };
 
 class StockNow extends StatefulWidget {
@@ -71,7 +72,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
           head: switch (t.due) { 'today' => '${t.supplier} delivers today', 'late' => '${t.supplier} is late', _ => 'Waiting for ${t.supplier}' },
           under: '${order[0].toUpperCase()}${order.substring(1)}, for ${namesOf(t.forWho, shelf: t.shelf)}.${t.due == 'late' && t.on != null ? ' It was due ${plain(t.on!)}.' : ''}',
           button: 'It came', next: 'The ${t.supplier} delivery came', go: () => itCame(context, api, id)),
-      'load' when id != null && l.mayMove => (head: '${t.customer}, ${t.on == null ? 'no day yet' : _day(t.on!)}', under: '${plain(t.what)}. Everything for it is here.', button: 'Load it', next: 'Load ${t.customer}\'s job', go: () => loadTheJob(context, api, id)),
+      'short' => (head: '${t.customer}, ${t.on == null ? 'no day yet' : _day(t.on!)}', under: 'Not here: ${namesOf(<String>[for (final n in t.forWho) plain(n)])}.${t.local == 0 ? '' : t.local == t.things ? ' Get it locally.' : ' Get some of it locally.'}', button: 'See it', next: 'What is missing for the jobs', go: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShortPage(api: api)))),
       'order' when l.mayOrder => (head: '${t.things} ${t.things == 1 ? 'thing' : 'things'} to order', under: 'For ${namesOf(t.forWho, shelf: t.shelf)}.', button: 'Order', next: t.things == 1 ? 'Order what is needed' : 'Order all ${t.things}', go: _order),
       'back' when id != null && l.mayMove => (head: '${t.customer}\'s job is finished', under: 'Did any of the material come back?', button: 'Say what', next: 'What came back from ${t.customer}?', go: () => whatCameBack(context, api, id)),
       _ => null,

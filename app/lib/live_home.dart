@@ -60,6 +60,7 @@ import 'features/orb_loop/approvals_page.dart';
 import 'features/orb_loop/loop_screen.dart';
 import 'features/people/people_page.dart';
 import 'features/quoting/after_yes_page.dart';
+import 'features/stock/short_page.dart';
 import 'features/quoting/quote_maker_page.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
@@ -146,6 +147,7 @@ class LiveHome {
 RecordDoor homeDoor(EngineApi api) => (kind, id) => switch (kind) {
       'quote' => api is QuoteReopenApi && api is QuoteDraftApi ? QuoteMakerPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
       'after_yes' => api is AfterYesApi ? AfterYesPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
+      'short' => ShortPage(api: api),
       'bank_accounts' => RoomPage(name: 'Where customers pay', from: 'Settings', tabs: [RoomTab('page', 'Where customers pay', (_) => PayAccountsPage(api: api))]),
       _ => recordDoorFor(api)(kind, id),
     };
@@ -220,7 +222,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
       RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
     ]),
     attention: (a, _) => RoomPage(name: 'What needs attention', tabs: [
-      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => i.refKind == 'after_yes' ? homeDoor(a)('after_yes', i.refId!)! : door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
+      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => i.kind == 'material_short' ? ShortPage(api: a) : i.refKind == 'after_yes' ? homeDoor(a)('after_yes', i.refId!)! : door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
       RoomTab('review', 'Review my business', (_) => ReviewRoom(api: a)),
     ]),
     settings: (a, _) => SettingsPage(api: a, summary: summary, news: news, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [

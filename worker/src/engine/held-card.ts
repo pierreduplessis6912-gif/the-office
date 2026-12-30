@@ -8,7 +8,7 @@ import { bankAccounts } from "./bank-accounts";
 import { STANDARD_RATE_BP, businessProfile } from "./business";
 import { readDraft } from "./drafts";
 import { editableFields, type CardField } from "./card-edit";
-import { arrivalWords, fillChoices, type ArrivalInput, type ArrivalPlanLine } from "./deliveries";
+import { arrivalWords, fillChoices, PLACES, type ArrivalInput, type ArrivalPlanLine } from "./deliveries";
 import { PAPER, pagesOf, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
 import { seenMark } from "./seen";
 import type { PriceListInput } from "./price-list";
@@ -21,7 +21,8 @@ import { claimOfAction } from "./pay-claims";
 import { accountLines, payWarning } from "./pay-to";
 import { orderCard, type OrderAllInput } from "./quote-order";
 import { kindsOnCard, photoWords, type PhotoKind, type PhotoOf } from "./delivery-photos";
-import { materialCard, type JobMaterialInput } from "./job-material";
+import { itemProfile } from "./stock";
+import { materialCard, sourcedCard, type JobMaterialInput } from "./job-material";
 import { stockOrderCard, type StockOrderInput } from "./stock-order";
 import { checkPricesAre, lineWords, quoteTotals, spokenCard, spokenChoices, type SpokenQuote } from "./spoken-quote";
 import { quotationLines, quotationSummary } from "./quotations";
@@ -67,7 +68,7 @@ export const TITLES: Record<string, string> = {
   "engine.case.edit": "Correct a service case", "engine.asset.edit": "Correct a vehicle or tool", "engine.case.open": "Open a service case", "engine.case.assign": "Put someone on a service case", "engine.case.resolve": "Close a service case",
   "engine.asset.register": "Add a vehicle or tool", "engine.asset.service": "Record a service", "engine.asset.retire": "A vehicle or tool is gone", "engine.timeoff.record": "Record time off", "engine.timeoff.cancel": "Cancel time off",
   "engine.item.create": "Add a stock item", "engine.item.revise": "Change a stock item", "engine.item.price": "Set a selling price", "engine.location.create": "Add a place for stock", "engine.stock.receive": "Put goods into stock",
-  "engine.stock.issue": "Take stock out", "engine.stock.order": "Order what is needed", "engine.job.load": "Load the job", "engine.job.returned": "What came back", "engine.stock.transfer": "Move stock", "engine.stock.relot": "Split a lot", "engine.stock.adjust": "Adjust stock", "engine.stock.reverse": "Undo a stock movement", "engine.stock.reserve": "Set stock aside",
+  "engine.stock.issue": "Take stock out", "engine.stock.order": "Order what is needed", "engine.job.load": "Load the job", "engine.job.returned": "What came back", "engine.job.sourced": "Got it locally", "engine.stock.transfer": "Move stock", "engine.stock.relot": "Split a lot", "engine.stock.adjust": "Adjust stock", "engine.stock.reverse": "Undo a stock movement", "engine.stock.reserve": "Set stock aside",
   "engine.stock.release": "Let go of stock set aside", "engine.stock.return": "Take returned goods back",
 };
 
@@ -359,7 +360,8 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     const a = payload as unknown as Required<ArrivalInput>;
     lines.push({ label: "Order", value: (await names.document(a.orderId)) ?? `#${a.orderId}` }, { label: "Date", value: dateWords(a.receivedOn), at: "receivedOn" });
     a.plan.forEach((p, i) => lines.push({ label: p.description, value: arrivalWords(p, a.lines[i]), at: `lines.${i}` }));
-    if (a.locationId !== null) lines.push({ label: "Goes into", value: (await names.place(a.locationId)) ?? `#${a.locationId}`, at: "locationId" });
+    if (a.to !== undefined) lines.push({ label: "Delivered to", value: PLACES[a.to], at: "to" });
+    if (a.locationId !== null) lines.push({ label: a.to === "job" ? "Booked through" : "Goes into", value: (await names.place(a.locationId)) ?? `#${a.locationId}`, at: "locationId" });
     lines.push({ label: "Delivery note number", value: a.deliveryNote || "None", at: "deliveryNote" }, { label: "Note", value: a.note || "None", at: "note" });
     return { title, lines, photos: a.photos, ...photoCard(a.photos, a.photoOf, a.plan, false) };
   }
@@ -368,6 +370,12 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     return { title: Object.keys(rest).length ? title : "Change your bank details", lines: [...await linesOf(names, rest, where), ...await accountLines(env, bankAccounts as PayAccount[] | null)] };
   }
   if (type === "engine.stock.order") return { title, lines: await stockOrderCard(env, payload as unknown as StockOrderInput, (minor) => money(minor, payload.currency), dateWords) };
+  if (type === "engine.job.complete" && Array.isArray(payload.material)) {   // what it was taken to have goes in the books with the same yes
+    lines.push(...await linesOf(names, { jobId: payload.jobId }, where));
+    for (const [n, m] of (payload.material as Array<{ itemId: number; quantityMilli: number }>).entries()) { const i = await itemProfile(env, m.itemId); lines.push({ label: i?.name ?? `Item ${m.itemId}`, value: m.quantityMilli ? `${m.quantityMilli / 1000} ${i?.unit === "m2" ? "m²" : i?.unit ?? ""} went to it from your stock` : "None of it went to the job", at: `material.${n}` }); }
+    return { title, lines };
+  }
+  if (type === "engine.job.sourced") return { title, lines: await sourcedCard(env, payload as unknown as JobMaterialInput, dateWords) };
   if (type === "engine.job.load" || type === "engine.job.returned") return { title, lines: await materialCard(env, payload as unknown as JobMaterialInput, type === "engine.job.returned", dateWords) };
   if (type === "engine.quotation.order") return { title, lines: await orderCard(env, payload as unknown as OrderAllInput, (minor) => money(minor, payload.currency), dateWords) };
   if (type === "engine.quotation.invoice") {   // which part it is, then the invoice itself

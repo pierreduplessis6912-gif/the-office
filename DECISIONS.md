@@ -57,6 +57,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Not done, not proven](docs/decisions/stock-line.md) (new)
 - [Pass rule for the real-model run (written before the run)](docs/decisions/stock-line.md) (new)
 - [The real-model run (run 52615675998, 2026-12-29)](docs/decisions/stock-line.md) (new)
+- [Assumed on the day](docs/decisions/stock-line.md) (new)
 
 ### [on-the-map](docs/decisions/on-the-map.md): An address is a place on the map: a tap opens it, a pasted location is the exact spot, and it can be asked and said (4 sections, listed 2026-12-29)
 

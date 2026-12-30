@@ -9,6 +9,7 @@ import { partyProfile } from "./parties";
 import { receiptsOf, allOrders, checkShortText, orderProgress, orderSummary, planReceipt } from "./purchasing";
 import { checkPhotoOf, kindsFor, photosOf, type PhotoKind, type PhotoOf } from "./delivery-photos";
 import { allLocations, requireItem, requireLocation } from "./stock";
+import { jobLines } from "./job-ready";
 import { convertQuantity, resolveUnit } from "./units";
 
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -21,23 +22,26 @@ const say = (milli: number, unit: string | null): string => `${milli / 1000}${un
 export const MAX_PHOTOS = 10;
 /** What happened to goods that were damaged or wrong. "" is the answer while nothing was. */
 export const FATES: Record<string, string> = { "": "Nothing was wrong", sent_back: "Sent back with the driver", kept: "Kept, to claim" };
+/** Where the driver took it. */
+export const PLACES: Record<string, string> = { here: "Here, to us", job: "Straight to the job" };
 /** arrivedMilli is everything that came for the order line; badMilli is how much of that was damaged or wrong. */
 export interface ArrivalLine { lineNo: number; arrivedMilli: number; badMilli: number; fate: string; note: string }
-export interface ArrivalPlanLine { lineNo: number; description: string; unit: string | null; expectedMilli: number; arrivedMilli: number; badMilli: number; goodMilli: number; stock: "in" | "lot" | "no_place" | "not_stock" }
-export interface ArrivalInput { orderId: number; receivedOn: string; locationId: number | null; lines?: ArrivalLine[]; deliveryNote: string; note: string; photos: number[]; /** What each of them shows (delivery-photos.ts). */ photoOf?: PhotoOf; plan?: ArrivalPlanLine[]; basedOn?: { orderVersion: number } }
+export interface ArrivalPlanLine { lineNo: number; description: string; unit: string | null; expectedMilli: number; arrivedMilli: number; badMilli: number; goodMilli: number; stock: "in" | "job" | "lot" | "no_place" | "not_stock" }
+export interface ArrivalInput { orderId: number; receivedOn: string; locationId: number | null; /** Where the driver took it; only on an order with something for a planned job. */ to?: "here" | "job"; lines?: ArrivalLine[]; deliveryNote: string; note: string; photos: number[]; /** What each of them shows (delivery-photos.ts). */ photoOf?: PhotoOf; plan?: ArrivalPlanLine[]; basedOn?: { orderVersion: number } }
 
 const optionalText = (v: unknown, label: string, max: number): Checked<string> => (v === undefined || v === "" ? { ok: true, value: "" } : checkShortText(v, label, max));
 export function checkArrival(v: unknown): Checked<ArrivalInput> {
   if (!isObj(v)) return { ok: false, reason: "the delivery must be an object" };
-  const stray = Object.keys(v).find((k) => !["orderId", "receivedOn", "locationId", "lines", "deliveryNote", "note", "photos", "photoOf", "plan", "basedOn"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of a delivery` };
+  const stray = Object.keys(v).find((k) => !["orderId", "receivedOn", "locationId", "to", "lines", "deliveryNote", "note", "photos", "photoOf", "plan", "basedOn"].includes(k)); if (stray) return { ok: false, reason: `${stray} is not a field of a delivery` };
   if (!whole(v.orderId, 1)) return { ok: false, reason: "orderId must be a record number" };
   const d = checkDate(v.receivedOn, "receivedOn"); if (!d.ok) return d;
   if (v.locationId !== undefined && v.locationId !== null && !whole(v.locationId, 1)) return { ok: false, reason: "locationId must be a record number" };
+  if (v.to !== undefined && v.to !== "here" && v.to !== "job") return { ok: false, reason: "to must be here or job" };
   const dn = optionalText(v.deliveryNote, "The delivery note number", 60); if (!dn.ok) return dn;
   const note = optionalText(v.note, "The note", 500); if (!note.ok) return note;
   const photos = v.photos ?? [];
   if (!Array.isArray(photos) || photos.length > MAX_PHOTOS || photos.some((p) => !whole(p, 1)) || new Set(photos).size !== photos.length) return { ok: false, reason: `photos must be a list of at most ${MAX_PHOTOS} kept photos, each once` };
-  const out: ArrivalInput = { orderId: v.orderId, receivedOn: d.value, locationId: (v.locationId as number | null | undefined) ?? null, deliveryNote: dn.value, note: note.value, photos: photos as number[] };
+  const out: ArrivalInput = { orderId: v.orderId, receivedOn: d.value, locationId: (v.locationId as number | null | undefined) ?? null, deliveryNote: dn.value, note: note.value, photos: photos as number[], ...(v.to !== undefined ? { to: v.to as "here" | "job" } : {}) };
   if (v.photoOf !== undefined) { const of = checkPhotoOf(v.photoOf, out.photos); if (!of) return { ok: false, reason: "photoOf must say what a photo shows: signed, damage or damage:<line>" }; if (Object.keys(of).length) out.photoOf = of; }
   if (v.lines !== undefined) {
     if (!Array.isArray(v.lines) || v.lines.length === 0 || v.lines.length > 100) return { ok: false, reason: "lines must be a list of 1 to 100 order lines, or left out when everything arrived" };
@@ -82,7 +86,7 @@ async function usualPlace(env: Env): Promise<number | null> {
 }
 
 /** What approving would do. Everything is checked against the order as it is now. */
-export async function planArrival(env: Env, input: ArrivalInput): Promise<{ lines: ArrivalLine[]; locationId: number | null; plan: ArrivalPlanLine[] }> {
+export async function planArrival(env: Env, input: ArrivalInput): Promise<{ lines: ArrivalLine[]; locationId: number | null; plan: ArrivalPlanLine[]; to?: "here" | "job" }> {
   if (!(await orderSummary(env, input.orderId))) throw new EngineError("not_found", "There is no such purchase order.");
   const progress = await orderProgress(env, input.orderId), waiting = progress.filter((p) => p.remainingMilli > 0);
   // the order must still be open and the date must fit it, also when nothing that came was any good: the receipt's own rules answer that
@@ -92,7 +96,8 @@ export async function planArrival(env: Env, input: ArrivalInput): Promise<{ line
   const locationId = input.locationId ?? await usualPlace(env);
   if (locationId !== null) await requireLocation(env, locationId);
   await requirePhotos(env, input.photos);
-  const plan: ArrivalPlanLine[] = [];
+  const plan: ArrivalPlanLine[] = [], jobs = await jobLines(env, input.orderId), to = jobs.size ? input.to ?? "here" : undefined;
+  if (input.to === "job" && !lines.some((l) => l.arrivedMilli > 0 && jobs.has(l.lineNo))) throw new EngineError("invalid_input", "Nothing on this delivery is for a job that is planned, so it cannot have gone straight to one.");
   for (const l of lines) {
     const p = progress.find((x) => x.lineNo === l.lineNo);
     if (!p) throw new EngineError("invalid_input", `The order has no line ${l.lineNo}.`);
@@ -101,13 +106,13 @@ export async function planArrival(env: Env, input: ArrivalInput): Promise<{ line
     let stock: ArrivalPlanLine["stock"] = "not_stock";
     if (p.itemId !== null) {
       const item = await requireItem(env, p.itemId);
-      stock = item.card.tracksLots ? "lot" : locationId === null ? "no_place" : "in";
+      stock = item.card.tracksLots ? "lot" : locationId === null ? "no_place" : to === "job" && jobs.has(l.lineNo) ? "job" : "in";
       const u = p.unit === null ? "stock" : resolveUnit(item, p.unit);
-      if (stock === "in" && good > 0 && u !== null && u !== "stock") { const c = convertQuantity(good, u.factorMicro); if (!c.ok) throw new EngineError("invalid_input", `${p.description}: ${c.reason}.`); }
+      if ((stock === "in" || stock === "job") && good > 0 && u !== null && u !== "stock") { const c = convertQuantity(good, u.factorMicro); if (!c.ok) throw new EngineError("invalid_input", `${p.description}: ${c.reason}.`); }
     }
     plan.push({ lineNo: l.lineNo, description: p.description, unit: p.unit, expectedMilli: p.remainingMilli, arrivedMilli: l.arrivedMilli, badMilli: l.badMilli, goodMilli: good, stock });
   }
-  return { lines, locationId, plan };
+  return { lines, locationId, plan, ...(to ? { to } : {}) };
 }
 
 /** One line of the card: what came, what was wrong with it, what goes into stock and what is still to come. */
@@ -117,6 +122,7 @@ export function arrivalWords(p: ArrivalPlanLine, l: { fate: string; note: string
   const parts = [`${say(p.arrivedMilli, p.unit)} arrived`];
   if (p.badMilli > 0) parts.push(`${say(p.badMilli, null)} damaged or wrong, ${l.fate === "kept" ? "kept to claim" : "sent back"}${note}`);
   if (p.goodMilli > 0 && p.stock === "in") parts.push(`${p.badMilli > 0 ? `${say(p.goodMilli, null)} ` : ""}into stock`);
+  if (p.goodMilli > 0 && p.stock === "job") parts.push("straight to the job");
   if (p.goodMilli > 0 && p.stock === "lot") parts.push("not in stock yet: it needs its lot number");
   if (p.goodMilli > 0 && p.stock === "no_place") parts.push("not in stock yet: there is no stock place");
   if (still) parts.push(still);
@@ -127,7 +133,7 @@ export async function fillChoices(env: Env, fields: CardField[]): Promise<CardFi
   const out: CardField[] = [];
   for (const f of fields) {
     if (f.kind !== "choice") { out.push(f); continue; }
-    const options = f.path.endsWith(".fate") ? Object.entries(FATES).map(([value, label]) => ({ value, label })) : (await allLocations(env)).map((p) => ({ value: String(p.id), label: p.name }));
+    const options = f.path === "to" ? Object.entries(PLACES).map(([value, label]) => ({ value, label })) : f.path.endsWith(".fate") ? Object.entries(FATES).map(([value, label]) => ({ value, label })) : (await allLocations(env)).map((p) => ({ value: String(p.id), label: p.name }));
     if (options.length > 0) out.push({ ...f, options });
   }
   return out;

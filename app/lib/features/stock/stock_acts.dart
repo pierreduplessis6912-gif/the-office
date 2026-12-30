@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/photo_kinds.dart';
+import '../../data/stock_line.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openShareSheet;
 import '../../engine/record_page.dart' show RecordPage;
@@ -34,6 +35,12 @@ Future<void> itCame(BuildContext context, EngineApi api, int orderId) async {
 /// Everything that is kept for the job, on one card, where an amount can still be changed.
 Future<void> loadTheJob(BuildContext context, EngineApi api, int jobId) async {
   final sent = await sendAndDecide(context, api, 'job.load', <String, Object?>{'jobId': jobId}, 'Load the job', failed: 'The Office could not take that. Try again.');
+  if (context.mounted) _tell(context, sent);
+}
+
+/// Somebody has it, from a shop close by. What it cost comes with the slip.
+Future<void> gotLocally(BuildContext context, EngineApi api, int jobId, LineOf l) async {
+  final sent = await sendAndDecide(context, api, 'job.sourced', <String, Object?>{'jobId': jobId, 'lines': <Object?>[<String, Object?>{'itemId': l.itemId, 'quantityMilli': l.milli}]}, 'Got it locally', failed: 'The Office could not take that. Try again.');
   if (context.mounted) _tell(context, sent);
 }
 

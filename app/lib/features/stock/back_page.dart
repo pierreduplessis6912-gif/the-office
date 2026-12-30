@@ -48,10 +48,12 @@ class _BackPageState extends State<BackPage> {
     });
   }
 
+  /// Full boxes only: what was opened is not counted as stock.
+  int _most(LineOf l) => l.pack == null ? l.milli : l.milli - l.milli % l.pack!.holdsMilli;
+
   void _step(LineOf l, int by) {
     final one = l.pack?.holdsMilli ?? 1000, now = _back[l.itemId] ?? 0;
-    // whole boxes, and the last tap up is whatever is left
-    setState(() => _back[l.itemId] = (by > 0 ? now + one : (now % one == 0 ? now - one : now - now % one)).clamp(0, l.milli));
+    setState(() => _back[l.itemId] = (now + by * one).clamp(0, _most(l)));
   }
 
   Future<void> _send() async {
@@ -87,10 +89,10 @@ class _BackPageState extends State<BackPage> {
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(plain(l.name), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    AmountStep(id: '${l.itemId}', said: '${l.words} went out', words: (_back[l.itemId] ?? 0) == 0 ? 'None' : amountWords(_back[l.itemId]!, l.unit, l.pack), onLess: (_back[l.itemId] ?? 0) == 0 ? null : () => _step(l, -1), onMore: (_back[l.itemId] ?? 0) >= l.milli ? null : () => _step(l, 1)),
+                    AmountStep(id: '${l.itemId}', said: '${l.words} went out', words: (_back[l.itemId] ?? 0) == 0 ? 'None' : amountWords(_back[l.itemId]!, l.unit, l.pack), onLess: (_back[l.itemId] ?? 0) == 0 ? null : () => _step(l, -1), onMore: (_back[l.itemId] ?? 0) >= _most(l) ? null : () => _step(l, 1)),
                   ]),
                 ),
-              if (out != null && out.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('It goes back on your shelf and off what the job cost.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+              if (out != null && out.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Full boxes only: what was opened is not counted. It goes back on your shelf and off what the job cost.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
               if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('back-problem'), style: const TextStyle(color: OfficeColors.orb))),
             ]),
           ),

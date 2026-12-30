@@ -24,6 +24,7 @@ import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from ".
 import { planCancel, planOrder, planReceipt, receiptInfo, receiptLineSource, type ReceiptLineInput } from "./purchasing";
 import { keepArrived } from "./quote-order";
 import { planLaterPhoto, type LaterPhoto } from "./delivery-photos";
+import { bookBeforeBack, planSourced, takeAssumed, takeStraight } from "./job-ready";
 import { backFromJob, loadJob, type JobMaterialInput } from "./job-material";
 import { makeStockOrder, type StockOrderInput } from "./stock-order";
 import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
@@ -52,7 +53,7 @@ import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
 import { planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLeadEdit, planLose, planWin, type LeadInput } from "./leads";
-import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type JobInput, type ScheduleInput, type TimeLogInput } from "./jobs";
+import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type CompleteInput, type JobInput, type ScheduleInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
 
@@ -194,8 +195,8 @@ export async function cancelJob(env: Env, input: { jobId: number; reason: string
   });
 }
 
-export async function completeJob(env: Env, input: { jobId: number }, ctx: Ctx): Promise<{ eventId: number }> {
-  return inTransaction(env, async (tx) => { const p = await planComplete(tx, input); return { eventId: await appendEvent(tx, "job.completed", ctx, { jobId: p.jobId }) }; });
+export async function completeJob(env: Env, input: CompleteInput, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planComplete(tx, input); await takeAssumed(tx, p.jobId, input.material, ctx); return { eventId: await appendEvent(tx, "job.completed", ctx, { jobId: p.jobId }) }; });
 }
 export async function logJobTime(env: Env, input: TimeLogInput, ctx: Ctx): Promise<{ eventId: number; timeId: number }> {
   return inTransaction(env, async (tx) => { const p = await planTimeLog(tx, input); const eventId = await appendEvent(tx, "job.time_logged", ctx, { ...p }); return { eventId, timeId: eventId }; });
@@ -907,8 +908,9 @@ export async function receiveDelivery(env: Env, input: DeliveryInput, ctx: Ctx):
 /** ALL OF IT AT ONCE (docs/decisions/stock-line.md): the orders for what quotes and the shelf need; a job's material loaded; and what came back, with that it was asked and answered. Each one unit: all of it or none of it. */
 export const orderStock = (env: Env, input: StockOrderInput, ctx: Ctx) => inTransaction(env, (tx) => makeStockOrder(tx, input, ctx));
 export const loadJobMaterial = (env: Env, input: JobMaterialInput, ctx: Ctx) => inTransaction(env, (tx) => loadJob(tx, input, ctx));
+export const sourcedForJob = (env: Env, input: JobMaterialInput, ctx: Ctx) => inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "job.sourced", ctx, { jobId: input.jobId, on: input.on, lines: (await planSourced(tx, input)).filter((l) => l.quantityMilli > 0) }) }));
 export async function jobMaterialBack(env: Env, input: JobMaterialInput, ctx: Ctx): Promise<{ eventId: number }> {
-  return inTransaction(env, async (tx) => { const lines = await backFromJob(tx, input, ctx); return { eventId: await appendEvent(tx, "stock.job_answered", ctx, { jobId: input.jobId, answeredOn: input.on, lines }) }; });
+  return inTransaction(env, async (tx) => { await bookBeforeBack(tx, input.jobId, ctx); const lines = await backFromJob(tx, input, ctx); return { eventId: await appendEvent(tx, "stock.job_answered", ctx, { jobId: input.jobId, answeredOn: input.on, lines }) }; });
 }
 
 /** A DELIVERY ARRIVED (deliveries.ts): the good goods are received on the order and put into stock, and what was damaged or wrong is kept with why, what happened to it and the photos. One unit: all of it or none of it. */
@@ -918,10 +920,11 @@ export async function recordArrival(env: Env, input: ArrivalInput, ctx: Ctx): Pr
     let receiptId: number | null = null, moveIds: number[] = [];
     if (good.length > 0) {   // when nothing that came was any good there is no goods receipt: the order simply still waits
       receiptId = (await receiveGoods(tx, { orderId: input.orderId, receivedOn: input.receivedOn, lines: good.map((l) => ({ lineNo: l.lineNo, quantityMilli: l.goodMilli })), deliveryNote: input.deliveryNote || null, note: input.note || null }, ctx)).documentId;
-      const stock = good.map((l, i) => ({ lineNo: i + 1, quantityMilli: l.goodMilli, into: l.stock === "in" })).filter((l) => l.into).map(({ lineNo, quantityMilli }) => ({ lineNo, quantityMilli }));   // a receipt numbers its own lines 1, 2, 3
+      const stock = good.map((l, i) => ({ lineNo: i + 1, quantityMilli: l.goodMilli, into: l.stock === "in" || l.stock === "job" })).filter((l) => l.into).map(({ lineNo, quantityMilli }) => ({ lineNo, quantityMilli }));   // a receipt numbers its own lines 1, 2, 3
       if (stock.length > 0 && p.locationId !== null) moveIds = (await receiveDelivery(tx, { receiptId, locationId: p.locationId, receivedOn: input.receivedOn, lines: stock }, ctx)).moveIds;
+      const straight = good.filter((l) => l.stock === "job"); if (straight.length) await takeStraight(tx, input.orderId, straight.map((l) => ({ lineNo: l.lineNo, quantityMilli: l.goodMilli })), input.receivedOn, ctx);
     }
-    const eventId = await appendEvent(tx, "delivery.arrived", ctx, { orderId: input.orderId, receiptId, receivedOn: input.receivedOn, deliveryNote: input.deliveryNote, note: input.note, photos: input.photos, ...(input.photoOf ? { photoOf: input.photoOf } : {}), lines: p.plan.map((l) => ({ ...l, fate: says.get(l.lineNo)?.fate ?? "", note: says.get(l.lineNo)?.note ?? "" })) });
+    const eventId = await appendEvent(tx, "delivery.arrived", ctx, { orderId: input.orderId, receiptId, receivedOn: input.receivedOn, deliveryNote: input.deliveryNote, note: input.note, photos: input.photos, ...(input.to === "job" ? { to: input.to } : {}), ...(input.photoOf ? { photoOf: input.photoOf } : {}), lines: p.plan.map((l) => ({ ...l, fate: says.get(l.lineNo)?.fate ?? "", note: says.get(l.lineNo)?.note ?? "" })) });
     return { receiptId, moveIds, eventId };
   });
 }

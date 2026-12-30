@@ -181,6 +181,7 @@ function catalogue(): Entry[] {
     speechEntry("delivery.arrive"),
     speechEntry("job.load"),
     speechEntry("job.returned"),
+    speechEntry("job.sourced"),
     speechEntry("stock.order"),
     speechEntry("job.place"),
     speechEntry("records.find"),

@@ -1,6 +1,7 @@
 // A JOB'S MATERIAL, ALL AT ONCE (docs/decisions/stock-line.md). Pierre, 2026-12-29: "the ordering of stock, the receiving of stock the issuing of stock, all of it feels disjointed". What is kept for a job is loaded in one approval, and what comes back goes on the shelf in one. Each product is still an ordinary issue or return with its own cost; nothing new is worked out here.
 //  - Loading takes what is kept for the job first, then free stock, from wherever it lies, the fullest place first. It never takes what is kept for somebody else.
 //  - What comes back goes to the place it was taken from, at the cost it went out at, the last taken first. Saying that nothing came back is recorded too, so that it is asked once.
+//  - Only whole boxes come back: an opened one is not counted as stock (Pierre, 2026-12-30).
 //  - A product tracked by lot or serial number is taken out on its own page: which one it is must be said.
 import type { Env } from "../types";
 import { EngineError } from "./errors";
@@ -8,6 +9,7 @@ import { issueStock, returnStock, type Ctx } from "./facts";
 import { todayHere } from "./job-days";
 import { jobOrThrow } from "./jobs";
 import { partyProfile } from "./parties";
+import { assumedFor, boxOf, hasStarted } from "./job-ready";
 import { itemProfile, onHand, reservedFor, stockForJob, type ItemProfile } from "./stock";
 import { checkDate } from "./quotations";
 
@@ -59,13 +61,14 @@ export async function loadJob(tx: Env, v: JobMaterialInput, ctx: Ctx): Promise<{
 
 /** Which issues what came back is taken off, the last first, each back to its own place. */
 export async function planBack(env: Env, v: JobMaterialInput): Promise<{ lines: MaterialLine[]; parts: Array<{ issueMoveId: number; quantityMilli: number; locationId: number }> }> {
-  await openJob(env, v.jobId); const out = (await stockForJob(env, v.jobId, null)).issued, lines = v.lines ?? [], parts: Array<{ issueMoveId: number; quantityMilli: number; locationId: number }> = [];
+  await openJob(env, v.jobId); const j = await jobOrThrow(env, v.jobId), out: Array<{ moveId: number; itemId: number; quantityMilli: number }> = [...(await stockForJob(env, v.jobId, null)).issued, ...(!j.completed && hasStarted(j, todayHere()) ? (await assumedFor(env, v.jobId)).map((l) => ({ moveId: 0, ...l })) : [])], lines = v.lines ?? [], parts: Array<{ issueMoveId: number; quantityMilli: number; locationId: number }> = [];
   if (!out.length) throw new EngineError("invalid_state", "No stock is out on that job, so nothing can come back.");
   for (const l of lines) {
     if (l.quantityMilli === 0) continue; const i = await itemProfile(env, l.itemId), mine = out.filter((o) => o.itemId === l.itemId).sort((a, b) => b.moveId - a.moveId), all = mine.reduce((t, o) => t + o.quantityMilli, 0);
     if (!i || !mine.length) throw new EngineError("invalid_state", `${i?.name ?? "That product"} was not taken to that job.`); if (own(i)) throw new EngineError("invalid_input", `${i.name} is tracked by its own number, so it is put back on its own page.`);
+    const box = boxOf(i); if (box && l.quantityMilli % box.holdsMilli !== 0) throw new EngineError("invalid_input", `${i.name} goes back by the full ${box.name.toLowerCase()} of ${q(box.holdsMilli, i)}: what was opened is not counted as stock.`);
     if (l.quantityMilli > all) throw new EngineError("invalid_state", `Only ${q(all, i)} of ${i.name} is out on that job, so ${q(l.quantityMilli, i)} cannot come back.`);
-    let left = l.quantityMilli; for (const o of mine) { const n = Math.min(left, o.quantityMilli); if (n <= 0) break; parts.push({ issueMoveId: o.moveId, quantityMilli: n, locationId: (await many<{ l: number }>(env, "SELECT location_id AS l FROM eng_stock_move WHERE id = ?", o.moveId))[0].l }); left -= n; }
+    let left = l.quantityMilli; for (const o of mine) { const n = Math.min(left, o.quantityMilli); if (n <= 0) break; if (o.moveId !== 0) parts.push({ issueMoveId: o.moveId, quantityMilli: n, locationId: (await many<{ l: number }>(env, "SELECT location_id AS l FROM eng_stock_move WHERE id = ?", o.moveId))[0].l }); left -= n; }
   }
   return { lines, parts };
 }
@@ -76,8 +79,14 @@ export async function backFromJob(tx: Env, v: JobMaterialInput, ctx: Ctx): Promi
 }
 /** The card: each product with how much, and what it leaves. */
 export async function materialCard(env: Env, v: JobMaterialInput, back: boolean, day: (iso: string) => string): Promise<Array<{ label: string; value: string; at?: string }>> {
-  const f = await jobOrThrow(env, v.jobId), who = (await partyProfile(env, f.partyId))?.name, out: Array<{ label: string; value: string; at?: string }> = [{ label: "Job", value: `${f.description}${who ? ` for ${who}` : ""}` }, { label: "Date", value: day(v.on), at: "on" }], s = await stockForJob(env, v.jobId, null), kept = sums(s.held.map((h) => ({ itemId: h.itemId, quantityMilli: h.remainingMilli }))), gone = sums(s.issued);
+  const f = await jobOrThrow(env, v.jobId), who = (await partyProfile(env, f.partyId))?.name, out: Array<{ label: string; value: string; at?: string }> = [{ label: "Job", value: `${f.description}${who ? ` for ${who}` : ""}` }, { label: "Date", value: day(v.on), at: "on" }], s = await stockForJob(env, v.jobId, null), kept = sums(s.held.map((h) => ({ itemId: h.itemId, quantityMilli: h.remainingMilli }))), gone = sums([...s.issued, ...(back && !f.completed && hasStarted(f, todayHere()) ? await assumedFor(env, v.jobId) : [])]);
   for (const [n, l] of (v.lines ?? []).entries()) { const i = await itemProfile(env, l.itemId); if (!i) continue; const k = kept.get(l.itemId) ?? 0, g = gone.get(l.itemId) ?? 0; out.push({ label: i.name, at: `lines.${n}`, value: back ? `${l.quantityMilli === 0 ? "None" : q(l.quantityMilli, i)} of the ${q(g, i)} that is out` : `${q(l.quantityMilli, i)}${l.quantityMilli > k ? `, of which ${q(l.quantityMilli - k, i)} was not kept for it` : l.quantityMilli < k ? `, and ${q(k - l.quantityMilli, i)} stays behind` : ""}` }); }
   if (back && !(v.lines ?? []).some((l) => l.quantityMilli > 0)) out.push({ label: "Came back", value: "Nothing: all of it was used" });
   return out;
+}
+/** The card for what was got from a shop close by. */
+export async function sourcedCard(env: Env, v: JobMaterialInput, day: (iso: string) => string): Promise<Array<{ label: string; value: string; at?: string }>> {
+  const f = await jobOrThrow(env, v.jobId), who = (await partyProfile(env, f.partyId))?.name, out: Array<{ label: string; value: string; at?: string }> = [{ label: "Job", value: `${f.description}${who ? ` for ${who}` : ""}` }, { label: "Date", value: day(v.on), at: "on" }];
+  for (const [n, l] of (v.lines ?? []).entries()) { const i = await itemProfile(env, l.itemId); if (i) out.push({ label: i.name, at: `lines.${n}`, value: q(l.quantityMilli, i) }); }
+  out.push({ label: "What it cost", value: "Not on this card. Photograph the slip on the job, so that it counts" }); return out;
 }

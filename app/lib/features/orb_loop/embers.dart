@@ -12,7 +12,7 @@ const Map<EmberKind, String> emberNames = <EmberKind, String>{
 };
 
 const Set<String> _moneyKinds = <String>{'invoice_late', 'bill_overdue', 'bill_due_soon', 'quote_expired', 'payment_said', 'quote_chosen', 'quote_won', 'balance_to_invoice', 'delivery_problem'};
-const Set<String> _jobKinds = <String>{'job_overdue', 'job_snag', 'capacity_clash'};
+const Set<String> _jobKinds = <String>{'job_overdue', 'job_snag', 'capacity_clash', 'material_short'};
 const Set<String> _inboxKinds = <String>{'message', 'message_unmatched', 'case_open'};
 
 class EmberCount {

@@ -15,13 +15,14 @@ import { openProblems } from "./deliveries";
 import type { ViewerContext } from "./records";
 import { findMessages } from "./inbox";
 import { dueReminders, findReminders } from "./reminders";
+import { shortJobs } from "./job-ready";
 import { allCases } from "./cases";
 import { allAssets } from "./assets";
 import { capacityFor, addDays as addIsoDays } from "./capacity";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "material_short" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
 // R5 (docs/decisions/reminders.md, "Suggestions"): an item that is about one invoice, bill or job offers a reminder about it, tomorrow at 09:00. It is only an OFFER: nothing is recorded until the person taps it, and the tap is the ordinary add-a-reminder act (direct, attributed, undoable). Not offered while that record already has an open reminder.
 export interface ReminderSuggestion { text: string; about: { kind: "document" | "job"; id: number }; dueOn: string; dueTime: string }
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null; suggestion?: ReminderSuggestion }
@@ -45,7 +46,7 @@ const daysBetween = (from: string, to: string): number => Math.round((Date.parse
 const rand = (minor: number): string => { const [whole, rest] = (Math.abs(minor) / 100).toFixed(2).split("."); return `${minor < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`; };   // as every other amount in The Office is written
 const ago = (days: number): string => days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "material_short", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -91,6 +92,13 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     }
   }
 
+  // what is not here for a job that starts soon: still on the way, or to be got locally (job-ready.ts)
+  const lacking = may("stock.line", "stock.read") && (viewer.perms as ReadonlySet<string>).has("job.read") ? await shortJobs(env, today) : [], lackIds = new Set(lacking.map((j) => j.jobId));
+  for (const j of lacking) {
+    const near = [...new Set(j.lines.filter((l) => l.local).map((l) => l.name))], wait = [...new Set(j.lines.filter((l) => !l.local).map((l) => l.name))], n = new Set(j.lines.map((l) => l.itemId)).size;
+    out.push({ kind: "material_short", title: `${j.customer}: ${n === 1 ? "one thing is" : `${n} things are`} not here for the job`, detail: `${j.started ? `It started ${j.from}` : j.from === addDays(today, 1) ? "It starts tomorrow" : `It starts ${j.from}`}.${near.length ? ` Get locally: ${near.join(", ")}.` : ""}${wait.length ? ` Still to come: ${wait.join(", ")}.` : ""}`, ref: { kind: "job", id: j.jobId }, dueOn: j.from, amountMinor: null });
+  }
+
   if (may("cases.find", "job.read")) {
     for (const k of (await allCases(env, { status: "open", limit: 100 }, today)).cases) {
       out.push({ kind: "case_open", title: `${k.partyName}: ${k.description}`, detail: `Reported ${ago(k.daysOpen ?? 0)}; ${k.assigneeName === null ? "nobody is on it yet" : `${k.assigneeName} is on it`}.`, ref: { kind: "case", id: k.id }, dueOn: null, amountMinor: null });
@@ -132,7 +140,7 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     const who = `${w.customer}: quotation #${w.number}`;
     if (w.what === "said_yes") out.push({ kind: "quote_chosen", title: `${w.customer} said yes${w.taken ? ` to ${w.taken}` : ""}`, detail: `${who.slice(w.customer.length + 2).replace(/^./, (c) => c.toUpperCase())}, ${rand(w.grossMinor)}. Approve it, and the work can be planned.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor });
     else if (w.what === "nothing_yet") out.push({ kind: "quote_won", title: `${w.customer} said yes, and nothing is planned yet`, detail: `${who} for ${rand(w.grossMinor)} was accepted. Ask for the deposit, or plan the job.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor });
-    else if (w.what === "planned") continue;   // it rests until its days come
+    else if (w.what === "planned" || (w.what === "arrive" && lackIds.has(w.jobId!))) continue;   // it rests until its days come
     else if (w.what === "days" || w.what === "arrive" || w.what === "finish") out.push({ kind: "quote_won", title: `${w.customer}: ${w.what === "days" ? "choose the days for the job" : w.what === "arrive" ? "material is still on its way" : "is the work done?"}`, detail: w.what === "days" ? `Quotation #${w.number}. The job is planned, but nobody chose when.` : w.what === "arrive" ? `The work starts on ${w.from}. Ask the supplier when the rest comes, or move the job.` : `${w.to === today ? "Today is its last day" : `Its last day was ${w.to}`}. Mark it done, and what is left can be invoiced.`, ref: { kind: "document", id: w.id }, dueOn: w.what === "finish" ? w.to! : w.what === "arrive" ? w.from! : null, amountMinor: null });
     else if (w.what === "material" || w.what === "job") { if (w.what === "job" || may("quotation.order", "purchase.manage")) out.push({ kind: "quote_won", title: `${w.customer}: ${w.what === "material" ? "order the material" : "plan the job"}`, detail: `Quotation #${w.number} for ${rand(w.grossMinor)}. ${w.paid ? "What you asked for is paid." : "What you asked for is not paid yet."}`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor }); }
     else out.push({ kind: "balance_to_invoice", title: `The work for ${w.customer} is done: ${rand(w.leftMinor)} is still to be invoiced`, detail: `${who}. Invoice the balance.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.leftMinor });

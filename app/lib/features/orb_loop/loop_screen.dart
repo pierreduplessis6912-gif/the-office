@@ -226,7 +226,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   /// An attention item's button: the page of the record it is about when there is one, otherwise Everything.
   void _openItem(AttentionEntry i) {
     if (i.kind == 'payment_said' && i.refKind == 'document') return _ember(EmberKind.approve);   // an invoice that came from no quote is confirmed under Approve
-    final about = i.kind == 'quote_chosen' ? 'quote' : i.kind == 'quote_won' || i.kind == 'balance_to_invoice' ? 'after_yes' : i.refKind;   // a quote opens where the next step is
+    final about = i.kind == 'quote_chosen' ? 'quote' : i.kind == 'quote_won' || i.kind == 'balance_to_invoice' ? 'after_yes' : i.kind == 'material_short' ? 'short' : i.refKind;   // a quote opens where the next step is
     final id = i.refId, page = about == null || id == null ? null : widget.record?.call(about, id);
     page == null ? _everything() : _open(page);
   }

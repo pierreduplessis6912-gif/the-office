@@ -189,7 +189,7 @@ export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray
   const by = new Map<number, Array<(typeof came)[number]>>(); for (const c of came) { const q = await forQuotation(env, orderId, c.lineNo); if (q !== null) by.set(q, [...(by.get(q) ?? []), c]); }
   for (const [id, mine] of by) {
     const q = await quotationSummary(env, id); if (!q || q.status !== "accepted") continue;
-    const { jobId, rows } = await planMaterial(env, { quotationId: id }); if (jobId !== null && (await jobOrThrow(env, jobId)).cancelled) continue;
+    const { jobId, rows } = await planMaterial(env, { quotationId: id }); const job = jobId === null ? null : await jobOrThrow(env, jobId); if (job?.cancelled || job?.completed) continue;   // a job that is over needs nothing more
     for (const itemId of new Set(mine.map((c) => c.itemId))) {
       const r = rows.find((x) => x.itemId === itemId); if (!r) continue;
       const n = Math.min(Math.max(0, r.neededMilli - r.usedMilli - r.keptMilli), r.freeMilli, mine.filter((c) => c.itemId === itemId).reduce((t, c) => t + c.quantityMilli, 0));

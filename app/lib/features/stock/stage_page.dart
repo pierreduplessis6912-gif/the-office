@@ -91,7 +91,7 @@ class _StagePageState extends State<StagePage> with ReloadOnChange<StagePage> {
   List<Widget> _jobs(StockLine l) => <Widget>[
         for (final j in l.jobs)
           if (j.at(_at).isNotEmpty)
-            _group(j.customer, plain(j.what), <Widget>[for (final x in j.at(_at)) _line(x)],
+            _group(j.customer, plain(j.what), <Widget>[for (final x in j.at(_at)) _line(x, under: x.assumed ? 'Taken to be there since the job began' : null)],
                 onTap: j.jobId == null ? null : () => openJob(context, widget.api, j.jobId!),
                 act: j.jobId == null || !l.mayMove
                     ? null

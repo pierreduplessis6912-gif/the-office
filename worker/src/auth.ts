@@ -526,7 +526,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.location.create": ["can_manage_invoices"],
   // the person on site may PROPOSE a stock movement (the legacy materials capability), but a money role approves it
   "engine.stock.receive": ["can_manage_invoices"],
-  "engine.stock.issue": ["can_manage_invoices"], "engine.stock.order": ["can_manage_invoices"], "engine.job.load": ["can_manage_invoices"], "engine.job.returned": ["can_manage_invoices"],
+  "engine.stock.issue": ["can_manage_invoices"], "engine.stock.order": ["can_manage_invoices"], "engine.job.load": ["can_manage_invoices"], "engine.job.returned": ["can_manage_invoices"], "engine.job.sourced": ["can_manage_invoices"],
   "engine.stock.transfer": ["can_manage_invoices"],
   "engine.stock.relot": ["can_manage_invoices"],
   "engine.stock.adjust": ["can_manage_invoices"],

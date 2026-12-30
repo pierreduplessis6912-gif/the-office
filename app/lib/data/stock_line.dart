@@ -33,12 +33,15 @@ String amountInFull(int milli, String unit, Pack? pack) {
 }
 
 class LineOf {
-  const LineOf({required this.itemId, required this.name, required this.unit, required this.milli, this.pack, this.stage = Stage.way, this.orderId, this.forWho});
+  const LineOf({required this.itemId, required this.name, required this.unit, required this.milli, this.pack, this.stage = Stage.way, this.orderId, this.forWho, this.assumed = false});
   final int itemId, milli;
   final String name, unit;
   final Pack? pack;
   final Stage stage;
   final int? orderId;
+
+  /// Taken to be on the job since its first day; nobody said so.
+  final bool assumed;
 
   /// Whose it is, on an order; null for the shelf.
   final String? forWho;
@@ -56,6 +59,29 @@ class JobMaterial {
   Iterable<LineOf> at(Stage s) => lines.where((l) => l.stage == s);
 }
 
+/// Something a job that starts soon still lacks. [local]: it cannot come in time, so it is got from a shop close by.
+class ShortLine {
+  const ShortLine({required this.of, required this.ordered, required this.local, this.supplier, this.number, this.expectedOn});
+  final LineOf of;
+  final bool ordered, local;
+  final String? supplier, expectedOn;
+  final int? number;
+}
+
+class ShortJob {
+  const ShortJob({required this.jobId, required this.customer, required this.what, required this.from, required this.started, required this.lines});
+  final int jobId;
+  final String customer, what, from;
+  final bool started;
+  final List<ShortLine> lines;
+}
+
+/// The list to send to whoever fetches it: only what is to be got locally, by job.
+String shoppingWords(List<ShortJob> jobs) => <String>[
+      for (final j in jobs)
+        if (j.lines.any((l) => l.local)) <String>['For ${j.customer}, ${plain(j.what)}:', for (final l in j.lines) if (l.local) '- ${plain(l.of.name)}: ${amountInFull(l.of.milli, l.of.unit, l.of.pack)}'].join('\n'),
+    ].join('\n\n');
+
 class WayOrder {
   const WayOrder({required this.id, required this.number, required this.supplier, required this.orderedOn, required this.expectedOn, required this.sent, required this.due, required this.lines, required this.forWho, required this.shelf});
   final int id;
@@ -67,21 +93,22 @@ class WayOrder {
   final List<String> forWho;
 }
 
-/// One thing that needs doing. [kind]: send, arrived, load, order or back.
+/// One thing that needs doing. [kind]: short, send, arrived, order or back.
 class StockTask {
-  const StockTask({required this.kind, this.id, this.number, this.supplier = '', this.customer = '', this.what = '', this.due = '', this.on, this.things = 0, this.forWho = const <String>[], this.shelf = false});
+  const StockTask({required this.kind, this.id, this.number, this.supplier = '', this.customer = '', this.what = '', this.due = '', this.on, this.things = 0, this.local = 0, this.forWho = const <String>[], this.shelf = false});
   final String kind, supplier, customer, what, due;
   final int? id, number;
   final String? on;
-  final int things;
+  final int things, local;
   final List<String> forWho;
   final bool shelf;
 }
 
 class StockLine {
-  const StockLine({required this.counts, required this.jobs, required this.way, required this.tasks, required this.quoteIds, required this.maybe, required this.shelf, required this.mayOrder, required this.mayReceive, required this.mayMove});
+  const StockLine({required this.counts, required this.jobs, this.short = const <ShortJob>[], this.maySource = false, required this.way, required this.tasks, required this.quoteIds, required this.maybe, required this.shelf, required this.mayOrder, required this.mayReceive, required this.mayMove});
   final Map<Stage, int> counts;
   final List<JobMaterial> jobs;
+  final List<ShortJob> short;
   final List<WayOrder> way;
   final List<StockTask> tasks;
 
@@ -91,7 +118,7 @@ class StockLine {
 
   /// A yes whose deposit is not in: offered, never put on by itself.
   final List<({int id, String customer, int number})> maybe;
-  final bool mayOrder, mayReceive, mayMove;
+  final bool mayOrder, mayReceive, mayMove, maySource;
   bool get empty => jobs.isEmpty && way.isEmpty && tasks.isEmpty && maybe.isEmpty;
 }
 
@@ -102,7 +129,7 @@ Pack? _pack(Object? v) => v is Map && v['name'] is String && v['holdsMilli'] is 
 Stage? _stage(Object? v) => Stage.values.where((s) => s.name == v).firstOrNull;
 List<LineOf> _lines(Object? v) => <LineOf>[
       for (final l in _list(v))
-        if (l is Map && l['name'] is String && l['quantityMilli'] is int) LineOf(itemId: _int(l['itemId']) ?? 0, name: l['name'] as String, unit: _s(l['unit']), milli: l['quantityMilli'] as int, pack: _pack(l['pack']), stage: _stage(l['stage']) ?? Stage.way, orderId: _int(l['orderId']), forWho: l['forWho'] is String ? l['forWho'] as String : null),
+        if (l is Map && l['name'] is String && l['quantityMilli'] is int) LineOf(itemId: _int(l['itemId']) ?? 0, name: l['name'] as String, unit: _s(l['unit']), milli: l['quantityMilli'] as int, pack: _pack(l['pack']), stage: _stage(l['stage']) ?? Stage.way, orderId: _int(l['orderId']), forWho: l['forWho'] is String ? l['forWho'] as String : null, assumed: l['assumed'] == true),
     ];
 List<String> _names(Object? v) => _list(v).whereType<String>().toList();
 
@@ -115,14 +142,22 @@ StockLine? parseStockLine(int status, Object? body) {
       for (final j in _list(r['jobs']))
         if (j is Map) JobMaterial(jobId: _int(j['jobId']), quotationId: _int(j['quotationId']), customer: _s(j['customer']), what: _s(j['what']), from: j['from'] is String ? j['from'] as String : null, to: j['to'] is String ? j['to'] as String : null, done: j['done'] == true, lines: _lines(j['lines']), stands: _stage(j['stands']) ?? Stage.out),
     ],
+    short: <ShortJob>[
+      for (final j in _list(r['short']))
+        if (j is Map && j['jobId'] is int)
+          ShortJob(jobId: j['jobId'] as int, customer: _s(j['customer']), what: _s(j['what']), from: _s(j['from']), started: j['started'] == true, lines: <ShortLine>[
+            for (final l in _list(j['lines']))
+              if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
+          ]),
+    ],
     way: <WayOrder>[
       for (final o in _list(r['way']))
         if (o is Map && o['orderId'] is int) WayOrder(id: o['orderId'] as int, number: _int(o['number']), supplier: _s(o['supplier']), orderedOn: _s(o['orderedOn']), expectedOn: o['expectedOn'] is String ? o['expectedOn'] as String : null, sent: o['sent'] == true, due: _s(o['due']), lines: _lines(o['lines']), forWho: _names(o['forWho']), shelf: o['shelf'] == true),
     ],
     tasks: <StockTask>[
       for (final t in _list(r['tasks']))
-        if (t is Map && const <String>{'send', 'arrived', 'load', 'order', 'back'}.contains(t['kind']))
-          StockTask(kind: t['kind'] as String, id: _int(t['orderId']) ?? _int(t['jobId']), number: _int(t['number']), supplier: _s(t['supplier']), customer: _s(t['customer']), what: _s(t['what']), due: _s(t['due']), on: t['expectedOn'] is String ? t['expectedOn'] as String : (t['from'] is String ? t['from'] as String : null), things: _int(t['things']) ?? 0, forWho: _names(t['forWho']), shelf: t['shelf'] == true),
+        if (t is Map && const <String>{'short', 'send', 'arrived', 'order', 'back'}.contains(t['kind']))
+          StockTask(kind: t['kind'] as String, id: _int(t['orderId']) ?? _int(t['jobId']), number: _int(t['number']), supplier: _s(t['supplier']), customer: _s(t['customer']), what: _s(t['what']), due: _s(t['due']), on: t['expectedOn'] is String ? t['expectedOn'] as String : (t['from'] is String ? t['from'] as String : null), things: _int(t['things']) ?? 0, local: _int(t['local']) ?? 0, forWho: _names(t['kind'] == 'short' ? t['names'] : t['forWho']), shelf: t['shelf'] == true),
     ],
     quoteIds: <int>[for (final q in _list(need['quotes'])) if (q is Map && q['quotationId'] is int) q['quotationId'] as int],
     maybe: <({int id, String customer, int number})>[for (final q in _list(need['maybe'])) if (q is Map && q['quotationId'] is int) (id: q['quotationId'] as int, customer: _s(q['customer']), number: _int(q['number']) ?? q['quotationId'] as int)],
@@ -130,6 +165,7 @@ StockLine? parseStockLine(int status, Object? body) {
     mayOrder: may is Map && may['order'] == true,
     mayReceive: may is Map && may['receive'] == true,
     mayMove: may is Map && may['move'] == true,
+    maySource: may is Map && may['source'] == true,
   );
 }
 

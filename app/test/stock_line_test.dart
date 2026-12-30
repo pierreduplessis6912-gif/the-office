@@ -6,6 +6,7 @@ import 'package:the_office/features/stock/back_page.dart';
 import 'package:the_office/features/stock/item_line.dart';
 import 'package:the_office/features/stock/now_page.dart';
 import 'package:the_office/features/stock/order_page.dart';
+import 'package:the_office/features/stock/short_page.dart';
 import 'package:the_office/features/stock/stage_page.dart';
 
 import 'stock_line_data.dart';
@@ -39,20 +40,30 @@ void main() {
     expect(find.text('Everything is here'), findsOneWidget);
     expect(find.text('2 on the way'), findsOneWidget);
     expect(find.text('Finished. Did anything come back?'), findsOneWidget);
-    expect(find.descendant(of: find.byKey(const Key('next-go')), matching: find.text('The Midland Supplies delivery came')), findsOneWidget);
-    await t.tap(find.byKey(const Key('next-go')));
+    expect(find.textContaining('Get some of it locally.'), findsOneWidget);
+    expect(find.text('Load it'), findsNothing, reason: 'on its day a job is taken to have its material');
+    expect(find.descendant(of: find.byKey(const Key('next-go')), matching: find.text('What is missing for the jobs')), findsOneWidget);
+    await t.tap(find.text('It came'));
     await t.pump();
     expect(api.sent.single.$1, 'delivery.arrive');
     expect(api.sent.single.$2['orderId'], 41);
   });
 
-  testWidgets('a whole job is loaded with one tap', (t) async {
+  testWidgets('what the next jobs lack: got locally or waited for, one tap each, and a list to send', (t) async {
     final api = StockLineFixture();
-    await _show(t, StockNow(api: api));
-    await t.tap(find.text('Load it'));
+    await _show(t, ShortPage(api: api));
+    expect(find.text('Get it locally'), findsOneWidget);
+    expect(find.text('Still to come'), findsOneWidget);
+    expect(find.text('1 tub'), findsOneWidget);
+    expect(find.text('2 boxes, 4.8 m²'), findsOneWidget);
+    expect(find.textContaining('On the way from Midland Supplies, order 41, due'), findsOneWidget);
+    expect(find.text('Photograph the slip'), findsOneWidget);
+    expect(find.text('Send the shopping list'), findsOneWidget);
+    await t.tap(find.byKey(const Key('got-1-5')));
     await t.pump();
-    expect(api.sent.single, isA<(String, Map<String, Object?>)>().having((x) => x.$1, 'what', 'job.load').having((x) => x.$2['jobId'], 'job', 1));
-    expect(api.sent.single.$2.containsKey('lines'), isFalse, reason: 'the engine knows what is kept for it');
+    expect(api.sent.single.$1, 'job.sourced');
+    expect(api.sent.single.$2, <String, Object?>{'jobId': 1, 'lines': <Object?>[<String, Object?>{'itemId': 5, 'quantityMilli': 1000}]});
+    expect(shoppingWords(parseStockLine(200, stockLineBody)!.short), 'For Mrs Naidoo, Kitchen floor:\n- Flooring adhesive, 5 litre: 1 tub', reason: 'only what is got locally');
   });
 
   testWidgets('each stop shows what stands there', (t) async {
@@ -111,6 +122,15 @@ void main() {
     await t.tap(find.byKey(const Key('more-6')));
     await t.pump();
     expect(find.text('1 box'), findsOneWidget);
+    for (var n = 0; n < 9; n++) {
+      await t.tap(find.byKey(const Key('more-6')), warnIfMissed: false);
+      await t.pump();
+    }
+    expect(find.text('7 boxes'), findsOneWidget, reason: '19 m² went out, so an eighth box is not whole');
+    for (var n = 0; n < 6; n++) {
+      await t.tap(find.byKey(const Key('less-6')));
+      await t.pump();
+    }
     await t.tap(find.text('Check and approve'));
     await t.pump();
     expect(api.sent.single.$1, 'job.returned');

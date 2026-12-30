@@ -255,6 +255,9 @@
 "engine.job.load": [
   {"jobId":1,"on":"2026-12-29","lines":[{"itemId":1,"quantityMilli":5000}]}
 ],
+"engine.job.sourced": [
+  {"jobId":1,"on":"2026-12-30","lines":[{"itemId":1,"quantityMilli":2000}]}
+],
 "engine.job.returned": [
   {"jobId":1,"on":"2026-12-29","lines":[{"itemId":1,"quantityMilli":0}]}
 ],

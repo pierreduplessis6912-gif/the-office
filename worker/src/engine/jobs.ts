@@ -274,12 +274,16 @@ export function checkLinkInput(v: unknown): Checked<{ jobId: number; documentId:
   return { ok: true, value: { jobId: v.jobId, documentId: v.documentId } };
 }
 
-export function checkCompleteInput(v: unknown): Checked<{ jobId: number }> {
+/** [material]: what the job is taken to have used, from the shelf (job-ready.ts). */
+export interface CompleteInput { jobId: number; material?: Array<{ itemId: number; quantityMilli: number }> }
+export function checkCompleteInput(v: unknown): Checked<CompleteInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => k !== "jobId");
+  const stray = Object.keys(v).find((k) => k !== "jobId" && k !== "material");
   if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
-  return { ok: true, value: { jobId: v.jobId } };
+  if (v.material === undefined) return { ok: true, value: { jobId: v.jobId } };
+  if (!Array.isArray(v.material) || v.material.length > 100 || v.material.some((l) => !isObj(l) || Object.keys(l).some((k) => k !== "itemId" && k !== "quantityMilli") || !whole(l.itemId) || typeof l.quantityMilli !== "number" || !Number.isSafeInteger(l.quantityMilli) || l.quantityMilli < 0 || l.quantityMilli > 1_000_000_000)) return { ok: false, reason: "material must be a list of at most 100 {itemId, quantityMilli}" };
+  return { ok: true, value: { jobId: v.jobId, material: v.material as CompleteInput["material"] } };
 }
 export function checkSnagRaiseInput(v: unknown): Checked<{ jobId: number; note: string }> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
@@ -358,7 +362,7 @@ export async function labourFor(env: Env, jobId: number): Promise<{ entries: Tim
 }
 
 // "Mark it done": refused for a cancelled job, one that already shows as done, or one with an open snag (close the snag first).
-export async function planComplete(env: Env, input: { jobId: number }): Promise<{ jobId: number }> {
+export async function planComplete(env: Env, input: CompleteInput): Promise<{ jobId: number }> {
   const c = checkCompleteInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await jobOrThrow(env, c.value.jobId);
   if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so it cannot be marked done.");

@@ -5,6 +5,7 @@ import { EngineError } from "./errors";
 import * as facts from "./facts";
 import type { Ctx } from "./facts";
 import { checkJobMaterial, planBack, planLoad, type JobMaterialInput } from "./job-material";
+import { planSourced } from "./job-ready";
 import { partyProfile } from "./parties";
 import { lastVat } from "./quote-order";
 import { lineSays, stockLine, type Stage } from "./stock-line";
@@ -33,22 +34,30 @@ export const jobReturned: CapabilityContract<JobMaterialInput> = {
   async execute(env, v, c) { return facts.jobMaterialBack(env, v, ctx(c, "job.returned")); },
 };
 
-const STAGES: readonly string[] = ["order", "way", "here", "out"];
+export const jobSourced: CapabilityContract<JobMaterialInput> = {
+  id: "job.sourced", heldType: "engine.job.sourced", label: "Saying what was got locally for a job", requires: [], permissions: ["stock.move"], version: 1, recordsExecution: true,
+  validate: (payload) => checkJobMaterial(payload),
+  async stamp(env, v) { return { ...v, lines: await planSourced(env, v) }; },
+  async check(env, v) { await planSourced(env, v); },
+  async execute(env, v, c) { return facts.sourcedForJob(env, v, ctx(c, "job.sourced")); },
+};
+
+const STAGES: readonly string[] = ["order", "way", "here", "out", "short"];
 /** What needs doing in stock and where everything is. Costs only for whoever may buy. */
-export const stockLineRead: ReadCapability<{ stage?: Stage; partyId?: number; jobId?: number }> = {
+export const stockLineRead: ReadCapability<{ stage?: Stage | "short"; partyId?: number; jobId?: number }> = {
   id: "stock.line", label: "What must be ordered, what is on the way, what is here and what is on a job", permissions: ["stock.read"],
   validate(p) {
     if (typeof p !== "object" || p === null || Array.isArray(p)) return { ok: false, reason: "the request must be an object" }; const v = p as Record<string, unknown>, s = Object.keys(v).find((k) => !["stage", "partyId", "jobId"].includes(k)); if (s) return { ok: false, reason: `${s} is not a field of this request` };
     if (v.stage !== undefined && !STAGES.includes(v.stage as string)) return { ok: false, reason: `stage must be one of ${STAGES.join(", ")}` };
     for (const k of ["partyId", "jobId"]) if (v[k] !== undefined && !(typeof v[k] === "number" && Number.isSafeInteger(v[k]) && (v[k] as number) >= 1)) return { ok: false, reason: `${k} must be a record number` };
-    return { ok: true, value: v as { stage?: Stage; partyId?: number; jobId?: number } };
+    return { ok: true, value: v as { stage?: Stage | "short"; partyId?: number; jobId?: number } };
   },
   async run(env, viewer, v) {
     const buys = viewer.perms.has("purchase.manage"), all = await stockLine(env, businessToday()), who = v.partyId === undefined ? undefined : (await partyProfile(env, v.partyId))?.name;
     const l = buys ? all : { ...all, toOrder: { quotes: [], maybe: [], shelf: all.toOrder.shelf.map((s) => ({ ...s, netMinor: null, from: [] })) }, tasks: all.tasks.filter((t) => t.kind !== "order" && t.kind !== "send") };
     const says = lineSays(l, { ...(v.stage ? { stage: v.stage } : {}), ...(who !== undefined ? { customer: who } : {}), ...(v.jobId !== undefined ? { jobId: v.jobId } : {}) });
-    if (v.stage !== undefined || v.partyId !== undefined || v.jobId !== undefined) { const jobs = l.jobs.filter((j) => (v.jobId === undefined || j.jobId === v.jobId) && (who === undefined || j.customer === who)); return { measure: "stock_line_said", says, jobs: v.stage === undefined || v.partyId !== undefined || v.jobId !== undefined ? jobs.slice(0, 6) : [], derivedBy: "stock-line.stockLine" }; }
-    return { measure: "stock_line", says, ...l, vat: await lastVat(env), may: { order: buys && viewer.available.has("stock.order") && viewer.perms.has("stock.manage"), receive: viewer.available.has("delivery.arrive") && viewer.perms.has("goods.receive"), move: viewer.available.has("job.load") && viewer.perms.has("stock.move") }, derivedBy: "stock-line.stockLine" };
+    if (v.stage !== undefined || v.partyId !== undefined || v.jobId !== undefined) { const jobs = l.jobs.filter((j) => (v.jobId === undefined || j.jobId === v.jobId) && (who === undefined || j.customer === who)); return { measure: "stock_line_said", says, ...(v.stage === "short" ? { short: l.short.filter((j) => (v.jobId === undefined || j.jobId === v.jobId) && (who === undefined || j.customer === who)) } : {}), jobs: v.stage === undefined || v.partyId !== undefined || v.jobId !== undefined ? jobs.slice(0, 6) : [], derivedBy: "stock-line.stockLine" }; }
+    return { measure: "stock_line", says, ...l, vat: await lastVat(env), may: { order: buys && viewer.available.has("stock.order") && viewer.perms.has("stock.manage"), receive: viewer.available.has("delivery.arrive") && viewer.perms.has("goods.receive"), move: viewer.available.has("job.load") && viewer.perms.has("stock.move"), source: viewer.available.has("job.sourced") && viewer.perms.has("stock.move") }, derivedBy: "stock-line.stockLine" };
   },
 };
 /** What an order would be, for the page it is put together on. It changes nothing. */

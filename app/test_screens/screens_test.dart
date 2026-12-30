@@ -39,6 +39,7 @@ import 'package:the_office/data/stock_line.dart';
 import 'package:the_office/features/stock/back_page.dart';
 import 'package:the_office/features/stock/now_page.dart';
 import 'package:the_office/features/stock/order_page.dart';
+import 'package:the_office/features/stock/short_page.dart';
 import 'package:the_office/features/stock/stage_page.dart';
 import 'package:the_office/live_home.dart';
 
@@ -567,6 +568,11 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c._push(OrderPage(api: StockLineFixture(), quoteIds: const <int>[9], shelf: const <({int itemId, int milli})>[(itemId: 3, milli: 60000)], maybe: const <({int id, String customer, int number})>[(id: 12, customer: 'Mr Pillay', number: 12)]));
     await c.shoot('open');
     await c.tap(find.byKey(const Key('order-from-shelf-3-2')));
+    await c.shoot();
+    await c.lower();
+  },
+  '124 stock missing': (c) async {
+    await c._push(ShortPage(api: StockLineFixture()));
     await c.shoot();
     await c.lower();
   },

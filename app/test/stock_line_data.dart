@@ -26,13 +26,19 @@ final Map<String, Object?> stockLineBody = <String, Object?>{
       <String, Object?>{'jobId': null, 'quotationId': 9, 'customer': 'Mrs Ward', 'what': 'No job planned yet', 'from': null, 'to': null, 'done': false, 'stands': 'order', 'lines': <Object?>[lineOf(1, 'Click vinyl, weathered oak', 'm2', 48000, stage: 'order', pack: _box), lineOf(3, 'Foam underlay, 3 mm', 'm2', 48000, stage: 'order', pack: _roll), lineOf(4, 'Aluminium trim, 2.7 m', 'length', 2000, stage: 'here')]},
       <String, Object?>{'jobId': 4, 'quotationId': 6, 'customer': 'Mr Botha', 'what': 'Bedroom floor', 'from': '2026-12-28', 'to': '2026-12-29', 'done': true, 'stands': 'out', 'lines': <Object?>[lineOf(6, 'Stick-down vinyl, grey ash', 'm2', 19000, stage: 'out', pack: _box), lineOf(5, 'Flooring adhesive, 5 litre', 'tub', 2000, stage: 'out')]},
     ],
+    'short': <Object?>[
+      <String, Object?>{'jobId': 1, 'quotationId': 7, 'customer': 'Mrs Naidoo', 'what': 'Kitchen floor', 'from': '2026-12-30', 'started': false, 'lines': <Object?>[
+        <String, Object?>{...lineOf(5, 'Flooring adhesive, 5 litre', 'tub', 1000), 'why': 'order', 'supplier': 'Tides Flooring', 'number': null, 'expectedOn': null, 'local': true},
+        <String, Object?>{...lineOf(6, 'Stick-down vinyl, grey ash', 'm2', 4800, pack: _box), 'why': 'way', 'supplier': 'Midland Supplies', 'number': 41, 'expectedOn': '2026-12-29', 'local': false},
+      ]},
+    ],
     'tasks': <Object?>[
+      <String, Object?>{'kind': 'short', 'jobId': 1, 'customer': 'Mrs Naidoo', 'what': 'Kitchen floor', 'from': '2026-12-30', 'things': 2, 'local': 1, 'names': <Object?>['Flooring adhesive, 5 litre', 'Stick-down vinyl, grey ash']},
       <String, Object?>{'kind': 'arrived', 'orderId': 41, 'number': 41, 'supplier': 'Midland Supplies', 'due': 'today', 'expectedOn': '2026-12-29', 'forWho': <Object?>['Mr Dube'], 'shelf': false},
-      <String, Object?>{'kind': 'load', 'jobId': 1, 'customer': 'Mrs Naidoo', 'what': 'Kitchen floor', 'from': '2026-12-30'},
       <String, Object?>{'kind': 'order', 'things': 3, 'forWho': <Object?>['Mrs Ward'], 'shelf': true},
       <String, Object?>{'kind': 'back', 'jobId': 4, 'customer': 'Mr Botha', 'what': 'Bedroom floor'},
     ],
-    'may': <String, Object?>{'order': true, 'receive': true, 'move': true},
+    'may': <String, Object?>{'order': true, 'receive': true, 'move': true, 'source': true},
   },
 };
 
