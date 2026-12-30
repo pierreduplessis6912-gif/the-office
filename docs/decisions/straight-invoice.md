@@ -24,4 +24,4 @@ Before this a straight invoice never touched the stock. What was invoiced and no
 - The same shelf stock can be promised in one breath to an owed invoice and to a quote until one of them is ordered or taken.
 - Found on the way and fixed: the check of the books held boxes on an invoice against square metres that were issued.
 
-Not staged, not tried on a phone.
+Staged: `live-apk`, run 52784004762, commit `06a1b6e`, 2026-12-30, passed. Not yet tried on a phone.

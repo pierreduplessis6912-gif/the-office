@@ -95,4 +95,4 @@ He was right, in two ways. A job was marked done while its order was still out: 
 
 `job-ready.ts` (`unaccounted`, `checkAccounted`), `jobs.ts` (`materialUnsaid`), `app/lib/features/stock/work_done.dart`.
 
-Known: older jobs that were paid and never marked done come back into the list of open jobs once, if they had material. A job without a quotation has nothing to compare with, so nothing is asked. "The job did without the glue" cannot be said by voice yet. Not staged, not tried on a phone.
+Known: older jobs that were paid and never marked done come back into the list of open jobs once, if they had material. A job without a quotation has nothing to compare with, so nothing is asked. "The job did without the glue" cannot be said by voice yet. Staged: `live-apk`, run 52784004762, commit `06a1b6e`, 2026-12-30, passed. Not yet tried on a phone.
