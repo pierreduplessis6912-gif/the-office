@@ -2,7 +2,7 @@
 //  - Only the typed words leave: never whose address it is, or which business asks. One spot near the business makes its own streets come first.
 //  - The search is Photon, over OpenStreetMap, free and without a promise that it is up. So it may only ever help: no answer, a slow one or a wrong shape is an empty list that says so, and typing works as it always did. Another search can take its place in [ask] alone.
 //  - Only the country is searched (bbox). Without it the search answers with the best eight streets in the WORLD, and a Sea View Road in Ireland left nothing to show here.
-//  - OpenStreetMap knows few house numbers here. A number that was typed is kept in front of the street, and the exact spot is only given when that very number was found: a pin halfway down the street would be a wrong door.
+//  - OpenStreetMap knows few house numbers here. A number that was typed is kept in front of the street (never in front of the street of a school or a shop that was found by name: "Boksburg High School, 14 Albu Road" was made up, 2026-12-30), and the exact spot is only given when that very number was found: a pin halfway down the street would be a wrong door.
 import { mapPin } from "./engine/map-pin";
 
 export interface Found { address: string; pin: string | null }
@@ -16,7 +16,7 @@ const word = (v: unknown): string => (typeof v === "string" ? v.trim().slice(0, 
 export function foundIn(feature: unknown, typed: string): Found | null {
   const f = feature as { properties?: Props; geometry?: { coordinates?: unknown } } | null, p = f?.properties; if (!p || word(p.countrycode).toUpperCase() !== COUNTRY) return null;
   const isStreet = p.osm_key === "highway", street = word(isStreet ? p.name : p.street), number = word(p.housenumber), named = !isStreet && !number ? word(p.name) : "", said = /^\s*(\d{1,6}[a-z]?)\b/i.exec(typed)?.[1] ?? "";
-  const first = street ? `${number || said ? `${number || said} ` : ""}${street}` : "", parts = [named && named !== street ? named : "", first, word(p.district) || word(p.locality), word(p.city), word(p.state)].filter((x, i, all) => x !== "" && all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
+  const first = street ? `${number || (named ? "" : said)} ${street}`.trim() : "", parts = [named && named !== street ? named : "", first, word(p.district) || word(p.locality), word(p.city), word(p.state)].filter((x, i, all) => x !== "" && all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i);
   if (!street && !named) return null; const c = f?.geometry?.coordinates, exact = number !== "" ? number.toLowerCase() === said.toLowerCase() : named !== "" && !said;
   return { address: parts.join(", "), pin: exact && Array.isArray(c) && typeof c[0] === "number" && typeof c[1] === "number" ? mapPin(`${c[1].toFixed(6)},${c[0].toFixed(6)}`) : null };
 }

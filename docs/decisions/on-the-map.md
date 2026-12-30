@@ -54,3 +54,5 @@ Pierre, 2026-12-30, 13:34, with the card "Where the job is": "On this card it do
 - Not changed: the old app (`main.dart`), and a new customer said inside a spoken quote, which has no address field.
 
 Staged: `live-apk`, run 52749291970, commit `e61eb98`, 2026-12-30, passed.
+
+Seen on his phone, 14:40 ("Well done"): "14 High" gives streets on the card "Where the job is", so the free search answers from Cloudflare. The first two were in Cape Town and Boksburg. One was wrong: "Boksburg High School, 14 Albu Road" carried the 14 he typed. A typed number now only goes in front of a street that was itself found. Pushed, not staged.

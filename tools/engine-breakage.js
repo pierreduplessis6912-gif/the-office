@@ -189,6 +189,7 @@ const MUTATIONS = [
   { suite: 'engine-job-photos.test.js', file: 'worker/src/engine-capture.ts', name: "photos: every photo is open to whoever sees jobs", find: "perms.has(\"job.read\") && await isJobPhoto(env, id)", replace: "perms.has(\"job.read\")" },
   { suite: 'engine-job-photos.test.js', file: 'worker/src/map-suggest.ts', name: "streets: the whole world is searched", find: "u.searchParams.set(\"bbox\", AROUND);", replace: "" },
   { suite: 'capability-held-edit.test.js', file: 'worker/src/engine/held-edit.ts', name: "map: a corrected address keeps the old spot", find: "o.mapPin !== undefined) delete o.mapPin;", replace: "false) delete o.mapPin;" },
+  { suite: 'engine-job-photos.test.js', file: 'worker/src/map-suggest.ts', name: "streets: a typed number on a school's street", find: '(named ? "" : said)', replace: 'said' },
   { suite: 'engine-job-photos.test.js', file: 'worker/src/map-suggest.ts', name: "streets: the pin of another house number", find: "number.toLowerCase() === said.toLowerCase()", replace: "true" },
   { suite: 'engine-job-photos.test.js', file: 'worker/src/map-suggest.ts', name: "streets: a search that is down breaks the typing", find: "catch { return { found: [], down: true }; }", replace: "catch (e) { throw e; }" },
   { suite: 'engine-which-one.test.js', file: 'worker/src/engine/ask.ts', name: "which: the answer is read as a new sentence", find: "if (opts.picking) {", replace: "if (false as boolean && opts.picking) {" },
