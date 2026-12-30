@@ -70,3 +70,5 @@ The same run (`line`), with six sentences more: what must be got locally, what t
 
 ## The second real-model run (run 52698010297, 2026-12-30)
 PASSED: where somebody is 4 of 5, stock 4 of 4, the right card 6 of 6, nothing wrong put up 6 of 6, elsewhere 4 of 4, the day of the job 6 of 6, no wrong card, about 1.6 seconds. The one counted as a miss was right: "take me to Mrs Adams" gave her address, and the check looked only at the name of the action. The check is put right. Changed after it, words only: "7 each of Aluminium trim" is now "7 Aluminium trim".
+
+Staged: `live-apk`, run 52698437279, commit `9b17157`, 2026-12-30, passed.
