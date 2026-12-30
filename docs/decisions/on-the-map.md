@@ -40,3 +40,5 @@ Pierre, 2026-12-30, 10:13: "Can we make the map search the street while you type
 Not proven: how many South African streets it finds. On the day it was built the service could not be reached from the workspace, so it was tested with made-up answers. `tools/place-look.py` (staging mode `converse-model-run`, models `places`) asks it for ten real streets. If that is poor, the better one is Google's address search: it needs a Google Cloud key with a bank card behind it; 10,000 requests a month are free, then about $2.83 for each 1,000 (Google's price list, read 2026-12-30).
 
 The first check (run 52728870624, 2026-12-30) asked nothing: its script forgot to put the fresh test business on the engine. Put right; not run again yet.
+
+Staged: `live-apk`, run 52729133822, commit `f692b6d`, 2026-12-30, passed.

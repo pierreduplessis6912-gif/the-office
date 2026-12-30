@@ -10,3 +10,5 @@ Pierre, 2026-12-30, 10:13: "There is nowhere to take before, during and after fo
 - They are the business's own. Nothing here shows them to a customer or anywhere else. Showing finished work needs the owner's consent and is asked elsewhere (`quote-page.md`); the customer's sign-off of finished work is a separate project (marketing) and none of this touches it.
 
 Not done, not proven: several photos chosen at once; keeping a photo while there is no signal; asking for "after" photos when the work is marked done; by voice; fitters on their own phones (Jobs opens for the owner only until its gate rules are decided). Not tried on a real phone.
+
+Staged: `live-apk`, run 52729133822, commit `f692b6d`, 2026-12-30, passed.
