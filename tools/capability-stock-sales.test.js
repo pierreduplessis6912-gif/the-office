@@ -47,7 +47,7 @@ module.exports = kit.guard('stock sales link', async ({ check }) => {
   base.do('location.create', { name: 'Main store', kind: 'warehouse' });
   base.do('stock.receive', { itemId: 1, locationId: 1, quantityMilli: 10000, receivedOn: '2026-11-06', unitCostMinor: 20000 });   // 10 sheets at R200.00
   base.do('stock.receive', { itemId: 2, locationId: 1, quantityMilli: 20000, receivedOn: '2026-11-06', unitCostMinor: 1000 });    // 20 boxes at R10.00
-  const withInv = ext(base); const issId = withInv.do('invoice.issue', { draftId: 1, expectedVersion: 1 });
+  const withInv = ext(base); const issId = withInv.do('invoice.issue', { draftId: 1, expectedVersion: 1, stock: 'none' })   /* the road by hand: stock issued line by line (tools/engine-sale-stock.test.js has the other) */;
   const invDoc = 3;   // the sample holds documents 1 and 2 and nothing in this world makes another before the invoice is issued from draft 1
   const view = async (steps, id, role = 'accountant') => (body(await run({ before: steps, ...get(role, `/engine/records/document/${id}`) })).result || {});
   const stockOf = async (steps, q = '') => (body(await run({ before: steps, ...get('accountant', `/engine/stock${q}`) })).result || {});

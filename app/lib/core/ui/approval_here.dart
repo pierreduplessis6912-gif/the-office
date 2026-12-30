@@ -1,5 +1,7 @@
 // Approve on the spot (docs/decisions/approval-cards.md, section 6): the full card with Approve, wherever the person is. A form or a page opens it as a sheet over itself ([sendAndDecide]); an answer to something said draws it in place
 // ([ApprovalHere]). Nothing is recorded until Approve is tapped, and "Decide later" leaves it waiting under Approve on Home.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/approvable.dart';
@@ -8,6 +10,7 @@ import '../../data/sent_once.dart';
 import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show parseProposal;
 import '../office_theme.dart';
+import '../orb_answer.dart' show OrbGo;
 import '../page_scope.dart';
 import 'card_lines.dart';
 import 'drill_sheet.dart';
@@ -94,6 +97,14 @@ class _ApprovalHereState extends State<ApprovalHere> {
     if (out.ok) widget.onChoice?.call(approve ? ApprovalChoice.approved : ApprovalChoice.notDone);
   }
 
+  /// The other road that was offered: this one is put away, and the quote page opens with everything on it.
+  Future<void> _instead(Object quote, String title) async {
+    final registry = PageScopeHost.of(context), page = registry?.house?.go?.call(OrbGo.quote(quote, title)), over = registry?.navigator;
+    if (page == null || over == null) return;
+    await _decide(approve: false);
+    if (_note == null) unawaited(over.push(MaterialPageRoute<void>(builder: (_) => page)));
+  }
+
   @override
   Widget build(BuildContext context) {
     const quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4);
@@ -131,6 +142,8 @@ class _ApprovalHereState extends State<ApprovalHere> {
         TextButton(key: const Key('here-no'), onPressed: _working ? null : () => _decide(approve: false), child: Text(card.title == moneyIn ? 'Not yet' : widget.no, style: const TextStyle(color: OfficeColors.ink))),
         if (widget.sheet) TextButton(key: const Key('here-later'), onPressed: _working ? null : () => widget.onChoice?.call(ApprovalChoice.later), child: const Text('Decide later', style: TextStyle(color: OfficeColors.quiet))),
       ]),
+      if (card.instead case final other? when PageScopeHost.of(context)?.house?.go != null)
+        TextButton(key: const Key('here-instead'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: _working || _open ? null : () => _instead(other.quote, other.words), child: Text(other.words)),
       Padding(padding: const EdgeInsets.only(top: 6), child: Text(_open ? 'Save or cancel your correction first.' : 'Nothing is recorded until you approve.', style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))),
     ]);
     if (!widget.sheet) return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [what, buttons]);

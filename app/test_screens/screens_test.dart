@@ -9,6 +9,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:the_office/data/held_card.dart';
+import 'package:the_office/data/approvable.dart';
+import 'package:the_office/core/ui/approval_here.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
@@ -582,6 +585,22 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot();
     await c.tap(find.byKey(const Key('which-new')));
     await c.shoot('new');
+  },
+  '129 straight invoice': (c) async {
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: StockNow(api: SaleLineFixture()))));
+    await c.shoot();
+    await c._push(StagePage(api: SaleLineFixture(), stage: Stage.order));
+    await c.shoot('order');
+    const card = HeldCard('Issue an invoice', <HeldLine>[
+      HeldLine('Customer', 'Mrs Naidoo'),
+      HeldLine('Stick-down vinyl, grey ash', '10 boxes at R890.00'),
+      HeldLine('Total', 'R10,235.00'),
+      HeldLine('Your stock', 'Goes out with this invoice'),
+      HeldLine('Out of your stock', 'Stick-down vinyl, grey ash, 6 boxes'),
+      HeldLine('Not here, to order', 'Stick-down vinyl, grey ash, 4 boxes'),
+    ], instead: (words: 'Make it a quote instead', quote: <String, Object?>{'changes': <Object?>[]}));
+    await c._push(Scaffold(backgroundColor: OfficeColors.paper, body: SafeArea(child: SingleChildScrollView(padding: const EdgeInsets.all(24), child: ApprovalHere(approvable: Approvable(SaleLineFixture(), 9), card: card)))));
+    await c.shoot('card');
   },
   '128 done but not here': (c) async {
     final api = StockLineFixture(), open = parseUnsaid(200, (await api.read('/engine/stock/line?job=2')).body)!;

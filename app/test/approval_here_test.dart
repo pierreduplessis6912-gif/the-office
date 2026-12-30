@@ -142,6 +142,21 @@ class _Address extends _Editable {
   }
 }
 
+/// A straight invoice's card, which offers the quote page instead.
+class _Invoice extends _Editable {
+  @override
+  EngineResponse _now(int id) => EngineResponse(200, <String, Object?>{
+        'pending': <Object?>[
+          <String, Object?>{'id': id, 'type': 'engine.invoice.issue', 'payload': '{}', 'card': <String, Object?>{
+            'title': 'Issue an invoice',
+            'seen': 'r1',
+            'lines': <Object?>[<String, Object?>{'label': 'Not here, to order', 'value': 'Oak vinyl, 4 boxes'}],
+            'instead': <String, Object?>{'words': 'Make it a quote instead', 'quote': <String, Object?>{'changes': <Object?>[], 'ask': null}},
+          }},
+        ],
+      });
+}
+
 /// A delivery card: a line with a choice, and photos.
 class _Delivery extends _Api implements HeldEdits {
   final List<Map<String, String>> sent = <Map<String, String>>[];
@@ -239,6 +254,28 @@ class _ReadsState extends State<_Reads> with ReloadOnChange<_Reads> {
 }
 
 void main() {
+  testWidgets('an invoice that is better a quote: the card is put away and the quote page opens', (t) async {
+    final api = _Invoice(), pages = PageScopeRegistry(), went = <Object?>[];
+    addTearDown(pages.dispose);
+    pages.house = OrbHouse(ask: (_) => (_, __) async => const OrbAnswer('', <AnswerView>[], <String>[]), go: (g) {
+      went.add(g.quote);
+      return const Scaffold(body: Text('the quote page'));
+    });
+    await t.pumpWidget(MaterialApp(navigatorObservers: <NavigatorObserver>[OrbRoutes(pages)], builder: (_, child) => PageScopeHost(registry: pages, child: child!), home: Scaffold(body: PartyForm(api: api, onClose: () {}))));
+    await t.pump();
+    await t.enterText(find.byKey(const Key('party-form-name')), 'Dlamini Timber');
+    await t.ensureVisible(find.byKey(const Key('party-form-send')));
+    await t.tap(find.byKey(const Key('party-form-send')));
+    await _settle(t);
+    await t.tap(find.byKey(const Key('here-instead')));
+    await _settle(t);
+    await _settle(t);
+    expect(api.declined, hasLength(1));
+    expect(went, <Object?>[<String, Object?>{'changes': <Object?>[], 'ask': null}]);
+    expect(find.text('the quote page'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('an address on a card is corrected with streets, and its spot goes with it', (t) async {
     final api = _Address();
     await _sendForm(t, api);

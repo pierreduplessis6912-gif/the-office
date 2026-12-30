@@ -42,7 +42,7 @@ module.exports = kit.guard('stock units on invoices and the price list', async (
   check(status(r) === 200 && body(r).status === 'held', 'an invoice line in rolls may name the item stocked in metres');
   r = await run({ before: base.steps, ...propose('invoice.issue', { draftId: 3, expectedVersion: 1 }) });
   check(status(r) >= 400 && status(r) < 500, 'an invoice line in a unit the item does not have (a pallet) is refused');
-  const withInv = ext(base); const issId = withInv.do('invoice.issue', { draftId: 1, expectedVersion: 1 });
+  const withInv = ext(base); const issId = withInv.do('invoice.issue', { draftId: 1, expectedVersion: 1, stock: 'none' });
   let f = await fulfil(withInv.steps);
   check(f.length === 1 && f[0].invoicedMilli === 2000 && f[0].unfulfilledMilli === 2000 && f[0].availableMilli === 120000 && f[0].shortMilli === 0, 'the line to fulfil is 2 rolls; 120 m is available, so none is short');
   const iss = (extra = {}) => ({ itemId: 1, locationId: 1, quantityMilli: 1000, inUnit: 'Roll', issuedOn: '2026-11-09', reason: 'sale', documentId: INV, lineNo: 1, ...extra });
@@ -68,14 +68,14 @@ module.exports = kit.guard('stock units on invoices and the price list', async (
   check(f.length === 1 && f[0].issuedMilli === 1000 && f[0].unfulfilledMilli === 1000, 'reversing one issue puts that roll back on the line (1 of 2 issued)');
 
   // a line in the stock unit works exactly as before, and a roll issue against it is refused
-  const alt = ext(base); alt.do('invoice.issue', { draftId: 2, expectedVersion: 1 });
+  const alt = ext(base); alt.do('invoice.issue', { draftId: 2, expectedVersion: 1, stock: 'none' });
   r = await run({ before: alt.steps, ...propose('stock.issue', iss({ quantityMilli: 4000, inUnit: undefined })) });
   check(status(r) === 200 && body(r).status === 'held', 'metres against a line in metres are accepted as before');
   r = await run({ before: alt.steps, ...propose('stock.issue', iss({ quantityMilli: 1000 })) });
   check(status(r) >= 400 && status(r) < 500, 'a roll issued against a line in metres is refused: issue it in metres');
 
   // short stock is judged in metres
-  const short = ext(base); short.do('stock.issue', { itemId: 1, locationId: 1, quantityMilli: 100000, issuedOn: '2026-11-07', reason: 'use' }); short.do('invoice.issue', { draftId: 1, expectedVersion: 1 });
+  const short = ext(base); short.do('stock.issue', { itemId: 1, locationId: 1, quantityMilli: 100000, issuedOn: '2026-11-07', reason: 'use' }); short.do('invoice.issue', { draftId: 1, expectedVersion: 1, stock: 'none' });
   f = await fulfil(short.steps);
   check(f.length === 1 && f[0].availableMilli === 20000 && f[0].shortMilli === 40000, `2 rolls (60 m) wanted with 20 m on hand: 40 m short (${f[0] && f[0].shortMilli})`);
 

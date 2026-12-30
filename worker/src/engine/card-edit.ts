@@ -29,7 +29,7 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.stock.adjust": ["adjustedOn", "quantityMilli", "note"], "engine.stock.reserve": ["reservedOn", "quantityMilli", "forRef", "note"], "engine.stock.release": ["reason", "releasedOn"], "engine.stock.return": ["returnedOn", "quantityMilli", "note"],
   "engine.stock.reverse": ["reason", "reversedOn"], "engine.stock.write_down": ["amountMinor", "evidence", "writtenDownOn"],
   "engine.item.create": ["sku", "name", "reorderLevelMilli", "reorderQtyMilli"], "engine.item.revise": ["name", "reorderLevelMilli", "reorderQtyMilli"], "engine.item.price": ["unitPriceMinor", "effectiveFrom", "note"], "engine.location.create": ["name"],
-  "engine.job.create": ["description", "siteAddress", "scheduledOn", "endsOn"], "engine.job.place": ["siteAddress"], "engine.job.schedule": ["scheduledOn", "endsOn"], "engine.job.cancel": ["reason"], "engine.job.snag_raise": ["note"], "engine.job.log_time": ["workedOn", "note"],
+  "engine.job.create": ["description", "siteAddress", "scheduledOn", "endsOn"], "engine.job.place": ["siteAddress"], "engine.invoice.issue": ["stock"], "engine.sale.handover": ["on", "lines.*.quantityMilli"], "engine.job.schedule": ["scheduledOn", "endsOn"], "engine.job.cancel": ["reason"], "engine.job.snag_raise": ["note"], "engine.job.log_time": ["workedOn", "note"],
   "engine.lead.create": ["name", "description", "phone", "email", "estimateMinor"], "engine.lead.edit": ["name", "description", "phone", "email", "estimateMinor"], "engine.lead.lose": ["reason"],
   "engine.case.open": ["description", "siteAddress"], "engine.case.edit": ["description", "siteAddress"], "engine.case.resolve": ["resolution"],
   "engine.asset.register": ["name", "identifier", "since"], "engine.asset.edit": ["name", "identifier"], "engine.asset.service": ["on", "note"], "engine.asset.retire": ["reason"],
@@ -37,7 +37,7 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.bank_account.add": ["name"], "engine.bank.transfer": ["amountMinor", "date", "note"], "engine.business.profile.set": ["legalName", "address", "vatNumber", "companyRegistrationNumber"],
 };
 /** A choice from a short list (deliveries.ts fills in the answers), and words that may be left empty: only on a delivery, whose card is also its form. */
-const DELIVERY = "engine.delivery.arrive", CHOICES = ["locationId", "fate", "to"], MAY_BE_EMPTY = ["deliveryNote", "note"];
+const INVOICE = "engine.invoice.issue", DELIVERY = "engine.delivery.arrive", CHOICES = ["locationId", "fate", "to"], MAY_BE_EMPTY = ["deliveryNote", "note"];
 /** On a quote said in one sentence (spoken-quote.ts): what the sentence left open is chosen here. */
 const SPOKEN_CHOICES = ["newCustomer.on", "pricesAre"], SPOKEN_EMPTY = ["newCustomer.phone", "newCustomer.email"];
 /** Left out when a stock value is hidden from the person looking: what they may not see they may not change either. */
@@ -73,7 +73,7 @@ export function editableFields(type: string, payload: Obj, hideCost: boolean, la
     return out;
   }
   for (const path of (EDITABLE[type] ?? []).flatMap((p) => spread(payload, p))) {
-    const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), choice = (type === DELIVERY && CHOICES.includes(key)) || (SPOKEN_CHOICES.includes(path) && v !== undefined), kind = choice ? "choice" : kindOf(key, v);
+    const key = path.slice(path.lastIndexOf(".") + 1), v = readPath(payload, path), choice = (type === INVOICE && key === "stock" && v !== undefined) || (type === DELIVERY && CHOICES.includes(key)) || (SPOKEN_CHOICES.includes(path) && v !== undefined), kind = choice ? "choice" : kindOf(key, v);
     if (kind === null || (hideCost && COSTS.includes(key))) continue;
     // a quantity typed in another unit (3 rolls), or one that is really a list of serial numbers, is held as several figures that must agree
     if ((key === "quantityMilli" || key === "unitCostMinor") && !path.includes(".") && (payload.entered !== undefined || payload.serials !== undefined)) continue;

@@ -44,4 +44,10 @@ Future<void> gotLocally(BuildContext context, EngineApi api, int jobId, LineOf l
   if (context.mounted) _tell(context, sent);
 }
 
+/// What was invoiced and is here, given to them; [all]: they have all of it already, so the count is put right first.
+Future<void> handOver(BuildContext context, EngineApi api, int invoiceId, {bool all = false}) async {
+  final sent = await sendAndDecide(context, api, 'sale.handover', <String, Object?>{'invoiceId': invoiceId, if (all) 'all': true}, all ? 'They have it all' : 'Handed over', failed: 'The Office could not take that. Try again.');
+  if (context.mounted) _tell(context, sent);
+}
+
 Future<void> whatCameBack(BuildContext context, EngineApi api, int jobId) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BackPage(api: api, jobId: jobId)));

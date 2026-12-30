@@ -36,7 +36,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   person('Dube Interiors', ['customer'], {}); person('Bon Hotel', ['customer'], { address: '1 Marine Drive' }); person('Builders Warehouse', ['supplier'], {}); person('Floornet', ['supplier'], {}); person('Sipho Ndlela', ['customer'], { address: 'Unit 4, Zimbali Golf Estate, Ballito' }); person('Timber City', ['supplier'], {});
   put('item.create', { sku: 'OAK', name: 'Vinyl plank oak', unit: 'm2' }); put('item.create', { sku: 'GRY', name: 'Vinyl sheet grey', unit: 'm2' }); put('location.create', { name: 'Store', kind: 'warehouse' });
   put('stock.receive', { itemId: 1, locationId: 1, quantityMilli: 100000, receivedOn: '2025-01-05', unitCostMinor: 20000 }); put('stock.receive', { itemId: 2, locationId: 1, quantityMilli: 50000, receivedOn: '2025-01-05', unitCostMinor: 5000 });
-  const D = {}; drafts.forEach((d, i) => { D[i] = 3 + i; put('invoice.issue', { draftId: i + 1, expectedVersion: 1 }); });
+  const D = {}; drafts.forEach((d, i) => { D[i] = 3 + i; put('invoice.issue', { draftId: i + 1, expectedVersion: 1, stock: 'none' }); });
   const out = (documentId, lineNo, itemId, q, on) => put('stock.issue', { itemId, locationId: 1, quantityMilli: q, issuedOn: on, reason: 'sale', documentId, lineNo });
   out(D[0], 1, 1, 10000, '2025-08-11'); out(D[1], 1, 1, 20000, '2026-08-13'); out(D[1], 2, 2, 5000, '2026-08-13'); out(D[2], 1, 1, 10000, '2026-09-02');
   put('payment.record', { partyId: 2, amountMinor: 345000, currency: 'ZAR', occurredOn: '2026-08-20', allocate: 'oldest_first' });

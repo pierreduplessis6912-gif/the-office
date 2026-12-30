@@ -15,6 +15,7 @@ import { openProblems } from "./deliveries";
 import type { ViewerContext } from "./records";
 import { findMessages } from "./inbox";
 import { dueReminders, findReminders } from "./reminders";
+import { owedSales } from "./sale-stock";
 import { shortJobs } from "./job-ready";
 import { allCases } from "./cases";
 import { allAssets } from "./assets";
@@ -22,7 +23,7 @@ import { capacityFor, addDays as addIsoDays } from "./capacity";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "material_short" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "material_short" | "sale_owed" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
 // R5 (docs/decisions/reminders.md, "Suggestions"): an item that is about one invoice, bill or job offers a reminder about it, tomorrow at 09:00. It is only an OFFER: nothing is recorded until the person taps it, and the tap is the ordinary add-a-reminder act (direct, attributed, undoable). Not offered while that record already has an open reminder.
 export interface ReminderSuggestion { text: string; about: { kind: "document" | "job"; id: number }; dueOn: string; dueTime: string }
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null; suggestion?: ReminderSuggestion }
@@ -46,7 +47,7 @@ const daysBetween = (from: string, to: string): number => Math.round((Date.parse
 const rand = (minor: number): string => { const [whole, rest] = (Math.abs(minor) / 100).toFixed(2).split("."); return `${minor < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`; };   // as every other amount in The Office is written
 const ago = (days: number): string => days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
-const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "material_short", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "material_short", "sale_owed", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -97,6 +98,12 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
   for (const j of lacking) {
     const near = [...new Set(j.lines.filter((l) => l.local).map((l) => l.name))], wait = [...new Set(j.lines.filter((l) => !l.local).map((l) => l.name))], n = new Set(j.lines.map((l) => l.itemId)).size;
     out.push({ kind: "material_short", title: `${j.customer}: ${n === 1 ? "one thing is" : `${n} things are`} not here for the job`, detail: `${j.started ? `It started ${j.from}` : j.from === addDays(today, 1) ? "It starts tomorrow" : `It starts ${j.from}`}.${near.length ? ` Get locally: ${near.join(", ")}.` : ""}${wait.length ? ` Still to come: ${wait.join(", ")}.` : ""}`, ref: { kind: "job", id: j.jobId }, dueOn: j.from, amountMinor: null });
+  }
+
+  // a straight invoice that still owes something: here to hand over, or not ordered yet (sale-stock.ts)
+  if (may("stock.line", "stock.read")) for (const o of await owedSales(env)) {
+    const here = o.lines.filter((l) => l.hereMilli > 0).map((l) => l.name), buy = o.lines.filter((l) => l.toBuyMilli > 0).map((l) => l.name); if (!here.length && !buy.length) continue;   // all of it is on its way
+    out.push({ kind: "sale_owed", title: `${o.customer} still gets something on invoice #${o.number ?? o.invoiceId}`, detail: `${here.length ? `Here to hand over: ${[...new Set(here)].join(", ")}.` : ""}${here.length && buy.length ? " " : ""}${buy.length ? `To order: ${[...new Set(buy)].join(", ")}.` : ""}`, ref: { kind: "document", id: o.invoiceId }, dueOn: null, amountMinor: null });
   }
 
   if (may("cases.find", "job.read")) {

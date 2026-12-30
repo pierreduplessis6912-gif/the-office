@@ -47,6 +47,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [The real-model run of 2026-12-29 (run 52517532400): failed its rule](docs/decisions/path-by-voice.md) (new)
 - [The second real-model run (run 52534306688, 2026-12-29)](docs/decisions/path-by-voice.md) (new)
 
+### [straight-invoice](docs/decisions/straight-invoice.md): A straight invoice takes what is on the shelf; what is not there is owed and to be ordered, never a minus; it can be made a quote instead
+
+- [What it does](docs/decisions/straight-invoice.md) (new)
+- [What it leaves alone](docs/decisions/straight-invoice.md) (new)
+- [Known](docs/decisions/straight-invoice.md) (new)
+
 ### [stock-line](docs/decisions/stock-line.md): Stock on one line: to order, on the way, here, on the job; one order for each supplier, a job loaded at once, and what came back (6 sections, listed 2026-12-29)
 
 - [What was wrong](docs/decisions/stock-line.md) (new)

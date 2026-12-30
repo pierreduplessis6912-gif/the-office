@@ -59,8 +59,27 @@ Map<String, Object?> planBody(Map<String, Object?> ask) {
   }
   for (final s in ask['shelf']! as List) {
     row((s as Map)['itemId'] as int, 'Foam underlay, 3 mm', null, null, s['stockMilli'] as int, 15000, 21000, 30000, 0, s);
+    if (s['invoiceId'] != null) rows.last.addAll(<String, Object?>{'invoiceId': s['invoiceId'], 'customer': 'Mrs Naidoo'});
   }
   return <String, Object?>{'status': 'ok', 'result': <String, Object?>{'measure': 'stock_order_plan', 'rows': rows, 'vat': vat, 'orders': <Object?>[for (final e in sums.entries) <String, Object?>{'supplierId': e.key, 'supplier': e.key == 1 ? 'Tides Flooring' : 'Midland Supplies', 'netMinor': e.value, 'taxMinor': vat == true ? e.value * 15 ~/ 100 : 0, 'grossMinor': vat == true ? e.value * 115 ~/ 100 : e.value}]}};
+}
+
+/// The same business with a straight invoice: some of it is here to hand over, some is still to be ordered (tools/engine-sale-stock.test.js pins the engine's side).
+Map<String, Object?> saleLineBody() {
+  final r = <String, Object?>{...stockLineBody['result']! as Map<String, Object?>};
+  r['toOrder'] = <String, Object?>{'quotes': <Object?>[], 'maybe': <Object?>[], 'shelf': <Object?>[], 'sales': <Object?>[<String, Object?>{...lineOf(3, 'Foam underlay, 3 mm', 'm2', 30000, pack: _roll), 'invoiceId': 77, 'number': 58, 'customer': 'Mrs Naidoo'}]};
+  r['short'] = <Object?>[];
+  r['tasks'] = <Object?>[
+    <String, Object?>{'kind': 'hand', 'invoiceId': 77, 'number': 58, 'customer': 'Mrs Naidoo', 'names': <Object?>['Stick-down vinyl, grey ash'], 'all': false},
+    <String, Object?>{'kind': 'order', 'things': 1, 'forWho': <Object?>['Mrs Naidoo'], 'shelf': false},
+  ];
+  r['jobs'] = <Object?>[<String, Object?>{'jobId': null, 'quotationId': null, 'invoiceId': 77, 'customer': 'Mrs Naidoo', 'what': 'Invoice #58', 'from': null, 'to': null, 'done': false, 'stands': 'order', 'lines': <Object?>[lineOf(3, 'Foam underlay, 3 mm', 'm2', 30000, stage: 'order', pack: _roll), lineOf(6, 'Stick-down vinyl, grey ash', 'm2', 9600, stage: 'here', pack: _box)]}];
+  return <String, Object?>{'status': 'ok', 'result': r};
+}
+
+class SaleLineFixture extends StockLineFixture {
+  @override
+  Future<EngineResponse> read(String path) async => path == '/engine/stock/line' ? EngineResponse(200, saleLineBody()) : await super.read(path);
 }
 
 class StockLineFixture extends FixtureEngineApi implements StockLineApi {

@@ -23,6 +23,8 @@ import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } fr
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, receiptInfo, receiptLineSource, type ReceiptLineInput } from "./purchasing";
 import { keepArrived } from "./quote-order";
+import { issueDraft } from "./drafts";
+import { handOver, takeSale, type HandoverInput } from "./sale-stock";
 import { planLaterPhoto, type LaterPhoto } from "./delivery-photos";
 import { bookBeforeBack, planSourced, takeAssumed, takeStraight } from "./job-ready";
 import { planJobPhoto, type JobPhotoAct } from "./job-photos";
@@ -666,7 +668,7 @@ export async function voidExpense(env: Env, input: { expenseId: number; reason: 
 
 // A PURCHASE ORDER is a document of kind purchase_order (a commitment: no payable, not a tax document, no money); a GOODS RECEIPT is a document of kind goods_receipt tied to ONE order by a goods.received event; a CANCELLATION of the
 // remainder is a purchase_order.cancelled event. Nothing is edited: what state an order is in is derived (purchasing.ts). The receipt takes the order's own price and tax rate for each line, never a new one.
-export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number; /** Or line by line (stock-order.ts). */ forLines?: Array<{ lineNo: number; quotationId: number }> }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number; /** Or line by line (stock-order.ts). */ forLines?: Array<{ lineNo: number; quotationId?: number; invoiceId?: number }> }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const supplierId = id(input.supplierId, "supplier");
   return inTransaction(env, async (tx) => {
     await planOrder(tx, { supplierId, orderedOn: input.orderedOn, expectedOn: input.expectedOn });
@@ -911,6 +913,12 @@ export async function receiveDelivery(env: Env, input: DeliveryInput, ctx: Ctx):
 /** ALL OF IT AT ONCE (docs/decisions/stock-line.md): the orders for what quotes and the shelf need; a job's material loaded; and what came back, with that it was asked and answered. Each one unit: all of it or none of it. */
 export const orderStock = (env: Env, input: StockOrderInput, ctx: Ctx) => inTransaction(env, (tx) => makeStockOrder(tx, input, ctx));
 export const loadJobMaterial = (env: Env, input: JobMaterialInput, ctx: Ctx) => inTransaction(env, (tx) => loadJob(tx, input, ctx));
+/** A straight invoice: issued, and what is here for it goes out of stock with the same yes (sale-stock.ts); or neither. */
+export const issueInvoice = (env: Env, draftId: number, expectedVersion: number, stock: boolean, issuedOn: string, ctx: Ctx) => inTransaction(env, async (tx) => {
+  const r = await issueDraft(tx, draftId, { expectedVersion }, ctx); if (!stock) return r;
+  const lines = await takeSale(tx, r.documentId, issuedOn, ctx); if (lines.length) await appendEvent(tx, "sale.stock", ctx, { documentId: r.documentId, lines }); return r;
+});
+export const handoverSale = (env: Env, input: HandoverInput, ctx: Ctx) => inTransaction(env, (tx) => handOver(tx, input, ctx));
 export const sourcedForJob = (env: Env, input: JobMaterialInput, ctx: Ctx) => inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, "job.sourced", ctx, { jobId: input.jobId, on: input.on, lines: (await planSourced(tx, input)).filter((l) => l.quantityMilli > 0) }) }));
 export async function jobMaterialBack(env: Env, input: JobMaterialInput, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { await bookBeforeBack(tx, input.jobId, ctx); const lines = await backFromJob(tx, input, ctx); return { eventId: await appendEvent(tx, "stock.job_answered", ctx, { jobId: input.jobId, answeredOn: input.on, lines }) }; });

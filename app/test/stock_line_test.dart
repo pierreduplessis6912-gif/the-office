@@ -113,6 +113,30 @@ void main() {
     });
   });
 
+  testWidgets('a straight invoice: what is here is handed over, what is not is ordered for them', (t) async {
+    var api = SaleLineFixture();
+    await _show(t, StockNow(api: api));
+    expect(find.text('Stick-down vinyl, grey ash is here for Mrs Naidoo'), findsOneWidget);
+    expect(find.text('Invoice #58. Not handed over yet.'), findsOneWidget);
+    expect(find.byKey(const Key('stock-job-i77')), findsOneWidget);
+    await t.tap(find.text('Handed over'));
+    await t.pumpAndSettle();
+    expect(api.sent.single.$1, 'sale.handover');
+    expect(api.sent.single.$2, <String, Object?>{'invoiceId': 77});
+    api = SaleLineFixture();
+    await _show(t, StagePage(key: UniqueKey(), api: api, stage: Stage.order));
+    await t.tap(find.text('They have it all'));
+    await t.pumpAndSettle();
+    expect(api.sent.single.$2, <String, Object?>{'invoiceId': 77, 'all': true});
+    await _show(t, OrderPage(key: UniqueKey(), api: api, quoteIds: const <int>[], shelf: const <({int itemId, int milli})>[(itemId: 3, milli: 60000)], sales: const <SaleNeed>[(invoiceId: 77, itemId: 3, milli: 30000)]));
+    expect(api.asked.last['shelf'], <Object?>[<String, Object?>{'itemId': 3, 'stockMilli': 60000}, <String, Object?>{'itemId': 3, 'stockMilli': 30000, 'invoiceId': 77}]);
+    expect(find.textContaining('For Mrs Naidoo'), findsOneWidget);
+    expect(find.byKey(const Key('order-sale77-3')), findsOneWidget);
+    await t.tap(find.byKey(const Key('order-from-sale77-3-2')));
+    await t.pumpAndSettle();
+    expect(api.asked.last['shelf'], <Object?>[<String, Object?>{'itemId': 3, 'stockMilli': 60000}, <String, Object?>{'itemId': 3, 'supplierId': 2, 'stockMilli': 30000, 'invoiceId': 77}], reason: 'a choice for her is not a choice for the shelf');
+  });
+
   testWidgets('the work is done: what never came is asked first, thing by thing', (t) async {
     final api = StockLineFixture();
     await _show(t, Builder(builder: (c) => TextButton(onPressed: () => workIsDone(c, api, 2), child: const Text('go'))));

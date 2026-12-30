@@ -255,6 +255,10 @@
 "engine.job.load": [
   {"jobId":1,"on":"2026-12-29","lines":[{"itemId":1,"quantityMilli":5000}]}
 ],
+"engine.sale.handover": [
+  {"invoiceId":1,"on":"2026-12-30","lines":[{"lineNo":1,"quantityMilli":4000}]},
+  {"invoiceId":1,"on":"2026-12-30","all":true,"lines":[{"lineNo":1,"quantityMilli":4000}]}
+],
 "engine.job.sourced": [
   {"jobId":1,"on":"2026-12-30","lines":[{"itemId":1,"quantityMilli":2000}]}
 ],

@@ -73,6 +73,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
           under: '${order[0].toUpperCase()}${order.substring(1)}, for ${namesOf(t.forWho, shelf: t.shelf)}.${t.due == 'late' && t.on != null ? ' It was due ${plain(t.on!)}.' : ''}',
           button: 'It came', next: 'The ${t.supplier} delivery came', go: () => itCame(context, api, id)),
       'short' => (head: '${t.customer}, ${t.on == null ? 'no day yet' : _day(t.on!)}', under: 'Not here: ${namesOf(<String>[for (final n in t.forWho) plain(n)])}.${t.local == 0 ? '' : t.local == t.things ? ' Get it locally.' : ' Get some of it locally.'}', button: 'See it', next: 'What is missing for the jobs', go: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShortPage(api: api)))),
+      'hand' when id != null && l.mayMove => (head: '${namesOf(<String>[for (final n in t.forWho) plain(n)])} ${t.forWho.length == 1 ? 'is' : 'are'} here for ${t.customer}', under: 'Invoice #${t.number ?? id}. Not handed over yet.', button: 'Handed over', next: 'Handed over to ${t.customer}', go: () => handOver(context, api, id)),
       'order' when l.mayOrder => (head: '${t.things} ${t.things == 1 ? 'thing' : 'things'} to order', under: 'For ${namesOf(t.forWho, shelf: t.shelf)}.', button: 'Order', next: t.things == 1 ? 'Order what is needed' : 'Order all ${t.things}', go: _order),
       'back' when id != null && l.mayMove => (head: '${t.customer}\'s job is finished', under: 'Did any of the material come back?', button: 'Say what', next: 'What came back from ${t.customer}?', go: () => whatCameBack(context, api, id)),
       _ => null,
@@ -84,13 +85,13 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
     return n == null || n < -12 || n > 36 ? jobDaysWords(iso, null, year: false) : n < 12 ? 'today' : 'tomorrow';
   }
 
-  Future<void> _order() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderPage(api: widget.api, quoteIds: _l!.quoteIds, shelf: _l!.shelf, maybe: _l!.maybe)));
+  Future<void> _order() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => OrderPage(api: widget.api, quoteIds: _l!.quoteIds, shelf: _l!.shelf, maybe: _l!.maybe, sales: _l!.sales)));
 
   Future<void> _open(JobMaterial j) async {
     if (j.jobId != null) {
       await openJob(context, widget.api, j.jobId!);
-    } else if (j.quotationId != null) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: j.quotationId!)));
+    } else if (j.quotationId ?? j.invoiceId case final int id) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: widget.api, kind: 'document', id: id)));
     }
   }
 
@@ -122,7 +123,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
             if (l.jobs.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 24, bottom: 2), child: Text('Jobs and their material', style: officeFigure(size: 20))),
             for (final j in l.jobs)
               InkWell(
-                key: Key('stock-job-${j.jobId ?? 'q${j.quotationId}'}'),
+                key: Key('stock-job-${j.jobId ?? (j.invoiceId == null ? 'q${j.quotationId}' : 'i${j.invoiceId}')}'),
                 onTap: () => _open(j),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12),

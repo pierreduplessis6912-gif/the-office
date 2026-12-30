@@ -339,7 +339,8 @@ export function drawnBy(p: Record<string, unknown>): Drawn[] {
 }
 /** What is kept for the very job an issue is for (by the job, or by a quotation or invoice that belongs to it), oldest first. Material kept for a job is not in that job's own way. */
 async function keptForIssue(env: Env, input: IssueInput): Promise<Reservation[]> {
-  if (input.jobId === undefined || input.reservationId !== undefined) return [];
+  if (input.reservationId !== undefined) return [];
+  if (input.jobId === undefined) return input.documentId === undefined ? [] : (await allReservations(env, { itemId: input.itemId })).filter((r) => (r.locationId === null || r.locationId === input.locationId) && r.forDocumentId === input.documentId);   // kept for the very invoice it goes out on (sale-stock.ts)
   const papers = new Set((await many<{ document_id: number }>(env, "SELECT document_id FROM eng_job_link WHERE job_id = ?", input.jobId)).map((r) => r.document_id));
   return (await allReservations(env, { itemId: input.itemId })).filter((r) => (r.locationId === null || r.locationId === input.locationId) && (r.forJobId === input.jobId || (r.forJobId === null && r.forDocumentId !== null && papers.has(r.forDocumentId))));
 }

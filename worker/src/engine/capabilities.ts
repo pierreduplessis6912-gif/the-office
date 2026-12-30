@@ -12,7 +12,8 @@ import type { CapabilityContract } from "../capability-contract";
 import { EngineError } from "./errors";
 import * as facts from "./facts";
 import { isEffective, outstandingForDocument, outstandingForParty } from "./ledger";
-import { issueDraft, readDraft } from "./drafts";
+import { readDraft } from "./drafts";
+import { planSale, wantedIn } from "./sale-stock";
 import * as reports from "./ledger-reports";
 import { booksLockDate, checkJournalInput, checkOpeningInput, openingJournal, type OpeningInput, planJournal, planJournalReversal, type JournalInput } from "./journal";
 import { checkYearEnd, closedYears, yearEndMonth, yearsView } from "./periods";
@@ -61,7 +62,7 @@ import { INSIGHT_READS } from "./insight-capability";
 import { itemSortSet, itemSortsFind } from "./sort-capability";
 import { photosOfJob } from "./job-photos";
 import { assumedFor, checkAccounted, checkTaken } from "./job-ready";
-import { jobLoad, jobReturned, jobSourced, stockLineRead, stockOrder, stockOrderPlan } from "./stock-line-capability";
+import { jobLoad, jobReturned, jobSourced, saleHandover, stockLineRead, stockOrder, stockOrderPlan } from "./stock-line-capability";
 import { checkPlaceInput, placeOf, planPlace, type PlaceInput } from "./job-place";
 import { history as recordHistory } from "./records";
 import { allBills, checkBillInput, planBill, planBillVoid, planSupplierPayment, type BillInput } from "./bills";
@@ -283,16 +284,22 @@ export const paymentCorrect: CapabilityContract<PaymentCorrect> = {
   },
 };
 
-interface InvoiceIssue { draftId: number; expectedVersion: number }
+interface InvoiceIssue { draftId: number; expectedVersion: number; /** Whether what is here for it goes out of stock with the same yes (sale-stock.ts). */ stock?: "out" | "none" }
 export const invoiceIssue: CapabilityContract<InvoiceIssue> = {
   id: "invoice.issue", heldType: "engine.invoice.issue", label: "Issuing an invoice", requires: [], permissions: ["invoice.issue"], version: 1, recordsExecution: true,
   validate(payload) {
     if (!isObj(payload)) return { ok: false, reason: "the request must be an object" };
-    const s = stray(payload, ["draftId", "expectedVersion"]);
+    const s = stray(payload, ["draftId", "expectedVersion", "stock"]);
     if (s) return { ok: false, reason: `${s} is not a field of this request` };
     if (!whole(payload.draftId)) return { ok: false, reason: "draftId must be a record number" };
     if (!whole(payload.expectedVersion)) return { ok: false, reason: "expectedVersion must be the version of the draft that was approved" };
-    return { ok: true, value: { draftId: payload.draftId, expectedVersion: payload.expectedVersion } };
+    if (payload.stock !== undefined && payload.stock !== "out" && payload.stock !== "none") return { ok: false, reason: "stock is out (what is here goes out with the invoice) or none" };
+    return { ok: true, value: { draftId: payload.draftId, expectedVersion: payload.expectedVersion, ...(payload.stock !== undefined ? { stock: payload.stock } : {}) } };
+  },
+  // a line that names a product is taken from the shelf by the same yes, unless somebody says not to (sale-stock.ts)
+  async stamp(env, v) {
+    if (v.stock !== undefined) return v; const d = await readDraft(env, v.draftId).catch(() => null);
+    return d && d.issuedDocumentId === null && (await planSale(env, wantedIn(d.payload as Record<string, unknown>))).lines.length ? { ...v, stock: "out" } : v;
   },
   async check(env, value) {
     const d = await readDraft(env, value.draftId);
@@ -305,7 +312,7 @@ export const invoiceIssue: CapabilityContract<InvoiceIssue> = {
     if (named.length) await planLineItems(env, named, lines.map((l) => ({ unit: typeof l.unit === "string" ? l.unit : null })));
   },
   async execute(env, v, c) {
-    const r = await issueDraft(env, v.draftId, { expectedVersion: v.expectedVersion }, ctxOf(c, "invoice.issue"));
+    const d = await readDraft(env, v.draftId), r = await facts.issueInvoice(env, v.draftId, v.expectedVersion, v.stock === "out", String((d.payload as Record<string, unknown>).issuedOn ?? businessToday()), ctxOf(c, "invoice.issue"));
     return { documentId: r.documentId, number: r.number };
   },
 };
@@ -2522,5 +2529,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([quotationInvoice, stockOrder, jobLoad, jobReturned, jobSourced, quotationOrder, businessCardSet, paperRecord, deliveryArrive, stockRelot, openingBalances, itemSystemSet, itemSortSet, quotationTakeOption, quotationReprice, quotationLinkLines, supplierPricesImport, priceListLoad, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobPlace, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([quotationInvoice, saleHandover, stockOrder, jobLoad, jobReturned, jobSourced, quotationOrder, businessCardSet, paperRecord, deliveryArrive, stockRelot, openingBalances, itemSystemSet, itemSortSet, quotationTakeOption, quotationReprice, quotationLinkLines, supplierPricesImport, priceListLoad, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobPlace, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

@@ -15,6 +15,7 @@ import { once } from "./once";
 import { orderProgress, orderSummary, type OrderStatus } from "./purchasing";
 import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary, type QuoteLine } from "./quotations";
 import { packOf, soldWhole } from "./quote-draft";
+import { owedSales, forInvoice } from "./sale-stock";
 import { allReservations, itemProfile, onHand, reservedFor, stockForJob, type ItemProfile, type OrderLineItem } from "./stock";
 import { cheaperAlike, type Cheaper } from "./sorts";
 import { comparePrices } from "./supplier-prices";
@@ -187,6 +188,7 @@ export async function orderAll(env: Env, v: OrderAllInput, ctx: Ctx): Promise<{ 
 
 /** What arrived and went into stock on a line that was ordered for a quotation is kept for it, up to what it still needs (what is still to come does not count: this is here). Called inside the transaction that put it there. */
 export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray<{ lineNo: number; itemId: number; quantityMilli: number }>, on: string, ctx: Ctx): Promise<void> {
+  await keepForSale(env, orderId, came, on, ctx);
   const by = new Map<number, Array<(typeof came)[number]>>(); for (const c of came) { const q = await forQuotation(env, orderId, c.lineNo); if (q !== null) by.set(q, [...(by.get(q) ?? []), c]); }
   for (const [id, mine] of by) {
     const q = await quotationSummary(env, id); if (!q || q.status !== "accepted") continue;
@@ -196,6 +198,14 @@ export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray
       const n = Math.min(Math.max(0, r.neededMilli - r.usedMilli - r.keptMilli), r.freeMilli, mine.filter((c) => c.itemId === itemId).reduce((t, c) => t + c.quantityMilli, 0));
       if (n > 0) await reserveStock(env, { itemId, quantityMilli: n, reservedOn: on, forDocumentId: id, ...(jobId !== null ? { jobId } : {}) }, ctx);
     }
+  }
+}
+
+/** The same for a line that was ordered for a straight invoice: kept for it until it is handed over. */
+async function keepForSale(env: Env, orderId: number, came: ReadonlyArray<{ lineNo: number; itemId: number; quantityMilli: number }>, on: string, ctx: Ctx): Promise<void> {
+  for (const c of came) {
+    const id = await forInvoice(env, orderId, c.lineNo); if (id === null) continue; let left = c.quantityMilli;
+    for (const l of (await owedSales(env, id))[0]?.lines ?? []) { if (l.itemId !== c.itemId) continue; const free = Math.max(0, (await onHand(env, l.itemId)).quantityMilli - await reservedFor(env, l.itemId)), n = Math.min(left, l.owedMilli - l.keptMilli, free); if (n > 0) { await reserveStock(env, { itemId: l.itemId, quantityMilli: n, reservedOn: on, forDocumentId: id }, ctx); left -= n; } }
   }
 }
 

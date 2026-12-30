@@ -21,7 +21,7 @@
 //   orphan                  a foreign key points at nothing (PRAGMA foreign_key_check, engine tables only)
 //   event_payload_malformed an event's payload is not a JSON object
 // NOT checked at all: eng_interpretation, and the working-state tables (eng_config, eng_draft, eng_observation).
-import { drawnBy } from "./stock";
+import { drawnBy, issuedAgainst } from "./stock";
 import type { Env } from "../types";
 import { eventsAbout } from "./once";
 import { documentTotals as sumTotals } from "./money";
@@ -153,6 +153,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "item.sort": { creates: null, note: "products a person said are the same sort of thing, whoever sells them: a name and the products, the latest per sort standing: an event only (sorts.ts)" },
   "item.sort_no": { creates: null, note: "two ranges a person said are not the same sort, so that it is not asked again: an event only (sorts.ts)" },
   "item.priced": { creates: null, note: "a selling price is set for an item from an effective date: an event only, the price list is derived (stock.ts)" },
+  "sale.stock": { creates: null, note: "a straight invoice whose stock is looked after: which of its lines name something from the shelf; what went out is its own stock.issued events, and what did not is owed (sale-stock.ts)" },
   "job.sourced": { creates: null, note: "somebody got material for a job from a shop close by: what and how much, so that it is not ordered or missed again; what it cost comes with its slip" },
   "stock.job_answered": { creates: null, note: "what came back from a job was asked and answered (nothing, or how much of what); the returns themselves are their own stock.returned events" },
   "stock.returned": { creates: "stock_move", note: "one eng_stock_move of kind adjust_in that returns issued goods at the original cost of the issue it reverses" },
@@ -520,7 +521,8 @@ export async function verifyIntegrity(env: Env): Promise<{ ok: boolean; problems
     if (m.kind === "issue") { issueByIdq.set(m.id, m.quantity_milli); if (m.source_document_id !== null && m.source_line_no !== null) { const k = `${m.source_document_id}:${m.source_line_no}`; issuedLine.set(k, (issuedLine.get(k) ?? 0) + m.quantity_milli); const forItem = (await orderLineItems(env, m.source_document_id)).get(m.source_line_no); if (forItem !== undefined && forItem !== m.item_id) problems.push({ code: "stock_invariant", detail: `stock movement ${m.id} was issued against invoice ${m.source_document_id} line ${m.source_line_no} as item ${m.item_id}, a different item than the line names (${forItem})` }); } }
     if (m.kind === "reversal_in" && m.reverses_move_id !== null) { const o = byId.get(m.reverses_move_id); if (o && o.kind === "issue" && o.source_document_id !== null && o.source_line_no !== null) { const k = `${o.source_document_id}:${o.source_line_no}`; issuedLine.set(k, (issuedLine.get(k) ?? 0) - m.quantity_milli); } }
   }
-  for (const [k, n] of issuedLine) { const [d, l] = k.split(":").map(Number); if ((await orderLineItems(env, d)).has(l)) { const line = (await many<{ quantity_milli: number }>(env, "SELECT quantity_milli FROM eng_document_line WHERE document_id = ? AND line_no = ?", d, l))[0]; if (!line || n > line.quantity_milli) problems.push({ code: "stock_invariant", detail: `invoice ${d} line ${l}: more was issued (${n}) than the invoice line (${line?.quantity_milli ?? 0})` }); } }
+  for (const [k] of issuedLine) { const [d, l] = k.split(":").map(Number), n = await issuedAgainst(env, d, l);   // in the unit of the line: a line in boxes is not held against square metres
+    if ((await orderLineItems(env, d)).has(l)) { const line = (await many<{ quantity_milli: number }>(env, "SELECT quantity_milli FROM eng_document_line WHERE document_id = ? AND line_no = ?", d, l))[0]; if (!line || n > line.quantity_milli) problems.push({ code: "stock_invariant", detail: `invoice ${d} line ${l}: more was issued (${n}) than the invoice line (${line?.quantity_milli ?? 0})` }); } }
   for (const e of await many<{ id: number; payload_json: string }>(env, "SELECT id, payload_json FROM eng_event WHERE type = 'stock.returned' ORDER BY id")) {
     let p: Record<string, unknown> = {};
     try { p = JSON.parse(e.payload_json) ?? {}; } catch { /* reported elsewhere */ }

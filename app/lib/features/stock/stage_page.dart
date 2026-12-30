@@ -92,8 +92,10 @@ class _StagePageState extends State<StagePage> with ReloadOnChange<StagePage> {
         for (final j in l.jobs)
           if (j.at(_at).isNotEmpty)
             _group(j.customer, plain(j.what), <Widget>[for (final x in j.at(_at)) _line(x, under: x.assumed ? 'Taken to be there since the job began' : null)],
-                onTap: j.jobId == null ? null : () => openJob(context, widget.api, j.jobId!),
-                act: j.jobId == null || !l.mayMove
+                onTap: j.jobId != null ? () => openJob(context, widget.api, j.jobId!) : j.invoiceId == null ? null : () => _page(RecordPage(api: widget.api, kind: 'document', id: j.invoiceId!)),
+                act: j.invoiceId != null && l.mayMove && _at != Stage.way
+                    ? OutlinedButton(key: Key('stage-hand-${j.invoiceId}'), onPressed: () => handOver(context, widget.api, j.invoiceId!, all: _at == Stage.order), child: Text(_at == Stage.order ? 'They have it all' : 'Handed over'))
+                    : j.jobId == null || !l.mayMove
                     ? null
                     : _at == Stage.here
                         ? OutlinedButton(key: Key('stage-load-${j.jobId}'), onPressed: () => loadTheJob(context, widget.api, j.jobId!), child: Text(j.stands == Stage.here ? 'Load it' : 'Load what is here'))

@@ -19,10 +19,13 @@ class _Chose {
 }
 
 class OrderPage extends StatefulWidget {
-  const OrderPage({super.key, required this.api, required this.quoteIds, required this.shelf, this.maybe = const <({int id, String customer, int number})>[]});
+  const OrderPage({super.key, required this.api, required this.quoteIds, required this.shelf, this.maybe = const <({int id, String customer, int number})>[], this.sales = const <SaleNeed>[]});
   final EngineApi api;
   final List<int> quoteIds;
   final List<({int itemId, int milli})> shelf;
+
+  /// What straight invoices still owe.
+  final List<SaleNeed> sales;
   final List<({int id, String customer, int number})> maybe;
 
   @override
@@ -45,14 +48,15 @@ class _OrderPageState extends State<OrderPage> {
     unawaited(_work());
   }
 
-  String _key(int? quote, int item) => '${quote ?? 'shelf'}-$item';
+  String _key(int? quote, int item, [int? sale]) => '${sale != null ? 'sale$sale' : quote ?? 'shelf'}-$item';
+  String _keyOf(PlanRow r) => _key(r.quotationId, r.itemId, r.invoiceId);
 
   /// What is asked for. For approval, what cannot be ordered from here (nobody has a price for it) is left out; the page has said so.
   Map<String, Object?> _say({bool send = false}) {
-    final none = <String>{if (send) for (final r in _plan!.rows) if (r.asks == 'price') _key(r.quotationId, r.itemId)};
-    Map<String, Object?>? of(int? quote, int item) {
-      final c = _chose[_key(quote, item)];
-      if (c?.off == true || none.contains(_key(quote, item))) return <String, Object?>{'itemId': item, 'off': true};
+    final none = <String>{if (send) for (final r in _plan!.rows) if (r.asks == 'price') _keyOf(r)};
+    Map<String, Object?>? of(int? quote, int item, [int? sale]) {
+      final key = _key(quote, item, sale), c = _chose[key];
+      if (c?.off == true || none.contains(key)) return <String, Object?>{'itemId': item, 'off': true};
       return c == null || (c.supplierId == null && c.buyMilli == null) ? null : <String, Object?>{'itemId': item, if (c.supplierId != null) 'supplierId': c.supplierId, if (c.buyMilli != null) 'quantityMilli': c.buyMilli};
     }
 
@@ -68,6 +72,8 @@ class _OrderPageState extends State<OrderPage> {
       'shelf': <Object?>[
         for (final s in widget.shelf)
           if (of(null, s.itemId)?['off'] != true) <String, Object?>{...?of(null, s.itemId), 'itemId': s.itemId, 'stockMilli': s.milli},
+        for (final s in widget.sales)
+          if (of(null, s.itemId, s.invoiceId)?['off'] != true) <String, Object?>{...?of(null, s.itemId, s.invoiceId), 'itemId': s.itemId, 'stockMilli': s.milli, 'invoiceId': s.invoiceId},
       ],
     };
   }
@@ -95,7 +101,7 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   void _change(PlanRow r, void Function(_Chose) how) {
-    how(_chose.putIfAbsent(_key(r.quotationId, r.itemId), _Chose.new));
+    how(_chose.putIfAbsent(_keyOf(r), _Chose.new));
     unawaited(_work());
   }
 
@@ -124,7 +130,7 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   Widget _row(PlanRow r) {
-    final id = _key(r.quotationId, r.itemId), out = _chose[id]?.off == true, chose = r.pack == null ? amountWords(r.buyMilli, r.buyUnit, null) : amountWords((r.packCount ?? 0) * 1000, '', (name: r.pack!.name, holdsMilli: 1000));
+    final id = _keyOf(r), out = _chose[id]?.off == true, chose = r.pack == null ? amountWords(r.buyMilli, r.buyUnit, null) : amountWords((r.packCount ?? 0) * 1000, '', (name: r.pack!.name, holdsMilli: 1000));
     final why = r.customer == null ? '${r.leftMilli == 0 ? 'None' : amountWords(r.leftMilli, r.unit, null)} left on your shelf' : 'For ${r.customer}, ${amountWords(r.wantMilli, r.unit, null)}${r.keepMilli > 0 ? '. ${amountWords(r.keepMilli, r.unit, null)} more is on your shelf' : ''}';
     return Container(
       key: Key('order-$id'),
@@ -155,7 +161,7 @@ class _OrderPageState extends State<OrderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _plan, rows = p?.rows.where((r) => r.wantMilli > 0 || r.off).toList() ?? const <PlanRow>[], off = widget.shelf.where((s) => _chose[_key(null, s.itemId)]?.off == true), open = rows.where((r) => r.supplierId == null && !r.off).toList(), missing = _missing;
+    final p = _plan, rows = p?.rows.where((r) => r.wantMilli > 0 || r.off).toList() ?? const <PlanRow>[], off = <String>[for (final s in widget.shelf) _key(null, s.itemId), for (final s in widget.sales) _key(null, s.itemId, s.invoiceId)].where((k) => _chose[k]?.off == true), open = rows.where((r) => r.supplierId == null && !r.off).toList(), missing = _missing;
     return PageTag.room('orders', label: 'What to order', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
@@ -177,7 +183,7 @@ class _OrderPageState extends State<OrderPage> {
               ],
               if (rows.any((r) => r.off) || off.isNotEmpty) _head('Left out'),
               for (final r in rows.where((r) => r.off)) _row(r),
-              if (off.isNotEmpty) TextButton(key: const Key('order-shelf-back'), style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft), onPressed: () { for (final s in off.toList()) { _chose.remove(_key(null, s.itemId)); } unawaited(_work()); }, child: Text('${off.length} for your shelf. Put ${off.length == 1 ? 'it' : 'them'} back')),
+              if (off.isNotEmpty) TextButton(key: const Key('order-shelf-back'), style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft), onPressed: () { for (final k in off.toList()) { _chose.remove(k); } unawaited(_work()); }, child: Text('${off.length} for your shelf. Put ${off.length == 1 ? 'it' : 'them'} back')),
               if (widget.maybe.isNotEmpty) ...[
                 _head('The deposit is not in yet'),
                 for (final m in widget.maybe) SwitchListTile(key: Key('order-maybe-${m.id}'), contentPadding: EdgeInsets.zero, title: Text(m.customer), subtitle: Text('Quote #${m.number}. Order it now anyway'), value: _quotes.contains(m.id), onChanged: (v) { setState(() => v ? _quotes.add(m.id) : _quotes.remove(m.id)); unawaited(_work()); }),

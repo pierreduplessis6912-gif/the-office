@@ -7,6 +7,7 @@ import type { Ctx } from "./facts";
 import { checkJobMaterial, planBack, planLoad, type JobMaterialInput } from "./job-material";
 import { planSourced, unaccounted } from "./job-ready";
 import { partyProfile } from "./parties";
+import { checkHandover, planHandover, type HandoverInput } from "./sale-stock";
 import { lastVat } from "./quote-order";
 import { lineSays, stockLine, type Stage } from "./stock-line";
 import { checkStockOrder, draftStockOrder, planStockOrder, type StockOrderInput } from "./stock-order";
@@ -42,6 +43,15 @@ export const jobSourced: CapabilityContract<JobMaterialInput> = {
   async execute(env, v, c) { return facts.sourcedForJob(env, v, ctx(c, "job.sourced")); },
 };
 
+export const saleHandover: CapabilityContract<HandoverInput> = {
+  id: "sale.handover", heldType: "engine.sale.handover", label: "Handing over what was invoiced", requires: [], permissions: ["stock.move"], version: 1, recordsExecution: true,
+  validate: (payload) => checkHandover(payload),
+  needs: (v) => ((v as HandoverInput).all ? ["stock.manage"] : []),   // it puts the count right too
+  async stamp(env, v) { return { ...v, lines: (await planHandover(env, v)).lines }; },
+  async check(env, v) { await planHandover(env, v); },
+  async execute(env, v, c) { return facts.handoverSale(env, v, ctx(c, "sale.handover")); },
+};
+
 const STAGES: readonly string[] = ["order", "way", "here", "out", "short"];
 /** What needs doing in stock and where everything is. Costs only for whoever may buy. */
 export const stockLineRead: ReadCapability<{ stage?: Stage | "short"; partyId?: number; jobId?: number }> = {
@@ -54,7 +64,7 @@ export const stockLineRead: ReadCapability<{ stage?: Stage | "short"; partyId?: 
   },
   async run(env, viewer, v) {
     const buys = viewer.perms.has("purchase.manage"), all = await stockLine(env, businessToday()), who = v.partyId === undefined ? undefined : (await partyProfile(env, v.partyId))?.name;
-    const l = buys ? all : { ...all, toOrder: { quotes: [], maybe: [], shelf: all.toOrder.shelf.map((s) => ({ ...s, netMinor: null, from: [] })) }, tasks: all.tasks.filter((t) => t.kind !== "order" && t.kind !== "send") };
+    const l = buys ? all : { ...all, toOrder: { quotes: [], maybe: [], sales: [], shelf: all.toOrder.shelf.map((s) => ({ ...s, netMinor: null, from: [] })) }, tasks: all.tasks.filter((t) => t.kind !== "order" && t.kind !== "send") };
     const says = lineSays(l, { ...(v.stage ? { stage: v.stage } : {}), ...(who !== undefined ? { customer: who } : {}), ...(v.jobId !== undefined ? { jobId: v.jobId } : {}) });
     const may = { order: buys && viewer.available.has("stock.order") && viewer.perms.has("stock.manage"), receive: viewer.available.has("delivery.arrive") && viewer.perms.has("goods.receive"), move: viewer.available.has("job.load") && viewer.perms.has("stock.move"), source: viewer.available.has("job.sourced") && viewer.perms.has("stock.move") };
     if (v.stage !== undefined || v.partyId !== undefined || v.jobId !== undefined) { const jobs = l.jobs.filter((j) => (v.jobId === undefined || j.jobId === v.jobId) && (who === undefined || j.customer === who)); return { measure: "stock_line_said", says, ...(v.stage === "short" ? { short: l.short.filter((j) => (v.jobId === undefined || j.jobId === v.jobId) && (who === undefined || j.customer === who)) } : {}), ...(v.jobId !== undefined ? { unsaid: await unaccounted(env, v.jobId), may } : {}), jobs: v.stage === undefined || v.partyId !== undefined || v.jobId !== undefined ? jobs.slice(0, 6) : [], derivedBy: "stock-line.stockLine" }; }

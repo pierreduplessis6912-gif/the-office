@@ -7,6 +7,8 @@ import { permissionsFor, type EnginePermission } from "./permissions";
 import { bankAccounts } from "./bank-accounts";
 import { STANDARD_RATE_BP, businessProfile } from "./business";
 import { readDraft } from "./drafts";
+import { EngineError } from "./errors";
+import { handoverCard, invoiceStock, STOCK_ANSWERS, type HandoverInput, type InvoiceStock } from "./sale-stock";
 import { editableFields, type CardField } from "./card-edit";
 import { arrivalWords, fillChoices, PLACES, type ArrivalInput, type ArrivalPlanLine } from "./deliveries";
 import { PAPER, pagesOf, paperCard, paperChoices, placeLabel, type PaperInput } from "./papers";
@@ -35,7 +37,7 @@ const QUOTE = "engine.quotation.create";
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
 export interface CardLine { label: string; value: string; at?: string; edit?: CardField[] }
 /** [photos]: the kept photos on a delivery, which can take more. [paper]: the photographed paper the whole card was read from (papers.ts), drawn above the lines so the two can be compared; [pages]: all its pages in order. */
-export interface HeldCard { title: string; lines: CardLine[]; photos?: number[]; /** What each photo shows, and what one can be said to show (delivery-photos.ts). */ photoLabels?: Record<string, string>; photoKinds?: PhotoKind[]; paper?: number; pages?: number[] }
+export interface HeldCard { title: string; lines: CardLine[]; /** Another road that may fit better, only offered (sale-stock.ts). */ instead?: InvoiceStock["instead"]; photos?: number[]; /** What each photo shows, and what one can be said to show (delivery-photos.ts). */ photoLabels?: Record<string, string>; photoKinds?: PhotoKind[]; paper?: number; pages?: number[] }
 type Obj = Record<string, unknown>;
 const one = <T>(env: Env, sql: string, ...binds: unknown[]) => env.OFFICE_DB.prepare(sql).bind(...binds).first<T>();
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -68,7 +70,7 @@ export const TITLES: Record<string, string> = {
   "engine.case.edit": "Correct a service case", "engine.asset.edit": "Correct a vehicle or tool", "engine.case.open": "Open a service case", "engine.case.assign": "Put someone on a service case", "engine.case.resolve": "Close a service case",
   "engine.asset.register": "Add a vehicle or tool", "engine.asset.service": "Record a service", "engine.asset.retire": "A vehicle or tool is gone", "engine.timeoff.record": "Record time off", "engine.timeoff.cancel": "Cancel time off",
   "engine.item.create": "Add a stock item", "engine.item.revise": "Change a stock item", "engine.item.price": "Set a selling price", "engine.location.create": "Add a place for stock", "engine.stock.receive": "Put goods into stock",
-  "engine.stock.issue": "Take stock out", "engine.stock.order": "Order what is needed", "engine.job.load": "Load the job", "engine.job.returned": "What came back", "engine.job.sourced": "Got it locally", "engine.stock.transfer": "Move stock", "engine.stock.relot": "Split a lot", "engine.stock.adjust": "Adjust stock", "engine.stock.reverse": "Undo a stock movement", "engine.stock.reserve": "Set stock aside",
+  "engine.stock.issue": "Take stock out", "engine.stock.order": "Order what is needed", "engine.job.load": "Load the job", "engine.job.returned": "What came back", "engine.sale.handover": "Hand over what was invoiced", "engine.job.sourced": "Got it locally", "engine.stock.transfer": "Move stock", "engine.stock.relot": "Split a lot", "engine.stock.adjust": "Adjust stock", "engine.stock.reverse": "Undo a stock movement", "engine.stock.reserve": "Set stock aside",
   "engine.stock.release": "Let go of stock set aside", "engine.stock.return": "Take returned goods back",
 };
 
@@ -340,8 +342,9 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
       const d = await readDraft(env, payload.draftId), body = d.payload as Obj;
       if (d.partyId !== null) lines.push({ label: "Customer", value: (await names.party(d.partyId)) ?? `#${d.partyId}` });
       lines.push(...await linesOf(names, { ...body, totals: (d as unknown as { validation?: { totals?: unknown } }).validation?.totals }, { ...where, currency: body.currency }));
+      const goods = await invoiceStock(env, body, d.partyId, payload.stock, can("quotation.manage")); lines.push(...goods.lines);
       if (d.version !== payload.expectedVersion) lines.push({ label: "Changed", value: "The draft was changed after this was asked for, so it must be asked for again" });
-      return { title, lines };
+      return { title, lines, ...(goods.instead ? { instead: goods.instead } : {}) };
     } catch { return { title, lines: [...lines, { label: "Details", value: "Could not be loaded. Open the draft invoice to check it before approving." }] }; }
   }
   if (type === PAPER) {
@@ -376,6 +379,9 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     for (const id of (payload.without ?? []) as number[]) lines.push({ label: (await itemProfile(env, id))?.name ?? `Item ${id}`, value: "Never came to it: the job did without. An order for it stays open" });
     return { title, lines };
   }
+  if (type === "engine.sale.handover") {   // what is owed may be gone by now: then what was asked for is still shown as it was asked
+    try { return { title, lines: await handoverCard(env, payload as unknown as HandoverInput, dateWords) }; } catch (e) { if (!(e instanceof EngineError)) throw e; }
+  }
   if (type === "engine.job.sourced") return { title, lines: await sourcedCard(env, payload as unknown as JobMaterialInput, dateWords) };
   if (type === "engine.job.load" || type === "engine.job.returned") return { title, lines: await materialCard(env, payload as unknown as JobMaterialInput, type === "engine.job.returned", dateWords) };
   if (type === "engine.quotation.order") return { title, lines: await orderCard(env, payload as unknown as OrderAllInput, (minor) => money(minor, payload.currency), dateWords) };
@@ -399,6 +405,7 @@ const photoCard = (photos: readonly number[], of: PhotoOf | undefined, plan: Arr
 export async function fieldsFor(env: Env, type: string, payload: Obj, perms: Set<EnginePermission>): Promise<CardField[]> {
   const fields = editableFields(type, payload, type.startsWith("engine.stock.") && !perms.has("stock.value"), labelOf);
   if (type === QUOTE && (payload.newCustomer !== undefined || payload.pricesAre !== undefined)) return spokenChoices(env, payload as SpokenQuote, fields);
+  if (type === "engine.invoice.issue") return fields.map((f) => ({ ...f, options: STOCK_ANSWERS }));
   return type === PAPER ? paperChoices(env, payload as unknown as PaperInput, fields, (p) => perms.has(p)) : fillChoices(env, fields);
 }
 
@@ -421,7 +428,7 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
       const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
       const said = await saidBefore(env, type, payload, perms, email).catch(() => []);   // the person's own words about them, kept at their asking: never on anybody else's card, and never in the way of one
-      out.push({ ...row, card: { title: card.title, lines, ...(said.length ? { said } : {}), ...(card.photos ? { photos: card.photos } : {}), ...(card.photoKinds ? { photoKinds: card.photoKinds, photoLabels: card.photoLabels } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
+      out.push({ ...row, card: { title: card.title, lines, ...(said.length ? { said } : {}), ...(card.instead ? { instead: card.instead } : {}), ...(card.photos ? { photos: card.photos } : {}), ...(card.photoKinds ? { photoKinds: card.photoKinds, photoLabels: card.photoLabels } : {}), ...(card.paper ? { paper: card.paper, pages: card.pages } : {}), ...(typeof row.payload === "string" ? { seen: await seenMark(row.payload) } : {}) } });
     } catch { out.push(r); }
   }
   return out;
