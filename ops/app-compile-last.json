@@ -1,18 +1,23 @@
 {
- "commit": "0946518",
- "when": "2026-12-29T20:57:34.319449+00:00",
+ "commit": "78bc619",
+ "when": "2026-12-30T06:14:00.206149+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/stock_line_test.dart: what the next jobs lack: got locally or waited for, one tap each, and a list to send (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"Photograph the slip\": []>",
+  "Which: means none were found but one was expected"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1060 tests passed."
+  "::error::1059 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
