@@ -48,6 +48,7 @@ OrbAnswer? _drawn(int status, Object? body) {
     final said = parseReminderAnswer(r, DateTime.now());
     if (said != null) return said;
   }
+  if (parseAsked(b, r) case final OrbAnswer asked) return asked;
   if (r != null && r['measure'] == 'place') return parsePlaces(r);
   if (r != null) {
     final story = parseWhich(cap, r) ?? insightForOrb(r) ?? parseStory(cap, r);

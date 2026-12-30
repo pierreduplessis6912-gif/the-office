@@ -253,7 +253,7 @@ export const SPEECH: readonly Speech[] = [
       if (who.status === "ambiguous") return answerWith(who);
       if (who.status === "refused") return askInstead(who.code, who.message);
       const found = who.result as { party: { id: number }; currency: string };
-      return { partyId: found.party.id, amountMinor: v.amountCents, currency: found.currency, occurredOn: today, allocate: "oldest_first" };
+      return { partyId: found.party.id, amountMinor: v.amountCents, currency: found.currency || "ZAR", occurredOn: today, allocate: "oldest_first" };
     } } },
   { id: "quotation.create", tryIt: { say: "Quote Mrs Naidoo for 40 square metres of vinyl at R385", after: "customer" }, describes: "Make a quotation: for a customer, or for somebody new who is not on the books yet; one or several things, each with its quantity and price (\"quote Mrs Abel for 40 square metres of carpet at R385 a metre and laying it at R95\"). It is only proposed; a person approves it. What the sentence leaves out (a price, whether VAT is in it, whether the customer is new) is asked on the card, so choose this even then.",
     arguments: { customer: "who the quote is for, as the person said it, title and all (Mrs Abel)", lines: PRICED_LINES, vat: PRICE_VAT, phone: "their phone number, only if the person said one", email: "their email address, only if the person said one" },

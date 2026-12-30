@@ -61,8 +61,24 @@ typedef GoDoor = Widget? Function(OrbGo go);
 /// Hands a letter on as it now reads: to WhatsApp, or to the clipboard. Answers with what happened, in words.
 typedef SendLetter = Future<String> Function(OrbLetter letter, String message, {required bool copy});
 
+/// Several fit a name that was said ("Which one do you mean?"): who they are, and the way to go on with what was asked for ([go], put in by the asker). [canBeNew]: it may also be somebody who is not on the books yet.
+class OrbWhich {
+  const OrbWhich({required this.name, required this.options, required this.canBeNew, required this.token, this.go});
+  final String name;
+  final List<({int id, String name, String hint})> options;
+  final bool canBeNew;
+
+  /// The question as the engine gave it, sent back with the answer.
+  final Map<String, Object?> token;
+  final Future<OrbAnswer?> Function({int? id, String? newName})? go;
+  OrbWhich going(Future<OrbAnswer?> Function({int? id, String? newName}) go) => OrbWhich(name: name, options: options, canBeNew: canBeNew, token: token, go: go);
+}
+
 class OrbAnswer {
   final String title;
+
+  /// A question back: tapping one of these finishes what was asked for.
+  final OrbWhich? which;
   final List<AnswerView> views;
 
   /// Plain statements the answer must carry, such as what was not factored in or what was left out.
@@ -103,10 +119,10 @@ class OrbAnswer {
 
   /// The page itself did what was said and shows it: the orb steps back, and only says it aloud to somebody who spoke.
   final bool onPage;
-  const OrbAnswer(this.title, this.views, this.notes, {this.words, this.letter, this.go, this.see, this.onPage = false, this.maps = const <({String label, Uri url})>[], this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+  const OrbAnswer(this.title, this.views, this.notes, {this.which, this.words, this.letter, this.go, this.see, this.onPage = false, this.maps = const <({String label, Uri url})>[], this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
 
-  OrbAnswer copyWith({String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
-      OrbAnswer(title, views, notes ?? this.notes, words: words ?? this.words, letter: letter, go: go, see: see, onPage: onPage, maps: maps, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
+  OrbAnswer copyWith({OrbWhich? which, String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
+      OrbAnswer(title, views, notes ?? this.notes, which: which ?? this.which, words: words ?? this.words, letter: letter, go: go, see: see, onPage: onPage, maps: maps, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

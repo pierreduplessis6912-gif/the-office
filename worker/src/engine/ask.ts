@@ -3,10 +3,11 @@
 // conversation too. Neither layer gains anything here: the same capabilities, the same permissions, the same held changes.
 import type { Env } from "../types";
 import { converse, type ConverseOutcome, type Turn } from "./converse";
-import { interpretSentence, type InterpretResult, type PageScope } from "./interpret";
-import type { Member } from "./operations";
+import { interpretSentence, type Answering, type InterpretResult, type PageScope } from "./interpret";
+import { invokeRead, type Member } from "./operations";
+import { pickedBy, type Picked, type Picking } from "./which-one";
 import { VENTS } from "./moments";
-import { speechFor } from "./speech";
+import { speechFor, type Meant } from "./speech";
 import { aboutJobs, aboutPath, understand } from "./understand";
 
 /** A sentence that tells The Office to do something: read by the quick reader first, whatever else is in it ("remind me to compare the quotes"). */
@@ -39,7 +40,13 @@ export function wayFor(text: string, history: readonly Turn[], page?: PageScope)
 
 /** [sent]: about how many tokens went to the model that has the briefing. */
 export type AskOutcome = ({ layer: "quick"; quick: InterpretResult } | { layer: "conversation"; talk: ConverseOutcome }) & { sent?: number; /** why it went on with the full list */ passed?: string };
-export async function ask(env: Env, member: Member, text: unknown, today: string, opts: { history: Turn[]; scope?: PageScope; previous?: string; model?: string; /** a rehearsal only: as it was before the briefing, to compare */ without?: boolean }): Promise<AskOutcome> {
+export async function ask(env: Env, member: Member, text: unknown, today: string, opts: { history: Turn[]; scope?: PageScope; previous?: string; model?: string; picking?: Picking; /** a rehearsal only: as it was before the briefing, to compare */ without?: boolean }): Promise<AskOutcome> {
+  // the answer to "which one do you mean?": it finishes the sentence that asked for it, as that was read
+  if (opts.picking) {
+    const p = opts.picking, w = p.which, list = async (): Promise<Array<{ id: number; name: string }>> => { const r = await invokeRead(env, member, "parties.find", { name: w.name }), i = r.status === "ok" ? (r.result as { parties?: Array<{ id: number; name: string }> }).parties ?? [] : []; if (i.length) return i; const s = await invokeRead(env, member, "items.find", { name: w.name }); return s.status === "ok" ? (s.result as { items?: Array<{ id: number; name: string }> }).items ?? [] : []; };
+    const picked: Picked | null = p.id !== undefined ? { name: w.name, id: p.id } : p.isNew ? (w.canBeNew ? { name: w.name, isNew: true, ...(p.newName ? { newName: p.newName } : {}) } : null) : typeof text === "string" ? pickedBy(text, w, await list()) : null;
+    if (picked) return { layer: "quick", quick: await interpretSentence(env, member, w.text, today, { explain: true, ...(opts.scope ? { scope: opts.scope } : {}), given: { capability: w.capability, arguments: w.arguments, via: "picked", ...(w.answering ? { answering: w.answering as Answering } : {}), ...(w.meant ? { meant: w.meant as Meant } : {}), picked } }) };
+  }
   const talk = (): Promise<ConverseOutcome> => converse(env, member, text, today, { history: opts.history, ...(opts.scope ? { scope: opts.scope } : {}), ...(opts.model ? { model: opts.model } : {}) });
   let sent: { sent?: number; passed?: string } = {};
   // something is to be done to a job: read by the model that has the briefing first (understand.ts). It asks, or what it took is checked and held; what it cannot place goes on as before

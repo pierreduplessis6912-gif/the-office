@@ -29,12 +29,14 @@ final _M _statement = <String, Object?>{
 class _Door extends FixtureEngineApi implements OfficeAsker {
   _Door(this.answer) : super(const <String, EngineResponse>{});
   final EngineResponse answer;
+  final List<Map<String, Object?>?> pickings = <Map<String, Object?>?>[];
   final List<List<Map<String, Object?>>?> histories = <List<Map<String, Object?>>?>[];
   int quick = 0;
   @override
-  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous}) async {
+  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous, Map<String, Object?>? picking}) async {
     histories.add(history);
-    return answer;
+    pickings.add(picking);
+    return picking?['id'] != null || picking?['newName'] != null ? EngineResponse(200, _ok('reports.spend', _spend)) : answer;
   }
 
   @override
@@ -62,6 +64,41 @@ void main() {
     final c = parseConverseReply(200, <String, Object?>{'status': 'conversed', 'reply': <String, Object?>{'text': 'Here is the statement.'}, 'reads': <Object?>[<String, Object?>{'capability': 'party.statement', 'result': _statement}], 'held': <Object?>[]})!;
     expect(c.print, a.print);
     expect(c.words, 'Here is the statement.');
+  });
+
+  _M asked({bool canBeNew = true}) => <String, Object?>{..._ok('quotation.create', <String, Object?>{'parties': <Object?>[for (final (id, name) in const <(int, String)>[(2, 'Nkosi Properties'), (8, 'Thandi Nkosi')]) <String, Object?>{'id': id, 'ref': <String, Object?>{'kind': 'party', 'id': id}, 'name': name, 'contact': <String, Object?>{'phone': id == 8 ? '082 555 0101' : null}}]}, told: 'Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?'), 'which': <String, Object?>{'text': 'a quote for nkosi', 'capability': 'quotation.create', 'arguments': <String, Object?>{'customer': 'nkosi'}, 'name': 'nkosi', 'canBeNew': canBeNew}};
+
+  testWidgets('which one: a tap goes on with what was asked for, and somebody new gets a name', (t) async {
+    final door = _Door(EngineResponse(200, asked())), a = (await OrbAsker.forBusiness(door).ask('a quote for nkosi', null))!;
+    expect(a.words, 'Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?');
+    final said = <String>[];
+    OrbAnswer? went;
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: AnswerScreen(answer: a, onAgain: () {}, onDone: () {}, onPick: (s, go) async {
+      said.add(s);
+      went = await go();
+    }))));
+    expect(find.text('082 555 0101'), findsOneWidget);
+    await t.tap(find.byKey(const Key('which-8')));
+    await t.pump();
+    expect((said.single, door.pickings.last!['id'], (door.pickings.last!['which']! as Map)['text']), ('Thandi Nkosi', 8, 'a quote for nkosi'));
+    expect(went?.capability, 'reports.spend', reason: 'it went on');
+    await t.tap(find.byKey(const Key('which-new')));
+    await t.pump();
+    expect(t.widget<TextField>(find.byKey(const Key('which-new-name'))).controller!.text, 'Nkosi');
+    await t.enterText(find.byKey(const Key('which-new-name')), 'Sipho Nkosi');
+    await t.tap(find.byKey(const Key('which-new-go')));
+    await t.pump();
+    expect((said.last, door.pickings.last!['newName']), ('Sipho Nkosi', 'Sipho Nkosi'));
+  });
+
+  test('which one: what is said next goes with the question, once', () async {
+    final door = _Door(EngineResponse(200, asked(canBeNew: false))), asker = OrbAsker.forBusiness(door), a = (await asker.ask('what does nkosi owe', null))!;
+    expect(a.which!.canBeNew, isFalse);
+    await asker.ask('Thandi', null);
+    expect((door.pickings.last!['which']! as Map)['name'], 'nkosi');
+    await a.which!.go!(id: 8);
+    await asker.ask('and last month?', null);
+    expect(door.pickings.last, isNull, reason: 'it was answered');
   });
 
   test('several people with the name: it asks, and each can be opened', () {

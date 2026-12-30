@@ -26,6 +26,7 @@ import { checkSaidInput, quoteSaid } from "./quote-said";
 import { EngineError } from "./errors";
 import { saveTerm } from "./glossary";
 import { lessonFrom } from "./lessons";
+import { pickingFrom } from "./which-one";
 import { permissionsFor } from "./permissions";
 
 /** The conversation's outcome as the app is given it (the same for /engine/converse and /engine/ask). */
@@ -525,14 +526,15 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     return Response.json(a.body, { status: a.status });
   }
   if (request.method === "POST" && path === "/engine/ask") {   // what a person says to the orb: ask.ts sends it to the quick reader or the conversation
-    const body = (await request.json().catch(() => null)) as { text?: unknown; opens?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown; without?: unknown } | null;
+    const body = (await request.json().catch(() => null)) as { text?: unknown; opens?: unknown; history?: unknown; scope?: unknown; previous?: unknown; model?: unknown; without?: unknown; picking?: unknown } | null;
     if (!body || typeof body !== "object") return Response.json({ error: "invalid_payload", message: "the request must be a JSON object" }, { status: 422 });
     const sc = body.scope === undefined ? null : validScope(body.scope), history = cleanHistory(body.history), prev = (body.previous as { capability?: unknown } | undefined)?.capability;
     if (body.scope !== undefined && !sc) return Response.json({ error: "invalid_payload", message: "scope must be {kind, id}: a page kind and its number, or {kind: report, key}." }, { status: 422 });
     if (!history) return Response.json({ error: "invalid_payload", message: "history must be at most 6 turns of {role: person|office, text}." }, { status: 422 });
     if (body.previous !== undefined && !(typeof prev === "string" && prev.length <= 60 && /^[a-z_]+(\.[a-z_]+)+$/.test(prev))) return Response.json({ error: "invalid_payload", message: "previous must name the capability that answered the last question." }, { status: 422 });
     const rehearsal = (env as unknown as { ENGINE_REHEARSAL?: string }).ENGINE_REHEARSAL === "1";
-    const r = await ask(env, opening(member, body.opens), body.text, businessToday(), { history, ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}), ...(rehearsal && body.without === true ? { without: true } : {}) });
+    const picking = body.picking === undefined ? null : pickingFrom(body.picking); if (body.picking !== undefined && !picking) return Response.json({ error: "invalid_payload", message: "picking must be the question as it was given, with an id or a new name." }, { status: 422 });
+    const r = await ask(env, opening(member, body.opens), body.text, businessToday(), { history, ...(picking ? { picking } : {}), ...(sc ? { scope: sc } : {}), ...(typeof prev === "string" ? { previous: prev } : {}), ...(rehearsal && isModelName(body.model) ? { model: body.model } : {}), ...(rehearsal && body.without === true ? { without: true } : {}) });
     const sent = rehearsal && r.sent !== undefined ? { sentTokens: r.sent, ...(r.passed ? { passedOn: r.passed } : {}) } : {};
     if (r.layer === "conversation") return talkAnswer(r.talk, rehearsal, { layer: "conversation", ...sent });
     const a = interpretAnswer(r.quick, rehearsal);
@@ -560,7 +562,7 @@ const opening = (member: Member, opens: unknown): Member => (Array.isArray(opens
 export function interpretAnswer(r: Awaited<ReturnType<typeof interpretSentence>>, rehearsal: boolean): { status: number; body: Record<string, unknown> } {
   if (r.kind === "quote") return { status: 200, body: { status: "quote", quote: r.quote, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } };
   if (r.kind === "held") return { status: 200, body: { status: "held", actionId: r.actionId, message: r.message, understood: r.understood, ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } };
-  if (r.kind === "read") return r.outcome.status === "ok" ? { status: 200, body: { status: "ok", result: r.outcome.result, understood: r.understood, ...((r as { told?: Told }).told ? { told: (r as { told?: Told }).told } : {}), ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } } : r.outcome.status === "ambiguous" ? { status: 200, body: { status: "ambiguous", candidates: r.outcome.candidates, understood: r.understood } } : { status: statusFor(r.outcome.code), body: { error: r.outcome.code, message: r.outcome.message } };
+  if (r.kind === "read") return r.outcome.status === "ok" ? { status: 200, body: { status: "ok", result: r.outcome.result, understood: r.understood, ...(r.which ? { which: r.which } : {}), ...((r as { told?: Told }).told ? { told: (r as { told?: Told }).told } : {}), ...(rehearsal && r.via ? { debug: { via: r.via } } : {}) } } : r.outcome.status === "ambiguous" ? { status: 200, body: { status: "ambiguous", candidates: r.outcome.candidates, understood: r.understood } } : { status: statusFor(r.outcome.code), body: { error: r.outcome.code, message: r.outcome.message } };
   if (r.kind === "refused") return { status: statusFor(r.code), body: { error: r.code, message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
   if (r.kind === "not_understood") return { status: 422, body: { error: "not_understood", message: r.message, ...(rehearsal && (r.debug || r.via) ? { debug: { ...(r.debug ? { modelReply: r.debug } : {}), ...(r.via ? { via: r.via } : {}) } } : {}) } };
   return { status: 503, body: { error: "model_unavailable", message: r.message, ...(rehearsal && r.why ? { debug: { modelError: r.why } } : {}) } };

@@ -37,6 +37,7 @@ import 'package:the_office/core/ui/photo_kinds.dart';
 import 'package:the_office/core/ui/room_page.dart';
 import 'package:the_office/core/ui/job_photos.dart';
 import 'package:the_office/core/ui/where.dart';
+import 'package:the_office/features/orb_loop/answer_screen.dart';
 import 'package:the_office/data/job_photos.dart';
 import 'package:the_office/data/where_choice.dart';
 import 'package:the_office/data/stock_line.dart';
@@ -574,6 +575,12 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('order-from-shelf-3-2')));
     await c.shoot();
     await c.lower();
+  },
+  '126 which one': (c) async {
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: AnswerScreen(answer: const OrbAnswer('Which one?', <AnswerView>[], <String>['Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?'], words: 'Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?', which: OrbWhich(name: 'nkosi', canBeNew: true, token: <String, Object?>{}, options: <({int id, String name, String hint})>[(id: 1, name: 'Nkosi Properties', hint: '039 555 0100'), (id: 2, name: 'Thandi Nkosi', hint: '')]), footer: 'Nothing was recorded yet.'), onAgain: () {}, onDone: () {}, onPick: (_, __) {})));
+    await c.shoot();
+    await c.tap(find.byKey(const Key('which-new')));
+    await c.shoot('new');
   },
   '125 job photos': (c) async {
     await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

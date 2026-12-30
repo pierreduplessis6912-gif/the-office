@@ -134,7 +134,7 @@ class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker
   Future<EngineResponse> previewImport(String entity, String? role, String csv) => _post('/engine/import/$entity/preview', <String, Object?>{if (role != null) 'role': role, 'csv': csv});
 
   @override
-  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous}) => _post('/engine/ask', <String, Object?>{'text': text, 'opens': const <String>['quote'], if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope, if (previous != null) 'previous': <String, Object?>{'capability': previous}});
+  Future<EngineResponse> askOffice(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope, String? previous, Map<String, Object?>? picking}) => _post('/engine/ask', <String, Object?>{'text': text, 'opens': const <String>['quote'], if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope, if (previous != null) 'previous': <String, Object?>{'capability': previous}, if (picking != null) 'picking': picking});
 
   @override
   Future<EngineResponse> converse(String text, {List<Map<String, Object?>>? history, Map<String, Object?>? scope}) => _post('/engine/converse', <String, Object?>{'text': text, if (history != null && history.isNotEmpty) 'history': history, if (scope != null) 'scope': scope});

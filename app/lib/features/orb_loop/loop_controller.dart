@@ -1,4 +1,6 @@
 // The orb loop's brain: rest, listen, think, answer. It holds no widgets and reaches no network itself: the way to ask, the way to listen and the way to read the embers are handed in, so it is tested with recorded ones. A reply that arrives after the person has gone back (or asked again) is dropped, never shown.
+import 'dart:async' show unawaited;
+
 import 'package:flutter/foundation.dart';
 
 import '../../core/orb_answer.dart';
@@ -139,7 +141,16 @@ class LoopController extends ChangeNotifier {
     if (await v.tell(a) && turn == _turn && !_gone && phase == LoopPhase.answer) await speak(byItself: true);
   }
 
-  Future<void> _think(String sentence, int turn, {bool spoken = false}) async {
+  /// "Which one do you mean?" was answered with a tap: what was asked for goes on.
+  Future<void> pick(String said, Future<OrbAnswer?> Function() go) async {
+    if (phase != LoopPhase.answer) return;
+    voice?.hush();
+    if (again) unawaited(speech?.stop());
+    again = false;
+    await _think(said, ++_turn, spoken: _aloud, go: go);
+  }
+
+  Future<void> _think(String sentence, int turn, {bool spoken = false, Future<OrbAnswer?> Function()? go}) async {
     heard = sentence;
     _aloud = spoken;
     lost = false;
@@ -149,15 +160,15 @@ class LoopController extends ChangeNotifier {
     _tell();
     OrbAnswer? a;
     try {
-      a = await ask(sentence, _previous);
+      a = await (go == null ? ask(sentence, _previous) : go());
     } catch (e) {
       a = null;
       lost = e is NoAnswer;
       why = 'the question did not get through: ${_short(e)}';
     }
     if (turn != _turn || _gone) return;
-    final go = a?.go;
-    if (go != null && onGo != null && onGo!(go)) {
+    final to = a?.go;
+    if (to != null && onGo != null && onGo!(to)) {
       answer = null;
       heard = '';
       _previous = null;
@@ -175,7 +186,7 @@ class LoopController extends ChangeNotifier {
     if (phase == LoopPhase.answer) {
       await sayIt();
     } else {
-      await voice?.say(go != null && phase == LoopPhase.resting ? 'Here is ${go.title}.' : lost ? 'I could not reach your Office. Your words are kept.' : 'I could not answer that. Tap the orb to try again.');
+      await voice?.say(to != null && phase == LoopPhase.resting ? 'Here is ${to.title}.' : lost ? 'I could not reach your Office. Your words are kept.' : 'I could not answer that. Tap the orb to try again.');
     }
   }
 

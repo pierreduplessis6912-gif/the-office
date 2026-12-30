@@ -40,6 +40,17 @@ OrbAnswer? parseWhich(Object? capability, _M r) {
   return OrbAnswer('Which one?', <AnswerView>[AnswerView('Several fit that name', '${people.length} people', <AnswerRow>[for (final p in people) AnswerRow(_s(p['name']), '', open: _ref(p['ref']))])], const <String>['Which one do you mean?'], words: 'Which one do you mean?');
 }
 
+/// The same with what was asked for kept beside it: the answer finishes that (worker/src/engine/which-one.ts).
+OrbAnswer? parseAsked(_M body, _M? r) {
+  final which = _map(body['which']), told = _s(_map(body['told'])?['text']);
+  if (which == null || r == null) return null;
+  final among = _list(r['parties']).isNotEmpty ? _list(r['parties']) : _list(r['items']);
+  final options = <({int id, String name, String hint})>[for (final p in among) if (p['id'] is int && _s(p['name']).isNotEmpty) (id: p['id'] as int, name: _s(p['name']), hint: _s(_map(p['contact'])?['phone']).isNotEmpty ? _s(_map(p['contact'])?['phone']) : _s(p['sku']))];
+  if (options.isEmpty) return null;
+  final words = told.isEmpty ? 'Which one do you mean?' : told;
+  return OrbAnswer('Which one?', const <AnswerView>[], <String>[words], words: words, which: OrbWhich(name: _s(which['name']), options: options, canBeNew: which['canBeNew'] == true, token: which), footer: 'Nothing was recorded yet.');
+}
+
 AnswerRow _record(_M x) => AnswerRow('${_words(x['what'] ?? x['kind'])}${x['number'] is int ? ' #${x['number']}' : ''} · ${_s(x['on'])}', _r(x['totalMinor']), open: _ref(x['ref']));
 
 OrbAnswer _spend(_M r) {

@@ -6,19 +6,23 @@ import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/letter_card.dart';
+import '../../core/ui/which_one.dart';
 
 const Color _orbRed = OfficeColors.orb;
 const Color _ink = OfficeColors.ink;
 const Color _quiet = OfficeColors.quiet;
 
 class OrbAnswerView extends StatefulWidget {
-  const OrbAnswerView({super.key, required this.answer, required this.house, required this.navigator, required this.onOpen});
+  const OrbAnswerView({super.key, required this.answer, required this.house, required this.navigator, required this.onOpen, this.onPick});
   final OrbAnswer answer;
 
   /// What the orb can do with an answer; null where there is nobody signed in (the gallery, tests): it is then only read.
   final OrbHouse? house;
   final NavigatorState? navigator;
   final void Function(AnswerRow row) onOpen;
+
+  /// Goes on with what was asked for, once it is said who was meant.
+  final void Function(String said, Future<OrbAnswer?> Function() go)? onPick;
 
   @override
   State<OrbAnswerView> createState() => _OrbAnswerViewState();
@@ -67,6 +71,7 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
       ],
       for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
+      if (a.which != null && widget.onPick != null) WhichOne(which: a.which!, onPick: widget.onPick!),
       if (a.letter != null && house?.send != null) LetterCard(key: ValueKey(a.letter), letter: a.letter!, send: house!.send!),
       for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
       if (a.see != null && house?.go != null && widget.navigator != null)

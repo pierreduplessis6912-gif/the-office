@@ -179,7 +179,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
   String? _last;          // the capability that answered the last question on this page
   DateTime? _lastAt;
 
-  Future<void> _ask(PageInfo page, String sentence, {bool spoken = false}) async {
+  Future<void> _ask(PageInfo page, String sentence, {bool spoken = false, Future<OrbAnswer?> Function()? pick}) async {
     final ask = _way(page);
     if (ask == null || sentence.trim().isEmpty) return;
     _hush();
@@ -189,7 +189,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
     OrbAnswer? got;
     var lost = false;
     try {
-      got = await ask(q, _lastAt != null && DateTime.now().difference(_lastAt!) < const Duration(minutes: 5) ? _last : null);
+      got = pick != null ? await pick() : await ask(q, _lastAt != null && DateTime.now().difference(_lastAt!) < const Duration(minutes: 5) ? _last : null);
     } catch (e) {
       got = null;
       lost = e is NoAnswer;
@@ -283,7 +283,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
           if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
           if (_failed) Text(_lost ? 'I could not reach your Office. Your words are kept below: tap the orb to send them again. Nothing is done twice.' : 'I could not read that just now. Try again.', key: const Key('orb-failed'), style: _grey),
-          if (_answer != null) OrbAnswerView(key: ValueKey(_answer), answer: _answer!, house: _registry.navigator == null ? null : _registry.house, navigator: _registry.navigator, onOpen: _openRow)
+          if (_answer != null) OrbAnswerView(key: ValueKey(_answer), answer: _answer!, house: _registry.navigator == null ? null : _registry.house, navigator: _registry.navigator, onOpen: _openRow, onPick: (said, go) => unawaited(_ask(page, said, pick: go)))
           else if (!_loading)
             for (final q in page.questions)
               Padding(

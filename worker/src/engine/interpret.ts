@@ -13,6 +13,7 @@ import { EXPENSE_CATEGORIES, EXPENSE_METHODS } from "./expenses";
 import { periodRange, yearsView } from "./periods";
 import { PERIOD_WORDS, periodOf } from "./story";
 import { accountNamed } from "./bank-accounts";
+import type { Picked, WhichOne } from "./which-one";
 import { invokeRead, proposeCapabilityAs, type Member, type ReadOutcome } from "./operations";
 import { didYouMean, nearParties, type Named } from "./names";
 import { answered, readDays, type DaysRead } from "./spoken-days";
@@ -304,12 +305,12 @@ function speechEntry(id: string): Entry {
 /** What was said before The Office asked back, and what it asked: the sentence now is the answer, and the two are read together. */
 export interface Answering { before: string[]; asked: string }
 /** The ONE generic runner for every capability declared in speech.ts: reads each word by its kind, resolves names with the engine's own resolvers, works dates out from today, then goes through the same door as any client. */
-export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false, answering?: Answering, meant?: Meant): Promise<InterpretOutcome> {
+export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnType<typeof speechFor>>, args: Record<string, unknown>, text: string, today: string, understood: Understood, scope?: PageScope, quiet = false, answering?: Answering, meant?: Meant, picked?: Picked): Promise<InterpretOutcome> {
   // quiet: a tool call inside a conversation (converse.ts) that is not understood is told to the model and records nothing
   const no = (): Promise<InterpretOutcome> => quiet ? Promise.resolve({ kind: "not_understood", message: NOT_UNDERSTOOD }) : notUnderstood(env, member, text);
   const params: Record<string, unknown> = s.asOf ? { asOf: today } : {};
   const other = s.instead && s.instead.when.test(text) && !s.instead.unless.test(text) ? speechFor(s.instead.id) : undefined;
-  if (other) { const period = PERIOD_WORDS.find((p) => text.toLowerCase().includes(p.replaceAll("_", " "))); return runSpeech(env, member, other, { ...s.instead!.args, ...(period ? { period } : {}) }, text, today, { ...understood, capability: other.id }, scope, quiet, answering, meant); }
+  if (other) { const period = PERIOD_WORDS.find((p) => text.toLowerCase().includes(p.replaceAll("_", " "))); return runSpeech(env, member, other, { ...s.instead!.args, ...(period ? { period } : {}) }, text, today, { ...understood, capability: other.id }, scope, quiet, answering, meant, picked); }
   const values: Record<string, string | number | boolean> = {};
   const names: Record<string, string> = {};
   const whole = [...(answering?.before ?? []), text].join("\n");
@@ -321,6 +322,13 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
   let reminderItems: ReminderItem[] | undefined;
   let priced: SaidLine[] | undefined, newCustomer: NewCustomer | undefined;
   let itemId: number | null = null;
+  // a name that fits several: the question keeps the sentence, so that the answer can finish it (which-one.ts)
+  const isNew = (named: string): boolean => picked !== undefined && "isNew" in picked && picked.name === named, idFor = (named: string): number | null => (picked !== undefined && "id" in picked && picked.name === named ? picked.id : null);
+  const ask1 = (outcome: ReadOutcome, name: string, canBeNew = false): InterpretOutcome => ({ kind: "read", understood, outcome, which: { text, capability: s.id, arguments: args, name, canBeNew, ...(answering ? { answering } : {}), ...(meant ? { meant } : {}) } });
+  const partyFor = async (named: string, role: "customer" | "supplier"): Promise<Resolved> => {
+    if (isNew(named)) return { kind: "none" }; const r = await resolveParty(env, member, named, role), id = idFor(named); if (r.kind !== "many" || id === null) return r;
+    const p = ((r.outcome as { result?: { parties?: Named[] } }).result?.parties ?? []).find((x) => x.id === id); return p ? { kind: "one", id: p.id, name: p.name } : r;
+  };
   const refusedAs = (code: string, message: string): InterpretOutcome => ({ kind: "refused", understood, code, message });
   // a name that is on nobody's page as it was heard: one that sounds the same may be looked up or opened (and the answer says so), but never written to, recorded against or sent to; those ask first (names.ts)
   const mayTake = !s.write && (!s.direct || OUTSIDE_LOOKS.has(s.id) || s.id === "page.open");
@@ -365,23 +373,24 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
       case "party": {
         if (!isName(v)) return no();
         const named = v.trim();
-        let who = await resolveParty(env, member, named, "customer");
+        let who = await partyFor(named, "customer");
         if (slot.param && who.kind !== "refused") {
           // one short name can fit a customer AND a supplier ("Builders": Patel Builders and Builders Warehouse): the sentence says which when it speaks of buying or of selling, otherwise the person is asked
-          const from = await resolveParty(env, member, named, "supplier");
+          const from = await partyFor(named, "supplier"), id = idFor(named);
           if (from.kind === "one" && who.kind !== "none" && !(who.kind === "one" && who.id === from.id)) {
-            if (/\b(?:buy|buys|buying|bought|supplier|supply|supplied|order(?:ed|ing)? from|spen[dt]|deliver(?:y|ies|ed)?)\b/i.test(text)) who = from;
-            else if (!/\b(?:sell|sold|selling|customer|client|invoiced?|quoted?|owes?)\b/i.test(text)) return { kind: "read", understood, outcome: await invokeRead(env, member, "parties.find", { name: named }) };
+            if (id !== null && (id === from.id || (who.kind === "one" && who.id === id))) { if (id === from.id) who = from; }
+            else if (/\b(?:buy|buys|buying|bought|supplier|supply|supplied|order(?:ed|ing)? from|spen[dt]|deliver(?:y|ies|ed)?)\b/i.test(text)) who = from;
+            else if (!/\b(?:sell|sold|selling|customer|client|invoiced?|quoted?|owes?)\b/i.test(text)) return ask1(await invokeRead(env, member, "parties.find", { name: named }), named);
           }
         }
-        if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
+        if (who.kind === "none") who = await partyFor(named, "supplier");
         if (who.kind === "refused") return refusedAs(who.code, who.message);
         if (who.kind === "none") {
           const e = await byEar(named, ["customer", "supplier"]);
           if ("one" in e) who = { kind: "one", ...e.one }; else if (e.ask) return refusedAs("not_found", `There is no customer or supplier called ${named}.${e.ask}`);
         }
         if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}.${slot.param ? "" : " Leave the name out to remember it without one."}`);
-        if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+        if (who.kind === "many") return ask1(who.outcome, named);
         values[name] = who.id; if (slot.param) { params[slot.param] = who.id; break; }
         params.aboutKind = "party"; params.aboutId = who.id; break;
       }
@@ -443,11 +452,11 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
           if (it.about !== undefined && it.about !== null) {
             if (!isName(it.about)) return no();
             const named = it.about.trim();
-            let who = await resolveParty(env, member, named, "customer");
-            if (who.kind === "none") who = await resolveParty(env, member, named, "supplier");
+            let who = await partyFor(named, "customer");
+            if (who.kind === "none") who = await partyFor(named, "supplier");
             if (who.kind === "refused") return refusedAs(who.code, who.message);
             if (who.kind === "none") return refusedAs("not_found", `There is no customer or supplier called ${named}.${(await byEar(named, ["customer", "supplier"]) as { ask?: string }).ask || " Leave the name out to keep it as a general reminder."}`);
-            if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+            if (who.kind === "many") return ask1(who.outcome, named);
             about = { kind: "party", id: who.id };
             if (it.onJob === true) {
               if (!JOB_WORD.test(text)) return no();   // "for the job" must be said, never guessed
@@ -502,7 +511,10 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         const it = await resolveItem(env, member, named);
         if (it.kind === "refused") return refusedAs(it.code, it.message);
         if (it.kind === "none") return refusedAs("not_found", NO_ITEM(named));
-        if (it.kind === "many") return { kind: "read", understood, outcome: it.outcome };
+        if (it.kind === "many") {
+          const one = ((it.outcome as { result?: { items?: Named[] } }).result?.items ?? []).find((x) => x.id === idFor(named)); if (!one) return ask1(it.outcome, named);
+          itemId = one.id; values[name] = one.id; names[name] = one.name; params.itemId = one.id; break;
+        }
         itemId = it.id; values[name] = it.id; names[name] = it.name; params.itemId = it.id; break;
       }
       case "place": {
@@ -518,10 +530,10 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
         said[name] = named;
         if (slot.kind === "customer" && slot.param === "partyName") {
           // people say the short name ("Dube" for Dube Interiors): exactly one customer it fits is that customer, several are asked about, and one it does not fit is left for the read itself to refuse
-          const short = await resolveParty(env, member, named, "customer");
+          const short = await partyFor(named, "customer");
           if (short.kind === "one") { params.partyName = said[name] = short.name; break; }
           const fits = short.kind === "many" ? ((short.outcome as { result?: { parties?: Array<{ name: string }> } }).result?.parties ?? []) : [];
-          if (fits.length > 1 && !fits.some((p) => sqz(p.name) === sqz(named))) return { kind: "read", understood, outcome: (short as { outcome: ReadOutcome }).outcome };
+          if (fits.length > 1 && !fits.some((p) => sqz(p.name) === sqz(named))) return ask1((short as { outcome: ReadOutcome }).outcome, named);
           if (short.kind === "none") {
             const e = await byEar(named, ["customer"]);
             if ("one" in e) { params.partyName = said[name] = e.one.name; break; }
@@ -530,15 +542,16 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
           params.partyName = named; break;
         }
         const role = slot.kind === "supplier" ? "supplier" : "customer";
-        let who = await resolveParty(env, member, named, role), ask = "";
-        if (who.kind === "none" && slot.kind === "customer" && slot.orNew && permissionsFor(member.caps).has("party.manage")) {
-          const w = await newCustomerFrom(env, named, text, values.phone as string | undefined, values.email as string | undefined);
-          if (w) { newCustomer = w; names[name] = w.name; break; }
+        let who = await partyFor(named, role), ask = ""; const mayBeNew = slot.kind === "customer" && slot.orNew === true && permissionsFor(member.caps).has("party.manage");
+        if (who.kind === "none" && mayBeNew) {
+          const called = isNew(named) && picked && "newName" in picked && picked.newName ? picked.newName : named, w = await newCustomerFrom(env, called, isNew(named) ? `${text} ${called}` : text, values.phone as string | undefined, values.email as string | undefined);
+          if (w) { if (isNew(named) && w.on === "") w.on = "new";   // it was said to be somebody new: not asked again
+            newCustomer = w; names[name] = w.name; break; }
         }
-        if (who.kind === "none") { const e = await byEar(named, [role]); if ("one" in e) who = { kind: "one", ...e.one }; else ask = e.ask; }
+        if (who.kind === "none" && !isNew(named)) { const e = await byEar(named, [role]); if ("one" in e) who = { kind: "one", ...e.one }; else ask = e.ask; }
         if (who.kind === "refused") return refusedAs(who.code, who.message);
         if (who.kind === "none") return refusedAs("not_found", `There is no ${role} called ${named}.${ask || (slot.addFirst ? " Add them first." : "")}`);
-        if (who.kind === "many") return { kind: "read", understood, outcome: who.outcome };
+        if (who.kind === "many") return ask1(who.outcome, named, mayBeNew);
         names[name] = who.name; values[name] = who.id; params[slot.kind === "supplier" ? "supplierId" : "partyId"] = who.id; break;
       }
     }
@@ -581,7 +594,7 @@ export async function runSpeech(env: Env, member: Member, s: NonNullable<ReturnT
 }
 
 export type InterpretOutcome =
-  | { kind: "read"; understood: Understood; outcome: ReadOutcome }
+  | { kind: "read"; understood: Understood; outcome: ReadOutcome; /** Several fit a name in it: what was asked for, so that the answer can finish it. */ which?: WhichOne }
   | { kind: "held"; understood: Understood; actionId: number; message: string }
   | { kind: "quote"; understood: Understood; quote: Said }
   | { kind: "refused"; understood?: Understood; code: string; message: string }
@@ -610,7 +623,7 @@ export async function usable(env: Env, member: Member, opts?: InterpretOptions):
 /** How the text came to be: a person's sentence (the default), or words READ FROM A PICTURE the person said was a receipt (data; only the named capabilities are offered). */
 /** The page the person is on, passed with the sentence as a hint (never a fence): page-look.ts. */
 export { PAGE_KINDS, validScope, type PageScope } from "./page-look";
-export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string; /** already read by understand.ts: no model is asked here */ given?: { capability: string; arguments: Record<string, unknown>; via: string; answering?: Answering; meant?: Meant } }
+export interface InterpretOptions { only?: readonly string[]; fromReading?: boolean; explain?: boolean; scope?: PageScope; previous?: string; model?: string; /** already read by understand.ts: no model is asked here */ given?: { capability: string; arguments: Record<string, unknown>; via: string; answering?: Answering; meant?: Meant; /** the answer to "which one?" */ picked?: Picked } }
 
 function systemPrompt(entries: Entry[], opts?: InterpretOptions): string {
   return [
@@ -661,8 +674,8 @@ export async function interpretSentence(env: Env, member: Member, rawText: unkno
   const out = await interpretCore(env, member, rawText, today, trace, opts);
   // Only when asked: an answer from the engine is put into words by a second model call (explain.ts). A failure or an ungrounded figure is no words, never wrong ones.
   // several people fit the name that was said: the engine asks which, in its own words
-  const fits = out.kind === "read" && out.outcome.status === "ok" && out.understood.capability !== "parties.find" ? (out.outcome.result as { parties?: Array<{ name: string }> } | null)?.parties : undefined;
-  if (fits && fits.length > 1) return { ...out, told: { text: `Which one do you mean: ${fits.slice(0, 5).map((p) => p.name).join(" or ")}?`, via: "engine", from: "parties.find" }, debug: trace.raw === null ? null : trace.raw.slice(0, 400), via: trace.via } as unknown as InterpretResult;
+  const fits = out.kind === "read" && out.outcome.status === "ok" && out.understood.capability !== "parties.find" ? ((r: { parties?: Array<{ name: string }>; items?: Array<{ name: string }> } | null) => r?.parties ?? (out.which ? r?.items : undefined))(out.outcome.result as { parties?: Array<{ name: string }>; items?: Array<{ name: string }> } | null) : undefined;
+  if (fits && fits.length > 1) return { ...out, told: { text: `Which one do you mean: ${fits.slice(0, 5).map((p) => p.name).join(" or ")}${out.kind === "read" && out.which?.canBeNew ? ", or somebody new" : ""}?`, via: "engine", from: "parties.find" }, debug: trace.raw === null ? null : trace.raw.slice(0, 400), via: trace.via } as unknown as InterpretResult;
   const plainly = opts?.explain && out.kind === "read" && out.outcome.status === "ok" && typeof rawText === "string" ? await explainRead(env, rawText.trim().slice(0, 500), out.understood.capability, out.outcome.result) : null;
   // a name taken by its sound is always said, first, by the engine itself: the person must be able to catch it
   const took = out.kind === "read" && out.outcome.status === "ok" ? (out.outcome.result as { nameTakenAs?: { said: string; name: string } } | null)?.nameTakenAs : undefined;
@@ -686,7 +699,7 @@ async function interpretCore(env: Env, member: Member, rawText: unknown, today: 
   if (opts?.given) {
     const g = opts.given, entry = entries.find((e) => e.id === g.capability), say = speechFor(g.capability); trace.via = g.via;
     if (!entry || !say || Object.keys(g.arguments).some((k) => !Object.keys(entry.arguments).includes(k))) return { kind: "not_understood", message: NOT_UNDERSTOOD };
-    return runSpeech(env, member, say, g.arguments, text, today, { capability: g.capability, interpreter: "model" }, opts.scope, true, g.answering, g.meant);
+    return runSpeech(env, member, say, g.arguments, text, today, { capability: g.capability, interpreter: "model" }, opts.scope, !g.picked, g.answering, g.meant, g.picked);
   }
   const { content, why, via } = await askModel(env, entries, text, opts);
   trace.via = via;

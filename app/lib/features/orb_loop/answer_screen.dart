@@ -12,6 +12,7 @@ import '../../core/ui/live_words.dart';
 import '../../core/ui/orb_view.dart';
 import '../../core/ui/room_row.dart';
 import '../../core/ui/voice_switch.dart';
+import '../../core/ui/which_one.dart';
 import '../../core/voice_mode.dart';
 import '../../data/where_choice.dart' show openMap;
 import '../../data/speech_input.dart';
@@ -19,7 +20,7 @@ import '../../data/speech_input.dart';
 const String _defaultFooter = 'Facts from your records. Nothing was recorded.';
 
 class AnswerScreen extends StatefulWidget {
-  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onOpen, this.onSee, this.onPrint, this.onSend, this.voice, this.mic, this.listening = false, this.onVoice});
+  const AnswerScreen({super.key, required this.answer, required this.onAgain, required this.onDone, this.onPick, this.onOpen, this.onSee, this.onPrint, this.onSend, this.voice, this.mic, this.listening = false, this.onVoice});
 
   /// Voice mode: it says the answer, then listens again with the answer still here. Null where there is none.
   final VoiceMode? voice;
@@ -28,6 +29,9 @@ class AnswerScreen extends StatefulWidget {
   final VoidCallback? onVoice;
   final SendLetter? onSend;
   final OrbAnswer answer;
+
+  /// Goes on with what was asked for, once it is said who was meant.
+  final void Function(String said, Future<OrbAnswer?> Function() go)? onPick;
   /// Opens the page of the record a line is about; and what can be printed of the answer. Null where there is nowhere to go (the gallery): the lines are then only read.
   final void Function(AnswerRow row)? onOpen;
   final void Function(String ask)? onPrint;
@@ -103,6 +107,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
           for (final row in v.rows)
             Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: _tap(c, row))),
         ],
+        if (a.which != null && widget.onPick != null) WhichOne(which: a.which!, onPick: widget.onPick!),
         for (final n in (wordsOnly ? notes.skip(1) : notes))
           Padding(padding: const EdgeInsets.only(top: 12), child: Text(n, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.4))),
         if (a.letter != null && widget.onSend != null) LetterCard(letter: a.letter!, send: widget.onSend!),

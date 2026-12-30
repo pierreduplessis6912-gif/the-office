@@ -63,6 +63,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Chosen by a person](docs/decisions/stock-line.md) (new)
 - [Streets while you type](docs/decisions/on-the-map.md) (new)
 - [Photos on a job: before, during and after](docs/decisions/job-photos.md) (new)
+- [Which one, and then?](docs/decisions/orb-ask.md) (new)
 
 ### [on-the-map](docs/decisions/on-the-map.md): An address is a place on the map: a tap opens it, a pasted location is the exact spot, and it can be asked and said (4 sections, listed 2026-12-29)
 

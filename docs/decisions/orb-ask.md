@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/ask.ts`, `worker/src/engine/story.ts` and `tools/engine-ask.test.js`; the first real run is in section 5; the fixes after it have not met a real model). **Owns:** `worker/src/engine/ask.ts`, `worker/src/engine/story.ts`, `worker/src/engine/story-capability.ts`, `worker/src/engine/story-speech.ts`, `app/lib/data/story_answers.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-23 (against `worker/src/engine/ask.ts`, `worker/src/engine/story.ts` and `tools/engine-ask.test.js`; the first real run is in section 5; the fixes after it have not met a real model). **Owns:** worker/src/engine/which-one.ts, app/lib/core/ui/which_one.dart, `worker/src/engine/ask.ts`, `worker/src/engine/story.ts`, `worker/src/engine/story-capability.ts`, `worker/src/engine/story-speech.ts`, `app/lib/data/story_answers.dart`.
 
 # What a person says to the orb
 
@@ -45,3 +45,15 @@ From 2026-12-24 the run also asks 8 questions from a page (`orb-everywhere.md`),
 
 ## 6. Not built yet on asking
 Doing things to jobs by voice (done, move, cancel), raising an order, accepting a quote, and changing somebody's details. The small orb on inner pages shows the same answers but its lines do not open records yet.
+
+## Which one, and then?
+Pierre, 2026-12-30, 13:08, with two screenshots: "do a quote for 50m2 laminate for nkosi... it asked me which nkosi I meant with no option for this is a new nkosi. Then lets say it was for thandi nkosi it opens the card for thandi and then nothing further happens to the quote". True for every sentence with a name that fits several, not only for quotes: the question was an ordinary list of people and the sentence was forgotten.
+
+- The question now carries what was asked for (`which`: the sentence, how it was read, the name). A tap on somebody finishes it: the quote page opens for her with the laminate on it, a payment is held for her, "what does Nkosi owe" is answered. No model reads the sentence again.
+- **Somebody new** is a choice where the sentence can be about somebody new (a quote): their name is typed, starting with what was said, and the quote goes on. Elsewhere (a payment, a job) nobody new is offered, because that needs them on the books first.
+- It can be said or typed instead: "Thandi", "the second one", "a new customer, Sipho Nkosi". Anything that is not clearly the answer is read as a sentence of its own.
+- The same for products that fit several.
+- What the app sends back gives no rights: the name is looked up again and must fit, the permissions and rules are those of the first time, and a change is still only held.
+- Found on the way: a payment said for a customer who owes nothing was refused with "currency must be a 3-letter code". It is held now.
+
+Not done, not proven: going on with a job or a payment after adding somebody new in between; questions the longer conversation asks in its own words ("Which one?") have no buttons, they are answered in words. Not tried on a real phone or with a real voice.
