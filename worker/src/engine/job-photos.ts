@@ -4,7 +4,7 @@ import type { Env } from "../types";
 import { requirePhotos } from "./deliveries";
 import { EngineError } from "./errors";
 import { jobOrThrow } from "./jobs";
-import { eventsAbout } from "./once";
+import { eventsAbout, once } from "./once";
 
 export const WHEN: Record<string, string> = { before: "Before", during: "During", after: "After" };
 export const MOST = 60;
@@ -18,11 +18,17 @@ export function checkJobPhoto(v: unknown): { ok: true; value: JobPhotoAct } | { 
   if (o.remove === true && o.of === undefined) return { ok: true, value: { jobId: o.jobId, photoId: o.photoId, remove: true } };
   return o.remove === undefined && typeof o.of === "string" && Object.hasOwn(WHEN, o.of) ? { ok: true, value: { jobId: o.jobId, photoId: o.photoId, of: o.of } } : no;
 }
-/** The photos of a job as they stand, oldest first. */
+/** The photos of a job as they stand, oldest first. Read once for all jobs, because a list of jobs asks for each. */
 export async function photosOfJob(env: Env, jobId: number): Promise<JobPhoto[]> {
-  const rows = (await env.OFFICE_DB.prepare("SELECT type, occurred_at, actor_email, payload_json FROM eng_event WHERE type IN ('job.photo_added', 'job.photo_removed') AND json_extract(payload_json, '$.jobId') = ? ORDER BY id").bind(jobId).all<{ type: string; occurred_at: string; actor_email: string | null; payload_json: string }>()).results ?? [], out = new Map<number, JobPhoto>();
-  for (const r of rows) { const p = JSON.parse(r.payload_json) as { photoId: number; of: string }; if (r.type === "job.photo_removed") out.delete(p.photoId); else out.set(p.photoId, { photoId: p.photoId, of: p.of, on: r.occurred_at.slice(0, 10), by: r.actor_email }); }
-  return [...out.values()];
+  const all = await once(env, "photos of jobs", async () => {
+    const jobs = new Map<number, Map<number, JobPhoto>>();
+    for (const r of (await env.OFFICE_DB.prepare("SELECT type, occurred_at, actor_email, payload_json FROM eng_event WHERE type IN ('job.photo_added', 'job.photo_removed') ORDER BY id").all<{ type: string; occurred_at: string; actor_email: string | null; payload_json: string }>()).results ?? []) {
+      const p = JSON.parse(r.payload_json) as { jobId: number; photoId: number; of: string }, mine = jobs.get(p.jobId) ?? new Map<number, JobPhoto>(); jobs.set(p.jobId, mine);
+      if (r.type === "job.photo_removed") mine.delete(p.photoId); else mine.set(p.photoId, { photoId: p.photoId, of: p.of, on: r.occurred_at.slice(0, 10), by: r.actor_email });
+    }
+    return new Map([...jobs].map(([id, m]) => [id, [...m.values()]]));
+  });
+  return all.get(jobId) ?? [];
 }
 export async function planJobPhoto(env: Env, v: JobPhotoAct): Promise<void> {
   const j = await jobOrThrow(env, v.jobId), mine = await photosOfJob(env, v.jobId), had = mine.some((p) => p.photoId === v.photoId);
