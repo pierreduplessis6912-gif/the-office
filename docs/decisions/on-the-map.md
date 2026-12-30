@@ -52,3 +52,5 @@ Pierre, 2026-12-30, 13:34, with the card "Where the job is": "On this card it do
 - **On an approval card** the spot travels with the address: another address takes the old spot off, unless one comes with it. Before this a corrected address kept the old one's spot.
 - **Only words** are kept for an address read off a photographed business card: streets are offered there, a spot is not.
 - Not changed: the old app (`main.dart`), and a new customer said inside a spoken quote, which has no address field.
+
+Staged: `live-apk`, run 52749291970, commit `e61eb98`, 2026-12-30, passed.
