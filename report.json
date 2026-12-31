@@ -1,13 +1,31 @@
 [
  {
   "phone": "small",
+  "screen": "127 jobs now",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "small",
   "screen": "126 quote to paid",
   "wrong": [],
   "stopped": "Bad state: No element"
  },
  {
   "phone": "large",
+  "screen": "127 jobs now",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "large",
   "screen": "126 quote to paid",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "letters",
+  "screen": "127 jobs now",
   "wrong": [],
   "stopped": "Bad state: No element"
  },
