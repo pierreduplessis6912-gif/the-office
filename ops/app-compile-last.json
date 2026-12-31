@@ -1,18 +1,27 @@
 {
- "commit": "a946577",
- "when": "2026-12-31T20:21:52.330356+00:00",
+ "commit": "cff8881",
+ "when": "2026-12-31T21:46:44.054397+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/jobs_room_test.dart: the Done chip asks for done jobs and hides the menus (failed)",
+  "Expected: no matching candidates",
+  "Actual: _KeyWidgetFinder:<Found 1 widget with key [<'job-menu-1'>]: [",
+  "Which: means one was found but none were expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/record_door_test.dart: a job that is finished opens the same way, and offers nothing that is only for an open one (failed)",
+  "Expected: no matching candidates",
+  "Actual: _KeyWidgetFinder:<Found 1 widget with key [<'job-page-menu'>]: [",
+  "Which: means one was found but none were expected"
+ ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1078 tests passed."
+  "::error::1080 tests passed, 2 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
