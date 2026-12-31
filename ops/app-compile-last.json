@@ -1,21 +1,33 @@
 {
- "commit": "9d8abd9",
- "when": "2026-12-31T23:16:35.695842+00:00",
+ "commit": "35e5f2a",
+ "when": "2026-12-31T23:27:23.235455+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
  "tests": "failure",
  "failing_lines": [
-  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/weather_test.dart (failed)",
-  "Failed to load \"/home/runner/work/the-office/the-office/app/test/weather_test.dart\":"
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/week_test.dart: slid under the finger: rain, off, another customer, and an open spot, which is what is asked for (failed)",
+  "Expected: 'Thursday with Sipho.'",
+  "Actual: 'Thursday with Themba.'",
+  "Which: is different.",
+  "Expected: ... sday with Sipho.",
+  "Actual: ... sday with Themba.",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: the dial shows the margin the option is at and the plus button asks the engine to set one point more (failed)",
+  "Expected: '37.2'",
+  "Actual: '37.2%'",
+  "Which: is different. Both strings start the same, but the actual value also has the following",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: the dial on the quote is closed until asked, then starts at the margin the quote is at (failed)",
+  "Expected: '48.7'",
+  "Actual: '48.7%'",
+  "Which: is different. Both strings start the same, but the actual value also has the following"
  ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
   "::endgroup::",
   "",
-  "::error::1089 tests passed, 1 failed."
+  "::error::1095 tests passed, 3 failed."
  ],
  "build": "skipped"
 }
