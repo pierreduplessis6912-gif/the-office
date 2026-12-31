@@ -85,7 +85,7 @@ class _AgedListState extends State<_AgedList> {
           child: Row(children: [
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${p['partyName']}', style: const TextStyle(fontSize: 16, color: OfficeColors.ink)),
-              Text(late > 0 ? '$late days late' : 'Not due yet', style: TextStyle(fontSize: 13, color: late > 0 ? OfficeColors.orb : OfficeColors.quiet)),
+              Text(late > 0 ? '$late days late' : 'Not due yet', style: TextStyle(fontSize: 13, color: late > 0 ? OfficeColors.care : OfficeColors.quiet)),
             ])),
             Text(randFromMinor(_int(p['totalMinor'])), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: OfficeColors.ink)),
             Icon(open ? Icons.expand_less : Icons.expand_more, color: OfficeColors.quiet),

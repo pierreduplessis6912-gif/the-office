@@ -402,7 +402,7 @@ class _StationeryRoomState extends State<StationeryRoom> {
         TextField(key: Key('brand-${e.key}'), controller: _wording[e.key], minLines: 1, maxLines: 5, keyboardType: TextInputType.multiline, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: e.value)),
       SwitchListTile(key: const Key('brand-letterhead'), contentPadding: EdgeInsets.zero, title: const Text('I print on my own letterhead'), subtitle: const Text('Leaves the top and bottom of every page blank for your pre-printed paper.'), value: _letterhead, onChanged: _busy ? null : (v) => setState(() => _letterhead = v)),
       if (s.gaps.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12), child: Text('Still missing: ${s.gaps.join('; ')}.', key: const Key('stationery-gaps'), style: const TextStyle(color: Color(0xFF6B625B)))),
-      if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('stationery-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+      if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('stationery-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
       if (_done != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_done!, key: const Key('stationery-done'))),
       const SizedBox(height: 12),
       OutlinedButton.icon(key: const Key('stationery-preview'), onPressed: _busy ? null : _preview, icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Preview on my latest invoice')),

@@ -41,14 +41,14 @@ class MakerDock extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(children: [
-                  Expanded(child: Text(m.problem!, key: const Key('maker-problem'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb))),
+                  Expanded(child: Text(m.problem!, key: const Key('maker-problem'), style: const TextStyle(fontSize: 14, color: OfficeColors.care))),
                   if (m.stale) TextButton(key: const Key('maker-again'), onPressed: m.ask, child: const Text('Try again')),
                 ]),
               ),
             if (!typing && !forCustomer)
               Padding(
                 // the orb keeps its own place beside the button
-                padding: const EdgeInsets.only(top: 10, right: 68),
+                padding: const EdgeInsets.only(top: 10),
                 child: FilledButton(
                   key: const Key('maker-make'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
@@ -83,7 +83,7 @@ class MakerDock extends StatelessWidget {
         : plainly
             ? Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text(view.uncostedNetMinor > 0 ? 'Kept on products' : 'You keep', style: quiet),
-                Text(randFromMinor(kept), key: const Key('maker-kept'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kept < 0 ? OfficeColors.orb : const Color(0xFF2F6B46))),
+                Text(randFromMinor(kept), key: const Key('maker-kept'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: kept < 0 ? OfficeColors.care : const Color(0xFF2F6B46))),
               ])
             : KeepButton(percent: '${(at == null ? view.marginPercent! : w.margins[at] ?? 0).toStringAsFixed(1)}%', kept: randFromMinor(kept), loses: kept < 0, open: m.wheelShown, beat: m.folded, onTap: m.sending ? null : m.wheelShown ? m.shutWheel : m.openWheel);
     // on a narrow phone the words get a line of their own, and with large letters the button does too: the total is never made small for them

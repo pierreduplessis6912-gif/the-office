@@ -61,7 +61,7 @@ class ConnectionWeb extends StatelessWidget {
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onOpen(n.id),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Container(width: 16, height: 16, decoration: BoxDecoration(color: OfficeColors.orb, shape: BoxShape.circle, border: Border.all(color: OfficeColors.paper, width: 2))),
+                    Container(width: 16, height: 16, decoration: BoxDecoration(color: OfficeColors.act, shape: BoxShape.circle, border: Border.all(color: OfficeColors.paper, width: 2))),
                     const SizedBox(height: 2),
                     Text(n.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: OfficeColors.ink)),
                   ]),

@@ -105,7 +105,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       SwitchListTile(key: const Key('details-vat-on'), contentPadding: EdgeInsets.zero, value: _registered, onChanged: (v) => setState(() => _registered = v), title: const Text('Registered for VAT')),
       if (_registered) _box('vat', 'VAT number', _vat, type: TextInputType.number),
       _box('reg', 'Company registration number, if you have one', _reg, help: 'Like 2019/123456/07'),
-      if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_problem!, key: const Key('details-problem'), style: const TextStyle(color: OfficeColors.orb))),
+      if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_problem!, key: const Key('details-problem'), style: const TextStyle(color: OfficeColors.care))),
       FilledButton(key: const Key('details-save'), onPressed: _busy ? null : _save, style: FilledButton.styleFrom(backgroundColor: OfficeColors.ink, minimumSize: const Size(0, 52)), child: Text(_busy ? 'One moment…' : 'Save my details')),
     ]);
   }

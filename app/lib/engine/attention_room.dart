@@ -81,7 +81,7 @@ class _AttentionRoomState extends State<AttentionRoom> {
   VoidCallback? _tap(AttentionEntry i) => widget.onOpen == null || i.refId == null || !AttentionRoom.opens.contains(i.refKind) ? null : () => widget.onOpen!(i);
 
   Color _colour(String kind) => switch (kind) {
-        'bill_overdue' || 'invoice_late' || 'job_overdue' || 'job_snag' => const Color(0xFFB3261E),
+        'bill_overdue' || 'invoice_late' || 'job_overdue' || 'job_snag' => const Color(0xFF8A4B08),
         _ => const Color(0xFF6B625B),
       };
 

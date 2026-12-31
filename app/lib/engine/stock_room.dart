@@ -64,7 +64,7 @@ class _StockRoomState extends State<StockRoom> with ReloadOnChange<StockRoom> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.name, style: const TextStyle(fontWeight: FontWeight.w600)),
               if (r.reservedMilli > 0) Text('${quantityFromMilli(r.reservedMilli)} promised', style: grey),
-              if (r.belowReorder) const Text('Below reorder level', style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))),
+              if (r.belowReorder) const Text('Below reorder level', style: TextStyle(fontSize: 12, color: Color(0xFF8A4B08))),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

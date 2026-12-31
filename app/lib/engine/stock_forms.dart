@@ -146,7 +146,7 @@ class _ItemFormState extends State<ItemForm> {
           ),
         const Padding(padding: EdgeInsets.only(top: 16), child: Text('MORE ABOUT THIS ITEM (all optional)', style: TextStyle(fontSize: 12, letterSpacing: 1.2, color: Color(0xFF6B625B), fontWeight: FontWeight.w600))),
         ..._card.build(refresh: () => setState(() {}), unit: _unit.text.trim(), keyPrefix: 'item-form'),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-form-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         Row(children: [
           FilledButton(key: const Key('item-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),

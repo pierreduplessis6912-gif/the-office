@@ -125,7 +125,7 @@ class _CalendarPageState extends State<CalendarPage> {
                   Container(width: 8, height: 8, margin: const EdgeInsets.only(top: 6, right: 10), decoration: BoxDecoration(shape: BoxShape.circle, color: _dot(e), border: e.kind == CalendarKind.reminder ? Border.all(color: OfficeColors.quiet, width: 1.4) : null)),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(e.title, style: TextStyle(fontSize: 15, height: 1.3, color: e.isLate ? OfficeColors.orb : OfficeColors.ink)),
+                      Text(e.title, style: TextStyle(fontSize: 15, height: 1.3, color: e.isLate ? OfficeColors.care : OfficeColors.ink)),
                       Text([kindWords(e.kind), if (e.label != null) e.label!, if (e.amountMinor != null) randWords(e.amountMinor!)].join(' · '), style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
                     ]),
                   ),
@@ -140,7 +140,7 @@ class _CalendarPageState extends State<CalendarPage> {
         CalendarKind.reminder => Colors.transparent,
         CalendarKind.job => OfficeColors.ink,
         CalendarKind.invoiceDue => OfficeColors.ember,
-        CalendarKind.billDue => OfficeColors.orb,
+        CalendarKind.billDue => OfficeColors.care,
       };
 
   Widget _day(int i, DateTime today) {
@@ -152,8 +152,8 @@ class _CalendarPageState extends State<CalendarPage> {
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line, width: 0.8))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          Text('${_dayNames[i]} ${d.day}', style: TextStyle(fontSize: 15, fontWeight: isToday ? FontWeight.w700 : FontWeight.w500, color: isToday ? OfficeColors.orb : OfficeColors.ink)),
-          if (isToday) const Padding(padding: EdgeInsets.only(left: 8), child: Text('Today', style: TextStyle(fontSize: 12, color: OfficeColors.orb))),
+          Text('${_dayNames[i]} ${d.day}', style: TextStyle(fontSize: 15, fontWeight: isToday ? FontWeight.w700 : FontWeight.w500, color: isToday ? OfficeColors.act : OfficeColors.ink)),
+          if (isToday) const Padding(padding: EdgeInsets.only(left: 8), child: Text('Today', style: TextStyle(fontSize: 12, color: OfficeColors.act))),
         ]),
         if (list.isEmpty)
           const Padding(padding: EdgeInsets.only(top: 4), child: Text('Nothing', style: TextStyle(fontSize: 13, color: OfficeColors.quiet)))
@@ -169,7 +169,7 @@ class _CalendarPageState extends State<CalendarPage> {
     final onThisWeek = _week == _monday(today);
     final body = <Widget>[
       if (!widget.embedded) ...[
-        Crumb(path: const <String>['Home', 'Calendar'], onBack: (_) => Navigator.of(context).maybePop()),
+        Crumb(path: const <String>['Today', 'Calendar'], onBack: (_) => Navigator.of(context).maybePop()),
         const SizedBox(height: 14),
       ],
       Row(children: [
@@ -177,7 +177,7 @@ class _CalendarPageState extends State<CalendarPage> {
         Expanded(child: Text(_title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: OfficeColors.ink))),
         A11yButton(label: 'Later week', onTap: () => _go(1), child: IconButton(tooltip: 'Later week', icon: const Icon(Icons.chevron_right), onPressed: () => _go(1))),
       ]),
-      if (!onThisWeek) Align(child: TextButton(onPressed: _thisWeek, child: const Text('This week', style: TextStyle(color: OfficeColors.orb)))),
+      if (!onThisWeek) Align(child: TextButton(onPressed: _thisWeek, child: const Text('This week', style: TextStyle(color: OfficeColors.act)))),
       if (_loading)
         const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: OrbView(size: 90)))
       else if (_failed)

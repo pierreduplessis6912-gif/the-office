@@ -148,7 +148,7 @@ class _JobFormState extends State<JobForm> {
             onChanged: (id) => setState(() => _installer = id == null ? null : _installers.firstWhere((c) => c.id == id)),
           ),
         TextField(key: const Key('job-form-reference'), controller: _reference, decoration: const InputDecoration(labelText: 'Reference (optional)')),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('job-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('job-form-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         Row(children: [
           FilledButton(key: const Key('job-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),

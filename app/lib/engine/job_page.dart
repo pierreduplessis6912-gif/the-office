@@ -146,7 +146,7 @@ class _JobView extends StatelessWidget {
           ],
           if (j.snagNotes.isNotEmpty) ...[
             _heading('OPEN SNAGS'),
-            for (final n in j.snagNotes) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(n, style: const TextStyle(color: Color(0xFFB3261E)))),
+            for (final n in j.snagNotes) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(n, style: const TextStyle(color: Color(0xFF8A4B08)))),
           ],
           if (j.documents.isNotEmpty) ...[
             _heading('DOCUMENTS FOR THIS JOB'),

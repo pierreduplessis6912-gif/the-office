@@ -19,7 +19,7 @@ class StockTrack extends StatelessWidget {
         constraints: const BoxConstraints(minWidth: 46, minHeight: 46),
         padding: const EdgeInsets.symmetric(horizontal: 8),
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: on ? OfficeColors.orb : OfficeColors.paper, borderRadius: BorderRadius.circular(23), border: Border.all(width: 2, color: some || on ? OfficeColors.orb : OfficeColors.edge)),
+        decoration: BoxDecoration(color: on ? OfficeColors.act : OfficeColors.paper, borderRadius: BorderRadius.circular(23), border: Border.all(width: 2, color: some || on ? OfficeColors.act : OfficeColors.edge)),
         child: FittedBox(fit: BoxFit.scaleDown, child: Text(v, style: TextStyle(fontSize: 18, fontWeight: some ? FontWeight.w600 : FontWeight.w400, color: on ? OfficeColors.paper : some ? OfficeColors.ink : OfficeColors.quiet))),
       )),
       const SizedBox(height: 5),
@@ -49,7 +49,7 @@ class StockSteps extends StatelessWidget {
           for (final s in Stage.values)
             Builder(builder: (_) {
               final n = lines.where((l) => l.stage.index >= s.index).length, full = n == lines.length && n > 0;
-              return Container(width: 40, height: 6, margin: const EdgeInsets.only(right: 4, top: 6), decoration: BoxDecoration(color: OfficeColors.line, borderRadius: BorderRadius.circular(3)), alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: full ? 1 : n > 0 ? 0.5 : 0, child: Container(decoration: BoxDecoration(color: full ? const Color(0xFF2F6B46) : OfficeColors.orb, borderRadius: BorderRadius.circular(3)))));
+              return Container(width: 40, height: 6, margin: const EdgeInsets.only(right: 4, top: 6), decoration: BoxDecoration(color: OfficeColors.line, borderRadius: BorderRadius.circular(3)), alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: full ? 1 : n > 0 ? 0.5 : 0, child: Container(decoration: BoxDecoration(color: full ? const Color(0xFF2F6B46) : OfficeColors.act, borderRadius: BorderRadius.circular(3)))));
             }),
         ]),
       );
@@ -90,7 +90,7 @@ class NextButton extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               if (above != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: above),
               Padding(
-                padding: const EdgeInsets.only(right: 68),
+                padding: EdgeInsets.zero,
                 child: FilledButton(
                   key: const Key('next-go'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),

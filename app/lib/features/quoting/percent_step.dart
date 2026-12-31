@@ -70,5 +70,5 @@ class _PercentStepState extends State<PercentStep> {
         _round(const Key('yes-more'), Icons.add, 'More deposit', () => _step(1)),
       ]);
 
-  Widget _round(Key key, IconData icon, String label, VoidCallback onTap) => IconButton.outlined(key: key, tooltip: label, onPressed: onTap, icon: Icon(icon, color: OfficeColors.orb), constraints: const BoxConstraints.tightFor(width: 48, height: 48));
+  Widget _round(Key key, IconData icon, String label, VoidCallback onTap) => IconButton.outlined(key: key, tooltip: label, onPressed: onTap, icon: Icon(icon, color: OfficeColors.act), constraints: const BoxConstraints.tightFor(width: 48, height: 48));
 }

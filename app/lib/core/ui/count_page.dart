@@ -149,7 +149,7 @@ class _CountPageState extends State<CountPage> {
     }
     final body = <Widget>[
       if (!widget.embedded) ...[
-        Crumb(path: const <String>['Home', 'Count'], onBack: (_) => Navigator.of(context).maybePop()),
+        Crumb(path: const <String>['Today', 'Count'], onBack: (_) => Navigator.of(context).maybePop()),
         const SizedBox(height: 18),
       ],
       if (_loading)

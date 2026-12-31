@@ -116,7 +116,7 @@ class _MaterialStepsState extends State<MaterialSteps> {
                 if (n.netMinor != null && !n.off) Padding(padding: const EdgeInsets.only(left: 10), child: Text(randFromMinor(n.netMinor!), style: const TextStyle(fontSize: 16))),
                 if (change) Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: OfficeColors.quiet),
               ]),
-              Text(needWords(n), key: Key('yes-need-words-${n.itemId}'), style: asks ? _quiet.copyWith(color: OfficeColors.orb) : _quiet),
+              Text(needWords(n), key: Key('yes-need-words-${n.itemId}'), style: asks ? _quiet.copyWith(color: OfficeColors.care) : _quiet),
               if (n.alike case (final who, final what, final percent) when !n.off) Text('$who has the same sort for $percent% less: $what. Ask the customer before you change it.', key: Key('yes-alike-${n.itemId}'), style: _quiet),
             ]),
           ),
@@ -133,9 +133,9 @@ class _MaterialStepsState extends State<MaterialSteps> {
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (n.quantityMilli != null && !n.off)
             Row(mainAxisSize: MainAxisSize.min, children: [
-              IconButton(key: Key('yes-need-less-${n.itemId}'), tooltip: 'Less', onPressed: () => c.amount(n, -1), icon: const Icon(Icons.remove, color: OfficeColors.orb)),
+              IconButton(key: Key('yes-need-less-${n.itemId}'), tooltip: 'Less', onPressed: () => c.amount(n, -1), icon: const Icon(Icons.remove, color: OfficeColors.act)),
               Text(howMuch(n), key: Key('yes-need-amount-${n.itemId}'), style: const TextStyle(fontSize: 16)),
-              IconButton(key: Key('yes-need-more-${n.itemId}'), tooltip: 'More', onPressed: () => c.amount(n, 1), icon: const Icon(Icons.add, color: OfficeColors.orb)),
+              IconButton(key: Key('yes-need-more-${n.itemId}'), tooltip: 'More', onPressed: () => c.amount(n, 1), icon: const Icon(Icons.add, color: OfficeColors.act)),
             ]),
           TextButton(key: Key('yes-need-off-${n.itemId}'), onPressed: () => c.leaveOut(n.itemId, !n.off), child: Text(n.off ? 'Put it back' : 'Leave it out')),
         ]),

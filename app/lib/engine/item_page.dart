@@ -168,7 +168,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
         if (it['valueMinor'] is int) _line('Value', _m(it['valueMinor'])),
         if (it['averageCostMinor'] is int) _line('Average cost', '${_m(it['averageCostMinor'])} each'),
         if (it['reorderLevelMilli'] is int) _line('Reorder level', '${_q(it['reorderLevelMilli'])}$unit'),
-        if (it['belowReorder'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Below reorder level', style: TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600))),
+        if (it['belowReorder'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('Below reorder level', style: TextStyle(color: Color(0xFF8A4B08), fontWeight: FontWeight.w600))),
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(key: const Key('item-issue'), onPressed: () => showIssueDialog(context, widget.api, itemId: widget.itemId, itemName: widget.name, unit: (it['unit'] as String?) ?? '', spots: _spots(it)), icon: const Icon(Icons.output_outlined), label: const Text('Issue')),

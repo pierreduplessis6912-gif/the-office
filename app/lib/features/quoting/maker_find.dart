@@ -128,12 +128,12 @@ class MakerFindState extends State<MakerFind> {
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(
             hintText: 'Add a product or some work',
-            prefixIcon: const Icon(Icons.add, color: OfficeColors.orb),
+            prefixIcon: const Icon(Icons.add, color: OfficeColors.act),
             filled: true,
             fillColor: OfficeColors.paper,
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: const BorderSide(color: OfficeColors.edge)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: const BorderSide(color: OfficeColors.orb, width: 1.5)),
+            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(26), borderSide: const BorderSide(color: OfficeColors.act, width: 1.5)),
           ),
         ),
         if (open) ...[

@@ -17,7 +17,6 @@ import 'package:the_office/core/orb_answer.dart';
 import 'package:the_office/core/page_scope.dart';
 import 'package:the_office/core/ui/drill_sheet.dart' show DrillAction;
 import 'package:the_office/core/ui/lesson_offer.dart';
-import 'package:the_office/core/ui/orb_view.dart';
 import 'package:the_office/core/ui/trouble.dart';
 import 'package:the_office/data/phone_alerts.dart';
 import 'package:the_office/core/ui/day_field.dart';
@@ -214,16 +213,16 @@ Future<void> forms(Camera c, String key) async {
 final Map<String, Scene> scenes = <String, Scene>{
   '01 home': (c) => c.shoot(),
   '02 home typing': (c) async {
-    await c.tap(find.byTooltip('Type instead'));
+    await c.tap(find.byKey(const Key('bar-type')));
     await c.shoot();
   },
   '03 answer': (c) async {
-    await c.tap(find.byType(OrbView));
+    await c.tap(find.byKey(const Key('home-orb')));
     await c.shoot();
     await c.lower();
   },
-  '04 everything': (c) async {
-    await c.tap(find.textContaining('Everything'));
+  '04 rooms': (c) async {
+    await c.tap(find.byKey(const Key('bar-rooms')));
     await c.shoot();
     await c.lower();
   },
@@ -250,7 +249,7 @@ final Map<String, Scene> scenes = <String, Scene>{
       await c.lower();
     },
   '93 one sentence quote': (c) async {
-    await c.tap(find.byTooltip('Type instead'));
+    await c.tap(find.byKey(const Key('bar-type')));
     await c.t.enterText(find.byType(TextField), 'Quote Mrs Botha for forty square metres of click vinyl plank at R385 a metre plus fitting at R95 a metre');
     await c.tap(find.byTooltip('Send'));
     await c.settle(20);
@@ -267,7 +266,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('stopped');
   },
   '98 which one': (c) async {
-    await c.tap(find.byTooltip('Type instead'));
+    await c.tap(find.byKey(const Key('bar-type')));
     await c.t.enterText(find.byType(TextField), 'Quote Mrs Botha for forty square metres of vinyl plank at R385 a metre plus fitting at R95 a metre');
     await c.tap(find.byTooltip('Send'));
     await c.settle(20);

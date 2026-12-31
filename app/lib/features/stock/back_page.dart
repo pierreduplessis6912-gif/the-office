@@ -93,7 +93,7 @@ class _BackPageState extends State<BackPage> {
                   ]),
                 ),
               if (out != null && out.isNotEmpty) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Full boxes only: what was opened is not counted. It goes back on your shelf and off what the job cost.', style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
-              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('back-problem'), style: const TextStyle(color: OfficeColors.orb))),
+              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('back-problem'), style: const TextStyle(color: OfficeColors.care))),
             ]),
           ),
           if (out != null && out.isNotEmpty) NextButton(words: _busy ? 'One moment…' : any ? 'Check and approve' : 'Nothing came back', onTap: _busy ? null : _send),

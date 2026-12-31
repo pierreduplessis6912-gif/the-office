@@ -67,7 +67,7 @@ class _FindPageState extends State<FindPage> {
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
-            Crumb(path: const <String>['Everything', 'Find'], onBack: (_) => Navigator.of(context).maybePop()),
+            Crumb(path: const <String>['Rooms', 'Find'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 14),
             TextField(
               key: const Key('find-box'),

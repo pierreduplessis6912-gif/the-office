@@ -8,7 +8,7 @@ import '../../core/ui/approval_here.dart';
 import '../../core/ui/letter_card.dart';
 import '../../core/ui/which_one.dart';
 
-const Color _orbRed = OfficeColors.orb;
+const Color _orbRed = OfficeColors.care;
 const Color _ink = OfficeColors.ink;
 const Color _quiet = OfficeColors.quiet;
 

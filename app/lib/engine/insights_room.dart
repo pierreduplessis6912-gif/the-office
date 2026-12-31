@@ -9,7 +9,7 @@ import 'print_button.dart';
 import 'record_page.dart';
 
 const _buckets = <String, String>{'notDue': 'Not due yet', 'd1to30': '1 to 30 days late', 'd31to60': '31 to 60 days late', 'd61to90': '61 to 90 days late', 'over90': 'Over 90 days late'};
-const _bucketColours = <String, Color>{'notDue': Color(0xFF2E7D32), 'd1to30': Color(0xFFF9A825), 'd31to60': Color(0xFFEF6C00), 'd61to90': Color(0xFFD84315), 'over90': Color(0xFFB3261E)};
+const _bucketColours = <String, Color>{'notDue': Color(0xFF2E7D32), 'd1to30': Color(0xFFF9A825), 'd31to60': Color(0xFFEF6C00), 'd61to90': Color(0xFFD84315), 'over90': Color(0xFF8A4B08)};
 
 class InsightsRoom extends StatefulWidget {
   final EngineApi api;
@@ -204,7 +204,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
                 LayoutBuilder(builder: (_, c) => Container(height: 8, width: c.maxWidth * (_n(m['expensesMinor']) + _n(m['costOfSalesMinor'])) / top, color: const Color(0xFFB0B0B8))),
               ]),
             ),
-            SizedBox(width: 92, child: Text(_m(m['profitMinor']), key: Key('trend-profit-${m['month']}'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w600, color: _n(m['profitMinor']) < 0 ? const Color(0xFFB3261E) : null))),
+            SizedBox(width: 92, child: Text(_m(m['profitMinor']), key: Key('trend-profit-${m['month']}'), textAlign: TextAlign.right, style: TextStyle(fontWeight: FontWeight.w600, color: _n(m['profitMinor']) < 0 ? const Color(0xFF8A4B08) : null))),
           ]),
         ),
       const Align(alignment: Alignment.centerLeft, child: Text('Green is income, grey is costs, the figure is profit.', style: TextStyle(fontSize: 12, color: Color(0xFF6B625B)))),
@@ -226,7 +226,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
           title: Text('${r['description']}'),
           subtitle: Text('${r['partyName']}${r['status'] == 'done' ? ' · done' : ''}'),
           trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(r['profitMinor'] is int ? _m(r['profitMinor']) : _m(r['incomeMinor']), style: TextStyle(fontWeight: FontWeight.w600, color: r['profitMinor'] is int && (r['profitMinor'] as int) < 0 ? const Color(0xFFB3261E) : null)),
+            Text(r['profitMinor'] is int ? _m(r['profitMinor']) : _m(r['incomeMinor']), style: TextStyle(fontWeight: FontWeight.w600, color: r['profitMinor'] is int && (r['profitMinor'] as int) < 0 ? const Color(0xFF8A4B08) : null)),
             if (r['costMinor'] == 0 && _n(r['incomeMinor']) > 0) const Text('no costs in yet', style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))) else if (r['marginPercent'] is int) Text('${r['marginPercent']}% margin', style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
           ]),
           children: [
@@ -235,7 +235,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
             _line('Expenses (before VAT)', _m(r['expensesMinor'])),
             if (r['stockCostMinor'] is int) _line('Stock used, at cost', _m(r['stockCostMinor'])),
             if (r['labourMinor'] is int) _line('Labour (${_n(r['labourMinutes']) / 60} h)', _m(r['labourMinor'])) else if (_n(r['labourMinutes']) > 0) _line('Time logged', '${(_n(r['labourMinutes']) / 60).toStringAsFixed(1)} h'),
-            for (final w in _rows(r['warnings'])) Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12), child: Text('${w['text']}', key: Key('insights-warning-${r['jobId']}'), style: const TextStyle(color: Color(0xFFB3261E), fontSize: 13))),
+            for (final w in _rows(r['warnings'])) Padding(padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12), child: Text('${w['text']}', key: Key('insights-warning-${r['jobId']}'), style: const TextStyle(color: Color(0xFF8A4B08), fontSize: 13))),
             _line('Paid so far (with VAT)', _m(r['paidMinor'])),
             for (final d in _rows(r['documents']))
               ListTile(dense: true, contentPadding: const EdgeInsets.only(left: 12), title: Text('${d['kind']}'.replaceAll('_', ' ')), trailing: const Icon(Icons.chevron_right), onTap: () => _open(d['id'] as int)),
@@ -246,7 +246,7 @@ class _InsightsRoomState extends State<InsightsRoom> {
 
   Widget _line(String label, String value) => Padding(padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 12), child: Row(children: [Expanded(child: Text(label, style: const TextStyle(color: Color(0xFF6B625B)))), Text(value)]));
 
-  Widget _unreadable(String key) => Text('That could not be read just now.', key: Key('insights-$key-error'), style: const TextStyle(color: Color(0xFFB3261E)));
+  Widget _unreadable(String key) => Text('That could not be read just now.', key: Key('insights-$key-error'), style: const TextStyle(color: Color(0xFF8A4B08)));
 
   @override
   Widget build(BuildContext context) {

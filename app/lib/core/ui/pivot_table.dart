@@ -27,7 +27,7 @@ class PivotTable extends StatelessWidget {
         flex: first ? 2 : 1,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          color: shade == null ? null : OfficeColors.orb.withAlpha((shade.clamp(0.0, 1.0) * 90).round()),
+          color: shade == null ? null : OfficeColors.good.withAlpha((shade.clamp(0.0, 1.0) * 90).round()),
           child: Text(text, textAlign: first ? TextAlign.left : TextAlign.right, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: head ? 12 : 14, fontWeight: head ? FontWeight.w600 : FontWeight.w400, color: head ? OfficeColors.quiet : OfficeColors.ink)),
         ),
       );

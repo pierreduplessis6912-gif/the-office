@@ -61,7 +61,7 @@ class DateRanker extends StatelessWidget {
               width: 40,
               height: 40,
               alignment: Alignment.center,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: r >= 0 ? OfficeColors.orb : null),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: r >= 0 ? OfficeColors.act : null),
               child: Text(r >= 0 ? '${r + 1}' : '$d', style: TextStyle(fontSize: 15, fontWeight: r >= 0 ? FontWeight.w600 : FontWeight.w400, color: r >= 0 ? Colors.white : off ? OfficeColors.line : OfficeColors.ink, decoration: off ? TextDecoration.lineThrough : null)),
             ),
           ),

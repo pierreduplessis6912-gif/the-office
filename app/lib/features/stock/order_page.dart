@@ -142,7 +142,7 @@ class _OrderPageState extends State<OrderPage> {
         if (out)
           TextButton(key: Key('order-on-$id'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => _change(r, (c) { c.off = false; c.buyMilli = null; }), child: const Text('Left out. Put it back'))
         else if (r.asks == 'price')
-          const Text('No supplier has a price for it, so it is not ordered from here.', style: TextStyle(fontSize: 14, color: OfficeColors.orb))
+          const Text('No supplier has a price for it, so it is not ordered from here.', style: TextStyle(fontSize: 14, color: OfficeColors.care))
         else ...[
           if (r.netMinor != null) AmountStep(id: id, said: randFromMinor(r.netMinor!), words: chose, onLess: () => _amount(r, -1), onMore: () => _amount(r, 1)),
           if (r.from.length > 1)
@@ -193,7 +193,7 @@ class _OrderPageState extends State<OrderPage> {
                 if (p.vat != null)
                   Row(children: [Expanded(child: Text(p.vat! ? 'With VAT' : 'No VAT added', style: _quiet)), TextButton(key: const Key('order-vat'), onPressed: () { _vat = !p.vat!; unawaited(_work()); }, child: Text(p.vat! ? 'No VAT' : 'Add VAT'))]),
               ],
-              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('order-problem'), style: const TextStyle(color: OfficeColors.orb))),
+              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('order-problem'), style: const TextStyle(color: OfficeColors.care))),
             ]),
           ),
           NextButton(words: _busy ? 'One moment…' : missing ?? (p!.orders.isEmpty ? 'Nothing chosen' : 'Approve ${p.orders.length == 1 ? 'one order' : '${p.orders.length} orders'}, ${randFromMinor(p.grossMinor)}'), onTap: _busy || _working || missing != null || p!.orders.isEmpty ? null : _send),

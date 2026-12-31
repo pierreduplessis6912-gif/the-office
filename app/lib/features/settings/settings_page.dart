@@ -88,7 +88,7 @@ class _SettingsPageState extends State<SettingsPage> {
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
-            Crumb(path: const <String>['Everything', 'Settings'], onBack: (_) => Navigator.of(context).maybePop()),
+            Crumb(path: const <String>['Rooms', 'Settings'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 10),
             for (final e in widget.entries)
               RoomRow(label: e.label, note: e.note, onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(name: e.label, from: 'Settings', tabs: [RoomTab('page', e.label, e.page)])))),

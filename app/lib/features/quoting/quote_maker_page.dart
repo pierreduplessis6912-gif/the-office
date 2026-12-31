@@ -368,7 +368,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                 onTap: _forCustomer || made != null ? null : _customer,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                  child: Text(who?.name ?? 'Who is it for?', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.orb : OfficeColors.ink)),
+                  child: Text(who?.name ?? 'Who is it for?', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.care : OfficeColors.ink)),
                 ),
               ),
               if (!typing) MakerStage(at: stage.at, words: stage.words),

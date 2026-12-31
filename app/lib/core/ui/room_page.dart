@@ -25,7 +25,7 @@ class RoomTab {
 }
 
 class RoomPage extends StatefulWidget {
-  const RoomPage({super.key, required this.name, required this.tabs, this.from = 'Everything', this.start});
+  const RoomPage({super.key, required this.name, required this.tabs, this.from = 'Rooms', this.start});
   final String name;
 
   /// Where the way back leads.

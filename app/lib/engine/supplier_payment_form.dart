@@ -150,7 +150,7 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
             onChanged: (id) => setState(() => _bankAccountId = id),
           ),
         SwitchListTile(key: const Key('supplier-payment-form-oldest'), contentPadding: EdgeInsets.zero, title: const Text('Pay the oldest bills first'), value: _oldestFirst, onChanged: (v) => setState(() => _oldestFirst = v)),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('supplier-payment-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('supplier-payment-form-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         Row(children: [
           FilledButton(key: const Key('supplier-payment-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),

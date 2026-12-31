@@ -48,7 +48,7 @@ class _KeepButtonState extends State<KeepButton> with SingleTickerProviderStateM
                 excludeSemantics: true,
                 child: Material(
                   color: hot ? OfficeColors.chosen : OfficeColors.daylight,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26), side: BorderSide(color: hot ? OfficeColors.orb : OfficeColors.edge)),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26), side: BorderSide(color: hot ? OfficeColors.act : OfficeColors.edge)),
                   child: InkWell(
                     key: const Key('maker-keep'),
                     borderRadius: BorderRadius.circular(26),
@@ -59,13 +59,13 @@ class _KeepButtonState extends State<KeepButton> with SingleTickerProviderStateM
                         child: Row(mainAxisSize: MainAxisSize.min, children: [
                           Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                             Text('Keep ${widget.percent}', key: const Key('maker-keep-percent'), style: const TextStyle(fontSize: 14, height: 1.3, color: OfficeColors.quiet)),
-                            Text(widget.kept, key: const Key('maker-kept'), style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, color: widget.loses ? OfficeColors.orb : _good)),
+                            Text(widget.kept, key: const Key('maker-kept'), style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w700, color: widget.loses ? OfficeColors.care : _good)),
                           ]),
                           if (!widget.open) ...[
                             const VerticalDivider(width: 19, thickness: 1, color: OfficeColors.edge),
                             const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                               SizedBox(width: 38, height: 17, child: CustomPaint(painter: _SmallWheel())),
-                              Text('Change', style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: OfficeColors.orb)),
+                              Text('Change', style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w600, color: OfficeColors.act)),
                             ]),
                           ],
                         ]),
@@ -88,7 +88,7 @@ class _SmallWheel extends CustomPainter {
     for (final (x, to) in const <(double, double)>[(3, 7), (9, 10), (14, 7), (24, 7), (29, 10), (35, 7)]) {
       canvas.drawLine(Offset(x, 2), Offset(x, to), tick);
     }
-    canvas.drawLine(const Offset(19, 2), const Offset(19, 15), Paint()..color = OfficeColors.orb..strokeWidth = 3..strokeCap = StrokeCap.round);
+    canvas.drawLine(const Offset(19, 2), const Offset(19, 15), Paint()..color = OfficeColors.act..strokeWidth = 3..strokeCap = StrokeCap.round);
   }
 
   @override

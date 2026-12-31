@@ -165,7 +165,7 @@ class _RefundFormState extends State<RefundForm> {
             items: [for (final a in _accounts) DropdownMenuItem<int>(value: a.id, child: Text(a.name))],
             onChanged: (id) => setState(() => _bankAccountId = id),
           ),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('refund-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('refund-form-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         Row(children: [
           FilledButton(key: const Key('refund-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),

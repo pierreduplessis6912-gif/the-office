@@ -67,7 +67,7 @@ class _WorthKnowingState extends State<WorthKnowing> {
         const SizedBox(height: 4),
         Text(plain(f.says), key: const Key('worth-says'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, height: 1.3)),
         if (f.more.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6), child: Text(plain(f.more), key: const Key('worth-more'), style: const TextStyle(fontSize: 15, height: 1.4, color: OfficeColors.ink))),
-        if (_failed) const Padding(padding: EdgeInsets.only(top: 6), child: Text('That could not be kept just now. Try again.', key: Key('worth-failed'), style: TextStyle(color: OfficeColors.orb))),
+        if (_failed) const Padding(padding: EdgeInsets.only(top: 6), child: Text('That could not be kept just now. Try again.', key: Key('worth-failed'), style: TextStyle(color: OfficeColors.care))),
         Wrap(spacing: 4, children: [
           TextButton(key: const Key('worth-show'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 8)), onPressed: () => widget.onShow(f.ask), child: const Text('Show me')),
           TextButton(key: const Key('worth-know'), onPressed: _busy ? null : () => _know(f), child: const Text('I know')),

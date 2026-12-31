@@ -209,9 +209,9 @@ class _CardLinesState extends State<CardLines> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text(line.label, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet)),
           for (final f in line.edit) _field(f),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('edit-problem'), style: const TextStyle(color: OfficeColors.orb))),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('edit-problem'), style: const TextStyle(color: OfficeColors.care))),
           Row(children: [
-            TextButton(key: const Key('edit-save'), onPressed: _saving ? null : () => _save(line), child: Text(_saving ? 'One moment…' : 'Save', style: const TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600))),
+            TextButton(key: const Key('edit-save'), onPressed: _saving ? null : () => _save(line), child: Text(_saving ? 'One moment…' : 'Save', style: const TextStyle(color: OfficeColors.act, fontWeight: FontWeight.w600))),
             TextButton(key: const Key('edit-cancel'), onPressed: _saving ? null : () => _show(null), child: const Text('Cancel', style: TextStyle(color: OfficeColors.quiet))),
           ]),
         ]),

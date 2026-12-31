@@ -72,6 +72,6 @@ class _OwnCardOfferState extends State<OwnCardOffer> {
             OutlinedButton.icon(key: const Key('own-card-take'), onPressed: _busy ? null : () => _take(true), icon: const Icon(Icons.photo_camera_outlined), label: Text(_busy ? 'Reading your card…' : 'Photograph my card')),
             if (!_busy) TextButton(key: const Key('own-card-choose'), onPressed: () => _take(false), child: const Text('Choose a picture or PDF')),
           ]),
-          if (_said != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_said!, key: const Key('own-card-said'), style: const TextStyle(color: OfficeColors.orb))),
+          if (_said != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_said!, key: const Key('own-card-said'), style: const TextStyle(color: OfficeColors.care))),
         ]);
 }

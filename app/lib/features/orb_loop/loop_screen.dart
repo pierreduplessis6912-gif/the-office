@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/motion.dart';
 import '../../core/office_theme.dart';
 import '../../core/orb_answer.dart' show GoDoor, OrbGo;
+import '../../core/page_scope.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/calendar_page.dart';
 import '../../core/ui/count_page.dart';
@@ -28,7 +29,7 @@ import '../../data/reminders.dart';
 import '../../data/stock.dart';
 import '../../data/speech_input.dart';
 import '../../core/voice_mode.dart';
-import '../../engine/assistant_model.dart' show AttentionEntry, HeldAction, parseAttention, parseHeldList;
+import '../../engine/assistant_model.dart' show AttentionEntry, HeldAction, JobEntry, heldHeading, parseAttention, parseHeldList, parseJobList;
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openPrinted, sendLetter;
@@ -83,6 +84,9 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   List<StreamSubscription<News>> _news = const <StreamSubscription<News>>[];
   late final LoopController _c = LoopController(loadEmbers: _loadEmbers, ask: OrbAsker.forBusiness(widget.api).ask, speech: widget.speech, voice: widget.voice, onGo: _goTo);
   List<AttentionEntry> _attention = <AttentionEntry>[], _said = <AttentionEntry>[];
+  TodayFacts _facts = const TodayFacts();
+  final ValueNotifier<bool> _typing = ValueNotifier<bool>(false);
+  PageScopeRegistry? _pages;
 
   /// The phone's alarms, THEN its calendar, one after the other: each may ask Android for a permission, and Android answers only one such question at a time (asked together, the second came back "not determined").
   Future<void> _phone(List<PlannedAlert> planned) async {
@@ -105,47 +109,77 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<List<EmberCount>> _loadEmbers() async {
-    List<HeldAction>? held;
-    var attention = <AttentionEntry>[];
+  Future<T?> _try<T>(Future<EngineResponse> Function() ask, T? Function(int status, Object? body) read) async {
     try {
-      final r = await widget.api.pending();
-      if (r.status == 200) held = parseHeldList(r.status, r.body);
-    } catch (_) {}
-    try {
-      final r = await widget.api.attention();
-      final p = parseAttention(r.status, r.body);
-      if (p != null) attention = p.items;
-    } catch (_) {}
-    var todo = 0;
-    final api = widget.api;
-    if (api is RemindersApi) {
-      try {
-        final r = await (api as RemindersApi).listReminders();
-        final data = parseReminders(r.status, r.body);
-        todo = data?.open ?? 0;
-        // the phone's alarms follow the list: whatever was moved, ticked, dropped or added is made right here
-        if (data != null) {
-        final planned = planAlerts(data.reminders, DateTime.now());
-        _phone(planned);
-      }
-      } catch (_) {}
+      final r = await ask();
+      return read(r.status, r.body);
+    } catch (_) {
+      return null;
     }
+  }
+
+  /// The jobs somebody works on today; null when this person may not see them.
+  Future<List<JobEntry>?> _jobsToday() async {
+    final day = _today(), all = await _try(() => widget.api.read('/engine/jobs?from=$day&to=$day'), parseJobList);
+    if (all == null) return null;
+    final weekend = DateTime.now().weekday > 5;
+    // the days between the first and the last are working days; a first or last day somebody chose always is
+    return <JobEntry>[for (final j in all) if (!j.workDone && (!weekend || j.weekends || j.scheduledOn == day || j.endsOn == day)) j];
+  }
+
+  Future<List<EmberCount>> _loadEmbers() async {
+    final api = widget.api;
+    // all of it at once: Today waits for the slowest, not for the sum of them
+    final heldLater = _try(api.pending, (s, b) => s == 200 ? parseHeldList(s, b) : null), attentionLater = _try(api.attention, parseAttention), jobsLater = _jobsToday();
+    final todoLater = api is RemindersApi ? _try((api as RemindersApi).listReminders, parseReminders) : Future<RemindersData?>.value();
+    final held = await heldLater, read = await attentionLater, jobs = await jobsLater, data = await todoLater, attention = read?.items ?? <AttentionEntry>[];
+    if (data != null) unawaited(_phone(planAlerts(data.reminders, DateTime.now())));   // the phone's alarms follow the list: whatever was moved, ticked, dropped or added is made right here
     _attention = attention;
     _said = yesesFrom(attention, held);
+    final todo = data?.reminders.where((r) => r.open).firstOrNull;
+    _facts = TodayFacts(jobs: jobs, said: _said, read: true, unread: held == null || read == null, first: <EmberKind, String>{
+      if (held != null && held.isNotEmpty) EmberKind.approve: heldHeading(held.first),
+      for (final k in const <EmberKind>[EmberKind.jobs, EmberKind.money, EmberKind.inbox])
+        if (itemsFor(k, attention).firstOrNull case final AttentionEntry a) k: a.title,
+      if (todo != null) EmberKind.todo: todo.text,
+    });
     unawaited(_readWorth());
-    return embersFrom(held: held?.length ?? 0, attention: attention, todo: todo);
+    return embersFrom(held: held?.length ?? 0, attention: attention, todo: data?.open ?? 0);
+  }
+
+  /// Home gives the bar what it does: it is on every page while somebody is signed in, and gone with Home.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pages = PageScopeHost.of(context);
+    _pages?.bar = BarWays(today: () => unawaited(_home()), rooms: _everything, find: widget.find == null ? null : _find, speak: _c.canSpeak ? _c.speak : _type, type: _type, resting: () => _c.phase == LoopPhase.resting);
+  }
+
+  void _type() => _typing.value = true;
+
+  /// Back to Today, one page at a time, so a page that asks something first can still ask it.
+  Future<void> _home() async {
+    final nav = Navigator.of(context), pages = _pages;
+    while (pages != null && !pages.atHome && mounted) {
+      final before = pages.pagesOpen;
+      await nav.maybePop();
+      if (pages.pagesOpen >= before) return;
+    }
+    _c.rest();
   }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _c.addListener(_barToo);
     _c.refresh();
     final news = widget.news, first = news?.takeFirst();
     if (news != null) _news = <StreamSubscription<News>>[news.tapped.listen(_openNews), news.arrived.listen(_showNews)];
     if (first != null) WidgetsBinding.instance.addPostFrameCallback((_) => _openNews(first));
   }
+
+  void _barToo() => _pages?.barChanged();
 
   /// Back in the app after something else: a customer may have said yes meanwhile.
   @override
@@ -161,6 +195,8 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     for (final s in _news) {
       unawaited(s.cancel());
     }
+    _pages?.bar = null;
+    _typing.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -231,6 +267,11 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     page == null ? _everything() : _open(page);
   }
 
+  void _openJob(JobEntry j) {
+    final page = widget.record?.call('job', j.id);
+    if (page != null) _open(page);
+  }
+
   void _yeses() => _said.length == 1 ? _openItem(_said.single) : _open(ItemsPage(name: 'Quotes', items: _said, onEverything: _everything, onOpen: _openItem));
 
   /// "Open the debtors page": straight there. False when there is no such page here, and the words are shown instead.
@@ -250,7 +291,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
 
   void _room(RoomBuilder make) => _open(make(widget.api, RoomWays(find: _find, count: widget.api is CountApi ? _count : null)));
 
-  /// Everything: Find, the six rooms, and what comes in (papers, messages, dates).
+  /// Rooms: Find, the six rooms, and what comes in (papers, messages, dates).
   void _everything() {
     final api = widget.api, r = widget.rooms;
     _open(RoomsPage(onFind: widget.find == null ? null : _find, rooms: [
@@ -266,6 +307,8 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
       if (api is PapersApi) RoomEntry('Papers', _papers, note: 'Photograph a slip, bill or delivery note'),
       if (r != null) RoomEntry('Inbox', () => _room(r.inbox), note: 'Every message that came in'),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),
+      if (api is RemindersApi) RoomEntry('To do', () => _ember(EmberKind.todo), note: 'Everything you asked to be reminded of'),
+      RoomEntry('To approve', () => _ember(EmberKind.approve), note: 'What waits for your yes'),
       if (r != null) RoomEntry('What needs attention', () => _room(r.attention)),
       if (r != null) RoomEntry('Settings', () => _room(r.settings), note: 'Business, team, words'),
     ]));
@@ -289,14 +332,14 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     } else {
       final api = widget.api;
       final r = widget.rooms, room = r == null ? null : switch (kind) { EmberKind.money => r.money, EmberKind.jobs => r.jobs, _ => r.inbox };
-      _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: room == null ? _everything : () => _room(room), everythingWords: room == null ? 'Open Everything' : 'Open the whole ${emberNames[kind]} room', onRemind: api is RemindersApi ? _remind : null, onOpen: _openItem));
+      _open(ItemsPage(name: emberNames[kind]!, items: itemsFor(kind, _attention), onEverything: room == null ? _everything : () => _room(room), everythingWords: room == null ? 'Open the rooms' : 'Open the whole ${emberNames[kind]} room', onRemind: api is RemindersApi ? _remind : null, onOpen: _openItem));
     }
   }
 
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, canSpeak: _c.canSpeak, onOrb: _c.speak, onEmber: _ember, onEverything: _everything, onType: _c.type, said: _said, onSaid: _yeses);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, facts: _facts, typing: _typing, onEmber: _ember, onType: _c.type, onRefresh: _c.refresh, onSaid: _yeses, onJob: _openJob);
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech, voice: _c.voice);

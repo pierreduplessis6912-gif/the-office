@@ -79,7 +79,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
               if (i.issuedOn.isNotEmpty) Text(plain('Issued ${i.issuedOn}'), style: grey),
-              if (i.dueOn.isNotEmpty) Text(plain(i.overdue ? 'Overdue: was due ${i.dueOn}' : 'Due ${i.dueOn}'), key: Key('invoice-due-${i.id}'), style: i.overdue ? const TextStyle(fontSize: 12, color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : grey),
+              if (i.dueOn.isNotEmpty) Text(plain(i.overdue ? 'Overdue: was due ${i.dueOn}' : 'Due ${i.dueOn}'), key: Key('invoice-due-${i.id}'), style: i.overdue ? const TextStyle(fontSize: 12, color: Color(0xFF8A4B08), fontWeight: FontWeight.w600) : grey),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -108,7 +108,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
       body = Column(children: [
         Padding(padding: const EdgeInsets.only(bottom: 8), child: Align(alignment: Alignment.centerLeft, child: Text('Owing in total: ${randFromMinor(list.owingMinor)}', key: const Key('invoices-owing'), style: const TextStyle(fontWeight: FontWeight.w600)))),
         if (_refreshing) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Updating…', key: Key('invoices-updating'), style: TextStyle(fontSize: 12, color: Color(0xFF6B625B))))),
-        if (_staleKept) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Could not refresh, showing the last answer.', key: Key('invoices-stale'), style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))))),
+        if (_staleKept) const Padding(padding: EdgeInsets.only(bottom: 4), child: Align(alignment: Alignment.centerLeft, child: Text('Could not refresh, showing the last answer.', key: Key('invoices-stale'), style: TextStyle(fontSize: 12, color: Color(0xFF8A4B08))))),
         for (final i in list.rows) _row(i),
         if (list.truncated) Text('Showing the latest ${list.rows.length}.', key: const Key('invoices-truncated'), style: const TextStyle(fontSize: 12, color: Color(0xFF6B625B))),
       ]);

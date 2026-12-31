@@ -54,7 +54,7 @@ class _LetterCardState extends State<LetterCard> {
           if (widget.letter.record != null) const Text('A link to the invoice goes with it.', style: TextStyle(fontSize: 12, color: OfficeColors.quiet)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilledButton(key: const Key('letter-send'), onPressed: _busy ? null : () => _go(copy: false), style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 48)), child: Text(_busy ? 'One moment…' : 'Send on WhatsApp')),
+            FilledButton(key: const Key('letter-send'), onPressed: _busy ? null : () => _go(copy: false), style: FilledButton.styleFrom(backgroundColor: OfficeColors.act, minimumSize: const Size(0, 48)), child: Text(_busy ? 'One moment…' : 'Send on WhatsApp')),
             TextButton(key: const Key('letter-copy'), onPressed: _busy ? null : () => _go(copy: true), child: const Text('Copy')),
           ]),
           if (_said != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_said!, key: const Key('letter-said'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),

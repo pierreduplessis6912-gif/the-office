@@ -23,7 +23,7 @@ Future<T?> chooseOne<T>(BuildContext context, String title, List<(T, String)> fr
                   constraints: const BoxConstraints(minHeight: 52),
                   alignment: Alignment.centerLeft,
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
-                  child: Text(words, style: TextStyle(fontSize: 16, fontWeight: v == at ? FontWeight.w700 : FontWeight.w400, color: v == at ? OfficeColors.orb : OfficeColors.ink)),
+                  child: Text(words, style: TextStyle(fontSize: 16, fontWeight: v == at ? FontWeight.w700 : FontWeight.w400, color: v == at ? OfficeColors.act : OfficeColors.ink)),
                 ),
               ),
           ]),

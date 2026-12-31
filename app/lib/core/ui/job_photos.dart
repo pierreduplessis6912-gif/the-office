@@ -124,7 +124,7 @@ class _JobPhotosState extends State<JobPhotos> {
               ),
             ),
         ]),
-      if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('job-photo-problem'), style: const TextStyle(color: OfficeColors.orb))),
+      if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('job-photo-problem'), style: const TextStyle(color: OfficeColors.care))),
       if (widget.open)
         Padding(
           padding: const EdgeInsets.only(top: 8),

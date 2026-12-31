@@ -27,7 +27,7 @@ class YesCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-        decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(16), border: Border.all(color: now ? OfficeColors.orb : OfficeColors.line, width: now ? 1.5 : 1)),
+        decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(16), border: Border.all(color: now ? OfficeColors.act : OfficeColors.line, width: now ? 1.5 : 1)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
@@ -92,7 +92,7 @@ class _DepositChoiceState extends State<DepositChoice> {
         }),
       const SizedBox(height: 4),
       if (widget.why != null)
-        Text(widget.why!, key: const Key('yes-why'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb))
+        Text(widget.why!, key: const Key('yes-why'), style: const TextStyle(fontSize: 14, color: OfficeColors.care))
       else
         Text(d == null || rest == null ? 'Working it out…' : '${randFromMinor(d)} now, ${randFromMinor(rest)} when the work is done', key: const Key('yes-comes-to'), style: const TextStyle(fontSize: 15, height: 1.35)),
       Wrap(spacing: 4, children: [
@@ -126,7 +126,7 @@ class InvoiceLine extends StatelessWidget {
     final i = invoice, paid = i.outstandingMinor == 0, partly = !paid && i.outstandingMinor < i.grossMinor;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Invoice${i.number == null ? '' : ' #${i.number}'}, ${randFromMinor(i.grossMinor)}', style: const TextStyle(fontSize: 16)),
-      if (!paid && i.said != null) Text(i.said!.proof ? 'They say they paid, and sent a proof' : 'They say they paid', key: Key('yes-said-${i.part}'), style: _quiet.copyWith(color: OfficeColors.orb)),
+      if (!paid && i.said != null) Text(i.said!.proof ? 'They say they paid, and sent a proof' : 'They say they paid', key: Key('yes-said-${i.part}'), style: _quiet.copyWith(color: OfficeColors.care)),
       Text(paid ? 'Paid' : '${partly ? '${randFromMinor(i.outstandingMinor)} still to be paid' : 'Not paid yet'}, ${i.opened ? 'opened by the customer' : i.sent ? 'sent' : 'not sent yet'}', key: Key('yes-invoice-${i.part}'), style: _quiet.copyWith(color: paid ? _good : null)),
       Wrap(spacing: 4, children: [
         TextButton(key: Key('yes-look-${i.part}'), style: TextButton.styleFrom(padding: const EdgeInsets.only(right: 10)), onPressed: onLook, child: const Text('Look at it')),

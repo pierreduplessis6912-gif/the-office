@@ -43,7 +43,7 @@ class ReminderTile extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: done ? OfficeColors.ember.withAlpha(60) : Colors.transparent,
-                border: Border.all(color: isLate && !done ? OfficeColors.orb : OfficeColors.quiet, width: 1.6),
+                border: Border.all(color: isLate && !done ? OfficeColors.care : OfficeColors.quiet, width: 1.6),
               ),
               child: done ? const Icon(Icons.check, size: 15, color: OfficeColors.ink) : null,
             ),
@@ -62,7 +62,7 @@ class ReminderTile extends StatelessWidget {
           padding: const EdgeInsets.only(top: 3),
           child: Wrap(spacing: 10, children: [
             if (where != null) Text(where!, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
-            if (due != null) Text(due!, style: TextStyle(fontSize: 13, fontWeight: isLate ? FontWeight.w600 : FontWeight.w400, color: isLate && !done ? OfficeColors.orb : OfficeColors.quiet)),
+            if (due != null) Text(due!, style: TextStyle(fontSize: 13, fontWeight: isLate ? FontWeight.w600 : FontWeight.w400, color: isLate && !done ? OfficeColors.care : OfficeColors.quiet)),
           ]),
         ),
     ]);

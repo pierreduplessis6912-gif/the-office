@@ -24,7 +24,7 @@ Map<String, Object?>? aboutItem(String? about) {
 String _iso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class TodoPage extends StatefulWidget {
-  const TodoPage({super.key, required this.api, this.about, this.title = 'To do', this.crumb = const <String>['Home', 'To do'], this.now, this.embedded = false, this.phoneNote, this.onCalendar});
+  const TodoPage({super.key, required this.api, this.about, this.title = 'To do', this.crumb = const <String>['Today', 'To do'], this.now, this.embedded = false, this.phoneNote, this.onCalendar});
   final RemindersApi api;
 
   /// Only this record's or page's own reminders ("kind:id" or "page:key"); null lists everything.
@@ -238,7 +238,7 @@ class _TodoPageState extends State<TodoPage> {
         ),
         TextButton(key: const Key('reminder-add'), onPressed: _add, child: const Text('Add')),
       ]),
-      if (_note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_note!, key: const Key('reminder-note'), style: const TextStyle(fontSize: 13, color: OfficeColors.orb))),
+      if (_note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_note!, key: const Key('reminder-note'), style: const TextStyle(fontSize: 13, color: OfficeColors.care))),
       if (_loading)
         const Padding(padding: EdgeInsets.only(top: 40), child: Center(child: OrbView(size: 90)))
       else if (_failed)

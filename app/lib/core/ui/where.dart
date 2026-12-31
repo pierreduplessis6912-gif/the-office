@@ -30,7 +30,7 @@ class MapAddress extends StatelessWidget {
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Flexible(child: Text('${at.address.isEmpty ? 'The exact spot, on the map' : at.address}${note && at.theirs ? ' (the customer\'s address)' : ''}', style: style.copyWith(decoration: TextDecoration.underline, decorationColor: OfficeColors.line))),
               const SizedBox(width: 6),
-              Icon(at.pin == null ? Icons.map_outlined : Icons.place_outlined, size: 18, color: OfficeColors.orb),
+              Icon(at.pin == null ? Icons.map_outlined : Icons.place_outlined, size: 18, color: OfficeColors.act),
             ]),
           ),
         ),
@@ -109,7 +109,7 @@ class _WhereFieldState extends State<WhereField> {
                     InkWell(
                       key: Key('where-found-$i'),
                       onTap: () => c.take(p),
-                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Row(children: [Icon(p.pin == null ? Icons.map_outlined : Icons.place_outlined, size: 18, color: OfficeColors.orb), const SizedBox(width: 10), Expanded(child: Text(p.address))])),
+                      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12), child: Row(children: [Icon(p.pin == null ? Icons.map_outlined : Icons.place_outlined, size: 18, color: OfficeColors.act), const SizedBox(width: 10), Expanded(child: Text(p.address))])),
                     ),
                   Padding(
                     padding: const EdgeInsets.only(left: 12),
@@ -122,7 +122,7 @@ class _WhereFieldState extends State<WhereField> {
               ),
             if (c.pin != null)
               Row(children: [
-                const Icon(Icons.place_outlined, size: 18, color: OfficeColors.orb),
+                const Icon(Icons.place_outlined, size: 18, color: OfficeColors.act),
                 const SizedBox(width: 4),
                 const Flexible(child: Text('Exact spot set', key: Key('where-pin'), style: _quiet)),
                 TextButton(key: const Key('where-unpin'), onPressed: c.unpin, child: const Text('Take it off')),

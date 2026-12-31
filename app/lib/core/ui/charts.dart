@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../office_theme.dart';
 
 class Sparkline extends StatelessWidget {
-  const Sparkline({super.key, required this.values, required this.summary, this.width = 80, this.height = 24, this.color = OfficeColors.orb});
+  const Sparkline({super.key, required this.values, required this.summary, this.width = 80, this.height = 24, this.color = OfficeColors.good});
   final List<double> values;
   final String summary;
   final double width;
@@ -18,7 +18,7 @@ class Sparkline extends StatelessWidget {
 }
 
 class LineChart extends StatelessWidget {
-  const LineChart({super.key, required this.values, required this.summary, this.labels = const [], this.height = 160, this.color = OfficeColors.orb});
+  const LineChart({super.key, required this.values, required this.summary, this.labels = const [], this.height = 160, this.color = OfficeColors.good});
   final List<double> values;
   final String summary;
 

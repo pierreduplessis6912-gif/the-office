@@ -2,6 +2,8 @@
 
 # The UI target: one design the layers can be measured against (2026-12-13)
 
+**The look and Home changed on 2026-12-31** (Pierre: closer to a calm chat app; "of the 3 home screens C. feels right"): the lighter ground, near-black for what is tapped, red for the orb alone, amber for what waits, green for what is done, one bar on every page instead of the five lights and Everything. The colours are in `app/lib/core/office_theme.dart`, the bar in `orb-everywhere.md`. Where this document says otherwise, those are newer.
+
 **Why this exists.** `ui-vision-map.md` found four conflicts between the design layers. This file proposes one answer to each, taken from what Pierre said and chose on 2026-12-13. It governs the engine app until Pierre changes it. The prototype is the mockup of record (https://claude.ai/artifact/FQymQ2YjDkuekK2iVcEWHU); the 2026-10-31 "orb that stays" mockup, which was never in the repo, is superseded by it.
 
 ## The look

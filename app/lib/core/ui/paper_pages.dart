@@ -101,7 +101,7 @@ class _PagesSheetState extends State<_PagesSheet> {
           const Text('Only the pages of one paper. Add the next page, or send it.', style: TextStyle(color: OfficeColors.quiet)),
           const SizedBox(height: 14),
           Wrap(spacing: 10, runSpacing: 10, children: [for (var i = 0; i < _pages.length; i++) _page(i)]),
-          if (_tooMany) const Padding(padding: EdgeInsets.only(top: 8), child: Text('A paper can have ten pages at most, so the rest were left out.', key: Key('pages-too-many'), style: TextStyle(color: OfficeColors.orb))),
+          if (_tooMany) const Padding(padding: EdgeInsets.only(top: 8), child: Text('A paper can have ten pages at most, so the rest were left out.', key: Key('pages-too-many'), style: TextStyle(color: OfficeColors.care))),
           const SizedBox(height: 10),
           if (room)
             Wrap(spacing: 8, children: [

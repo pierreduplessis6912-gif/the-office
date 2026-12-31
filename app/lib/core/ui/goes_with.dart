@@ -148,7 +148,7 @@ class _GoesWithPageState extends State<GoesWithPage> {
                 TextField(key: const Key('goes-with-waste'), controller: _waste, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Extra for cutting and waste', suffixText: '%')),
                 for (final a in along) _Along(key: ValueKey<int>(a.itemId), along: a, mainUnit: widget.unit, onChanged: () => setState(() => _problem = null), onRemove: () => setState(() => along.remove(a))),
                 Padding(padding: const EdgeInsets.only(top: 14), child: OutlinedButton.icon(key: const Key('goes-with-add'), style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy || along.length >= 12 ? null : _add, icon: const Icon(Icons.add), label: const Text('Add something that goes with it'))),
-                if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('goes-with-problem'), style: const TextStyle(color: OfficeColors.orb))),
+                if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('goes-with-problem'), style: const TextStyle(color: OfficeColors.care))),
                 Padding(padding: const EdgeInsets.only(top: 18), child: FilledButton(key: const Key('goes-with-save'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : _save, child: Text(_busy ? 'One moment…' : 'Save'))),
               ]),
       ),

@@ -79,7 +79,7 @@ class MakerFreshState extends State<MakerFresh> {
           Expanded(child: TextField(key: const Key('fresh-price'), controller: _price, focusNode: _priceAt, keyboardType: digits, style: const TextStyle(fontSize: 18), decoration: box(each, hint: p?.unitPriceMinor == null ? null : (p!.unitPriceMinor! / 100).toStringAsFixed(2)), onSubmitted: (_) => _done())),
         ]),
         if (p == null) TextField(key: const Key('fresh-unit'), controller: _unit, maxLength: 20, decoration: box('Counted in (m², hours), if anything').copyWith(counterText: '')),
-        if (_missing != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_missing!, key: const Key('fresh-missing'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb))),
+        if (_missing != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_missing!, key: const Key('fresh-missing'), style: const TextStyle(fontSize: 14, color: OfficeColors.care))),
         if (same != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

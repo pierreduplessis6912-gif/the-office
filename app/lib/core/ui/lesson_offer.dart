@@ -99,7 +99,7 @@ class _LessonOfferState extends State<LessonOffer> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text('Should I remember that? When you say “${l.term}”, you mean:', key: const Key('lesson-ask'), style: const TextStyle(fontSize: 15, height: 1.4, color: OfficeColors.ink)),
         TextField(key: const Key('lesson-meaning'), controller: _meaning, enabled: !_busy, minLines: 1, maxLines: 3, maxLength: 300, decoration: const InputDecoration(counterText: '')),
-        if (_note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_note!, key: const Key('lesson-note'), style: const TextStyle(color: OfficeColors.orb))),
+        if (_note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_note!, key: const Key('lesson-note'), style: const TextStyle(color: OfficeColors.care))),
         const SizedBox(height: 8),
         Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           FilledButton.tonal(key: const Key('lesson-keep'), onPressed: _busy ? null : _keep, child: Text(_busy ? 'One moment…' : 'Remember it')),

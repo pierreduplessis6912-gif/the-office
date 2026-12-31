@@ -118,7 +118,7 @@ class _PartyEditFormState extends State<PartyEditForm> {
         WhereField(fieldKey: const Key('party-edit-address'), choice: _address, api: widget.api, label: 'Address'),
         if (widget.party.isWorker) TextField(key: const Key('party-edit-hourly'), controller: _hourly, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'What an hour costs you, in rand')),
         if (widget.party.isCustomer) TextField(key: const Key('party-edit-terms'), controller: _terms, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Payment term in days')),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-edit-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('party-edit-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         FilledButton(key: const Key('party-edit-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
         TextButton(key: const Key('party-edit-cancel'), onPressed: widget.onClose, child: const Text('Cancel')),

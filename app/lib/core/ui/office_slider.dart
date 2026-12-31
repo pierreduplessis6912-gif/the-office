@@ -24,7 +24,7 @@ class OfficeSlider extends StatelessWidget {
         Text(_text(value), style: officeFigure(size: 20)),
       ]),
       SliderTheme(
-        data: SliderTheme.of(context).copyWith(trackHeight: 6, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 14), activeTrackColor: OfficeColors.orb, thumbColor: OfficeColors.orb, inactiveTrackColor: OfficeColors.line, overlayShape: const RoundSliderOverlayShape(overlayRadius: 26)),
+        data: SliderTheme.of(context).copyWith(trackHeight: 6, thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 14), activeTrackColor: OfficeColors.act, thumbColor: OfficeColors.act, inactiveTrackColor: OfficeColors.line, overlayShape: const RoundSliderOverlayShape(overlayRadius: 26)),
         child: Semantics(
           label: label,
           value: _text(value),

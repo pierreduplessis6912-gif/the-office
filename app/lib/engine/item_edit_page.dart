@@ -97,7 +97,7 @@ class _ItemEditPageState extends State<ItemEditPage> {
                 const SizedBox(height: 8),
                 TextField(key: const Key('item-edit-level'), controller: _level, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Reorder when it falls to')),
                 TextField(key: const Key('item-edit-reorder'), controller: _reorder, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Reorder this much')),
-                if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-edit-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+                if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('item-edit-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
                 const SizedBox(height: 12),
                 FilledButton(key: const Key('item-edit-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
               ]),

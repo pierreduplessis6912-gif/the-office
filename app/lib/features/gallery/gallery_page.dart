@@ -63,7 +63,7 @@ class _GalleryPageState extends State<GalleryPage> {
         appBar: AppBar(title: const Text('Component gallery')),
         body: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 40), children: [
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Reduced motion'), subtitle: const Text('Holds every moving part still'), value: _reduced, onChanged: (v) => setState(() => _reduced = v)),
-          Text(_note, key: const Key('gallery-note'), style: const TextStyle(color: OfficeColors.orb)),
+          Text(_note, key: const Key('gallery-note'), style: const TextStyle(color: OfficeColors.care)),
           const SizedBox(height: 16),
           _section('Drill-downs and an orb answer', const DrillSamples()),
           _section('Reminders', const ReminderSamples()),

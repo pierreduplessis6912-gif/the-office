@@ -84,11 +84,11 @@ class _PayAccountsPageState extends State<PayAccountsPage> {
       if (_now.isEmpty && _words.isNotEmpty) _box([const Text('Invoices now print this', style: quiet), Text(_words, key: const Key('pay-words'), style: const TextStyle(fontSize: 16, height: 1.4)), const Text('Once you add an account, the accounts are printed instead.', style: quiet)]),
       for (var i = 0; i < _now.length; i++) _account(i),
       if (_now.length < 6) Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('pay-add'), onPressed: _busy ? null : () => _form(_now.length), icon: const Icon(Icons.add), label: Text(_now.isEmpty ? 'Add an account' : 'Add another account'))),
-      for (final t in trouble) Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.info_outline, size: 18, color: OfficeColors.orb), const SizedBox(width: 8), Expanded(child: Text(t, style: const TextStyle(fontSize: 14, height: 1.4)))])),
+      for (final t in trouble) Padding(padding: const EdgeInsets.only(top: 8), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [const Icon(Icons.info_outline, size: 18, color: OfficeColors.care), const SizedBox(width: 8), Expanded(child: Text(t, style: const TextStyle(fontSize: 14, height: 1.4)))])),
       if (_said != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_said!, key: const Key('pay-said'), style: const TextStyle(fontSize: 14))),
       if (_changed)
         Padding(
-          padding: const EdgeInsets.only(top: 16, right: 68),
+          padding: const EdgeInsets.only(top: 16),
           child: FilledButton(key: const Key('pay-save'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: const StadiumBorder()), onPressed: _busy ? null : _save, child: Text(_busy ? 'One moment…' : 'Check and approve')),
         ),
     ]);

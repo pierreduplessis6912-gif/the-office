@@ -14,7 +14,7 @@ import '../../core/voice_mode.dart';
 import '../../data/no_signal.dart';
 import '../../data/sent_once.dart' show NoAnswer;
 import '../../data/speech_input.dart';
-import '../../accessibility.dart' show reducedMotion;
+import 'office_bar.dart';
 import 'orb_answer_view.dart';
 
 const Color _orbRed = OfficeColors.orb;
@@ -48,8 +48,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
   late final OverlayEntry _entry = OverlayEntry(builder: (context) => ListenableBuilder(
         listenable: Listenable.merge(<Listenable>[_registry, _redraw, _hub]),
         builder: (context, _) {
-          final page = _registry.current;
-          return Stack(textDirection: TextDirection.ltr, children: [if (page != null && !page.quiet) _orb(page)]);
+          final page = _registry.current, bar = _barShown;
+          return Stack(textDirection: TextDirection.ltr, children: [if (bar) _bar(page), if (page != null && !page.quiet) _orb(page, bar: bar)]);
         },
       ));
 
@@ -255,13 +255,61 @@ class _OrbOverlayState extends State<OrbOverlay> {
       child: Stack(
         textDirection: TextDirection.ltr,
         children: [
-          Positioned.fill(child: widget.child),
+          Positioned.fill(child: AboveBar(pages: _registry, shown: () => _barShown, child: widget.child)),
           // the orb draws in an overlay of its own: it sits above the navigator, and a text box needs an Overlay above it
           Positioned.fill(child: Overlay(initialEntries: <OverlayEntry>[_entry])),
         ],
       ),
     );
   }
+
+  /// Not while the keyboard is up: what is typed needs the room.
+  bool get _barShown => _registry.barShown && MediaQuery.viewInsetsOf(context).bottom == 0;
+
+  /// The keyboard for the page that is open: the panel, ready to type in.
+  void _type() {
+    setState(() => _open = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _typing.requestFocus();
+    });
+  }
+
+  Widget _bar(PageInfo? page) {
+    final ways = _registry.bar!, home = _registry.atHome, key = page?.scope?['key'], able = page != null && !page.quiet;
+    VoidCallback leave(VoidCallback go) => () {
+          if (_open) _close();
+          go();
+        };
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: OfficeBar(
+          at: home ? 'today' : key == 'find' ? 'find' : 'rooms',
+          waits: _registry.covered,
+          onToday: leave(ways.today),
+          onRooms: leave(key == 'everything' ? () {} : ways.rooms),
+          onFind: ways.find == null ? null : leave(key == 'find' ? () {} : ways.find!),
+          onType: home ? ways.type : able && _way(page) != null ? _type : null,
+          orb: home
+              ? Semantics(button: true, label: 'Talk to The Office', child: GestureDetector(key: const Key('home-orb'), onTap: ways.speak, child: const OrbDisc()))
+              : able ? _button(page) : const Opacity(opacity: 0.35, child: OrbDisc()),
+        ),
+      ),
+    );
+  }
+
+  Widget _button(PageInfo page, {double? size, bool glow = false}) => Semantics(
+        button: true,
+        label: _listening ? 'Listening. Tap when you are done' : (_open && _registry.house?.speech == null ? 'Close the orb' : 'Ask about ${page.label}'),
+        child: GestureDetector(
+          key: const Key('orb-button'),
+          onTap: () => _tapped(page),
+          child: VoicePulse(mic: _registry.house?.speech, listening: _listening, child: OrbDisc(key: glow ? const Key('orb-ember') : null, size: size ?? 64, listening: _listening, glow: glow)),
+        ),
+      );
 
   static const TextStyle _grey = TextStyle(color: _quiet, fontSize: 13);
 
@@ -299,16 +347,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
         IconButton(key: const Key('orb-send'), tooltip: 'Send', onPressed: _loading ? null : () => _send(page), icon: const Icon(Icons.arrow_upward, size: 20)),
       ]);
 
-  /// The one unprompted line: what it noticed, with its evidence, and a way to say not now. Dismissing twice stops that kind until the owner asks for it.
-  Widget _emberLine(Ember e) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: Text(e.evidence, key: const Key('orb-ember-line'), style: const TextStyle(color: _ink, fontSize: 13))),
-          TextButton(key: const Key('orb-ember-dismiss'), onPressed: () => setState(() { _hub.gate.dismissed(e.kind); _hub.clear(); }), child: const Text('Not now')),
-        ]),
-      );
-
-  Widget _orb(PageInfo page) {
+  /// The panel, and in the corner the orb itself where there is no bar to stand on.
+  Widget _orb(PageInfo page, {required bool bar}) {
     final pageKey = page.at;
     if (_forPage != pageKey) _reset(pageKey);
     // never during input: with the keyboard up for the page, the orb steps out of the way entirely (it never covers what is being typed); up for something in the orb's own panel, it stands on it
@@ -321,7 +361,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
     if (e == null) _emberCounted = false;
     return Positioned(
       right: 16,
-      bottom: 16 + (inputOpen ? keyboard : MediaQuery.paddingOf(context).bottom),
+      left: bar ? 16 : null,
+      bottom: 16 + (inputOpen ? keyboard : MediaQuery.paddingOf(context).bottom + (bar ? officeBarHeight : 0)),
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: Material(
@@ -333,7 +374,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
               if (_open)
                 Container(
                   key: const Key('orb-panel'),
-                  width: 320,
+                  width: bar || _registry.bar != null ? double.infinity : 320,
                   constraints: BoxConstraints(maxHeight: (MediaQuery.of(context).size.height - keyboard) * 0.68),
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.all(14),
@@ -344,26 +385,12 @@ class _OrbOverlayState extends State<OrbOverlay> {
                     onFocusChange: (within) { _within = within; if (mounted) _redraw.poke(); },
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       _head(page),
-                      Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) _emberLine(e), _talk(page)]))),
+                      Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) EmberLine(evidence: e.evidence, onDismiss: () => setState(() { _hub.gate.dismissed(e.kind); _hub.clear(); })), _talk(page)]))),
                       if (_way(page) != null) _box(page),
                     ]),
                   ),
                 ),
-              Semantics(
-                button: true,
-                label: _listening ? 'Listening. Tap when you are done' : (_open && _registry.house?.speech == null ? 'Close the orb' : 'Ask about ${page.label}'),
-                child: GestureDetector(
-                  key: const Key('orb-button'),
-                  onTap: () => _tapped(page),
-                  child: VoicePulse(mic: _registry.house?.speech, listening: _listening, child: Container(
-                    width: 56,
-                    height: 56,
-                    key: glow ? const Key('orb-ember') : null,
-                    decoration: BoxDecoration(shape: BoxShape.circle, gradient: const RadialGradient(center: Alignment(-0.35, -0.4), radius: 0.95, colors: [Color(0xFFE2694A), _orbRed, Color(0xFF8E2F1C)], stops: [0, 0.5, 1]), border: _listening ? Border.all(color: OfficeColors.paper, width: 4) : null, boxShadow: <BoxShadow>[BoxShadow(color: Color(glow || _listening ? 0xAAC0452B : 0x55C0452B), blurRadius: (glow || _listening) && !reducedMotion(context) ? 26 : 14)]),
-                    child: _listening ? const Icon(Icons.mic, color: OfficeColors.paper, size: 22) : null,
-                  )),
-                ),
-              ),
+              if (!bar && _registry.bar == null) _button(page, size: 56, glow: glow),
             ],
           ),
         ),

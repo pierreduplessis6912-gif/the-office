@@ -60,7 +60,7 @@ class _FormShellState extends State<_FormShell> {
               ])
             : ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
                 ...widget.fields(() => setState(() => _problem = null)),
-                if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: Key('$p-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+                if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: Key('$p-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
                 Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(key: Key('$p-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue'))),
               ]),
       ),

@@ -178,7 +178,7 @@ class _ExpenseFormState extends State<ExpenseForm> {
         SwitchListTile(key: const Key('expense-form-vat'), contentPadding: EdgeInsets.zero, title: const Text('This purchase has VAT (15%)'), value: _vat, onChanged: (v) => setState(() => _vat = v)),
         if (_vat) SwitchListTile(key: const Key('expense-form-includes'), contentPadding: EdgeInsets.zero, title: const Text('The amount already includes VAT'), value: _includesVat, onChanged: (v) => setState(() => _includesVat = v)),
         SwitchListTile(key: const Key('expense-form-invoice'), contentPadding: EdgeInsets.zero, title: const Text('I have the tax invoice'), value: _taxInvoice, onChanged: (v) => setState(() => _taxInvoice = v)),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('expense-form-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('expense-form-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         Row(children: [
           FilledButton(key: const Key('expense-form-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),

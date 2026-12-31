@@ -83,7 +83,7 @@ class _ChooseSupplierState extends State<ChooseSupplier> {
             TextField(key: const Key('supplier-name'), controller: _name, textCapitalization: TextCapitalization.words, maxLength: 120, decoration: const InputDecoration(labelText: 'Find a supplier, or type a new one', counterText: ''), onChanged: (_) => setState(() {})),
             Flexible(
               child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(top: 8), children: [
-                if (_problem != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_problem!, key: const Key('supplier-problem'), style: const TextStyle(color: OfficeColors.orb))),
+                if (_problem != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(_problem!, key: const Key('supplier-problem'), style: const TextStyle(color: OfficeColors.care))),
                 if (_all == null && _problem == null) const Text('Reading…', style: TextStyle(color: OfficeColors.quiet)),
                 for (final p in near) ListTile(key: Key('supplier-${p.id}'), contentPadding: EdgeInsets.zero, title: Text(p.name), onTap: _busy ? null : () => Navigator.of(context).pop((p.id, p.name))),
                 if (typed.isNotEmpty && !same && _all != null) FilledButton(key: const Key('supplier-new'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: _busy ? null : () => _add(typed), child: Text('Add $typed as a supplier', textAlign: TextAlign.center)),

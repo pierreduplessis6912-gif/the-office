@@ -46,6 +46,19 @@ class OrbHouse {
   final GoDoor? go;
 }
 
+/// What the bar at the bottom of every page does (docs/decisions/orb-everywhere.md, "One bar"). Given by Home itself while somebody is signed in: without it there is no bar.
+class BarWays {
+  const BarWays({required this.today, required this.rooms, required this.speak, required this.type, required this.resting, this.find});
+  final VoidCallback today, rooms;
+  final VoidCallback? find;
+
+  /// The orb and the keyboard while Home itself is on the screen; on any other page they belong to that page.
+  final VoidCallback speak, type;
+
+  /// False while Home listens, thinks or answers: its own large orb is there then.
+  final bool Function() resting;
+}
+
 /// The tags of the pages open now, oldest first; the last is the one on top.
 class PageScopeRegistry extends ChangeNotifier {
   final List<_Entry> _open = <_Entry>[];
@@ -54,6 +67,25 @@ class PageScopeRegistry extends ChangeNotifier {
   final List<Route<dynamic>> _routes = <Route<dynamic>>[];
   NavigatorState? navigator;
   OrbHouse? house;
+  BarWays? _bar;
+  BarWays? get bar => _bar;
+
+  /// Set and changed by Home while the tree may be building, so the bar is told after the frame.
+  set bar(BarWays? ways) {
+    _bar = ways;
+    barChanged();
+  }
+
+  void barChanged() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _changed())
+      ..ensureVisualUpdate();
+  }
+
+  bool get barShown => _bar != null && _routes.isNotEmpty && (!atHome || _bar!.resting());
+
+  /// A dialog or a sheet stands over the page: the bar waits with it.
+  bool get covered => _routes.isNotEmpty && _routes.last is PopupRoute;
   bool _disposed = false;
 
   @override
@@ -91,6 +123,7 @@ class PageScopeRegistry extends ChangeNotifier {
 
   int get depth => _open.length;
   bool get atHome => _routes.length == 1;
+  int get pagesOpen => _routes.length;
 
   Object add(PageInfo info, [Route<dynamic>? route]) {
     final e = _Entry(info, route);

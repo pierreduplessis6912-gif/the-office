@@ -37,7 +37,7 @@ class MonthBars extends StatelessWidget {
                 SizedBox(
                   height: high + 4,
                   child: Stack(alignment: Alignment.bottomCenter, children: [
-                    FractionallySizedBox(widthFactor: 0.76, child: Container(height: math.max(2, tall(r.value)), decoration: BoxDecoration(color: chosen == null || chosen == r.name ? OfficeColors.orb : const Color(0x47C0452B), borderRadius: const BorderRadius.vertical(top: Radius.circular(3))))),
+                    FractionallySizedBox(widthFactor: 0.76, child: Container(height: math.max(2, tall(r.value)), decoration: BoxDecoration(color: chosen == null || chosen == r.name ? OfficeColors.good : const Color(0x472F6B46), borderRadius: const BorderRadius.vertical(top: Radius.circular(3))))),
                     if (r.before != null) Positioned(left: 1, right: 1, bottom: tall(r.before), child: Container(height: 3, color: chosen == null || chosen == r.name ? const Color(0xCC2B2623) : const Color(0x4D2B2623))),
                   ]),
                 ),
@@ -78,7 +78,7 @@ class SplitBars extends StatelessWidget {
               LayoutBuilder(builder: (_, box) => SizedBox(
                     height: 16,
                     child: Stack(children: [
-                      Positioned(left: 0, top: 2, bottom: 2, width: part(r.value) * box.maxWidth, child: const DecoratedBox(decoration: BoxDecoration(color: OfficeColors.orb, borderRadius: BorderRadius.all(Radius.circular(3))))),
+                      Positioned(left: 0, top: 2, bottom: 2, width: part(r.value) * box.maxWidth, child: const DecoratedBox(decoration: BoxDecoration(color: OfficeColors.good, borderRadius: BorderRadius.all(Radius.circular(3))))),
                       if (r.before != null) Positioned(left: (part(r.before) * box.maxWidth - 3).clamp(0.0, box.maxWidth), top: 0, bottom: 0, width: 3, child: const ColoredBox(color: OfficeColors.ink)),
                     ]),
                   )),
@@ -112,7 +112,7 @@ class ReasonBars extends StatelessWidget {
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: Text(r.text, style: const TextStyle(fontSize: 15, color: OfficeColors.ink))),
                 const SizedBox(width: 12),
-                Text('${r.minor > 0 ? '+' : ''}${wholeRand(r.minor)}', style: _strong.copyWith(color: r.minor < 0 ? OfficeColors.orb : insightGood)),
+                Text('${r.minor > 0 ? '+' : ''}${wholeRand(r.minor)}', style: _strong.copyWith(color: r.minor < 0 ? OfficeColors.care : insightGood)),
               ]),
               const SizedBox(height: 6),
               LayoutBuilder(builder: (_, box) {
@@ -121,7 +121,7 @@ class ReasonBars extends StatelessWidget {
                   height: 12,
                   child: Stack(children: [
                     Positioned(left: half, top: 0, bottom: 0, width: 1, child: const ColoredBox(color: OfficeColors.edge)),
-                    Positioned(left: r.minor < 0 ? half - w : half, top: 0, bottom: 0, width: w, child: DecoratedBox(decoration: BoxDecoration(color: r.minor < 0 ? OfficeColors.orb : insightGood, borderRadius: const BorderRadius.all(Radius.circular(3))))),
+                    Positioned(left: r.minor < 0 ? half - w : half, top: 0, bottom: 0, width: w, child: DecoratedBox(decoration: BoxDecoration(color: r.minor < 0 ? OfficeColors.care : insightGood, borderRadius: const BorderRadius.all(Radius.circular(3))))),
                   ]),
                 );
               }),
@@ -149,7 +149,7 @@ class TwoLines extends StatelessWidget {
         for (final i in const <int>[0, 1])
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Row(children: [Container(width: 18, height: 4, color: i == 0 ? OfficeColors.orb : OfficeColors.ink), const SizedBox(width: 8), Expanded(child: Text(names[i], style: const TextStyle(fontSize: 14, color: OfficeColors.ink))), Text('${over[i].last.round()}c now', style: _strong)]),
+            child: Row(children: [Container(width: 18, height: 4, color: i == 0 ? OfficeColors.good : OfficeColors.ink), const SizedBox(width: 8), Expanded(child: Text(names[i], style: const TextStyle(fontSize: 14, color: OfficeColors.ink))), Text('${over[i].last.round()}c now', style: _strong)]),
           ),
         const SizedBox(height: 8),
         SizedBox(height: 130, child: CustomPaint(painter: _Lines(over))),
@@ -173,7 +173,7 @@ class _Lines extends CustomPainter {
         final x = 3 + k * step, y = 4 + (hi - v) / span * (size.height - 8);
         if (k == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
       }
-      canvas.drawPath(path, Paint()..color = i == 0 ? OfficeColors.orb : OfficeColors.ink..style = PaintingStyle.stroke..strokeWidth = 3.5..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round);
+      canvas.drawPath(path, Paint()..color = i == 0 ? OfficeColors.good : OfficeColors.ink..style = PaintingStyle.stroke..strokeWidth = 3.5..strokeJoin = StrokeJoin.round..strokeCap = StrokeCap.round);
     }
   }
 

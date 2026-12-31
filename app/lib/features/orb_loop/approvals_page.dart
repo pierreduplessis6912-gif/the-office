@@ -117,12 +117,12 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           item.card = c;
           _note = null;
         })),
-        if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('approve-note'), style: const TextStyle(color: OfficeColors.orb))),
+        if (_note != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_note!, key: const Key('approve-note'), style: const TextStyle(color: OfficeColors.care))),
         const SizedBox(height: 18),
         Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           FilledButton(
             key: const Key('approve'),
-            style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 28), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
+            style: FilledButton.styleFrom(backgroundColor: OfficeColors.act, minimumSize: const Size(0, 52), padding: const EdgeInsets.symmetric(horizontal: 28), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),
             onPressed: _working || _open ? null : () => _decide(approve: true),
             child: Text(_working ? 'One moment…' : 'Approve'),
           ),
@@ -150,7 +150,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Crumb(path: const ['Home', 'Approve'], onBack: (_) => Navigator.of(context).maybePop())),
+          Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Crumb(path: const ['Today', 'Approve'], onBack: (_) => Navigator.of(context).maybePop())),
           Expanded(child: _body()),
         ]),
       ),

@@ -380,9 +380,9 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('yes-problem'), style: const TextStyle(fontSize: 14, color: OfficeColors.orb))),
+              if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('yes-problem'), style: const TextStyle(fontSize: 14, color: OfficeColors.care))),
               Padding(
-                padding: const EdgeInsets.only(right: 68),   // the orb keeps its own place beside the button
+                padding: EdgeInsets.zero,
                 child: FilledButton(
                   key: const Key('yes-go'),
                   style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), padding: const EdgeInsets.symmetric(horizontal: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26))),

@@ -70,9 +70,9 @@ class _PaperPictureState extends State<PaperPicture> {
           if (widget.busy)
             const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Text('Reading the page…', style: TextStyle(color: OfficeColors.quiet)))
           else if (add != null)
-            TextButton(key: const Key('paper-add-page'), onPressed: add, child: const Text('Add a page', style: TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600))),
+            TextButton(key: const Key('paper-add-page'), onPressed: add, child: const Text('Add a page', style: TextStyle(color: OfficeColors.act, fontWeight: FontWeight.w600))),
         ]),
-        if (widget.problem != null) Text(widget.problem!, key: const Key('paper-page-problem'), style: const TextStyle(color: OfficeColors.orb)),
+        if (widget.problem != null) Text(widget.problem!, key: const Key('paper-page-problem'), style: const TextStyle(color: OfficeColors.care)),
       ]),
     );
   }
@@ -100,7 +100,7 @@ class EvidencePhotos extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const link = TextStyle(color: OfficeColors.orb, fontWeight: FontWeight.w600);
+    const link = TextStyle(color: OfficeColors.act, fontWeight: FontWeight.w600);
     final adds = onAdd != null;
     return Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -122,12 +122,12 @@ class EvidencePhotos extends StatelessWidget {
                   ),
               ]), if (labels[id] != null) SizedBox(width: 92, child: Padding(padding: const EdgeInsets.only(top: 3), child: Text(plain(labels[id]!), key: Key('photo-label-$id'), maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, height: 1.25, color: OfficeColors.quiet))))]),
           ]),
-        if (problem != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(problem!, key: const Key('photo-problem'), style: const TextStyle(color: OfficeColors.orb))),
+        if (problem != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(problem!, key: const Key('photo-problem'), style: const TextStyle(color: OfficeColors.care))),
         if (adds && busy) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('One moment…', style: TextStyle(color: OfficeColors.quiet))),
         if (adds && !busy && kinds.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: PhotoKinds(kinds: kinds, onAdd: (f, of) => onAdd!(f, of))),
         if (adds && !busy && kinds.isEmpty)
           Wrap(spacing: 4, children: [
-            TextButton.icon(key: const Key('photo-take'), onPressed: () => _take(true), icon: const Icon(Icons.photo_camera_outlined, color: OfficeColors.orb), label: const Text('Take a photo', style: link)),
+            TextButton.icon(key: const Key('photo-take'), onPressed: () => _take(true), icon: const Icon(Icons.photo_camera_outlined, color: OfficeColors.act), label: const Text('Take a photo', style: link)),
             TextButton(key: const Key('photo-choose'), onPressed: () => _take(false), child: const Text('Choose one', style: link)),
           ]),
       ]),

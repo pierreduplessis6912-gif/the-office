@@ -71,7 +71,7 @@ class _WhatIfState extends State<WhatIf> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SizedBox(height: 8),
       _bar('It really left you', was, top, OfficeColors.edge),
-      if (changed) _bar('It would have left you', would, top, would < was ? OfficeColors.orb : insightGood),
+      if (changed) _bar('It would have left you', would, top, would < was ? OfficeColors.care : insightGood),
       const SizedBox(height: 16),
       for (final (k, words) in _levers) ...[
         Row(children: [Expanded(child: Text(words, style: const TextStyle(fontSize: 15, color: OfficeColors.ink))), Text(_said(_at(k)), key: Key('what-if-says-$k'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: OfficeColors.ink))]),
@@ -79,7 +79,7 @@ class _WhatIfState extends State<WhatIf> {
           key: Key('what-if-slide-$k'),
           activeColor: OfficeColors.edge,
           inactiveColor: OfficeColors.edge,
-          thumbColor: OfficeColors.orb,
+          thumbColor: OfficeColors.act,
           min: -50,
           max: 50,
           divisions: 100,

@@ -54,7 +54,7 @@ class MakerPhotos extends StatelessWidget {
                     key: const Key('maker-photo-add'),
                     borderRadius: BorderRadius.circular(14),
                     onTap: () => _add(context),
-                    child: const SizedBox(width: 92, height: 80, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_a_photo_outlined, color: OfficeColors.orb), SizedBox(height: 4), Text('Photo', style: TextStyle(fontSize: 14))])),
+                    child: const SizedBox(width: 92, height: 80, child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [Icon(Icons.add_a_photo_outlined, color: OfficeColors.act), SizedBox(height: 4), Text('Photo', style: TextStyle(fontSize: 14))])),
                   ),
                 ),
               ),
@@ -176,12 +176,12 @@ class _AddPhotoState extends State<_AddPhoto> {
         padding: EdgeInsets.fromLTRB(20, 22, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           ..._file == null ? _choose() : _ours ? _permission() : _what(),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem!, key: const Key('photo-kept-problem'), style: const TextStyle(color: OfficeColors.orb))),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_problem!, key: const Key('photo-kept-problem'), style: const TextStyle(color: OfficeColors.care))),
           if (_busy) const Padding(padding: EdgeInsets.only(top: 10), child: Text('One moment…', style: _quiet)),
         ]),
       );
 
-  Widget _big(String key, IconData icon, String words, VoidCallback? tap) => ListTile(key: Key(key), contentPadding: EdgeInsets.zero, minTileHeight: 56, leading: Icon(icon, color: OfficeColors.orb), title: Text(words), onTap: tap);
+  Widget _big(String key, IconData icon, String words, VoidCallback? tap) => ListTile(key: Key(key), contentPadding: EdgeInsets.zero, minTileHeight: 56, leading: Icon(icon, color: OfficeColors.act), title: Text(words), onTap: tap);
 
   List<Widget> _choose() => <Widget>[
         Text('Add a photo', style: officeFigure(size: 22)),

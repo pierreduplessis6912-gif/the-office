@@ -176,7 +176,7 @@ class _SharedLinksState extends State<SharedLinks> {
     final working = links.where((l) => l.active).toList(), over = links.where((l) => !l.active).toList(), one = widget.documentId != null;
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 96), children: [
       if (links.isEmpty) Text(one ? 'No link has been sent for this yet.' : 'No links yet. When you send a quote or an invoice, its link is listed here.', key: const Key('links-empty'), style: const TextStyle(fontSize: 16, height: 1.4)),
-      if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('links-problem'), style: const TextStyle(color: OfficeColors.orb))),
+      if (_problem != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_problem!, key: const Key('links-problem'), style: const TextStyle(color: OfficeColors.care))),
       if (one && working.length > 1) Align(alignment: Alignment.centerLeft, child: OutlinedButton(key: const Key('links-stop-all'), onPressed: _busy ? null : () => _stop(widget.documentId), child: Text('Stop all ${working.length} working links'))),
       for (final l in working) _row(l),
       if (over.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 22, bottom: 2), child: Text('No longer working', style: officeFigure(size: 18))),

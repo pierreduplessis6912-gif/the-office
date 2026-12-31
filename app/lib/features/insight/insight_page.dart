@@ -302,9 +302,9 @@ class _InsightPageState extends State<InsightPage> {
               Expanded(child: Crumb(path: <String>[widget.from, 'How is business'], onBack: (_) => Navigator.of(context).maybePop())),
               if (_back.isNotEmpty) TextButton(key: const Key('insight-back'), onPressed: _goBack, child: const Text('Undo')),
             ]),
-            SizedBox(height: 14, child: _busy && n != null ? const Align(alignment: Alignment.topCenter, child: LinearProgressIndicator(minHeight: 2, color: OfficeColors.orb, backgroundColor: OfficeColors.line)) : null),
+            SizedBox(height: 14, child: _busy && n != null ? const Align(alignment: Alignment.topCenter, child: LinearProgressIndicator(minHeight: 2, color: OfficeColors.act, backgroundColor: OfficeColors.line)) : null),
             if (_problem != null) ...[
-              Text(plain(_problem!), key: const Key('insight-problem'), style: const TextStyle(fontSize: 16, height: 1.4, color: OfficeColors.orb)),
+              Text(plain(_problem!), key: const Key('insight-problem'), style: const TextStyle(fontSize: 16, height: 1.4, color: OfficeColors.care)),
               if (_failed != null && n == null) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () => _go(_failed!), child: const Text('Try again'))),
               const SizedBox(height: 16),
             ],

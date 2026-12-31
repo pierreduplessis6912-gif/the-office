@@ -56,7 +56,7 @@ class _PayAccountFormState extends State<PayAccountForm> {
             _box('account-number', _number, 'Account number', max: 40, digits: true, words: false),
             _box('account-branch', _branch, 'Branch code (optional)', max: 20, digits: true, words: false),
             _box('account-type', _type, 'Kind of account, like Cheque (optional)', max: 20),
-            if (_why != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_why!, key: const Key('account-why'), style: const TextStyle(color: OfficeColors.orb))),
+            if (_why != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_why!, key: const Key('account-why'), style: const TextStyle(color: OfficeColors.care))),
             const SizedBox(height: 16),
             FilledButton(key: const Key('account-done'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: const StadiumBorder()), onPressed: _done, child: const Text('Done')),
           ]),

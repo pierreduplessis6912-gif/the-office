@@ -76,7 +76,7 @@ class _MoneyPageState extends State<MoneyPage> {
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
-          Crumb(path: const <String>['Everything', 'Money'], onBack: (_) => Navigator.of(context).maybePop()),
+          Crumb(path: const <String>['Rooms', 'Money'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 10),
           ChipLine(at: _kinds.indexWhere((k) => k.$1 == _kind), chips: [
             for (final (kind, words) in _kinds)

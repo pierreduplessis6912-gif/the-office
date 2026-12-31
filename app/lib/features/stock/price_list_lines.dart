@@ -50,7 +50,7 @@ class _PriceListLinesState extends State<PriceListLines> {
         value: !widget.off.contains(l.n),
         onChanged: (_) => widget.onToggle(l),
         title: Text(l.itemName ?? l.name),
-        subtitle: Text(below, style: warn ? _quiet.copyWith(color: OfficeColors.orb) : _quiet),
+        subtitle: Text(below, style: warn ? _quiet.copyWith(color: OfficeColors.care) : _quiet),
         secondary: Text(_price(l), style: const TextStyle(fontWeight: FontWeight.w600)),
       );
 
@@ -79,7 +79,7 @@ class _PriceListLinesState extends State<PriceListLines> {
       if (c.costAboveRetail > 0)
         Padding(
           padding: const EdgeInsets.only(top: 16),
-          child: Text('On ${c.costAboveRetail} ${c.costAboveRetail == 1 ? 'line' : 'lines'} you would pay more than the price they suggest you sell at. Check above that the right price is chosen.', key: const Key('list-upside-down'), style: const TextStyle(color: OfficeColors.orb)),
+          child: Text('On ${c.costAboveRetail} ${c.costAboveRetail == 1 ? 'line' : 'lines'} you would pay more than the price they suggest you sell at. Check above that the right price is chosen.', key: const Key('list-upside-down'), style: const TextStyle(color: OfficeColors.care)),
         ),
       if (asks.isNotEmpty) ...[
         _heading('Do you already have these?'),

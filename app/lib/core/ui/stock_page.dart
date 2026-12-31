@@ -72,7 +72,7 @@ class _StockPageState extends State<StockPage> with ReloadOnChange<StockPage> {
                 Padding(padding: const EdgeInsets.only(top: 2), child: Text(plain(i.held), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
               ]),
             ),
-            if (i.below) const Text('Low', key: Key('stock-low'), style: TextStyle(fontSize: 13, color: OfficeColors.orb, fontWeight: FontWeight.w600)),
+            if (i.below) const Text('Low', key: Key('stock-low'), style: TextStyle(fontSize: 13, color: OfficeColors.care, fontWeight: FontWeight.w600)),
           ]),
         ),
       );
@@ -83,7 +83,7 @@ class _StockPageState extends State<StockPage> with ReloadOnChange<StockPage> {
     final shown = (v?.items ?? const <StockItem>[]).where((i) => (!_lowOnly || i.below) && (_find.isEmpty || i.name.toLowerCase().contains(_find.toLowerCase()) || i.sku.toLowerCase() == _find.toLowerCase())).toList();
     final body = <Widget>[
       if (!widget.embedded) ...[
-        Crumb(path: const <String>['Home', 'Stock'], onBack: (_) => Navigator.of(context).maybePop()),
+        Crumb(path: const <String>['Today', 'Stock'], onBack: (_) => Navigator.of(context).maybePop()),
         const SizedBox(height: 18),
       ],
       if (_loading)

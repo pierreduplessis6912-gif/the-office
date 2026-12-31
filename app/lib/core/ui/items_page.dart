@@ -14,7 +14,7 @@ import 'orb_view.dart';
 String _openWords(AttentionEntry i) => i.kind == 'payment_said' ? 'Is it in your bank?' : i.refKind == 'job' ? 'Open the job' : (i.kind.startsWith('bill_') ? 'Open the bill' : i.kind.startsWith('quote_') || i.kind == 'balance_to_invoice' ? 'Open the quote' : 'Open the invoice');
 
 class ItemsPage extends StatefulWidget {
-  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.everythingWords = 'Open Everything', this.onRemind, this.onOpen, this.embedded = false});
+  const ItemsPage({super.key, required this.name, required this.items, required this.onEverything, this.everythingWords = 'Open the rooms', this.onRemind, this.onOpen, this.embedded = false});
 
   /// What the family is called (Money, Jobs, Inbox).
   final String name;
@@ -59,7 +59,7 @@ class _ItemsPageState extends State<ItemsPage> {
     final name = widget.name;
     final body = <Widget>[
           if (!widget.embedded) ...[
-            Crumb(path: ['Home', name], onBack: (_) => Navigator.of(context).maybePop()),
+            Crumb(path: ['Today', name], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 18),
           ],
           if (items.isEmpty) ...[

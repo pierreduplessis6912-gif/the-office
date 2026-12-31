@@ -52,7 +52,7 @@ class MakerStage extends StatelessWidget {
               if (i > 0) const SizedBox(width: 6),
               Expanded(
                 child: Container(
-                  decoration: BoxDecoration(border: Border(top: BorderSide(width: 3, color: i == at ? OfficeColors.orb : i < at ? _done : OfficeColors.line))),
+                  decoration: BoxDecoration(border: Border(top: BorderSide(width: 3, color: i == at ? OfficeColors.act : i < at ? _done : OfficeColors.line))),
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(w, key: Key('maker-stage-$i'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: i == at ? OfficeColors.ink : OfficeColors.quiet, fontWeight: i == at ? FontWeight.w600 : FontWeight.w400)),
                 ),

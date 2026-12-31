@@ -268,7 +268,7 @@ class _CardPageState extends State<CardPage> {
     final url = on.url;
     if (url == null) return Text(on.form.live && on.blocked != null ? on.blocked! : on.mayChange ? 'Nobody can open your card yet. Save it below and it gets its own link.' : 'There is no card to send yet.', key: const Key('card-off'), style: _quiet);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      FilledButton.icon(key: const Key('card-send'), onPressed: _send, style: FilledButton.styleFrom(backgroundColor: OfficeColors.orb, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send my card')),
+      FilledButton.icon(key: const Key('card-send'), onPressed: _send, style: FilledButton.styleFrom(backgroundColor: OfficeColors.act, minimumSize: const Size(0, 52)), icon: const Icon(Icons.send), label: const Text('Send my card')),
       const Padding(padding: EdgeInsets.only(top: 8), child: Text('WhatsApp opens. Choose who it is for, wait a moment for your card to appear, then send. When they tap the card, it opens.', textAlign: TextAlign.center, style: _quiet)),
       Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
         TextButton(key: const Key('card-show-code'), onPressed: () => _code(url), child: const Text('Show a code to scan')),
@@ -333,7 +333,7 @@ class _CardPageState extends State<CardPage> {
           if (widget.details != null) Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('card-place'), onPressed: () => _visit(widget.details!), icon: const Icon(Icons.place_outlined), label: Text(on.hasAddress ? 'Change the address or the spot on the map' : 'Add your address and the spot on the map'))),
           SwitchListTile(key: const Key('card-live'), contentPadding: EdgeInsets.zero, value: _live, onChanged: (v) => setState(() => _live = v), title: const Text('Anybody with the link can open my card'), subtitle: const Text('Switched off, the link stops working until you switch it on again')),
         ]),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('card-problem'), style: const TextStyle(color: OfficeColors.orb))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('card-problem'), style: const TextStyle(color: OfficeColors.care))),
         const SizedBox(height: 16),
         FilledButton(key: const Key('card-save'), onPressed: _busy ? null : _save, style: FilledButton.styleFrom(backgroundColor: OfficeColors.ink, minimumSize: const Size(0, 52)), child: Text(_busy ? 'One moment…' : 'Save my card')),
       ],

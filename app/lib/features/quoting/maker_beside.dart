@@ -223,7 +223,7 @@ class OptionsBeside extends StatelessWidget {
         const SizedBox(height: 6),
         FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v.unpriced > 0 ? 'No price yet' : randFromMinor(totalOf(v)), key: Key('beside-total-$i'), style: officeFigure(size: 22))),
         if (i == 1 && v.unpriced == 0 && w.unpriced == 0) Text(diff == 0 ? 'The same price' : against(totalOf(v), totalOf(w)), style: _quiet),
-        if (v.costShown && v.costedLines > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text('You keep ${randFromMinor(v.profitMinor)}${v.marginPercent == null ? '' : ', ${v.marginPercent!.toStringAsFixed(1)}%'}', style: _quiet.copyWith(color: v.profitMinor < 0 ? OfficeColors.orb : _good))),
+        if (v.costShown && v.costedLines > 0) Padding(padding: const EdgeInsets.only(top: 6), child: Text('You keep ${randFromMinor(v.profitMinor)}${v.marginPercent == null ? '' : ', ${v.marginPercent!.toStringAsFixed(1)}%'}', style: _quiet.copyWith(color: v.profitMinor < 0 ? OfficeColors.care : _good))),
         for (final r in own) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${howMuch(r.quantityMilli, r.unit)}${r.unit == null || r.unit == 'each' ? '' : ' of'} ${shortName(r.description).toLowerCase()}', style: _quiet)),
         const Spacer(),
         const SizedBox(height: 8),

@@ -135,7 +135,7 @@ class _WorkDonePageState extends State<WorkDonePage> with ReloadOnChange<WorkDon
               const Padding(padding: EdgeInsets.only(top: 4), child: Text('The books still say that it never came. Say what happened, so that your stock and what the job cost are right.', style: _quiet)),
               if (_open.lines.isEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('All of the material is accounted for.', key: Key('done-all'))),
               for (final e in by.entries) _part(e.key, e.value),
-              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('done-problem'), style: const TextStyle(color: OfficeColors.orb))),
+              if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('done-problem'), style: const TextStyle(color: OfficeColors.care))),
             ]),
           ),
           NextButton(words: _busy ? 'One moment…' : n > 0 ? 'Still to say: $n ${n == 1 ? 'thing' : 'things'}' : 'The work is done', onTap: _busy || n > 0 ? null : _done),

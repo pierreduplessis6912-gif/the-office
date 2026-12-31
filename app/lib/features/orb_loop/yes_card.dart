@@ -32,7 +32,7 @@ class HomeYesCard extends StatelessWidget {
       onTap: onTap,
       child: Material(
         color: OfficeColors.paper,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: OfficeColors.orb, width: 1.5)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: OfficeColors.good, width: 1.5)),
         child: InkWell(
           key: const Key('home-yes'),
           borderRadius: BorderRadius.circular(18),
@@ -47,7 +47,7 @@ class HomeYesCard extends StatelessWidget {
                   Text(plain(under), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet)),
                 ]),
               ),
-              const Icon(Icons.chevron_right, color: OfficeColors.orb),
+              const Icon(Icons.chevron_right, color: OfficeColors.act),
             ]),
           ),
         ),

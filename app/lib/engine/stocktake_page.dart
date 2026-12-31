@@ -171,7 +171,7 @@ class _StocktakePageState extends State<StocktakePage> {
           ),
         SwitchListTile(key: const Key('stocktake-complete'), contentPadding: EdgeInsets.zero, title: const Text('Count what I did not list as zero'), subtitle: const Text('Only if you counted the whole place.'), value: _complete, onChanged: (v) => setState(() => _complete = v)),
         TextField(key: const Key('stocktake-note'), controller: _note, decoration: const InputDecoration(labelText: 'Note (optional)')),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('stocktake-problem'), style: const TextStyle(color: Color(0xFFB3261E)))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: const Key('stocktake-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
         const SizedBox(height: 12),
         FilledButton(key: const Key('stocktake-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue')),
       ]);

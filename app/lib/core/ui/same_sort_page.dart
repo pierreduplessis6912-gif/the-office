@@ -146,9 +146,9 @@ class _SameSortPageState extends State<SameSortPage> {
         _side('sort-a', a.a, a.unit),
         const Divider(height: 26, color: OfficeColors.line),
         _side('sort-b', a.b, a.unit),
-        if (a.sizeUnsaid) const Padding(padding: EdgeInsets.only(top: 8), child: Text('They do not both give a size, so check that first.', key: Key('sort-size'), style: TextStyle(color: OfficeColors.orb, height: 1.4))),
+        if (a.sizeUnsaid) const Padding(padding: EdgeInsets.only(top: 8), child: Text('They do not both give a size, so check that first.', key: Key('sort-size'), style: TextStyle(color: OfficeColors.care, height: 1.4))),
         TextField(key: const Key('sort-name'), controller: _name, maxLength: 80, decoration: const InputDecoration(labelText: 'Call it', counterText: '')),
-        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('sort-problem'), style: const TextStyle(color: OfficeColors.orb))),
+        if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('sort-problem'), style: const TextStyle(color: OfficeColors.care))),
         Padding(padding: const EdgeInsets.only(top: 18), child: FilledButton(key: const Key('sort-yes'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)), onPressed: _busy ? null : () => _yes(a), child: Text(_busy ? 'One moment…' : 'Yes, the same sort'))),
         Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
           TextButton(key: const Key('sort-no'), onPressed: _busy ? null : () => _no(a), child: const Text('No, different')),
@@ -184,7 +184,7 @@ class _SameSortPageState extends State<SameSortPage> {
                 if (ask != null) ..._asking(ask, all.askCount - seen) else ...[
                   Text(seen > 0 ? 'That is all of them' : 'Nothing to ask', key: const Key('sort-done'), style: officeFigure(size: 24)),
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text(all.sorts.isEmpty && seen == 0 ? 'When two suppliers\' price lists hold things that look alike, you are asked here once. Then The Office can say who is the better buy.' : 'A new price list may bring more. You can also just say it: "Midlands click is the same as Tides click".', style: _quiet)),
-                  if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('sort-problem'), style: const TextStyle(color: OfficeColors.orb))),
+                  if (_problem != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_problem!, key: const Key('sort-problem'), style: const TextStyle(color: OfficeColors.care))),
                 ],
                 if (all.sorts.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 34), child: Text('What you said is the same', style: officeFigure(size: 19))),
                 for (final s in all.sorts) _known(s),

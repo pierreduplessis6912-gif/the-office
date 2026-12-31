@@ -308,7 +308,7 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
           Card(
             key: Key('$p-row-$i'),
             child: ListTile(
-              leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFFB3261E) : const Color(0xFF6B625B)),
+              leading: Icon(view.rows[i].warn ? Icons.error_outline : Icons.circle_outlined, color: view.rows[i].warn ? const Color(0xFF8A4B08) : const Color(0xFF6B625B)),
               title: Text(plain(view.rows[i].title), style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: view.rows[i].detail.isEmpty ? null : view.rows[i].place == null ? Text(plain(view.rows[i].detail)) : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(plain(view.rows[i].detail)), const SizedBox(height: 6), MapAddress(view.rows[i].place!, key: Key('$p-place-$i'), note: true)]),
               trailing: _trailing(view.rows[i], i),

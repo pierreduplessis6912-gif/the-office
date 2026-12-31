@@ -222,7 +222,7 @@ class _PriceListPageState extends State<PriceListPage> {
           ListTile(key: const Key('list-file'), contentPadding: EdgeInsets.zero, enabled: _supplier != null, leading: const Icon(Icons.upload_file), title: Text(_file.isEmpty || list == null ? 'Choose the file' : _file), trailing: const Icon(Icons.chevron_right), onTap: _busy || _supplier == null ? null : _chooseFile),
           if (_busy) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: LinearProgressIndicator()),
           if (list != null) ..._questions(list),
-          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(_problem!, key: const Key('list-problem'), style: const TextStyle(color: OfficeColors.orb))),
+          if (_problem != null) Padding(padding: const EdgeInsets.only(top: 14), child: Text(_problem!, key: const Key('list-problem'), style: const TextStyle(color: OfficeColors.care))),
           if (list != null && checked == null)
             Padding(
               padding: const EdgeInsets.only(top: 18),

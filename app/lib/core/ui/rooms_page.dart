@@ -27,7 +27,7 @@ class RoomsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final body = <Widget>[
       if (!embedded) ...[
-        Crumb(path: const <String>['Home', 'Everything'], onBack: (_) => Navigator.of(context).maybePop()),
+        Crumb(path: const <String>['Today', 'Rooms'], onBack: (_) => Navigator.of(context).maybePop()),
         const SizedBox(height: 18),
       ],
       if (onFind != null)

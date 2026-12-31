@@ -1,4 +1,4 @@
-// The five embers on the home screen, and which of them is lit. An ember is lit when something is waiting on the person. The sorting is the engine's: each needs-attention item carries a kind, and this file only says which ember a kind belongs to. It never decides what counts as late or overdue. Held approvals come from their own read. Reminders and to-dos will fold into Inbox when the engine has them; today Inbox is messages nobody has claimed and open cases.
+// What waits, sorted into five, and which of them stands on Today. An ember is lit when something is waiting on the person. The sorting is the engine's: each needs-attention item carries a kind, and this file only says which ember a kind belongs to. It never decides what counts as late or overdue. Held approvals come from their own read. Reminders and to-dos will fold into Inbox when the engine has them; today Inbox is messages nobody has claimed and open cases.
 import '../../engine/assistant_model.dart' show AttentionEntry;
 
 enum EmberKind { approve, money, jobs, todo, inbox }
@@ -32,8 +32,8 @@ List<EmberCount> embersFrom({required int held, required List<AttentionEntry> at
   int of(EmberKind kind) => itemsFor(kind, attention).length;
   return <EmberCount>[
     EmberCount(EmberKind.approve, held),
-    EmberCount(EmberKind.money, of(EmberKind.money)),
     EmberCount(EmberKind.jobs, of(EmberKind.jobs)),
+    EmberCount(EmberKind.money, of(EmberKind.money)),
     EmberCount(EmberKind.todo, todo),
     EmberCount(EmberKind.inbox, of(EmberKind.inbox)),
   ];
