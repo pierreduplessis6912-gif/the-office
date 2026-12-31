@@ -198,6 +198,7 @@ void main() {
     p.came.add(_yes);
     await t.pump();
     await t.pump(const Duration(milliseconds: 750));
+    await t.pump(const Duration(milliseconds: 750));
     expect(find.text('Naidoo said yes to Ash laminate'), findsOneWidget);
     await t.tap(find.text('Open'));
     await t.pump();
