@@ -155,7 +155,7 @@ class _WeekListState extends State<WeekList> with ReloadOnChange<WeekList> {
           Expanded(child: TextButton(key: const Key('week-open'), onPressed: _busy ? null : () => openJob(context, widget.api, j.id), child: const Text('Open the job'))),
         ]),
       ],
-      if (w.noDay.isNotEmpty) ...[
+      if (w.noDay.any((n) => n.id != j?.id)) ...[
         const SizedBox(height: 18),
         const Text('No day yet', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: OfficeColors.quiet)),
         const SizedBox(height: 8),

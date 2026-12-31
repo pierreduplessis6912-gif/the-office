@@ -27,7 +27,7 @@ class WeekBoard extends StatefulWidget {
 
 class _WeekBoardState extends State<WeekBoard> {
   /// Where in the block the finger holds it, and where the finger is.
-  Offset? _held, _at;
+  Offset? _held, _at, _start, _from;
   final GlobalKey _board = GlobalKey();
 
   /// The weekend has columns only when somebody works on it.
@@ -132,13 +132,15 @@ class _WeekBoardState extends State<WeekBoard> {
                   widget.onPick(j);
                   setState(() {
                     _held = Offset((p.dx - left).clamp(0, wide), (p.dy - top).clamp(0, _lane));
-                    _at = p;
+                    _at = _start = p;
+                    _from = d.globalPosition;
                   });
                 }
                 ..onUpdate = (d) {
-                  final box = _board.currentContext!.findRenderObject()! as RenderBox, p = box.globalToLocal(d.globalPosition);
+                  // by how far the finger went, not by where the board is now: words above it may take another line meanwhile
+                  if (_held == null || _from == null) return;
+                  final p = _start! + (d.globalPosition - _from!);
                   setState(() => _at = p);
-                  if (_held == null) return;
                   final k = ((p.dx - _held!.dx) / col).round().clamp(0, days.length - 1);
                   var line = 0;
                   for (final (i, t) in tops.indexed) { if (p.dy >= t) line = i; }
@@ -149,10 +151,10 @@ class _WeekBoardState extends State<WeekBoard> {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 120),
-              padding: const EdgeInsets.symmetric(horizontal: 9),
+              padding: EdgeInsets.symmetric(horizontal: col < 60 ? 5 : 9),
               alignment: Alignment.centerLeft,
               decoration: BoxDecoration(color: chosen ? (widget.clash ? OfficeColors.careLight : OfficeColors.ink) : const Color(0xFFE3D8C8), borderRadius: BorderRadius.circular(13), border: chosen && widget.clash ? Border.all(color: OfficeColors.care, width: 1.5) : null),
-              child: Text(j.customer, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: chosen && !widget.clash ? OfficeColors.paper : OfficeColors.ink)),
+              child: Text(j.customer, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: col < 60 ? 12 : 14, height: 1.1, fontWeight: FontWeight.w600, color: chosen && !widget.clash ? OfficeColors.paper : OfficeColors.ink)),
             ),
           ),
         ),

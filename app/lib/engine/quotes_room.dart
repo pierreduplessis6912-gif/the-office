@@ -123,7 +123,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(randFromMinor(q.grossMinor)),
-            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.next != null) Text(q.next!, key: Key('quote-next-${q.id}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFC0452B))) else if (q.workOn != null) Text('Work ${jobDaysWords(q.workOn!, q.workTo, year: false)}', key: Key('quote-work-${q.id}'), style: grey) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
+            if (q.saidYes) const Text('They said yes', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8A4B08))) else if (q.next != null) Text(q.next!, key: Key('quote-next-${q.id}'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF8A4B08))) else if (q.workOn != null) Text('Work ${jobDaysWords(q.workOn!, q.workTo, year: false)}', key: Key('quote-work-${q.id}'), style: grey) else if (q.status.isNotEmpty) Text(_statusWords(q.status), style: grey),
           ]),
         ]),
       ),

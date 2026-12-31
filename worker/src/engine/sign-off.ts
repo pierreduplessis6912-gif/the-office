@@ -3,6 +3,7 @@
 import type { Env } from "../types";
 import { proposeCapability } from "../capability-contract";
 import { businessProfile } from "./business";
+import { keptPhotoFile } from "./deliveries";
 import { EngineError } from "./errors";
 import { noteOnJob } from "./facts";
 import { photosOfJob } from "./job-photos";
@@ -46,7 +47,7 @@ export async function workPage(env: Env, documentId: number, from: string): Prom
 /** The file of one of those photos: 0 is before, 1 and on are after. */
 export async function workPhoto(env: Env, documentId: number, n: number): Promise<string | null> {
   const j = await workBehind(env, documentId); if (!j) return null; const p = await seenPhotos(env, j.id), id = n === 0 ? p.before : p.after[n - 1]; if (id === null || id === undefined) return null;
-  const r = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>(); return r?.r2_key ?? null;
+  return keptPhotoFile(env, id);
 }
 
 export type Said = { say: "happy"; name: string } | { say: "fix"; note: string } | { say: "show"; allowed: boolean };

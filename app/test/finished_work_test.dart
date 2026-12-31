@@ -15,7 +15,7 @@ import 'package:the_office/features/finished/post_page.dart';
 import 'package:the_office/features/finished/post_picture.dart';
 
 // one white dot, as a picture
-final Uint8List _dot = Uint8List.fromList(<int>[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 255, 127, 0, 9, 251, 3, 253, 5, 67, 69, 202, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
+final Uint8List _dot = Uint8List.fromList(<int>[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 255, 127, 0, 9, 251, 3, 253, 42, 134, 227, 138, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
 
 Map<String, Object?> _state({bool? show, String? by, String? signed, List<String> problems = const <String>[], bool done = true}) => <String, Object?>{
       'jobId': 4, 'done': done, 'customer': 'Mrs Ward', 'sendWith': 60, 'signedBy': signed, 'signedOn': signed == null ? null : '2027-01-04', 'problems': <Object?>[for (final p in problems) <String, Object?>{'note': p, 'on': '2027-01-04'}],

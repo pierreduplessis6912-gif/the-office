@@ -67,6 +67,10 @@ export function checkArrival(v: unknown): Checked<ArrivalInput> {
 
 /** Kept for a delivery, or a photographed paper (papers.ts). */
 const PHOTO_KEYS = ["engine-captures/evidence/", "engine-captures/paper/"];
+/** Where a kept photo's file is; null when there is none. Who may see it is the caller's to decide. */
+export async function keptPhotoFile(env: Env, photoId: number): Promise<string | null> {
+  return (await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(photoId).first<{ r2_key: string | null }>())?.r2_key ?? null;
+}
 export async function requirePhotos(env: Env, ids: readonly number[]): Promise<void> {
   for (const id of ids) {
     const row = await env.OFFICE_DB.prepare("SELECT r2_key FROM captures WHERE id = ?").bind(id).first<{ r2_key: string | null }>();
