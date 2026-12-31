@@ -515,10 +515,11 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.textContaining('weathered oak').last);
     await c.t.enterText(find.byKey(const Key('fresh-much')), '40');
     await c.tap(find.byKey(const Key('fresh-done')));
-    await c.settle(90);   // the message that it was added makes way after eight seconds
+    await c.settle(95);   // the message that it was added goes after nine seconds
     await c.tap(find.byKey(const Key('maker-row-l1')));
     await c.tap(find.byKey(const Key('maker-goes-with')));
     await c.shoot('rules');
+    await c.t.scrollUntilVisible(find.byKey(const Key('goes-with-add')), 80, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     await c.tap(find.byKey(const Key('goes-with-add')));
     await c.shoot('finding');
     await c.tap(find.textContaining('Fitting').last);

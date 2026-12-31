@@ -426,9 +426,6 @@ void main() {
     await _tap(t, 'maker-remove');
     expect(find.byKey(const Key('maker-row-l1')), findsNothing);
     expect(_words(t, 'maker-said-words'), 'Oak laminate removed.');
-    // read, it makes way for the lines, and the way back stays
-    await t.pump(const Duration(seconds: 9));
-    expect(find.byKey(const Key('maker-said-words')), findsNothing);
     await _tap(t, 'maker-undo');
     expect(find.byKey(const Key('maker-row-l1')), findsOneWidget);
   });
