@@ -1,28 +1,18 @@
 {
- "commit": "8b13f48",
- "when": "2026-12-31T23:42:35.037774+00:00",
+ "commit": "a4180d0",
+ "when": "2026-12-31T23:56:26.444934+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/week_test.dart: slid under the finger: rain, off, another customer, and an open spot, which is what is asked for (failed)",
-  "Expected: 'Thursday with Sipho.'",
-  "Actual: 'Thursday with Themba.'",
-  "Which: is different.",
-  "Expected: ... sday with Sipho.",
-  "Actual: ... sday with Themba.",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/finished_work_test.dart: the picture itself is drawn in the size of its place (failed)",
-  "The following _Exception was thrown while running async test code:",
-  "Exception: Codec failed to produce an image, possibly due to invalid image data."
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "::error::1101 tests passed, 2 failed."
+  "\ud83c\udf89 1103 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
