@@ -1,7 +1,6 @@
 // FROM QUOTE TO PAID, EVERYBODY ON ONE LINE (docs/decisions/quote-to-paid.md). Pierre, 2026-12-31: "Did we ever look at the path from quote to final payment?", and of the drawing: "I like that alot". Six stops: waiting for a yes, the deposit, the material, the work, the last payment, paid this month. Where somebody stands is DERIVED from the quote, its invoices, its orders and its job, the same way as on the page of one quote; nothing is stored, and nobody moves anybody along by hand.
 import type { Env } from "../types";
-import { businessToday, type ReadCapability } from "./capabilities";
-import { nextDay } from "./job-days";
+import type { ReadCapability } from "./capabilities";
 import { isEffective } from "./ledger";
 import { once } from "./once";
 import { allProfiles } from "./parties";
@@ -9,7 +8,7 @@ import { claimsWaiting } from "./pay-claims";
 import { allQuotations } from "./quotations";
 import { invoicesOf, jobOf, knownNumber, wonWaiting } from "./won";
 import { jobOrThrow } from "./jobs";
-import { lastDay } from "./job-days";
+import { lastDay, nextDay, todayHere } from "./job-days";
 
 const many = async <T>(env: Env, sql: string, ...b: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...b).all<T>()).results ?? []);
 /** A quote nobody answered is quiet after a week, and left out after sixty days: it is on the list of quotes, and no longer on its way. */
@@ -50,5 +49,5 @@ async function read(env: Env, today: string): Promise<QuotePath> {
 export const quotesPath: ReadCapability<Record<string, never>> = {
   id: "quotes.path", label: "Everybody from quote to paid", permissions: ["quotation.read", "receivables.read"],
   validate(v) { return v !== null && typeof v === "object" && Object.keys(v).length === 0 ? { ok: true, value: {} } : { ok: false, reason: "this takes nothing" }; },
-  async run(env) { return { measure: "quote_path", ...(await quotePath(env, businessToday())), derivedBy: "quote-path.quotePath" }; },
+  async run(env) { return { measure: "quote_path", ...(await quotePath(env, todayHere())), derivedBy: "quote-path.quotePath" }; },
 };

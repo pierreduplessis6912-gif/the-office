@@ -1,8 +1,26 @@
-// While a person talks: their words as they are heard, and the orb moving with their voice (docs/decisions/orb-hearing.md). A microphone that cannot show its words leaves both as they were.
+// What a person says: what they asked stands above its answer in a bubble (drawn 2026-12-31), and while they talk: their words as they are heard, and the orb moving with their voice (docs/decisions/orb-hearing.md). A microphone that cannot show its words leaves both as they were.
 import 'package:flutter/widgets.dart';
 
 import '../../accessibility.dart';
 import '../../data/speech_input.dart';
+import '../office_theme.dart';
+
+/// The question as it was heard or typed, on the side of the person who asked it.
+class AskedBubble extends StatelessWidget {
+  const AskedBubble(this.words, {super.key});
+  final String words;
+
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerRight,
+        child: Container(
+          margin: const EdgeInsets.only(left: 44, bottom: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          decoration: const BoxDecoration(color: OfficeColors.chosen, borderRadius: BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20), bottomLeft: Radius.circular(20), bottomRight: Radius.circular(6))),
+          child: Text(words.trim(), maxLines: 5, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.35, color: OfficeColors.ink)),
+        ),
+      );
+}
 
 class LiveWords extends StatelessWidget {
   const LiveWords({super.key, required this.mic, required this.style, this.textAlign = TextAlign.start, this.maxHeight = 120});

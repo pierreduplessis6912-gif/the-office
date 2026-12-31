@@ -159,6 +159,8 @@ void main() {
     expect(<Object?>[pay['partyId'], pay['amountMinor'], pay['allocations']], <Object?>[3, 620000, <Object?>[<String, Object?>{'documentId': 60, 'amountMinor': 620000}]]);
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-invoice-deposit'), 'Paid');
+    await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+    await t.pumpAndSettle();
     expect((_words(t, 'yes-in'), _words(t, 'yes-to-come')), ('R6,200.00 in', 'R3,800.00 to come'));
     // the job itself leads on: it asks for its days, over several of them, then it can be opened, and on its last day the work is done
     expect(_words(t, 'yes-next'), 'Choose the days');
@@ -196,6 +198,8 @@ void main() {
     await _tap(t, 'yes-go');
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-next'), 'Back to your quotes');
+    await t.drag(find.byType(ListView).first, const Offset(0, 3000));
+    await t.pumpAndSettle();
     expect((_words(t, 'yes-in'), _words(t, 'yes-to-come')), ('R10,000.00 in', 'All of it'));
   });
 

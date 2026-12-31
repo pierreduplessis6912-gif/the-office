@@ -179,12 +179,12 @@ void main() {
     expect(find.text('Dlamini bedroom · Dlamini'), findsOneWidget);
     await t.tapAt(const Offset(20, 60));
     await t.pumpAndSettle();
-    await t.tap(find.text('Done  →'));
+    await t.tap(find.byKey(const Key('answer-close')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('today-heading')), findsOneWidget);
   });
 
-  testWidgets('speaking: the words are heard, the answer comes, and Ask something else listens again', (t) async {
+  testWidgets('speaking: the words are heard, the answer comes, and the orb under it listens again', (t) async {
     phone(t);
     final h = t.ensureSemantics();
     final api = FakeApi();
@@ -194,7 +194,8 @@ void main() {
     await t.pumpAndSettle();
     expect(api.asked, ['margin on the Mokoena lounge']);
     expect(find.text('This job 22%'), findsOneWidget);
-    await t.tap(find.text('Ask something else  →'));
+    expect(find.descendant(of: find.byKey(const Key('answer-asked')), matching: find.text('margin on the Mokoena lounge')), findsOneWidget, reason: 'the question stands above its answer');
+    await t.tap(find.byKey(const Key('answer-orb')));
     await t.pumpAndSettle();
     expect(api.asked.length, 2);
     h.dispose();

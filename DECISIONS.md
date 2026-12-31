@@ -916,6 +916,11 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. One customer](docs/decisions/quote-to-paid.md) (new)
 - [4. Not built](docs/decisions/quote-to-paid.md) (new)
 
+### [jobs-now](docs/decisions/jobs-now.md): The jobs that need somebody now, Rooms as tiles, and answers under their question (2 sections, listed 2027-01-01)
+
+- [1. Three lists, and a job in one of them](docs/decisions/jobs-now.md) (new)
+- [2. Rooms as tiles, and answers under their question](docs/decisions/jobs-now.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

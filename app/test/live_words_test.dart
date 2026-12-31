@@ -120,6 +120,6 @@ void main() {
     await t.pump();
     expect(asked, ['what does Dube owe']);
     expect(live, findsNothing);
-    expect(find.text('“what does Dube owe”'), findsOneWidget);
+    expect(find.text('what does Dube owe'), findsOneWidget);
   });
 }

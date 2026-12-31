@@ -41,7 +41,7 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
     final view = a.views.isEmpty ? null : a.views[_view.clamp(0, a.views.length - 1)];
     return Column(key: const Key('orb-answer'), crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 6),
-      Text(a.title, style: const TextStyle(color: _ink, fontWeight: FontWeight.w600)),
+      if (a.title != 'The Office' && a.title != 'Answer') Text(a.title, style: const TextStyle(color: _quiet, fontSize: 14)),
       if (a.views.length > 1)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
@@ -64,13 +64,13 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
               ),
           ]),
         ),
-      if (a.words != null && view != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(a.words!, key: const Key('orb-words'), style: const TextStyle(color: _ink, fontSize: 15, height: 1.35))),
+      if (a.words != null && view != null) Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(a.words!, key: const Key('orb-words'), style: const TextStyle(color: _ink, fontSize: 17, height: 1.35, fontWeight: FontWeight.w500))),
       if (view != null) ...[
-        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline.isEmpty ? view.label : view.headline, key: const Key('orb-headline'), style: officeFigure(size: view.headline.isEmpty ? 17 : 22))),
+        Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Text(view.headline.isEmpty ? view.label : view.headline, key: const Key('orb-headline'), style: officeFigure(size: view.headline.isEmpty ? 18 : 25))),
         for (var i = 0; i < view.rows.length; i++) _row(view.rows[i], '${view.label}/$i'),
       ],
       for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 13))),
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 14))),
       if (a.which != null && widget.onPick != null) WhichOne(which: a.which!, onPick: widget.onPick!),
       if (a.letter != null && house?.send != null) LetterCard(key: ValueKey(a.letter), letter: a.letter!, send: house!.send!),
       for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),
@@ -94,13 +94,13 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
     final has = r.sources.isNotEmpty;
     final line = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (has) Icon(open ? Icons.expand_less : Icons.expand_more, size: 16, color: _quiet),
-      Expanded(child: Text(r.label, style: const TextStyle(color: _ink, fontSize: 13))),
-      if (r.value.isNotEmpty) Text(r.value, style: const TextStyle(color: _ink, fontSize: 13, fontWeight: FontWeight.w600)),
+      Expanded(child: Text(r.label, style: const TextStyle(color: _ink, fontSize: 15))),
+      if (r.value.isNotEmpty) Text(r.value, style: const TextStyle(color: _ink, fontSize: 15, fontWeight: FontWeight.w600)),
       if (!has && _opens(r)) const Icon(Icons.chevron_right, size: 16, color: _quiet),
     ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: has ? InkWell(key: Key('orb-row-$key'), onTap: () => setState(() { open ? _opened.remove(key) : _opened.add(key); }), child: line) : (_opens(r) ? InkWell(key: Key('orb-open-$key'), onTap: () => widget.onOpen(r), child: line) : line),
       ),
       if (open)

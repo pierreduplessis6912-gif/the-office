@@ -328,7 +328,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
           if (_listening) Padding(padding: const EdgeInsets.only(bottom: 8), child: LiveWords(mic: _registry.house?.speech, style: const TextStyle(color: _ink, fontSize: 16, height: 1.35))),
           if (_voice != null) ListenableBuilder(listenable: _voice!, builder: (_, __) => _voice!.speaking ? const Padding(padding: EdgeInsets.only(bottom: 8), child: Text('Speaking. Tap the orb to cut in.', key: Key('orb-speaking'), style: TextStyle(color: _orbRed, fontSize: 14))) : const SizedBox.shrink()),
           if (_unheard) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(_deaf ? 'There is no signal, so I cannot hear you. Type it below, and I keep it until you have signal.' : 'I did not hear anything. Tap the orb to try again, or type it.', key: const Key('orb-unheard'), style: _grey)),
-          if (_asked != null) Text('“${_asked!.trim()}”', key: const Key('orb-heard'), style: _grey, maxLines: 4, overflow: TextOverflow.ellipsis),
+          if (_asked != null) AskedBubble(_asked!, key: const Key('orb-heard')),
           if (_loading) const Text('Looking at the records…', key: Key('orb-loading'), style: _grey),
           if (_failed) Text(_lost ? 'I could not reach your Office. Your words are kept below: tap the orb to send them again. Nothing is done twice.' : 'I could not read that just now. Try again.', key: const Key('orb-failed'), style: _grey),
           if (_answer != null) OrbAnswerView(key: ValueKey(_answer), answer: _answer!, house: _registry.navigator == null ? null : _registry.house, navigator: _registry.navigator, onOpen: _openRow, onPick: (said, go) => unawaited(_ask(page, said, pick: go)))

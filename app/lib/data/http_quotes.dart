@@ -4,6 +4,7 @@ import '../core/ui/photo_kinds.dart' show DeliveryPhotoApi;
 import 'after_yes.dart';
 import 'job_photos.dart' show JobPhotoApi;
 import 'findings.dart' show FindingsApi;
+import 'jobs_now.dart';
 import 'material.dart';
 import 'quote_draft.dart';
 import 'quote_made.dart';
@@ -12,7 +13,7 @@ import 'quote_photos.dart';
 import 'quote_said.dart';
 import 'stock_line.dart' show StockLineApi;
 
-mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi, DeliveryPhotoApi, JobPhotoApi, QuotePathApi {
+mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi, DeliveryPhotoApi, JobPhotoApi, QuotePathApi, JobsNowApi {
   /// A POST that only works something out: nothing is recorded, so nothing read before is out of date.
   Future<EngineResponse> askEngine(String path, Map<String, Object?> body);
 
@@ -44,6 +45,8 @@ mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePh
   Future<EngineResponse> quoteSaid(String text, List<Object?> lines, {String? open}) => askEngine('/engine/quotes/said', <String, Object?>{'text': text, 'lines': lines, if (open != null) 'open': open});
   @override
   Future<EngineResponse> quotePhotos() => read('/engine/quotes/photos');
+  @override
+  Future<EngineResponse> jobsNow() => read('/engine/jobs/now');
   @override
   Future<EngineResponse> quotePath() => read('/engine/quotes/path');
   @override

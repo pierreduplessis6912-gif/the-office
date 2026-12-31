@@ -301,22 +301,22 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   void _everything() {
     final api = widget.api, r = widget.rooms;
     _open(RoomsPage(onFind: widget.find == null ? null : _find, rooms: [
-      if (widget.go != null && r != null) RoomEntry('How is business', () => _goTo(const OrbGo.room('insights', 'How is business')), note: _worth ?? 'What you keep, why it moves, what if'),
       if (r != null) ...[
-        RoomEntry('People', () => _room(r.people), note: 'Customers, suppliers, leads'),
-        RoomEntry('Quotes', () => _room(r.quotes), note: 'Quotes, options, margins'),
-        RoomEntry('Jobs', () => _room(r.jobs), note: 'Jobs, who is off, vehicles'),
-        RoomEntry('Money', () => _room(r.money), note: 'Invoices, bills, bank, books'),
-        RoomEntry('Stock', () => _room(r.stock), note: 'Items, orders, deliveries'),
+        RoomEntry('Jobs', () => _room(r.jobs), icon: Icons.handyman_outlined, note: (_facts.jobs?.isEmpty ?? true) ? 'Now, all of them, who is off' : '${_facts.jobs!.length} today', waits: waitsIn('jobs', _attention)),
+        RoomEntry('Quotes', () => _room(r.quotes), icon: Icons.description_outlined, note: 'From quote to paid', waits: waitsIn('quotes', _attention)),
+        RoomEntry('Money', () => _room(r.money), icon: Icons.account_balance_wallet_outlined, note: 'Invoices, bills, bank, books', waits: waitsIn('money', _attention)),
+        RoomEntry('Stock', () => _room(r.stock), icon: Icons.inventory_2_outlined, note: 'Items, orders, deliveries', waits: waitsIn('stock', _attention)),
+        RoomEntry('People', () => _room(r.people), icon: Icons.people_outline, note: 'Customers, suppliers, leads'),
       ] else if (api is StockApi)
-        RoomEntry('Stock', _stock, note: 'Levels, history, counts'),
-      if (api is PapersApi) RoomEntry('Papers', _papers, note: 'Photograph a slip, bill or delivery note'),
-      if (r != null) RoomEntry('Inbox', () => _room(r.inbox), note: 'Every message that came in'),
+        RoomEntry('Stock', _stock, icon: Icons.inventory_2_outlined, note: 'Levels, history, counts'),
+      if (api is PapersApi) RoomEntry('Papers', _papers, icon: Icons.photo_camera_outlined, note: 'A slip, a bill, a delivery note'),
+      if (widget.go != null && r != null) RoomEntry('How is business', () => _goTo(const OrbGo.room('insights', 'How is business')), icon: Icons.show_chart, note: _worth ?? 'What you keep, and why'),
+      if (r != null) RoomEntry('Inbox', () => _room(r.inbox), icon: Icons.mail_outline, note: 'Every message that came in', waits: waitsIn('inbox', _attention)),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),
-      if (api is RemindersApi) RoomEntry('To do', () => _ember(EmberKind.todo), note: 'Everything you asked to be reminded of'),
-      RoomEntry('To approve', () => _ember(EmberKind.approve), note: 'What waits for your yes'),
+      if (api is RemindersApi) RoomEntry('To do', () => _ember(EmberKind.todo)),
+      RoomEntry('To approve', () => _ember(EmberKind.approve)),
       if (r != null) RoomEntry('What needs attention', () => _room(r.attention)),
-      if (r != null) RoomEntry('Settings', () => _room(r.settings), note: 'Business, team, words'),
+      if (r != null) RoomEntry('Settings', () => _room(r.settings)),
     ]));
   }
 
@@ -350,7 +350,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech, voice: _c.voice);
       case LoopPhase.answer:
-        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, voice: _c.voice, mic: _c.speech, listening: _c.again, onVoice: _c.sayIt, onPick: _c.pick, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onSee: widget.go == null ? null : _goTo, onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
+        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, asked: _c.heard, voice: _c.voice, mic: _c.speech, listening: _c.again, onVoice: _c.sayIt, onPick: _c.pick, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onSee: widget.go == null ? null : _goTo, onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
       case LoopPhase.unclear:
         return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why, kept: _c.lost ? _c.heard : null, onSendAgain: _c.sendAgain, onType: _c.deaf ? _c.type : null);
     }

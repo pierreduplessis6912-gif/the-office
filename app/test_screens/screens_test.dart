@@ -370,6 +370,14 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle();
     await c.shoot('over several days');
   },
+  '127 jobs now': (c) async {
+    await c.room('jobs');
+    await c.shoot('to answer');
+    await c.tap(find.byKey(const Key('jobs-now-1')));
+    await c.shoot('late');
+    await c.tap(find.byKey(const Key('jobs-now-2')));
+    await c.shoot('today');
+  },
   '126 quote to paid': (c) async {
     await c.room('quotes');
     await c.shoot('everybody');
@@ -595,7 +603,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.lower();
   },
   '126 which one': (c) async {
-    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: AnswerScreen(answer: const OrbAnswer('Which one?', <AnswerView>[], <String>['Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?'], words: 'Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?', which: OrbWhich(name: 'nkosi', canBeNew: true, token: <String, Object?>{}, options: <({int id, String name, String hint})>[(id: 1, name: 'Nkosi Properties', hint: '039 555 0100'), (id: 2, name: 'Thandi Nkosi', hint: '')]), footer: 'Nothing was recorded yet.'), onAgain: () {}, onDone: () {}, onPick: (_, __) {})));
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: AnswerScreen(asked: 'Quote Nkosi for a vinyl floor', answer: const OrbAnswer('Which one?', <AnswerView>[], <String>['Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?'], words: 'Which one do you mean: Nkosi Properties or Thandi Nkosi, or somebody new?', which: OrbWhich(name: 'nkosi', canBeNew: true, token: <String, Object?>{}, options: <({int id, String name, String hint})>[(id: 1, name: 'Nkosi Properties', hint: '039 555 0100'), (id: 2, name: 'Thandi Nkosi', hint: '')]), footer: 'Nothing was recorded yet.'), onAgain: () {}, onDone: () {}, onPick: (_, __) {})));
     await c.shoot();
     await c.tap(find.byKey(const Key('which-new')));
     await c.shoot('new');
