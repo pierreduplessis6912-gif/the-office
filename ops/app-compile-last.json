@@ -1,23 +1,18 @@
 {
- "commit": "159064c",
- "when": "2026-12-31T19:55:33.911126+00:00",
+ "commit": "74de344",
+ "when": "2026-12-31T20:04:00.583541+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/push_news_test.dart: one that comes while the app is open is said on the page, with a way to it (failed)",
-  "Expected: ['quote 5']",
-  "Actual: []",
-  "Which: at location [0] is [] which shorter than expected"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
   "::endgroup::",
   "",
-  "::error::1077 tests passed, 1 failed."
+  "\ud83c\udf89 1078 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
