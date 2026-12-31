@@ -104,12 +104,16 @@ Future<void> _tap(WidgetTester t, String key) async {
   await t.pumpAndSettle();
 }
 
+/// Opens a step it is not at.
+Future<void> _unfold(WidgetTester t, String step) => _tap(t, 'step-$step');
+
 String _words(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
   testWidgets('what is ordered can be got locally instead, with a list to send, and taken back', (t) async {
     final api = _Api()..ordered = true;
     await _open(t, api);
+    if (find.byKey(const Key('step-material')).evaluate().isNotEmpty) await _unfold(t, 'material');
     expect(find.text('Get it locally'), findsOneWidget);
     expect(find.byKey(const Key('yes-shopping')), findsNothing);
     await _tap(t, 'yes-local-1');
@@ -165,6 +169,8 @@ void main() {
     final api = _Api(owed: 800000);
     await _open(t, api);
     expect(_words(t, 'yes-next'), 'Plan the job');
+    expect(_words(t, 'step-note-material'), 'After the deposit');
+    await _unfold(t, 'material');
     expect(find.byKey(const Key('yes-material-waits')), findsOneWidget);
     await _tap(t, 'yes-need-2');
     await _tap(t, 'yes-need-off-2');
@@ -181,7 +187,7 @@ void main() {
 
   testWidgets('somebody who may not buy sees nothing of it', (t) async {
     await _open(t, _Api(may: false));
-    expect(find.text('The material'), findsNothing);
+    expect(find.text('Material'), findsNothing);
     expect(_words(t, 'yes-next'), 'Plan the job');
   });
 

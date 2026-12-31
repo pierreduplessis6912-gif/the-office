@@ -15,30 +15,6 @@ import 'percent_step.dart';
 const Color _good = Color(0xFF2F6B46);
 const TextStyle _quiet = TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.35);
 
-class YesCard extends StatelessWidget {
-  const YesCard({super.key, required this.title, required this.now, required this.done, required this.child});
-  final String title;
-
-  /// The step the red button is about.
-  final bool now, done;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-        decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(16), border: Border.all(color: now ? OfficeColors.act : OfficeColors.line, width: now ? 1.5 : 1)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600))),
-            if (done) const Icon(Icons.check_circle, size: 20, color: _good, semanticLabel: 'Done'),
-          ]),
-          const SizedBox(height: 6),
-          child,
-        ]),
-      );
-}
-
 /// Taps under a line start where the line starts.
 final ButtonStyle _left = TextButton.styleFrom(padding: const EdgeInsets.only(right: 14));
 
@@ -161,7 +137,7 @@ class JobLine extends StatelessWidget {
 
 /// What the quote does not say about the work: when, and who. The rest is filled in and can be changed.
 class JobPlan extends StatelessWidget {
-  const JobPlan({super.key, required this.api, required this.words, required this.site, required this.days, required this.people, required this.who, required this.onWho, required this.short});
+  const JobPlan({super.key, required this.api, required this.words, required this.site, required this.days, required this.people, required this.who, required this.onWho});
   final EngineApi api;
   final TextEditingController words;
   final WhereChoice site;
@@ -170,13 +146,8 @@ class JobPlan extends StatelessWidget {
   final int? who;
   final ValueChanged<int?> onWho;
 
-  /// Not its turn yet: only a word about it.
-  final bool short;
-
   @override
-  Widget build(BuildContext context) => short
-      ? const Text('When, and who does it.', style: _quiet)
-      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           DaysField(choice: days, dayKey: const Key('yes-day')),
           if (people.isNotEmpty) ...[
             const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: Text('Who does it', style: _quiet)),

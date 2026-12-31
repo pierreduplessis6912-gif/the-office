@@ -909,6 +909,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Found on the way](docs/decisions/order-from-quote.md) (new)
 - [Not built](docs/decisions/order-from-quote.md) (new)
 
+### [quote-to-paid](docs/decisions/quote-to-paid.md): Everybody from quote to paid on one line, and one customer's path (4 sections, listed 2027-01-01)
+
+- [1. What Pierre asked](docs/decisions/quote-to-paid.md) (new)
+- [2. Everybody on one line](docs/decisions/quote-to-paid.md) (new)
+- [3. One customer](docs/decisions/quote-to-paid.md) (new)
+- [4. Not built](docs/decisions/quote-to-paid.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

@@ -18,7 +18,7 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
   final bool mayInvoice, mayJob;
   final List<Map<String, Object?>> proposed = <Map<String, Object?>>[], asked = <Map<String, Object?>>[];
   final List<Map<String, Object?>> drawn = <Map<String, Object?>>[];
-  Map<String, Object?>? job;
+  Map<String, Object?>? job, asked0;
   static const int gross = 1000000;
 
   int get _left => gross - drawn.fold(0, (t, i) => t + (i['grossMinor']! as int));
@@ -28,7 +28,8 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
     asked.add(<String, Object?>{'percent': percent, 'amountMinor': amountMinor});
     final p = amountMinor == null ? percent ?? 80 : null, d = amountMinor ?? gross * p! ~/ 100;
     return _ok(<String, Object?>{
-      'quotation': <String, Object?>{'id': 14, 'number': 13, 'status': 'accepted', 'customerId': 3, 'customer': 'Naidoo', 'what': 'Stick-down vinyl', 'grossMinor': gross},
+      'quotation': <String, Object?>{'id': 14, 'number': 13, 'status': asked0 == null ? 'accepted' : 'open', 'customerId': 3, 'customer': 'Naidoo', 'what': 'Stick-down vinyl', 'grossMinor': gross},
+      if (asked0 != null) 'asked': asked0,
       'percent': p,
       'deposit': drawn.isEmpty && d < gross ? <String, Object?>{'grossMinor': d, 'restMinor': gross - d} : null,
       'depositNot': d >= gross ? 'That is all of it or more, so it is not a deposit. Invoice the whole quotation instead.' : null,
@@ -58,7 +59,9 @@ class _Api extends FixtureEngineApi implements AfterYesApi, PendingOne {
   @override
   Future<EngineResponse> confirm(int actionId) async {
     final did = proposed.last, p = (did['payload']! as Map).cast<String, Object?>();
-    if (did['capability'] == 'quotation.invoice') {
+    if (did['capability'] == 'quotation.accept') {
+      asked0 = null;
+    } else if (did['capability'] == 'quotation.invoice') {
       final amount = p['part'] == 'deposit' ? (p['amountMinor'] as int?) ?? gross * (p['percent']! as int) ~/ 100 : _left;
       drawn.add(<String, Object?>{'id': 60 + drawn.length, 'number': 55 + drawn.length, 'part': p['part'], 'percent': p['percent'], 'grossMinor': amount, 'outstandingMinor': amount, 'credited': false, 'sent': false, 'opened': false});
     } else if (did['capability'] == 'job.create') {
@@ -102,13 +105,19 @@ Future<void> _tap(WidgetTester t, String key) async {
   await t.pumpAndSettle();
 }
 
+/// Opens a step it is not at.
+Future<void> _unfold(WidgetTester t, String step) => _tap(t, 'step-$step');
+
 String _words(WidgetTester t, String key) => t.widget<Text>(find.byKey(Key(key))).data!;
 
 void main() {
   testWidgets('from the yes to the last invoice, one red button after the other', (t) async {
     final api = _Api();
     await _open(t, api);
-    expect(_words(t, 'yes-title'), 'Naidoo said yes');
+    expect(_words(t, 'yes-title'), 'Naidoo');
+    expect((_words(t, 'yes-in'), _words(t, 'yes-to-come')), ('Nothing in yet', 'R10,000.00 to come'));
+    expect(_words(t, 'step-ask'), 'Ask for the deposit?');
+    expect(find.byKey(const Key('step-now')), findsOneWidget, reason: 'one thing is asked at a time');
     expect(_words(t, 'yes-comes-to'), 'R8,000.00 now, R2,000.00 when the work is done');
     expect(_words(t, 'yes-next'), 'Ask for the deposit');
     await _tap(t, 'yes-less');
@@ -129,6 +138,7 @@ void main() {
     expect(_words(t, 'yes-invoice-deposit'), 'Not paid yet, not sent yet');
     await _tap(t, 'yes-go');
     await _tap(t, 'share-copy');
+    await _unfold(t, 'deposit');
     expect(_words(t, 'yes-invoice-deposit'), 'Not paid yet, sent');
 
     expect(_words(t, 'yes-next'), 'Plan the job');
@@ -137,6 +147,8 @@ void main() {
     await _tap(t, 'yes-go');
     expect(api.proposed.last, <String, Object?>{'capability': 'job.create', 'payload': <String, Object?>{'partyId': 3, 'description': 'Stick-down vinyl (quotation #13)', 'quotationId': 14, 'siteAddress': '12 Palm Road', 'assigneeId': 9}});
     await _tap(t, 'here-approve');
+    expect(_words(t, 'step-note-job'), 'No day yet, Sipho');
+    await _unfold(t, 'job');
     expect(_words(t, 'yes-job'), 'No day yet, Sipho');
 
     expect(_words(t, 'yes-next'), 'They paid the deposit', reason: 'the page says how to go on when the money comes in');
@@ -147,6 +159,7 @@ void main() {
     expect(<Object?>[pay['partyId'], pay['amountMinor'], pay['allocations']], <Object?>[3, 620000, <Object?>[<String, Object?>{'documentId': 60, 'amountMinor': 620000}]]);
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-invoice-deposit'), 'Paid');
+    expect((_words(t, 'yes-in'), _words(t, 'yes-to-come')), ('R6,200.00 in', 'R3,800.00 to come'));
     // the job itself leads on: it asks for its days, over several of them, then it can be opened, and on its last day the work is done
     expect(_words(t, 'yes-next'), 'Choose the days');
     await _tap(t, 'yes-go');
@@ -183,6 +196,7 @@ void main() {
     await _tap(t, 'yes-go');
     await _tap(t, 'here-approve');
     expect(_words(t, 'yes-next'), 'Back to your quotes');
+    expect((_words(t, 'yes-in'), _words(t, 'yes-to-come')), ('R10,000.00 in', 'All of it'));
   });
 
   testWidgets('they said on their page that it is paid: the bank is looked at, and that very payment is confirmed', (t) async {
@@ -194,6 +208,7 @@ void main() {
     await _tap(t, 'yes-go');
     expect(api.proposed, hasLength(1), reason: 'no second payment is asked for');
     await _tap(t, 'here-approve');
+    await _unfold(t, 'deposit');
     expect(_words(t, 'yes-invoice-deposit'), 'Paid');
     expect(_words(t, 'yes-next'), 'Plan the job');
   });
@@ -236,6 +251,26 @@ void main() {
     final api = _Api()..job = <String, Object?>{'id': 4, 'description': 'Vinyl', 'scheduledOn': _day(-1), 'endsOn': _day(0), 'who': null, 'done': false};
     await _open(t, api);
     expect(_words(t, 'yes-next'), 'The work is done');
+  });
+
+  testWidgets('before the yes it asks for the yes, and sends the quote again', (t) async {
+    final api = _Api()..asked0 = <String, Object?>{'on': '2026-12-20', 'sent': true, 'opened': true, 'saidYes': false, 'options': 1, 'over': false, 'mayAccept': true};
+    await _open(t, api);
+    expect(_words(t, 'step-ask'), 'Have they said yes?');
+    expect(_words(t, 'step-why'), contains('They opened the quote'));
+    expect(find.byKey(const Key('yes-nudge')), findsOneWidget);
+    expect(find.byKey(const Key('yes-percent')), findsNothing, reason: 'no money before the yes');
+    expect(_words(t, 'yes-next'), 'They said yes');
+    await _tap(t, 'yes-go');
+    expect(api.proposed.single, <String, Object?>{'capability': 'quotation.accept', 'payload': <String, Object?>{'quotationId': 14}});
+    await _tap(t, 'here-approve');
+    expect(_words(t, 'yes-next'), 'Ask for the deposit');
+  });
+
+  testWidgets('with two options the quote is opened to say which one', (t) async {
+    await _open(t, _Api()..asked0 = <String, Object?>{'on': '2026-12-20', 'sent': false, 'opened': false, 'saidYes': false, 'options': 2, 'over': false, 'mayAccept': true});
+    expect(_words(t, 'yes-next'), 'Open the quote');
+    expect(_words(t, 'step-why'), contains('two options'));
   });
 
   testWidgets('somebody who may only plan is not asked for money', (t) async {

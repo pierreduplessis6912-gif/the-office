@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../core/ui/room_page.dart';
+import '../../data/quote_path.dart' show QuotePathApi;
 import '../../engine/engine_api.dart';
 import '../../engine/quotes_room.dart';
+import 'path_page.dart';
 
 class QuotesPage extends StatelessWidget {
   final EngineApi api;
@@ -13,6 +15,7 @@ class QuotesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RoomPage(name: 'Quotes', tabs: [
-        RoomTab('quotes', 'Quotations', (_) => QuotesRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'quotes', box: 'A customer, a number or an amount', empty: 'No quotations yet.'), allWords: 'Replaced ones too'),
+        if (api is QuotePathApi) RoomTab('path', 'Quote to paid', (_) => QuotePathList(api: api)),
+        RoomTab('quotes', 'All quotes', (_) => QuotesRoom(api: api), all: (_) => FoundScroll(api: api, door: door, kind: 'quotes', box: 'A customer, a number or an amount', empty: 'No quotations yet.'), allWords: 'Replaced ones too'),
       ]);
 }

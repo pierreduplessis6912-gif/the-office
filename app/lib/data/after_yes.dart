@@ -56,6 +56,7 @@ class AfterYes {
     required this.mayJob,
     this.mayPay = false,
     this.currency = 'ZAR',
+    this.asked,
   });
   final int id, number, customerId, grossMinor, leftMinor;
   final String customer, what, jobWords, site, currency;
@@ -73,6 +74,18 @@ class AfterYes {
   final List<YesInvoice> invoices;
   final YesJob? job;
   final List<({int id, String name})> people;
+
+  /// Before the yes: how the quote stands with the customer. Null once it is accepted.
+  final QuoteAsked? asked;
+}
+
+class QuoteAsked {
+  const QuoteAsked({required this.on, required this.sent, required this.opened, required this.saidYes, required this.options, required this.over, required this.mayAccept});
+  final String on;
+
+  /// They chose it on their page, and somebody here still has to approve that.
+  final bool sent, opened, saidYes, over, mayAccept;
+  final int options;
 }
 
 AfterYes? parseAfterYes(int status, Object? body) {
@@ -82,7 +95,7 @@ AfterYes? parseAfterYes(int status, Object? body) {
   String text(Object? v) => v is String ? v : '';
   final id = whole(q['id']), who = whole(q['customerId']), gross = whole(q['grossMinor']), left = whole(r['leftMinor']);
   if (id == null || who == null || gross == null || left == null) return null;
-  final d = r['deposit'], j = r['job'], may = r['may'], s = r['suggested'], list = r['invoices'], people = r['people'];
+  final d = r['deposit'], j = r['job'], may = r['may'], s = r['suggested'], list = r['invoices'], people = r['people'], a = r['asked'];
   return AfterYes(
     id: id,
     number: whole(q['number']) ?? id,
@@ -113,5 +126,6 @@ AfterYes? parseAfterYes(int status, Object? body) {
     mayJob: may is Map && may['job'] == true,
     mayPay: may is Map && may['pay'] == true,
     currency: text(q['currency']).isEmpty ? 'ZAR' : text(q['currency']),
+    asked: a is Map ? QuoteAsked(on: text(a['on']), sent: a['sent'] == true, opened: a['opened'] == true, saidYes: a['saidYes'] == true, options: whole(a['options']) ?? 1, over: a['over'] == true, mayAccept: a['mayAccept'] == true) : null,
   );
 }

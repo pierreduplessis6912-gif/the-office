@@ -277,6 +277,7 @@ final Map<String, Scene> scenes = <String, Scene>{
   },
   '94 making a quote': (c) async {
     await c.room('quotes');
+    await c.tap(find.byKey(const Key('room-quotes')));
     await c.tap(find.byKey(const Key('quotes-add')));
     await c.shoot('empty');
     Future<void> choose(String letters, Finder what) async {
@@ -369,11 +370,21 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle();
     await c.shoot('over several days');
   },
+  '126 quote to paid': (c) async {
+    await c.room('quotes');
+    await c.shoot('everybody');
+    await c.tap(find.byKey(const Key('path-stop-yes')));
+    await c.shoot('waiting for a yes');
+    await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('path-who-')).first);
+    await c.settle(20);
+    await c.shoot('one customer');
+  },
   '101 after the yes, later': (c) async {
     await c.record('document', 'wonLater');
     await c.t.scrollUntilVisible(find.byKey(const Key('action-after-yes')), 120, scrollable: find.byType(Scrollable).last);
     await c.tap(find.byKey(const Key('action-after-yes')));
     await c.shoot('planned');
+    if (find.byKey(const Key('step-job')).evaluate().isNotEmpty) await c.tap(find.byKey(const Key('step-job')));
     await c.t.ensureVisible(find.byKey(const Key('yes-job-days')));
     await c.tap(find.byKey(const Key('yes-job-days')));
     await c.shoot('other days');
@@ -456,6 +467,7 @@ final Map<String, Scene> scenes = <String, Scene>{
   },
   '97 comparing on a made quote': (c) async {
     await c.room('quotes');
+    await c.tap(find.byKey(const Key('room-quotes')));
     await c.tap(find.ancestor(of: find.text('Open'), matching: find.byWidgetPredicate((w) => '${w.key}'.contains('quote-row-'))).first);   // the ones on their way stand before it
     await c.settle(20);
     await c.shoot('the quote');
@@ -509,6 +521,7 @@ final Map<String, Scene> scenes = <String, Scene>{
   },
   '96 what goes with it': (c) async {
     await c.room('quotes');
+    await c.tap(find.byKey(const Key('room-quotes')));
     await c.tap(find.byKey(const Key('quotes-add')));
     await c.t.enterText(find.byKey(const Key('maker-find')), 'weath');
     await c.settle();

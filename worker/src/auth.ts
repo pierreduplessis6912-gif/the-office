@@ -904,6 +904,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/evidence$/, anyOf: ["can_manage_invoices", "can_know_materials", "can_make_quotes", "can_know_expense_totals", "can_know_supplier_balances"] },   // a photo kept with a delivery or a paper: whoever may see the record it belongs to (checked for that one photo when it runs)
   { method: "GET", path: /^\/engine\/papers$/, anyOf: ["can_manage_invoices", "can_know_materials", "can_make_quotes", "can_know_expense_totals", "can_know_supplier_balances"] },   // the list holds only what this member may see (papers.ts)
   { method: "GET", path: /^\/engine\/receivables$/, anyOf: ["can_know_debtors"] },
+  { method: "GET", path: /^\/engine\/quotes\/path$/, anyOf: ["can_know_debtors"] },   // everybody from quote to paid: quotes and money in one line, so only for whoever may see what is owed; the read asks for both again
   // Finding customers and suppliers (the engine's parties.find): the same people who may read receivables; the contract checks its own engine permission (party.read) again.
   { method: "GET", path: /^\/engine\/parties$/, anyOf: ["can_know_debtors"] },
   { method: "GET", path: /^\/engine\/business$/, anyOf: ["can_manage_settings"] },
