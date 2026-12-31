@@ -236,7 +236,7 @@ void main() {
     final api = _CompareApi(fixtures, _answer(<Object?>[_original, _vinyl]));
     await _open(tester, api);
     expect(find.byKey(const Key('margin-dial')), findsOneWidget);
-    expect(tester.widget<Text>(find.byKey(const Key('margin-value'))).data, '37.2');
+    expect(tester.widget<Text>(find.byKey(const Key('margin-value'))).data, '37.2%');
     await tester.tap(find.byKey(const Key('margin-plus')));
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
@@ -320,7 +320,7 @@ void main() {
     await tester.tap(find.byKey(const Key('reprice-open')));
     await tester.pump();
     expect(find.byKey(const Key('reprice-panel')), findsOneWidget);
-    expect(tester.widget<Text>(inPanel('margin-value')).data, '48.7');
+    expect(tester.widget<Text>(inPanel('margin-value')).data, '48.7%');
   });
 
   testWidgets('turning the dial on the quote asks the engine what the quote would be and records nothing', (tester) async {

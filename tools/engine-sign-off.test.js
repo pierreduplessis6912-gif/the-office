@@ -1,0 +1,55 @@
+// THE CUSTOMER AND THE FINISHED WORK (docs/decisions/sign-off.md). Pinned: the page is there only once the work is done, behind the paper's own link, and ends with it; their word is recorded with no actor and changes no figure; something that is not right is a held snag; the way to rate is the same for the happy and the unhappy; a post needs their yes, and never holds their name.
+const kit = require('./engine-kit.js');
+
+module.exports = kit.guard('sign-off', async ({ check }) => {
+  const J = JSON.stringify, eng = kit.loadEngine(), { facts } = eng, auth = kit.bundle('auth.ts', 'so-a'), contracts = kit.bundle('capability-contract.ts', 'so-c'), outer = kit.bundle('engine-print.ts', 'so-o'), short = kit.bundle('short-links.ts', 'so-l'), S = kit.bundle('engine/sign-off.ts', 'so-s'), integrity = kit.bundle('engine/integrity.ts', 'so-i'), B = kit.bundle('engine/business.ts', 'so-b'), cards = kit.bundle('engine/held-card.ts', 'so-h');
+  const w = kit.makeWorld(); w.configure({ mode: 'engine', available: eng.capabilities.CAPABILITY_IDS, currency: 'ZAR' }); w.env.SESSION_SECRET = 's'.repeat(40);
+  const vault = new Map(); w.env.OFFICE_VAULT = { get: async (k) => (vault.has(k) ? { arrayBuffer: async () => new Uint8Array(vault.get(k)).slice().buffer } : null), put: async (k, v) => { vault.set(k, v); } };
+  const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 }, owner = { email: 'owner@example.com', caps: auth.ROLE_CAPABILITIES.owner }, row = (sql, ...b) => w.env.OFFICE_DB.prepare(sql).bind(...b).first(), all = async (sql) => (await w.env.OFFICE_DB.prepare(sql).all()).results;
+  const confirm = async (id) => { const a = await row('SELECT id, type, payload FROM pending_actions WHERE id = ?', id); return contracts.executeThroughContract(w.env, contracts.contractForHeldType(a.type), a, owner); };
+  const doIt = async (capability, payload) => { const h = await contracts.proposeCapability(w.env, { capability, payload, transcript: 't', member: owner }); if (h.status !== 'held') throw new Error(`${capability}: ${J(h)}`); const r = await confirm(h.actionId); return r.body.outcome ?? r.body; };
+  const today = eng.capabilities.businessToday(), ward = (await facts.recordParty(w.env, { kind: 'person', name: 'Mrs Ward', roles: ['customer'], contact: { phone: '082 555 0101', address: '12 Palm Road' } }, CTX)).id;
+  const q = (await doIt('quotation.create', { partyId: ward, issuedOn: today, currency: 'ZAR', lines: [{ description: 'Oak vinyl', quantityMilli: 1000, unit: 'm2', unitPriceMinor: 100000, taxBp: 1500 }] })).documentId; await doIt('quotation.accept', { quotationId: q });
+  const jobId = (await doIt('job.create', { partyId: ward, description: 'Oak <b>vinyl</b> for Mrs Ward', quotationId: q, scheduledOn: today })).jobId, inv = (await doIt('quotation.invoice', { quotationId: q, part: 'full' })).documentId;
+  const photo = async (of, n) => { const key = `engine-captures/evidence/${n}.jpg`; vault.set(key, [0xff, 0xd8, n]); const id = (await row("INSERT INTO captures (raw_text, r2_key) VALUES ('[photo]', ?) RETURNING id", key)).id; await facts.setJobPhoto(w.env, { jobId, photoId: id, of }, CTX); return id; };
+  await photo('before', 1); await photo('during', 2); const a1 = await photo('after', 3); await photo('after', 4);
+
+  const share = async () => (await (await outer.handlePrintDoor(w.env, new URL(`https://x.example/engine/export/share?record=document/${inv}`), owner)).json()).result, AGENT = 'Mozilla/5.0 Chrome/126.0';
+  // exactly as the front door does it: the short address, what it stands for, and the page
+  const told = []; const visit = async (address, form) => { const r = await short.expand(new Request(address, form ? { method: 'POST', headers: { 'User-Agent': AGENT }, body: (() => { const f = new FormData(); for (const [k, v] of Object.entries(form)) f.set(k, v); return f; })() } : { headers: { 'User-Agent': AGENT } }), w.env); if (!r) return new Response('', { status: 404 }); return outer.handleSharedPage(w.env, new URL(r.url), AGENT, { method: r.method, short: r.headers.get('X-Short-Link'), form: () => r.formData(), work: (id, said) => told.push(said.say) }); };
+  let link = await share(); check(!/finished work/.test(link.message) && (await visit(`${link.url}/work`)).status === 404, 'before the work is done there is no such page, and the message says nothing of it');
+  await doIt('job.complete', { jobId }); link = await share();
+  check(link.message.includes(`${link.url}/work`) && link.message.indexOf('/work') < link.message.length && /still to be paid/.test(link.message), `the invoice goes at once, and leads to the photos and the sign-off (${link.message})`);
+  const page = async () => (await visit(`${link.url}/work`)).text(), first = await visit(`${link.url}/work`), html = await first.text(), csp = first.headers.get('Content-Security-Policy');
+  check(first.status === 200 && /Are you happy with the work\?/.test(html) && !/<b>vinyl/.test(html) && /value="Mrs Ward"/.test(html) && !/Rate us/.test(html) && !/May we show/.test(html), 'it asks the one thing first, and every word is escaped');
+  check(/default-src 'none'/.test(csp) && /img-src 'self'/.test(csp) && (html.match(/<script/g) || []).length === 1 && html.includes(`nonce="${(csp.match(/nonce-([0-9a-f]{32})/) || [])[1]}"`), `nothing is loaded from elsewhere (${csp})`);
+  const pic = async (n) => { const r = await visit(`${link.url}/work/${n}`); return r.status === 200 ? new Uint8Array(await r.arrayBuffer())[2] : r.status; }; check(await pic(0) === 1 && await pic(1) === 3 && await pic(2) === 4 && await pic(3) === 404, 'the first photo from before and those from after, and none from during');
+
+  // ---- something is not right
+  const bad = await visit(`${link.url}/work`, { say: 'fix', note: ' ' }); check(bad.status === 422 && /in a few words/.test(await bad.text()) && told.length === 0, 'nothing said is asked again');
+  const went = await visit(`${link.url}/work`, { say: 'fix', note: 'The strip at the door is loose' }), held = await all("SELECT * FROM pending_actions WHERE type = 'engine.job.snag_raise' AND status = 'pending'");
+  check(went.status === 303 && went.headers.get('Location').endsWith('/work') && held.length === 1 && J(told) === '["fix"]' && (await row("SELECT actor_email FROM eng_event WHERE type = 'job.signoff_problem'")).actor_email === null, 'it waits as a snag for a person to approve');
+  await visit(`${link.url}/work`, { say: 'fix', note: 'The strip at the door is loose' }); check((await all("SELECT id FROM pending_actions WHERE type = 'engine.job.snag_raise'")).length === 1, 'said twice, it is there once');
+  check(/You told us: The strip at the door is loose/.test(await page()) && !/Rate us on Google/.test(await page()), 'the page says so; with no Google link there is nothing to rate');
+  for (const [v, ok] of [['https://g.page/r/abc/review', true], ['https://maps.app.goo.gl/x1', true], ['https://www.google.co.za/maps/place/x', true], ['http://g.page/r/abc', false], ['https://google.com.evil.example/x', false], ['https://evil.example/?google.com', false], ['javascript:alert(1)', false]]) check(B.checkProfileChange({ reviewLink: v }).ok === ok, `${ok ? 'taken' : 'refused'} as a Google link: ${v}`);
+  await doIt('business.profile.set', { reviewLink: 'https://g.page/r/abc/review' }); const rate = (h) => (h.match(/<section><h2>Would you rate us[\s\S]*?<\/section>/) || [''])[0], unhappy = rate(await page()); check(/https:\/\/g\.page\/r\/abc\/review/.test(unhappy), 'somebody who is not happy may rate too');
+
+  // ---- happy, and may it be shown
+  check((await visit(`${link.url}/work`, { say: 'show', allowed: 'yes' })).status === 303 && (await S.signOffOf(w.env, jobId)).show === true, 'their yes to showing'); await visit(`${link.url}/work`, { say: 'show', allowed: 'no' });
+  await visit(`${link.url}/work`, { say: 'happy', name: '  Thandi   Ward ' }); await visit(`${link.url}/work`, { say: 'happy', name: 'Somebody else' });
+  let s = await S.signOffOf(w.env, jobId), h = await page(); check(s.signedBy === 'Thandi Ward' && s.signedOn === today && s.show === false && s.showBy === 'customer' && /Signed off by Thandi Ward/.test(h), `signed once, in their own name, and their no counts (${J(s)})`);
+  check(rate(h) === unhappy, 'the way to rate is word for word the same for the happy and the unhappy');
+  const reads = async (m = owner) => { const o = await eng.operations.invokeRead(w.env, m, 'job.signoff', { jobId }); return o.status === 'ok' ? o.result : o; }; let r = await reads();
+  check(r.sendWith === inv && r.done && r.words.length === 3 && !/Ward|<b>|Palm/.test(J(r.words.map((x) => x.replace(/<\/?b>/g, '')))) && r.after.includes(a1), `the words for a post never hold their name (${J(r.words)})`);
+  const act = async (v, email = 'owner@example.com') => { const c = S.checkShowAct(v); if (!c.ok) return c.reason; try { await S.actShow(w.env, c.value, email); return ''; } catch (e) { return e.message; } };
+  check(/has not said/.test(await act({ jobId, where: 'facebook', photoIds: [a1] })), 'without their yes nothing is noted as shown'); check(await act({ jobId, allowed: true }) === '' && (await S.signOffOf(w.env, jobId)).showBy === 'member', 'a member who asked them says so, in their own name');
+  check(await act({ jobId, where: 'whatsapp', photoIds: [a1] }) === '' && /not kept with this job/.test(await act({ jobId, where: 'whatsapp', photoIds: [999] })) && /Say which job/.test(await act({ jobId, where: 'twitter', photoIds: [a1] })) && (await reads()).shown.length === 1, 'where it went is noted, for its own photos only');
+  check(S.whatToShow('Lounge floor for the Ward family, 12 Palm Road', 'Mrs Ward') === 'Lounge floor for the family' || !/Ward|Palm/.test(S.whatToShow('Lounge floor for the Ward family, 12 Palm Road', 'Mrs Ward')), `no name and no address (${S.whatToShow('Lounge floor for the Ward family, 12 Palm Road', 'Mrs Ward')})`); check(S.whatToShow("Ward's", 'Mrs Ward') === '' && /^Another job/.test(S.postWords('', 0)[0]), 'with nothing left the words are general');
+
+  // ---- the end of it
+  const book = J((await reads()).signedBy) && (await integrity.verifyIntegrity(w.env)).problems; check(book.length === 0, `the books agree (${J(book)})`);
+  const snagCard = (await cards.withCards(w.env, [{ ...held[0], payload: JSON.parse(held[0].payload) }], owner.caps, owner.email))[0].card; check(/strip at the door/.test(J(snagCard)), 'the card of the snag says what they said'); await confirm(held[0].id);
+  check(auth.ROUTE_RULES.some((x) => x.method === 'POST' && x.path.test('/engine/jobs/show')) && auth.ROUTE_RULES.some((x) => x.method === 'GET' && x.path.test('/engine/jobs/signoff')), 'the ways to it are open');
+  await outer.handleShareRevoke(new Request('https://x.example/engine/shares/revoke', { method: 'POST', body: J({ documentId: inv }) }), w.env, owner); check((await visit(`${link.url}/work`)).status === 404 && (await visit(`${link.url}/work`, { say: 'show', allowed: 'yes' })).status === 404, 'the link is stopped: this page is stopped with it');
+});
+if (require.main === module) kit.standalone(module.exports);

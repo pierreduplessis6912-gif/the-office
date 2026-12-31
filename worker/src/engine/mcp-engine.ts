@@ -112,6 +112,7 @@ const HINTS: Record<string, string> = {
   "quotes.photos": "no params: the photos that can go on a quotation: finished work the owner may show, and each product's sample.",
   "quotes.material": "params {quotationId, vat?, choose?}: what an accepted quotation needs, how much of it is in stock, kept or coming, what is still to be ordered and from which supplier at what price, and the orders already made for it.",
   "weather.find": "params {on?: YYYY-MM-DD}: the weather at the business for the coming days from MET Norway, and which jobs outside the rain falls on, with a dry day for each.",
+  "job.signoff": "params {jobId}: what the customer said of the finished work: signed off by whom, what is not right, whether the photos may be shown, and the words for a post.",
   "jobs.week": "params {from?: YYYY-MM-DD}: the week, who is where: the people, their jobs and days off, the rain, and the jobs with no day yet.",
   "jobs.now": "no params: the jobs that need somebody now: to answer (is it finished, no day yet, a snag, material on its way), late, and today.",
   "quotes.path": "no params: everybody from quote to paid, by where they stand (waiting for a yes, the deposit, the material, the work, the last payment, paid this month), with what is still to come and who waits for somebody.",

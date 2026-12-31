@@ -97,6 +97,14 @@ async function main() {
   const theirs = (await call('GET', `/engine/export/share?record=document/${asked}`)).body.result?.url, proof = new FormData(); proof.set('proof', new Blob([fs.readFileSync(require('path').join(__dirname, 'ash.jpg'))], { type: 'image/jpeg' }), 'proof.jpg');
   if (theirs) { const u = new URL(theirs), r = await fetchIt(u.pathname.startsWith('/d/') ? `${u.pathname}/paid` : `${u.pathname}${u.search}&paid=1`, { method: 'POST', body: proof, redirect: 'manual' }); if (![200, 303].includes(r.status)) missed.push(`their word that it is paid: ${r.status}`); } else missed.push('the link of the deposit');
 
+  // a finished job with photos from before and after, its invoice, and a customer who signed it off and may be shown
+  ids.finished = await job('Oak vinyl in the main bedroom', naidoo, day(-2)); await step('the work is done', 'job.complete', { jobId: ids.finished });
+  for (const [file, of] of [['ash.jpg', 'before'], ['oak.jpg', 'after']]) {
+    const form = new FormData(); form.set('photo', new Blob([fs.readFileSync(path.join(__dirname, file))], { type: 'image/jpeg' }), file); form.set('intent', 'evidence');
+    const kept = await fetchIt('/engine/capture/photo', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form }).then((r) => r.json()).catch((e) => ({ error: String(e) })), r = await call('POST', '/engine/jobs/photo', { jobId: ids.finished, photoId: kept.captureId, of }); if (r.status !== 200) missed.push(`job photo ${file}: ${JSON.stringify([kept, r.body]).slice(0, 200)}`);
+  }
+  await call('POST', '/engine/jobs/show', { jobId: ids.finished, allowed: true });
+
   ids.order = await step('order', 'purchase_order.create', { supplierId: floornet, orderedOn: day(-6), currency: 'ZAR', lines: [line('Click vinyl plank, natural weathered oak, 5 mm', 120, 'm2', 243.5), line('Adhesive', 6, 'tub', 350)] }, ['orderId', 'documentId', 'id']);
   ids.bill = await step('bill', 'supplier_invoice.record', { supplierId: floornet, invoicedOn: day(-40), dueOn: day(-10), currency: 'ZAR', supplierInvoiceNumber: 'INV-2026/00418-KZN', category: 'materials', taxInvoiceHeld: true, lines: [{ description: 'Underlay, 10 rolls', quantityMilli: 10000, unit: 'roll', unitPriceMinor: 93000, taxBp: 1500 }] }, ['billId', 'documentId', 'id']);
   ids.expense = await step('expense', 'expense.record', { supplierId: buildit, incurredOn: day(-2), method: 'card', category: 'materials', currency: 'ZAR', amountsIncludeTax: true, taxInvoiceHeld: true, amountPaidMinor: 48650, lines: [{ description: 'Screws, masking tape and two tubes of silicone', amountMinor: 48650, taxBp: 1500 }] }, ['expenseId', 'documentId', 'id']);

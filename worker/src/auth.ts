@@ -948,6 +948,8 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/reports\/aged-receivables$/, anyOf: ["can_know_debtors"] },
   { method: "GET", path: /^\/engine\/reports\/aged-payables$/, anyOf: ["can_manage_invoices", "can_know_supplier_balances"] },
   { method: "GET", path: /^\/engine\/reports\/job-profit$/, anyOf: ["can_know_jobs"] },
+  { method: "GET", path: /^\/engine\/jobs\/signoff$/, anyOf: ["can_know_jobs"] },   // what the customer said of finished work
+  { method: "POST", path: /^\/engine\/jobs\/show$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },   // whether its photos may be shown, and that they were
   { method: "GET", path: /^\/engine\/jobs\/week$/, anyOf: ["can_know_jobs"] },   // the week, who is where
   { method: "GET", path: /^\/engine\/weather$/, anyOf: ["can_know_jobs"] },   // the coming days, and the jobs outside the rain falls on
   { method: "GET", path: /^\/engine\/jobs\/now$/, anyOf: ["can_know_jobs"] },   // the jobs that need somebody now; it only reads what the list of jobs holds

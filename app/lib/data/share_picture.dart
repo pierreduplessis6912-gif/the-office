@@ -14,3 +14,17 @@ Future<bool> sharePicture(Uint8List picture, String words, String fileName) asyn
     return false;
   }
 }
+
+/// What became of a post that was handed to the share screen: an app took it, the screen was closed, or there is none.
+enum Shared { sent, closed, none }
+
+typedef PostSharer = Future<Shared> Function(Uint8List picture, String words, String fileName);
+
+Future<Shared> sharePost(Uint8List picture, String words, String fileName) async {
+  try {
+    final r = await SharePlus.instance.share(ShareParams(files: <XFile>[XFile.fromData(picture, mimeType: 'image/png', name: fileName)], fileNameOverrides: <String>[fileName], text: words));
+    return r.status == ShareResultStatus.dismissed ? Shared.closed : Shared.sent;
+  } catch (_) {
+    return Shared.none;
+  }
+}

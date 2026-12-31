@@ -933,6 +933,13 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [2. The months, the sentence and the ruler](docs/decisions/jobs-week.md) (new)
 - [3. Not built](docs/decisions/jobs-week.md) (new)
 
+### [sign-off](docs/decisions/sign-off.md): Finished work: the customer's sign-off, the rating on Google and the post (4 sections, listed 2027-01-01)
+
+- [1. What Pierre decided](docs/decisions/sign-off.md) (new)
+- [2. The customer's page](docs/decisions/sign-off.md) (new)
+- [3. The post](docs/decisions/sign-off.md) (new)
+- [4. Not built](docs/decisions/sign-off.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

@@ -5,6 +5,7 @@ import { getRoleCapabilities, getSessionToken, readSessionPayload } from "./auth
 import { forgetPush, pushDevices, recordDevice, savePush } from "./devices";
 import { permissionsFor, type EnginePermission } from "./engine/permissions";
 import { saidYes } from "./engine/quote-door";
+import { workNews, type Said } from "./engine/sign-off";
 import { paidNews } from "./engine/pay-claims";
 import type { Env } from "./types";
 
@@ -89,6 +90,11 @@ export async function tellSaidPaid(env: Env, documentId: number): Promise<number
   if (!account(env)) return 0;
   const n = await paidNews(env, documentId); if (!n) return 0;
   return tell(env, "payment.record", { title: `${n.customer} says they paid`, body: `Invoice #${n.number}. Look in your bank before you approve it.`, open: n.open, id: n.id });
+}
+/** What a customer said of finished work (engine/sign-off.ts). */
+export async function tellOfWork(env: Env, documentId: number, said: Said): Promise<number> {
+  if (!account(env)) return 0;
+  const n = await workNews(env, documentId, said); return n ? tell(env, "job.manage", { title: n.title, body: n.body, open: said.say === "fix" ? "approve" : "job", id: n.jobId }) : 0;
 }
 /** Whether an approved action changed them. */
 export const changesBank = (action: { type: string; payload: unknown }): boolean => action.type === "engine.business.brand.set" && /"bank(Accounts|Details)"/.test(String(action.payload));

@@ -16,6 +16,8 @@ import '../data/job_photos.dart' show JobPhotoApi;
 import '../data/papers.dart';
 import '../data/place.dart';
 import '../data/orb_asker.dart';
+import '../data/sign_off.dart' show SignOffApi;
+import '../features/finished/finished_card.dart';
 import '../features/quoting/after_yes_page.dart';
 import '../features/stock/snag_card.dart';
 import '../features/stock/stock_acts.dart';
@@ -136,6 +138,7 @@ class _JobView extends StatelessWidget {
                 if (quote != null) OutlinedButton.icon(key: const Key('job-next'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: api, quotationId: quote.id))), icon: const Icon(Icons.checklist, size: 18), label: const Text('Material and money')),
               ]),
             ),
+          if (api is SignOffApi && (j.workDone || j.status == 'done')) FinishedCard(api: api, jobId: j.id),
           if (j.openSnagList.isNotEmpty) ...[
             _heading('OPEN SNAGS'),
             for (final s in j.openSnagList) SnagCard(api: api, jobId: j.id, customer: j.customer, snag: s, onChanged: onChanged),

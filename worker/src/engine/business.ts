@@ -16,14 +16,16 @@ import { allBills } from "./bills";
 
 export interface BusinessProfile { legalName?: string; tradingName?: string; address?: string; vatRegistered?: boolean; vatNumber?: string; companyRegistrationNumber?: string;
   /** The exact spot, "latitude,longitude": where Directions on the business card go. Shown to nobody unless the business shows its address (card.ts). */
-  mapPin?: string }
+  mapPin?: string;
+  /** Where customers rate the business on Google: pasted once, shown to every customer alike on the page of finished work (sign-off.ts). */
+  reviewLink?: string }
 export type ProfileChange = { [K in keyof BusinessProfile]?: BusinessProfile[K] | null };
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 const parse = (s: string): Record<string, unknown> => { try { const v = JSON.parse(s); return isObj(v) ? v : {}; } catch { return {}; } };
 
-export const PROFILE_FIELDS = ["legalName", "tradingName", "address", "vatRegistered", "vatNumber", "companyRegistrationNumber", "mapPin"] as const;
+export const PROFILE_FIELDS = ["legalName", "tradingName", "address", "vatRegistered", "vatNumber", "companyRegistrationNumber", "mapPin", "reviewLink"] as const;
 export const ABRIDGED_LIMIT_MINOR = 500000;   // R5,000.00 VAT-inclusive: above it a full tax document needs the recipient's details
 
 // ---- validation (pure) -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -42,6 +44,7 @@ export function checkProfileChange(v: unknown): Checked<ProfileChange> {
     const t = x.trim().replace(/\s+/g, " ");
     if (k in TEXT && t.length > TEXT[k]) return { ok: false, reason: `${k} must be at most ${TEXT[k]} characters` };
     if (k === "mapPin") { const pin = mapPin(t); if (!pin) return { ok: false, reason: "mapPin must be a spot on the map, like -28.783112,32.037654" }; out.mapPin = pin; continue; }
+    if (k === "reviewLink") { if (t.length > 500 || !/^https:\/\/(?:g\.page|goo\.gl|maps\.app\.goo\.gl|share\.google|(?:[a-z]+\.)?google\.(?:com|co\.za|[a-z]{2,3}(?:\.[a-z]{2})?))\/\S+$/i.test(t)) return { ok: false, reason: "reviewLink must be the address Google gives for your reviews, beginning with https://g.page/ or https://maps.app.goo.gl/" }; out.reviewLink = t; continue; }
     if (k === "vatNumber" && !/^4\d{9}$/.test(t)) return { ok: false, reason: "vatNumber must be 10 digits beginning with 4 (a South African VAT registration number)" };
     if (k === "companyRegistrationNumber" && !/^\d{4}\/\d{6}\/\d{2}$/.test(t)) return { ok: false, reason: "companyRegistrationNumber must look like 2019/123456/07" };
     (out as Record<string, unknown>)[k] = t;

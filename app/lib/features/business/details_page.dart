@@ -19,7 +19,7 @@ class BusinessDetailsPage extends StatefulWidget {
 }
 
 class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
-  final TextEditingController _name = TextEditingController(), _trading = TextEditingController(), _reg = TextEditingController(), _vat = TextEditingController();
+  final TextEditingController _name = TextEditingController(), _trading = TextEditingController(), _reg = TextEditingController(), _vat = TextEditingController(), _review = TextEditingController();
   late final WhereChoice _address = WhereChoice(locate: widget.locate)..addListener(_changed);
   BusinessDetails? _on;
   bool _loading = true, _busy = false, _registered = false;
@@ -33,7 +33,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _trading, _reg, _vat]) {
+    for (final c in <TextEditingController>[_name, _trading, _reg, _vat, _review]) {
       c.dispose();
     }
     _address.dispose();
@@ -60,11 +60,12 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       _address.start(d.address, d.pin);
       _reg.text = d.registration;
       _vat.text = d.vat;
+      _review.text = d.review;
       _registered = d.vatRegistered;
     });
   }
 
-  BusinessDetails get _now => BusinessDetails(name: _name.text, trading: _trading.text, address: _address.address, registration: _reg.text, vat: _vat.text, vatRegistered: _registered, pin: _address.pin);
+  BusinessDetails get _now => BusinessDetails(name: _name.text, trading: _trading.text, address: _address.address, registration: _reg.text, vat: _vat.text, vatRegistered: _registered, pin: _address.pin, review: _review.text);
 
   Future<void> _save() async {
     final on = _on;
@@ -101,6 +102,9 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       _box('trading', 'Trading name, if it is different', _trading),
       WhereField(fieldKey: const Key('details-address'), choice: _address, api: widget.api, label: 'Business address', help: 'It is on your invoices. Your card shows it only if you say so there.', outlined: true),
       Padding(padding: const EdgeInsets.only(top: 4), child: Text(_address.pin == null ? 'No exact spot yet, so maps may stop close by.' : 'Directions on your business card go exactly there.', key: const Key('details-pin'), style: _quiet)),
+      const Padding(padding: EdgeInsets.only(top: 26, bottom: 4), child: Text('Ratings on Google', style: _head)),
+      const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('On your Google business profile choose to ask for reviews, and copy the link it gives you. Every customer sees it on the page of their finished work, happy or not: Google asks that of everybody.', style: _quiet)),
+      TextField(key: const Key('details-review'), controller: _review, keyboardType: TextInputType.url, autocorrect: false, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Your Google rating link', hintText: 'https://g.page/r/...')),
       const Padding(padding: EdgeInsets.only(top: 26, bottom: 4), child: Text('Registration', style: _head)),
       SwitchListTile(key: const Key('details-vat-on'), contentPadding: EdgeInsets.zero, value: _registered, onChanged: (v) => setState(() => _registered = v), title: const Text('Registered for VAT')),
       if (_registered) _box('vat', 'VAT number', _vat, type: TextInputType.number),

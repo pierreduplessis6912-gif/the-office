@@ -393,6 +393,23 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('sentence-over')));
     await c.shoot();
   },
+  '134 finished work': (c) async {
+    await c.record('job', 'finished');
+    await c.settle(20);
+    await c.shoot();
+    final post = find.byKey(const Key('finished-post'));
+    await c.t.ensureVisible(post);
+    await c.tap(post);
+    await c.settle(40);
+    await c.shoot('a post');
+    await c.lower();
+    await c.shoot('its words');
+    c.t.state<ScrollableState>(find.byType(Scrollable).last).position.jumpTo(0);
+    await c.settle();
+    await c.tap(find.byKey(const Key('post-place-2')));
+    await c.settle(40);
+    await c.shoot('a status');
+  },
   '128 the weather': (c) async {
     await c.room('weather');
     await c.settle(10);

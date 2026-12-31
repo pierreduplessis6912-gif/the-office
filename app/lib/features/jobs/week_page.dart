@@ -122,22 +122,24 @@ class _WeekListState extends State<WeekList> with ReloadOnChange<WeekList> {
     final head = !planned ? 'Who is where, from ${dayWords(w.from).replaceFirst(RegExp(r' \d{4}$'), '')}' : way?.says ?? '${_days(j, on)}${who.id == null ? ', nobody on it yet' : ' with ${who.name}'}.';
     final wet = planned && j.outside && w.days.any((d) => d.workMm != null && daysFrom(on, j.takes, j.weekends).contains(d.on));
     final under = !planned ? 'Tap a job, or slide it to another day or another person.' : way != null ? 'Slide it to an open spot.' : <String>['${j.customer}: ${plain(j.what)}.', if (who.id != null) wet ? 'Dry, and ${who.name} is free.' : '${who.name} is free.'].join(' ');
+    final line = MediaQuery.textScalerOf(context);
     return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 96), children: [
       Row(children: [
         IconButton(key: const Key('week-before'), tooltip: 'The week before', icon: const Icon(Icons.chevron_left), onPressed: _busy ? null : () => _go(-1)),
         Expanded(child: Text(w.today.compareTo(w.from) >= 0 && w.today.compareTo(addDays(w.from, 6)) <= 0 ? 'This week' : dayWords(w.from), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
         IconButton(key: const Key('week-after'), tooltip: 'The week after', icon: const Icon(Icons.chevron_right), onPressed: _busy ? null : () => _go(1)),
       ]),
-      Semantics(liveRegion: true, child: Text(head, key: const Key('week-says'), style: officeFigure(size: 25).copyWith(height: 1.2))),
+      // always room for two lines of each: the board must not move under the finger when the words change
+      ConstrainedBox(constraints: BoxConstraints(minHeight: line.scale(61)), child: Align(alignment: Alignment.bottomLeft, child: Semantics(liveRegion: true, child: Text(head, key: const Key('week-says'), style: officeFigure(size: 25).copyWith(height: 1.2))))),
       const SizedBox(height: 6),
-      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      ConstrainedBox(constraints: BoxConstraints(minHeight: line.scale(42)), child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (planned) Padding(padding: const EdgeInsets.only(top: 6, right: 9), child: Container(width: 10, height: 10, decoration: BoxDecoration(shape: BoxShape.circle, color: way == null ? OfficeColors.good : OfficeColors.ember))),
         Expanded(child: Text(under, key: const Key('week-why'), style: const TextStyle(fontSize: 15, color: OfficeColors.quiet, height: 1.35))),
-      ]),
-      if (_said != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_said!, key: const Key('week-said'), style: const TextStyle(fontSize: 15, height: 1.35))),
+      ])),
       if (_failed) const Padding(padding: EdgeInsets.only(top: 8), child: Text('This is from before: it could not be read again just now.', style: TextStyle(fontSize: 14, color: OfficeColors.care))),
       const SizedBox(height: 14),
       WeekBoard(week: w, picked: j, on: on, who: who, clash: way != null, onPick: _pick, onMove: (job, day, p) => setState(() { _job = job; _on = day; _who = p; })),
+      if (_said != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_said!, key: const Key('week-said'), style: const TextStyle(fontSize: 15, height: 1.35))),
       if (planned) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [

@@ -22,6 +22,8 @@ import { maySayPaid, payPage, sayPaid } from "./engine/pay-door";
 import { warningFor } from "./engine/pay-to";
 import { logCapture } from "./memory";
 import { MOST_BYTES, payHtml, proofKind } from "./pay-page";
+import { finishedWork } from "./engine-work";
+import { workBehind, type Said } from "./engine/sign-off";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
   const logo = env && model.brand.logo ? await logoBytes(env, model.brand.logo.key).catch(() => null) : null;
@@ -61,7 +63,9 @@ export async function handlePrintDoor(env: Env, url: URL, member: Member): Promi
     try { const o = await openShareLink(env, made.path); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* the link is worth sending without a picture */ }   // ready before the chat is open
     const sig = await signDocumentPath(env, made.path, CUSTOMER_LINK_TTL_MS);
     const long = `${made.path}?sig=${sig}`, short = await shorten(env, long, made.title, CUSTOMER_LINK_TTL_MS);
-    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message: made.to.message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
+    // the work is done: the same message leads to its photos and the sign-off first, and to the paper after it. The money does not wait for it (Pierre, 2026-12-31)
+    const work = Number.isSafeInteger(about) ? await workBehind(env, about) : null, message = work ? `${made.to.message}\n\nSee the finished work, and tell us if you are happy with it:\n${url.origin}${short ? `${short}/work` : `${long}&work=1`}\n\n${made.title}:` : made.to.message;
+    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
   }
   const asked = parsePrintAsk(url);
   if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });
@@ -128,9 +132,9 @@ async function invoicePage(env: Env, url: URL, model: PrintModel, documentId: nu
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
-export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null; said?: (documentId: number) => void; form?: () => Promise<FormData>; paid?: (documentId: number) => void } = {}): Promise<Response> {
+export async function handleSharedPage(env: Env, url: URL, userAgent: string | null = null, visit: { method?: string; short?: string | null; said?: (documentId: number) => void; form?: () => Promise<FormData>; paid?: (documentId: number) => void; work?: (documentId: number, said: Said) => void } = {}): Promise<Response> {
   const wantsPicture = url.searchParams.get("picture") === "1";
-  const part = wantsPicture || visit.method === "POST" || url.searchParams.has("photo") || url.searchParams.has("pdf");
+  const part = wantsPicture || visit.method === "POST" || url.searchParams.has("photo") || url.searchParams.has("shot") || url.searchParams.has("pdf");
   const o = await openShareLink(env, url.pathname, { userAgent: part ? null : userAgent });   // fetching the picture is not the customer opening the document
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   if (wantsPicture) {
@@ -138,6 +142,8 @@ export async function handleSharedPage(env: Env, url: URL, userAgent: string | n
     return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
+  // the page of the finished work, and what they say of it, is one more part of the same link (engine-work.ts)
+  if (url.searchParams.get("work") === "1" && !looksLikePreview(userAgent)) { const w = await finishedWork(env, url, o.model, o.documentId, o.shareId, visit); w.headers.set("X-Robots-Tag", "noindex, nofollow"); w.headers.set("Referrer-Policy", "no-referrer"); return w; }
   const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null, visit.said) : o.model.kind === "invoice" ? await invoicePage(env, url, o.model, o.documentId, o.shareId, visit) : null) ?? await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");

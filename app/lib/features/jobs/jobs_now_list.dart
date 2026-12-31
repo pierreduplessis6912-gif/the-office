@@ -6,10 +6,12 @@ import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/days_field.dart';
+import '../../core/ui/room_page.dart' show RoomActions, openForm;
 import '../../core/ui/segments.dart';
 import '../../data/jobs_now.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/job_actions.dart' show workIsDone;
+import '../../engine/job_form.dart';
 import '../../engine/job_page.dart' show openJob;
 
 class JobsNowList extends StatefulWidget {
@@ -105,6 +107,7 @@ class _JobsNowListState extends State<JobsNowList> with ReloadOnChange<JobsNowLi
         else ...[
           Text(_title(n), key: const Key('jobs-now-title'), style: officeFigure(size: 29)),
           const SizedBox(height: 14),
+          RoomActions([('New job', () => openForm(context, (close) => JobForm(api: widget.api, onClose: () { close(); _read(); })))]),
           Segments(keys: 'jobs-now', names: <String>['To answer ${n.asks}', 'Late ${n.lates}', 'Today ${n.todays}'], at: _at, onPick: (i) => setState(() { _chose = true; _at = i; _said = null; })),
           const SizedBox(height: 14),
           if (_said != null) Padding(padding: const EdgeInsets.only(bottom: 10), child: Text(_said!, key: const Key('jobs-now-said'), style: const TextStyle(fontSize: 15, height: 1.35))),

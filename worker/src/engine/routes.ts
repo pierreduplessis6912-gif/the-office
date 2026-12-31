@@ -1,5 +1,6 @@
 // The engine's own HTTP routes (/engine/*), a thin skin over the operation boundary: the route parses the request and calls the SAME function a test or an outside assistant would, then maps the answer to a status.
 // Authentication and the role gate have already run (auth.ts), the mode gate has already refused a legacy business (boundary.ts), and the member's permissions are the engine's, not the route's.
+import { actShow, checkShowAct } from "./sign-off";
 import { actOnReminder, remindFor } from "./reminder-acts";
 import { businessToday } from "./capabilities";
 import { periodOf } from "./story";
@@ -409,6 +410,13 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     }
   }
   // Photos to show with a quote (quote-photos.ts): what a person says about one is their own act, recorded at once and attributed; it changes no figure.
+  if (request.method === "GET" && path === "/engine/jobs/signoff") return answer(await invokeRead(env, member, "job.signoff", { jobId: Number(url.searchParams.get("id")) }));
+  // Whether finished work may be shown, and that it was (sign-off.ts): the member's own act, recorded at once and attributed; no figure changes.
+  if (request.method === "POST" && path === "/engine/jobs/show") {
+    const v = checkShowAct(await request.json().catch(() => null)); if (!v.ok) return Response.json({ error: "invalid_input", message: v.reason }, { status: 422 });
+    if (!permissionsFor(member.caps).has("job.manage")) return Response.json({ error: "not_permitted", message: "Showing finished work needs permission you do not have." }, { status: 403 });
+    try { return Response.json({ status: "ok", result: await actShow(env, v.value, member.email ?? "member") }); } catch (e) { if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) }); throw e; }
+  }
   if (request.method === "GET" && path === "/engine/jobs/week") return answer(await invokeRead(env, member, "jobs.week", url.searchParams.get("from") ? { from: url.searchParams.get("from") } : {}));
   if (request.method === "GET" && path === "/engine/weather") return answer(await invokeRead(env, member, "weather.find", {}));
   if (request.method === "GET" && path === "/engine/jobs/now") return answer(await invokeRead(env, member, "jobs.now", {}));
