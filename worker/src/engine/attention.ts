@@ -47,6 +47,8 @@ const daysBetween = (from: string, to: string): number => Math.round((Date.parse
 const rand = (minor: number): string => { const [whole, rest] = (Math.abs(minor) / 100).toFixed(2).split("."); return `${minor < 0 ? "-" : ""}R${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${rest}`; };   // as every other amount in The Office is written
 const ago = (days: number): string => days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
+/** A snag may stay open after the work is done and invoiced, so it must not be forgotten: after this many days it goes above bills and late jobs, under only a payment to look at and a yes that waits (Pierre, 2026-12-31: "we hardly ever leave things to get worse"). */
+const SNAG_WAITS_DAYS = 3;
 const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "material_short", "sale_owed", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
@@ -57,7 +59,7 @@ export async function recordedDueOn(env: Env, documentId: number): Promise<strin
 
 export async function attentionItems(env: Env, viewer: ViewerContext, today: string): Promise<AttentionItem[]> {
   const may = (capability: string, permission: string) => viewer.available.has(capability) && (viewer.perms as ReadonlySet<string>).has(permission);
-  const out: AttentionItem[] = [];
+  const out: AttentionItem[] = [], waited = new Set<AttentionItem>();
 
   if (may("invoices.find", "receivables.read")) {
     for (const p of await allProfiles(env)) {
@@ -89,7 +91,10 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     for (const j of await allJobs(env, { status: "any" }, today)) {
       if (j.status === "cancelled") continue;
       if (j.overdue && !asked.has(j.id)) out.push({ kind: "job_overdue", title: `${j.partyName}: ${j.description} is overdue`, detail: `${j.endsOn ? "Its last day was" : "It was set for"} ${lastDay(j)}, ${daysBetween(lastDay(j) as string, today)} days ago, and is not done.`, ref: { kind: "job", id: j.id }, dueOn: lastDay(j), amountMinor: null });
-      for (const s of j.snags) if (s.open) out.push({ kind: "job_snag", title: `${j.partyName}: ${j.description} has a snag`, detail: s.note, ref: { kind: "job", id: j.id }, dueOn: null, amountMinor: null });
+      for (const s of j.snags) if (s.open) {
+        const age = daysBetween(s.on, today), item: AttentionItem = { kind: "job_snag", title: `${j.partyName}: ${j.description} has a snag`, detail: age > 0 ? `${s.note.replace(/\.$/, "")}. Noted ${ago(age)}.` : s.note, ref: { kind: "job", id: j.id }, dueOn: null, amountMinor: null };
+        if (age >= SNAG_WAITS_DAYS) waited.add(item); out.push(item);
+      }
     }
   }
 
@@ -186,5 +191,6 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     }
   }
 
-  return out.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || (b.amountMinor ?? 0) - (a.amountMinor ?? 0));
+  const rank = (i: AttentionItem) => ORDER.indexOf(i.kind === "job_snag" && waited.has(i) ? "material_short" : i.kind);
+  return out.sort((a, b) => rank(a) - rank(b) || (a.dueOn ?? "9999").localeCompare(b.dueOn ?? "9999") || (b.amountMinor ?? 0) - (a.amountMinor ?? 0));
 }

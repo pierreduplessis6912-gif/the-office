@@ -45,8 +45,8 @@ class _JApi extends FixtureEngineApi {
 }
 
 const _held = EngineResponse(200, <String, Object?>{'status': 'held', 'actionId': 7, 'message': 'Waiting for approval.'});
-Map<String, Object?> _job(int id, String what, {String? on, bool overdue = false, String? who, String? site, Map<String, Object?>? money, List<Object?>? snags}) => <String, Object?>{
-      'id': id, 'partyId': 3, 'partyName': 'Mokoena', 'description': what, 'siteAddress': site, 'reference': null, 'scheduledOn': on, 'assigneeId': null, 'assigneeName': who, 'status': 'open', 'overdue': overdue, 'snags': snags ?? <Object?>[], 'openSnags': (snags ?? <Object?>[]).where((s) => s is Map && s['open'] == true).length, 'money': money ?? <String, Object?>{'quotedMinor': 0, 'invoicedMinor': 0, 'paidMinor': 0, 'spentMinor': 0, 'leftOverMinor': 0, 'linked': 0},
+Map<String, Object?> _job(int id, String what, {String? on, bool overdue = false, String? who, String? site, Map<String, Object?>? money, List<Object?>? snags, bool workDone = false}) => <String, Object?>{
+      'id': id, 'partyId': 3, 'partyName': 'Mokoena', 'description': what, 'siteAddress': site, 'reference': null, 'scheduledOn': on, 'assigneeId': null, 'assigneeName': who, 'status': 'open', 'markedDone': workDone, 'overdue': overdue, 'snags': snags ?? <Object?>[], 'openSnags': (snags ?? <Object?>[]).where((s) => s is Map && s['open'] == true).length, 'money': money ?? <String, Object?>{'quotedMinor': 0, 'invoicedMinor': 0, 'paidMinor': 0, 'spentMinor': 0, 'leftOverMinor': 0, 'linked': 0},
     };
 final _jobs = _ok(<String, Object?>{
   'jobs': [
@@ -293,6 +293,17 @@ void actionTests() {
     expect(api.proposed.last['capability'], 'job.complete');
     expect(api.proposed.last['payload'], <String, Object?>{'jobId': 1});
     expect(find.text('Sent. It is waiting under Approve.'), findsOneWidget);
+  });
+
+  testWidgets('work that is done with a snag open stands on its own, first, and cannot be marked done again', (tester) async {
+    final api = _AApi(fixtures, _held, _ok(<String, Object?>{'jobs': [_job(2, 'Bedroom blinds', on: '2026-11-12', overdue: true), _job(1, 'Lounge floor', on: '2026-11-10', workDone: true, snags: [<String, Object?>{'id': 31, 'note': 'Scratch near the door', 'open': true}])], 'count': 2}));
+    await _room(tester, api);
+    expect(find.text('Work done, still to fix'), findsOneWidget);
+    expect(tester.getTopLeft(find.byKey(const Key('job-row-1'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('job-row-2'))).dy));
+    await tester.tap(find.byKey(const Key('job-menu-1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('job-menu-1-done')), findsNothing);
+    expect(find.byKey(const Key('job-menu-1-closeSnag')), findsOneWidget);
   });
 
   testWidgets('note a snag sends the note and an empty one is not sent', (tester) async {

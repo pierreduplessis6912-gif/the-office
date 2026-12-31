@@ -130,7 +130,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
                   final said = await runJobAction(context, widget.api, j, a);
                   if (said != null && mounted) setState(() => _said = said);
                 },
-                itemBuilder: (_) => [for (final a in JobAction.values) PopupMenuItem<JobAction>(key: Key('job-menu-${j.id}-${a.name}'), value: a, child: Text(jobActionLabel(a)))],
+                itemBuilder: (_) => [for (final a in jobActionsFor(j)) PopupMenuItem<JobAction>(key: Key('job-menu-${j.id}-${a.name}'), value: a, child: Text(jobActionLabel(a)))],
               ),
             Text(j.scheduledOn.isEmpty ? 'No date yet' : jobDaysWords(j.scheduledOn, j.endsOn, year: false), key: Key('job-days-${j.id}'), style: j.overdue ? const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w600) : null),
             if (j.overdue) const Text('Overdue', style: TextStyle(fontSize: 12, color: Color(0xFFB3261E))),
@@ -157,9 +157,10 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
     final ended = finding && !_showDone ? rows.where((j) => j.status != 'open').toList() : const <JobEntry>[], open = ended.isEmpty ? rows : rows.where((j) => j.status == 'open').toList();
     final overdue = (open.where((j) => j.overdue).toList()..sort((a, b) => b.scheduledOn.compareTo(a.scheduledOn)));   // the newest first
     final late = _allLate || finding || overdue.length <= _lateShown + 1 ? overdue : overdue.take(_lateShown).toList();
-    final week = open.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
-    final later = open.where((j) => !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
-    final undated = open.where((j) => j.scheduledOn.isEmpty).toList();
+    final fix = open.where((j) => j.workDone).toList();   // done and invoiced, with something still to put right: never lost under the rest
+    final week = open.where((j) => !j.workDone && !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) <= 0).toList();
+    final later = open.where((j) => !j.workDone && !j.overdue && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(to) > 0).toList();
+    final undated = open.where((j) => !j.workDone && j.scheduledOn.isEmpty).toList();
     Widget body;
     if (_loading) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B))));
@@ -173,6 +174,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [const SizedBox(height: 8), for (final j in rows) _row(j)]);
     } else {
       body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ..._group('fix', 'Work done, still to fix', fix),
         ..._group('overdue', overdue.length > late.length ? 'Overdue, the newest ${late.length} of ${overdue.length}' : 'Overdue', late),
         if (overdue.length > late.length) TextButton(key: const Key('jobs-all-late'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => setState(() => _allLate = true), child: Text('See all ${overdue.length} overdue jobs')),
         ..._group('week', 'This week', week),

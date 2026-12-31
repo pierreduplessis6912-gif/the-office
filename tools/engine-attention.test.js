@@ -49,6 +49,11 @@ module.exports = kit.guard('engine attention', async ({ check }) => {
   r = await read(FULL);
   check(kinds(r).includes('job_overdue') && kinds(r).includes('job_snag'), 'an overdue job and its open snag are both listed');
   check(r.items.find((i) => i.kind === 'job_snag').detail === 'Gap at the door', 'the snag item carries the snag note');
+  // a snag that waits says for how long, and after three days it stands above a late invoice (Pierre, 2026-12-31: "we hardly ever leave things to get worse")
+  const on = (await w.env.OFFICE_DB.prepare("SELECT substr(MAX(occurred_at), 1, 10) AS d FROM eng_event WHERE type = 'job.snag_raised'").first()).d, after = (n) => { const d = new Date(`${on}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const two = await read(FULL, { asOf: after(2) }), five = await read(FULL, { asOf: after(5) });
+  check(two.items.find((i) => i.kind === 'job_snag').detail === 'Gap at the door. Noted 2 days ago.' && kinds(two).indexOf('job_snag') > kinds(two).indexOf('bill_overdue'), 'after two days a snag says since when it is open, in its ordinary place');
+  check(kinds(five).indexOf('job_snag') === 0, `after three days it stands above late bills and invoices (${kinds(five).slice(0, 4).join(', ')})`);
   await facts.cancelJob(w.env, { jobId: job, reason: 'Customer changed plans' }, CTX);
   r = await read(FULL);
   check(!kinds(r).includes('job_overdue') && !kinds(r).includes('job_snag'), 'a cancelled job is no longer listed');

@@ -110,7 +110,7 @@ class _JobView extends StatelessWidget {
             key: const Key('job-page-menu'),
             tooltip: 'Do something with this job',
             onSelected: (a) => _act(context, a),
-            itemBuilder: (_) => [for (final a in JobAction.values) PopupMenuItem<JobAction>(value: a, child: Text(jobActionLabel(a)))],
+            itemBuilder: (_) => [for (final a in jobActionsFor(job)) PopupMenuItem<JobAction>(value: a, child: Text(jobActionLabel(a)))],
           ),
       ]),
       body: SafeArea(

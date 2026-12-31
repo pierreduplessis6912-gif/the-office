@@ -31,8 +31,20 @@ module.exports = kit.guard('engine job done and snags (J3)', async ({ check }) =
   j = await get(a);
   check(j.status === 'open' && j.openSnags === 1 && j.snags[0].id === s1.snagId && j.snags[0].note === 'Scratch near the door' && j.snags[0].open === true, 'a snag raised on a done job stops it showing as done');
   check(await codeOf(() => facts.raiseSnag(w.env, { jobId: a, note: ' scratch NEAR the door ' }, CTX)) === 'duplicate', 'the same open snag twice is refused');
-  check(await codeOf(() => facts.completeJob(w.env, { jobId: a }, CTX)) === 'invalid_state', 'a job with an open snag cannot be marked done');
+  check(await codeOf(() => facts.completeJob(w.env, { jobId: a }, CTX)) === 'invalid_state', 'a job already marked done is not marked done again because of a snag');
   check(await codeOf(() => facts.closeSnag(w.env, { jobId: a, snagId: 999 }, CTX)) === 'not_found', 'closing a snag that does not exist is refused');
+  // the work can be done while something small is still open (Pierre, 2026-12-31: "small things shouldnt hold up money")
+  const n = await mk('Hallway floor'), held = await facts.raiseSnag(w.env, { jobId: n, note: 'Strip at the door is loose' }, CTX);
+  check((await get(n)).overdue === true, 'before the work is said to be done, a passed day is overdue');
+  const card = await eng.heldCards.heldCard(w.env, 'engine.job.complete', { jobId: n }, () => true);
+  check(card.lines.some((l) => l.label === 'Still to put right' && /Strip at the door is loose/.test(l.value)), 'the card for work that is done names what is still to put right');
+  await facts.completeJob(w.env, { jobId: n }, CTX);
+  j = await get(n);
+  check(j.markedDone === true && j.openSnags === 1 && j.status === 'open' && j.overdue === false, 'work can be marked done with a snag open: the snag stays, and the job is not called overdue');
+  check(await codeOf(() => facts.completeJob(w.env, { jobId: n }, CTX)) === 'invalid_state', 'and it is not marked done twice');
+  check(await codeOf(() => facts.cancelJob(w.env, { jobId: n, reason: 'x' }, CTX)) === 'invalid_state', 'nor cancelled while its snag is open');
+  await facts.closeSnag(w.env, { jobId: n, snagId: held.snagId }, CTX);
+  check((await get(n)).status === 'done', 'once the snag is put right the job shows as done');
   const b = await mk('Bedroom blinds');
   check(await codeOf(() => facts.closeSnag(w.env, { jobId: b, snagId: s1.snagId }, CTX)) === 'not_found', 'a snag cannot be closed through another job');
   await facts.closeSnag(w.env, { jobId: a, snagId: s1.snagId }, CTX);

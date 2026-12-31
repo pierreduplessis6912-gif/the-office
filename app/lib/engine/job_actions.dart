@@ -15,6 +15,9 @@ export '../features/stock/work_done.dart' show workIsDone;
 
 enum JobAction { done, snag, closeSnag, move, where, cancel, tie }
 
+/// What can be done to it now: when the work is done, only what is left to put right, and its money.
+List<JobAction> jobActionsFor(JobEntry j) => j.workDone ? const <JobAction>[JobAction.closeSnag, JobAction.snag, JobAction.where, JobAction.tie] : JobAction.values;
+
 String jobActionLabel(JobAction a) => switch (a) {
       JobAction.done => 'Mark done',
       JobAction.snag => 'Note a snag',

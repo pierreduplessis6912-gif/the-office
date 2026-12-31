@@ -96,7 +96,7 @@ export interface JobView {
 /** Time worked on a job: minutes at an hourly rate, so the cost is whole cents worked out the same way everywhere. A voided entry stays on record but stops counting. */
 export interface TimeEntry { id: number; workedOn: string; minutes: number; rateMinor: number; costMinor: number; workerId: number | null; note: string | null; voided: boolean }
 export const timeCostMinor = (minutes: number, rateMinor: number): number => Math.round((minutes * rateMinor) / 60);
-export interface Snag { id: number; note: string; open: boolean }
+export interface Snag { id: number; note: string; open: boolean; /** The day it was noted. */ on: string }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
 export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, payment says nothing about the work: the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), or its quotation needs material and none was ever booked to the job, so somebody still has to say that the work is done. */ aheadOfWork?: true }
@@ -108,7 +108,7 @@ async function foldJobs(env: Env): Promise<Folded[]> {
   if (jobs.length === 0) return [];
   const byCreate = new Map<number, Folded>();
   const byId = new Map<number, Folded>(), days = (f: Folded, p: Record<string, unknown>) => { f.scheduledOn = typeof p.scheduledOn === "string" ? p.scheduledOn : null; f.endsOn = f.scheduledOn !== null && typeof p.endsOn === "string" ? p.endsOn : null; f.weekends = f.endsOn !== null && p.weekends === true; };
-  const events = await many<{ id: number; type: string; reason: string | null; payload_json: string }>(env, `SELECT id, type, reason, payload_json FROM eng_event WHERE type IN (${JOB_EVENTS.map(() => "?").join(", ")}) ORDER BY id`, ...JOB_EVENTS);
+  const events = await many<{ id: number; type: string; reason: string | null; payload_json: string; on: string }>(env, `SELECT id, type, reason, payload_json, substr(occurred_at, 1, 10) AS "on" FROM eng_event WHERE type IN (${JOB_EVENTS.map(() => "?").join(", ")}) ORDER BY id`, ...JOB_EVENTS);
   const parse = (s: string): Record<string, unknown> => { try { const p = JSON.parse(s); return isObj(p) ? p : {}; } catch { return {}; } };
   for (const j of jobs) byCreate.set(j.event_id, { id: j.id, partyId: j.party_id, description: "", siteAddress: null, mapPin: null, reference: null, scheduledOn: null, endsOn: null, weekends: false, assigneeId: null, cancelled: false, reason: null, completed: false, snags: [], time: [] });
   for (const e of events) {
@@ -131,7 +131,7 @@ async function foldJobs(env: Env): Promise<Folded[]> {
     else if (e.type === "job.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
     else if (e.type === "job.cancelled") { f.cancelled = true; f.reason = e.reason; }
     else if (e.type === "job.completed") f.completed = true;
-    else if (e.type === "job.snag_raised") f.snags.push({ id: e.id, note: typeof p.note === "string" ? p.note : "", open: true });
+    else if (e.type === "job.snag_raised") f.snags.push({ id: e.id, note: typeof p.note === "string" ? p.note : "", open: true, on: e.on });
     else if (e.type === "job.time_logged") f.time.push({ id: e.id, workedOn: typeof p.workedOn === "string" ? p.workedOn : "", minutes: typeof p.minutes === "number" ? p.minutes : 0, rateMinor: typeof p.rateMinor === "number" ? p.rateMinor : 0, costMinor: timeCostMinor(typeof p.minutes === "number" ? p.minutes : 0, typeof p.rateMinor === "number" ? p.rateMinor : 0), workerId: typeof p.workerId === "number" ? p.workerId : null, note: typeof p.note === "string" ? p.note : null, voided: false });
     else if (e.type === "job.time_voided") { const t = f.time.find((x) => x.id === p.timeId); if (t) t.voided = true; }
     else if (e.type === "job.snag_closed") { const s = f.snags.find((x) => x.id === p.snagId); if (s) s.open = false; }
@@ -168,7 +168,7 @@ export async function allJobs(env: Env, filter: JobFilter, today: string, keep?:
     if ((filter.from !== undefined || filter.to !== undefined) && f.scheduledOn === null) continue;
     if (filter.from !== undefined && f.scheduledOn !== null && lastDay(f)! < filter.from) continue;
     if (filter.to !== undefined && f.scheduledOn !== null && f.scheduledOn > filter.to) continue;
-    out.push({ id: f.id, partyId: f.partyId, partyName: profiles.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, mapPin: f.mapPin, place: placeOf(f), reference: f.reference, scheduledOn: f.scheduledOn, endsOn: f.endsOn, weekends: f.weekends, days: workDays(f), assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : profiles.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, cancelledReason: f.reason, overdue: status === "open" && f.scheduledOn !== null && lastDay(f)! < today, money, snags: f.snags, openSnags: f.snags.filter((s) => s.open).length, markedDone: f.completed });
+    out.push({ id: f.id, partyId: f.partyId, partyName: profiles.get(f.partyId) ?? `Customer #${f.partyId}`, description: f.description, siteAddress: f.siteAddress, mapPin: f.mapPin, place: placeOf(f), reference: f.reference, scheduledOn: f.scheduledOn, endsOn: f.endsOn, weekends: f.weekends, days: workDays(f), assigneeId: f.assigneeId, assigneeName: f.assigneeId === null ? null : profiles.get(f.assigneeId) ?? `Person #${f.assigneeId}`, status, cancelledReason: f.reason, overdue: status === "open" && !f.completed && f.scheduledOn !== null && lastDay(f)! < today, money, snags: f.snags, openSnags: f.snags.filter((s) => s.open).length, markedDone: f.completed });
   }
   return out.sort((a, b) => (a.scheduledOn === null ? 1 : 0) - (b.scheduledOn === null ? 1 : 0) || (a.scheduledOn ?? "").localeCompare(b.scheduledOn ?? "") || a.id - b.id);
 }
@@ -266,7 +266,7 @@ export async function planJobCancel(env: Env, input: { jobId: number; reason: st
   const c = checkCancelInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await jobOrThrow(env, c.value.jobId);
   if (f.cancelled) throw new EngineError("invalid_state", "That job is already cancelled.");
-  if (doneOf(f, await moneyFor(env, f.id))) throw new EngineError("invalid_state", "That job is done, so it cannot be cancelled.");
+  if (f.completed || doneOf(f, await moneyFor(env, f.id))) throw new EngineError("invalid_state", "That job is done, so it cannot be cancelled.");
   if ((await moneyFor(env, f.id)).linked > 0) throw new EngineError("invalid_state", "That job has quotations, invoices or expenses tied to it, so it cannot be cancelled. Void or credit them first, or leave the job open.");
   return { jobId: f.id, reason: c.value.reason };
 }
@@ -374,8 +374,8 @@ export async function planComplete(env: Env, input: CompleteInput): Promise<{ jo
   const c = checkCompleteInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await jobOrThrow(env, c.value.jobId);
   if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so it cannot be marked done.");
-  if (f.snags.some((s) => s.open)) throw new EngineError("invalid_state", "That job has an open snag. Close it first, then mark the job done.");
-  if (doneOf(f, await moneyFor(env, f.id))) throw new EngineError("invalid_state", "That job already shows as done. Nothing was changed.");
+  // a small thing still to put right does not hold up the money: the work is done, the balance can be invoiced, and the snag stays open (Pierre, 2026-12-31: "small things shouldnt hold up money, but also we hardly ever leave things to get worse")
+  if (f.completed || doneOf(f, await moneyFor(env, f.id))) throw new EngineError("invalid_state", "That job already shows as done. Nothing was changed.");
   return { jobId: f.id };
 }
 export async function planSnagRaise(env: Env, input: { jobId: number; note: string }): Promise<{ jobId: number; note: string }> {
