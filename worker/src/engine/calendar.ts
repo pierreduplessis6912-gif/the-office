@@ -3,6 +3,7 @@
 import type { Env } from "../types";
 import { allBills } from "./bills";
 import { allJobs } from "./jobs";
+import { snagsNow } from "./snag-needs";
 import { outstandingForParty } from "./ledger";
 import { allProfiles } from "./parties";
 import { findReminders } from "./reminders";
@@ -31,6 +32,7 @@ export async function calendarFor(env: Env, viewer: ViewerContext, from: string,
     for (const j of await allJobs(env, { status: "open", from, to }, today)) {
       for (const [n, day] of j.days.entries()) if (within(day)) out.push({ kind: "job", day, time: null, title: `${j.partyName}: ${j.description}`, label: [j.assigneeName, j.days.length > 1 ? `day ${n + 1} of ${j.days.length}` : null].filter(Boolean).join(", ") || null, ref: { kind: "job", id: j.id }, late: j.overdue, amountMinor: null });
     }
+    for (const x of await snagsNow(env, today)) if (x.fixOn !== null && within(x.fixOn)) out.push({ kind: "job", day: x.fixOn, time: null, title: `${x.customer}: fix the snag, ${x.note}`, label: x.fixer, ref: { kind: "job", id: x.jobId }, late: x.fixOn < today, amountMinor: null });
   }
   if (may("supplier_invoices.find", "bill.read")) {
     kinds.push("bill_due");

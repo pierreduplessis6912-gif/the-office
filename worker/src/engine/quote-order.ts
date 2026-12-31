@@ -16,6 +16,7 @@ import { orderProgress, orderSummary, type OrderStatus } from "./purchasing";
 import { quotationLineItems, quotationLines, quotationSummary, type QuotationSummary, type QuoteLine } from "./quotations";
 import { packOf, soldWhole } from "./quote-draft";
 import { owedSales, forInvoice } from "./sale-stock";
+import { keepForSnag } from "./snag-needs";
 import { allReservations, itemProfile, onHand, reservedFor, stockForJob, type ItemProfile, type OrderLineItem } from "./stock";
 import { cheaperAlike, type Cheaper } from "./sorts";
 import { comparePrices } from "./supplier-prices";
@@ -188,7 +189,7 @@ export async function orderAll(env: Env, v: OrderAllInput, ctx: Ctx): Promise<{ 
 
 /** What arrived and went into stock on a line that was ordered for a quotation is kept for it, up to what it still needs (what is still to come does not count: this is here). Called inside the transaction that put it there. */
 export async function keepArrived(env: Env, orderId: number, came: ReadonlyArray<{ lineNo: number; itemId: number; quantityMilli: number }>, on: string, ctx: Ctx): Promise<void> {
-  await keepForSale(env, orderId, came, on, ctx);
+  await keepForSale(env, orderId, came, on, ctx); await keepForSnag(env, orderId, came, on, ctx);
   const by = new Map<number, Array<(typeof came)[number]>>(); for (const c of came) { const q = await forQuotation(env, orderId, c.lineNo); if (q !== null) by.set(q, [...(by.get(q) ?? []), c]); }
   for (const [id, mine] of by) {
     const q = await quotationSummary(env, id); if (!q || q.status !== "accepted") continue;

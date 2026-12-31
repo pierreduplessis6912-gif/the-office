@@ -119,12 +119,18 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   }
 
   /// The jobs somebody works on today; null when this person may not see them.
-  Future<List<JobEntry>?> _jobsToday() async {
+  Future<List<DayJob>?> _jobsToday() async {
     final day = _today(), all = await _try(() => widget.api.read('/engine/jobs?from=$day&to=$day'), parseJobList);
     if (all == null) return null;
     final weekend = DateTime.now().weekday > 5;
     // the days between the first and the last are working days; a first or last day somebody chose always is
-    return <JobEntry>[for (final j in all) if (!j.workDone && (!weekend || j.weekends || j.scheduledOn == day || j.endsOn == day)) j];
+    return <DayJob>[
+      for (final j in all)
+        if (!j.workDone && j.scheduledOn.isNotEmpty && j.scheduledOn.compareTo(day) <= 0 && (j.endsOn.isEmpty ? j.scheduledOn : j.endsOn).compareTo(day) >= 0 && (!weekend || j.weekends || j.scheduledOn == day || j.endsOn == day)) (job: j, what: j.description, who: j.assignee),
+      for (final j in all)
+        for (final s in j.openSnagList)
+          if (s.fixOn == day) (job: j, what: 'Snag: ${s.note}', who: s.fixer ?? j.assignee),   // somebody goes back to fix it
+    ];
   }
 
   Future<List<EmberCount>> _loadEmbers() async {

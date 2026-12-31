@@ -310,15 +310,21 @@ void actionTests() {
     final api = _AApi(fixtures, _held, _jobs);
     await _room(tester, api);
     await _pick(tester, 1, JobAction.snag);
-    await tester.tap(find.byKey(const Key('job-action-ok')));
+    await tester.tap(find.byKey(const Key('next-go')));
     await tester.pumpAndSettle();
     expect(api.proposed, isEmpty);
-    await _pick(tester, 1, JobAction.snag);
-    await tester.enterText(find.byKey(const Key('job-action-text')), 'Gap at the skirting');
-    await tester.tap(find.byKey(const Key('job-action-ok')));
+    expect(find.text('Say what is wrong.'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('snag-note')), 'Gap at the skirting');
+    // something that is not on the list, in his own words: one more of it, and what is still in the box counts too
+    await tester.enterText(find.byKey(const Key('snag-own')), 'Quarter round');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('more-need-0')));
+    await tester.enterText(find.byKey(const Key('snag-own')), 'Wood filler');
+    await tester.tap(find.byKey(const Key('next-go')));
     await tester.pumpAndSettle();
     expect(api.proposed.single['capability'], 'job.snag_raise');
-    expect(api.proposed.single['payload'], <String, Object?>{'jobId': 1, 'note': 'Gap at the skirting'});
+    expect(api.proposed.single['payload'], <String, Object?>{'jobId': 1, 'note': 'Gap at the skirting', 'needs': <Object?>[<String, Object?>{'words': 'Quarter round', 'quantityMilli': 2000}, <String, Object?>{'words': 'Wood filler', 'quantityMilli': 1000}]});
   });
 
   testWidgets('close a snag lists the open ones and sends the chosen number', (tester) async {

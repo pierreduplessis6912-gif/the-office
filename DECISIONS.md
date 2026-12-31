@@ -53,6 +53,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [What it leaves alone](docs/decisions/straight-invoice.md) (new)
 - [Known](docs/decisions/straight-invoice.md) (new)
 
+### [snags](docs/decisions/snags.md): What a snag needs: kept from the shelf, ordered for it or got locally, the day it is fixed, and its cost on the job (5 sections)
+
+- [What Pierre said about snags](docs/decisions/snags.md) (new)
+- [How a snag gets what it needs](docs/decisions/snags.md) (new)
+- [When a snag speaks up](docs/decisions/snags.md) (new)
+- [Said by voice](docs/decisions/snags.md) (new)
+- [Not built for snags](docs/decisions/snags.md) (new)
+
 ### [stock-line](docs/decisions/stock-line.md): Stock on one line: to order, on the way, here, on the job; one order for each supplier, a job loaded at once, and what came back (6 sections, listed 2026-12-29)
 
 - [What was wrong](docs/decisions/stock-line.md) (new)

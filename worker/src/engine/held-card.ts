@@ -32,7 +32,8 @@ import { offerOf, optionName, type OtherOption } from "./quote-other";
 import type { QuotePhoto } from "./quote-photos";
 import { madeOf } from "./quote-reopen";
 import { documentTotals } from "./money";
-import { jobOrThrow } from "./jobs";
+import { jobOrThrow, type SnagChange, type SnagInput, type SnagClose } from "./jobs";
+import { closeLines, needKey, needLines } from "./snag-needs";
 const QUOTE = "engine.quotation.create";
 
 /** [at] is where in the payload the line comes from; [edit] the fields of it a person may correct on the card (card-edit.ts). */
@@ -66,7 +67,7 @@ export const TITLES: Record<string, string> = {
   "engine.purchase_order.cancel": "Cancel an order", "engine.supplier_invoice.record": "Record a supplier bill", "engine.supplier_invoice.void": "Cancel a supplier bill", "engine.supplier_payment.record": "Pay a supplier",
   "engine.stock.count": "Record a stock count", "engine.stock.receive_delivery": "Put a delivery into stock", "engine.stock.write_down": "Write stock down", "engine.job.create": "Make a job", "engine.job.schedule": "Schedule a job",
   "engine.job.assign": "Put someone on a job", "engine.job.place": "Where the job is", "engine.job.cancel": "Cancel a job", "engine.job.complete": "Mark a job done", "engine.job.snag_raise": "Note a snag", "engine.job.log_time": "Log time on a job", "engine.job.time_void": "Remove logged time",
-  "engine.job.snag_close": "Close a snag", "engine.job.link": "Tie money to a job", "engine.supplier_prices.import": "Record a supplier's price list", "engine.price_list.load": "Load a supplier's price list", "engine.item.system": "Record what goes with a product", "engine.item.sort": "The same sort of thing",
+  "engine.job.snag_close": "The snag is put right", "engine.job.snag_change": "Change a snag", "engine.job.link": "Tie money to a job", "engine.supplier_prices.import": "Record a supplier's price list", "engine.price_list.load": "Load a supplier's price list", "engine.item.system": "Record what goes with a product", "engine.item.sort": "The same sort of thing",
   "engine.lead.create": "Note a new lead", "engine.lead.advance": "Move a lead along", "engine.lead.win": "A lead became a customer", "engine.lead.lose": "A lead did not go ahead", "engine.lead.edit": "Correct a lead",
   "engine.case.edit": "Correct a service case", "engine.asset.edit": "Correct a vehicle or tool", "engine.case.open": "Open a service case", "engine.case.assign": "Put someone on a service case", "engine.case.resolve": "Close a service case",
   "engine.asset.register": "Add a vehicle or tool", "engine.asset.service": "Record a service", "engine.asset.retire": "A vehicle or tool is gone", "engine.timeoff.record": "Record time off", "engine.timeoff.cancel": "Cancel time off",
@@ -324,6 +325,17 @@ async function offerCard(env: Env, type: string, p: Obj, lines: CardLine[], docu
 }
 
 /** The card for one held action. [can] is what the person looking may see in the engine. */
+/** A snag: whose job, what is wrong, then each thing it needs and what the yes does about it. */
+async function snagCard(env: Env, names: Names, type: string, payload: Obj, where: Parameters<typeof linesOf>[2]): Promise<CardLine[]> {
+  const lines = await linesOf(names, { jobId: payload.jobId, ...(payload.snagId !== undefined ? { snagId: payload.snagId } : {}), ...(payload.note !== undefined ? { note: payload.note } : {}) }, where);
+  if (type === "engine.job.snag_close") return [...lines, ...await closeLines(env, Number(payload.snagId), (payload as unknown as SnagClose).material ?? [])];
+  const v = payload as unknown as SnagInput & SnagChange, s = type === "engine.job.snag_change" ? (await jobOrThrow(env, v.jobId).catch(() => null))?.snags.find((x) => x.id === v.snagId) : undefined;
+  if (v.needs) lines.push(...(v.needs.length ? await needLines(env, v.needs, v.snagId ?? null) : [{ label: "It needs", value: "Nothing, only a visit" }]));
+  for (const g of v.got ?? []) { const n = s?.needs.find((x) => needKey(x) === g), l = n ? (await needLines(env, [n], v.snagId))[0] : null; lines.push({ label: l?.label ?? "That", value: "Got it already. Photograph the slip on the job, so that the cost counts" }); }
+  if (v.on !== undefined) lines.push({ label: "Fix it on", value: v.on === null ? "No day yet" : dateWords(v.on) });
+  if (v.assigneeId !== undefined) lines.push({ label: "Who goes", value: v.assigneeId === null ? "Nobody yet" : (await names.party(v.assigneeId)) ?? `#${v.assigneeId}` });
+  return lines;
+}
 export async function heldCard(env: Env, type: string, payload: Obj, can: (p: EnginePermission) => boolean): Promise<HeldCard> {
   const names = new Names(env, can);
   const title = TITLES[type] ?? words(type.replace(/^engine\./, "").replace(/\./g, " "));
@@ -381,6 +393,7 @@ export async function heldCard(env: Env, type: string, payload: Obj, can: (p: En
     for (const s of isInt(payload.jobId) ? (await jobOrThrow(env, payload.jobId).catch(() => null))?.snags ?? [] : []) if (s.open) lines.push({ label: "Still to put right", value: `${s.note}. It stays open` });
     return { title, lines };
   }
+  if (type === "engine.job.snag_raise" || type === "engine.job.snag_change" || type === "engine.job.snag_close") return { title, lines: await snagCard(env, names, type, payload, where) };
   if (type === "engine.sale.handover") {   // what is owed may be gone by now: then what was asked for is still shown as it was asked
     try { return { title, lines: await handoverCard(env, payload as unknown as HandoverInput, dateWords) }; } catch (e) { if (!(e instanceof EngineError)) throw e; }
   }

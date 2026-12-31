@@ -122,7 +122,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (!_showDone)
+            if (jobActionsFor(j).isNotEmpty)
               PopupMenuButton<JobAction>(
                 key: Key('job-menu-${j.id}'),
                 tooltip: 'Do something with this job',

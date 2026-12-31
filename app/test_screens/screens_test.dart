@@ -622,6 +622,27 @@ final Map<String, Scene> scenes = <String, Scene>{
     ])))));
     await c.shoot();
   },
+  '130 a snag': (c) async {
+    await c.record('job', 'job');
+    await c.tap(find.byKey(const Key('job-page-menu')));
+    await c.tap(find.text('Note a snag'));
+    await c.t.enterText(find.byKey(const Key('snag-note')), 'The strip at the front door is loose');
+    await c.shoot('what is wrong');
+    await c.tap(find.byKey(const Key('snag-find')));
+    await c.t.enterText(find.byKey(const Key('find-product')), 'weath');
+    await c.settle();
+    await c.tap(find.textContaining('weathered oak').last);
+    await c.t.enterText(find.byKey(const Key('snag-own')), 'Brass screws');
+    await c.tap(find.byTooltip('Add it'));
+    await c.shoot('what it needs');
+    await c.lower();
+    await c.tap(find.byKey(const Key('next-go')));
+    await c.shoot('approve');
+    await c.tap(find.byKey(const Key('here-approve')));
+    await c.settle(30);
+    await c.t.scrollUntilVisible(find.byKey(const Key('snag-got-words:brass screws')).last, 80, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+    await c.shoot('on the job');
+  },
   '125 job photos': (c) async {
     await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: Padding(padding: const EdgeInsets.all(20), child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       JobPhotos(api: HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now()), jobId: 4, open: true, photos: const <JobPhoto>[JobPhoto(photoId: 5, of: JobPhase.before), JobPhoto(photoId: 6, of: JobPhase.before), JobPhoto(photoId: 7, of: JobPhase.after)]),

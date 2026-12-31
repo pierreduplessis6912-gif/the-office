@@ -32,6 +32,7 @@ import { INSIGHT_SPEECH } from "./insight-speech";
 import { SORT_SPEECH } from "./sort-speech";
 import { PLACE_SPEECH } from "./place-speech";
 import { STOCK_LINE_SPEECH } from "./stock-line-speech";
+import { SNAG_SPEECH } from "./snag-speech";
 import type { DaysRead } from "./spoken-days";
 import { pricesAreFrom, type NewCustomer, type SaidLine } from "./spoken-quote";
 
@@ -176,6 +177,7 @@ export const SPEECH: readonly Speech[] = [
   ...SORT_SPEECH,
   ...PLACE_SPEECH,
   ...STOCK_LINE_SPEECH,
+  ...SNAG_SPEECH,
   { id: "receivables.query", tryIt: { say: "How much does Naidoo Interiors owe me?", after: "invoice" }, describes: "How much a customer owes the business.", arguments: { customer: "the customer's name, as the person said it" }, slots: { customer: { kind: "customer", param: "partyName" } } },
   { id: "parties.find", describes: "Look up customers or suppliers by name.", arguments: { name: "part of the name, only if the person gave one", role: "customer or supplier, only if the person said which" },
     slots: { name: { kind: "text", param: "name", optional: true }, role: { kind: "enum", param: "role", values: ["customer", "supplier"], optional: true } } },

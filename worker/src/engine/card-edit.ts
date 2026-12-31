@@ -24,7 +24,7 @@ export const EDITABLE: Record<string, readonly string[]> = {
   "engine.purchase_order.create": ["orderedOn", "expectedOn", "reference", ...PRICED], "engine.purchase_order.cancel": ["reason", "cancelledOn"],
   "engine.goods.receive": ["receivedOn", "deliveryNote", "note", "lines.*.quantityMilli"], "engine.stock.receive_delivery": ["receivedOn"],
   "engine.delivery.arrive": ["receivedOn", "to", "locationId", "deliveryNote", "note", "lines.*.arrivedMilli", "lines.*.badMilli", "lines.*.fate", "lines.*.note"],
-  "engine.job.sourced": ["on", "lines.*.quantityMilli"], "engine.job.complete": ["material.*.quantityMilli"], "engine.job.load": ["on", "lines.*.quantityMilli"], "engine.job.returned": ["on", "lines.*.quantityMilli"],
+  "engine.job.sourced": ["on", "lines.*.quantityMilli"], "engine.job.complete": ["material.*.quantityMilli"], "engine.job.snag_close": ["material.*.quantityMilli"], "engine.job.load": ["on", "lines.*.quantityMilli"], "engine.job.returned": ["on", "lines.*.quantityMilli"],
   "engine.stock.receive": ["receivedOn", "quantityMilli", "unitCostMinor", "landedMinor"], "engine.stock.issue": ["issuedOn", "quantityMilli"], "engine.stock.transfer": ["movedOn", "quantityMilli"],
   "engine.stock.adjust": ["adjustedOn", "quantityMilli", "note"], "engine.stock.reserve": ["reservedOn", "quantityMilli", "forRef", "note"], "engine.stock.release": ["reason", "releasedOn"], "engine.stock.return": ["returnedOn", "quantityMilli", "note"],
   "engine.stock.reverse": ["reason", "reversedOn"], "engine.stock.write_down": ["amountMinor", "evidence", "writtenDownOn"],

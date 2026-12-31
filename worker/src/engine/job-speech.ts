@@ -140,8 +140,10 @@ export async function theirJob(c: BuildContext): Promise<{ one: JobView } | Aske
   return askInstead("invalid_input", "Whose job is that?");
 }
 
+/** A snag has actions of its own (snag-speech.ts). */
+const SNAG = /\bsnags?\b/i;
 export const JOB_SPEECH: readonly Speech[] = [
-  { id: "job.create", notWhen: [TOLD_NOT, /^\s*(?:move|push|postpone|delay|reschedule)\b/i], describes: "Make a new job for a customer, with the day it starts and for how long if the person said so (it is only proposed; a person approves it).",
+  { id: "job.create", notWhen: [TOLD_NOT, SNAG, /^\s*(?:move|push|postpone|delay|reschedule)\b/i], describes: "Make a new job for a customer, with the day it starts and for how long if the person said so (it is only proposed; a person approves it).",
     arguments: { customer: "the customer's name, as the person said it", description: "the work, in a few words, as the person said it (lounge floor), without the words about days", site: "the site address, only if the person said", when: DAYS_SAY },
     slots: { description: { kind: "text", param: "description", max: 200 }, site: { kind: "text", param: "site", max: 200, optional: true }, when: { kind: "days", optional: true }, customer: { kind: "customer", param: "partyId" } },
     write: { build: (v, { days: r, today, meant }) => {
@@ -156,7 +158,7 @@ export const JOB_SPEECH: readonly Speech[] = [
       const made = { partyId: v.customer, description: r?.clock && !what.includes(r.clock) ? `${what} (${r.clock})`.slice(0, 200) : what, ...(v.site !== undefined ? { siteAddress: v.site } : {}), ...at, ...(end === null ? { endsOn: undefined } : {}) };
       return a.note ? withNote(made, a.note) : made;
     } } },
-  { id: "job.schedule", notWhen: [...ASKED, TOLD_NOT], describes: "Change the DAYS of a job that is already there: move it, make it longer or shorter, work the weekend, or take it off the calendar (it is only proposed; a person approves it). Never for a new job.",
+  { id: "job.schedule", notWhen: [...ASKED, TOLD_NOT, SNAG], describes: "Change the DAYS of a job that is already there: move it, make it longer or shorter, work the weekend, or take it off the calendar (it is only proposed; a person approves it). Never for a new job.",
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: DAYS_SAY },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true } },
     write: { build: async (v, c) => {
@@ -164,7 +166,7 @@ export const JOB_SPEECH: readonly Speech[] = [
       return more && !asked(out) ? withNote(out, more) : out;
     } } },
   { id: "job.complete", describes: "A job is DONE, the work is finished (it is only proposed; a person approves it).",
-    notWhen: [...ASKED, TOLD_NOT, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all(?! (?:done|finished|completed?)))\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
+    notWhen: [...ASKED, TOLD_NOT, SNAG, /\b(?:not|isn'?t|hasn'?t|nearly|almost|half|until|when|before|once|if|will be|to be|by|every|all(?! (?:done|finished|completed?)))\b/i], mustSay: /\b(?:done|finished|complete[d]?|wrapped up)\b/i,
     arguments: { customer: "whose job it is, as the person said it, only if they said", job: JOB_SAYS, when: "the weekday the job is on, copied from the sentence, only to say which job it is" },
     slots: { customer: { kind: "customer", param: "partyId", optional: true }, job: { kind: "text", param: "job", max: 120, optional: true }, when: { kind: "days", optional: true, move: true, names: true } },
     write: { build: async (v, c) => { const f = c.meant?.jobId !== undefined ? await theirJob(c) : await theJob(v, c); return "one" in f ? { jobId: f.one.id } : f; } } },

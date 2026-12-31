@@ -8,10 +8,13 @@ import '../../engine/assistant_model.dart' show AttentionEntry, JobEntry;
 import 'embers.dart';
 import 'yes_card.dart';
 
+/// One line of the day: the job, what is done there today, and who goes. A job whose work is done comes back on the day its snag is fixed.
+typedef DayJob = ({JobEntry job, String what, String who});
+
 /// Everything Today shows, read together. [jobs] is null for somebody who may not see them; [unread] when what waits could not be read.
 class TodayFacts {
   const TodayFacts({this.jobs, this.said = const <AttentionEntry>[], this.first = const <EmberKind, String>{}, this.unread = false, this.read = false});
-  final List<JobEntry>? jobs;
+  final List<DayJob>? jobs;
 
   /// Customers who said yes, until something is made of it (yes_card.dart).
   final List<AttentionEntry> said;
@@ -26,7 +29,7 @@ const List<String> _months = <String>['January', 'February', 'March', 'April', '
 const List<String> _counts = <String>['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 const Map<EmberKind, String> _names = <EmberKind, String>{EmberKind.approve: 'To approve', EmberKind.jobs: 'Jobs', EmberKind.money: 'Money', EmberKind.todo: 'To do', EmberKind.inbox: 'Inbox'};
 
-String todayHeading(List<JobEntry>? jobs) => jobs == null ? 'Today' : '${jobs.length < _counts.length ? _counts[jobs.length] : jobs.length} ${jobs.length == 1 ? 'job' : 'jobs'} today';
+String todayHeading(List<DayJob>? jobs) => jobs == null ? 'Today' : '${jobs.length < _counts.length ? _counts[jobs.length] : jobs.length} ${jobs.length == 1 ? 'job' : 'jobs'} today';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key, required this.embers, required this.facts, required this.typing, required this.onEmber, required this.onType, required this.onRefresh, this.onJob, this.onSaid, this.now = DateTime.now});
@@ -64,7 +67,9 @@ class _HomeViewState extends State<HomeView> {
     widget.onType(said);
   }
 
-  Widget _job(JobEntry j, bool last) => InkWell(
+  Widget _job(DayJob d, bool last) {
+    final j = d.job;
+    return InkWell(
         key: Key('today-job-${j.id}'),
         onTap: widget.onJob == null ? null : () => widget.onJob!(j),
         child: Container(
@@ -75,13 +80,14 @@ class _HomeViewState extends State<HomeView> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(j.customer, style: _strong),
-                Text(plain(j.description), maxLines: 2, overflow: TextOverflow.ellipsis, style: _quiet),
+                Text(plain(d.what), maxLines: 2, overflow: TextOverflow.ellipsis, style: _quiet),
               ]),
             ),
-            if (j.assignee.isNotEmpty) Flexible(child: Padding(padding: const EdgeInsets.only(left: 12), child: Text(j.assignee, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: _quiet))),
+            if (d.who.isNotEmpty) Flexible(child: Padding(padding: const EdgeInsets.only(left: 12), child: Text(d.who, textAlign: TextAlign.right, maxLines: 1, overflow: TextOverflow.ellipsis, style: _quiet))),
           ]),
         ),
       );
+  }
 
   Widget _waiting(EmberCount e) {
     final name = _names[e.kind]!, first = widget.facts.first[e.kind];

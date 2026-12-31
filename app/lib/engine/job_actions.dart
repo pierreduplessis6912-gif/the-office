@@ -6,6 +6,7 @@ import '../core/ui/days_field.dart';
 import '../core/ui/approval_here.dart';
 import '../core/ui/where.dart';
 import '../data/where_choice.dart';
+import '../features/stock/snag_page.dart' show openSnag;
 import '../features/stock/work_done.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -15,13 +16,13 @@ export '../features/stock/work_done.dart' show workIsDone;
 
 enum JobAction { done, snag, closeSnag, move, where, cancel, tie }
 
-/// What can be done to it now: when the work is done, only what is left to put right, and its money.
-List<JobAction> jobActionsFor(JobEntry j) => j.workDone ? const <JobAction>[JobAction.closeSnag, JobAction.snag, JobAction.where, JobAction.tie] : JobAction.values;
+/// What can be done to it now: when the work is done, only what is left to put right, and its money. A customer finds a loose strip long after that.
+List<JobAction> jobActionsFor(JobEntry j) => j.status == 'cancelled' ? const <JobAction>[] : j.status == 'done' ? const <JobAction>[JobAction.snag, JobAction.tie] : j.workDone ? const <JobAction>[JobAction.closeSnag, JobAction.snag, JobAction.where, JobAction.tie] : JobAction.values;
 
 String jobActionLabel(JobAction a) => switch (a) {
       JobAction.done => 'Mark done',
       JobAction.snag => 'Note a snag',
-      JobAction.closeSnag => 'Close a snag',
+      JobAction.closeSnag => 'A snag is fixed',
       JobAction.move => 'Change the days',
       JobAction.where => 'Change where it is',
       JobAction.cancel => 'Cancel the job',
@@ -124,13 +125,11 @@ Future<String?> runJobAction(BuildContext context, EngineApi api, JobEntry job, 
     case JobAction.done:
       return (await workIsDone(context, api, job.id, said: 'Added from the Jobs screen')).said;
     case JobAction.snag:
-      final note = await _ask(context, 'Note a snag', 'What is still to put right?');
-      if (note == null) return null;
-      if (note.isEmpty) return 'Say what the snag is.';
-      return sendJobProposal(context, api, 'job.snag_raise', <String, Object?>{'jobId': job.id, 'note': note});
+      final said = await openSnag(context, api, job.id);
+      return said == null || said.isEmpty ? null : said;
     case JobAction.closeSnag:
       if (job.openSnagList.isEmpty) return 'This job has no open snag.';
-      final id = await _choose(context, 'Close which snag?', [for (final s in job.openSnagList) MapEntry(s.id, s.note)]);
+      final id = await _choose(context, 'Which one is fixed?', [for (final s in job.openSnagList) MapEntry(s.id, s.note)]);
       if (id == null) return null;
       return sendJobProposal(context, api, 'job.snag_close', <String, Object?>{'jobId': job.id, 'snagId': id});
     case JobAction.move:

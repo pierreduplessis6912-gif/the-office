@@ -4,11 +4,12 @@
 //  - From its first day a job is taken to have its material (job-ready.ts); what it still lacks is said before that day; what came back is asked once, when the work is done.
 import type { Env } from "../types";
 import { todayHere, lastDay, nextDay } from "./job-days";
-import { allJobs, type JobView } from "./jobs";
+import { allJobs, jobOrThrow, type JobView } from "./jobs";
+import { forSnag, snagsNow } from "./snag-needs";
 import { partyProfile } from "./parties";
 import { allOrders, orderProgress } from "./purchasing";
 import { forQuotation, inStockUnit, offersFor, planMaterial, type MaterialRow } from "./quote-order";
-import { assumedFor, boxOf, hasStarted, shortJobs, type ShortJob } from "./job-ready";
+import { assumedFor, boxOf, hasStarted, shortJobs, type ShortJob, type ShortLine } from "./job-ready";
 import { forInvoice, owedSales, type Owed } from "./sale-stock";
 import { sharesOf } from "./shares";
 import { allReservations, itemProfile, reorderSuggestions, stockForJob, type ItemProfile } from "./stock";
@@ -20,14 +21,18 @@ const many = async <T>(env: Env, sql: string, ...b: unknown[]): Promise<T[]> => 
 /** [pack]: what one box or roll holds, when it is only sold whole, so that 50.4 m² can be said as 21 boxes. */
 export interface LineItem { itemId: number; name: string; unit: string; quantityMilli: number; pack: { name: string; holdsMilli: number } | null }
 export interface JobLine extends LineItem { stage: Stage; orderId?: number; /** Taken to be on the job since its first day; the books follow when it is marked done. */ assumed?: true }
-export interface JobMaterial { jobId: number | null; quotationId: number | null; /** A straight invoice that still owes something. */ invoiceId?: number; customer: string; what: string; from: string | null; to: string | null; done: boolean; lines: JobLine[]; /** What it says in one word: where its material stands. */ stands: "order" | "way" | "here" | "out" }
-export interface WayOrder { orderId: number; number: number | null; supplier: string; orderedOn: string; expectedOn: string | null; sent: boolean; due: "late" | "today" | "later" | "unknown"; lines: Array<LineItem & { forWho: string | null; quotationId: number | null; invoiceId?: number }>; forWho: string[]; shelf: boolean }
+export interface JobMaterial { /** What a snag on that job needs, apart from the job's own. */ snagId?: number; jobId: number | null; quotationId: number | null; /** A straight invoice that still owes something. */ invoiceId?: number; customer: string; what: string; from: string | null; to: string | null; done: boolean; lines: JobLine[]; /** What it says in one word: where its material stands. */ stands: "order" | "way" | "here" | "out" }
+export interface WayOrder { orderId: number; number: number | null; supplier: string; orderedOn: string; expectedOn: string | null; sent: boolean; due: "late" | "today" | "later" | "unknown"; lines: Array<LineItem & { forWho: string | null; quotationId: number | null; invoiceId?: number; snagId?: number }>; forWho: string[]; shelf: boolean }
 export interface ShelfNeed extends LineItem { leftMilli: number; levelMilli: number; supplierId: number | null; supplier: string | null; asks: "who" | "price" | null; netMinor: number | null; buyMilli: number | null; buyUnit: string | null; from: Array<{ supplierId: number; supplier: string; netMinor: number }> }
 /** What a straight invoice owes and nobody has ordered. */
 export interface SaleNeed extends LineItem { invoiceId: number; number: number | null; customer: string }
+/** What a snag needs and nobody has ordered (snag-needs.ts). */
+export interface SnagOrder extends LineItem { snagId: number; jobId: number; customer: string }
+/** What is to be got from a shop close by, or is on its way, for a snag; [key] says which need it is. */
+export type SnagShort = Omit<ShortJob, "quotationId" | "lines"> & { quotationId: null; snagId: number; lines: Array<ShortLine & { key: string }> };
 export interface QuoteNeed { quotationId: number; number: number; customer: string; paid: boolean; rows: MaterialRow[] }
 export type Task = { kind: "hand"; invoiceId: number; number: number | null; customer: string; names: string[]; all: boolean } | { kind: "send"; orderId: number; number: number | null; supplier: string } | { kind: "arrived"; orderId: number; number: number | null; supplier: string; due: WayOrder["due"]; expectedOn: string | null; forWho: string[]; shelf: boolean } | { kind: "short"; jobId: number; customer: string; what: string; from: string | null; things: number; local: number; names: string[] } | { kind: "order"; things: number; forWho: string[]; shelf: boolean } | { kind: "back"; jobId: number; customer: string; what: string };
-export interface StockLine { counts: Record<Stage, number>; toOrder: { quotes: QuoteNeed[]; maybe: QuoteNeed[]; sales: SaleNeed[]; shelf: ShelfNeed[] }; way: WayOrder[]; jobs: JobMaterial[]; /** Jobs that start soon, or have, and what is not here for them. */ short: ShortJob[]; tasks: Task[] }
+export interface StockLine { counts: Record<Stage, number>; toOrder: { quotes: QuoteNeed[]; maybe: QuoteNeed[]; sales: SaleNeed[]; snags: SnagOrder[]; shelf: ShelfNeed[] }; way: WayOrder[]; jobs: JobMaterial[]; /** Jobs that start soon, or have, and what is not here for them. */ short: Array<ShortJob | SnagShort>; tasks: Task[] }
 
 async function line(env: Env, itemId: number, quantityMilli: number): Promise<LineItem | null> { const i = await itemProfile(env, itemId); return i && quantityMilli > 0 ? { itemId, name: i.name, unit: i.unit, quantityMilli, pack: boxOf(i) } : null; }
 const summed = (rows: ReadonlyArray<{ itemId: number; quantityMilli: number }>): Map<number, number> => { const m = new Map<number, number>(); for (const r of rows) m.set(r.itemId, (m.get(r.itemId) ?? 0) + r.quantityMilli); return m; };
@@ -50,7 +55,7 @@ export async function stockLine(env: Env, today = todayHere()): Promise<StockLin
   for (const o of await allOrders(env, { status: "outstanding" })) {
     const lines: WayOrder["lines"] = [];
     for (const l of await orderProgress(env, o.id)) {
-      if (l.remainingMilli <= 0) continue; const q = await forQuotation(env, o.id, l.lineNo), sale = q === null ? await forInvoice(env, o.id, l.lineNo) : null, i = l.itemId === null ? null : await itemProfile(env, l.itemId), forWho = q !== null ? await who(q) : sale !== null ? await who(sale) : null, own = sale === null ? {} : { invoiceId: sale };
+      if (l.remainingMilli <= 0) continue; const q = await forQuotation(env, o.id, l.lineNo), sale = q === null ? await forInvoice(env, o.id, l.lineNo) : null, snag = q === null && sale === null ? await forSnag(env, o.id, l.lineNo) : null, i = l.itemId === null ? null : await itemProfile(env, l.itemId), forWho = q !== null ? await who(q) : sale !== null ? await who(sale) : snag !== null ? (await partyProfile(env, (await jobOrThrow(env, snag.jobId)).partyId))?.name ?? "a customer" : null, own = sale !== null ? { invoiceId: sale } : snag !== null ? { snagId: snag.snagId } : {};
       lines.push(i ? { itemId: i.id, name: i.name, unit: i.unit, quantityMilli: inStockUnit(i, l.unit, l.remainingMilli), pack: boxOf(i), forWho, quotationId: q, ...own } : { itemId: 0, name: l.description, unit: l.unit ?? "", quantityMilli: l.remainingMilli, pack: null, forWho, quotationId: q, ...own });
     }
     if (!lines.length) continue; const due = o.expectedOn === null ? "unknown" : o.expectedOn < today ? "late" : o.expectedOn === today ? "today" : "later";
@@ -95,19 +100,32 @@ export async function stockLine(env: Env, today = todayHere()): Promise<StockLin
     for (const l of o.lines) { put(l, "order", l.toBuyMilli); for (const c of l.coming) put(l, "way", c.quantityMilli, c.orderId); put(l, "here", l.hereMilli); if (l.toBuyMilli > 0) sales.push({ itemId: l.itemId, name: l.name, unit: l.unit, quantityMilli: l.toBuyMilli, pack: l.pack, invoiceId: o.invoiceId, number: o.number, customer: o.customer }); }
     jobs.push({ jobId: null, quotationId: null, invoiceId: o.invoiceId, customer: o.customer, what: `Invoice #${o.number ?? o.invoiceId}`, from: null, to: null, done: false, lines, stands: stands(lines) });
   }
+  // what the open snags need, each along the same line, apart from the job it is on
+  const snags: SnagOrder[] = [], local: SnagShort[] = [];
+  for (const x of await snagsNow(env, today)) {
+    const lines: JobLine[] = [], fetch: SnagShort["lines"] = [];
+    for (const n of x.needs) {
+      const base = { itemId: n.itemId ?? 0, name: n.name, unit: n.unit, pack: n.pack }, put = (stage: Stage, milli: number, orderId: number | null = null) => { if (milli > 0) lines.push({ ...base, quantityMilli: milli, stage, ...(orderId !== null ? { orderId } : {}) }); };
+      put("here", n.hereMilli); put("way", n.wayMilli, n.orderId); put("order", n.toBuyMilli);
+      if (n.stands === "local") fetch.push({ ...base, key: n.key, quantityMilli: n.toBuyMilli, why: "order", supplier: null, orderId: null, number: null, expectedOn: null, local: true, chosen: true }); else if (n.toBuyMilli > 0 && n.itemId !== null) snags.push({ ...base, quantityMilli: n.toBuyMilli, snagId: x.snagId, jobId: x.jobId, customer: x.customer });
+    }
+    if (lines.length) jobs.push({ snagId: x.snagId, jobId: x.jobId, quotationId: null, customer: x.customer, what: `Snag: ${x.note}`, from: x.fixOn, to: x.fixOn, done: false, lines, stands: stands(lines) });
+    if (fetch.length) local.push({ snagId: x.snagId, jobId: x.jobId, quotationId: null, customer: x.customer, what: x.note, from: x.fixOn, started: false, soon: true, lines: fetch });
+  }
+  const missing = [...short, ...local];
   jobs.sort((a, b) => Number(a.done) - Number(b.done) || (a.from ?? "9999").localeCompare(b.from ?? "9999") || (a.jobId ?? 0) - (b.jobId ?? 0));
   // what needs doing, the most pressing first
   const tasks: Task[] = [];
   const arrives = (due: boolean): Task[] => way.filter((o) => (o.due === "late" || o.due === "today") === due && (o.sent || o.orderedOn < nextDay(today, -SEND_DAYS)) && o.due !== "later").slice(0, due ? 20 : 3).map((o) => ({ kind: "arrived", orderId: o.orderId, number: o.number, supplier: o.supplier, due: o.due, expectedOn: o.expectedOn, forWho: o.forWho, shelf: o.shelf }));
-  tasks.push(...short.filter((j) => j.lines.length).map((j): Task => ({ kind: "short", jobId: j.jobId, customer: j.customer, what: j.what, from: j.from, things: j.lines.length, local: j.lines.filter((l) => l.local).length, names: [...new Set(j.lines.map((l) => l.name))] })));
+  tasks.push(...missing.filter((j) => j.lines.length).map((j): Task => ({ kind: "short", jobId: j.jobId, customer: j.customer, what: j.what, from: j.from, things: j.lines.length, local: j.lines.filter((l) => l.local).length, names: [...new Set(j.lines.map((l) => l.name))] })));
   for (const o of way) if (!o.sent && o.orderedOn >= nextDay(today, -SEND_DAYS)) tasks.push({ kind: "send", orderId: o.orderId, number: o.number, supplier: o.supplier });
   tasks.push(...arrives(true));
   for (const o of owed) if (o.lines.some((l) => l.hereMilli > 0)) tasks.push({ kind: "hand", invoiceId: o.invoiceId, number: o.number, customer: o.customer, names: [...new Set(o.lines.filter((l) => l.hereMilli > 0).map((l) => l.name))], all: o.lines.every((l) => l.hereMilli >= l.owedMilli) });
-  const things = quotes.reduce((t, q) => t + q.rows.filter((r) => r.toBuyMilli > 0).length, 0) + sales.length + shelf.length;
-  if (things) tasks.push({ kind: "order", things, forWho: [...new Set([...quotes, ...sales].map((q) => q.customer))], shelf: shelf.length > 0 });
+  const things = quotes.reduce((t, q) => t + q.rows.filter((r) => r.toBuyMilli > 0).length, 0) + sales.length + snags.length + shelf.length;
+  if (things) tasks.push({ kind: "order", things, forWho: [...new Set([...quotes, ...sales, ...snags].map((q) => q.customer))], shelf: shelf.length > 0 });
   tasks.push(...jobs.filter((j) => j.done && j.jobId !== null).map((j): Task => ({ kind: "back", jobId: j.jobId!, customer: j.customer, what: j.what })), ...arrives(false));
   const at = (s: Stage): number => jobs.reduce((t, j) => t + j.lines.filter((l) => l.stage === s).length, 0);
-  return { counts: { order: things, way: way.reduce((t, o) => t + o.lines.length, 0), here: at("here"), out: at("out") }, toOrder: { quotes, maybe, sales, shelf }, way, jobs, short, tasks };
+  return { counts: { order: things, way: way.reduce((t, o) => t + o.lines.length, 0), here: at("here"), out: at("out") }, toOrder: { quotes, maybe, sales, snags, shelf }, way, jobs, short: missing, tasks };
 }
 const dayWords = (iso: string): string => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
 /** One sentence on it, for the orb; [stage] or [who] narrows it. */
@@ -123,7 +141,7 @@ export function lineSays(l: StockLine, f: { stage?: Stage | "short"; customer?: 
     if (!mine.length) return `There is no material ordered, kept or taken for ${who}.`;
     const parts = ([["order", "still to order"], ["way", "on the way"], ["here", "here"], ["out", "on the job"]] as const).filter(([s]) => of(s).length && (f.stage === undefined || f.stage === s)).map(([s, w]) => `${w}: ${and(of(s))}`); return parts.length ? `For ${who}, ${parts.join("; ")}.` : `Nothing for ${who} is ${{ order: "left to order", way: "on the way", here: "here", out: "on the job" }[f.stage!]}.`;
   }
-  if (f.stage === "order") { const q = l.toOrder.quotes.flatMap((x) => x.rows.filter((r) => r.toBuyMilli > 0).map((r) => `${r.name} for ${x.customer}`)), s = [...l.toOrder.sales.map((x) => `${x.name} for ${x.customer}`), ...l.toOrder.shelf.map((x) => `${x.name} for the shelf`)]; return q.length + s.length ? `${q.length + s.length === 1 ? "One thing" : `${q.length + s.length} things`} to order: ${and([...q, ...s])}.` : "There is nothing to order."; }
+  if (f.stage === "order") { const q = l.toOrder.quotes.flatMap((x) => x.rows.filter((r) => r.toBuyMilli > 0).map((r) => `${r.name} for ${x.customer}`)), s = [...l.toOrder.sales.map((x) => `${x.name} for ${x.customer}`), ...l.toOrder.snags.map((x) => `${x.name} for the snag at ${x.customer}`), ...l.toOrder.shelf.map((x) => `${x.name} for the shelf`)]; return q.length + s.length ? `${q.length + s.length === 1 ? "One thing" : `${q.length + s.length} things`} to order: ${and([...q, ...s])}.` : "There is nothing to order."; }
   if (f.stage === "way") return l.way.length ? `${l.way.length === 1 ? "One order is" : `${l.way.length} orders are`} on the way: ${and(l.way.map((o) => `${o.supplier}${o.number === null ? "" : `, order ${o.number}`}${o.due === "late" ? ", late" : o.due === "today" ? ", today" : ""}`))}.` : "Nothing is on the way.";
   if (f.stage === "here") { const j = l.jobs.filter((x) => x.lines.some((y) => y.stage === "here")); return j.length ? `Material is here for ${and(j.map((x) => `${x.customer}${x.stands === "here" ? "" : ", not all of it"}`))}.` : "Nothing is kept for a job just now."; }
   if (f.stage === "out") { const j = l.jobs.filter((x) => x.lines.some((y) => y.stage === "out")); return j.length ? `Material is out on ${and(j.map((x) => `${x.customer}'s job`))}.` : "No material is out on a job."; }

@@ -584,7 +584,7 @@ export const ACTION_TYPE_CAPABILITY: Record<string, string[]> = {
   "engine.job.link": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.complete": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.snag_raise": ["can_manage_invoices", "can_make_quotes"],
-  "engine.job.snag_close": ["can_manage_invoices", "can_make_quotes"],
+  "engine.job.snag_close": ["can_manage_invoices", "can_make_quotes"], "engine.job.snag_change": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.log_time": ["can_manage_invoices", "can_make_quotes"],
   "engine.job.time_void": ["can_manage_invoices", "can_make_quotes"],
   "engine.quotation.create": ["can_manage_invoices", "can_make_quotes"],

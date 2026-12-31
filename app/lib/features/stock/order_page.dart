@@ -24,7 +24,7 @@ class OrderPage extends StatefulWidget {
   final List<int> quoteIds;
   final List<({int itemId, int milli})> shelf;
 
-  /// What straight invoices still owe.
+  /// What straight invoices still owe, and what snags need.
   final List<SaleNeed> sales;
   final List<({int id, String customer, int number})> maybe;
 
@@ -48,14 +48,15 @@ class _OrderPageState extends State<OrderPage> {
     unawaited(_work());
   }
 
-  String _key(int? quote, int item, [int? sale]) => '${sale != null ? 'sale$sale' : quote ?? 'shelf'}-$item';
-  String _keyOf(PlanRow r) => _key(r.quotationId, r.itemId, r.invoiceId);
+  static String? _own(int? invoice, int? snag) => invoice != null ? 'sale$invoice' : snag != null ? 'snag$snag' : null;
+  String _key(int? quote, int item, [String? own]) => '${own ?? quote ?? 'shelf'}-$item';
+  String _keyOf(PlanRow r) => _key(r.quotationId, r.itemId, _own(r.invoiceId, r.snagId));
 
   /// What is asked for. For approval, what cannot be ordered from here (nobody has a price for it) is left out; the page has said so.
   Map<String, Object?> _say({bool send = false}) {
     final none = <String>{if (send) for (final r in _plan!.rows) if (r.asks == 'price') _keyOf(r)};
-    Map<String, Object?>? of(int? quote, int item, [int? sale]) {
-      final key = _key(quote, item, sale), c = _chose[key];
+    Map<String, Object?>? of(int? quote, int item, [String? own]) {
+      final key = _key(quote, item, own), c = _chose[key];
       if (c?.off == true || none.contains(key)) return <String, Object?>{'itemId': item, 'off': true};
       return c == null || (c.supplierId == null && c.buyMilli == null) ? null : <String, Object?>{'itemId': item, if (c.supplierId != null) 'supplierId': c.supplierId, if (c.buyMilli != null) 'quantityMilli': c.buyMilli};
     }
@@ -73,7 +74,7 @@ class _OrderPageState extends State<OrderPage> {
         for (final s in widget.shelf)
           if (of(null, s.itemId)?['off'] != true) <String, Object?>{...?of(null, s.itemId), 'itemId': s.itemId, 'stockMilli': s.milli},
         for (final s in widget.sales)
-          if (of(null, s.itemId, s.invoiceId)?['off'] != true) <String, Object?>{...?of(null, s.itemId, s.invoiceId), 'itemId': s.itemId, 'stockMilli': s.milli, 'invoiceId': s.invoiceId},
+          if (of(null, s.itemId, _own(s.invoiceId, s.snagId))?['off'] != true) <String, Object?>{...?of(null, s.itemId, _own(s.invoiceId, s.snagId)), 'itemId': s.itemId, 'stockMilli': s.milli, if (s.invoiceId != null) 'invoiceId': s.invoiceId, if (s.snagId != null) 'snagId': s.snagId},
       ],
     };
   }
@@ -161,7 +162,7 @@ class _OrderPageState extends State<OrderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _plan, rows = p?.rows.where((r) => r.wantMilli > 0 || r.off).toList() ?? const <PlanRow>[], off = <String>[for (final s in widget.shelf) _key(null, s.itemId), for (final s in widget.sales) _key(null, s.itemId, s.invoiceId)].where((k) => _chose[k]?.off == true), open = rows.where((r) => r.supplierId == null && !r.off).toList(), missing = _missing;
+    final p = _plan, rows = p?.rows.where((r) => r.wantMilli > 0 || r.off).toList() ?? const <PlanRow>[], off = <String>[for (final s in widget.shelf) _key(null, s.itemId), for (final s in widget.sales) _key(null, s.itemId, _own(s.invoiceId, s.snagId))].where((k) => _chose[k]?.off == true), open = rows.where((r) => r.supplierId == null && !r.off).toList(), missing = _missing;
     return PageTag.room('orders', label: 'What to order', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(

@@ -4,6 +4,7 @@
 //
 // THE SCREEN COMPUTES NOTHING. A figure arrives as a whole number of minor units (or a total the ENGINE stamped on the held action) and is only formatted here; no total, tax, balance or status is worked out. Every reader is defensive:
 // it never throws, returns an "unusable" turn for anything it does not understand, and bounds lists and text so a hostile or very large answer cannot make the app do unbounded work. No Flutter import, so it can be tested without a device.
+import '../data/snag.dart' show JobSnag, parseSnags;
 import 'dart:convert';
 import '../core/plain_words.dart';
 import '../data/reminder_offer.dart';
@@ -615,12 +616,6 @@ class JobDocument {
   const JobDocument(this.id, this.kind, this.number);
 }
 
-class JobSnag {
-  final int id;
-  final String note;
-  const JobSnag(this.id, this.note);
-}
-
 /// One job as the engine lists it (GET /engine/jobs). `overdue` is the engine's own word (an open job dated before today); the app never works it out.
 class JobEntry {
   final int id;
@@ -665,7 +660,7 @@ List<JobEntry>? parseJobList(int status, Object? body) {
     final what = m == null ? null : _text(m['description']);
     if (m == null || id == null || what == null) continue;
     final money = _map(m['money']);
-    rows.add(JobEntry(photos: JobPhoto.read(m['photos']), id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', place: Place.read(m['place']), reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', endsOn: _text(m['endsOn']) ?? '', weekends: m['weekends'] == true, assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, workDone: m['markedDone'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _int(_map(s)!['id']) != null && _text(_map(s)!['note']) != null) JobSnag(_int(_map(s)!['id'])!, _text(_map(s)!['note'])!)], status: _text(m['status']) ?? 'open', time: _jobTime(_map(m['labour'])), labourMinutes: _int(_map(m['labour'])?['minutes']) ?? 0, labourCostMinor: _int(_map(m['labour'])?['costMinor']), stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
+    rows.add(JobEntry(photos: JobPhoto.read(m['photos']), id: id, partyId: _int(m['partyId']) ?? 0, customer: _text(m['partyName']) ?? 'Customer', description: what, site: _text(m['siteAddress']) ?? '', place: Place.read(m['place']), reference: _text(m['reference']) ?? '', scheduledOn: _text(m['scheduledOn']) ?? '', endsOn: _text(m['endsOn']) ?? '', weekends: m['weekends'] == true, assignee: _text(m['assigneeName']) ?? '', overdue: m['overdue'] == true, workDone: m['markedDone'] == true, linked: _int(money?['linked']) ?? 0, quotedMinor: _int(money?['quotedMinor']) ?? 0, invoicedMinor: _int(money?['invoicedMinor']) ?? 0, paidMinor: _int(money?['paidMinor']) ?? 0, spentMinor: _int(money?['spentMinor']) ?? 0, leftOverMinor: _int(money?['leftOverMinor']) ?? 0, openSnags: _int(m['openSnags']) ?? 0, snagNotes: [for (final s in _list(m['snags'])) if (_map(s) != null && _map(s)!['open'] == true && _text(_map(s)!['note']) != null) _text(_map(s)!['note'])!], openSnagList: parseSnags(m['snags']), status: _text(m['status']) ?? 'open', time: _jobTime(_map(m['labour'])), labourMinutes: _int(_map(m['labour'])?['minutes']) ?? 0, labourCostMinor: _int(_map(m['labour'])?['costMinor']), stockIssued: _jobStock(_map(m['stock']), 'issued'), stockHeld: _jobStock(_map(m['stock']), 'held'), stockCostMinor: _int(_map(m['stock'])?['costMinor']), documents: [for (final d in _list(m['documents'])) if (_map(d) != null && _int(_map(d)!['id']) != null && _text(_map(d)!['kind']) != null) JobDocument(_int(_map(d)!['id'])!, _text(_map(d)!['kind'])!, _int(_map(d)!['number']))]));
   }
   return rows;
 }

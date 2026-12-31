@@ -137,11 +137,18 @@
 "engine.job.schedule": [
   {"jobId":1,"scheduledOn":null}
 ],
+"engine.job.snag_change": [
+  {"jobId":1,"snagId":31,"needs":[{"words":"brass strip","quantityMilli":1000}]},
+  {"jobId":1,"snagId":31,"got":["words:brass strip"]},
+  {"jobId":1,"snagId":31,"on":"2099-01-05","assigneeId":2}
+],
 "engine.job.snag_close": [
-  {"jobId":1,"snagId":31}
+  {"jobId":1,"snagId":31},
+  {"jobId":1,"snagId":31,"material":[{"itemId":1,"quantityMilli":1000}]}
 ],
 "engine.job.snag_raise": [
-  {"jobId":1,"note":"Scratch at the door"}
+  {"jobId":1,"note":"Scratch at the door"},
+  {"jobId":1,"note":"Loose strip","needs":[{"itemId":1,"quantityMilli":1000},{"words":"wood filler","quantityMilli":1000,"local":true}]}
 ],
 "engine.job.time_void": [
   {"jobId":1,"timeId":9}

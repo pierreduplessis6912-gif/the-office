@@ -129,6 +129,9 @@ function catalogue(): Entry[] {
     speechEntry("job.create"),
     speechEntry("job.schedule"),
     speechEntry("job.complete"),
+    speechEntry("job.snag_raise"),
+    speechEntry("job.snag_close"),
+    speechEntry("job.snag_change"),
     // from the yes to the money (path-speech.ts)
     speechEntry("quotation.accept"),
     speechEntry("quotation.invoice"),

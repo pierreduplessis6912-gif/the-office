@@ -78,7 +78,8 @@ import { partyOverview } from "./overview";
 import { allCases, checkCaseAssignInput, checkCaseEditInput, checkCaseInput, checkResolveInput, planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { HISTORY_KINDS, historyOf, type HistoryKind } from "./history";
 import { allLeads, checkAdvanceInput, checkLeadEditInput, checkLeadInput, checkLoseInput, checkWinInput, planAdvance, planLead, planLeadEdit, planLose, planWin, STAGES, type LeadInput } from "./leads";
-import { type CompleteInput, allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput, type ScheduleInput } from "./jobs";
+import { type CompleteInput, allJobs, linkedDocuments, checkAssignInput, checkCancelInput, checkCompleteInput, checkJobInput, checkLinkInput, checkScheduleInput, checkSnagChangeInput, checkSnagCloseInput, checkSnagRaiseInput, planAssign, planComplete, planJob, planSnagChange, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, checkTimeLogInput, checkTimeVoidInput, labourFor, type TimeLogInput, planJobCancel, planLink, planSchedule, type JobInput, type ScheduleInput, type SnagChange, type SnagClose, type SnagInput } from "./jobs";
+import { checkNeedsExist, checkTook, hereFor, snagsNow } from "./snag-needs";
 import { allProfiles, applyRevision, checkContact, checkName, checkRoles, holderOfName, partyProfile, PARTY_ROLES, sameName } from "./parties";
 
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
@@ -1799,11 +1800,17 @@ export const jobComplete: CapabilityContract<CompleteInput> = {
   async check(env, value) { await planComplete(env, value); await checkAccounted(env, value); await checkTaken(env, value); },
   async execute(env, v, c) { const r = await facts.completeJob(env, { ...v, material: v.material ?? [] }, ctxOf(c, "job.complete")); return { eventId: r.eventId }; },
 };
-export const jobSnagRaise: CapabilityContract<{ jobId: number; note: string }> = {
+export const jobSnagRaise: CapabilityContract<SnagInput> = {
   id: "job.snag_raise", heldType: "engine.job.snag_raise", label: "Noting a snag", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkSnagRaiseInput(payload); },
-  async check(env, value) { await planSnagRaise(env, value); },
+  async check(env, value) { await planSnagRaise(env, value); await checkNeedsExist(env, value.needs ?? []); },
   async execute(env, v, c) { const r = await facts.raiseSnag(env, v, ctxOf(c, "job.snag_raise")); return { snagId: r.snagId, eventId: r.eventId }; },
+};
+export const jobSnagChange: CapabilityContract<SnagChange> = {
+  id: "job.snag_change", heldType: "engine.job.snag_change", label: "Changing what a snag needs, or its day", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
+  validate(payload) { return checkSnagChangeInput(payload); },
+  async check(env, value) { await planSnagChange(env, value); await checkNeedsExist(env, value.needs ?? []); },
+  async execute(env, v, c) { const r = await facts.changeSnag(env, v, ctxOf(c, "job.snag_change")); return { eventId: r.eventId }; },
 };
 export const jobLogTime: CapabilityContract<TimeLogInput> = {
   id: "job.log_time", heldType: "engine.job.log_time", label: "Logging time worked on a job", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
@@ -1817,10 +1824,11 @@ export const jobVoidTime: CapabilityContract<{ jobId: number; timeId: number }> 
   async check(env, value) { await planTimeVoid(env, value); },
   async execute(env, v, c) { const r = await facts.voidJobTime(env, v, ctxOf(c, "job.time_void")); return { eventId: r.eventId }; },
 };
-export const jobSnagClose: CapabilityContract<{ jobId: number; snagId: number }> = {
+export const jobSnagClose: CapabilityContract<SnagClose> = {
   id: "job.snag_close", heldType: "engine.job.snag_close", label: "Closing a snag", requires: [], permissions: ["job.manage"], version: 1, recordsExecution: true,
   validate(payload) { return checkSnagCloseInput(payload); },
-  async check(env, value) { await planSnagClose(env, value); },
+  async stamp(env, v) { await planSnagClose(env, v); const material = v.material ?? await hereFor(env, v.snagId); return { jobId: v.jobId, snagId: v.snagId, ...(material.length ? { material } : {}) }; },
+  async check(env, value) { await planSnagClose(env, value); await checkTook(env, value.snagId, value.material ?? []); },
   async execute(env, v, c) { const r = await facts.closeSnag(env, v, ctxOf(c, "job.snag_close")); return { eventId: r.eventId }; },
 };
 export const jobLink: CapabilityContract<{ jobId: number; documentId: number }> = {
@@ -1857,7 +1865,8 @@ export const jobsFind: ReadCapability<{ id?: number; partyId?: number; assigneeI
     const words = text?.split(/\s+/) ?? [], all = (await allJobs(env, filter, today)).filter((j) => { const hay = `${j.partyName} ${j.description} ${j.place?.address ?? ""} ${j.siteAddress ?? ""} ${j.reference ?? ""} ${j.assigneeName ?? ""}`.toLowerCase(); return words.every((w) => hay.includes(w)); }), stockMoney = showValue(viewer);
     // a long list is never cut from the wrong end: finished jobs are the newest first, and of open ones the oldest overdue go before anything that is still to be done
     if (value.status === "done") all.reverse(); const late = all.filter((j) => j.overdue), spare = Math.max(0, all.length - 100), gone = new Set(late.slice(0, spare).map((j) => j.id));
-    return { jobs: await Promise.all(all.filter((j) => !gone.has(j.id)).slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); const lab = await labourFor(env, j.id); return { ...j, photos: await photosOfJob(env, j.id), labour: { minutes: lab.minutes, costMinor: stockMoney ? lab.costMinor : null, entries: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, rateMinor: stockMoney ? t.rateMinor : null, costMinor: stockMoney ? t.costMinor : null, workerId: t.workerId, note: t.note })) }, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
+    const now = new Map((await snagsNow(env, today)).map((x) => [x.snagId, x])), seen = (list: (typeof all)[number]["snags"]) => list.map((x) => { const n = x.open ? now.get(x.id) : undefined; return { id: x.id, note: x.note, open: x.open, on: x.on, ...(n ? { fixOn: n.fixOn, fixBy: n.fixBy, fixer: n.fixer, needs: n.needs, stands: n.stands, late: n.late } : {}) }; });   // each open snag with what it needs and where that stands
+    return { jobs: await Promise.all(all.filter((j) => !gone.has(j.id)).slice(0, 100).map(async (j) => { const st = await stockForJob(env, j.id, j.reference); const lab = await labourFor(env, j.id); return { ...j, snags: seen(j.snags), photos: await photosOfJob(env, j.id), labour: { minutes: lab.minutes, costMinor: stockMoney ? lab.costMinor : null, entries: lab.entries.map((t) => ({ id: t.id, workedOn: t.workedOn, minutes: t.minutes, rateMinor: stockMoney ? t.rateMinor : null, costMinor: stockMoney ? t.costMinor : null, workerId: t.workerId, note: t.note })) }, documents: await linkedDocuments(env, j.id), stock: { issued: st.issued.map((r) => ({ ...r, valueMinor: stockMoney ? r.valueMinor : null })), held: st.held, costMinor: stockMoney ? st.costMinor : null } }; })), count: all.length, truncated: all.length > 100, today, overdueCount: all.filter((j) => j.overdue).length, derivedBy: "jobs.allJobs" };
   },
 };
 
@@ -2538,5 +2547,5 @@ export const timeOffCancel: CapabilityContract<{ timeOffId: number; reason: stri
   async check(env, value) { await planTimeOffCancel(env, value); },
   async execute(env, v, c) { const r = await facts.cancelTimeOff(env, v, ctxOf(c, "timeoff.cancel")); return { eventId: r.eventId }; },
 };
-export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([quotationInvoice, saleHandover, stockOrder, jobLoad, jobReturned, jobSourced, quotationOrder, businessCardSet, paperRecord, deliveryArrive, stockRelot, openingBalances, itemSystemSet, itemSortSet, quotationTakeOption, quotationReprice, quotationLinkLines, supplierPricesImport, priceListLoad, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobPlace, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
+export const ENGINE_CONTRACTS: readonly CapabilityContract<any>[] = ([quotationInvoice, saleHandover, stockOrder, jobLoad, jobReturned, jobSourced, quotationOrder, businessCardSet, paperRecord, deliveryArrive, stockRelot, openingBalances, itemSystemSet, itemSortSet, quotationTakeOption, quotationReprice, quotationLinkLines, supplierPricesImport, priceListLoad, partiesImport, itemsImport, leadEdit, caseEdit, assetEdit, timeOffRecord, timeOffCancel, assetRegister, assetService, assetRetire, caseOpen, caseAssign, caseResolve, leadCreate, leadAdvance, leadWin, leadLose, businessBrandSet, jobCreate, jobSchedule, jobPlace, jobAssign, jobCancel, jobLink, jobComplete, jobSnagRaise, jobSnagChange, jobSnagClose, jobLogTime, jobVoidTime, paymentRecord, paymentCorrect, invoiceIssue, partyCreate, partyEdit, quotationCreate, quotationRevise, quotationAccept, creditNoteIssue, businessProfileSet, taxLockSet, booksLockSet, journalPost, journalReverse, bankAccountAdd, bankTransfer, yearEndSet, yearClose, yearReopen, bankStatementImport, bankMatchConfirm, bankMatchUndo, creditApply, refundRecord, creditNoteVoid, debitNoteIssue, allocationRemove, refundVoid, paymentAllocate, paymentRefund, expenseRecord, expenseVoid, purchaseOrderCreate, goodsReceive, purchaseOrderCancel, supplierInvoiceRecord, supplierInvoiceVoid, supplierPaymentRecord, itemCreate, itemRevise, locationCreate, stockReceive, stockIssue, stockTransfer, stockAdjust, stockReverse, stockReserve, stockRelease, stockCount, stockReceiveDelivery, itemPrice, stockReturn, stockWriteDown] as CapabilityContract<any>[]).map((c) => withProvenance(c));
 export const CAPABILITY_IDS: readonly string[] = [...READS.map((r) => r.id), ...ENGINE_CONTRACTS.map((c) => c.id)];

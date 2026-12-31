@@ -128,7 +128,7 @@ void main() {
     await t.tap(find.text('They have it all'));
     await t.pumpAndSettle();
     expect(api.sent.single.$2, <String, Object?>{'invoiceId': 77, 'all': true});
-    await _show(t, OrderPage(key: UniqueKey(), api: api, quoteIds: const <int>[], shelf: const <({int itemId, int milli})>[(itemId: 3, milli: 60000)], sales: const <SaleNeed>[(invoiceId: 77, itemId: 3, milli: 30000)]));
+    await _show(t, OrderPage(key: UniqueKey(), api: api, quoteIds: const <int>[], shelf: const <({int itemId, int milli})>[(itemId: 3, milli: 60000)], sales: const <SaleNeed>[(invoiceId: 77, snagId: null, itemId: 3, milli: 30000)]));
     expect(api.asked.last['shelf'], <Object?>[<String, Object?>{'itemId': 3, 'stockMilli': 60000}, <String, Object?>{'itemId': 3, 'stockMilli': 30000, 'invoiceId': 77}]);
     expect(find.textContaining('For Mrs Naidoo'), findsOneWidget);
     expect(find.byKey(const Key('order-sale77-3')), findsOneWidget);

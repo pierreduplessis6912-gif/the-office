@@ -17,6 +17,7 @@ import '../data/papers.dart';
 import '../data/place.dart';
 import '../data/orb_asker.dart';
 import '../features/quoting/after_yes_page.dart';
+import '../features/stock/snag_card.dart';
 import '../features/stock/stock_acts.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
@@ -105,7 +106,7 @@ class _JobView extends StatelessWidget {
     final j = job, quote = fromQuote || api is! AfterYesApi ? null : j.documents.where((d) => d.kind == 'quotation').firstOrNull;
     return PageTag(kind: 'job', id: j.id, label: 'Job: ${j.description}', questions: const <OrbQuestion>[OrbQuestion('margin', 'What is the margin on this job?', 'What is the margin on this job?')], ask: OrbAsker.forPage(api, 'job', j.id).ask, child: Scaffold(
       appBar: AppBar(actions: [
-        if (j.status == 'open')
+        if (j.status != 'cancelled')
           PopupMenuButton<JobAction>(
             key: const Key('job-page-menu'),
             tooltip: 'Do something with this job',
@@ -121,7 +122,7 @@ class _JobView extends StatelessWidget {
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'party', id: j.partyId))),
             child: _line('Customer', '${j.customer}  ›'),
           ),
-          _line('Status', choiceWords(j.status)),
+          _line('Status', j.workDone && j.status == 'open' ? 'Work done, still to fix' : choiceWords(j.status)),
           if (j.place != null || j.site.isNotEmpty) _said('Where', MapAddress(j.place ?? Place(address: j.site), key: const Key('job-address'), note: true)),
           _line('When', j.scheduledOn.isEmpty ? 'No day yet' : jobDaysWords(j.scheduledOn, j.endsOn)),
           if (j.assignee.isNotEmpty) _line('With', j.assignee),
@@ -146,7 +147,7 @@ class _JobView extends StatelessWidget {
           ],
           if (j.snagNotes.isNotEmpty) ...[
             _heading('OPEN SNAGS'),
-            for (final n in j.snagNotes) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(n, style: const TextStyle(color: Color(0xFF8A4B08)))),
+            for (final s in j.openSnagList) SnagCard(api: api, jobId: j.id, customer: j.customer, snag: s, onChanged: onChanged),
           ],
           if (j.documents.isNotEmpty) ...[
             _heading('DOCUMENTS FOR THIS JOB'),

@@ -103,6 +103,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "job.time_logged": { creates: null, note: "time worked on a job (minutes at an hourly rate); its number is this event's number; it counts until a job.time_voided names it" },
   "job.time_voided": { creates: null, note: "a time entry on a job is taken back; the entry stays on record but stops counting" },
   "job.snag_raised": { creates: null, note: "a snag is noted on a job; its number is this event's number; it stays open until a job.snag_closed names it" },
+  "job.snag_changed": { creates: null, note: "what a snag needs, what somebody has of it already, the day it is fixed or who goes; only what is named changes" },
   "job.snag_closed": { creates: null, note: "a snag is closed" },
   "job.scheduled": { creates: null, note: "a job is put on a date, moved, or taken off the calendar; the current date is DERIVED by folding the events (jobs.ts)" },
   "job.placed": { creates: null, note: "where a job is: its address and its exact spot on the map, the latest standing; the current place is DERIVED (jobs.ts)" },

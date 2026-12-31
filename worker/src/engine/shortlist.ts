@@ -9,6 +9,7 @@ const stems = (s: string): string[] => s.toLowerCase().split(/[^a-z]+/).filter((
 /** Ways people talk about a thing that its description does not use. The left side is looked for in the sentence; the right side is the start of the actions it speaks for. */
 const TALK: ReadonlyArray<readonly [RegExp, readonly string[]]> = [
   [/\b(?:jobs?|mov(?:e|ed|ing)|shift|push|postpone|delay|reschedul|book|schedul|calendar|weekends?|days?|weeks?|done|finish(?:ed)?|complet|start(?:s|ing)?|install|fit(?:ted|ting)?)/i, ["job.", "jobs.", "capacity."]],
+  [/\b(?:snags?|loose|scratch\w*|crack\w*|chip\w*|gap|lifting|squeak\w*|crooked)\b/i, ["job.snag"]],
   [/\b(?:owe[sd]?|owing|outstanding|debtors?|overdue|late|chase)\b/i, ["receivables.", "reports.aged", "party.statement", "payment.reminder", "attention."]],
   [/\b(?:paid|pay|pays|payment|eft|cash|deposit)\b/i, ["payment.", "supplier_payment.", "expense.", "receivables.", "payment.reminder"]],
   [/\b(?:spen[dt]|bought|buy|slip|receipt|fuel|diesel|petrol)\b/i, ["expense.", "expenses.", "reports.spend", "supplier_"]],

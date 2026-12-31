@@ -49,11 +49,14 @@ class LineOf {
 }
 
 class JobMaterial {
-  const JobMaterial({required this.jobId, required this.quotationId, required this.customer, required this.what, required this.from, required this.to, required this.done, required this.lines, required this.stands, this.invoiceId});
+  const JobMaterial({required this.jobId, required this.quotationId, required this.customer, required this.what, required this.from, required this.to, required this.done, required this.lines, required this.stands, this.invoiceId, this.snagId});
   final int? jobId, quotationId;
 
   /// A straight invoice that still owes something.
   final int? invoiceId;
+
+  /// What a snag on that job needs, apart from the job's own.
+  final int? snagId;
   final String customer, what;
   final String? from, to;
   final bool done;
@@ -64,8 +67,11 @@ class JobMaterial {
 
 /// Something a job that starts soon still lacks. [local]: it cannot come in time, so it is got from a shop close by.
 class ShortLine {
-  const ShortLine({required this.of, required this.ordered, required this.local, this.chosen = false, this.supplier, this.number, this.expectedOn});
+  const ShortLine({required this.of, required this.ordered, required this.local, this.chosen = false, this.supplier, this.number, this.expectedOn, this.key});
   final LineOf of;
+
+  /// Which need of a snag it is; null for the job's own material.
+  final String? key;
   final bool ordered, local;
 
   /// Somebody chose it, however far off the job is.
@@ -75,7 +81,8 @@ class ShortLine {
 }
 
 class ShortJob {
-  const ShortJob({required this.jobId, required this.customer, required this.what, required this.from, required this.started, required this.lines});
+  const ShortJob({required this.jobId, required this.customer, required this.what, required this.from, required this.started, required this.lines, this.snagId});
+  final int? snagId;
   final int jobId;
   final String customer, what, from;
   final bool started;
@@ -110,7 +117,8 @@ class StockTask {
   final bool shelf;
 }
 
-typedef SaleNeed = ({int invoiceId, int itemId, int milli});
+/// What a straight invoice owes, or a snag needs, and nobody has ordered: one of the two numbers says for what.
+typedef SaleNeed = ({int? invoiceId, int? snagId, int itemId, int milli});
 
 class StockLine {
   const StockLine({required this.counts, required this.jobs, this.short = const <ShortJob>[], this.maySource = false, required this.way, required this.tasks, required this.quoteIds, required this.maybe, required this.shelf, this.sales = const <SaleNeed>[], required this.mayOrder, required this.mayReceive, required this.mayMove});
@@ -151,7 +159,7 @@ List<LineOf> _lines(Object? v) => <LineOf>[
     ];
 List<ShortLine> _short(Object? v) => <ShortLine>[
       for (final l in _list(v))
-        if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, chosen: l['chosen'] == true, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
+        if (l is Map) for (final of in _lines(<Object?>[l])) ShortLine(of: of, ordered: l['why'] == 'way', local: l['local'] == true, chosen: l['chosen'] == true, key: l['key'] is String ? l['key'] as String : null, supplier: l['supplier'] is String ? l['supplier'] as String : null, number: _int(l['number']), expectedOn: l['expectedOn'] is String ? l['expectedOn'] as String : null),
     ];
 List<String> _names(Object? v) => _list(v).whereType<String>().toList();
 
@@ -162,12 +170,12 @@ StockLine? parseStockLine(int status, Object? body) {
     counts: <Stage, int>{for (final s in Stage.values) s: _int(c[s.name]) ?? 0},
     jobs: <JobMaterial>[
       for (final j in _list(r['jobs']))
-        if (j is Map) JobMaterial(jobId: _int(j['jobId']), quotationId: _int(j['quotationId']), customer: _s(j['customer']), what: _s(j['what']), from: j['from'] is String ? j['from'] as String : null, to: j['to'] is String ? j['to'] as String : null, done: j['done'] == true, lines: _lines(j['lines']), stands: _stage(j['stands']) ?? Stage.out, invoiceId: _int(j['invoiceId'])),
+        if (j is Map) JobMaterial(jobId: _int(j['jobId']), quotationId: _int(j['quotationId']), customer: _s(j['customer']), what: _s(j['what']), from: j['from'] is String ? j['from'] as String : null, to: j['to'] is String ? j['to'] as String : null, done: j['done'] == true, lines: _lines(j['lines']), stands: _stage(j['stands']) ?? Stage.out, invoiceId: _int(j['invoiceId']), snagId: _int(j['snagId'])),
     ],
     short: <ShortJob>[
       for (final j in _list(r['short']))
         if (j is Map && j['jobId'] is int)
-          ShortJob(jobId: j['jobId'] as int, customer: _s(j['customer']), what: _s(j['what']), from: _s(j['from']), started: j['started'] == true, lines: _short(j['lines'])),
+          ShortJob(jobId: j['jobId'] as int, customer: _s(j['customer']), what: _s(j['what']), from: _s(j['from']), started: j['started'] == true, lines: _short(j['lines']), snagId: _int(j['snagId'])),
     ],
     way: <WayOrder>[
       for (final o in _list(r['way']))
@@ -181,7 +189,7 @@ StockLine? parseStockLine(int status, Object? body) {
     quoteIds: <int>[for (final q in _list(need['quotes'])) if (q is Map && q['quotationId'] is int) q['quotationId'] as int],
     maybe: <({int id, String customer, int number})>[for (final q in _list(need['maybe'])) if (q is Map && q['quotationId'] is int) (id: q['quotationId'] as int, customer: _s(q['customer']), number: _int(q['number']) ?? q['quotationId'] as int)],
     shelf: <({int itemId, int milli})>[for (final s in _list(need['shelf'])) if (s is Map && s['itemId'] is int && s['quantityMilli'] is int) (itemId: s['itemId'] as int, milli: s['quantityMilli'] as int)],
-    sales: <SaleNeed>[for (final s in _list(need['sales'])) if (s is Map && s['invoiceId'] is int && s['itemId'] is int && s['quantityMilli'] is int) (invoiceId: s['invoiceId'] as int, itemId: s['itemId'] as int, milli: s['quantityMilli'] as int)],
+    sales: <SaleNeed>[for (final s in _list(need['sales'])) if (s is Map && s['invoiceId'] is int && s['itemId'] is int && s['quantityMilli'] is int) (invoiceId: s['invoiceId'] as int, snagId: null, itemId: s['itemId'] as int, milli: s['quantityMilli'] as int), for (final s in _list(need['snags'])) if (s is Map && s['snagId'] is int && s['itemId'] is int && s['quantityMilli'] is int) (invoiceId: null, snagId: s['snagId'] as int, itemId: s['itemId'] as int, milli: s['quantityMilli'] as int)],
     mayOrder: may is Map && may['order'] == true,
     mayReceive: may is Map && may['receive'] == true,
     mayMove: may is Map && may['move'] == true,
@@ -191,9 +199,9 @@ StockLine? parseStockLine(int status, Object? body) {
 
 /// One line of what would be ordered.
 class PlanRow {
-  const PlanRow({required this.itemId, required this.quotationId, required this.customer, required this.name, required this.unit, required this.wantMilli, required this.keepMilli, required this.leftMilli, required this.off, required this.asks, required this.from, this.supplierId, this.supplier = '', this.buyMilli = 0, this.buyUnit = '', this.pack, this.packCount, this.netMinor, this.invoiceId});
+  const PlanRow({required this.itemId, required this.quotationId, required this.customer, required this.name, required this.unit, required this.wantMilli, required this.keepMilli, required this.leftMilli, required this.off, required this.asks, required this.from, this.supplierId, this.supplier = '', this.buyMilli = 0, this.buyUnit = '', this.pack, this.packCount, this.netMinor, this.invoiceId, this.snagId});
   final int itemId, wantMilli, keepMilli, leftMilli, buyMilli;
-  final int? quotationId, invoiceId, supplierId, packCount, netMinor;
+  final int? quotationId, invoiceId, snagId, supplierId, packCount, netMinor;
   final String? customer, asks;
   final String name, unit, supplier, buyUnit;
   final bool off;
@@ -221,7 +229,7 @@ OrderPlan? parseOrderPlan(int status, Object? body) {
           () {
             final b = x['buy'] is Map ? x['buy'] as Map : null, p = b?['pack'];
             return PlanRow(
-              itemId: x['itemId'] as int, quotationId: _int(x['quotationId']), invoiceId: _int(x['invoiceId']), customer: x['customer'] is String ? x['customer'] as String : null, name: _s(x['name']), unit: _s(x['unit']), wantMilli: _int(x['stockMilli']) ?? 0, keepMilli: _int(x['keepMilli']) ?? 0, leftMilli: _int(x['leftMilli']) ?? 0, off: x['off'] == true, asks: x['asks'] is String ? x['asks'] as String : null,
+              itemId: x['itemId'] as int, quotationId: _int(x['quotationId']), invoiceId: _int(x['invoiceId']), snagId: _int(x['snagId']), customer: x['customer'] is String ? x['customer'] as String : null, name: _s(x['name']), unit: _s(x['unit']), wantMilli: _int(x['stockMilli']) ?? 0, keepMilli: _int(x['keepMilli']) ?? 0, leftMilli: _int(x['leftMilli']) ?? 0, off: x['off'] == true, asks: x['asks'] is String ? x['asks'] as String : null,
               from: <({int id, String name, int netMinor})>[for (final f in _list(x['from'])) if (f is Map && f['supplierId'] is int) (id: f['supplierId'] as int, name: _s(f['supplier']), netMinor: _int(f['netMinor']) ?? 0)],
               supplierId: _int(b?['supplierId']), supplier: _s(b?['supplier']), buyMilli: _int(b?['quantityMilli']) ?? 0, buyUnit: _s(b?['unit']), pack: packOf(p), packCount: p is Map ? _int(p['count']) : null, netMinor: _int(b?['netMinor']),
             );

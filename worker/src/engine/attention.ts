@@ -6,6 +6,7 @@ import { wonWaiting } from "./won";
 import type { Env } from "../types";
 import { allBills } from "./bills";
 import { lastDay } from "./job-days";
+import { snagsNow, standsSays } from "./snag-needs";
 import { allJobs } from "./jobs";
 import { allQuotations } from "./quotations";
 import { outstandingForParty } from "./ledger";
@@ -33,7 +34,7 @@ const suggestionText = (kind: AttentionKind, title: string): string | null => {
     case "invoice_late": return `Chase ${title.replace(/ still owes.*$/, "")} about the invoice`;
     case "bill_overdue": case "bill_due_soon": return `Pay ${title.replace(/'s bill.*$/, "")}'s bill`;
     case "job_overdue": return `Sort out ${title.replace(/ is overdue$/, "")}`;
-    case "job_snag": return `Fix the snag on ${title.replace(/ has a snag$/, "")}`;
+    case "job_snag": return `Fix the snag on ${title.replace(/(?: has a snag|: the snag is ready to fix)$/, "")}`;
     case "quote_chosen": return "Approve what the customer chose";
     case "quote_won": return title.includes(": ") ? title : "Ask for the deposit, or plan the job";
     case "balance_to_invoice": return "Invoice the balance";
@@ -91,10 +92,12 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     for (const j of await allJobs(env, { status: "any" }, today)) {
       if (j.status === "cancelled") continue;
       if (j.overdue && !asked.has(j.id)) out.push({ kind: "job_overdue", title: `${j.partyName}: ${j.description} is overdue`, detail: `${j.endsOn ? "Its last day was" : "It was set for"} ${lastDay(j)}, ${daysBetween(lastDay(j) as string, today)} days ago, and is not done.`, ref: { kind: "job", id: j.id }, dueOn: lastDay(j), amountMinor: null });
-      for (const s of j.snags) if (s.open) {
-        const age = daysBetween(s.on, today), item: AttentionItem = { kind: "job_snag", title: `${j.partyName}: ${j.description} has a snag`, detail: age > 0 ? `${s.note.replace(/\.$/, "")}. Noted ${ago(age)}.` : s.note, ref: { kind: "job", id: j.id }, dueOn: null, amountMinor: null };
-        if (age >= SNAG_WAITS_DAYS) waited.add(item); out.push(item);
-      }
+    }
+    for (const s of await snagsNow(env, today)) {
+      const age = daysBetween(s.on, today), missed = s.fixOn !== null && s.fixOn < today, ready = s.stands === "here" && s.fixOn === null;
+      if (!missed && !s.late && (s.stands === "way" || (s.fixOn !== null && s.stands !== "order"))) continue;   // it waits for what is on its way, or somebody goes on a day that is still to come
+      const says = missed ? `It was to be fixed on ${s.fixOn}.` : ready ? "Everything for it is here. Choose the day." : standsSays(s), item: AttentionItem = { kind: "job_snag", title: ready ? `${s.customer}: the snag is ready to fix` : `${s.customer}: ${s.what} has a snag`, detail: says || age > 0 ? [`${s.note.replace(/\.$/, "")}.`, says, age > 0 ? `Noted ${ago(age)}.` : ""].filter(Boolean).join(" ") : s.note, ref: { kind: "job", id: s.jobId }, dueOn: null, amountMinor: null };
+      if (age >= SNAG_WAITS_DAYS || missed || s.late) waited.add(item); out.push(item);
     }
   }
 

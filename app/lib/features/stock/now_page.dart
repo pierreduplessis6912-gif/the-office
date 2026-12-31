@@ -123,7 +123,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
             if (l.jobs.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 24, bottom: 2), child: Text('Jobs and their material', style: officeFigure(size: 20))),
             for (final j in l.jobs)
               InkWell(
-                key: Key('stock-job-${j.jobId ?? (j.invoiceId == null ? 'q${j.quotationId}' : 'i${j.invoiceId}')}'),
+                key: Key(j.snagId != null ? 'stock-snag-${j.snagId}' : 'stock-job-${j.jobId ?? (j.invoiceId == null ? 'q${j.quotationId}' : 'i${j.invoiceId}')}'),
                 onTap: () => _open(j),
                 child: Container(
                   padding: const EdgeInsets.symmetric(vertical: 12),

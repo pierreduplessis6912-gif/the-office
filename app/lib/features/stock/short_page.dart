@@ -14,6 +14,7 @@ import '../../data/stock_line.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/job_page.dart' show openJob;
 import '../../engine/print_button.dart' show sendLetter;
+import 'snag_card.dart' show changeSnag;
 import 'stock_acts.dart';
 
 class ShortPage extends StatefulWidget {
@@ -65,7 +66,7 @@ class _ShortPageState extends State<ShortPage> with ReloadOnChange<ShortPage> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(plain(x.of.name)), Text(amountInFull(x.of.milli, x.of.unit, x.of.pack), style: const TextStyle(fontWeight: FontWeight.w600)), Text(_why(x), style: _quiet)])),
-          if (l.maySource) ...[const SizedBox(width: 12), OutlinedButton(key: Key('got-${j.jobId}-${x.of.itemId}'), onPressed: () => gotLocally(context, widget.api, j.jobId, x.of), child: const Text('Got it'))],
+          if (l.maySource) ...[const SizedBox(width: 12), OutlinedButton(key: Key(x.key == null ? 'got-${j.jobId}-${x.of.itemId}' : 'got-${j.snagId}-${x.key}'), onPressed: () => x.key == null || j.snagId == null ? gotLocally(context, widget.api, j.jobId, x.of) : changeSnag(context, widget.api, j.jobId, j.snagId!, <String, Object?>{'got': <String>[x.key!]}, said: 'Got it locally'), child: const Text('Got it'))],
         ]),
       );
 
@@ -86,7 +87,7 @@ class _ShortPageState extends State<ShortPage> with ReloadOnChange<ShortPage> {
               if (l == null) Text(_failed ? 'That could not be read. Go back and try again.' : 'Reading…') else if (l.short.isEmpty) const Text('Nothing is missing for the jobs of the next few days.', key: Key('short-none')),
               if (l != null) for (final j in l.short)
                 Container(
-                  key: Key('short-${j.jobId}'),
+                  key: Key(j.snagId == null ? 'short-${j.jobId}' : 'short-snag-${j.snagId}'),
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

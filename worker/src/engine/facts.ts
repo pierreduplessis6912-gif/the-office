@@ -22,7 +22,9 @@ import { showFile, workPhotos, type PhotoAct, type QuotePhoto } from "./quote-ph
 import { planQuotationAcceptance, planQuotationRevision, quotationLineItems } from "./quotations";
 import { inputTaxWith, planExpense, planExpenseVoid, type ExpenseInput } from "./expenses";
 import { planCancel, planOrder, planReceipt, receiptInfo, receiptLineSource, type ReceiptLineInput } from "./purchasing";
+import { todayHere } from "./job-days";
 import { keepArrived } from "./quote-order";
+import { checkNeedsExist, checkTook, keepWhatIsHere, letGo, takeForSnag } from "./snag-needs";
 import { issueDraft } from "./drafts";
 import { handOver, takeSale, type HandoverInput } from "./sale-stock";
 import { planLaterPhoto, type LaterPhoto } from "./delivery-photos";
@@ -58,7 +60,7 @@ import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
 import { planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLeadEdit, planLose, planWin, type LeadInput } from "./leads";
-import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, type CompleteInput, type JobInput, type ScheduleInput, type TimeLogInput } from "./jobs";
+import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagChange, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, jobOrThrow, type CompleteInput, type JobInput, type ScheduleInput, type SnagChange, type SnagClose, type SnagInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
 
@@ -195,7 +197,7 @@ export async function assignJob(env: Env, input: { jobId: number; assigneeId: nu
 }
 export async function cancelJob(env: Env, input: { jobId: number; reason: string }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {
-    const p = await planJobCancel(tx, input);
+    const p = await planJobCancel(tx, input); for (const s of (await jobOrThrow(tx, p.jobId)).snags) if (s.open) await letGo(tx, s.id, todayHere(), "The job was cancelled", ctx);
     return { eventId: await appendEvent(tx, "job.cancelled", ctx, { jobId: p.jobId }, p.reason) };
   });
 }
@@ -209,11 +211,21 @@ export async function logJobTime(env: Env, input: TimeLogInput, ctx: Ctx): Promi
 export async function voidJobTime(env: Env, input: { jobId: number; timeId: number }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => { const p = await planTimeVoid(tx, input); return { eventId: await appendEvent(tx, "job.time_voided", ctx, { jobId: p.jobId, timeId: p.timeId }) }; });
 }
-export async function raiseSnag(env: Env, input: { jobId: number; note: string }, ctx: Ctx): Promise<{ eventId: number; snagId: number }> {
-  return inTransaction(env, async (tx) => { const p = await planSnagRaise(tx, input); const eventId = await appendEvent(tx, "job.snag_raised", ctx, { jobId: p.jobId, note: p.note }); return { eventId, snagId: eventId }; });
+export async function raiseSnag(env: Env, input: SnagInput, ctx: Ctx): Promise<{ eventId: number; snagId: number }> {
+  return inTransaction(env, async (tx) => {
+    const p = await planSnagRaise(tx, input); await checkNeedsExist(tx, p.needs ?? []); const eventId = await appendEvent(tx, "job.snag_raised", ctx, { jobId: p.jobId, note: p.note, ...(p.needs ? { needs: p.needs } : {}) });
+    if (p.needs) await keepWhatIsHere(tx, eventId, p.needs, todayHere(), ctx); return { eventId, snagId: eventId };
+  });
 }
-export async function closeSnag(env: Env, input: { jobId: number; snagId: number }, ctx: Ctx): Promise<{ eventId: number }> {
-  return inTransaction(env, async (tx) => { const p = await planSnagClose(tx, input); return { eventId: await appendEvent(tx, "job.snag_closed", ctx, { jobId: p.jobId, snagId: p.snagId }) }; });
+export async function changeSnag(env: Env, input: SnagChange, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => {
+    const p = await planSnagChange(tx, input); await checkNeedsExist(tx, p.needs ?? []); const eventId = await appendEvent(tx, "job.snag_changed", ctx, { ...p });
+    if (p.needs) await keepWhatIsHere(tx, p.snagId, p.needs, todayHere(), ctx); return { eventId };
+  });
+}
+/** Put right. What was here for it goes to the job by the same yes. */
+export async function closeSnag(env: Env, input: SnagClose, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => { const p = await planSnagClose(tx, input), took = input.material ?? []; await checkTook(tx, p.snagId, took); await takeForSnag(tx, p.jobId, p.snagId, took, todayHere(), ctx); return { eventId: await appendEvent(tx, "job.snag_closed", ctx, { jobId: p.jobId, snagId: p.snagId, ...(took.length ? { material: took } : {}) }) }; });
 }
 export async function linkToJob(env: Env, input: { jobId: number; documentId: number }, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {
@@ -668,7 +680,7 @@ export async function voidExpense(env: Env, input: { expenseId: number; reason: 
 
 // A PURCHASE ORDER is a document of kind purchase_order (a commitment: no payable, not a tax document, no money); a GOODS RECEIPT is a document of kind goods_receipt tied to ONE order by a goods.received event; a CANCELLATION of the
 // remainder is a purchase_order.cancelled event. Nothing is edited: what state an order is in is derived (purchasing.ts). The receipt takes the order's own price and tax rate for each line, never a new one.
-export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number; /** Or line by line (stock-order.ts). */ forLines?: Array<{ lineNo: number; quotationId?: number; invoiceId?: number }> }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
+export async function recordPurchaseOrder(env: Env, input: { supplierId: number; orderedOn: string; currency: string; expectedOn?: string; reference?: string | null; lines: DocumentLineInput[]; lineItems?: OrderLineItem[]; /** The accepted quotation it is for (quote-order.ts): what arrives on it is kept for that one. */ forQuotation?: number; /** Or line by line (stock-order.ts). */ forLines?: Array<{ lineNo: number; quotationId?: number; invoiceId?: number; snagId?: number; jobId?: number }> }, ctx: Ctx): Promise<{ documentId: number; number: number; eventId: number; totals: Totals }> {
   const supplierId = id(input.supplierId, "supplier");
   return inTransaction(env, async (tx) => {
     await planOrder(tx, { supplierId, orderedOn: input.orderedOn, expectedOn: input.expectedOn });

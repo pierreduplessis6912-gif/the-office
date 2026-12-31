@@ -119,6 +119,8 @@ String heldTitle(String type) {
       return 'Mark a job done';
     case 'engine.job.snag_raise':
       return 'Note a snag';
+    case 'engine.job.snag_change':
+      return 'Change a snag';
     case 'engine.job.snag_close':
       return 'Close a snag';
     case 'engine.quotation.create':

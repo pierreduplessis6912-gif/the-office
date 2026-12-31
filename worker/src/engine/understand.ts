@@ -130,6 +130,7 @@ export function aboutPath(text: string, history: readonly Turn[], page?: PageSco
   return text.length <= 500 && !ASKS.test(text) && !NO_STEP.test(text) && STEP.some((re) => re.test(text));
 }
 export function aboutJobs(text: string, history: readonly Turn[], page?: PageScope): boolean {
+  if (/\bsnags?\b/i.test(text)) return false;   // a snag has actions of its own (snag-speech.ts), which the quick reader knows
   const last = history[history.length - 1], back = answeringFrom([...history]);
   if (last?.role === "office" && back && back.before.some((t) => aboutJobs(t, []))) return true;   // the answer to what was asked about a job
   if (text.length > 500 || ASKS.test(text) || ELSE.test(text)) return false;

@@ -1,0 +1,74 @@
+// WHAT A SNAG NEEDS (docs/decisions/snags.md). Pierre, 2026-12-31: "more often than not a snag needs an order of some kind, a trim , a box or whatever". Pinned: one yes notes the snag and keeps what is on the shelf for it, apart from the job's own material; the rest is ordered with the customer's name on the order, and what arrives is kept for the snag, also when the job was
+// marked done; a snag that waits for what is on its way is quiet, and speaks up when it is late, when it is here, or when its day has passed; what is not on the list, or is to be got locally, is on the shopping list until somebody has it; the day to fix it is on the calendar; putting it right takes the material, and its cost goes on that job; a cancelled job lets go of it.
+
+const kit = require('./engine-kit.js');
+
+module.exports = kit.guard('snag needs', async ({ check }) => {
+  const J = JSON.stringify, eng = kit.loadEngine(), { facts } = eng, auth = kit.bundle('auth.ts', 'snag-a'), contracts = kit.bundle('capability-contract.ts', 'snag-c'), cards = kit.bundle('engine/held-card.ts', 'snag-h'), integrity = kit.bundle('engine/integrity.ts', 'snag-v'), I = kit.bundle('engine/interpret.ts', 'snag-i'), SP = kit.bundle('engine/speech.ts', 'snag-sp'), ST = kit.bundle('engine/stock.ts', 'snag-st'), R = kit.bundle('engine/job-ready.ts', 'snag-r');
+  const w = kit.makeWorld(); w.configure({ mode: 'engine', available: eng.capabilities.CAPABILITY_IDS, currency: 'ZAR' }); w.env.SESSION_SECRET = 's'.repeat(40);
+  const CTX = { actorEmail: 'owner@example.com', contract: 'test', contractVersion: 1 }, owner = { email: 'owner@example.com', caps: auth.ROLE_CAPABILITIES.owner }, T = eng.capabilities.businessToday(), day = (n) => new Date(Date.parse(`${T}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10), row = (sql, ...b) => w.env.OFFICE_DB.prepare(sql).bind(...b).first();
+  const propose = (capability, p, member = owner) => contracts.proposeCapability(w.env, { capability, payload: p, transcript: 't', member }), confirm = async (id) => { const a = await row('SELECT id, type, payload FROM pending_actions WHERE id = ?', id); return contracts.executeThroughContract(w.env, contracts.contractForHeldType(a.type), a, owner); };
+  const cardOf = async (id) => { const a = await row('SELECT * FROM pending_actions WHERE id = ?', id); return (await cards.withCards(w.env, [{ ...a, payload: JSON.parse(a.payload) }], owner.caps, owner.email))[0].card; }, words = (c) => c.lines.map((l) => `${l.label}: ${l.value}`).join('\n');
+  const doIt = async (c, p) => { const h = await propose(c, p); if (h.status !== 'held') return h; const r = await confirm(h.actionId); return r.body.outcome ?? r.body; }, read = async (id = 'stock.line', p = {}, m = owner) => { const o = await eng.operations.invokeRead(w.env, m, id, p); return o.status === 'ok' ? o.result : o; };
+  const party = async (name, role) => (await facts.recordParty(w.env, { kind: 'organisation', name, roles: [role] }, CTX)).id, ward = await party('Mrs Ward', 'customer'), dube = await party('Mr Dube', 'customer'), mill = await party('Mill Floors', 'supplier'), glueCo = await party('Glue Co', 'supplier');
+  const item = async (o) => (await facts.createItem(w.env, o, CTX)).itemId, store = (await facts.createLocation(w.env, { name: 'Store', kind: 'warehouse' }, CTX)).locationId, van = (await facts.createLocation(w.env, { name: 'Bakkie', kind: 'vehicle' }, CTX)).locationId;
+  const oak = await item({ sku: 'OAK', name: 'Oak vinyl', unit: 'm2', units: [{ name: 'Box', factorMicro: 2000000 }], preferredSupplierId: mill }), glue = await item({ sku: 'GLU', name: 'Adhesive', unit: 'tub', preferredSupplierId: glueCo }), trim = await item({ sku: 'TRM', name: 'Trim', unit: 'each', preferredSupplierId: mill, reorderLevelMilli: 3000, reorderQtyMilli: 10000 });
+  const list = (supplierId, rows) => facts.importSupplierPrices(w.env, { supplierId, effectiveFrom: '2026-01-01', source: 'manual', currency: 'ZAR', rows }, CTX); await list(mill, [{ itemId: oak, unit: 'm2', costMinor: 20000 }, { itemId: trim, unit: 'each', costMinor: 3000 }]); await list(glueCo, [{ itemId: glue, unit: 'tub', costMinor: 18000 }]);
+  const recv = (itemId, locationId, q, c) => facts.receiveStock(w.env, { itemId, locationId, quantityMilli: q, receivedOn: '2026-01-05', unitCostMinor: c }, CTX); await recv(oak, store, 20000, 10000); await recv(glue, store, 2000, 15000); await recv(trim, store, 20000, 2500);
+  const quote = async (who, lines) => { const id = (await doIt('quotation.create', { partyId: who, issuedOn: T, currency: 'ZAR', lines: lines.map(([itemId, q]) => ({ description: 'x', quantityMilli: q, unit: itemId === oak ? 'm2' : itemId === glue ? 'tub' : 'each', unitPriceMinor: 40000, taxBp: 0 })), lineItems: lines.map((l, i) => ({ lineNo: i + 1, itemId: l[0] })) })).documentId; await doIt('quotation.accept', { quotationId: id }); return id; };
+  const paid = async (quotationId, partyId) => { const d = await doIt('quotation.invoice', { quotationId, part: 'deposit', percent: 80 }), g = (await row('SELECT SUM(quantity_milli * unit_price_minor / 1000) AS g FROM eng_document_line WHERE document_id = ?', d.documentId)).g; const r = await doIt('payment.record', { partyId, amountMinor: g, currency: 'ZAR', occurredOn: T, method: 'eft', allocations: [{ documentId: d.documentId, amountMinor: g }] }); return r; };
+  const hear = async (id, args, said, scope) => { const x = await I.runSpeech(w.env, owner, SP.speechFor(id), args, said, T, { capability: id, interpreter: 'model' }, scope, true), a = x.actionId ?? x.outcome?.actionId; return { r: x.outcome?.result ?? x.outcome ?? x, held: a ? JSON.parse((await row('SELECT payload FROM pending_actions WHERE id = ?', a)).payload) : null, says: x.message ?? x.outcome?.message ?? '' }; };
+  check(R.aheadTo('2027-01-01') === '2027-01-04', 'the helpers load');
+  const issues = async (itemId) => (await row("SELECT COALESCE(SUM(quantity_milli), 0) AS n FROM eng_stock_move WHERE kind = 'issue' AND item_id = ?", itemId)).n, left = async (itemId) => (await ST.onHand(w.env, itemId)).quantityMilli;
+  const snags = async (id) => (await read('jobs.find', { id, status: 'any' })).jobs[0].snags, att = async (asOf = T) => (await read('attention.find', { asOf })).items.filter((i) => i.kind === 'job_snag'), errors = async () => (await integrity.verifyIntegrity(w.env)).problems;
+
+  // a job that is done and invoiced, with a trim short: 20 trims are here, so this one is kept from the shelf
+  const j1 = (await doIt('job.create', { partyId: ward, description: 'Lounge floor', scheduledOn: day(-3) })).jobId; await doIt('job.complete', { jobId: j1 });
+  let h = await propose('job.snag_raise', { jobId: j1, note: 'Strip at the door is loose', needs: [{ itemId: trim, quantityMilli: 1000 }, { words: 'Brass screws', quantityMilli: 4000 }] }), t = words(await cardOf(h.actionId));
+  check(/Trim: 1, kept from your stock/.test(t) && /Brass screws: 4, to be got locally: it is not on your list/.test(t), `the card says what happens to each thing (${t})`);
+  await confirm(h.actionId); let s = (await snags(j1))[0], l = await read();
+  check(s.stands === 'order' && s.needs[0].stands === 'here' && s.needs[1].stands === 'local' && await ST.reservedFor(w.env, trim) === 1000, `one yes notes it and keeps the trim (${J(s)})`);
+  check(l.short.length === 1 && l.short[0].snagId === s.id && l.short[0].lines[0].name === 'Brass screws' && !l.toOrder.snags.length, `the screws are on the shopping list, and nothing is to be ordered (${J(l.short)})`);
+  check(J(l.jobs.filter((j) => j.snagId === s.id).map((j) => [j.what, j.stands])) === '[["Snag: Strip at the door is loose","order"]]', 'the snag has a line of its own along the way of stock');
+  await doIt('job.snag_change', { jobId: j1, snagId: s.id, got: ['words:brass screws'] }); s = (await snags(j1))[0]; let a = await att();
+  check(s.stands === 'here' && a.length === 1 && a[0].title === 'Mrs Ward: the snag is ready to fix' && /Choose the day\./.test(a[0].detail), `once they are fetched it is ready, and says so (${J(a)})`);
+  await doIt('job.snag_change', { jobId: j1, snagId: s.id, on: day(2) });
+  check((await att()).length === 0 && (await att(day(3)))[0].detail.includes('It was to be fixed on'), 'with a day it rests, and speaks up when that day has passed');
+  const cal = (await read('calendar.find', { from: T, to: day(5) })), found = J(cal).includes('fix the snag, Strip at the door is loose'); check(found && (await read('jobs.find', { from: day(2), to: day(2), status: 'any' })).jobs.length === 1, `it is on the calendar on its day, and among the jobs of that day (${J(cal).slice(0, 300)})`);
+  const past = await propose('job.snag_change', { jobId: j1, snagId: s.id, on: day(-1) }); check(past.status === 'refused', 'never on a day that is past');
+  h = await propose('job.snag_close', { jobId: j1, snagId: s.id }); t = words(await cardOf(h.actionId)); check(/Trim: 1 goes to the job from your stock/.test(t), `putting it right names what goes with it (${t})`);
+  await confirm(h.actionId); const cost = (await read('jobs.find', { id: j1, status: 'any' })).jobs[0]; check(await left(trim) === 19000 && await ST.reservedFor(w.env, trim) === 0 && cost.stock.costMinor === 2500 && cost.status === 'done', `the trim is off the shelf and its cost is on the job (${J(cost.stock)})`);
+
+  // a box that is not here: ordered for the snag, late, then here
+  const j2 = (await doIt('job.create', { partyId: dube, description: 'Passage', scheduledOn: day(-1) })).jobId; await doIt('job.complete', { jobId: j2 });
+  await facts.issueStock(w.env, { itemId: oak, locationId: store, quantityMilli: 20000, issuedOn: T, reason: 'job', jobRef: 'other' }, CTX);
+  const s2 = (await doIt('job.snag_raise', { jobId: j2, note: 'Scratched plank', needs: [{ itemId: oak, quantityMilli: 2000 }] })).snagId; l = await read();
+  check(l.toOrder.snags.length === 1 && l.toOrder.snags[0].customer === 'Mr Dube' && l.tasks.some((x) => x.kind === 'order' && x.forWho.includes('Mr Dube')) && /To order: Oak vinyl/.test((await att())[0].detail), `what is not here is to be ordered (${J(l.toOrder.snags)})`);
+  h = await propose('stock.order', { vat: false, shelf: [{ itemId: oak, stockMilli: 2000, snagId: s2 }] }); t = words(await cardOf(h.actionId)); check(/for the snag at Mr Dube/.test(t) && /On it as: Snag for Mr Dube/.test(t), `the order says whose it is (${t})`);
+  const o = (await confirm(h.actionId)).body.outcome; l = await read(); s = (await snags(j2))[0];
+  check(s.stands === 'way' && s.needs[0].supplier === 'Mill Floors' && !l.toOrder.snags.length && l.way.some((x) => x.orderId === o.documentId && x.forWho[0] === 'Mr Dube') && (await att()).length === 0, `on its way it is quiet (${J(s)})`);
+  check((await att(day(9)))[0]?.detail.includes('Late: Oak vinyl'), 'and speaks up when nobody brought it');
+  await doIt('delivery.arrive', { orderId: o.documentId, receivedOn: T, locationId: store }); s = (await snags(j2))[0]; check(s.stands === 'here' && await ST.reservedFor(w.env, oak) === 2000 && (await att()).length === 1, `what came is kept for it, though the job was marked done (${J(s)})`);
+  // the trim is wanted elsewhere: other things for the snag let go of the box
+  await doIt('job.snag_change', { jobId: j2, snagId: s2, needs: [{ itemId: glue, quantityMilli: 1000 }] }); check(await ST.reservedFor(w.env, oak) === 0 && await ST.reservedFor(w.env, glue) === 1000, 'when it needs something else, the first is free again');
+  h = await propose('job.snag_close', { jobId: j2, snagId: s2, material: [{ itemId: glue, quantityMilli: 0 }] }); await confirm(h.actionId); check(await left(glue) === 2000 && await ST.reservedFor(w.env, glue) === 0, 'what was not used stays in stock');
+  check((await propose('job.snag_raise', { jobId: j2, note: 'x', needs: [{ itemId: 9999, quantityMilli: 1000 }] })).status === 'refused' && (await propose('job.snag_raise', { jobId: j2, note: 'x', needs: [{ itemId: oak, quantityMilli: 1 }, { itemId: oak, quantityMilli: 2 }] })).status !== 'held', 'a product nobody has, or the same one twice, is refused');
+
+  // apart from the job's own material, and let go when the job is cancelled
+  const j3 = (await doIt('job.create', { partyId: ward, description: 'Study', scheduledOn: day(4) })).jobId, s3 = (await doIt('job.snag_raise', { jobId: j3, note: 'Gap', needs: [{ itemId: trim, quantityMilli: 2000 }] })).snagId;
+  check((await ST.stockForJob(w.env, j3, null)).held.length === 0 && (await propose('job.snag_close', { jobId: j3, snagId: s3, material: [{ itemId: trim, quantityMilli: 5000 }] })).status === 'refused', 'what is kept for a snag is not the job\'s own, and no more is taken than is here for it');
+  await doIt('job.cancel', { jobId: j3, reason: 'Not going ahead' }); check(await ST.reservedFor(w.env, trim) === 0, 'a cancelled job lets go of it');
+
+  // said
+  let x = await hear('job.snag_raise', { customer: 'Mr Dube', note: 'a loose strip at the door', needs: 'one trim' }, 'Mr Dube has a loose strip at the door, it needs one trim');
+  check(x.held?.jobId === j2 && x.held.note === 'Loose strip at the door' && J(x.held.needs) === J([{ itemId: trim, quantityMilli: 1000 }]), `said, on a job that was finished (${J(x)})`);
+  x = await hear('job.snag_raise', { customer: 'Mr Dube', note: 'scratched plank', needs: 'one box of the oak and wood filler' }, 'Mr Dube has a scratched plank, it needs one box of the oak and wood filler'); check(J(x.held?.needs) === J([{ itemId: oak, quantityMilli: 2000 }, { words: 'Wood filler', quantityMilli: 1000 }]) && /not on your list/.test(x.says), `a box is a box, and what is not on the list keeps its words (${J(x)})`);
+  x = await hear('job.snag_raise', { customer: 'Mr Dube', note: 'gap at the wall', needs: 'two rolls of carpet' }, 'Mr Dube has a gap at the wall'); check(x.held && !x.held.needs, 'nothing is needed that nobody said');
+  const s4 = (await doIt('job.snag_raise', { jobId: j2, note: 'Loose strip', needs: [{ itemId: trim, quantityMilli: 1000 }] })).snagId;
+  x = await hear('job.snag_change', { customer: 'Mr Dube', when: 'tomorrow' }, "fix Mr Dube's snag tomorrow"); check(x.held?.snagId === s4 && x.held.on === day(1), `its day (${J(x)})`);
+  x = await hear('job.snag_close', { customer: 'Mr Dube' }, "Mr Dube's snag is fixed"); check(x.held?.snagId === s4 && J(x.held.material) === J([{ itemId: trim, quantityMilli: 1000 }]), `and that it is fixed (${J(x)})`);
+  for (const q of ["Mr Dube's snag is not fixed yet", "is Mr Dube's snag fixed?"]) check(!(await hear('job.snag_close', { customer: 'Mr Dube' }, q)).held, `"${q}" closes nothing`);
+  check(!(await hear('job.complete', { customer: 'Mr Dube' }, "Mr Dube's snag is done")).held, 'a snag that is done is not a job that is done');
+  const bad = await errors(); check(bad.length === 0, `the books are clean (${J(bad)})`);
+});
+if (require.main === module) kit.standalone(module.exports);
