@@ -1,18 +1,20 @@
 {
- "commit": "74de344",
- "when": "2026-12-31T20:04:00.583541+00:00",
+ "commit": "ddee23b",
+ "when": "2026-12-31T20:11:58.256546+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_maker_test.dart: a line says what it became and what came with it, and one tap takes it back (failed)"
+ ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a logo the owner does not want is declined, nothing is saved",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a picture the engine cannot use is refused in the engine's words",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/stationery_room_test.dart: a member who may not set the stationery sees the engine's reason",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1078 tests passed."
+  "::error::1077 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
