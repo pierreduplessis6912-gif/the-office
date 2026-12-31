@@ -1,6 +1,6 @@
 {
- "commit": "35e5f2a",
- "when": "2026-12-31T23:27:23.235455+00:00",
+ "commit": "8b13f48",
+ "when": "2026-12-31T23:42:35.037774+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
@@ -12,22 +12,17 @@
   "Which: is different.",
   "Expected: ... sday with Sipho.",
   "Actual: ... sday with Themba.",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: the dial shows the margin the option is at and the plus button asks the engine to set one point more (failed)",
-  "Expected: '37.2'",
-  "Actual: '37.2%'",
-  "Which: is different. Both strings start the same, but the actual value also has the following",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/quote_compare_test.dart: the dial on the quote is closed until asked, then starts at the margin the quote is at (failed)",
-  "Expected: '48.7'",
-  "Actual: '48.7%'",
-  "Which: is different. Both strings start the same, but the actual value also has the following"
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/finished_work_test.dart: the picture itself is drawn in the size of its place (failed)",
+  "The following _Exception was thrown while running async test code:",
+  "Exception: Codec failed to produce an image, possibly due to invalid image data."
  ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "::error::1095 tests passed, 3 failed."
+  "::error::1101 tests passed, 2 failed."
  ],
  "build": "skipped"
 }
