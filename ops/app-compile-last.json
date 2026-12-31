@@ -1,18 +1,35 @@
 {
- "commit": "1ccf31c",
- "when": "2026-12-31T19:39:33.485043+00:00",
+ "commit": "9039ffb",
+ "when": "2026-12-31T19:47:53.743976+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_controller_test.dart: embers: the engine kinds decide which light, and approvals have their own count (failed)",
+  "Expected: [",
+  "Actual: MappedListIterable<EmberCount, EmberKind>:[",
+  "Which: at location [1] is EmberKind:<EmberKind.jobs> instead of EmberKind:<EmberKind.money>",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: the jobs of today stand on top, each opens its own page, and one whose work is done is not among them (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _KeyWidgetFinder:<Found 0 widgets with key [<'orb-button'>]: []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/push_news_test.dart: a tapped notification opens its quote; the test opens nothing (failed)",
+  "Expected: exactly one matching candidate",
+  "Actual: _TextWidgetFinder:<Found 0 widgets with text \"the quote\": []>",
+  "Which: means none were found but one was expected",
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/push_news_test.dart: one that comes while the app is open is said on the page, with a way to it (failed)",
+  "Expected: ['quote 5']",
+  "Actual: []",
+  "Which: at location [0] is [] which shorter than expected"
+ ],
  "test_tail": [
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when a room is empty",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: says plainly when it cannot be read, and tries again on request",
-  "\u2705 /home/runner/work/the-office/the-office/app/test/pack_rooms_test.dart: an answer that is not an engine answer is not read",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1076 tests passed."
+  "::error::1074 tests passed, 4 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
