@@ -626,13 +626,13 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.record('job', 'job');
     await c.tap(find.byKey(const Key('job-page-menu')));
     await c.tap(find.text('Note a snag'));
-    await c.t.enterText(find.byKey(const Key('snag-note')), 'The strip at the front door is loose');
+    await c.t.enterText(find.byKey(const Key('snag-note')), 'The strip at the front door is loose, ${c.phone.name}');   // the three phones share one business
     await c.shoot('what is wrong');
     await c.tap(find.byKey(const Key('snag-find')));
     await c.t.enterText(find.byKey(const Key('find-product')), 'weath');
     await c.settle();
     await c.tap(find.textContaining('weathered oak').last);
-    await c.t.enterText(find.byKey(const Key('snag-own')), 'Brass screws');
+    await c.t.enterText(find.byKey(const Key('snag-own')), 'Brass screws ${c.phone.name}');
     await c.tap(find.byTooltip('Add it'));
     await c.shoot('what it needs');
     await c.lower();
@@ -640,7 +640,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('approve');
     await c.tap(find.byKey(const Key('here-approve')));
     await c.settle(30);
-    await c.t.scrollUntilVisible(find.byKey(const Key('snag-got-words:brass screws')).last, 80, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+    await c.t.scrollUntilVisible(find.byKey(Key('snag-got-words:brass screws ${c.phone.name}')), 80, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     await c.shoot('on the job');
   },
   '125 job photos': (c) async {
