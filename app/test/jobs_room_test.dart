@@ -112,6 +112,10 @@ void main() {
     expect(find.byKey(const Key('job-money-2')), findsNothing);
     expect(find.text('Snag: Scratch near the door'), findsOneWidget);
     expect(find.textContaining('Fixed already'), findsNothing);
+    await _room(tester, _AApi(fixtures, _held, _ok(<String, Object?>{'jobs': [_job(1, 'Hall', on: '2026-11-20', snags: [<String, Object?>{'id': 31, 'note': 'Scratch', 'open': true}, <String, Object?>{'id': 32, 'note': 'Gap', 'open': true}])], 'count': 1})));
+    expect(find.text('Snag: Gap'), findsOneWidget);   // two on one job, side by side
+    expect(tester.takeException(), isNull);
+    await _room(tester, _JApi(fixtures, _held, _jobs));
     expect(find.text('Overdue'), findsWidgets);
     expect(find.text('No date yet'), findsWidgets);
   });

@@ -136,6 +136,10 @@ class _JobView extends StatelessWidget {
                 if (quote != null) OutlinedButton.icon(key: const Key('job-next'), onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => AfterYesPage(api: api, quotationId: quote.id))), icon: const Icon(Icons.checklist, size: 18), label: const Text('Material and money')),
               ]),
             ),
+          if (j.openSnagList.isNotEmpty) ...[
+            _heading('OPEN SNAGS'),
+            for (final s in j.openSnagList) SnagCard(api: api, jobId: j.id, customer: j.customer, snag: s, onChanged: onChanged),
+          ],
           if (api is JobPhotoApi) ...[_heading('PHOTOS'), JobPhotos(api: api, jobId: j.id, photos: j.photos, open: j.status != 'cancelled', onChanged: onChanged)],
           if (j.linked > 0) ...[
             _heading('MONEY'),
@@ -144,10 +148,6 @@ class _JobView extends StatelessWidget {
             _line('Paid', randFromMinor(j.paidMinor)),
             _line('Spent', randFromMinor(j.spentMinor)),
             _line('Left over', randFromMinor(j.leftOverMinor)),
-          ],
-          if (j.snagNotes.isNotEmpty) ...[
-            _heading('OPEN SNAGS'),
-            for (final s in j.openSnagList) SnagCard(api: api, jobId: j.id, customer: j.customer, snag: s, onChanged: onChanged),
           ],
           if (j.documents.isNotEmpty) ...[
             _heading('DOCUMENTS FOR THIS JOB'),

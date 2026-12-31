@@ -117,7 +117,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
               if (j.place != null || j.site.isNotEmpty) MapAddress(j.place ?? Place(address: j.site), key: Key('job-address-${j.id}'), style: grey),
               if (j.assignee.isNotEmpty) Text('With ${j.assignee}', style: grey),
               if (j.reference.isNotEmpty) Text('Ref ${j.reference}', style: grey),
-              for (final n in j.snagNotes) Text('Snag: $n', key: Key('job-snag-${j.id}'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A4B08))),
+              for (final s in j.openSnagList) Text('Snag: ${s.note}', key: Key('job-snag-${s.id}'), style: const TextStyle(fontSize: 12, color: Color(0xFF8A4B08))),
               if (j.linked > 0) Text('Quoted ${randFromMinor(j.quotedMinor)} · Invoiced ${randFromMinor(j.invoicedMinor)} · Paid ${randFromMinor(j.paidMinor)} · Spent ${randFromMinor(j.spentMinor)} · Left over ${randFromMinor(j.leftOverMinor)}', key: Key('job-money-${j.id}'), style: grey),
             ]),
           ),
