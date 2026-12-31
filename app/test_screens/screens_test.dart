@@ -515,7 +515,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.textContaining('weathered oak').last);
     await c.t.enterText(find.byKey(const Key('fresh-much')), '40');
     await c.tap(find.byKey(const Key('fresh-done')));
-    await c.settle(60);   // on the small phone with large letters the message that it was added lies over the line for a while
+    await c.settle(90);   // the message that it was added makes way after eight seconds
     await c.tap(find.byKey(const Key('maker-row-l1')));
     await c.tap(find.byKey(const Key('maker-goes-with')));
     await c.shoot('rules');
