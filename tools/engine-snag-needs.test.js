@@ -68,7 +68,8 @@ module.exports = kit.guard('snag needs', async ({ check }) => {
   x = await hear('job.snag_change', { customer: 'Mr Dube', when: 'tomorrow' }, "fix Mr Dube's snag tomorrow"); check(x.held?.snagId === s4 && x.held.on === day(1), `its day (${J(x)})`);
   x = await hear('job.snag_close', { customer: 'Mr Dube' }, "Mr Dube's snag is fixed"); check(x.held?.snagId === s4 && J(x.held.material) === J([{ itemId: trim, quantityMilli: 1000 }]), `and that it is fixed (${J(x)})`);
   for (const q of ["Mr Dube's snag is not fixed yet", "is Mr Dube's snag fixed?"]) check(!(await hear('job.snag_close', { customer: 'Mr Dube' }, q)).held, `"${q}" closes nothing`);
-  check(!(await hear('job.complete', { customer: 'Mr Dube' }, "Mr Dube's snag is done")).held, 'a snag that is done is not a job that is done');
+  const j5 = (await doIt('job.create', { partyId: ward, description: 'Stairs', scheduledOn: day(5) })).jobId; await doIt('job.snag_raise', { jobId: j5, note: 'Nosing is loose' });
+  check((await hear('job.complete', { customer: 'Mrs Ward' }, "Mrs Ward's job is done")).held?.jobId === j5 && !(await hear('job.complete', { customer: 'Mrs Ward' }, "Mrs Ward's snag is done")).held, 'a snag that is done is not a job that is done');
   const bad = await errors(); check(bad.length === 0, `the books are clean (${J(bad)})`);
 });
 if (require.main === module) kit.standalone(module.exports);

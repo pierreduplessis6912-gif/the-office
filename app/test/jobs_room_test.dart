@@ -403,13 +403,14 @@ void actionTests() {
     expect(find.text('That job has an open snag.'), findsOneWidget);
   });
 
-  testWidgets('the Done chip asks for done jobs and hides the menus', (tester) async {
+  testWidgets('the Done chip asks for done jobs, and a finished one can still get a snag, and nothing that is only for an open one', (tester) async {
     final api = _AApi(fixtures, _held, _jobs);
     await _room(tester, api);
     await tester.tap(find.byKey(const Key('jobs-show-done')));
     await tester.pump();
     await tester.pump();
     expect(api.asked.last, 'done');
-    expect(find.byKey(const Key('job-menu-1')), findsNothing);
+    expect(jobActionsFor(parseJobList(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'jobs': <Object?>[<String, Object?>{..._job(9, 'Hall'), 'status': 'done'}]}})!.single), <JobAction>[JobAction.snag, JobAction.tie]);
+    expect(jobActionsFor(parseJobList(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'jobs': <Object?>[<String, Object?>{..._job(9, 'Hall'), 'status': 'cancelled'}]}})!.single), isEmpty);
   });
 }

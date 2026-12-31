@@ -170,3 +170,5 @@ Any member may give, end and test the notification address of their own signed-i
 
 ## Stock on a straight invoice (2026-12-30)
 `sale.handover` (`engine.sale.handover` in `worker/src/auth.ts`) is held like any other change and approved by whoever may manage invoices. Asking for it needs `stock.move`; saying that the customer has all of it, which also corrects the count, needs `stock.manage`. Whoever may approve an invoice approves the stock that goes out with it on the same card (`docs/decisions/straight-invoice.md`).
+
+`job.snag_change` (`engine.job.snag_change` in `worker/src/auth.ts`, 2026-12-31) is held and approved by the same people as noting and closing a snag (whoever manages invoices or makes quotes). Asking for any of the three needs `job.manage`. Approving one also keeps, lets go of, or takes out stock for that snag; the card names each product and how much, and never more than is there for it.

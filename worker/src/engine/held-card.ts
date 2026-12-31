@@ -331,7 +331,7 @@ async function snagCard(env: Env, names: Names, type: string, payload: Obj, wher
   if (type === "engine.job.snag_close") return [...lines, ...await closeLines(env, Number(payload.snagId), (payload as unknown as SnagClose).material ?? [])];
   const v = payload as unknown as SnagInput & SnagChange, s = type === "engine.job.snag_change" ? (await jobOrThrow(env, v.jobId).catch(() => null))?.snags.find((x) => x.id === v.snagId) : undefined;
   if (v.needs) lines.push(...(v.needs.length ? await needLines(env, v.needs, v.snagId ?? null) : [{ label: "It needs", value: "Nothing, only a visit" }]));
-  for (const g of v.got ?? []) { const n = s?.needs.find((x) => needKey(x) === g), l = n ? (await needLines(env, [n], v.snagId))[0] : null; lines.push({ label: l?.label ?? "That", value: "Got it already. Photograph the slip on the job, so that the cost counts" }); }
+  for (const g of v.got ?? []) { const n = s?.needs.find((x) => needKey(x) === g), l = n ? (await needLines(env, [n], v.snagId))[0] : null; lines.push({ label: l?.label ?? g.replace(/^(?:words|item):/, ""), value: "Got it already. Photograph the slip on the job, so that the cost counts" }); }
   if (v.on !== undefined) lines.push({ label: "Fix it on", value: v.on === null ? "No day yet" : dateWords(v.on) });
   if (v.assigneeId !== undefined) lines.push({ label: "Who goes", value: v.assigneeId === null ? "Nobody yet" : (await names.party(v.assigneeId)) ?? `#${v.assigneeId}` });
   return lines;

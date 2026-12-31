@@ -54,7 +54,11 @@ void main() {
     final api = _Api(_jobs([<String, Object?>{..._job(7, 'Bathroom refit'), 'status': 'done'}]), _jobs([]));
     await _show(t, JobDoor(api: api, id: 7));
     expect(find.byType(JobPage), findsOneWidget);
-    expect(find.byKey(const Key('job-page-menu')), findsNothing);
+    await t.tap(find.byKey(const Key('job-page-menu')));
+    await t.pumpAndSettle();
+    expect(find.text('Note a snag'), findsOneWidget);   // a customer finds a loose strip long after
+    expect(find.text('Mark done'), findsNothing);
+    expect(find.text('Cancel the job'), findsNothing);
   });
 
   testWidgets('a job that cannot be found says so plainly', (t) async {

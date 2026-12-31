@@ -1,4 +1,4 @@
-> **Status:** built, not tried on a real phone. **Verified:** 2026-12-31 (against `worker/src/engine/snag-needs.ts`, `tools/engine-snag-needs.test.js` and `app/test/snag_card_test.dart`). **Owns:** `worker/src/engine/snag-needs.ts`, `worker/src/engine/snag-speech.ts`, `app/lib/data/snag.dart`, `app/lib/features/stock/snag_page.dart`, `app/lib/features/stock/snag_card.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-31 (against `worker/src/engine/snag-needs.ts`, `tools/engine-snag-needs.test.js` and `app/test/snag_card_test.dart`). **Owns:** `worker/src/engine/snag-needs.ts`, `worker/src/engine/snag-speech.ts`, `app/lib/data/snag.dart`, `app/lib/features/stock/snag_page.dart`, `app/lib/features/stock/snag_card.dart`.
 
 # Snags, and what they need
 
