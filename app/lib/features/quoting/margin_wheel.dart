@@ -1,5 +1,5 @@
-// The margin wheel: a ruler on a wheel that slides under a fixed red mark, one thumb wide, where the round dial took half the screen. Sideways only, so the page still scrolls. It reports the margin the person asks for (0 to 60 percent,
-// in halves); every price that goes with it is the engine's. The phone ticks at each whole point. A red dot is the margin usually made; a dark line is the margin it was at.
+// The margin wheel: a ruler on a wheel that slides under a fixed green mark, one thumb wide, where the round dial took half the screen. Sideways only, so the page still scrolls. It reports the margin the person asks for (0 to 60 percent,
+// in halves); every price that goes with it is the engine's. The phone ticks at each whole point. A green dot is the margin usually made; a dark line is the margin it was at.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -81,13 +81,18 @@ class _MarginWheelState extends State<MarginWheel> with SingleTickerProviderStat
   Widget build(BuildContext context) {
     final on = widget.enabled;
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      if (widget.showValue)
-        Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Text(widget.value.toStringAsFixed(1), key: const Key('margin-value'), style: officeFigure(size: 32)),
-          const Text('% margin', style: TextStyle(fontSize: 14, color: OfficeColors.quiet)),
-        ]),
-      Row(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         _button(const Key('margin-minus'), 'Lower the margin by one point', Icons.remove, -1),
+        Flexible(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            FittedBox(fit: BoxFit.scaleDown, child: Text('${widget.value.toStringAsFixed(1)}%', key: Key(widget.showValue ? 'margin-value' : 'margin-now'), style: officeFigure(size: 32))),
+            Text(widget.usual != null && (widget.usual! - widget.value).abs() < 0.25 ? 'your usual' : 'you keep', style: const TextStyle(fontSize: 14, color: OfficeColors.quiet)),
+          ]),
+        ),
+        _button(const Key('margin-plus'), 'Raise the margin by one point', Icons.add, 1),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
         Expanded(
           child: Semantics(
             slider: true,
@@ -111,8 +116,8 @@ class _MarginWheelState extends State<MarginWheel> with SingleTickerProviderStat
             ),
           ),
         ),
-        _button(const Key('margin-plus'), 'Raise the margin by one point', Icons.add, 1),
       ]),
+      if (widget.usual != null && (widget.usual! - widget.value).abs() >= 0.25) TextButton(key: const Key('margin-usual'), onPressed: on ? () => _step(widget.usual! - widget.value) : null, child: Text('Back to your usual ${widget.usual!.toStringAsFixed(widget.usual! % 1 == 0 ? 0 : 1)}%')),
     ]);
   }
 }
@@ -126,7 +131,7 @@ class _WheelPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final area = Offset.zero & size, mid = size.width / 2;
-    canvas.drawRect(area, Paint()..shader = const LinearGradient(colors: <Color>[OfficeColors.line, OfficeColors.daylight, OfficeColors.paper, OfficeColors.daylight, OfficeColors.line], stops: <double>[0, 0.22, 0.5, 0.78, 1]).createShader(area));
+    canvas.drawRect(area, Paint()..color = OfficeColors.paper);
     double at(double v) => mid + (v - value) * _perPoint;
     final tick = Paint()..color = OfficeColors.quiet..strokeWidth = 1..strokeCap = StrokeCap.round, big = Paint()..color = OfficeColors.quiet..strokeWidth = 2..strokeCap = StrokeCap.round;
     final first = math.max(0, ((value - mid / _perPoint) * 2).floor() - 2), last = math.min((wheelMax * 2).toInt(), ((value + mid / _perPoint) * 2).ceil() + 2);
@@ -137,9 +142,11 @@ class _WheelPainter extends CustomPainter {
       final word = TextPainter(text: TextSpan(text: '${h ~/ 2}', style: const TextStyle(fontFamily: 'DM Sans', fontSize: 13, color: OfficeColors.quiet)), textDirection: TextDirection.ltr)..layout();
       word.paint(canvas, Offset(x - word.width / 2, size.height - word.height - 2));
     }
+    // the ruler goes away to both sides
+    canvas.drawRect(area, Paint()..shader = const LinearGradient(colors: <Color>[OfficeColors.paper, Color(0x00FFFFFF), Color(0x00FFFFFF), OfficeColors.paper], stops: <double>[0, 0.25, 0.75, 1]).createShader(area));
     if (marker != null) canvas.drawLine(Offset(at(marker!), 0), Offset(at(marker!), 30), Paint()..color = OfficeColors.ink..strokeWidth = 2.5);
-    if (usual != null) canvas.drawCircle(Offset(at(usual!), 29), 3.5, Paint()..color = OfficeColors.orb);
-    canvas.drawLine(Offset(mid, 0), Offset(mid, 33), Paint()..color = on ? OfficeColors.orb : OfficeColors.edge..strokeWidth = 3..strokeCap = StrokeCap.round);
+    if (usual != null) canvas.drawCircle(Offset(at(usual!), 29), 3.5, Paint()..color = OfficeColors.good);
+    canvas.drawLine(Offset(mid, 0), Offset(mid, 33), Paint()..color = on ? OfficeColors.good : OfficeColors.edge..strokeWidth = 3..strokeCap = StrokeCap.round);
   }
 
   @override

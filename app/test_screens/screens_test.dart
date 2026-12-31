@@ -370,6 +370,29 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle();
     await c.shoot('over several days');
   },
+  '131 the week': (c) async {
+    await c.room('week');
+    await c.settle(10);
+    await c.shoot();
+    final free = find.byWidgetPredicate((w) => '${w.key}'.contains('week-noday-'));
+    if (free.evaluate().isNotEmpty) {
+      await c.t.ensureVisible(free.first);
+      await c.tap(free.first);
+      await c.shoot('a day for it');
+    }
+  },
+  '132 slide the months': (c) async {
+    await c.room('insights');
+    await c.settle(20);
+    await c.shoot();
+  },
+  '133 all quotes': (c) async {
+    await c.room('quotes');
+    await c.tap(find.byKey(const Key('room-quotes')));
+    await c.settle(10);
+    await c.tap(find.byKey(const Key('sentence-over')));
+    await c.shoot();
+  },
   '128 the weather': (c) async {
     await c.room('weather');
     await c.settle(10);

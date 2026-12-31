@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/plain_words.dart';
 import '../data/job_days.dart';
 import '../core/records_changed.dart';
+import '../core/ui/sentence_filter.dart';
 import '../slice_model.dart' show randFromMinor;
 import 'assistant_model.dart';
 import 'engine_api.dart';
@@ -34,6 +35,29 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
   bool _loading = true;
   bool _failed = false;
   bool _adding = false;
+  String _state = 'any', _over = '0', _by = 'next';
+
+  /// What the sentence above the list asks for; the engine's own order is kept unless another one is said.
+  List<AssistantQuote> get _shown {
+    final l = _rows.where((q) => (_state == 'any' || (_state == 'yes') == (q.status == 'accepted')) && q.grossMinor > int.parse(_over) * 100).toList();
+    if (_by == 'big') l.sort((a, b) => b.grossMinor.compareTo(a.grossMinor));
+    if (_by == 'old') l.sort((a, b) => a.issuedOn.compareTo(b.issuedOn));
+    if (_by == 'new') l.sort((a, b) => b.issuedOn.compareTo(a.issuedOn));
+    return l;
+  }
+
+  Widget _sentence() => Padding(
+        padding: const EdgeInsets.only(top: 6, bottom: 14),
+        child: SentenceFilter(
+          start: countWords(_shown.length, 'quote', 'quotes'),
+          onChange: (id, v) => setState(() => id == 'state' ? _state = v : id == 'over' ? _over = v : _by = v),
+          words: <SentenceWord>[
+            SentenceWord('state', '', const <(String, String, String)>[('any', 'in all', 'All of them'), ('wait', 'still waiting', 'Still waiting'), ('yes', 'accepted', 'Accepted')], _state),
+            SentenceWord('over', _over == '0' ? 'for' : 'over', const <(String, String, String)>[('0', 'any amount', 'Any amount'), ('10000', 'R10,000', 'Over R10,000'), ('25000', 'R25,000', 'Over R25,000'), ('50000', 'R50,000', 'Over R50,000')], _over),
+            SentenceWord('by', '', const <(String, String, String)>[('next', 'next step first', 'Next step first'), ('big', 'largest first', 'Largest first'), ('old', 'oldest first', 'Oldest first'), ('new', 'newest first', 'Newest first')], _by),
+          ],
+        ),
+      );
 
   @override
   void initState() {
@@ -117,7 +141,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
     } else if (_rows.isEmpty) {
       body = const Padding(padding: EdgeInsets.all(12), child: Text('No quotations yet.', key: Key('quotes-empty')));
     } else {
-      body = Column(children: [for (final q in _rows) _row(q)]);
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_sentence(), for (final q in _shown) _row(q)]);
     }
     return SafeArea(
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [

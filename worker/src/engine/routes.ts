@@ -409,6 +409,7 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
     }
   }
   // Photos to show with a quote (quote-photos.ts): what a person says about one is their own act, recorded at once and attributed; it changes no figure.
+  if (request.method === "GET" && path === "/engine/jobs/week") return answer(await invokeRead(env, member, "jobs.week", url.searchParams.get("from") ? { from: url.searchParams.get("from") } : {}));
   if (request.method === "GET" && path === "/engine/weather") return answer(await invokeRead(env, member, "weather.find", {}));
   if (request.method === "GET" && path === "/engine/jobs/now") return answer(await invokeRead(env, member, "jobs.now", {}));
   if (request.method === "GET" && path === "/engine/quotes/path") return answer(await invokeRead(env, member, "quotes.path", {}));

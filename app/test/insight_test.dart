@@ -10,6 +10,7 @@ import 'package:the_office/data/insight.dart';
 import 'package:the_office/data/orb_reply.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/features/insight/insight_page.dart';
+import 'package:the_office/features/insight/month_graph.dart';
 
 final Map<String, Object?> told = jsonDecode(File('test/fixtures/insight.json').readAsStringSync()) as Map<String, Object?>;
 
@@ -51,16 +52,28 @@ Future<InsightFake> open(WidgetTester t, {bool empty = false, InsightAsk? start}
 
 String says(WidgetTester t) => (t.widget(find.byKey(const Key('insight-says'))) as Text).data ?? '';
 
+/// The finger goes along the line to that month.
+Future<void> slideTo(WidgetTester t, String month) async {
+  final rows = t.widget<MonthGraph>(find.byType(MonthGraph)).rows, i = rows.indexWhere((r) => r.name == month), box = t.getRect(find.byKey(const Key('insight-graph')));
+  await t.tapAt(Offset(box.left + 12 + i * (box.width - 24) / (rows.length - 1), box.center.dy));
+  await t.pumpAndSettle();
+}
+
 void main() {
   testWidgets('it opens with the answer, and a month is touched to go into it', (t) async {
     final api = await open(t);
     expect(says(t), startsWith('You kept R'));
+    await slideTo(t, '2026-03');
+    expect(find.byKey(const Key('insight-month-2026-03')), findsOneWidget, reason: 'the finger reads another month');
+    expect((t.widget(find.byKey(const Key('insight-at'))) as Text).data, contains('March 2026'));
+    await slideTo(t, '2026-11');
     expect(find.byKey(const Key('insight-month-2026-11')), findsOneWidget);
     expect(find.textContaining('Why it is R'), findsOneWidget);
     await t.tap(find.byKey(const Key('insight-month-2026-11')));
     await t.pumpAndSettle();
     expect(says(t), contains('November 2026'));
     expect(api.asked.any((p) => p.contains('from=2026-11-01') && p.contains('to=2026-11-30')), isTrue);
+    await slideTo(t, '2026-03');
     expect(find.byKey(const Key('insight-month-2026-03')), findsOneWidget, reason: 'the months around it stay in sight');
     expect(find.textContaining('No work from Dube'), findsOneWidget);
     await t.tap(find.byKey(const Key('insight-back')));

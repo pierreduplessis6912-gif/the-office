@@ -9,12 +9,14 @@ import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/drill_sheet.dart' show DrillAction;
+import '../../core/ui/segments.dart';
 import '../../core/ui/found_list.dart' show FoundDoor;
 import '../../data/finder.dart';
 import '../../data/insight.dart';
 import '../../data/orb_asker.dart';
 import '../../engine/engine_api.dart';
 import 'insight_charts.dart';
+import 'month_graph.dart';
 import 'insight_choose.dart';
 import 'insight_what_if.dart';
 import 'worth_knowing.dart';
@@ -208,7 +210,13 @@ class _InsightPageState extends State<InsightPage> {
     if (a.by == 'month') {
       final one = _single(a), rows = one && _year.isNotEmpty ? _year : n.rows;
       if (rows.length < 2 && !one) return const <Widget>[];
-      return <Widget>[const SizedBox(height: 14), MonthBars(rows: rows, chosen: one ? a['from']!.substring(0, 7) : null, onMonth: _month), Text('Dark line: ${a['against'] == 'year_before' || rows.length == 12 ? 'the same month a year before' : 'the time before'}. Touch a month.', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))];
+      const looks = <String>['kept', 'sales', 'margin'];
+      return <Widget>[
+        const SizedBox(height: 18),
+        MonthGraph(rows: rows, chosen: one ? a['from']!.substring(0, 7) : null, onMonth: _month, title: lookWords[a.look] ?? a.look, lessIsBetter: a.look == 'days_to_pay'),
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text('Slide along the line. The light one is ${a['against'] == 'year_before' || rows.length == 12 ? 'the same month a year before' : 'the time before'}.', style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+        if (looks.contains(a.look)) Padding(padding: const EdgeInsets.only(top: 12), child: Segments(keys: 'insight-kind', names: const <String>['Kept', 'Sales', 'Of each rand'], at: looks.indexOf(a.look), onPick: (i) { if (!_busy && looks[i] != a.look) _go(a.but(<String, String?>{'look': looks[i]})); })),
+      ];
     }
     final unit = switch (a.look) { 'quotes_won' => ('quote', 'quotes'), 'days_to_pay' => ('invoice', 'invoices'), 'sales' => ('line', 'lines'), _ => a.by == 'product' ? ('time', 'times') : ('job', 'jobs') };
     return <Widget>[const SizedBox(height: 6), SplitBars(rows: n.rows, unit: unit, onRow: a.by == 'quote_size' ? null : _row), if (n.compared != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('Dark mark: ${n.compared}.${a.by == 'quote_size' ? '' : ' Tap one to go into it.'}', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)))];

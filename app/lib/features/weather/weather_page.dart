@@ -13,11 +13,14 @@ import '../../engine/engine_api.dart';
 import '../../engine/job_page.dart' show openJob;
 
 class WeatherPage extends StatefulWidget {
-  const WeatherPage({super.key, required this.api, this.onPlace});
+  const WeatherPage({super.key, required this.api, this.onPlace, this.onWeek});
   final EngineApi api;
 
   /// Where the business puts itself on the map; null where there is no such page.
   final VoidCallback? onPlace;
+
+  /// The week, to look for another day by hand.
+  final VoidCallback? onWeek;
 
   @override
   State<WeatherPage> createState() => _WeatherPageState();
@@ -100,7 +103,7 @@ class _WeatherPageState extends State<WeatherPage> with ReloadOnChange<WeatherPa
           const SizedBox(height: 14),
           Wrap(spacing: 9, runSpacing: 9, children: [
             if (j.from != null) FilledButton(key: Key('weather-move-${j.jobId}'), style: FilledButton.styleFrom(minimumSize: const Size(48, 50)), onPressed: _busy != null ? null : () => _move(j), child: Text(_busy == j.jobId ? 'One moment…' : 'Move to ${longDay(j.from!)}')),
-            FilledButton(key: Key('weather-open-${j.jobId}'), style: FilledButton.styleFrom(backgroundColor: OfficeColors.chosen, foregroundColor: OfficeColors.ink, minimumSize: const Size(48, 50)), onPressed: () => openJob(context, widget.api, j.jobId), child: const Text('Open the job')),
+            FilledButton(key: Key('weather-open-${j.jobId}'), style: FilledButton.styleFrom(backgroundColor: OfficeColors.chosen, foregroundColor: OfficeColors.ink, minimumSize: const Size(48, 50)), onPressed: widget.onWeek ?? () => openJob(context, widget.api, j.jobId), child: Text(widget.onWeek != null ? 'See the week' : 'Open the job')),
           ]),
         ]),
       );

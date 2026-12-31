@@ -57,6 +57,27 @@ void main() {
     expect(find.text('R500.00'), findsOneWidget);
   });
 
+  testWidgets('the words of the sentence narrow the list and turn it round', (tester) async {
+    await _open(tester, _QuotesApi(fixtures, _ok(<Object?>[_row(1, 4, 'Mokoena', '2026-11-01', null, 1230000, 'open'), _row(2, 5, 'Naidoo', '2026-11-03', null, 5430000, 'open'), _row(3, 6, 'Koos', '2026-11-04', null, 2820000, 'accepted'), _row(4, 7, 'James', '2026-11-05', null, 420000, 'open')])));
+    String start() => tester.widget<Text>(find.byKey(const Key('sentence-start'))).data!;
+    expect(start(), 'Four quotes');
+    await tester.tap(find.byKey(const Key('sentence-state')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sentence-state-wait')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sentence-over')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sentence-over-10000')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sentence-by')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('sentence-by-big')));
+    await tester.pumpAndSettle();
+    expect(start(), 'Two quotes');
+    expect(find.byKey(const Key('quote-row-3')), findsNothing);
+    expect(tester.getTopLeft(find.byKey(const Key('quote-row-2'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('quote-row-1'))).dy), reason: 'the largest first');
+  });
+
   testWidgets('a row has no Compare button on the list: the quotation is opened and worked inside', (tester) async {
     await _open(tester, _QuotesApi(fixtures, _ok(<Object?>[_row(1, 4, 'Mokoena', '2026-11-01', '2026-11-30', 230000, 'open')])));
     expect(find.byKey(const Key('quote-compare-1')), findsNothing);

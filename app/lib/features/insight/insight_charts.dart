@@ -10,47 +10,6 @@ import '../../data/insight.dart';
 const Color insightGood = Color(0xFF2F6B4F);
 const TextStyle _quiet = TextStyle(fontSize: 13, color: OfficeColors.quiet), _strong = TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: OfficeColors.ink);
 
-/// Months, oldest first; the dark line is the same place in the time before. [chosen] are the months the question is about; the others stand back.
-class MonthBars extends StatelessWidget {
-  const MonthBars({super.key, required this.rows, required this.onMonth, this.chosen});
-  final List<InsightRow> rows;
-  final String? chosen;
-  final void Function(String month) onMonth;
-
-  @override
-  Widget build(BuildContext context) {
-    final top = <double>[for (final r in rows) ...[r.value ?? 0, r.before ?? 0]].fold(0.0, math.max), every = rows.length > 12 ? 3 : 1;
-    const high = 168.0;
-    double tall(double? v) => top <= 0 || v == null ? 0 : math.max(0, v) / top * high;
-    return Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-      for (final (i, r) in rows.indexed)
-        Expanded(
-          child: Semantics(
-            button: true,
-            label: '${monthName(r.name)} ${r.name.substring(0, 4)}: ${r.text}${r.beforeText == null ? '' : ', before it was ${r.beforeText}'}',
-            excludeSemantics: true,
-            child: GestureDetector(
-              key: Key('insight-month-${r.name}'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onMonth(r.name),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                SizedBox(
-                  height: high + 4,
-                  child: Stack(alignment: Alignment.bottomCenter, children: [
-                    FractionallySizedBox(widthFactor: 0.76, child: Container(height: math.max(2, tall(r.value)), decoration: BoxDecoration(color: chosen == null || chosen == r.name ? OfficeColors.good : const Color(0x472F6B46), borderRadius: const BorderRadius.vertical(top: Radius.circular(3))))),
-                    if (r.before != null) Positioned(left: 1, right: 1, bottom: tall(r.before), child: Container(height: 3, color: chosen == null || chosen == r.name ? const Color(0xCC2B2623) : const Color(0x4D2B2623))),
-                  ]),
-                ),
-                const SizedBox(height: 4),
-                SizedBox(height: 18, child: i % every == 0 ? FittedBox(fit: BoxFit.scaleDown, child: Text(monthName(r.name).substring(0, 1), style: TextStyle(fontSize: 12, fontWeight: chosen == r.name ? FontWeight.w700 : FontWeight.w400, color: OfficeColors.quiet))) : null),
-              ]),
-            ),
-          ),
-        ),
-    ]);
-  }
-}
-
 /// One against another: a bar each, with a dark mark for the time before.
 class SplitBars extends StatelessWidget {
   const SplitBars({super.key, required this.rows, required this.unit, this.onRow});

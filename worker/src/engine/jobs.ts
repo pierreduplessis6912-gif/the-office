@@ -53,16 +53,17 @@ export function checkJobInput(v: unknown): Checked<JobInput> {
   return { ok: true, value: out };
 }
 
-export interface ScheduleInput { jobId: number; scheduledOn: string | null; /** Left out: it keeps as many days as it had. Null: one day. */ endsOn?: string | null; weekends?: boolean }
+export interface ScheduleInput { jobId: number; scheduledOn: string | null; /** Left out: it keeps as many days as it had. Null: one day. */ endsOn?: string | null; weekends?: boolean; /** Said together with the days: who does it (null: nobody yet). */ assigneeId?: number | null }
 export function checkScheduleInput(v: unknown): Checked<ScheduleInput> {
   if (!isObj(v)) return { ok: false, reason: "the request must be an object" };
-  const stray = Object.keys(v).find((k) => !["jobId", "scheduledOn", "endsOn", "weekends"].includes(k));
+  const stray = Object.keys(v).find((k) => !["jobId", "scheduledOn", "endsOn", "weekends", "assigneeId"].includes(k));
   if (stray) return { ok: false, reason: `${stray} is not a field of this request` };
   if (!whole(v.jobId)) return { ok: false, reason: "jobId must be a record number" };
-  if (v.scheduledOn === null) return v.endsOn === undefined || v.endsOn === null ? { ok: true, value: { jobId: v.jobId, scheduledOn: null } } : { ok: false, reason: "say the first day too" };
+  if (v.assigneeId !== undefined && v.assigneeId !== null && !whole(v.assigneeId)) return { ok: false, reason: "assigneeId must be a record number" }; const who = v.assigneeId === undefined ? {} : { assigneeId: v.assigneeId as number | null };
+  if (v.scheduledOn === null) return v.endsOn === undefined || v.endsOn === null ? { ok: true, value: { jobId: v.jobId, scheduledOn: null, ...who } } : { ok: false, reason: "say the first day too" };
   const d = checkDate(v.scheduledOn, "scheduledOn"); if (!d.ok) return d;
   const e = endOf(v, d.value); if (!e.ok) return e;
-  return { ok: true, value: { jobId: v.jobId, scheduledOn: d.value, ...(v.endsOn !== undefined ? { endsOn: e.value.endsOn, weekends: e.value.weekends } : {}) } };
+  return { ok: true, value: { jobId: v.jobId, scheduledOn: d.value, ...(v.endsOn !== undefined ? { endsOn: e.value.endsOn, weekends: e.value.weekends } : {}), ...who } };
 }
 
 export function checkAssignInput(v: unknown): Checked<{ jobId: number; assigneeId: number | null }> {
@@ -248,14 +249,15 @@ export async function papersOfQuotation(env: Env, quotationId: number): Promise<
   return out;
 }
 
-export async function planSchedule(env: Env, input: ScheduleInput): Promise<{ jobId: number; scheduledOn: string | null; endsOn: string | null; weekends: boolean; previousOn: string | null; previousEnd: string | null }> {
+export async function planSchedule(env: Env, input: ScheduleInput): Promise<{ jobId: number; scheduledOn: string | null; endsOn: string | null; weekends: boolean; previousOn: string | null; previousEnd: string | null; sameDays: boolean; assigneeId?: number | null; previousId?: number | null }> {
   const c = checkScheduleInput(input); if (!c.ok) throw new EngineError("invalid_input", c.reason);
   const f = await jobOrThrow(env, c.value.jobId), v = c.value;
   if (f.cancelled) throw new EngineError("invalid_state", "That job was cancelled, so it cannot be scheduled.");
   // moved to another day and nothing said about how long: it takes as many days as it did
   const keep = v.scheduledOn !== null && v.endsOn === undefined && f.endsOn !== null, weekends = keep ? f.weekends : v.weekends === true, endsOn = keep ? endFor(v.scheduledOn!, workDays(f).length, weekends) : v.endsOn ?? null;
-  if (f.scheduledOn === v.scheduledOn && f.endsOn === endsOn && f.weekends === weekends) throw new EngineError("invalid_state", v.scheduledOn === null ? "That job has no date already." : `That job is already on ${v.scheduledOn}${endsOn ? ` to ${endsOn}` : ""}. Nothing was changed.`);
-  return { jobId: f.id, scheduledOn: v.scheduledOn, endsOn, weekends, previousOn: f.scheduledOn, previousEnd: f.endsOn };
+  const assigneeId = v.assigneeId === undefined || v.assigneeId === f.assigneeId ? undefined : v.assigneeId, sameDays = f.scheduledOn === v.scheduledOn && f.endsOn === endsOn && f.weekends === weekends; if (assigneeId) await assigneeChecked(env, assigneeId);
+  if (sameDays && assigneeId === undefined) throw new EngineError("invalid_state", v.scheduledOn === null ? "That job has no date already." : `That job is already on ${v.scheduledOn}${endsOn ? ` to ${endsOn}` : ""}. Nothing was changed.`);
+  return { jobId: f.id, scheduledOn: v.scheduledOn, endsOn, weekends, previousOn: f.scheduledOn, previousEnd: f.endsOn, sameDays, ...(assigneeId !== undefined ? { assigneeId, previousId: f.assigneeId } : {}) };
 }
 
 export async function planAssign(env: Env, input: { jobId: number; assigneeId: number | null }): Promise<{ jobId: number; assigneeId: number | null; previousId: number | null }> {

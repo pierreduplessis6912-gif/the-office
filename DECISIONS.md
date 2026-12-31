@@ -927,6 +927,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [2. What is said](docs/decisions/weather.md) (new)
 - [3. Not built](docs/decisions/weather.md) (new)
 
+### [jobs-week](docs/decisions/jobs-week.md): The week as a board that is slid, the months read with a finger, the sentence and the ruler (3 sections, listed 2027-01-01)
+
+- [1. A board that is slid](docs/decisions/jobs-week.md) (new)
+- [2. The months, the sentence and the ruler](docs/decisions/jobs-week.md) (new)
+- [3. Not built](docs/decisions/jobs-week.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

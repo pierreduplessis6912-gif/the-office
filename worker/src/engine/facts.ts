@@ -186,6 +186,8 @@ export async function placeJob(env: Env, input: PlaceInput, ctx: Ctx): Promise<{
 export async function scheduleJob(env: Env, input: ScheduleInput, ctx: Ctx): Promise<{ eventId: number }> {
   return inTransaction(env, async (tx) => {
     const p = await planSchedule(tx, input);
+    // who does it, said in the same breath: one yes for both
+    const who = p.assigneeId === undefined ? null : await appendEvent(tx, "job.assigned", ctx, { jobId: p.jobId, assigneeId: p.assigneeId, previousId: p.previousId ?? null }); if (p.sameDays && who !== null) return { eventId: who };
     return { eventId: await appendEvent(tx, "job.scheduled", ctx, { jobId: p.jobId, scheduledOn: p.scheduledOn, ...(p.endsOn ? { endsOn: p.endsOn } : {}), ...(p.weekends ? { weekends: true } : {}), previousOn: p.previousOn, ...(p.previousEnd ? { previousEnd: p.previousEnd } : {}) }) };
   });
 }

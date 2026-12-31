@@ -135,7 +135,8 @@
   {"jobId":1,"workedOn":"2026-10-05","minutes":150,"workerId":1,"note":"Laid the floor"}
 ],
 "engine.job.schedule": [
-  {"jobId":1,"scheduledOn":null}
+  {"jobId":1,"scheduledOn":null},
+  {"jobId":1,"scheduledOn":"2099-01-05","assigneeId":2}
 ],
 "engine.job.snag_change": [
   {"jobId":1,"snagId":31,"needs":[{"words":"brass strip","quantityMilli":1000}]},
