@@ -292,7 +292,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
           onToday: leave(ways.today),
           onRooms: leave(key == 'everything' ? () {} : ways.rooms),
           onFind: ways.find == null ? null : leave(key == 'find' ? () {} : ways.find!),
-          onType: home ? ways.type : able && _way(page) != null ? _type : null,
+          onType: home ? ways.type : able && _way(page) != null ? _type : () {},
           orb: home
               ? Semantics(button: true, label: 'Talk to The Office', child: GestureDetector(key: const Key('home-orb'), onTap: ways.speak, child: const OrbDisc()))
               : able ? _button(page) : const Opacity(opacity: 0.35, child: OrbDisc()),
@@ -307,7 +307,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
         child: GestureDetector(
           key: const Key('orb-button'),
           onTap: () => _tapped(page),
-          child: VoicePulse(mic: _registry.house?.speech, listening: _listening, child: OrbDisc(key: glow ? const Key('orb-ember') : null, size: size ?? 64, listening: _listening, glow: glow)),
+          child: VoicePulse(mic: _registry.house?.speech, listening: _listening, child: OrbDisc(key: glow ? const Key('orb-ember') : null, size: size ?? 60, listening: _listening, glow: glow)),
         ),
       );
 

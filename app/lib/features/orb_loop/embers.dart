@@ -1,7 +1,7 @@
 // What waits, sorted into five, and which of them stands on Today. An ember is lit when something is waiting on the person. The sorting is the engine's: each needs-attention item carries a kind, and this file only says which ember a kind belongs to. It never decides what counts as late or overdue. Held approvals come from their own read. Reminders and to-dos will fold into Inbox when the engine has them; today Inbox is messages nobody has claimed and open cases.
 import '../../engine/assistant_model.dart' show AttentionEntry;
 
-enum EmberKind { approve, money, jobs, todo, inbox }
+enum EmberKind { approve, jobs, money, todo, inbox }
 
 const Map<EmberKind, String> emberNames = <EmberKind, String>{
   EmberKind.approve: 'Approve',

@@ -516,6 +516,8 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.t.enterText(find.byKey(const Key('fresh-much')), '40');
     await c.tap(find.byKey(const Key('fresh-done')));
     await c.tap(find.byKey(const Key('maker-row-l1')));
+    // on the small phone with large letters it lies under what shows, and a list only builds what is near
+    await c.t.scrollUntilVisible(find.byKey(const Key('maker-goes-with')), 60, scrollable: find.byType(Scrollable).first);
     await c.tap(find.byKey(const Key('maker-goes-with')));
     await c.shoot('rules');
     await c.tap(find.byKey(const Key('goes-with-add')));

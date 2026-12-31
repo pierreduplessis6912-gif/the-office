@@ -5,7 +5,7 @@ import '../../accessibility.dart';
 import '../../core/office_theme.dart';
 import '../../core/page_scope.dart';
 
-const double officeBarHeight = 72, _orbSize = 64, _rises = 14;
+const double officeBarHeight = 64, _orbSize = 60, _rises = 14;
 
 class OfficeBar extends StatelessWidget {
   const OfficeBar({super.key, required this.at, required this.onToday, required this.onRooms, required this.onFind, required this.onType, required this.orb, this.waits = false});

@@ -262,7 +262,7 @@ void main() {
     final opened = <String>[];
     await t.pumpWidget(host(_Day(), record: (kind, id) {
       opened.add('$kind $id');
-      return const Scaffold(body: Text('the job'));
+      return PageTag.record('job', id, label: 'the job', child: const Scaffold(body: Text('the job')));
     }));
     await t.pumpAndSettle();
     expect(find.text('One job today'), findsOneWidget);
@@ -276,7 +276,7 @@ void main() {
     expect(find.byKey(const Key('orb-button')), findsOneWidget);
     expect(homeOrb, findsNothing);
     // the page ends where the bar begins
-    expect(t.getBottomLeft(find.byType(Scaffold).last).dy, lessThanOrEqualTo(800 - 72));
+    expect(t.getBottomLeft(find.byType(Scaffold).last).dy, lessThanOrEqualTo(800 - 64));
   });
 
   testWidgets('what waits could not be read: it says so, and never that nothing waits', (t) async {

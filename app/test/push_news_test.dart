@@ -171,6 +171,7 @@ void main() {
     p.taps.add(_yes);
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
+    await t.pump(const Duration(milliseconds: 500));
     expect(opened, <String>['quote 5']);
     expect(find.text('the quote'), findsOneWidget);
   });
@@ -185,6 +186,7 @@ void main() {
     final late = PushNews(_Phone(may: true, first: _yes)), opened = await _home(t, late);
     expect(opened, isEmpty);
     await late.start(_Engine());
+    await t.pump(const Duration(milliseconds: 500));
     await t.pump(const Duration(milliseconds: 500));
     expect(opened, <String>['quote 5']);
   });
