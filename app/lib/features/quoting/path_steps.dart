@@ -78,7 +78,7 @@ class _PathStepsState extends State<PathSteps> {
                   constraints: const BoxConstraints(minHeight: 48),
                   child: Row(children: [
                     Expanded(child: Text(s.name, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: s.done ? OfficeColors.ink : OfficeColors.quiet))),
-                    if (s.note.isNotEmpty) Flexible(child: Padding(padding: const EdgeInsets.only(left: 10), child: Text(s.note, key: Key('step-note-${s.id}'), textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet)))),
+                    if (s.note.isNotEmpty) ConstrainedBox(constraints: const BoxConstraints(maxWidth: 170), child: Padding(padding: const EdgeInsets.only(left: 10), child: Text(s.note, key: Key('step-note-${s.id}'), textAlign: TextAlign.right, style: const TextStyle(fontSize: 14, color: OfficeColors.quiet)))),
                     if (s.child != null) Icon(open ? Icons.expand_less : Icons.expand_more, size: 20, color: OfficeColors.quiet),
                   ]),
                 ),

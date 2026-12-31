@@ -6,7 +6,9 @@ import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/letter_card.dart';
+import '../../core/ui/weather_days.dart';
 import '../../core/ui/which_one.dart';
+import '../../data/weather.dart' show weatherOf;
 
 const Color _orbRed = OfficeColors.care;
 const Color _ink = OfficeColors.ink;
@@ -71,6 +73,7 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
       ],
       for (final n in (a.approvals.isEmpty ? a.notes : a.beside).where((n) => view == null || n != a.words))
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(n, key: const Key('orb-note'), style: const TextStyle(color: _orbRed, fontSize: 14))),
+      if (a.weather != null && weatherOf(a.weather) != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: WeatherDays(days: weatherOf(a.weather)!.days, today: weatherOf(a.weather)!.today)),
       if (a.which != null && widget.onPick != null) WhichOne(which: a.which!, onPick: widget.onPick!),
       if (a.letter != null && house?.send != null) LetterCard(key: ValueKey(a.letter), letter: a.letter!, send: house!.send!),
       for (final w in a.approvals) Padding(padding: const EdgeInsets.only(top: 8), child: ApprovalHere(key: ValueKey('here-${w.actionId}'), approvable: w)),

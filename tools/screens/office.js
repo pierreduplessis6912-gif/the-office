@@ -8,6 +8,9 @@ const port = Number(process.argv[2] || 8790), OUT = process.env.SCREENS_OUT || '
 console.log = () => {};   // the pipeline logs every request
 
 const day = (n) => new Date(Date.now() + 2 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+// a made-up sky instead of the real one: dry today, rain tomorrow, then dry again. Everything else stays on this machine.
+const outside = global.fetch, sky = () => { const steps = []; for (let d = 0; d < 8; d++) for (let h = 0; h < 24; h += 6) steps.push({ time: new Date(Date.parse(`${day(d)}T00:00:00Z`) + (h - 2) * 3600e3).toISOString(), data: { instant: { details: { air_temperature: 19 + (h === 12 ? 8 - d % 3 : 0) } }, next_6_hours: { summary: { symbol_code: d === 1 && h === 12 ? 'rain' : d === 3 ? 'cloudy' : 'clearsky_day' }, details: { precipitation_amount: d === 1 && h === 12 ? 14.2 : 0 } } } }); return { properties: { meta: { updated_at: `${day(0)}T06:10:00Z` }, timeseries: steps } }; };
+global.fetch = async (url, init) => (String(url).startsWith('https://api.met.no/') ? new Response(JSON.stringify(sky()), { status: 200 }) : outside(url, init));
 const line = (description, q, unit, rand) => ({ description, quantityMilli: Math.round(q * 1000), unit, unitPriceMinor: Math.round(rand * 100), taxBp: 1500 });
 
 async function main() {
@@ -29,7 +32,7 @@ async function main() {
   const hold = async (what, capability, payload) => { const r = await call('POST', '/engine/proposals', { capability, payload, transcript: what }); if (r.status !== 200) { missed.push(`${what}: ${r.status} ${JSON.stringify(r.body).slice(0, 220)}`); return null; } return r.body.actionId; };
   const step = async (what, capability, payload, keys = ['id']) => { const id = await hold(what, capability, payload); if (id === null) return null; const c = await call('POST', `/actions/${id}/confirm`, {}); if (c.status !== 200) { missed.push(`${what}, approval: ${c.status} ${JSON.stringify(c.body).slice(0, 220)}`); return null; } return find(c.body, keys); };
 
-  await step('name', 'business.profile.set', { legalName: 'Sample Floors and Blinds (Pty) Ltd', tradingName: 'Sample Floors and Blinds', address: '1 Example Street, Meerensee, Richards Bay, 3900', vatRegistered: true, vatNumber: '4000000000' });
+  await step('name', 'business.profile.set', { legalName: 'Sample Floors and Blinds (Pty) Ltd', tradingName: 'Sample Floors and Blinds', address: '1 Example Street, Meerensee, Richards Bay, 3900', mapPin: '-28.783112,32.037654', vatRegistered: true, vatNumber: '4000000000' });
   await step('card', 'business.card.set', { live: true, headline: 'Floors and blinds, measured and fitted', services: ['Carpets', 'Vinyl', 'Blinds'], area: 'Zululand', phone: '035 789 1234' });
   const person = (name, roles, contact = {}, kind = 'organisation') => step(name, 'party.create', { kind, name, roles, contact }, ['partyId', 'id']);
   const dube = ids.customer = await person('Dube and Daughters Interior Decorators (Pty) Ltd', ['customer'], { phone: '082 555 0101', email: 'accounts.department@dubeanddaughters.example', address: 'Unit 14, The Marina Business Park, 212 Old Main Road, Meerensee, Richards Bay, 3901' });
@@ -78,6 +81,7 @@ async function main() {
   // two quotes the customer said yes to: one with nothing done about it, one with its deposit asked for and its job planned
   const yes = async (what, metres) => { const id = await step(what, 'quotation.create', { partyId: naidoo, issuedOn: day(-2), currency: 'ZAR', lines: [line(what, metres, 'm2', 385), line('Fitting labour', metres, 'm2', 95)] }, ['quotationId', 'documentId', 'id']); await step(`${what}, accepted`, 'quotation.accept', { quotationId: id }); return id; };
   ids.won = await yes('Stick-down vinyl, natural weathered oak', 31.5); ids.wonLater = await yes('Laminate for the passage', 12);
+  await job('Pine deck behind the house', naidoo, day(1));
   await step('deposit', 'quotation.invoice', { quotationId: ids.wonLater, part: 'deposit', percent: 80 }); await step('its job', 'job.create', { partyId: naidoo, description: 'Laminate for the passage', quotationId: ids.wonLater, scheduledOn: day(4), endsOn: day(8) });
 
   // and one whose deposit is paid: its material is partly in stock, partly to order, and two suppliers have the adhesive

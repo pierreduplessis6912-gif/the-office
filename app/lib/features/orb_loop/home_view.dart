@@ -1,11 +1,14 @@
 // Today: who is where, and what is waiting (Pierre, 2026-12-31: of the three drawings of Home, "C. feels right"). The jobs of the day stand on top, then a customer's yes, then one line for each thing that waits, with the first of it in words. Nothing is worked out here. The orb, the rooms, Find and the keyboard are on the bar under it (features/orb/office_bar.dart).
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../accessibility.dart';
 import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
 import '../../engine/assistant_model.dart' show AttentionEntry, JobEntry;
+import '../../data/weather.dart';
 import 'embers.dart';
+import 'today_weather.dart';
 import 'yes_card.dart';
 
 /// One line of the day: the job, what is done there today, and who goes. A job whose work is done comes back on the day its snag is fixed.
@@ -32,7 +35,7 @@ const Map<EmberKind, String> _names = <EmberKind, String>{EmberKind.approve: 'To
 String todayHeading(List<DayJob>? jobs) => jobs == null ? 'Today' : '${jobs.length < _counts.length ? _counts[jobs.length] : jobs.length} ${jobs.length == 1 ? 'job' : 'jobs'} today';
 
 class HomeView extends StatefulWidget {
-  const HomeView({super.key, required this.embers, required this.facts, required this.typing, required this.onEmber, required this.onType, required this.onRefresh, this.onJob, this.onSaid, this.now = DateTime.now});
+  const HomeView({super.key, required this.embers, required this.facts, required this.typing, required this.onEmber, required this.onType, required this.onRefresh, this.weather, this.onWeather, this.onJob, this.onSaid, this.now = DateTime.now});
   final List<EmberCount> embers;
   final TodayFacts facts;
 
@@ -41,6 +44,10 @@ class HomeView extends StatefulWidget {
   final void Function(EmberKind kind) onEmber;
   final void Function(String sentence) onType;
   final Future<void> Function() onRefresh;
+
+  /// Fetched behind everything else: Today never waits for it, and without it nothing is said.
+  final ValueListenable<Weather?>? weather;
+  final VoidCallback? onWeather;
   final void Function(JobEntry job)? onJob;
   final VoidCallback? onSaid;
   final DateTime Function() now;
@@ -153,7 +160,10 @@ class _HomeViewState extends State<HomeView> {
             color: OfficeColors.ink,
             onRefresh: widget.onRefresh,
             child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 26, 20, 28), children: [
-              Text('${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}', style: const TextStyle(fontSize: 15, color: OfficeColors.quiet)),
+              Row(children: [
+                Expanded(child: Text('${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}', style: const TextStyle(fontSize: 15, color: OfficeColors.quiet))),
+                if (widget.weather != null) TodayWeather(weather: widget.weather!, onTap: widget.onWeather),
+              ]),
               const SizedBox(height: 6),
               Semantics(header: true, child: Text(todayHeading(jobs), key: const Key('today-heading'), style: officeFigure(size: 34))),
               if (jobs != null && jobs.isNotEmpty)
@@ -163,6 +173,7 @@ class _HomeViewState extends State<HomeView> {
                   decoration: BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(20), border: Border.all(color: OfficeColors.line)),
                   child: Material(type: MaterialType.transparency, child: Column(children: [for (final (i, j) in jobs.indexed) _job(j, i == jobs.length - 1)])),
                 ),
+              if (widget.weather != null) TodayRain(weather: widget.weather!, onTap: widget.onWeather),
               if (f.said.isNotEmpty && widget.onSaid != null) Padding(padding: const EdgeInsets.only(top: 18), child: HomeYesCard(items: f.said, onTap: widget.onSaid!)),
               const SizedBox(height: 26),
               if (f.unread)

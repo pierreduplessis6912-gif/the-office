@@ -921,6 +921,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [1. Three lists, and a job in one of them](docs/decisions/jobs-now.md) (new)
 - [2. Rooms as tiles, and answers under their question](docs/decisions/jobs-now.md) (new)
 
+### [weather](docs/decisions/weather.md): The weather from MET Norway, and work outside on a wet day (3 sections, listed 2027-01-01)
+
+- [1. Where it comes from, and what goes out](docs/decisions/weather.md) (new)
+- [2. What is said](docs/decisions/weather.md) (new)
+- [3. Not built](docs/decisions/weather.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

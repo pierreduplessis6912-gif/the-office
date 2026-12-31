@@ -370,6 +370,11 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle();
     await c.shoot('over several days');
   },
+  '128 the weather': (c) async {
+    await c.room('weather');
+    await c.settle(10);
+    await c.shoot();
+  },
   '127 jobs now': (c) async {
     await c.room('jobs');
     await c.shoot('to answer');
@@ -381,8 +386,8 @@ final Map<String, Scene> scenes = <String, Scene>{
   '126 quote to paid': (c) async {
     await c.room('quotes');
     await c.shoot('everybody');
-    await c.tap(find.byKey(const Key('path-stop-yes')));
-    await c.shoot('waiting for a yes');
+    await c.lower();
+    await c.shoot('the rest of the line');
     await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('path-who-')).first);
     await c.settle(20);
     await c.shoot('one customer');

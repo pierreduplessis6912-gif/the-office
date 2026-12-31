@@ -7,6 +7,7 @@ import 'margin_history_answer.dart';
 import 'reminders.dart';
 import 'story_answers.dart';
 import 'place_answer.dart';
+import 'weather.dart' show weatherAnswer;
 
 Map<String, Object?>? _map(Object? v) => v is Map<String, Object?> ? v : (v is Map ? v.cast<String, Object?>() : null);
 
@@ -50,6 +51,7 @@ OrbAnswer? _drawn(int status, Object? body) {
   }
   if (parseAsked(b, r) case final OrbAnswer asked) return asked;
   if (r != null && r['measure'] == 'place') return parsePlaces(r);
+  if (r != null && r['measure'] == 'weather') return weatherAnswer(r);
   if (r != null) {
     final story = parseWhich(cap, r) ?? insightForOrb(r) ?? parseStory(cap, r);
     if (story != null) return story;
@@ -80,6 +82,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   String? cap, print, printWords, kept;
   OrbLetter? letter;
   OrbGo? see;
+  Map<String, Object?>? weather;
   final maps = <({String label, Uri url})>[], places = <String>[];
   final reply = _map(b['reply']);
   final words = reply == null ? null : reply['text'];
@@ -95,6 +98,11 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     if (a != null && a.title == 'Where it is') {
       maps.addAll(a.maps);
       places.add(a.words!);
+    }
+    if (a?.weather != null) {
+      weather = a!.weather;
+      see = a.see;
+      kept = a.footer;
     }
     if (a == null || a.views.isEmpty) continue;
     views.addAll(a.views);
@@ -132,5 +140,5 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       : waiting
           ? 'Nothing is done until you approve it.'
           : kept ?? 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('The Office', views, notes, words: hasWords && !waiting ? words.trim() : null, letter: letter, see: see, maps: maps, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
+  return OrbAnswer('The Office', views, notes, weather: weather, words: hasWords && !waiting ? words.trim() : null, letter: letter, see: see, maps: maps, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
 }

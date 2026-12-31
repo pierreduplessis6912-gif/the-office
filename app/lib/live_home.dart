@@ -71,6 +71,7 @@ import 'features/setup/try_it_page.dart';
 import 'features/setup/welcome_gate.dart';
 import 'features/stock/stock_room_page.dart';
 import 'features/team/team_page.dart';
+import 'features/weather/weather_page.dart';
 
 class LiveHome {
   /// The rest is for the pictures of the screens (app/test_screens): another way to the engine, and stand-ins for what only a phone has.
@@ -170,7 +171,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
       }
 
       Widget find() => FindPage(api: api as FinderApi, door: found);
-      Widget room(RoomBuilder make) => Builder(builder: (c) => make(api, RoomWays(find: () => api is FinderApi ? push(c, find()) : null, start: key)));
+      Widget room(RoomBuilder make) => Builder(builder: (c) => make(api, RoomWays(find: () => api is FinderApi ? push(c, find()) : null, start: key == 'jobs' ? 'jobs_now' : key)));   // asked for by name, the jobs open on what needs somebody now
       Widget todo() => Builder(builder: (_) => TodoPage(api: api as RemindersApi));
       void entry(BuildContext c, CalendarEntry e) {
         final kind = e.refKind, id = e.refId;
@@ -184,12 +185,13 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
       return switch (key) {
         'debtors' || 'creditors' => AgedPage(api: api, door: found, owe: key == 'creditors', from: 'Back'),
         'people' || 'customers' || 'suppliers' || 'leads' || 'cases' => room(rooms.people),
-        'quotes' => room(rooms.quotes),
-        'jobs' || 'off' || 'assets' => room(rooms.jobs),
+        'quotes' || 'path' => room(rooms.quotes),
+        'jobs' || 'jobs_now' || 'off' || 'assets' => room(rooms.jobs),
         'invoices' || 'bills' || 'expenses' || 'payments' || 'credits' => room(rooms.money),
         'the_bank' => RoomPage(name: 'The bank', from: 'Back', tabs: [RoomTab('the_bank', 'The bank', (_) => BankRoom(api: api))]),
         'the_books' => RoomPage(name: 'The books', from: 'Back', tabs: [RoomTab('the_books', 'The books', (_) => BooksRoom(api: api))]),
         'insights' => _insight(api, found, 'Back'),
+        'weather' => Builder(builder: (c) => WeatherPage(api: api, onPlace: () => push(c, _details(api)))),
         'same_sort' => SameSortPage(api: api),
         'stock_now' || 'items' || 'orders' || 'deliveries' => room(rooms.stock),
         'inbox' => room(rooms.inbox),

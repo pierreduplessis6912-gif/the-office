@@ -13,10 +13,12 @@ import '../../core/ui/orb_view.dart';
 import '../../core/ui/room_row.dart';
 import '../../core/ui/segments.dart';
 import '../../core/ui/voice_switch.dart';
+import '../../core/ui/weather_days.dart';
 import '../../core/ui/which_one.dart';
 import '../../core/voice_mode.dart';
 import '../../data/where_choice.dart' show openMap;
 import '../../data/speech_input.dart';
+import '../../data/weather.dart' show weatherOf;
 
 /// Titles that say nothing the question above did not say.
 const Set<String> _plainTitles = <String>{'The Office', 'Answer'};
@@ -118,6 +120,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
                     Builder(builder: (c) => RoomRow(label: row.label, value: row.value.isEmpty ? null : row.value, onTap: _tap(c, row))),
                 ]),
               ),
+            if (a.weather != null && weatherOf(a.weather) != null) WeatherDays(days: weatherOf(a.weather)!.days, today: weatherOf(a.weather)!.today),
             if (a.which != null && widget.onPick != null) WhichOne(which: a.which!, onPick: widget.onPick!),
             for (final n in (wordsOnly ? notes.skip(1) : notes))
               Padding(padding: const EdgeInsets.only(top: 12), child: Text(n, style: const TextStyle(fontSize: 15, color: OfficeColors.quiet, height: 1.4))),
@@ -137,7 +140,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
           padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
           child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
             FilledButton(key: const Key('answer-close'), style: FilledButton.styleFrom(backgroundColor: OfficeColors.chosen, foregroundColor: OfficeColors.ink, minimumSize: const Size(110, 52)), onPressed: widget.onDone, child: const Text('Close', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600))),
-            VoicePulse(mic: widget.mic, listening: widget.listening, child: OrbView(key: const Key('answer-orb'), size: 72, state: widget.listening ? OrbState.listening : OrbState.rest, onTap: widget.onAgain)),
+            VoicePulse(mic: widget.mic, listening: widget.listening, child: Stack(alignment: Alignment.center, children: [OrbView(key: const Key('answer-orb'), size: 72, state: widget.listening ? OrbState.listening : OrbState.rest, onTap: widget.onAgain), const IgnorePointer(child: Icon(Icons.mic_none, color: OfficeColors.paper, size: 28))])),
           ]),
         ),
       ]),

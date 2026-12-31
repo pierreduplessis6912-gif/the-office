@@ -33,6 +33,7 @@ import '../../engine/assistant_model.dart' show AttentionEntry, HeldAction, JobE
 import '../../data/reminder_offer.dart';
 import '../../engine/engine_api.dart';
 import '../../engine/print_button.dart' show openPrinted, sendLetter;
+import '../../data/weather.dart';
 import 'answer_screen.dart';
 import 'approvals_page.dart';
 import 'embers.dart';
@@ -109,6 +110,14 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// The weather for Today, the same way: behind everything else.
+  final ValueNotifier<Weather?> _weather = ValueNotifier<Weather?>(null);
+  Future<void> _readSky() async {
+    if (widget.go == null) return;
+    final w = await readWeather(widget.api);
+    if (mounted && w != null) _weather.value = w;
+  }
+
   Future<T?> _try<T>(Future<EngineResponse> Function() ask, T? Function(int status, Object? body) read) async {
     try {
       final r = await ask();
@@ -150,6 +159,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
       if (todo != null) EmberKind.todo: todo.text,
     });
     unawaited(_readWorth());
+    unawaited(_readSky());
     return embersFrom(held: held?.length ?? 0, attention: attention, todo: data?.open ?? 0);
   }
 
@@ -203,6 +213,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     }
     _pages?.bar = null;
     _typing.dispose();
+    _weather.dispose();
     _c.dispose();
     super.dispose();
   }
@@ -345,7 +356,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
   Widget _screen() {
     switch (_c.phase) {
       case LoopPhase.resting:
-        return HomeView(key: const ValueKey('home'), embers: _c.embers, facts: _facts, typing: _typing, onEmber: _ember, onType: _c.type, onRefresh: _c.refresh, onSaid: _yeses, onJob: _openJob);
+        return HomeView(key: const ValueKey('home'), embers: _c.embers, facts: _facts, typing: _typing, onEmber: _ember, onType: _c.type, onRefresh: _c.refresh, onSaid: _yeses, onJob: _openJob, weather: _weather, onWeather: () => _goTo(const OrbGo.room('weather', 'the weather')));
       case LoopPhase.listening:
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech, voice: _c.voice);
