@@ -1,38 +1,20 @@
 [
  {
   "phone": "small",
-  "screen": "127 jobs now",
+  "screen": "74 new from jobs",
   "wrong": [],
-  "stopped": "Bad state: No element"
- },
- {
-  "phone": "small",
-  "screen": "126 quote to paid",
-  "wrong": [],
-  "stopped": "Bad state: No element"
+  "stopped": "Expected: a value greater than <0>   Actual: <0>    Which: is not a value greater than <0>"
  },
  {
   "phone": "large",
-  "screen": "127 jobs now",
+  "screen": "74 new from jobs",
   "wrong": [],
-  "stopped": "Bad state: No element"
- },
- {
-  "phone": "large",
-  "screen": "126 quote to paid",
-  "wrong": [],
-  "stopped": "Bad state: No element"
+  "stopped": "Expected: a value greater than <0>   Actual: <0>    Which: is not a value greater than <0>"
  },
  {
   "phone": "letters",
-  "screen": "127 jobs now",
+  "screen": "74 new from jobs",
   "wrong": [],
-  "stopped": "Bad state: No element"
- },
- {
-  "phone": "letters",
-  "screen": "126 quote to paid",
-  "wrong": [],
-  "stopped": "Bad state: No element"
+  "stopped": "Expected: a value greater than <0>   Actual: <0>    Which: is not a value greater than <0>"
  }
 ]
