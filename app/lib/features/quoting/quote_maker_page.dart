@@ -368,7 +368,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                 onTap: _forCustomer ? null : made == null ? _customer : who?.id == null ? null : () => openPerson(context, widget.api, who!.id!),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                  child: Text(who == null ? 'Who is it for?' : made == null || _forCustomer ? who.name : '${who.name} ›', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.care : OfficeColors.ink)),
+                  child: Row(children: [Flexible(child: Text(who?.name ?? 'Who is it for?', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.care : OfficeColors.ink))), if (made != null && who?.id != null && !_forCustomer) const Icon(Icons.chevron_right, color: OfficeColors.quiet)]),
                 ),
               ),
               if (!typing) MakerStage(at: stage.at, words: stage.words),

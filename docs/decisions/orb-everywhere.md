@@ -33,6 +33,6 @@ Pierre on his phone, 2026-12-24: "can we open the full debtors page". There was 
 - Amounts in The Office's sentences are written as on the pages (R14,375).
 
 ## 6. What the phone found on the one bar (2027-01-01)
-- "Tapping the orb on any page opens the controll panel but if you opt to type the keyboard crashes". With the keyboard the bar steps aside; the panel then took the bar's place in the tree and was made anew with its box, which dropped the keyboard. Both have a name of their own now (`orb_overlay.dart`), and the keyboard tests run with the bar there.
+- "Tapping the orb on any page opens the controll panel but if you opt to type the keyboard crashes". With the keyboard the bar steps aside, and then two things went wrong: the panel was as wide as the screen with no left edge to hold to, which breaks the drawing; and it took the bar's place in the tree and was made anew with its box, which drops the keyboard. It keeps its edge now, and both have a name of their own (`orb_overlay.dart`), and the keyboard tests run with the bar there.
 - A hint about Koos stood in the panel of Mr Ward. A hint is about the business: it never shows on the page of one customer, job or paper.
 - "some of the pages are slightly big and you have to scroll down just a bit". Seventy-six lists still left room for an orb that floated over them, though the bar has room of its own. Taken away, and a structure rule (R7) keeps it away. The picture run writes down every page that only just does not fit (`nearly.json` on the branch `screens`).

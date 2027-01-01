@@ -37,6 +37,11 @@ import 'package:the_office/features/orb_loop/thinking_view.dart';
 import 'package:the_office/features/stock/work_done.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
 import 'package:the_office/core/ui/photo_kinds.dart';
+import 'package:the_office/data/snag.dart';
+import 'package:the_office/features/faults/fault_page.dart';
+import 'package:the_office/features/faults/faults_page.dart';
+import 'package:the_office/features/stock/job_story.dart';
+import 'package:the_office/features/stock/snag_card.dart';
 import 'package:the_office/core/ui/rating_link.dart';
 import 'package:the_office/core/ui/room_page.dart';
 import 'package:the_office/core/ui/job_photos.dart';
@@ -433,6 +438,33 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('post-place-2')));
     await drawn();
     await c.shoot('a status');
+  },
+  '138 a fault': (c) async {
+    final api = HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now());
+    Uint8List? png;
+    await c.t.runAsync(() async {
+      final view = c.t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('camera'))), image = await view.toImage(pixelRatio: 1);
+      png = (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
+      image.dispose();
+    });
+    await c._push(FaultPage(api: api, page: 'Today', facts: const <String, Object?>{}, picture: png));
+    await c.settle(12);
+    await c.shoot('what is wrong');
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: FaultsList(api: api))));
+    await c.settle(12);
+    await c.shoot('the list');
+  },
+  '139 order or locally': (c) async {
+    JobSnag snag(String stands) => parseSnags(<Object?>[<String, Object?>{'id': 31, 'note': 'Strip at the door is loose', 'open': true, 'stands': 'order', 'needs': <Object?>[<String, Object?>{'key': 'item:3', 'name': 'Aluminium ramp trim, champagne, 2.7 m', 'itemId': 3, 'unit': 'each', 'quantityMilli': 1000, 'stands': stands, 'toBuyMilli': stands == 'way' ? 0 : 1000, 'orderId': stands == 'way' ? 9 : null, 'number': 41, 'supplier': 'Floornet Distributors KwaZulu-Natal', 'alone': true}]}]).single;
+    final api = HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now());
+    await c._push(Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: <Widget>[
+      for (final w in const <String>['order', 'way']) SnagCard(api: api, jobId: 4, customer: 'Koos', snag: snag(w), onChanged: () {}),
+      const FixedSnags(snags: <FixedSnag>[FixedSnag(id: 32, note: 'Scratched plank by the window', fixedOn: '2027-01-01', fixer: 'Sipho', used: <String>['Oak vinyl, 2 m²'], local: <String>['Wood filler'], costMinor: 40000)]),
+      JobOrders(orders: const <JobOrder>[JobOrder(id: 8, number: 40, supplier: 'Floornet Distributors KwaZulu-Natal', stands: 'here'), JobOrder(id: 9, number: 41, supplier: 'Floornet Distributors KwaZulu-Natal', expectedOn: '2027-01-05', snag: 'Strip at the door is loose')], onOpen: (_) {}),
+    ]))));
+    await c.settle(4);
+    await c.shoot('on the job');
+    await c.lower();
   },
   '137 rating link': (c) async {
     await c._push(Builder(builder: (x) => Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: <Widget>[RatingSetUp(api: HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now()))])))));

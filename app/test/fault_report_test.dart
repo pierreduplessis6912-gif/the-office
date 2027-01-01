@@ -46,20 +46,24 @@ class _Api implements FaultsApi {
 void main() {
   setUp(LastSteps.instance.clear);
 
-  Future<_Taken> start(WidgetTester t, FaultsApi? Function() api) async {
+  Future<_Taken> start(WidgetTester t, FaultsApi? Function() api, {Duration stays = const Duration(seconds: 9)}) async {
     final pages = PageScopeRegistry(), taken = _Taken();
-    await t.pumpWidget(MaterialApp(theme: officeTheme(), navigatorObservers: <NavigatorObserver>[OrbRoutes(pages)], builder: (_, child) => FaultCatcher(pages: pages, api: api, taken: taken, child: child!), home: const Scaffold(body: Text('Home'))));
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), navigatorObservers: <NavigatorObserver>[OrbRoutes(pages)], builder: (_, child) => FaultCatcher(pages: pages, api: api, taken: taken, stays: stays, child: child!), home: const Scaffold(body: Text('Home'))));
     await t.pump();
     return taken;
   }
 
   testWidgets('a picture was taken: one bar, which opens the report or goes by itself', (t) async {
-    final api = _Api(), taken = await start(t, () => api);
-    await t.runAsync(() async { taken.now!(); await Future<void>.delayed(const Duration(milliseconds: 300)); });
+    final api = _Api();
+    var taken = await start(t, () => api, stays: const Duration(milliseconds: 1500));
+    await t.runAsync(() async { taken.now!(); await Future<void>.delayed(const Duration(milliseconds: 500)); });
     await t.pump();
     expect(find.byKey(const Key('fault-bar')), findsOneWidget);
-    await t.pump(const Duration(seconds: 10));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2000)));
+    await t.pump();
     expect(find.byKey(const Key('fault-bar')), findsNothing, reason: 'most pictures are only to share');
+    await t.pumpWidget(const SizedBox());
+    taken = await start(t, () => api);
     await t.runAsync(() async { taken.now!(); await Future<void>.delayed(const Duration(milliseconds: 300)); });
     await t.pump();
     await t.tap(find.byKey(const Key('fault-report')));

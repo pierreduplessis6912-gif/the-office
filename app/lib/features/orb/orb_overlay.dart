@@ -361,7 +361,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
     // a name of its own: when the keyboard comes up the bar goes, and without it the panel would take the bar's place and be made anew, with its box, which drops the keyboard (found on the phone, 2027-01-01)
     return Positioned(
       key: const ValueKey<String>('the-orb'), right: 16,
-      left: bar ? 16 : null,
+      left: bar || _registry.bar != null ? 16 : null,   // also while the keyboard is up: as wide as the screen needs an edge to hold to
       bottom: 16 + (inputOpen ? keyboard : MediaQuery.paddingOf(context).bottom + (bar ? officeBarHeight : 0)),
       child: Directionality(
         textDirection: TextDirection.ltr,

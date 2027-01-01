@@ -46,7 +46,8 @@ void main() {
     await _show(t, JobDoor(api: api, id: 7));
     expect(find.byType(JobPage), findsOneWidget);
     expect(find.text('Bathroom refit'), findsWidgets);
-    expect(api.asked, <String?>['/engine/jobs?id=7&status=any']);
+    expect(api.asked.first, '/engine/jobs?id=7&status=any');
+    expect(api.asked.where((a) => a!.startsWith('/engine/jobs')).length, 1, reason: 'asked once; the rest is who it is for');
     expect(find.byKey(const Key('job-page-menu')), findsOneWidget);
   });
 
