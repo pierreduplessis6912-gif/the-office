@@ -1,9 +1,5 @@
 [
  {
-  "screen": "large--01-home",
-  "by": 10
- },
- {
   "screen": "large--03-answer",
   "by": 48
  },
