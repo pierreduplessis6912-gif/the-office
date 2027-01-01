@@ -145,7 +145,7 @@ class _FaultPageState extends State<FaultPage> {
         child: Scaffold(
           backgroundColor: OfficeColors.daylight,
           body: SafeArea(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
               Crumb(path: const <String>['Report a fault'], onBack: (_) => Navigator.of(context).maybePop()),
               const SizedBox(height: 8),
               Text(_sent ? 'Thank you, it is reported' : 'What is wrong here?', key: const Key('fault-title'), style: officeFigure(size: 27)),

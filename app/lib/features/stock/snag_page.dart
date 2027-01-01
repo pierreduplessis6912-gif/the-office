@@ -122,7 +122,7 @@ class _SnagPageState extends State<SnagPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Crumb(path: const <String>['Job', 'Snag'], onBack: (_) => Navigator.of(context).maybePop())),
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 6, 20, 24), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 6, 20, 16), children: [
               Text(snag == null ? 'What is wrong?' : plain(snag.note), style: officeFigure(size: 26)),
               if (snag == null) TextField(key: const Key('snag-note'), controller: _note, autofocus: true, maxLength: 200, minLines: 1, maxLines: 3, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(hintText: 'The strip at the door is loose', counterText: '')),
               Padding(padding: const EdgeInsets.only(top: 24, bottom: 2), child: Text('What does it need?', style: officeFigure(size: 20))),

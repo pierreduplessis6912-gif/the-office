@@ -163,6 +163,6 @@ class _CountPageState extends State<CountPage> {
       ],
     ];
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
-    return PageTag.room('items', label: 'the stock being counted', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: body))));
+    return PageTag.room('items', label: 'the stock being counted', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: body))));
   }
 }

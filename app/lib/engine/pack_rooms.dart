@@ -302,7 +302,7 @@ class _PackRoomState extends State<PackRoom> with ReloadOnChange<PackRoom> {
     if (view.rows.isEmpty) return Align(alignment: Alignment.topLeft, child: Padding(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), child: Text(widget.emptyText, key: Key('$p-empty'), style: const TextStyle(color: Color(0xFF6B625B)))));
     return RefreshIndicator(
       onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         if (view.summary.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(view.summary, key: Key('$p-summary'), style: const TextStyle(fontSize: 13, color: Color(0xFF6B625B)))),
         for (var i = 0; i < view.rows.length; i++)
           Card(
@@ -473,7 +473,7 @@ class _PartyOverviewPageState extends State<PartyOverviewPage> {
                     _load();
                   }, child: const Text('Try again')),
                 ]))
-              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
+              : ListView(key: const Key('overview-list'), padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [for (final l in view.lines) Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Text(l))]),
     ));
   }
 }
@@ -551,7 +551,7 @@ class _HistoryPageState extends State<HistoryPage> {
                     _load();
                   }, child: const Text('Try again')),
                 ]))
-              : ListView(key: const Key('history-list'), padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+              : ListView(key: const Key('history-list'), padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
                   for (final e in entries) ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text(plain(e.text)), subtitle: Text(plain(e.by.isEmpty ? e.when : '${e.when} · ${e.by}'))),
                 ]),
     ));

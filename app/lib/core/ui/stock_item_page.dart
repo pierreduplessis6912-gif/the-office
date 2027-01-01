@@ -64,7 +64,7 @@ class _StockItemPageState extends State<StockItemPage> with ReloadOnChange<Stock
     return PageTag.record('item', widget.item.id, label: widget.item.name, child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           Crumb(path: <String>['Today', 'Stock', i.name], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 18),
           DrillStory(plain(i.below ? '${i.name} is low: ${i.held}.' : '${i.name}: ${i.held}.')),

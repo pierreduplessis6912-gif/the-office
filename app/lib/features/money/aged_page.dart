@@ -118,7 +118,7 @@ class _AgedListState extends State<_AgedList> {
     if (found == null) return Center(child: _problem == null ? const CircularProgressIndicator() : Padding(padding: const EdgeInsets.all(26), child: Text(_problem!, key: const Key('aged-problem'))));
     final total = _int(found['totalMinor']), buckets = _map(found['buckets']);
     final people = <_M>[for (final p in _list(found['rows'])) if (!_lateOnly || _late(p) > 0) p];
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
       Text(randFromMinor(total), key: const Key('aged-total'), style: officeFigure(size: 30)),
       Text(widget.owe ? 'You owe this in all' : 'Owed to you in all', style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
       const SizedBox(height: 8),

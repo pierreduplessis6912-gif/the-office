@@ -151,7 +151,7 @@ class _InvoiceFormState extends State<InvoiceForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           const Text('Sent', key: Key('invoice-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see the invoice it would issue. Nothing is issued until you approve it.')),
           FilledButton(key: const Key('invoice-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -161,14 +161,14 @@ class _InvoiceFormState extends State<InvoiceForm> {
     if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           const Text('The customers could not be read. Try again.', key: Key('invoice-form-error')),
           TextButton(key: const Key('invoice-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
       );
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         const Text('Make an invoice', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(

@@ -14,7 +14,7 @@ class FromCardForm extends StatelessWidget {
   final String? role;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('from-card-back'), onPressed: onClose, icon: const Icon(Icons.arrow_back), label: const Text('People'))),
         const SizedBox(height: 6),
         const Text('From a business card', style: TextStyle(fontFamily: 'Fraunces', fontSize: 24, fontWeight: FontWeight.w600, color: OfficeColors.ink)),

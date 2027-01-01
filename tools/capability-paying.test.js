@@ -79,7 +79,7 @@ module.exports = kit.guard('paying', async ({ check }) => {
   const orders = kit.bundle('engine/quote-order.ts', 'order-p'), oc = await orders.orderCard(w.env, { quotationId: q2, orderedOn: today }, (n) => `R${n / 100}`, (d) => d); check(oc.some((l) => l.label === 'The deposit' && /Not paid yet: R1840 is still owed/.test(l.value)), `an order before the money is in says that it is not (${J(oc)})`);
   const v = await integrity.verifyIntegrity(w.env); check(v.problems.length === 0, `the books agree with themselves (${J(v.problems).slice(0, 300)})`);
   // the final invoice has the same page
-  const j = (await doIt('job.create', { partyId: cust, description: 'Floor', quotationId: q })).jobId; await doIt('job.complete', { jobId: j }); const bal = (await doIt('quotation.invoice', { quotationId: q, part: 'balance' })).documentId, bh = await html(await url(bal));
+  const j = (await doIt('job.create', { partyId: cust, description: 'Floor', quotationId: q })).jobId; await doIt('job.complete', { jobId: j }); const bal = (await doIt('quotation.invoice', { quotationId: q, part: 'balance' })).documentId, bh = await html((await url(bal)).replace(/\/work$/, ''));   // the link leads to the finished work first
   check(/To pay<\/small><b>R230\.00/.test(bh) && /I’ve paid this/.test(bh) && /4098765432/.test(bh), 'the final invoice has the same page, with its own accounts');
 });
 if (require.main === module) kit.standalone(module.exports);

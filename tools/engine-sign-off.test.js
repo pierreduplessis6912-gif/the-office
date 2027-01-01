@@ -59,6 +59,9 @@ module.exports = kit.guard('sign-off', async ({ check }) => {
   check(await act({ jobId, where: 'whatsapp', photoIds: [a1] }) === '' && /not kept with this job/.test(await act({ jobId, where: 'whatsapp', photoIds: [999] })) && /Say which job/.test(await act({ jobId, where: 'twitter', photoIds: [a1] })) && (await reads()).shown.length === 1, 'where it went is noted, for its own photos only');
   check(S.whatToShow('Lounge floor for the Ward family, 12 Palm Road', 'Mrs Ward') === 'Lounge floor for the family' || !/Ward|Palm/.test(S.whatToShow('Lounge floor for the Ward family, 12 Palm Road', 'Mrs Ward')), `no name and no address (${S.whatToShow('Lounge floor for the Ward family, 12 Palm Road', 'Mrs Ward')})`); check(S.whatToShow("Ward's", 'Mrs Ward') === '' && /^Another job/.test(S.postWords('', 0)[0]), 'with nothing left the words are general');
 
+  // once it is signed off the invoice goes with its own message and its own link again
+  const later = await share(); check(!/\/work$/.test(later.url) && /^Hi Mrs Ward\n\n(?:Thank you[^\n]*\n\n)?Here is (?:tax )?invoice/i.test(later.message) && later.subject === undefined, `signed off, it is asked no more (${J(later)})`);
+
   // ---- the end of it
   const book = J((await reads()).signedBy) && (await integrity.verifyIntegrity(w.env)).problems; check(book.length === 0, `the books agree (${J(book)})`);
   const snagCard = (await cards.withCards(w.env, [{ ...held[0], payload: JSON.parse(held[0].payload) }], owner.caps, owner.email))[0].card; check(/strip at the door/.test(J(snagCard)) && /^Mrs Ward says something is not right$/.test(snagCard.title) && J(snagCard.photos) === J([their]), `the card of the snag says what they said, with their photo (${J(snagCard)})`); await confirm(held[0].id);

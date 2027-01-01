@@ -110,7 +110,7 @@ class _StagePageState extends State<StagePage> with ReloadOnChange<StagePage> {
     return PageTag.room('stock_now', label: 'Stock: ${stageWords[_at]}', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           Crumb(path: <String>['Stock', stageWords[_at]!], onBack: (_) => Navigator.of(context).maybePop()),
           if (l == null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_failed ? 'That could not be read. Go back and try again.' : 'Reading…')) else ...[
             StockTrack(at: <Stage, String>{for (final s in Stage.values) s: '${l.counts[s]}'}, chosen: _at, onTap: (s) => setState(() => _at = s)),

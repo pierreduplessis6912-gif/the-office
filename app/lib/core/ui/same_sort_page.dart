@@ -180,7 +180,7 @@ class _SameSortPageState extends State<SameSortPage> {
       body: SafeArea(
         child: all == null
             ? Center(child: Text(_failed ? 'This could not be read just now.' : 'Reading…', key: const Key('sort-state')))
-            : ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
+            : ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), children: [
                 if (ask != null) ..._asking(ask, all.askCount - seen) else ...[
                   Text(seen > 0 ? 'That is all of them' : 'Nothing to ask', key: const Key('sort-done'), style: officeFigure(size: 24)),
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text(all.sorts.isEmpty && seen == 0 ? 'When two suppliers\' price lists hold things that look alike, you are asked here once. Then The Office can say who is the better buy.' : 'A new price list may bring more. You can also just say it: "Midlands click is the same as Tides click".', style: _quiet)),

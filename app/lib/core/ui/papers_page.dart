@@ -78,7 +78,7 @@ class _PapersPageState extends State<PapersPage> {
     return PageTag.room('papers', label: 'the papers', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           Crumb(path: const <String>['Rooms', 'Papers'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 18),
           if (widget.only == null) PaperButton(api: widget.api, onDone: _read),

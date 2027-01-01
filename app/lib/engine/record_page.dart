@@ -351,7 +351,7 @@ class _RecordPageState extends State<RecordPage> with ReloadOnChange<RecordPage>
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('That record is not available.', key: Key('record-unavailable'))));
     } else {
       final currency = _currency(r);
-      body = ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), children: [
         Text(r.title, key: const Key('record-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         if (_waits(r)) Padding(padding: const EdgeInsets.only(bottom: 10), child: FilledButton.icon(key: const Key('action-receive-goods'), onPressed: () => _receiveGoods(r), icon: const Icon(Icons.local_shipping_outlined), label: const Text('A delivery arrived'))),

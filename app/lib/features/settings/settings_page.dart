@@ -87,7 +87,7 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) => PageTag.room('settings', label: 'the settings', child: Scaffold(
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
             Crumb(path: const <String>['Rooms', 'Settings'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 10),
             for (final e in widget.entries)

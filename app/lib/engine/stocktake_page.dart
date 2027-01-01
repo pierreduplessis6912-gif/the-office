@@ -136,13 +136,13 @@ class _StocktakePageState extends State<StocktakePage> {
     } else if (_failed || _places.isEmpty) {
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('The stock could not be read, or there is no location yet.', key: Key('stocktake-error'))));
     } else if (_sent) {
-      body = ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: const [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: const [
         Text('Sent', key: Key('stocktake-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see the differences the engine worked out. Nothing changes until you approve it. If the stock moves before then, it asks you to count again.')),
       ]);
     } else {
       final here = _rowsHere();
-      body = ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         const Text('Count the stock', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         DropdownButtonFormField<int>(
           isExpanded: true, key: const Key('stocktake-place'),

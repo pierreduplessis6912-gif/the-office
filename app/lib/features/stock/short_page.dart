@@ -81,7 +81,7 @@ class _ShortPageState extends State<ShortPage> with ReloadOnChange<ShortPage> {
         bottom: false,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
               Crumb(path: const <String>['Back', 'Missing'], onBack: (_) => Navigator.of(context).maybePop()),
               Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text('Missing for the next jobs', style: officeFigure(size: 26))),
               if (l == null) Text(_failed ? 'That could not be read. Go back and try again.' : 'Reading…') else if (l.short.isEmpty) const Text('Nothing is missing for the jobs of the next few days.', key: Key('short-none')),

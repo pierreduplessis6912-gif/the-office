@@ -424,7 +424,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle(20);
     await c.shoot();
     final post = find.byKey(const Key('finished-post'));
-    await c.t.ensureVisible(post);
+    await c.t.scrollUntilVisible(post, 200, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     await c.tap(post);
     await drawn();
     await c.shoot('a post');
@@ -783,6 +783,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.t.enterText(find.byKey(const Key('find-product')), 'weath');
     await c.settle();
     await c.tap(find.textContaining('weathered oak').last);
+    await c.t.scrollUntilVisible(find.byKey(const Key('snag-own')), 60, scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
     await c.t.enterText(find.byKey(const Key('snag-own')), 'Brass screws ${c.phone.name}');
     await c.tap(find.byTooltip('Add it'));
     await c.shoot('what it needs');

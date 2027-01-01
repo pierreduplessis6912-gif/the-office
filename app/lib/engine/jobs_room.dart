@@ -184,7 +184,7 @@ class _JobsRoomState extends State<JobsRoom> with ReloadOnChange<JobsRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         Row(children: [
           ActionChip(key: const Key('jobs-add'), avatar: const Icon(Icons.add), label: const Text('New job'), onPressed: () => setState(() => _adding = true)),
           const Spacer(),

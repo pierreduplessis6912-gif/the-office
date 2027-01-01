@@ -214,7 +214,7 @@ class _PriceListPageState extends State<PriceListPage> {
     return PageTag.room('items', label: "a supplier's price list", child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           Crumb(path: const <String>['Stock', 'Price list'], onBack: (_) => Navigator.of(context).maybePop()),
           Text('Load a price list', style: officeFigure(size: 24)),
           const Padding(padding: EdgeInsets.only(top: 6, bottom: 4), child: Text('An Excel file, a PDF or a CSV from a supplier. You see every line before anything is recorded.', style: TextStyle(color: OfficeColors.quiet, height: 1.4))),

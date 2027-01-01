@@ -130,7 +130,7 @@ class _WorkDonePageState extends State<WorkDonePage> with ReloadOnChange<WorkDon
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Crumb(path: const <String>['Back', 'The work is done'], onBack: (_) => Navigator.of(context).maybePop())),
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 24), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 16), children: [
               Text('Did this get to the job?', style: officeFigure(size: 26)),
               const Padding(padding: EdgeInsets.only(top: 4), child: Text('The books still say that it never came. Say what happened, so that your stock and what the job cost are right.', style: _quiet)),
               if (_open.lines.isEmpty) const Padding(padding: EdgeInsets.only(top: 16), child: Text('All of the material is accounted for.', key: Key('done-all'))),

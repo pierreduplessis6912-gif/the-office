@@ -126,7 +126,7 @@ class _FoundScrollState extends State<FoundScroll> {
   @override
   Widget build(BuildContext context) {
     final api = widget.api, box = widget.box;
-    final list = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
+    final list = ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
       if (widget.actions.isNotEmpty) RoomActions(widget.actions),
       if (box != null) TextField(key: const Key('room-box'), onChanged: _typed, maxLength: 120, decoration: InputDecoration(labelText: box, counterText: '', prefixIcon: const Icon(Icons.search))),
       if (api is FinderApi) FoundList(api: api, door: widget.door, kind: widget.kind, role: widget.role, text: _text, empty: _text.isEmpty ? widget.empty : 'Nothing found for “$_text”.'),

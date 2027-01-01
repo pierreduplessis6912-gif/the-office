@@ -324,7 +324,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     final owed = y.invoices.fold(0, (t, i) => t + i.outstandingMinor), money = step == YesStep.send || step == YesStep.paid || step == YesStep.said, job = y.job, full = before?.part == 'full', at = after ?? before;
     final ask = askOf(y, step, at), why = whyOf(y, step);
     PathStep one(String id, String name, {required bool done, required bool now, String note = '', Widget? child}) => PathStep(id: id, name: name, done: done && !now, now: now, note: note, ask: now ? ask : null, why: now ? why : null, child: child);
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 16), children: [
       PersonHeading(api: widget.api, id: y.customerId, name: y.customer, nameKey: const Key('yes-title'), onBack: _read),
       Text('${plain(y.what)}. ${randFromMinor(y.grossMinor)}.', style: const TextStyle(fontSize: 16, color: OfficeColors.quiet)),
       const SizedBox(height: 14),

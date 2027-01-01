@@ -42,6 +42,7 @@ module.exports = kit.guard('worked out once', async ({ check }) => {
   };
   const a = await business(20), b = await business(40);
   check(b.jobs.asked < a.jobs.asked * 2.2 && b.attention.asked < a.attention.asked * 2.2, `twice the business is at most twice the work (jobs ${a.jobs.asked} then ${b.jobs.asked}, what needs attention ${a.attention.asked} then ${b.attention.asked})`);
-  const list = b.jobs.result.jobs; let same = 0; for (const j of list.slice(0, 5)) { const one = (await b.alone(j.id)).jobs.find((x) => x.id === j.id); if (JSON.stringify(one) === JSON.stringify(j)) same++; } check(list.length === 40 && same === 5 && new Set(list.map((j) => j.money.quotedMinor)).size === 40, `a job alone says what it says in the list (${list.length}, ${same})`);
+  const list = b.jobs.result.jobs; let same = 0; for (const j of list.slice(0, 5)) { const { orders, ...one } = (await b.alone(j.id)).jobs.find((x) => x.id === j.id);   // its orders are only looked up for one job
+     if (JSON.stringify(one) === JSON.stringify(j)) same++; } check(list.length === 40 && same === 5 && new Set(list.map((j) => j.money.quotedMinor)).size === 40, `a job alone says what it says in the list (${list.length}, ${same})`);
 });
 if (require.main === module) kit.standalone(module.exports);

@@ -305,7 +305,7 @@ class _InsightPageState extends State<InsightPage> {
       child: Scaffold(
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
-          child: ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+          child: ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
             Row(children: [
               Expanded(child: Crumb(path: <String>[widget.from, 'How is business'], onBack: (_) => Navigator.of(context).maybePop())),
               if (_back.isNotEmpty) TextButton(key: const Key('insight-back'), onPressed: _goBack, child: const Text('Undo')),

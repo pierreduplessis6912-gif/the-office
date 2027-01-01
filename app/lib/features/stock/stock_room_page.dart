@@ -30,7 +30,7 @@ class StockRoomPage extends StatelessWidget {
 
   Widget _items(BuildContext context) {
     final stock = api;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
       RoomActions([
         ('New item', () => openForm(context, (close) => ItemForm(api: api, onClose: close))),
         if (api is PriceListApi) ('Price list', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PriceListPage(api: api)))),

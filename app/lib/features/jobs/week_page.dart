@@ -123,7 +123,7 @@ class _WeekListState extends State<WeekList> with ReloadOnChange<WeekList> {
     final wet = planned && j.outside && w.days.any((d) => d.workMm != null && daysFrom(on, j.takes, j.weekends).contains(d.on));
     final under = !planned ? 'Tap a job, or slide it to another day or another person.' : way != null ? 'Slide it to an open spot.' : <String>['${j.customer}: ${plain(j.what)}.', if (who.id != null) wet ? 'Dry, and ${who.name} is free.' : '${who.name} is free.'].join(' ');
     final line = MediaQuery.textScalerOf(context);
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
       Row(children: [
         IconButton(key: const Key('week-before'), tooltip: 'The week before', icon: const Icon(Icons.chevron_left), onPressed: _busy ? null : () => _go(-1)),
         Expanded(child: Text(w.today.compareTo(w.from) >= 0 && w.today.compareTo(addDays(w.from, 6)) <= 0 ? 'This week' : dayWords(w.from), textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),

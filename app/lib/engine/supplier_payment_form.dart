@@ -104,7 +104,7 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
   Widget build(BuildContext context) {
     if (_sent) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           const Text('Sent', key: Key('supplier-payment-form-sent'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve, where you will see which bills it settles. Nothing is paid until you approve it.')),
           FilledButton(key: const Key('supplier-payment-form-done'), onPressed: widget.onClose, child: const Text('Done')),
@@ -114,7 +114,7 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
     if (_loading) return const SafeArea(child: Padding(padding: EdgeInsets.all(12), child: Text('Reading…', style: TextStyle(color: Color(0xFF6B625B)))));
     if (_failed) {
       return SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           const Text('The suppliers could not be read. Try again.', key: Key('supplier-payment-form-error')),
           TextButton(key: const Key('supplier-payment-form-cancel'), onPressed: widget.onClose, child: const Text('Close')),
         ]),
@@ -122,7 +122,7 @@ class _SupplierPaymentFormState extends State<SupplierPaymentForm> {
     }
     final showAccounts = _accounts.length > 1 && _method != 'cash';
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         const Text('Pay a supplier', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 8),
         DropdownButtonFormField<int>(

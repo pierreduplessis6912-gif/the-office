@@ -286,7 +286,7 @@ class _CardPageState extends State<CardPage> {
     final on = _on;
     if (on == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [Text(_refused!, key: const Key('card-refused'), textAlign: TextAlign.center), TextButton(onPressed: () { setState(() => _loading = true); _load(); }, child: const Text('Try again'))])));
     final form = _form, empty = form.of('headline').isEmpty && form.services.isEmpty, shown = on.mayChange ? form : on.form, own = shown.design == 'own' ? _own : null;
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
       Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480), child: own != null ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.memory(own, key: const Key('card-own'), semanticLabel: 'Your printed card', gaplessPlayback: true)) : CardPicture(painter: _picture(on, shown, tap: true)))),
       if (_readOff != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_readOff!, key: const Key('card-read-off'), textAlign: TextAlign.center, style: _quiet)),
       const SizedBox(height: 14),

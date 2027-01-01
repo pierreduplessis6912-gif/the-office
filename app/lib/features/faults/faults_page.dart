@@ -87,7 +87,7 @@ class _FaultsListState extends State<FaultsList> {
     final n = _now;
     return RefreshIndicator(
       onRefresh: _read,
-      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 10, 20, 24), children: [
+      child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 10, 20, 16), children: [
         Text(n == null ? 'Reported faults' : n.all.isEmpty ? 'Nothing was reported' : '${n.all.where((f) => f.state != 'fixed').length} still to fix', key: const Key('faults-title'), style: officeFigure(size: 27)),
         const SizedBox(height: 6),
         const Text('Take a screenshot of the page where something is wrong, and tap Report it. On a phone that does not offer that, use the button.', style: _quiet),

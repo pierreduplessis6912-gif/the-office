@@ -104,7 +104,7 @@ class _StockNowState extends State<StockNow> with ReloadOnChange<StockNow> {
       Expanded(
         child: RefreshIndicator(
           onRefresh: _read,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
             Text(tasks.isEmpty ? 'All in order' : tasks.length == 1 ? 'One thing to do' : '${tasks.length} things to do', key: const Key('stock-now-title'), style: officeFigure(size: 26)),
             StockTrack(at: <Stage, String>{for (final s in Stage.values) s: '${l.counts[s]}'}, onTap: (s) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => StagePage(api: widget.api, stage: s, onOrder: l.mayOrder ? _order : null)))),
             if (tasks.isEmpty) Text(l.empty ? 'What accepted quotes need, what you order and what jobs take all show here.' : 'Nothing to order, receive or load just now.', style: _quiet),

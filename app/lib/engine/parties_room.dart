@@ -133,7 +133,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         Align(alignment: Alignment.centerLeft, child: TextButton.icon(key: const Key('party-back'), onPressed: () => setState(() => _open = null), icon: const Icon(Icons.arrow_back), label: const Text('Customers and suppliers'))),
         Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         if (p.hourlyRateMinor.isNotEmpty) Text('Hourly rate: R${(int.parse(p.hourlyRateMinor) / 100).toStringAsFixed(2)}', key: const Key('party-hourly'), style: _grey),
@@ -167,7 +167,7 @@ class _PartiesRoomState extends State<PartiesRoom> {
       body = Column(children: [for (final p in _rows) _row(p)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
         Row(children: [
           const Expanded(child: Text('Customers and suppliers', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('parties-add'), tooltip: 'New customer or supplier', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),

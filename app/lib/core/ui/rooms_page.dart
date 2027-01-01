@@ -76,7 +76,7 @@ class RoomsPage extends StatelessWidget {
       ],
     ];
     if (embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
-    return PageTag.room('everything', label: 'everything', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: body))));
+    return PageTag.room('everything', label: 'everything', child: Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: body))));
   }
 
   Widget _find() => Semantics(

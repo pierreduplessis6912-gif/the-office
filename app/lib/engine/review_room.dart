@@ -78,7 +78,7 @@ class _ReviewRoomState extends State<ReviewRoom> {
   @override
   Widget build(BuildContext context) {
     final result = _result;
-    return ListView(key: const Key('review-list'), padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+    return ListView(key: const Key('review-list'), padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
       FilledButton.icon(key: const Key('review-run'), onPressed: _loading ? null : _run, icon: const Icon(Icons.auto_awesome_outlined), label: Text(result == null ? 'Review my business' : 'Review again')),
       const SizedBox(height: 8),
       const Text('Suggestions only. Nothing is recorded or approved by this.', key: Key('review-only-suggests')),

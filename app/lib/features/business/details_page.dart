@@ -104,7 +104,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator(key: Key('details-loading')));
     if (_on == null) return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_refused!, key: const Key('details-refused'), textAlign: TextAlign.center)));
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 24), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 16, 20, 16), children: [
       _box('name', 'Business name', _name),
       _box('trading', 'Trading name, if it is different', _trading),
       WhereField(fieldKey: const Key('details-address'), choice: _address, api: widget.api, label: 'Business address', help: 'It is on your invoices. Your card shows it only if you say so there.', outlined: true),

@@ -119,7 +119,7 @@ class _JobView extends StatelessWidget {
           ),
       ]),
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 16), children: [
           Text(j.description, key: const Key('job-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           PersonHeading(api: api, id: j.partyId, name: j.customer, nameKey: const Key('job-customer'), size: 20, onBack: onChanged),

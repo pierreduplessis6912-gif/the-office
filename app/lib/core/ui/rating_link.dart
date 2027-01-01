@@ -111,7 +111,7 @@ class _RatingLinkPageState extends State<RatingLinkPage> {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: OfficeColors.daylight,
         appBar: AppBar(title: const Text('Ratings on Google')),
-        body: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 24), children: [
+        body: ListView(padding: const EdgeInsets.fromLTRB(20, 14, 20, 16), children: [
           Text('Let customers rate you', style: officeFigure(size: 29)),
           const SizedBox(height: 14),
           _step('1', 'Find your business on Google Maps.'),

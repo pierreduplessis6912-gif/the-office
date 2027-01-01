@@ -81,7 +81,7 @@ class _HomeViewState extends State<HomeView> {
         onTap: widget.onJob == null ? null : () => widget.onJob!(j),
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: last ? null : const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
           child: Row(children: [
             Expanded(
@@ -106,7 +106,7 @@ class _HomeViewState extends State<HomeView> {
         onTap: () => widget.onEmber(e.kind),
         child: Container(
           constraints: const BoxConstraints(minHeight: 64),
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: const EdgeInsets.symmetric(vertical: 9),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: OfficeColors.line))),
           child: Row(children: [
             Container(
@@ -159,7 +159,7 @@ class _HomeViewState extends State<HomeView> {
           child: RefreshIndicator(
             color: OfficeColors.ink,
             onRefresh: widget.onRefresh,
-            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 26, 20, 28), children: [
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 10, 20, 12), children: [
               Row(children: [
                 Expanded(child: Text('${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}', style: const TextStyle(fontSize: 15, color: OfficeColors.quiet))),
                 if (widget.weather != null) TodayWeather(weather: widget.weather!, onTap: widget.onWeather),
@@ -174,8 +174,8 @@ class _HomeViewState extends State<HomeView> {
                   child: Material(type: MaterialType.transparency, child: Column(children: [for (final (i, j) in jobs.indexed) _job(j, i == jobs.length - 1)])),
                 ),
               if (widget.weather != null) TodayRain(weather: widget.weather!, onTap: widget.onWeather),
-              if (f.said.isNotEmpty && widget.onSaid != null) Padding(padding: const EdgeInsets.only(top: 18), child: HomeYesCard(items: f.said, onTap: widget.onSaid!)),
-              const SizedBox(height: 26),
+              if (f.said.isNotEmpty && widget.onSaid != null) Padding(padding: const EdgeInsets.only(top: 14), child: HomeYesCard(items: f.said, onTap: widget.onSaid!)),
+              const SizedBox(height: 18),
               if (f.unread)
                 const Text('I could not read what is waiting. Pull down to try again.', key: Key('today-unread'), style: TextStyle(fontSize: 15, color: OfficeColors.care))
               else if (lit.isNotEmpty)

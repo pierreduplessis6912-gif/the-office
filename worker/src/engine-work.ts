@@ -2,7 +2,7 @@
 import { logoBytes } from "./engine-print-logo";
 import type { PrintModel } from "./engine/print";
 import { sayWork } from "./engine/sign-off-door";
-import { owedWords, readSaid, signOffOf, workBehind, workPage, workPhoto, type Said } from "./engine/sign-off";
+import { owedWords, readSaid, seenPhotos, signOffOf, workBehind, workPage, workPhoto, type Said } from "./engine/sign-off";
 import { officeSite } from "./made-with";
 import { logCapture } from "./memory";
 import { MOST_BYTES, proofKind } from "./pay-page";
@@ -31,7 +31,7 @@ async function keepPhoto(env: Env, f: FormData): Promise<{ id: number | null; tr
 export async function workMessage(env: Env, documentId: number, to: { name: string | null; paper: string }, from: string): Promise<{ message: string; subject: string } | null> {
   const w = await workBehind(env, documentId); if (!w || (await signOffOf(env, w.id)).signedBy !== null) return null;
   const what = named({ what: w.what, to: to.name ?? "" }) ?? "work";
-  return { subject: `Your ${what} is done${from ? `, from ${from}` : ""}`, message: `Hi${to.name ? ` ${to.name}` : ""}\n\nYour ${what} is done. Thank you for choosing ${from || "us"}.\n\n${to.paper ? `${to.paper}\n\n` : ""}See your photos, and tell us if you are happy with it:` };
+  return { subject: `Your ${what} is done${from ? `, from ${from}` : ""}`, message: `Hi${to.name ? ` ${to.name}` : ""}\n\nYour ${what} is done. Thank you for choosing ${from || "us"}.\n\n${to.paper ? `${to.paper}\n\n` : ""}${(await seenPhotos(env, w.id)).after.length ? "See your photos, and tell us" : "Please tell us"} if you are happy with it:` };
 }
 /** The picture under that link in a chat: their own finished work, and who did it. Null when there is no photo of it, or it cannot be read here: the ordinary card stands there then. */
 export async function workPreview(env: Env, model: PrintModel, documentId: number): Promise<{ bytes: Uint8Array; type: string } | null> {

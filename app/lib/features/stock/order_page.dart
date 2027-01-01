@@ -201,7 +201,7 @@ class _OrderPageState extends State<OrderPage> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 0), child: Crumb(path: const <String>['Stock', 'What to order'], onBack: (_) => Navigator.of(context).maybePop())),
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
+            child: ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 16), children: [
               if (p == null && _problem == null) const Padding(padding: EdgeInsets.only(top: 12), child: Text('Working it out…')),
               if (open.isNotEmpty || (p != null && p.orders.isNotEmpty && p.vat == null)) _head('First say this'),
               if (p != null && p.orders.isNotEmpty && p.vat == null) ...[
