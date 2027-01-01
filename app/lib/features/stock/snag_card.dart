@@ -83,7 +83,7 @@ class SnagCard extends StatelessWidget {
 
   ({String words, Future<void> Function(BuildContext) go}) get _next {
     final way = snag.needs.where((n) => n.stands == 'way' && n.orderId != null).firstOrNull;
-    if (snag.toOrder.isNotEmpty) return (words: 'Order it', go: _order);
+    if (snag.toOrder.isNotEmpty) return (words: 'Place the order', go: _order);
     if (way != null) return (words: 'It came', go: (c) => itCame(c, api, way.orderId!));
     if (snag.fixOn == null && snag.stands != 'order') return (words: 'Choose the day', go: _day);
     return (words: 'It is fixed', go: _fixed);

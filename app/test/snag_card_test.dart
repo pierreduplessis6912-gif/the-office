@@ -43,7 +43,7 @@ void main() {
     await _show(t, _snag(<String, Object?>{'stands': 'order', 'needs': <Object?>[_need('item:3', 'Trim', 'order')]}));
     expect(find.text('Trim, 1'), findsOneWidget);
     expect(find.text('To order'), findsOneWidget);
-    expect(_next(t), 'Order it');
+    expect(_next(t), 'Place the order');
     await t.tap(find.byKey(const Key('snag-next-31')));
     await t.pump();
     await t.pump(const Duration(seconds: 1));

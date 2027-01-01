@@ -159,7 +159,7 @@ class _HomeViewState extends State<HomeView> {
           child: RefreshIndicator(
             color: OfficeColors.ink,
             onRefresh: widget.onRefresh,
-            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 10, 20, 12), children: [
+            child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.fromLTRB(20, 4, 20, 8), children: [
               Row(children: [
                 Expanded(child: Text('${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}', style: const TextStyle(fontSize: 15, color: OfficeColors.quiet))),
                 if (widget.weather != null) TodayWeather(weather: widget.weather!, onTap: widget.onWeather),

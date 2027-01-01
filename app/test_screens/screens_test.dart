@@ -440,7 +440,7 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('a status');
   },
   '138 a fault': (c) async {
-    final api = HttpEngineApi(baseUrl: office['base']! as String, sessionToken: 'x', client: _Now());
+    final api = HttpEngineApi(baseUrl: office['base']! as String, sessionToken: office['token']! as String, client: _Now());
     Uint8List? png;
     await c.t.runAsync(() async {
       final view = c.t.renderObject<RenderRepaintBoundary>(find.byKey(const Key('camera'))), image = await view.toImage(pixelRatio: 1);
