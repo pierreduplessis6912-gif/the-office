@@ -36,7 +36,7 @@ void main() {
   });
 
   Future<void> show(WidgetTester t, _Api api, {Locate? locate}) async {
-    t.view.physicalSize = const Size(1080, 4200);
+    t.view.physicalSize = const Size(1080, 5100);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: BusinessDetailsPage(api: api, locate: locate ?? () async => const Whereabouts(problem: 'Off.')))));
