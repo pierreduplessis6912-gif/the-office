@@ -51,7 +51,7 @@ Pierre, 2027-01-01, on making The Office ready for his own business: "Okay great
 | The team's sign-ins, invitations, plan payments, the business card, and the short links customers hold live in a register all businesses share, and were in no backup. A restored business would have been complete and closed. | They are in the snapshot (`worker/src/shared-rows.ts`). Going back only ADDS what is missing. It never changes or removes a row, and refuses one that names another business. |
 | A restore of that business took 20 seconds of processor time on a fast machine. The platform stops at 30. | `[limits] cpu_ms = 300000` in `worker/wrangler.toml`, the most there is. The rehearsal deployment writes its own file in `staging.yml` and does not have it yet. |
 
-Measured after: a copy 14 s, a restore 29 s, every row the same. **Not done:** a copy outside Cloudflare (a decision for Pierre); a restore of this size on Cloudflare itself. Held by `tools/backup.test.js`.
+Measured after: a copy 14 s, a restore 29 s, every row the same. A business four times as busy (7,300 quotes, 561,000 rows, 146 MB of text, in 110 MB of memory): a copy 61 s with 37 s of processor time, a restore 124 s with 89 s, every row the same. So without the longer limit a business of that size would be cut off; the health report warns at 150 MB (`SNAPSHOT_WARN_BYTES`). **Not done:** a copy outside Cloudflare (a decision for Pierre); a restore of this size on Cloudflare itself. Held by `tools/backup.test.js`.
 
 ## It tells you when something stops
 Until now a failed backup was known to GitHub, by email, for one business. Every hour, after its own work, a business looks after itself (`worker/src/watch.ts`) and tells the phones of whoever runs it when:
