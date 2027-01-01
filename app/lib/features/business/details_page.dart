@@ -19,7 +19,7 @@ class BusinessDetailsPage extends StatefulWidget {
 }
 
 class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
-  final TextEditingController _name = TextEditingController(), _trading = TextEditingController(), _reg = TextEditingController(), _vat = TextEditingController(), _review = TextEditingController();
+  final TextEditingController _name = TextEditingController(), _trading = TextEditingController(), _reg = TextEditingController(), _vat = TextEditingController(), _review = TextEditingController(), _care = TextEditingController(), _warranty = TextEditingController();
   late final WhereChoice _address = WhereChoice(locate: widget.locate)..addListener(_changed);
   BusinessDetails? _on;
   bool _loading = true, _busy = false, _registered = false;
@@ -33,7 +33,7 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
 
   @override
   void dispose() {
-    for (final c in <TextEditingController>[_name, _trading, _reg, _vat, _review]) {
+    for (final c in <TextEditingController>[_name, _trading, _reg, _vat, _review, _care, _warranty]) {
       c.dispose();
     }
     _address.dispose();
@@ -61,11 +61,13 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       _reg.text = d.registration;
       _vat.text = d.vat;
       _review.text = d.review;
+      _care.text = d.care;
+      _warranty.text = d.warranty;
       _registered = d.vatRegistered;
     });
   }
 
-  BusinessDetails get _now => BusinessDetails(name: _name.text, trading: _trading.text, address: _address.address, registration: _reg.text, vat: _vat.text, vatRegistered: _registered, pin: _address.pin, review: _review.text);
+  BusinessDetails get _now => BusinessDetails(name: _name.text, trading: _trading.text, address: _address.address, registration: _reg.text, vat: _vat.text, vatRegistered: _registered, pin: _address.pin, review: _review.text, care: _care.text, warranty: _warranty.text);
 
   Future<void> _save() async {
     final on = _on;
@@ -93,6 +95,11 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
         child: TextField(key: Key('details-$key'), controller: c, keyboardType: type, textCapitalization: TextCapitalization.words, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: label, helperText: help, helperMaxLines: 2, border: const OutlineInputBorder())),
       );
 
+  Widget _long(String key, String label, TextEditingController c, String hint) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: TextField(key: Key('details-$key'), controller: c, minLines: 2, maxLines: 8, maxLength: 2000, textCapitalization: TextCapitalization.sentences, onChanged: (_) => setState(() {}), decoration: InputDecoration(labelText: label, hintText: hint, hintMaxLines: 2, counterText: '', border: const OutlineInputBorder())),
+      );
+
   @override
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator(key: Key('details-loading')));
@@ -105,7 +112,11 @@ class _BusinessDetailsPageState extends State<BusinessDetailsPage> {
       const Padding(padding: EdgeInsets.only(top: 26, bottom: 4), child: Text('Ratings on Google', style: _head)),
       const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('On your Google business profile choose to ask for reviews, and copy the link it gives you. Every customer sees it on the page of their finished work, happy or not: Google asks that of everybody.', style: _quiet)),
       TextField(key: const Key('details-review'), controller: _review, keyboardType: TextInputType.url, autocorrect: false, onChanged: (_) => setState(() {}), decoration: const InputDecoration(labelText: 'Your Google rating link', hintText: 'https://g.page/r/...')),
-      const Padding(padding: EdgeInsets.only(top: 26, bottom: 4), child: Text('Registration', style: _head)),
+      const Padding(padding: EdgeInsets.only(top: 26, bottom: 4), child: Text('After the work', style: _head)),
+      const Padding(padding: EdgeInsets.only(bottom: 10), child: Text('Your customer finds these on the page of their finished work. Leave one empty and it is not shown.', style: _quiet)),
+      _long('care', 'Looking after it', _care, 'For example: wipe with a damp cloth, no steam mop'),
+      _long('warranty', 'Your warranty', _warranty, 'For example: one year on our fitting'),
+      const Padding(padding: EdgeInsets.only(top: 14, bottom: 4), child: Text('Registration', style: _head)),
       SwitchListTile(key: const Key('details-vat-on'), contentPadding: EdgeInsets.zero, value: _registered, onChanged: (v) => setState(() => _registered = v), title: const Text('Registered for VAT')),
       if (_registered) _box('vat', 'VAT number', _vat, type: TextInputType.number),
       _box('reg', 'Company registration number, if you have one', _reg, help: 'Like 2019/123456/07'),

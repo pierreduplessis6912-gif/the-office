@@ -52,6 +52,7 @@ import 'engine/shared_links_page.dart' show SharedLinks;
 import 'engine/stationery_room.dart';
 import 'features/finding/find_page.dart';
 import 'features/glossary/glossary_page.dart';
+import 'features/finished/show_work.dart';
 import 'features/insight/insight_page.dart';
 import 'features/jobs/jobs_page.dart';
 import 'features/money/aged_page.dart';
@@ -149,6 +150,7 @@ RecordDoor homeDoor(EngineApi api) => (kind, id) => switch (kind) {
       'quote' => api is QuoteReopenApi && api is QuoteDraftApi ? QuoteMakerPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
       'after_yes' => api is AfterYesApi ? AfterYesPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
       'short' => ShortPage(api: api),
+      'show' => ShowWorkPage(api: api, jobId: id),
       'bank_accounts' => RoomPage(name: 'Where customers pay', from: 'Settings', tabs: [RoomTab('page', 'Where customers pay', (_) => PayAccountsPage(api: api))]),
       _ => recordDoorFor(api)(kind, id),
     };
@@ -224,7 +226,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
       RoomTab('inbox', 'Inbox', (_) => InboxRoom(api: a), all: (_) => FoundScroll(api: a, door: door, kind: 'messages', box: 'A name or a word in the message', empty: 'No messages yet.'), allWords: 'Look through every message'),
     ]),
     attention: (a, _) => RoomPage(name: 'What needs attention', tabs: [
-      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => i.kind == 'material_short' ? ShortPage(api: a) : i.refKind == 'after_yes' ? homeDoor(a)('after_yes', i.refId!)! : door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
+      RoomTab('attention', 'Now', (c) => AttentionRoom(api: a, onImport: () => open(c, addList), onCard: () => open(c, (_) => CardScreen(api: a, details: (_) => _details(a))), onOpen: (i) => open(c, (_) => i.kind == 'material_short' ? ShortPage(api: a) : i.kind == 'work_show' ? ShowWorkPage(api: a, jobId: i.refId!) : i.refKind == 'after_yes' ? homeDoor(a)('after_yes', i.refId!)! : door(FoundRecord(kind: i.refKind!, id: i.refId!, title: i.title))))),
       RoomTab('review', 'Review my business', (_) => ReviewRoom(api: a)),
     ]),
     settings: (a, _) => SettingsPage(api: a, summary: summary, news: news, baseUrl: officeApiBase, onSignOut: onSignOut, entries: [

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
+import '../../core/ui/kept_file.dart';
 import '../../data/approvable.dart' show HeldEdits;
 import '../../data/sign_off.dart';
 import '../../engine/engine_api.dart';
@@ -76,7 +77,8 @@ class _FinishedCardState extends State<FinishedCard> with ReloadOnChange<Finishe
         Text(s.signedBy != null ? '${s.customer} is happy with it' : 'The work is finished', style: officeFigure(size: 21)),
         const SizedBox(height: 10),
         if (s.signedBy != null) _line(Icons.check_circle_outline, OfficeColors.good, 'Signed off by ${s.signedBy}${s.signedOn == null ? '' : ', ${dayWords(s.signedOn!)}'}', key: const Key('finished-signed')),
-        for (final p in s.problems) _line(Icons.error_outline, OfficeColors.care, 'They said: $p', key: const Key('finished-problem')),
+        for (final p in s.problems) _line(Icons.error_outline, OfficeColors.care, 'They said: ${p.note}', key: const Key('finished-problem')),
+        if (widget.api case final HeldEdits kept) for (final p in s.problems) if (p.photo case final int id) Padding(padding: const EdgeInsets.only(left: 30, bottom: 10), child: SizedBox(key: Key('finished-problem-photo-$id'), height: 160, child: ClipRRect(borderRadius: BorderRadius.circular(14), child: KeptFile(load: () => kept.evidencePhoto(id))))),
         if (!said) Text(s.sendWith == null ? 'Make its invoice first: the photos and the sign-off go with it.' : s.after.isEmpty ? 'Take a photo of the finished work first, if you can: they see it, and sign it off.' : 'Send them the photos. They sign it off on the same page, or say what is not right. The invoice goes with it, and does not wait for it.', key: const Key('finished-next'), style: _quiet),
         if (s.sendWith != null)
           Padding(

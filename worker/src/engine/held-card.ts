@@ -20,6 +20,7 @@ import { sortCard } from "./sort-capability";
 import type { SortInput } from "./sorts";
 import type { PayAccount } from "./brand";
 import { claimOfAction } from "./pay-claims";
+import { reportOfAction } from "./sign-off";
 import { accountLines, payWarning } from "./pay-to";
 import { orderCard, type OrderAllInput } from "./quote-order";
 import { kindsOnCard, photoWords, type PhotoKind, type PhotoOf } from "./delivery-photos";
@@ -89,7 +90,7 @@ const LABELS: Record<string, string> = {
   method: "Paid by", allocate: "Pays", taxInvoiceHeld: "Tax invoice held", amountsIncludeTax: "Amounts include VAT", supplierInvoiceNumber: "Their invoice number", receiptRef: "Receipt", vatNumber: "VAT number", vatRegistered: "VAT registered", legalName: "Business name",
   sku: "Code", unitCode: "Standard unit code", paymentTermsDays: "Payment term", serviceEveryDays: "Service every", marginPercent: "Margin", usualMarginPercent: "Usual margin", wastagePercent: "Wastage", siteAddress: "Site", description: "What", addRoles: "Now also", removeRoles: "No longer", roles: "Role",
   tracksLots: "Kept in lots", tracksSerials: "Has serial numbers", fromLot: "From lot", toLot: "To lot", complete: "Counted everything here", varianceAccepted: "Difference accepted", evidence: "What shows it", identifier: "Registration or serial number", creditNote: "Credit note", capital: "Bought to keep (an asset)",
-  pricesAre: "The prices", name: "Name", phone: "Phone", email: "Email", contactPerson: "Person to ask for", mapPin: "The exact spot on the map", reviewLink: "Your Google rating link", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
+  pricesAre: "The prices", name: "Name", phone: "Phone", email: "Email", contactPerson: "Person to ask for", mapPin: "The exact spot on the map", reviewLink: "Your Google rating link", careText: "Looking after the work", warrantyText: "Your warranty", arrivedMilli: "Arrived", badMilli: "Damaged or wrong", fate: "What happened to those", deliveryNote: "Delivery note number",
   picture: "Your printed card", live: "Can be opened by anybody with the link", headline: "The line under the name", area: "Where you work", hours: "When you are open", person: "Person", role: "What they do", whatsapp: "WhatsApp number", showAddress: "Show the business address", hideEmail: "Leave the email off", accentColour: "Colour",
   replacement: "Change to", direction: "Change", carriedFromMinor: "Worth before", carriedToMinor: "Worth after", shareMinor: "Down by", moveId: "Movement", issueMoveId: "Taken out", allocationId: "Payment", timeId: "Time logged", bookMilli: "The books say", stage: "Now", companions: "Goes with", listName: "List", supplierCode: "Their code", packs: "Pack sizes", minutes: "Time", inUnit: "Counted in",
 };
@@ -440,6 +441,8 @@ export async function withCards(env: Env, rows: readonly unknown[], caps: readon
         card.title = "Is this money in your bank?"; if (claim.photoId !== null) card.photos = [claim.photoId];
         card.lines.unshift({ label: "They say", value: `${claim.who} says invoice #${claim.number} is paid. ${claim.photoId !== null ? "Their proof is below, but a proof is not the money." : "They added no proof."} Look in your bank before you approve.` });
       }
+      const report = type === "engine.job.snag_raise" && isInt(row.id) ? await reportOfAction(env, row.id) : null;
+      if (report) { card.title = `${report.who} says something is not right`; if (report.photoId !== null) card.photos = [report.photoId]; }
       const fields = await fieldsFor(env, type, payload, perms);
       const lines = card.lines.map(({ at, ...line }) => { const edit = at === undefined ? [] : fields.filter((f) => f.path === at || f.path.startsWith(`${at}.`)); return edit.length ? { ...line, edit } : line; });
       const said = await saidBefore(env, type, payload, perms, email).catch(() => []);   // the person's own words about them, kept at their asking: never on anybody else's card, and never in the way of one

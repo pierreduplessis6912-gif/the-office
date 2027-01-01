@@ -105,7 +105,7 @@ async function quotePage(env: Env, url: URL, model: PrintModel, documentId: numb
   }
   if (url.searchParams.get("pdf") === "1") return null;
   const p = await offerPage(env, documentId, model);
-  return p && new Response(quoteHtml(p, at, officeSite(env)), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
+  return p && new Response(quoteHtml(p, at, officeSite(env), await workBehind(env, documentId) ? at("work") : null), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" } });
 }
 
 /** The page behind an invoice's link: what is owed and where to pay it, and their word that it is paid (engine/pay-door.ts). A proof is kept only when they may say it, and only when its own bytes are a picture or a PDF. */
@@ -128,7 +128,7 @@ async function invoicePage(env: Env, url: URL, model: PrintModel, documentId: nu
   }
   if (says && !trouble) return new Response(null, { status: 303, headers: { Location: own ?? long } });
   const p = await payPage(env, documentId, model), nonce = crypto.randomUUID().replace(/-/g, "");
-  return p && new Response(payHtml(p, at, nonce, officeSite(env), trouble), { status: trouble ? 422 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'` } });
+  return p && new Response(payHtml(p, at, nonce, officeSite(env), trouble, await workBehind(env, documentId) ? at("work") : null), { status: trouble ? 422 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'` } });
 }
 
 /** The customer's page: opened by the long-lived signed link (the Worker's gate has checked the signature against this exact path). No sign-in; it shows one document and says nothing about who made the link. */
@@ -138,13 +138,15 @@ export async function handleSharedPage(env: Env, url: URL, userAgent: string | n
   const o = await openShareLink(env, url.pathname, { userAgent: part ? null : userAgent });   // fetching the picture is not the customer opening the document
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   if (wantsPicture) {
-    const drawn = await pictureOf(env, o.model);
+    const drawn = await pictureOf(env, url.searchParams.get("work") === "1" ? { ...o.model, title: "Your finished work", subtitle: null, meta: [] } as unknown as PrintModel : o.model);
     return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name
   // the page of the finished work, and what they say of it, is one more part of the same link (engine-work.ts)
   if (url.searchParams.get("work") === "1" && !looksLikePreview(userAgent)) { const w = await finishedWork(env, url, o.model, o.documentId, o.shareId, visit); w.headers.set("X-Robots-Tag", "noindex, nofollow"); w.headers.set("Referrer-Policy", "no-referrer"); return w; }
-  const r = looksLikePreview(userAgent) ? previewCard(o.model, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null, visit.said) : o.model.kind === "invoice" ? await invoicePage(env, url, o.model, o.documentId, o.shareId, visit) : null) ?? await pdfResponse(o.model, env);
+  // the link to the finished work says so in the chat, not "Invoice 56"
+  const seen = url.searchParams.get("work") === "1" ? { ...o.model, title: "Your finished work", subtitle: null, meta: [] } as unknown as PrintModel : o.model;
+  const r = looksLikePreview(userAgent) ? previewCard(seen, `${url.origin}${url.pathname}?sig=${encodeURIComponent(url.searchParams.get("sig") ?? "")}&picture=1${seen === o.model ? "" : "&work=1"}`) : (o.model.kind === "quotation" ? await quotePage(env, url, o.model, o.documentId, o.shareId, visit.method ?? "GET", visit.short ?? null, visit.said) : o.model.kind === "invoice" ? await invoicePage(env, url, o.model, o.documentId, o.shareId, visit) : null) ?? await pdfResponse(o.model, env);
   r.headers.set("X-Robots-Tag", "noindex, nofollow");
   r.headers.set("Referrer-Policy", "no-referrer");
   return r;

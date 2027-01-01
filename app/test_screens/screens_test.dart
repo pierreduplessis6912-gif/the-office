@@ -406,6 +406,9 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('its words');
     c.t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
     await c.settle();
+    await c.tap(find.byKey(const Key('post-place-1')));
+    await c.settle(40);
+    await c.shoot('on Instagram');
     await c.tap(find.byKey(const Key('post-place-2')));
     await c.settle(40);
     await c.shoot('a status');

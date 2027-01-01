@@ -15,14 +15,14 @@ export const MOST_PROBLEMS = 5, MOST_SHOW = 20, MOST_NAME = 80, MOST_NOTE = 200,
 export const many = async <T>(env: Env, sql: string, ...b: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...b).all<T>()).results ?? []);
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 
-export interface SignOff { signedBy: string | null; signedOn: string | null; problems: Array<{ note: string; on: string }>; /** May their photos be shown: null is not asked or not answered. */ show: boolean | null; showBy: "customer" | "member" | null; shown: Array<{ where: string; on: string }> }
+export interface SignOff { signedBy: string | null; signedOn: string | null; problems: Array<{ note: string; on: string; /** The photo they added to it. */ photoId: number | null }>; /** May their photos be shown: null is not asked or not answered. */ show: boolean | null; showBy: "customer" | "member" | null; showOn: string | null; shown: Array<{ where: string; on: string }> }
 export async function signOffOf(env: Env, jobId: number): Promise<SignOff> {
-  const out: SignOff = { signedBy: null, signedOn: null, problems: [], show: null, showBy: null, shown: [] }, rows = await many<{ type: string; on: string; actor_email: string | null; payload_json: string }>(env, `SELECT type, substr(datetime(occurred_at, '+2 hours'), 1, 10) AS "on", actor_email, payload_json FROM eng_event WHERE type IN ('job.signed_off', 'job.signoff_problem', 'job.show_said', 'job.shown') AND json_extract(payload_json, '$.jobId') = ? ORDER BY id`, jobId);
+  const out: SignOff = { signedBy: null, signedOn: null, problems: [], show: null, showBy: null, showOn: null, shown: [] }, rows = await many<{ type: string; on: string; actor_email: string | null; payload_json: string }>(env, `SELECT type, substr(datetime(occurred_at, '+2 hours'), 1, 10) AS "on", actor_email, payload_json FROM eng_event WHERE type IN ('job.signed_off', 'job.signoff_problem', 'job.show_said', 'job.shown') AND json_extract(payload_json, '$.jobId') = ? ORDER BY id`, jobId);
   for (const r of rows) {
-    const p = JSON.parse(r.payload_json) as { name?: string; note?: string; allowed?: boolean; where?: string };
+    const p = JSON.parse(r.payload_json) as { name?: string; note?: string; allowed?: boolean; where?: string; photoId?: number | null };
     if (r.type === "job.signed_off" && out.signedBy === null) { out.signedBy = p.name ?? "The customer"; out.signedOn = r.on; }
-    if (r.type === "job.signoff_problem") out.problems.push({ note: p.note ?? "", on: r.on });
-    if (r.type === "job.show_said") { out.show = p.allowed === true; out.showBy = r.actor_email === null ? "customer" : "member"; }
+    if (r.type === "job.signoff_problem") out.problems.push({ note: p.note ?? "", on: r.on, photoId: p.photoId ?? null });
+    if (r.type === "job.show_said") { out.show = p.allowed === true; out.showBy = r.actor_email === null ? "customer" : "member"; out.showOn = r.on; }
     if (r.type === "job.shown") out.shown.push({ where: p.where ?? "", on: r.on });
   }
   return out;
@@ -37,10 +37,10 @@ export async function workBehind(env: Env, documentId: number): Promise<{ id: nu
 export async function seenPhotos(env: Env, jobId: number): Promise<{ before: number | null; after: number[] }> {
   const all = await photosOfJob(env, jobId); return { before: all.find((p) => p.of === "before")?.photoId ?? null, after: all.filter((p) => p.of === "after").slice(-SHOWN_PHOTOS).map((p) => p.photoId) };
 }
-export interface WorkPage { from: string; what: string; to: string; before: boolean; after: number; state: SignOff; review: string | null }
+export interface WorkPage { from: string; what: string; to: string; before: boolean; after: number; state: SignOff; review: string | null; /** The business's own words on looking after the work, and its warranty; null when it wrote none. */ care: string | null; warranty: string | null }
 export async function workPage(env: Env, documentId: number, from: string): Promise<WorkPage | null> {
-  const j = await workBehind(env, documentId); if (!j) return null; const p = await seenPhotos(env, j.id);
-  return { from, what: j.what, to: (await partyProfile(env, j.partyId))?.name ?? "", before: p.before !== null, after: p.after.length, state: await signOffOf(env, j.id), review: (await businessProfile(env)).reviewLink ?? null };
+  const j = await workBehind(env, documentId); if (!j) return null; const p = await seenPhotos(env, j.id), own = await businessProfile(env);
+  return { from, what: j.what, to: (await partyProfile(env, j.partyId))?.name ?? "", before: p.before !== null, after: p.after.length, state: await signOffOf(env, j.id), review: own.reviewLink ?? null, care: own.careText ?? null, warranty: own.warrantyText ?? null };
 }
 /** The file of one of those photos: 0 is before, 1 and on are after. */
 export async function workPhoto(env: Env, documentId: number, n: number): Promise<string | null> {
@@ -48,7 +48,7 @@ export async function workPhoto(env: Env, documentId: number, n: number): Promis
   return keptPhotoFile(env, id);
 }
 
-export type Said = { say: "happy"; name: string } | { say: "fix"; note: string } | { say: "show"; allowed: boolean };
+export type Said = { say: "happy"; name: string } | { say: "fix"; note: string; photoId?: number | null } | { say: "show"; allowed: boolean };
 const tidy = (v: unknown, most: number): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, most) : "");
 /** What they sent, or null when it says nothing. */
 export function readSaid(f: { get(k: string): unknown }): Said | null {
@@ -59,7 +59,23 @@ export function readSaid(f: { get(k: string): unknown }): Said | null {
 /** For the owner's phone (push.ts). */
 export async function workNews(env: Env, documentId: number, s: Said): Promise<{ title: string; body: string; jobId: number } | null> {
   const j = await workBehind(env, documentId); if (!j) return null; const who = (await partyProfile(env, j.partyId))?.name ?? "A customer";
-  return s.say === "happy" ? { title: `${who} is happy with the work`, body: `${j.what}. Signed off by ${s.name}.`, jobId: j.id } : s.say === "fix" ? { title: `${who} says something is not right`, body: s.note, jobId: j.id } : s.allowed ? { title: `You may show the work at ${who}`, body: `${j.what}. The photos are ready to post.`, jobId: j.id } : null;
+  return s.say === "happy" ? { title: `${who} is happy with the work`, body: `${j.what}. Signed off by ${s.name}.`, jobId: j.id } : s.say === "fix" ? { title: `${who} says something is not right`, body: `${s.note}${s.photoId ? " They added a photo." : ""}`, jobId: j.id } : s.allowed ? { title: `You may show the work at ${who}`, body: `${j.what}. The photos are ready to post.`, jobId: j.id } : null;
+}
+
+/** The report that a waiting snag came from, for its approval card. */
+export async function reportOfAction(env: Env, actionId: number): Promise<{ who: string; photoId: number | null } | null> {
+  const e = (await many<{ payload_json: string }>(env, "SELECT payload_json FROM eng_event WHERE type = 'job.signoff_problem' AND json_extract(payload_json, '$.actionId') = ?", actionId))[0]; if (!e) return null;
+  const p = JSON.parse(e.payload_json) as { jobId: number; photoId?: number | null }, j = await jobOrThrow(env, p.jobId); return { who: (await partyProfile(env, j.partyId))?.name ?? "The customer", photoId: p.photoId ?? null };
+}
+const SHOW_WAITS_DAYS = 14;
+/** Finished work whose customer said on their page that it may be shown, and that went nowhere yet: Today says so for two weeks. */
+export async function readyToShow(env: Env): Promise<Array<{ jobId: number; customer: string; what: string; on: string }>> {
+  const out: Array<{ jobId: number; customer: string; what: string; on: string }> = [];
+  for (const r of await many<{ job: number }>(env, "SELECT DISTINCT json_extract(payload_json, '$.jobId') AS job FROM eng_event WHERE type = 'job.show_said' AND actor_email IS NULL AND datetime(occurred_at) > datetime('now', ?)", `-${SHOW_WAITS_DAYS} days`)) {
+    const s = await signOffOf(env, r.job), j = await jobOrThrow(env, r.job); if (s.show !== true || s.shown.length || j.cancelled || !(await seenPhotos(env, j.id)).after.length) continue;
+    out.push({ jobId: j.id, customer: (await partyProfile(env, j.partyId))?.name ?? "The customer", what: j.description, on: s.showOn! });
+  }
+  return out;
 }
 
 // ---- in the app: how it stands, and the words for a post
@@ -74,6 +90,8 @@ export function postWords(what: string, days: number): string[] {
   const took = NUMBERS[days] ? ` in ${NUMBERS[days]}` : "", w = what ? cap(what) : "Another job";
   return [`${w}, finished${took}. Would you like the same at your place? Send us a message for a quote.`, `Before and after. ${w}, done${took}.`, `Another one finished${what ? `: ${what[0].toLowerCase()}${what.slice(1)}` : ""}. Thank you for having us.`];
 }
+/** The few words that stand on the picture of a status, one for each of the words above. */
+export function shortWords(what: string, days: number): string[] { const n = NUMBERS[days]; return [n ? `${cap(n)}. All done.` : "All done", "Before and after", what && what.length <= 34 ? cap(what) : "Another one finished"]; }
 
 /** What a member does about showing it: they asked the customer themselves, or the post went to the phone's share screen. Their own act, recorded at once; it changes no figure. */
 export type ShowAct = { jobId: number; allowed: boolean } | { jobId: number; where: "facebook" | "instagram" | "whatsapp"; photoIds: number[] };

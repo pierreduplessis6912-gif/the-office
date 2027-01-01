@@ -36,5 +36,5 @@ export async function planJobPhoto(env: Env, v: JobPhotoAct): Promise<void> {
   if (j.cancelled) throw new EngineError("invalid_state", "That job is cancelled."); if (had) throw new EngineError("invalid_state", "That photo is kept with this job already."); if (mine.length >= MOST) throw new EngineError("invalid_state", `There are ${MOST} photos with this job already, which is as many as can be kept.`);
   await requirePhotos(env, [v.photoId]);
 }
-/** Whether a kept photo belongs to a job, so that whoever may see jobs may see it. */
-export const isJobPhoto = async (env: Env, photoId: number): Promise<boolean> => (await eventsAbout(env, "job.photo_added", "photoId", photoId)).length > 0;
+/** Whether a kept photo belongs to a job (or came with what its customer said is not right), so that whoever may see jobs may see it. */
+export const isJobPhoto = async (env: Env, photoId: number): Promise<boolean> => (await eventsAbout(env, "job.photo_added", "photoId", photoId)).length > 0 || (await eventsAbout(env, "job.signoff_problem", "photoId", photoId)).length > 0;

@@ -19,12 +19,13 @@ import { dueReminders, findReminders } from "./reminders";
 import { owedSales } from "./sale-stock";
 import { shortJobs } from "./job-ready";
 import { allCases } from "./cases";
+import { readyToShow } from "./sign-off";
 import { allAssets } from "./assets";
 import { capacityFor, addDays as addIsoDays } from "./capacity";
 
 export const INVOICE_GRACE_DAYS = 30;
 export const BILL_SOON_DAYS = 7;
-export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "material_short" | "sale_owed" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due";
+export type AttentionKind = "invoice_late" | "bill_overdue" | "bill_due_soon" | "job_overdue" | "job_snag" | "payment_said" | "quote_chosen" | "quote_won" | "balance_to_invoice" | "quote_expired" | "stock_low" | "delivery_problem" | "material_short" | "sale_owed" | "message_unmatched" | "case_open" | "asset_service_due" | "capacity_clash" | "reminder_due" | "work_show";
 // R5 (docs/decisions/reminders.md, "Suggestions"): an item that is about one invoice, bill or job offers a reminder about it, tomorrow at 09:00. It is only an OFFER: nothing is recorded until the person taps it, and the tap is the ordinary add-a-reminder act (direct, attributed, undoable). Not offered while that record already has an open reminder.
 export interface ReminderSuggestion { text: string; about: { kind: "document" | "job"; id: number }; dueOn: string; dueTime: string }
 export interface AttentionItem { kind: AttentionKind; title: string; detail: string; ref: { kind: string; id: number } | null; dueOn: string | null; amountMinor: number | null; suggestion?: ReminderSuggestion; /** The job that a next step on a quote is about: then it is looked for under Jobs too. */ jobId?: number }
@@ -50,7 +51,7 @@ const ago = (days: number): string => days <= 0 ? "today" : days === 1 ? "yester
 // the order a person should look in: money owed to the business or by it first, then work, then the rest
 /** A snag may stay open after the work is done and invoiced, so it must not be forgotten: after this many days it goes above bills and late jobs, under only a payment to look at and a yes that waits (Pierre, 2026-12-31: "we hardly ever leave things to get worse"). */
 const SNAG_WAITS_DAYS = 3;
-const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "material_short", "sale_owed", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched"];
+const ORDER: AttentionKind[] = ["payment_said", "quote_chosen", "quote_won", "material_short", "sale_owed", "bill_overdue", "invoice_late", "balance_to_invoice", "job_overdue", "reminder_due", "job_snag", "case_open", "asset_service_due", "capacity_clash", "bill_due_soon", "delivery_problem", "quote_expired", "stock_low", "message_unmatched", "work_show"];
 
 // The due date an invoice was issued with (its terms), or null when none was recorded.
 export async function recordedDueOn(env: Env, documentId: number): Promise<string | null> {
@@ -160,6 +161,9 @@ export async function attentionItems(env: Env, viewer: ViewerContext, today: str
     else if (w.what === "material" || w.what === "job") { if (w.what === "job" || may("quotation.order", "purchase.manage")) out.push({ kind: "quote_won", title: `${w.customer}: ${w.what === "material" ? "order the material" : "plan the job"}`, detail: `Quotation #${w.number} for ${rand(w.grossMinor)}. ${w.paid ? "What you asked for is paid." : "What you asked for is not paid yet."}`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.grossMinor }); }
     else out.push({ kind: "balance_to_invoice", title: `The work for ${w.customer} is done: ${rand(w.leftMinor)} is still to be invoiced`, detail: `${who}. Invoice the balance.`, ref: { kind: "document", id: w.id }, dueOn: null, amountMinor: w.leftMinor });
   }
+
+  // the customer said on their page that the finished work may be shown, and nothing of it was yet (sign-off.ts)
+  if (may("job.signoff", "job.manage")) for (const s of await readyToShow(env)) out.push({ kind: "work_show", title: `Show the work at ${s.customer}?`, detail: `${s.what}. They said yes on their page. The post is ready to look at.`, ref: { kind: "job", id: s.jobId }, dueOn: null, amountMinor: null });
 
   if (may("stock.reorder_suggestions", "stock.read")) {
     for (const s of await reorderSuggestions(env)) {

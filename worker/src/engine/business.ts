@@ -18,17 +18,20 @@ export interface BusinessProfile { legalName?: string; tradingName?: string; add
   /** The exact spot, "latitude,longitude": where Directions on the business card go. Shown to nobody unless the business shows its address (card.ts). */
   mapPin?: string;
   /** Where customers rate the business on Google: pasted once, shown to every customer alike on the page of finished work (sign-off.ts). */
-  reviewLink?: string }
+  reviewLink?: string;
+  /** The business's own words for the customer, on the same page: how to look after the work, and what it is guaranteed for. Lines stay lines. */
+  careText?: string; warrantyText?: string }
 export type ProfileChange = { [K in keyof BusinessProfile]?: BusinessProfile[K] | null };
 type Checked<T> = { ok: true; value: T } | { ok: false; reason: string };
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const many = async <T>(env: Env, sql: string, ...binds: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...binds).all<T>()).results ?? []);
 const parse = (s: string): Record<string, unknown> => { try { const v = JSON.parse(s); return isObj(v) ? v : {}; } catch { return {}; } };
 
-export const PROFILE_FIELDS = ["legalName", "tradingName", "address", "vatRegistered", "vatNumber", "companyRegistrationNumber", "mapPin", "reviewLink"] as const;
+export const PROFILE_FIELDS = ["legalName", "tradingName", "address", "vatRegistered", "vatNumber", "companyRegistrationNumber", "mapPin", "reviewLink", "careText", "warrantyText"] as const;
 export const ABRIDGED_LIMIT_MINOR = 500000;   // R5,000.00 VAT-inclusive: above it a full tax document needs the recipient's details
 
 // ---- validation (pure) -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+const MOST_WORDS = 2000;
 const TEXT: Record<string, number> = { legalName: 120, tradingName: 120, address: 300 };
 export function checkProfileChange(v: unknown): Checked<ProfileChange> {
   if (!isObj(v)) return { ok: false, reason: "the profile must be an object" };
@@ -41,6 +44,7 @@ export function checkProfileChange(v: unknown): Checked<ProfileChange> {
     if (k === "vatRegistered") { if (typeof x !== "boolean") return { ok: false, reason: "vatRegistered must be true or false" }; out.vatRegistered = x; continue; }
     if (x === null) { (out as Record<string, unknown>)[k] = null; continue; }
     if (typeof x !== "string" || !x.trim()) return { ok: false, reason: `${k} must be text` };
+    if (k === "careText" || k === "warrantyText") { const own = x.trim().replace(/\r\n?/g, "\n").replace(/[^\S\n]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n"); if (own.length > MOST_WORDS) return { ok: false, reason: `${k} must be at most ${MOST_WORDS} characters` }; out[k] = own; continue; }
     const t = x.trim().replace(/\s+/g, " ");
     if (k in TEXT && t.length > TEXT[k]) return { ok: false, reason: `${k} must be at most ${TEXT[k]} characters` };
     if (k === "mapPin") { const pin = mapPin(t); if (!pin) return { ok: false, reason: "mapPin must be a spot on the map, like -28.783112,32.037654" }; out.mapPin = pin; continue; }

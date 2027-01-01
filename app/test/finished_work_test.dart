@@ -18,8 +18,8 @@ import 'package:the_office/features/finished/post_picture.dart';
 final Uint8List _dot = Uint8List.fromList(<int>[137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 248, 255, 255, 255, 127, 0, 9, 251, 3, 253, 42, 134, 227, 138, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
 
 Map<String, Object?> _state({bool? show, String? by, String? signed, List<String> problems = const <String>[], bool done = true}) => <String, Object?>{
-      'jobId': 4, 'done': done, 'customer': 'Mrs Ward', 'sendWith': 60, 'signedBy': signed, 'signedOn': signed == null ? null : '2027-01-04', 'problems': <Object?>[for (final p in problems) <String, Object?>{'note': p, 'on': '2027-01-04'}],
-      'show': show, 'showBy': by, 'shown': <Object?>[], 'reviewLink': null, 'business': 'Sample Floors', 'before': <int>[1], 'after': <int>[3, 4], 'words': <String>['Oak vinyl, finished in two days. Ask us.', 'Before and after. Oak vinyl.'],
+      'jobId': 4, 'done': done, 'customer': 'Mrs Ward', 'sendWith': 60, 'signedBy': signed, 'signedOn': signed == null ? null : '2027-01-04', 'problems': <Object?>[for (final p in problems) <String, Object?>{'note': p, 'on': '2027-01-04', 'photoId': 9}],
+      'show': show, 'showBy': by, 'showOn': show == null ? null : '2027-01-04', 'shown': <Object?>[], 'reviewLink': null, 'business': 'Sample Floors', 'before': <int>[1], 'after': <int>[3, 4], 'words': <String>['Oak vinyl, finished in two days. Ask us.', 'Before and after. Oak vinyl.'], 'shorts': <String>['Two days. All done.', 'Before and after'],
     };
 
 class _Api extends FixtureEngineApi implements SignOffApi, HeldEdits {
@@ -71,6 +71,7 @@ void main() {
     await card(t, _Api(_state(show: false, by: 'customer', signed: 'Thandi Ward', problems: <String>['The strip is loose'])));
     expect(find.textContaining('Signed off by Thandi Ward, 4 Jan 2027'), findsOneWidget);
     expect(find.text('They said: The strip is loose'), findsOneWidget);
+    expect(find.byKey(const Key('finished-problem-photo-9')), findsOneWidget, reason: 'the photo they added');
     expect(find.byKey(const Key('finished-allow')), findsNothing);
     expect(find.byKey(const Key('finished-post')), findsNothing);
   });
@@ -95,12 +96,15 @@ void main() {
     await t.pumpWidget(MaterialApp(theme: officeTheme(), home: PostPage(
       api: api,
       work: parseSignOff(200, <String, Object?>{'result': _state(show: true, by: 'customer')})!,
-      draw: ({required before, required after, required place, required business, required line}) async { drawn.add('${place.name}${before == null ? '' : ' both'} $business: $line'); return _dot; },
+      draw: ({required before, required after, required place, required business, required line}) async { drawn.add('${place.name}${before == null ? '' : ' both'} $business: $line'); return <Uint8List>[_dot, if (place == PostPlace.instagram && before != null) _dot]; },
       share: (p, words, name) async { shared.add(words); return answer; },
     )));
     await t.pumpAndSettle();
-    expect(drawn.last, 'facebook both Sample Floors: Oak vinyl, finished in two days.');
+    expect(drawn.last, 'facebook both Sample Floors: Two days. All done.');
+    expect(find.textContaining('said yes on their page, 4 Jan 2027'), findsOneWidget);
     await t.enterText(find.byKey(const Key('post-words')), 'My own words.');
+    await t.pump();
+    expect(t.widget<Text>(find.byKey(const Key('post-reads'))).data, 'My own words.', reason: 'it is seen as it will be read');
     await t.tap(find.byKey(const Key('post-go')));
     await t.pumpAndSettle();
     expect((shared.single, copied), ('My own words.', 'My own words.'));
@@ -125,7 +129,8 @@ void main() {
   testWidgets('the picture itself is drawn in the size of its place', (t) async {
     await t.runAsync(() async {
       for (final p in PostPlace.values) {
-        final b = await drawPost(before: _dot, after: _dot, place: p, business: 'Sample Floors', line: 'Two days. New floor.'), d = ByteData.sublistView(b);
+        final all = await drawPost(before: _dot, after: _dot, place: p, business: 'Sample Floors', line: 'Two days. New floor.'), b = all.first, d = ByteData.sublistView(b);
+        expect(all.length, p == PostPlace.instagram ? 2 : 1, reason: 'on Instagram the one from before comes behind it');
         expect(Size(d.getUint32(16).toDouble(), d.getUint32(20).toDouble()), placeSizes[p]);
       }
     });

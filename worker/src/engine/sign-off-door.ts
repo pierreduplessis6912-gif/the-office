@@ -12,5 +12,5 @@ export async function sayWork(env: Env, documentId: number, shareId: string, s: 
   if (s.say === "show") { if (now.show === s.allowed || (await eventsAbout(env, "job.show_said", "jobId", j.id)).length >= MOST_SHOW || !(await seenPhotos(env, j.id)).after.length) return false; await noteOnJob(env, "job.show_said", { ...base, allowed: s.allowed }, ctx); return true; }
   if (now.problems.length >= MOST_PROBLEMS || now.problems.some((p) => p.note === s.note)) return false;
   const held = await proposeCapability(env, { capability: "job.snag_raise", payload: { jobId: j.id, note: s.note }, transcript: `[from the customer's page] ${s.note}`, source: "customer", interpreter: "customer-page" });
-  if (held.status !== "held") return false; await noteOnJob(env, "job.signoff_problem", { ...base, note: s.note, actionId: held.actionId }, ctx); return true;
+  if (held.status !== "held") return false; await noteOnJob(env, "job.signoff_problem", { ...base, note: s.note, photoId: s.photoId ?? null, actionId: held.actionId }, ctx); return true;
 }

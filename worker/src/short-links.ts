@@ -33,7 +33,7 @@ export const isShortPath = (path: string): boolean => path.startsWith("/d/");
 
 /** The request a short link stands for, with the long address in place of the short one; null when there is no such link or it has ended. */
 export async function expand(request: Request, env: Env, now = Date.now()): Promise<Request | null> {
-  const url = new URL(request.url), m = url.pathname.match(/^(\/d\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10}))(?:\/(picture|pdf|choose|paid|work(?:\/(\d{1,2}))?|photo\/(\d{1,2})))?$/);
+  const url = new URL(request.url), m = url.pathname.match(/^(\/d\/(?:[a-z0-9]+-)*([a-hjkmnp-z2-9]{10}))(?:\/(picture|pdf|choose|paid|work(?:\/(\d{1,2}|sign|fix|rate|show|end|care|warranty|logo))?|photo\/(\d{1,2})))?$/);
   if (!m || (m[3] === "choose" || m[3] === "paid" ? request.method !== "POST" : request.method !== "GET" && request.method !== "HEAD" && !(m[3] === "work" && request.method === "POST"))) return null;
   let part = m[3] === "picture" ? "&picture=1" : m[3] === "pdf" ? "&pdf=1" : m[3]?.startsWith("work") ? `&work=1${m[4] !== undefined ? `&shot=${m[4]}` : ""}` : m[5] !== undefined ? `&photo=${m[5]}` : m[3] === "paid" ? "&paid=1" : "";
   if (m[3] === "choose") { let said = ""; try { said = String((await request.formData()).get("option") ?? ""); } catch { /* nothing readable was sent */ } if (!/^[12]$/.test(said)) return null; part = `&choose=${said}`; }
