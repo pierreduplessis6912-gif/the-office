@@ -1,21 +1,18 @@
 {
- "commit": "62e7cdd",
- "when": "2027-01-01T01:28:18.001228+00:00",
+ "commit": "0a5b133",
+ "when": "2027-01-01T01:34:28.171255+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/business_details_test.dart: the address is typed as everywhere else, the spot is set by standing there, looked at and saved (failed)",
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/business_details_test.dart: or from a map link; one without a spot says so, and so does a phone that may not look (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "::error::1101 tests passed, 2 failed."
+  "\ud83c\udf89 1103 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
