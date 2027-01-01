@@ -37,6 +37,7 @@ import 'package:the_office/features/orb_loop/thinking_view.dart';
 import 'package:the_office/features/stock/work_done.dart';
 import 'package:the_office/features/stock/price_list_page.dart' show pickListFile;
 import 'package:the_office/core/ui/photo_kinds.dart';
+import 'package:the_office/core/ui/rating_link.dart';
 import 'package:the_office/core/ui/room_page.dart';
 import 'package:the_office/core/ui/job_photos.dart';
 import 'package:the_office/core/ui/where.dart';
@@ -423,6 +424,14 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.tap(find.byKey(const Key('post-place-2')));
     await drawn();
     await c.shoot('a status');
+  },
+  '136 rating link': (c) async {
+    await c._push(Builder(builder: (x) => Scaffold(backgroundColor: OfficeColors.daylight, body: SafeArea(child: ListView(padding: const EdgeInsets.all(20), children: <Widget>[RatingSetUp(api: c.api)])))));
+    await c.settle(4);
+    await c.shoot('asked for');
+    await c.tap(find.byKey(const Key('rating-open')));
+    await c.settle(12);
+    await c.shoot('adding it');
   },
   '135 marketing': (c) async {
     await c.room('marketing');

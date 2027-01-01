@@ -11,7 +11,7 @@ class _Api extends FixtureEngineApi {
   _Api() : super(engineResponsesFrom(engineFixtureJson));
   final List<(String, Map<String, Object?>)> sent = <(String, Map<String, Object?>)>[];
   @override
-  Future<EngineResponse> read(String path) async => path == '/engine/business' ? const EngineResponse(200, <String, Object?>{'result': <String, Object?>{'legalName': 'Sample Floors', 'address': '1 Main Road'}}) : super.read(path);
+  Future<EngineResponse> read(String path) async => path == '/engine/business' ? const EngineResponse(200, <String, Object?>{'result': <String, Object?>{'legalName': 'Sample Floors', 'address': '1 Main Road'}}) : await super.read(path);
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
     sent.add((capability, payload));

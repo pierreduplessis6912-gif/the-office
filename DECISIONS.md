@@ -940,13 +940,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. The post](docs/decisions/sign-off.md) (new)
 - [4. Not built](docs/decisions/sign-off.md) (new)
 
-### [marketing-page](docs/decisions/marketing-page.md): Marketing: every finished job, the stop on the path, and what a post brings in (5 sections, listed 2027-01-01)
+### [marketing-page](docs/decisions/marketing-page.md): Marketing: every finished job, the stop on the path, and what a post brings in (6 sections, listed 2027-01-01)
 
 - [1. What Pierre decided](docs/decisions/marketing-page.md) (new)
 - [2. The Marketing page](docs/decisions/marketing-page.md) (new)
 - [3. The stop on the path](docs/decisions/marketing-page.md) (new)
 - [4. The link in a post, and who asked](docs/decisions/marketing-page.md) (new)
 - [5. Not built](docs/decisions/marketing-page.md) (new)
+- [6. What the first try on the phone found (2027-01-01)](docs/decisions/marketing-page.md) (new)
 
 ### [sending](docs/decisions/sending.md): Sending by WhatsApp, by email or copied (3 sections, listed 2027-01-01)
 
