@@ -12,6 +12,8 @@ class Segments extends StatelessWidget {
   /// What each one's key starts with.
   final String keys;
 
+  static TextStyle _style(bool on) => TextStyle(fontSize: 15, height: 1.15, fontWeight: FontWeight.w600, color: on ? OfficeColors.ink : OfficeColors.quiet);
+
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(4),
@@ -33,7 +35,7 @@ class Segments extends StatelessWidget {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                     decoration: i == at ? BoxDecoration(color: OfficeColors.paper, borderRadius: BorderRadius.circular(22), boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x1F3C2814), blurRadius: 4, offset: Offset(0, 1))]) : null,
-                    child: Text(n, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.15, fontWeight: FontWeight.w600, color: i == at ? OfficeColors.ink : OfficeColors.quiet)),
+                    child: n.contains(' ') ? Text(n, textAlign: TextAlign.center, style: _style(i == at)) : FittedBox(fit: BoxFit.scaleDown, child: Text(n, maxLines: 1, style: _style(i == at))),
                   ),
                 ),
               ),
