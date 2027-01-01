@@ -1,0 +1,86 @@
+[
+ {
+  "screen": "large--01-home",
+  "by": 56
+ },
+ {
+  "screen": "large--03-answer",
+  "by": 48
+ },
+ {
+  "screen": "large--03-answer-end",
+  "by": 48
+ },
+ {
+  "screen": "large--10-approve",
+  "by": 43
+ },
+ {
+  "screen": "large--10-approve-end",
+  "by": 43
+ },
+ {
+  "screen": "large--26-payments",
+  "by": 40
+ },
+ {
+  "screen": "large--51-supplier",
+  "by": 25
+ },
+ {
+  "screen": "large--54-bill",
+  "by": 28
+ },
+ {
+  "screen": "large--57-credit-note",
+  "by": 4
+ },
+ {
+  "screen": "large--80-new-from-orders-new-order",
+  "by": 25
+ },
+ {
+  "screen": "large--94-making-a-quote-approve",
+  "by": 52
+ },
+ {
+  "screen": "large--100-after-the-yes-the-deposit",
+  "by": 15
+ },
+ {
+  "screen": "large--100-after-the-yes-planning-the-job",
+  "by": 55
+ },
+ {
+  "screen": "large--103-where-customers-pay-the-accounts",
+  "by": 4
+ },
+ {
+  "screen": "large--103-where-customers-pay-a-warning",
+  "by": 52
+ },
+ {
+  "screen": "large--103-where-customers-pay-approve",
+  "by": 52
+ },
+ {
+  "screen": "large--97-comparing-on-a-made-quote-two-options",
+  "by": 46
+ },
+ {
+  "screen": "large--97-comparing-on-a-made-quote-approved",
+  "by": 46
+ },
+ {
+  "screen": "large--95-price-list-read",
+  "by": 28
+ },
+ {
+  "screen": "large--95-price-list-questions",
+  "by": 28
+ },
+ {
+  "screen": "large--121-stock-order-open",
+  "by": 47
+ }
+]

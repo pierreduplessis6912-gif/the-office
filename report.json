@@ -1,0 +1,26 @@
+[
+ {
+  "phone": "small",
+  "screen": "134 finished work",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "small",
+  "screen": "130 a snag",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "large",
+  "screen": "134 finished work",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ },
+ {
+  "phone": "letters",
+  "screen": "134 finished work",
+  "wrong": [],
+  "stopped": "Bad state: No element"
+ }
+]
