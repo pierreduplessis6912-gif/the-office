@@ -1,18 +1,21 @@
 {
- "commit": "877afba",
- "when": "2027-01-01T11:53:46.819220+00:00",
+ "commit": "2feba6e",
+ "when": "2027-01-01T13:39:11.742379+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "success",
- "failing_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c loading /home/runner/work/the-office/the-office/app/test/rating_link_test.dart (failed)",
+  "Failed to load \"/home/runner/work/the-office/the-office/app/test/rating_link_test.dart\":"
+ ],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1112 tests passed."
+  "::error::1113 tests passed, 1 failed."
  ],
- "build": "success"
+ "build": "skipped"
 }
