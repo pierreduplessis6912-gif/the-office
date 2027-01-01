@@ -453,6 +453,8 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot('everybody');
     await c.lower();
     await c.shoot('the rest of the line');
+    c.t.state<ScrollableState>(find.byType(Scrollable).last).position.jumpTo(0);
+    await c.settle();
     await c.tap(find.byWidgetPredicate((w) => '${w.key}'.contains('path-who-')).first);
     await c.settle(20);
     await c.shoot('one customer');
