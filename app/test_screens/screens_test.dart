@@ -435,6 +435,14 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle(20);
     await c.shoot('shown');
   },
+  '136 sending': (c) async {
+    await c.record('document', 'finishedInvoice');
+    await c.settle(20);
+    await c.tap(find.byTooltip('Send to the customer').first);
+    await c.settle(20);
+    expect(find.byKey(const Key('share-email')), findsOneWidget);
+    await c.shoot();
+  },
   '128 the weather': (c) async {
     await c.room('weather');
     await c.settle(10);
