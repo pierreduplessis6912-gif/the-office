@@ -1,20 +1,18 @@
 {
- "commit": "0c085ce",
- "when": "2027-01-01T10:22:08.099261+00:00",
+ "commit": "f56237c",
+ "when": "2027-01-01T10:28:56.530588+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/features/orb_loop/loop_screen_test.dart: Rooms has the six rooms and what comes in, each opens, and a line on Today leads to its whole room (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "::error::1106 tests passed, 1 failed."
+  "\ud83c\udf89 1107 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
