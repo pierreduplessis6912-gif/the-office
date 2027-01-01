@@ -13,6 +13,8 @@ Quotes opens on it; "All quotes" is the list beside it. On top stands what is st
 - A quote is quiet after seven days, and off the line sixty days after it was made or a week after it ran out. It stays in the list.
 - Only somebody who may see what is owed sees the line; the others get the list.
 
+Since 2027-01-01 a seventh stop stands at the end, beside the money: Marketing (`marketing-page.md`).
+
 ## 3. One customer
 How much is in and how much is to come, as a bar. Under it the steps; only the one it is at stands open, as a question, why it asks, and one button. The others are a line and open under the finger. Before the yes the step is "Have they said yes?", with the quote to send again; with two options, or a yes given on their page, the quote itself is opened. The rules of the steps are in [after-the-yes](after-the-yes.md).
 

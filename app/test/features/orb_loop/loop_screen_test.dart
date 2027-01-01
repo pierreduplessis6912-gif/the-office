@@ -134,13 +134,14 @@ void main() {
 
   testWidgets('Rooms has the six rooms and what comes in, each opens, and a line on Today leads to its whole room', (t) async {
     phone(t);
+    t.view.physicalSize = const Size(1080, 4200);   // all of the rooms at once
     Widget page(String name) => Scaffold(body: Text('The $name room'));
     final rooms = OfficeRooms(people: (_, w) => page('people'), quotes: (_, w) => page('quotes'), jobs: (_, w) => page('jobs'), marketing: (_, w) => page('marketing'), money: (_, w) => page('money'), stock: (_, w) => page('stock'), inbox: (_, w) => page('inbox'), attention: (_, w) => page('attention'), settings: (_, w) => page('settings'));
     await t.pumpWidget(host(FakeApi(), rooms: rooms));
     await t.pumpAndSettle();
     await t.tap(barRooms);
     await t.pumpAndSettle();
-    for (final (row, name) in const <(String, String)>[('People', 'people'), ('Quotes', 'quotes'), ('Jobs', 'jobs'), ('Money', 'money'), ('Stock', 'stock'), ('Inbox', 'inbox'), ('What needs attention', 'attention'), ('Settings', 'settings')]) {
+    for (final (row, name) in const <(String, String)>[('People', 'people'), ('Quotes', 'quotes'), ('Jobs', 'jobs'), ('Money', 'money'), ('Marketing', 'marketing'), ('Stock', 'stock'), ('Inbox', 'inbox'), ('What needs attention', 'attention'), ('Settings', 'settings')]) {
       await t.ensureVisible(find.text(row).last);
       await t.tap(find.text(row).last);
       await t.pumpAndSettle();
