@@ -1,15 +1,20 @@
 {
- "commit": "f3d5dc4",
- "when": "2027-01-01T11:31:13.098736+00:00",
- "analyze": "failure",
- "analyze_errors": 3,
- "analyze_error_lines": [
-  "error \u2022 The argument type 'Future<String> Function(OrbLetter, String, {required dynamic copy})' can't be assigned to the parameter type 'SendLetter?'.  \u2022 lib/features/orb_loop/loop_screen.dart:365:488",
-  "error \u2022 4 positional arguments expected by 'sendLetter', but 3 found. Try adding the missing arguments \u2022 lib/features/orb_loop/loop_screen.dart:365:564 \u2022 not_enough_positional_arguments",
-  "error \u2022 The named parameter 'copy' isn't defined. Try correcting the name to an existing named parameter's name, or defining a named parameter with the name 'copy' \u2022 lib/features/orb_loop/loop_screen."
+ "commit": "2478aef",
+ "when": "2027-01-01T11:35:57.716080+00:00",
+ "analyze": "success",
+ "analyze_errors": 0,
+ "analyze_error_lines": [],
+ "tests": "failure",
+ "failing_lines": [
+  "::group::\u274c /home/runner/work/the-office/the-office/app/test/own_card_test.dart: the printed card is photographed, made straight, read, and saved like any change (failed)"
  ],
- "tests": "skipped",
- "failing_lines": [],
- "test_tail": [],
+ "test_tail": [
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
+  "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
+  "::endgroup::",
+  "",
+  "::error::1111 tests passed, 1 failed."
+ ],
  "build": "skipped"
 }
