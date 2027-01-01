@@ -92,7 +92,7 @@ export function* jsonLinePages(text: string, pageSize: number): Generator<Record
 }
 // ---- taking a snapshot -----------------------------------------------------------------------------------------------------------------------------------------------------------
 /** How much of a table goes into one part, as text. A table of any size is written and read a part at a time, so no table can run the object out of memory. Until 2027-01-01 a table was one part, and one over 19 MB was refused: the events of a business with a quote a day come to that in five and a half years, and with three a day in two, after which it would have had no backup at all (docs/decisions/reliability.md). */
-export const PART_TEXT = 4_000_000;
+export const PART_TEXT = 1_000_000;
 /** All tables together, as text, above which the health report speaks up: 146 MB was copied and put back on 2027-01-01 (not on Cloudflare); more has never been tried. Nothing is ever refused for it. */
 export const SNAPSHOT_WARN_BYTES = 150_000_000;
 /** How often a snapshot is started again when somebody was writing while it was taken. */

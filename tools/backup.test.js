@@ -248,7 +248,7 @@ async function backupTests({ check, srcDir }) {
     check(sizes[0].table === 'invoices' && sizes[0].estimatedBytes === est.estimatedBytes && sizes.every((t, n) => n === 0 || sizes[n - 1].estimatedBytes >= t.estimatedBytes), 'the table sizes are listed largest first');
     const was = await fpListed(G.env), m = await bk.takeSnapshot(G.env, new Date('2026-10-20T03:00:00Z')), t = m.tables.find((x) => x.name === 'invoices');
     const lengths = []; for (const p of [t.part, ...(t.more || [])]) lengths.push(require('zlib').gunzipSync(Buffer.from(G.backups.m.get(p.key).bytes)).length);
-    check(t.rows === 504 && lengths.length >= 7 && lengths.every((n) => n <= 4_100_000) && m.version === 2, `a table of 30 MB goes up in parts of 4 MB at most, and the manifest says version 2 so that older code refuses it (${lengths.length} parts)`);
+    check(t.rows === 504 && lengths.length >= 7 && lengths.every((n) => n <= 1_100_000) && m.version === 2, `a table of 30 MB goes up in parts of 1 MB at most, and the manifest says version 2 so that older code refuses it (${lengths.length} parts)`);
     check(m.tables.filter((x) => x.name !== 'invoices').every((x) => x.more === undefined), 'every other table is one part, as before');
     G.db.exec('DELETE FROM invoices WHERE id > 100');
     const back = await bk.restoreSnapshot(G.env, m.name, 'guard-co');
