@@ -1,6 +1,6 @@
 {
- "commit": "43e8df9",
- "when": "2027-01-01T15:25:26.077886+00:00",
+ "commit": "9a436ae",
+ "when": "2027-01-01T18:09:04.638530+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
@@ -12,7 +12,7 @@
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "\ud83c\udf89 1126 tests passed."
+  "\ud83c\udf89 1130 tests passed."
  ],
  "build": "success"
 }
