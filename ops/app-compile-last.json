@@ -1,20 +1,18 @@
 {
- "commit": "2478aef",
- "when": "2027-01-01T11:35:57.716080+00:00",
+ "commit": "c60e283",
+ "when": "2027-01-01T11:41:45.156336+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/own_card_test.dart: the printed card is photographed, made straight, read, and saved like any change (failed)"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "::error::1111 tests passed, 1 failed."
+  "\ud83c\udf89 1112 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
