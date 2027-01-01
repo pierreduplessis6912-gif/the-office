@@ -1,7 +1,6 @@
 // THE CUSTOMER LOOKS AT FINISHED WORK AND SAYS WHAT THEY THINK OF IT (docs/decisions/sign-off.md). Pierre, 2026-12-31: "My plan was that the sign off is tied to a google business page rating", and: "i wouldn't wait for sign off for money". So it stands behind the link of an invoice or a quotation of the job, beside the paper, and holds nothing up.
 // THEIR WORD CHANGES NO FIGURE. Happy with it: recorded as said. Something is not right: an ordinary held snag waits for a person. May the photos be shown: recorded, and they can change it on the same page. Google's own rule is kept: the way to rate is the same for everybody, whatever they said.
 import type { Env } from "../types";
-import { proposeCapability } from "../capability-contract";
 import { businessProfile } from "./business";
 import { keptPhotoFile } from "./deliveries";
 import { EngineError } from "./errors";
@@ -9,7 +8,6 @@ import { noteOnJob } from "./facts";
 import { photosOfJob } from "./job-photos";
 import { jobOrThrow } from "./jobs";
 import { isEffective } from "./ledger";
-import { eventsAbout } from "./once";
 import { partyProfile } from "./parties";
 
 export const SIGNOFF_EVENTS = ["job.signed_off", "job.signoff_problem", "job.show_said", "job.shown"] as const;
@@ -36,7 +34,7 @@ export async function workBehind(env: Env, documentId: number): Promise<{ id: nu
   const j = await jobOrThrow(env, Number(l.job_id)); return j.completed && !j.cancelled ? { id: j.id, partyId: j.partyId, what: j.description } : null;
 }
 /** The photos the customer sees: the first one before the work, and the last ones after it. They are of their own place, and go to nobody else. */
-async function seenPhotos(env: Env, jobId: number): Promise<{ before: number | null; after: number[] }> {
+export async function seenPhotos(env: Env, jobId: number): Promise<{ before: number | null; after: number[] }> {
   const all = await photosOfJob(env, jobId); return { before: all.find((p) => p.of === "before")?.photoId ?? null, after: all.filter((p) => p.of === "after").slice(-SHOWN_PHOTOS).map((p) => p.photoId) };
 }
 export interface WorkPage { from: string; what: string; to: string; before: boolean; after: number; state: SignOff; review: string | null }
@@ -57,15 +55,6 @@ export function readSaid(f: { get(k: string): unknown }): Said | null {
   const say = f.get("say"); if (say === "happy") return { say, name: tidy(f.get("name"), MOST_NAME) || "The customer" };
   if (say === "fix") { const note = tidy(f.get("note"), MOST_NOTE); return note.length >= 3 ? { say, note } : null; }
   return say === "show" ? { say, allowed: f.get("allowed") === "yes" } : null;
-}
-/** Records it once. True when something new was said. */
-export async function sayWork(env: Env, documentId: number, shareId: string, s: Said): Promise<boolean> {
-  const j = await workBehind(env, documentId); if (!j) return false; const now = await signOffOf(env, j.id), ctx = { actorEmail: null, contract: "document.share", contractVersion: 1 }, base = { jobId: j.id, documentId, shareId };
-  if (s.say === "happy") { if (now.signedBy !== null) return false; await noteOnJob(env, "job.signed_off", { ...base, name: s.name }, ctx); return true; }
-  if (s.say === "show") { if (now.show === s.allowed || (await eventsAbout(env, "job.show_said", "jobId", j.id)).length >= MOST_SHOW || !(await seenPhotos(env, j.id)).after.length) return false; await noteOnJob(env, "job.show_said", { ...base, allowed: s.allowed }, ctx); return true; }
-  if (now.problems.length >= MOST_PROBLEMS || now.problems.some((p) => p.note === s.note)) return false;
-  const held = await proposeCapability(env, { capability: "job.snag_raise", payload: { jobId: j.id, note: s.note }, transcript: `[from the customer's page] ${s.note}`, source: "customer", interpreter: "customer-page" });
-  if (held.status !== "held") return false; await noteOnJob(env, "job.signoff_problem", { ...base, note: s.note, actionId: held.actionId }, ctx); return true;
 }
 /** For the owner's phone (push.ts). */
 export async function workNews(env: Env, documentId: number, s: Said): Promise<{ title: string; body: string; jobId: number } | null> {

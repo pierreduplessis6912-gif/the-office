@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2027-01-01 (against `worker/src/engine/sign-off.ts`, `worker/src/work-page.ts`, `tools/engine-sign-off.test.js` and `app/test/finished_work_test.dart`). **Owns:** `worker/src/engine/sign-off.ts`, `worker/src/engine/sign-off-capability.ts`, `worker/src/engine-work.ts`, `worker/src/work-page.ts`, `app/lib/data/sign_off.dart`, `app/lib/features/finished/finished_card.dart`, `app/lib/features/finished/post_page.dart`, `app/lib/features/finished/post_picture.dart`.
+> **Status:** unaudited. **Verified:** 2027-01-01 (against `worker/src/engine/sign-off.ts`, `worker/src/work-page.ts`, `tools/engine-sign-off.test.js` and `app/test/finished_work_test.dart`). **Owns:** `worker/src/engine/sign-off.ts`, `worker/src/engine/sign-off-capability.ts`, `worker/src/engine/sign-off-door.ts`, `worker/src/engine-work.ts`, `worker/src/work-page.ts`, `app/lib/data/sign_off.dart`, `app/lib/features/finished/finished_card.dart`, `app/lib/features/finished/post_page.dart`, `app/lib/features/finished/post_picture.dart`.
 
 # Finished work: the sign-off, the rating and the post
 

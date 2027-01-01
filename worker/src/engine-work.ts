@@ -1,6 +1,7 @@
 // THE DOOR TO THE PAGE OF FINISHED WORK, behind the link of the job's invoice or quotation (engine-print.ts opens the link; engine/sign-off.ts has the rules; work-page.ts draws it). It is one more part of the same link, so stopping the link stops it too.
 import type { PrintModel } from "./engine/print";
-import { readSaid, sayWork, workPage, workPhoto, type Said } from "./engine/sign-off";
+import { sayWork } from "./engine/sign-off-door";
+import { readSaid, workPage, workPhoto, type Said } from "./engine/sign-off";
 import { officeSite } from "./made-with";
 import type { Env } from "./types";
 import { workHtml } from "./work-page";
