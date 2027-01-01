@@ -1,23 +1,18 @@
 {
- "commit": "f08d54e",
- "when": "2027-01-01T13:44:15.644301+00:00",
+ "commit": "460edb4",
+ "when": "2027-01-01T13:49:26.074630+00:00",
  "analyze": "success",
  "analyze_errors": 0,
  "analyze_error_lines": [],
- "tests": "failure",
- "failing_lines": [
-  "::group::\u274c /home/runner/work/the-office/the-office/app/test/rating_link_test.dart: their own business is found on the map, the link is pasted and saved (failed)",
-  "Expected: a string starting with 'Sample Floors'",
-  "Actual: <null>",
-  "Which: not an <Instance of 'String'>"
- ],
+ "tests": "success",
+ "failing_lines": [],
  "test_tail": [
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Approve reaches the engine, says it is recorded and the action leaves the list",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: Decline reaches the engine and nothing is recorded",
   "\u2705 /home/runner/work/the-office/the-office/app/test/pending_room_test.dart: a refusal is shown in the engine's words and the action stays listed",
   "::endgroup::",
   "",
-  "::error::1114 tests passed, 1 failed."
+  "\ud83c\udf89 1115 tests passed."
  ],
- "build": "skipped"
+ "build": "success"
 }
