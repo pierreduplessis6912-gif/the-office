@@ -940,6 +940,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. The post](docs/decisions/sign-off.md) (new)
 - [4. Not built](docs/decisions/sign-off.md) (new)
 
+### [marketing-page](docs/decisions/marketing-page.md): Marketing: every finished job, the stop on the path, and what a post brings in (5 sections, listed 2027-01-01)
+
+- [1. What Pierre decided](docs/decisions/marketing-page.md) (new)
+- [2. The Marketing page](docs/decisions/marketing-page.md) (new)
+- [3. The stop on the path](docs/decisions/marketing-page.md) (new)
+- [4. The link in a post, and who asked](docs/decisions/marketing-page.md) (new)
+- [5. Not built](docs/decisions/marketing-page.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

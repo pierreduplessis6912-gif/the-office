@@ -1,4 +1,4 @@
-// Everybody from quote to paid on one line (docs/decisions/quote-to-paid.md; Pierre, 2026-12-31, of the drawing: "I like that alot"). What is still to come stands on top; under it six stops with who is there. A stop opens under the finger, and a customer opens their own path (after_yes_page.dart), on the one thing to do next.
+// Everybody from quote to paid on one line (docs/decisions/quote-to-paid.md; Pierre, 2026-12-31, of the drawing: "I like that alot"). What is still to come stands on top; under it the stops, Marketing the last of them, with who is there. A stop opens under the finger, and a customer opens their own path (after_yes_page.dart), on the one thing to do next.
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
@@ -8,12 +8,14 @@ import '../../core/ui/room_page.dart' show RoomActions;
 import '../../data/quote_draft.dart' show QuoteDraftApi;
 import '../../data/quote_path.dart';
 import '../../engine/engine_api.dart';
+import '../../engine/job_page.dart' show openJob;
 import '../../slice_model.dart' show randFromMinor;
 import 'after_yes_page.dart';
 import 'quote_maker_page.dart';
 
 class QuotePathList extends StatefulWidget {
-  const QuotePathList({super.key, required this.api});
+  const QuotePathList({super.key, required this.api, this.post});
+  final Widget Function(int jobId)? post;
   final EngineApi api;
 
   @override
@@ -58,6 +60,15 @@ class _QuotePathListState extends State<QuotePathList> with ReloadOnChange<Quote
     if (mounted) await _read();
   }
 
+  /// A quote opens its own path; a finished job its post when it may be shown, otherwise the job.
+  Future<void> _who(OnPath w) async {
+    final job = w.jobId, post = widget.post;
+    if (job == null) return _go(AfterYesPage(api: widget.api, quotationId: w.quotationId));
+    if (w.act != null && post != null) return _go(post(job));
+    await openJob(context, widget.api, job);
+    if (mounted) await _read();
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _path;
@@ -73,7 +84,7 @@ class _QuotePathListState extends State<QuotePathList> with ReloadOnChange<Quote
           if (_failed) const Padding(padding: EdgeInsets.only(top: 6), child: Text('This is from before: it could not be read again just now.', style: TextStyle(fontSize: 14, color: OfficeColors.care))),
           const SizedBox(height: 14),
           if (widget.api is QuoteDraftApi) RoomActions([('New quote', () => _go(QuoteMakerPage(api: widget.api)))]),
-          for (final (i, s) in p.stops.indexed) _Stop(stop: s, first: i == 0, last: i == p.stops.length - 1, open: _open == s.stop, onTap: () => setState(() { _chose = true; _open = _open == s.stop ? null : s.stop; }), onWho: (w) => _go(AfterYesPage(api: widget.api, quotationId: w.quotationId))),
+          for (final (i, s) in p.stops.indexed) _Stop(stop: s, first: i == 0, last: i == p.stops.length - 1, open: _open == s.stop, onTap: () => setState(() { _chose = true; _open = _open == s.stop ? null : s.stop; }), onWho: _who),
         ],
       ]),
     );
@@ -89,7 +100,7 @@ class _Stop extends StatelessWidget {
 
   /// Who is there, the one that waits for the person first.
   String get _under {
-    if (stop.who.isEmpty) return 'Nobody';
+    if (stop.who.isEmpty) return stop.stop == 'marketing' ? 'Finished jobs come here by themselves' : 'Nobody';
     final w = stop.who.first;
     if (w.act != null) return '${w.customer}: ${plain(w.says).toLowerCase()}';
     return stop.count == 1 ? w.customer : '${w.customer} and ${stop.count - 1} more';
@@ -105,7 +116,7 @@ class _Stop extends StatelessWidget {
         Semantics(
           button: stop.count > 0,
           expanded: open,
-          label: '${stop.name}, ${stop.count}${waits ? ', ${stop.waits} to do' : ''}, ${randFromMinor(stop.amountMinor)}',
+          label: '${stop.name}, ${stop.count}${waits ? ', ${stop.waits} to do' : ''}${stop.stop == 'marketing' ? '' : ', ${randFromMinor(stop.amountMinor)}'}',
           excludeSemantics: true,
           child: InkWell(
             key: Key('path-stop-${stop.stop}'),
@@ -128,7 +139,7 @@ class _Stop extends StatelessWidget {
                     if (!open) Text(_under, key: Key('path-under-${stop.stop}'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: waits ? OfficeColors.care : OfficeColors.quiet)),
                   ]),
                 ),
-                if (stop.count > 0) Padding(padding: const EdgeInsets.only(left: 8), child: Text(randFromMinor(stop.amountMinor), style: const TextStyle(fontSize: 16, fontFeatures: <FontFeature>[FontFeature.tabularFigures()]))),
+                if (stop.count > 0 && stop.stop != 'marketing') Padding(padding: const EdgeInsets.only(left: 8), child: Text(randFromMinor(stop.amountMinor), style: const TextStyle(fontSize: 16, fontFeatures: <FontFeature>[FontFeature.tabularFigures()]))),
               ]),
             ),
           ),
@@ -138,7 +149,7 @@ class _Stop extends StatelessWidget {
             padding: const EdgeInsets.only(left: 46, bottom: 8),
             child: Column(children: [
               for (final w in stop.who) _Who(w: w, onTap: () => onWho(w)),
-              if (stop.count > stop.who.length) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('And ${stop.count - stop.who.length} more, in the list of quotes.', style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
+              if (stop.count > stop.who.length) Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text('And ${stop.count - stop.who.length} more, ${stop.stop == 'marketing' ? 'under Rooms, Marketing' : 'in the list of quotes'}.', style: const TextStyle(fontSize: 14, color: OfficeColors.quiet))),
             ]),
           ),
       ]),
@@ -158,7 +169,7 @@ class _Who extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InkWell(
-        key: Key('path-who-${w.quotationId}'),
+        key: Key(w.jobId == null ? 'path-who-${w.quotationId}' : 'path-job-${w.jobId}'),
         onTap: onTap,
         child: Container(
           constraints: const BoxConstraints(minHeight: 60),
@@ -168,7 +179,7 @@ class _Who extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 Text(w.customer, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
-                Text('${plain(w.says)}, ${randFromMinor(w.amountMinor)}', style: TextStyle(fontSize: 14, color: w.act == null ? OfficeColors.quiet : OfficeColors.care)),
+                Text(w.jobId == null ? '${plain(w.says)}, ${randFromMinor(w.amountMinor)}' : plain(w.says), style: TextStyle(fontSize: 14, color: w.act == null ? OfficeColors.quiet : OfficeColors.care)),
               ]),
             ),
             const SizedBox(width: 10),

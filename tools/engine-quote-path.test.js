@@ -10,9 +10,9 @@ module.exports = kit.guard('quote to paid', async ({ check }) => {
   const today = eng.capabilities.businessToday(), day = (n) => new Date(Date.parse(`${today}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
   const cust = async (name) => (await facts.recordParty(w.env, { kind: 'person', name, roles: ['customer'] }, CTX)).id, lines = (minor) => [{ description: 'Floor fitted', quantityMilli: 1000, unit: null, unitPriceMinor: minor, taxBp: 1500 }], gross = (minor) => money.documentTotals(lines(minor)).grossMinor;
   const quote = async (who, minor, on = today, more = {}) => (await doIt('quotation.create', { partyId: who, issuedOn: on, currency: 'ZAR', lines: lines(minor), ...more })).documentId;
-  const at = (p, name) => p.stops.flatMap((s) => s.who.filter((x) => x.customer === name).map((x) => ({ ...x, where: s.stop })));
+  const at = (p, name) => p.stops.filter((s) => s.stop !== 'marketing').flatMap((s) => s.who.filter((x) => x.customer === name).map((x) => ({ ...x, where: s.stop })));
 
-  check(JSON.stringify((await read()).stops.map((s) => [s.stop, s.count])) === '[["yes",0],["deposit",0],["material",0],["work",0],["last",0],["paid",0]]', 'with no quotes the six stops stand empty');
+  check(JSON.stringify((await read()).stops.map((s) => [s.stop, s.count])) === '[["yes",0],["deposit",0],["material",0],["work",0],["last",0],["paid",0],["marketing",0]]', 'with no quotes the seven stops stand empty, Marketing too');
   const ward = await cust('Mr Ward'), q = await quote(ward, 1000000), whole = gross(1000000);
   await quote(await cust('Dube'), 500000, day(-12)); await quote(await cust('Old one'), 900000, day(-70)); await quote(await cust('Ran out'), 300000, day(-20), { validUntil: day(-3) }); await quote(await cust('Long over'), 700000, day(-40), { validUntil: day(-20) });
   let p = await read(), me = at(p, 'Mr Ward');

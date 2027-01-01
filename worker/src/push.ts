@@ -5,6 +5,7 @@ import { getRoleCapabilities, getSessionToken, readSessionPayload } from "./auth
 import { forgetPush, pushDevices, recordDevice, savePush } from "./devices";
 import { permissionsFor, type EnginePermission } from "./engine/permissions";
 import { saidYes } from "./engine/quote-door";
+import { askNews, type PostAsk } from "./engine/post-ask";
 import { workNews, type Said } from "./engine/sign-off";
 import { paidNews } from "./engine/pay-claims";
 import type { Env } from "./types";
@@ -96,6 +97,8 @@ export async function tellOfWork(env: Env, documentId: number, said: Said): Prom
   if (!account(env)) return 0;
   const n = await workNews(env, documentId, said); return n ? tell(env, "job.manage", { title: n.title, body: n.body, open: said.say === "fix" ? "approve" : "job", id: n.jobId }) : 0;
 }
+/** Somebody asked for a quote on the page behind a post (engine/post-ask.ts). */
+export const tellOfAsk = (env: Env, a: PostAsk, jobId: number): Promise<number> => { if (!account(env)) return Promise.resolve(0); const n = askNews(a, ""); return tell(env, "quotation.manage", { ...n, open: "approve", id: jobId }); };
 /** Whether an approved action changed them. */
 export const changesBank = (action: { type: string; payload: unknown }): boolean => action.type === "engine.business.brand.set" && /"bank(Accounts|Details)"/.test(String(action.payload));
 /** The bank details customers pay into were changed: every owner hears of it, on every phone, so a change nobody meant is not found out by a customer. */

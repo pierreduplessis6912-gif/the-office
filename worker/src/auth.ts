@@ -952,6 +952,8 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "POST", path: /^\/engine\/jobs\/show$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },   // whether its photos may be shown, and that they were
   { method: "GET", path: /^\/engine\/jobs\/week$/, anyOf: ["can_know_jobs"] },   // the week, who is where
   { method: "GET", path: /^\/engine\/weather$/, anyOf: ["can_know_jobs"] },   // the coming days, and the jobs outside the rain falls on
+  { method: "GET", path: /^\/engine\/marketing$/, anyOf: ["can_know_jobs"] },   // every finished job and what was shown of it
+  { method: "GET", path: /^\/engine\/marketing\/link$/, anyOf: ["can_know_jobs"] },   // the address in a post; the door asks for the right to manage jobs as well (engine-post.ts)
   { method: "GET", path: /^\/engine\/jobs\/now$/, anyOf: ["can_know_jobs"] },   // the jobs that need somebody now; it only reads what the list of jobs holds
   { method: "GET", path: /^\/engine\/brand$/, anyOf: ["can_manage_settings"] },
   { method: "GET", path: /^\/engine\/business\/place$/, anyOf: ["can_manage_settings"] },

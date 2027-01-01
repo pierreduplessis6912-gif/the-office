@@ -49,6 +49,8 @@ import { adminTargetBusiness, callBusiness, forwardToBusiness, routeRequest } fr
 import { isBusinessId, lookupAccessForEmail, normaliseEmail } from "./directory";
 import { answerShort, expand, isShortPath } from "./short-links";
 import { cardOff, expandCard, isCardPath } from "./card-link";
+import { expandPost, isPostPath } from "./post-link";
+import { handleMarketing, handlePostLink, handlePublicPost, isPublicPost } from "./engine-post";
 import { handlePlace } from "./map-place";
 import { handleCardDoor, handleCardPhoto, handlePublicCard, isCardDoor, isCardPhotoDoor, isPublicCard } from "./engine-card";
 import { handleJoinPost, handleSignupPost, handleUnknownAccount, maybeHandoverPage } from "./signup";
@@ -57,7 +59,7 @@ import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
 import { handleSignInExchange, handleStepUpExchange, handleStepUpStart, signedInRedirect, stepUpCallback } from "./signin";
 import { listDevices, revokeAllDevices, revokeDevice } from "./devices";
-import { changesBank, handlePush, isPushDoor, tellBankChanged, tellSaidPaid, tellOfWork, tellSaidYes } from "./push";
+import { changesBank, handlePush, isPushDoor, tellBankChanged, tellSaidPaid, tellOfAsk, tellOfWork, tellSaidYes } from "./push";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
 import { runGuarded } from "./frontdoor";
@@ -518,12 +520,16 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if ((request.method === "GET" || (request.method === "POST" && (url.searchParams.has("choose") || url.searchParams.has("paid") || url.searchParams.get("work") === "1"))) && /^\/engine\/share\/[A-Za-z0-9_-]+\/pdf$/.test(url.pathname)) return handleSharedPage(env, url, request.headers.get("User-Agent"), { method: request.method, short: request.headers.get("X-Short-Link"), said: (id) => ctx.waitUntil(tellSaidYes(env, id).catch(() => 0)), form: () => request.formData(), paid: (id) => ctx.waitUntil(tellSaidPaid(env, id).catch(() => 0)), work: (id, said) => ctx.waitUntil(tellOfWork(env, id, said).catch(() => 0)) });
     // The business card, opened by its own address (card-link.ts): no sign-in, and only what the business chose to show (engine-card.ts).
     if (request.method === "GET" && isPublicCard(url.pathname)) return handlePublicCard(env, url);
+    // The page behind a post of finished work (post-link.ts): no sign-in; only photos the customer agreed to, and a request for a quote (engine-post.ts).
+    if ((request.method === "GET" || request.method === "POST") && isPublicPost(url.pathname)) return handlePublicPost(request, env, url, (a, jobId) => ctx.waitUntil(tellOfAsk(env, a, jobId).then(() => undefined, () => undefined)));
     if (url.pathname === "/channels/sms") return handleSms(request, env);   // the provider's own calls: signed, checked by the door itself (engine/sms.ts)
     if (url.pathname === "/channels/whatsapp") return handleWhatsapp(request, env);   // Meta's own calls: signed, checked by the door itself (engine/whatsapp.ts)
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
+      if (request.method === "GET" && url.pathname === "/engine/marketing") return handleMarketing(env, { email: engineMember.email, caps: engineMember.caps });   // every finished job, and what was shown of it (engine-post.ts)
+      if (request.method === "GET" && url.pathname === "/engine/marketing/link") return handlePostLink(env, url, { email: engineMember.email, caps: engineMember.caps });   // the address in a post (engine-post.ts)
       if (request.method === "GET" && isCardDoor(url.pathname)) return handleCardDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // the business card and its address (engine-card.ts)
       if (url.pathname === "/engine/problem" && request.method === "POST") return handleProblem(request, env);   // a screen that broke says so itself, with nothing of the business in it (app-problems.ts)
       if (request.method === "GET" && url.pathname === "/engine/business/place") return handlePlace(url, { email: engineMember.email, caps: engineMember.caps }, async () => (await businessProfile(env)).mapPin ?? null);   // the spot a pasted map link stands for, and streets while somebody types (map-place.ts, map-suggest.ts)
@@ -4323,6 +4329,10 @@ export default {
     if (isCardPath(new URL(request.url).pathname)) {
       const card = await expandCard(request, env), opened = card === null ? null : await answerRequest(card, env, ctx);
       return opened?.ok ? opened : cardOff(env);
+    }
+    if (isPostPath(new URL(request.url).pathname)) {
+      const post = await expandPost(request, env), opened = post === null ? null : await answerRequest(post, env, ctx);
+      return opened && (opened.ok || opened.status === 303 || opened.status === 422) ? opened : cardOff(env);
     }
     return answerRequest(request, env, ctx);
   },

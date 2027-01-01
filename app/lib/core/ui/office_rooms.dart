@@ -18,6 +18,6 @@ class RoomWays {
 typedef RoomBuilder = Widget Function(EngineApi api, RoomWays ways);
 
 class OfficeRooms {
-  const OfficeRooms({required this.people, required this.quotes, required this.jobs, required this.money, required this.stock, required this.inbox, required this.attention, required this.settings});
-  final RoomBuilder people, quotes, jobs, money, stock, inbox, attention, settings;
+  const OfficeRooms({required this.people, required this.quotes, required this.jobs, required this.marketing, required this.money, required this.stock, required this.inbox, required this.attention, required this.settings});
+  final RoomBuilder people, quotes, jobs, marketing, money, stock, inbox, attention, settings;
 }

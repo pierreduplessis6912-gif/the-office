@@ -44,6 +44,7 @@ List<AttentionEntry> itemsFor(EmberKind kind, List<AttentionEntry> attention) =>
 
 const Map<String, Set<String>> _roomKinds = <String, Set<String>>{
   'jobs': _jobKinds,
+  'marketing': <String>{'work_show'},
   'quotes': <String>{'quote_expired', 'quote_chosen', 'quote_won', 'balance_to_invoice'},
   'money': <String>{'invoice_late', 'bill_overdue', 'bill_due_soon', 'payment_said'},
   'stock': <String>{'stock_low', 'delivery_problem'},
@@ -51,4 +52,4 @@ const Map<String, Set<String>> _roomKinds = <String, Set<String>>{
 };
 
 /// How much waits in a room, for the number on its tile. An item counts in one room.
-int waitsIn(String room, List<AttentionEntry> attention) => attention.where((a) => a.kind == 'quote_won' && a.jobId != null ? room == 'jobs' : _roomKinds[room]?.contains(a.kind) ?? false).length;
+int waitsIn(String room, List<AttentionEntry> attention) => attention.where((a) => a.kind == 'work_show' ? room == 'marketing' : a.kind == 'quote_won' && a.jobId != null ? room == 'jobs' : _roomKinds[room]?.contains(a.kind) ?? false).length;

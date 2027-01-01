@@ -986,8 +986,8 @@ export async function addDeliveryPhoto(env: Env, input: LaterPhoto, ctx: Ctx): P
 }
 
 /** What was said of finished work, and that it was shown (sign-off.ts has the rules): events only, no figure changes. */
-export async function noteOnJob(env: Env, type: "job.signed_off" | "job.signoff_problem" | "job.show_said" | "job.shown", payload: { jobId: number } & Record<string, unknown>, ctx: Ctx): Promise<{ eventId: number }> {
-  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, type === "job.signed_off" ? "job.signed_off" : type === "job.signoff_problem" ? "job.signoff_problem" : type === "job.show_said" ? "job.show_said" : "job.shown", ctx, payload) }));
+export async function noteOnJob(env: Env, type: "job.signed_off" | "job.signoff_problem" | "job.show_said" | "job.shown" | "job.post_asked", payload: { jobId: number } & Record<string, unknown>, ctx: Ctx): Promise<{ eventId: number }> {
+  return inTransaction(env, async (tx) => ({ eventId: await appendEvent(tx, type === "job.signed_off" ? "job.signed_off" : type === "job.signoff_problem" ? "job.signoff_problem" : type === "job.show_said" ? "job.show_said" : type === "job.post_asked" ? "job.post_asked" : "job.shown", ctx, payload) }));
 }
 /** A photo of a job, before, during or after the work, kept or taken off (job-photos.ts); and what is to be got locally for a quotation (local-choice.ts). Each is the member's own act; no figure changes. */
 export async function setJobPhoto(env: Env, v: JobPhotoAct, ctx: Ctx): Promise<{ eventId: number }> {

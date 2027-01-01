@@ -114,6 +114,7 @@ const HINTS: Record<string, string> = {
   "weather.find": "params {on?: YYYY-MM-DD}: the weather at the business for the coming days from MET Norway, and which jobs outside the rain falls on, with a dry day for each.",
   "job.signoff": "params {jobId}: what the customer said of the finished work: signed off by whom, what is not right, whether the photos may be shown, and the words for a post.",
   "jobs.week": "params {from?: YYYY-MM-DD}: the week, who is where: the people, their jobs and days off, the rain, and the jobs with no day yet.",
+  "marketing.list": "no params: every finished job with where it stands for marketing (may be shown, still to ask, shown and where), and what the posts brought in: who asked for a quote, quotations, money paid.",
   "jobs.now": "no params: the jobs that need somebody now: to answer (is it finished, no day yet, a snag, material on its way), late, and today.",
   "quotes.path": "no params: everybody from quote to paid, by where they stand (waiting for a yes, the deposit, the material, the work, the last payment, paid this month), with what is still to come and who waits for somebody.",
   "quotes.next": "params {quotationId, percent? or amountMinor?}: what comes after a customer's yes: the deposit and what it comes to, the invoices made from the quotation, what is still to be invoiced, and the job.",

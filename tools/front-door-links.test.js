@@ -54,6 +54,17 @@ module.exports = kit.guard('front door links', async ({ check }) => {
   check((await call(found[0] + '/picture')).headers.get('Content-Type') === 'image/png', 'and it has a short address of its own');
   await propose('business.profile.set', { legalName: 'Renamed Floors' }); await call(img, robot); check(kept().length === 3, 'when what is on it changes, a new one is drawn');
 
+  // ---- the page behind a post of finished work: opened and answered by a stranger ----
+  await propose('job.create', { partyId: 1, description: 'Vinyl in the lounge' }); const done = ((await json(await call('/engine/jobs?status=any', { headers: me }))).result?.jobs ?? []).find((x) => x.description === 'Vinyl in the lounge'); await propose('job.complete', { jobId: done.id });
+  const shotForm = new FormData(); shotForm.set('photo', new Blob([new Uint8Array([255, 216, 255, 7])], { type: 'image/jpeg' }), 'after.jpg'); shotForm.set('intent', 'evidence');
+  const keptShot = await json(await app.default.fetch(new Request('https://office.example/engine/capture/photo', { method: 'POST', headers: me, body: shotForm }), env, ctx)); await call('/engine/jobs/photo', { method: 'POST', headers: me, body: { jobId: done.id, photoId: keptShot.captureId, of: 'after' } });
+  await call('/engine/jobs/show', { method: 'POST', headers: me, body: { jobId: done.id, allowed: true } });
+  const post = (await json(await call(`/engine/marketing/link?jobId=${done.id}&where=facebook`, { headers: me }))).result?.url ?? '', postAt = post ? new URL(post).pathname : '/p/none', seenPost = await call(postAt), postSays = await seenPost.text();
+  check(seenPost.status === 200 && /Ask for a quote/.test(postSays) && (await call(`${postAt}/1`)).headers.get('Content-Type') === 'image/jpeg' && (await call(`${postAt}/0`)).status === 404, `a stranger opens the page of a post, with its photo (${seenPost.status} ${postAt})`);
+  const wants = await app.default.fetch(new Request(`https://office.example${postAt}`, { method: 'POST', headers: { 'User-Agent': 'Mozilla/5.0 Chrome/126.0' }, body: new URLSearchParams({ name: 'Thandi', phone: '082 555 0123', need: 'A bedroom' }) }), env, ctx), leads = ((await json(await call('/actions/pending', { headers: me }))).pending || []).filter((a) => a.type === 'engine.lead.create');
+  check(wants.status === 303 && wants.headers.get('Location') === `${postAt}/asked` && (await call(`${postAt}/asked`)).status === 200 && leads.length === 1 && /Post on Facebook/.test(JSON.stringify(leads[0])), `what they ask waits for approval and says which post (${wants.status} ${leads.length})`);
+  const market = (await json(await call('/engine/marketing', { headers: me }))).result; check(market?.total.looked === 1 && market.total.asked === 1 && (await call('/engine/marketing')).status === 401 && (await call(`/engine/post/${done.id}/facebook/pdf?at=${postAt}`)).status === 403, `counted in the app, and closed to a stranger without the address (${JSON.stringify(market?.total)})`);
+
   // ---- a quotation: her page, its photo and her choice, all the way through the front door ----
   const form = new FormData(); form.set('photo', new Blob([new Uint8Array([255, 216, 255, 1])], { type: 'image/jpeg' }), 'a.jpg'); form.set('intent', 'show');
   const up = await json(await app.default.fetch(new Request('https://office.example/engine/capture/photo', { method: 'POST', headers: me, body: form }), env, ctx)), photoId = up.captureId;

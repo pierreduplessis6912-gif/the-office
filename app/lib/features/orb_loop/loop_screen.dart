@@ -318,6 +318,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
         RoomEntry('Money', () => _room(r.money), icon: Icons.account_balance_wallet_outlined, note: 'Invoices, bills, bank, books', waits: waitsIn('money', _attention)),
         RoomEntry('Stock', () => _room(r.stock), icon: Icons.inventory_2_outlined, note: 'Items, orders, deliveries', waits: waitsIn('stock', _attention)),
         RoomEntry('People', () => _room(r.people), icon: Icons.people_outline, note: 'Customers, suppliers, leads'),
+        RoomEntry('Marketing', () => _room(r.marketing), icon: Icons.campaign_outlined, note: 'Finished jobs, posts, who asked', waits: waitsIn('marketing', _attention)),
       ] else if (api is StockApi)
         RoomEntry('Stock', _stock, icon: Icons.inventory_2_outlined, note: 'Levels, history, counts'),
       if (api is PapersApi) RoomEntry('Papers', _papers, icon: Icons.photo_camera_outlined, note: 'A slip, a bill, a delivery note'),

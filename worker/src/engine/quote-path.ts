@@ -1,4 +1,4 @@
-// FROM QUOTE TO PAID, EVERYBODY ON ONE LINE (docs/decisions/quote-to-paid.md). Pierre, 2026-12-31: "Did we ever look at the path from quote to final payment?", and of the drawing: "I like that alot". Six stops: waiting for a yes, the deposit, the material, the work, the last payment, paid this month. Where somebody stands is DERIVED from the quote, its invoices, its orders and its job, the same way as on the page of one quote; nothing is stored, and nobody moves anybody along by hand.
+// FROM QUOTE TO PAID, EVERYBODY ON ONE LINE (docs/decisions/quote-to-paid.md). Pierre, 2026-12-31: "Did we ever look at the path from quote to final payment?", and of the drawing: "I like that alot". Six stops: waiting for a yes, the deposit, the material, the work, the last payment, paid this month. And one beside the money (2027-01-01, "marketing gets a spot on the path as well, even if no marketing was done its still there"): every job that was finished lately, whatever was paid of it (marketing.ts). Where somebody stands is DERIVED from the quote, its invoices, its orders and its job, the same way as on the page of one quote; nothing is stored, and nobody moves anybody along by hand.
 import type { Env } from "../types";
 import type { ReadCapability } from "./capabilities";
 import { isEffective } from "./ledger";
@@ -8,14 +8,15 @@ import { claimsWaiting } from "./pay-claims";
 import { allQuotations } from "./quotations";
 import { invoicesOf, jobOf, knownNumber, wonWaiting } from "./won";
 import { jobOrThrow } from "./jobs";
+import { onPath } from "./marketing";
 import { lastDay, nextDay, todayHere } from "./job-days";
 
 const many = async <T>(env: Env, sql: string, ...b: unknown[]): Promise<T[]> => ((await env.OFFICE_DB.prepare(sql).bind(...b).all<T>()).results ?? []);
 /** A quote nobody answered is quiet after a week, and left out after sixty days: it is on the list of quotes, and no longer on its way. */
 const QUIET_DAYS = 7, OLD_DAYS = 60, SHOWN = 60;
-export const STOPS = ["yes", "deposit", "material", "work", "last", "paid"] as const;
+export const STOPS = ["yes", "deposit", "material", "work", "last", "paid", "marketing"] as const;
 export type Stop = (typeof STOPS)[number];
-export interface OnPath { quotationId: number; number: number; customer: string; stop: Stop; /** For a yes: the quote. For paid: what came in. Otherwise what is still to come. */ amountMinor: number; says: string; /** It waits for the person, and the words of the button. */ act: string | null; days: number }
+export interface OnPath { quotationId: number; number: number; customer: string; stop: Stop; /** For a yes: the quote. For paid: what came in. Otherwise what is still to come. */ amountMinor: number; says: string; /** It waits for the person, and the words of the button. */ act: string | null; days: number; /** At Marketing it is about a job, and no amount. */ jobId?: number }
 export interface QuotePath { toComeMinor: number; ifAllYesMinor: number; stops: Array<{ stop: Stop; count: number; amountMinor: number; waits: number; who: OnPath[] }> }
 
 const between = (a: string, b: string): number => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
@@ -43,7 +44,8 @@ async function read(env: Env, today: string): Promise<QuotePath> {
     else if (w.what === "finish") await put("work", w.to === today ? "Last day today" : "Its day is over", "Finished?"); else await put("work", w.from === undefined ? "Planned" : w.from <= today ? "Under way" : w.from === nextDay(today) ? "Tomorrow" : `From ${w.from}`);
   }
   const coming = out.filter((x) => x.stop !== "yes" && x.stop !== "paid");
-  return { toComeMinor: coming.reduce((t, x) => t + x.amountMinor, 0), ifAllYesMinor: out.filter((x) => x.stop === "yes").reduce((t, x) => t + x.amountMinor, 0), stops: STOPS.map((stop) => { const who = out.filter((x) => x.stop === stop).sort((a, b) => Number(b.act !== null) - Number(a.act !== null) || b.days - a.days); return { stop, count: who.length, amountMinor: who.reduce((t, x) => t + x.amountMinor, 0), waits: who.filter((x) => x.act !== null).length, who: who.slice(0, SHOWN) }; }) };
+  for (const m of await onPath(env, today)) out.push({ quotationId: 0, number: 0, customer: m.customer, stop: "marketing", amountMinor: 0, says: m.badge, act: m.state === "ready" ? m.words : null, days: between(m.on || today, today), jobId: m.jobId });
+  return { toComeMinor: coming.reduce((t, x) => t + x.amountMinor, 0), ifAllYesMinor: out.filter((x) => x.stop === "yes").reduce((t, x) => t + x.amountMinor, 0), stops: STOPS.map((stop) => { const who = out.filter((x) => x.stop === stop).sort((a, b) => Number(b.act !== null) - Number(a.act !== null) || (stop === "marketing" ? a.days - b.days : b.days - a.days)); return { stop, count: who.length, amountMinor: who.reduce((t, x) => t + x.amountMinor, 0), waits: who.filter((x) => x.act !== null).length, who: who.slice(0, SHOWN) }; }) };
 }
 
 export const quotesPath: ReadCapability<Record<string, never>> = {

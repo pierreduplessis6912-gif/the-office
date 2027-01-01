@@ -12,21 +12,21 @@ Map<String, Object?> _who(int id, String name, int minor, String says, [String? 
 Map<String, Object?> _stop(String stop, List<Map<String, Object?>> who) => <String, Object?>{'stop': stop, 'count': who.length, 'amountMinor': who.fold<int>(0, (t, w) => t + (w['amountMinor']! as int)), 'waits': who.where((w) => w['act'] != null).length, 'who': who};
 
 class _Api extends FixtureEngineApi implements QuotePathApi {
-  _Api({this.ok = true}) : super(engineResponsesFrom(engineFixtureJson));
-  final bool ok;
+  _Api({this.ok = true, this.finished = true}) : super(engineResponsesFrom(engineFixtureJson));
+  final bool ok, finished;
 
   @override
   Future<EngineResponse> quotePath() async => !ok
       ? const EngineResponse(500, <String, Object?>{'error': 'x'})
       : EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{
           'toComeMinor': 2820000, 'ifAllYesMinor': 8930000,
-          'stops': <Object?>[_stop('yes', [_who(1, 'Bon Hotel', 8930000, '3 days')]), _stop('deposit', [_who(2, 'Mr Ward', 2256000, 'They say they paid', 'Is it in?')]), _stop('material', []), _stop('work', [_who(3, 'James', 564000, 'From 2027-01-05')]), _stop('last', []), _stop('paid', [])],
+          'stops': <Object?>[_stop('yes', [_who(1, 'Bon Hotel', 8930000, '3 days')]), _stop('deposit', [_who(2, 'Mr Ward', 2256000, 'They say they paid', 'Is it in?')]), _stop('material', []), _stop('work', [_who(3, 'James', 564000, 'From 2027-01-05')]), _stop('last', []), _stop('paid', []), _stop('marketing', [if (finished) <String, Object?>{..._who(0, 'Koos', 0, 'You may show it', 'Make a post'), 'jobId': 9}])],
         }});
 }
 
 void main() {
   Future<void> open(WidgetTester t, _Api api) async {
-    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: QuotePathList(api: api))));
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: QuotePathList(api: api, post: (id) => Text('post $id')))));
     await t.pumpAndSettle();
   }
 
@@ -48,6 +48,22 @@ void main() {
     await t.tap(find.byKey(const Key('path-who-3')));
     await t.pumpAndSettle();
     expect(find.byType(AfterYesPage), findsOneWidget);
+  });
+
+  testWidgets('Marketing is always the last stop, with no money, and opens the post', (t) async {
+    t.view.physicalSize = const Size(1100, 3200);
+    addTearDown(t.view.reset);
+    await open(t, _Api(finished: false));
+    expect(words(t, 'path-under-marketing'), 'Finished jobs come here by themselves');
+    await t.pumpWidget(const SizedBox());
+    await open(t, _Api());
+    expect(words(t, 'path-under-marketing'), 'Koos: you may show it');
+    await t.tap(find.byKey(const Key('path-stop-marketing')));
+    await t.pumpAndSettle();
+    expect(find.descendant(of: find.byKey(const Key('path-job-9')), matching: find.textContaining('R0')), findsNothing);
+    await t.tap(find.byKey(const Key('path-job-9')));
+    await t.pumpAndSettle();
+    expect(find.text('post 9'), findsOneWidget);
   });
 
   testWidgets('what cannot be read is said, never shown as nothing to come', (t) async {

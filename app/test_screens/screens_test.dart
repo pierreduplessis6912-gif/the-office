@@ -424,6 +424,17 @@ final Map<String, Scene> scenes = <String, Scene>{
     await drawn();
     await c.shoot('a status');
   },
+  '135 marketing': (c) async {
+    await c.room('marketing');
+    await c.settle(20);
+    await c.shoot('ready');
+    await c.tap(find.byKey(const Key('marketing-1')));
+    await c.settle(20);
+    await c.shoot('not yet');
+    await c.tap(find.byKey(const Key('marketing-2')));
+    await c.settle(20);
+    await c.shoot('shown');
+  },
   '128 the weather': (c) async {
     await c.room('weather');
     await c.settle(10);

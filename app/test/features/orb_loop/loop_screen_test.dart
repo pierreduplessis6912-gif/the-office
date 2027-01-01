@@ -135,7 +135,7 @@ void main() {
   testWidgets('Rooms has the six rooms and what comes in, each opens, and a line on Today leads to its whole room', (t) async {
     phone(t);
     Widget page(String name) => Scaffold(body: Text('The $name room'));
-    final rooms = OfficeRooms(people: (_, w) => page('people'), quotes: (_, w) => page('quotes'), jobs: (_, w) => page('jobs'), money: (_, w) => page('money'), stock: (_, w) => page('stock'), inbox: (_, w) => page('inbox'), attention: (_, w) => page('attention'), settings: (_, w) => page('settings'));
+    final rooms = OfficeRooms(people: (_, w) => page('people'), quotes: (_, w) => page('quotes'), jobs: (_, w) => page('jobs'), marketing: (_, w) => page('marketing'), money: (_, w) => page('money'), stock: (_, w) => page('stock'), inbox: (_, w) => page('inbox'), attention: (_, w) => page('attention'), settings: (_, w) => page('settings'));
     await t.pumpWidget(host(FakeApi(), rooms: rooms));
     await t.pumpAndSettle();
     await t.tap(barRooms);

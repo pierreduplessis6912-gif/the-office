@@ -55,6 +55,7 @@ import 'features/glossary/glossary_page.dart';
 import 'features/finished/show_work.dart';
 import 'features/insight/insight_page.dart';
 import 'features/jobs/jobs_page.dart';
+import 'features/marketing/marketing_page.dart';
 import 'features/money/aged_page.dart';
 import 'features/money/money_page.dart';
 import 'features/orb_loop/approvals_page.dart';
@@ -188,6 +189,7 @@ GoDoor pageDoor(EngineApi api, OfficeRooms rooms, FoundDoor found) => (OrbGo go)
         'debtors' || 'creditors' => AgedPage(api: api, door: found, owe: key == 'creditors', from: 'Back'),
         'people' || 'customers' || 'suppliers' || 'leads' || 'cases' => room(rooms.people),
         'quotes' || 'path' => room(rooms.quotes),
+        'marketing' => room(rooms.marketing),
         'jobs' || 'jobs_now' || 'week' || 'off' || 'assets' => room(rooms.jobs),
         'invoices' || 'bills' || 'expenses' || 'payments' || 'credits' => room(rooms.money),
         'the_bank' => RoomPage(name: 'The bank', from: 'Back', tabs: [RoomTab('the_bank', 'The bank', (_) => BankRoom(api: api))]),
@@ -218,7 +220,8 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
   void open(BuildContext c, WidgetBuilder page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: page));
   return OfficeRooms(
     people: (a, ways) => PeoplePage(api: a, door: door, addList: addList, start: ways.start),
-    quotes: (a, _) => QuotesPage(api: a, door: door),
+    quotes: (a, _) => QuotesPage(api: a, door: door, post: (id) => ShowWorkPage(api: a, jobId: id)),
+    marketing: (a, _) => MarketingPage(api: a, post: (id) => ShowWorkPage(api: a, jobId: id)),
     jobs: (a, ways) => JobsPage(api: a, door: door, start: ways.start),
     money: (a, ways) => MoneyPage(api: a, door: door, onFind: ways.find, start: ways.start, insight: (_) => _insight(a, door, 'Money')),
     stock: (a, ways) => StockRoomPage(api: a, door: door, onCount: ways.count, start: ways.start),

@@ -163,6 +163,7 @@ export const EVENT_MODEL: Record<string, { creates: FactKind | null; note: strin
   "job.signed_off": { creates: null, note: "the customer said on the page behind their link that they are happy with the finished work (sign-off.ts): their word, which changes no figure" },
   "job.signoff_problem": { creates: null, note: "the customer said there that something is not right; the snag it asks for is held and approved on its own" },
   "job.show_said": { creates: null, note: "whether the photos of a finished job may be shown to others: said by the customer on their page, or by a member who asked them" },
+  "job.post_asked": { creates: null, note: "somebody asked for a quote on the page behind a post of finished work: which post, and the lead that waits for approval; never their name or number" },
   "job.shown": { creates: null, note: "a post of a finished job was handed to the phone's share screen: where, and which photos" },
   "job.photo_added": { creates: null, note: "a photo kept with a job: before, during or after the work (job-photos.ts); it changes no figure" },
   "job.photo_removed": { creates: null, note: "a photo taken off a job; the file itself stays kept" },

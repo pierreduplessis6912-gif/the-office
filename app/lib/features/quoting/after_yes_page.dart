@@ -379,6 +379,8 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
             child: after != null
                 ? InvoiceLine(invoice: after, onLook: () => _look(after.id), onSend: () => _share(after.id), onPaid: y.mayPay && !_busy ? () => _paidIn(after) : null)
                 : y.accepted && y.leftMinor > 0 && y.started && y.mayInvoice && step != YesStep.balance ? Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('yes-balance-now'), onPressed: _busy ? null : () => _invoice('balance'), child: const Text('Invoice it now'))) : null),
+        // always there, and it holds nothing up (Pierre, 2027-01-01)
+        one('marketing', 'Marketing', done: y.marketing?.shown ?? false, now: false, note: y.marketing?.says ?? 'After the work', child: y.marketing == null ? null : Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('yes-marketing'), onPressed: _busy ? null : _openJob, child: Text(y.marketing!.ready ? 'Make a post' : 'Photos, sign-off and posts')))),
       ]),
       if (step == YesStep.done) Padding(padding: const EdgeInsets.only(top: 10), child: _button()),
     ]);

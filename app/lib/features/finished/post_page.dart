@@ -11,6 +11,7 @@ import '../../core/ui/kept_file.dart';
 import '../../core/ui/segments.dart';
 import '../../data/approvable.dart' show HeldEdits;
 import '../../data/business_card.dart' show parseCard;
+import '../../data/marketing.dart' show postLink;
 import '../../data/share_picture.dart';
 import '../../data/sign_off.dart';
 import '../../engine/engine_api.dart';
@@ -36,8 +37,11 @@ class _PostPageState extends State<PostPage> {
   bool _choosing = false, _busy = false;
   List<Uint8List> _pictures = const <Uint8List>[];
 
-  /// The address of the business card, when it is on: whoever wants a quote taps it. And where the business works.
-  String? _link, _area;
+  /// The address that goes with the post in each place, so that who asks is known to come from it; the business card when there is none. And where the business works.
+  final Map<PostPlace, String> _links = <PostPlace, String>{};
+  late final Future<void> _addresses;
+  String? _card, _area;
+  String? get _link => _links[_place] ?? _card;
   String? _said, _problem;
   final Set<PostPlace> _done = <PostPlace>{};
   final Map<int, Uint8List> _kept = <int, Uint8List>{};
@@ -48,6 +52,7 @@ class _PostPageState extends State<PostPage> {
     super.initState();
     _make();
     _readCard();
+    _addresses = _readLinks();
   }
 
   @override
@@ -66,12 +71,20 @@ class _PostPageState extends State<PostPage> {
   Future<void> _readCard() async {
     try {
       final r = await widget.api.read('/engine/card'), card = parseCard(r.status, r.body).state;
-      if (mounted && card != null) setState(() { _link = card.form.live ? card.url : null; _area = card.form.text['area']; if (_area?.trim().isEmpty ?? true) _area = null; });
+      if (mounted && card != null) setState(() { _card = card.form.live ? card.url : null; _area = card.form.text['area']; if (_area?.trim().isEmpty ?? true) _area = null; });
     } catch (_) {}   // the post is as good without it
   }
 
-  /// What goes with the picture: the words, and where Facebook and WhatsApp make a link of it, the business card.
-  String _all(PostPlace p) => <String>[_words.text.trim(), if (_link != null && p != PostPlace.instagram) 'Ask us for a quote: $_link'].where((w) => w.isNotEmpty).join('\n\n');
+  Future<void> _readLinks() async {
+    for (final p in PostPlace.values) {
+      if (p == PostPlace.instagram) continue;   // a link in its words cannot be tapped
+      final to = await postLink(widget.api, widget.work.jobId, p.name);
+      if (mounted && to != null) setState(() => _links[p] = to);
+    }
+  }
+
+  /// What goes with the picture: the words, and where Facebook and WhatsApp make a link of it, the page of this post.
+  String _all(PostPlace p) => <String>[_words.text.trim(), if (p != PostPlace.instagram && (_links[p] ?? _card) != null) 'Ask us for a quote: ${_links[p] ?? _card}'].where((w) => w.isNotEmpty).join('\n\n');
 
   Future<void> _make() async {
     final mine = ++_drawn, place = _place;
@@ -95,9 +108,11 @@ class _PostPageState extends State<PostPage> {
   }
 
   Future<void> _go() async {
-    final p = _pictures, place = _place, words = _all(place);
+    final p = _pictures, place = _place;
     if (p.isEmpty || _busy) return;
     setState(() { _busy = true; _said = null; });
+    await _addresses.timeout(const Duration(seconds: 6), onTimeout: () {});   // a quick tap still takes its own address along
+    final words = _all(place);
     await Clipboard.setData(ClipboardData(text: words));   // some of these apps leave the words out of what is shared
     final went = await widget.share(p, words, 'finished-work');
     var noted = false;

@@ -5,6 +5,7 @@ import { allJobs } from "./jobs";
 import { allProfiles, partyProfile } from "./parties";
 import { businessToday, type ReadCapability } from "./capabilities";
 import { quotationLines } from "./quotations";
+import { marketingOf } from "./marketing";
 import { claimsWaiting } from "./pay-claims";
 import { offerOf, chosenOn } from "./quote-other";
 import { sharesOf } from "./shares";
@@ -51,7 +52,7 @@ export const quotesNext: ReadCapability<NextAsk> = {
       ...(q.status === "open" ? { asked: { on: q.issuedOn, sent: links.length > 0, opened: links.some((x) => x.opens > 0), saidYes: (await chosenOn(env, q.id)) !== null, options: (await offerOf(env, q.id)).other ? 2 : 1, over: q.validUntil !== null && q.validUntil < today, mayAccept: viewer.available.has("quotation.accept") && viewer.perms.has("quotation.manage") } } : {}),
       percent, noDeposit: q.depositPercent === 0, deposit: deposit === null ? null : { grossMinor: deposit.grossMinor, restMinor: q.grossMinor - deposit.grossMinor }, depositNot: why,
       leftMinor: Math.max(0, left), invoices: money ? await Promise.all(made.map(async (i) => { const s = await sharesOf(env, i.id); return { id: i.id, number: i.number, part: i.part, percent: i.percent, grossMinor: i.grossMinor, outstandingMinor: i.outstandingMinor, credited: i.creditedMinor >= i.grossMinor, sent: s.length > 0, opened: s.some((x) => x.opens > 0), said: ((c) => c && { actionId: c.actionId, on: c.at.slice(0, 10), proof: c.photoId !== null })(claims.find((c) => c.documentId === i.id)) ?? null }; })) : null, started: stands,
-      job: job === null || job.status === "cancelled" ? null : { id: job.id, description: job.description, scheduledOn: job.scheduledOn, endsOn: job.endsOn, weekends: job.weekends, days: job.days.length, who: job.assigneeName, done: job.markedDone || job.status === "done" }, cancelledJob: job?.status === "cancelled",
+      job: job === null || job.status === "cancelled" ? null : { id: job.id, description: job.description, scheduledOn: job.scheduledOn, endsOn: job.endsOn, weekends: job.weekends, days: job.days.length, who: job.assigneeName, done: job.markedDone || job.status === "done" }, marketing: ((m) => m && { state: m.state, badge: m.badge })(job === null ? null : await marketingOf(env, job.id, today)), cancelledJob: job?.status === "cancelled",
       suggested: { description: `${what} (quotation #${no})`.slice(0, 200), siteAddress: who?.contact.address ?? null, mapPin: who?.contact.mapPin ?? null }, people: may("job.create", "job.manage") ? (await allProfiles(env)).filter((p) => p.roles.includes("installer")).map((p) => ({ id: p.id, name: p.name })) : [],
       may: { invoice: may("quotation.invoice", "invoice.issue"), job: may("job.create", "job.manage"), pay: money && pay }, derivedBy: "won.invoicesOf",
     };

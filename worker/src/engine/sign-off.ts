@@ -8,6 +8,7 @@ import { noteOnJob } from "./facts";
 import { photosOfJob } from "./job-photos";
 import { jobOrThrow } from "./jobs";
 import { isEffective } from "./ledger";
+import { once } from "./once";
 import { partyProfile } from "./parties";
 
 export const SIGNOFF_EVENTS = ["job.signed_off", "job.signoff_problem", "job.show_said", "job.shown"] as const;
@@ -16,17 +17,20 @@ export const many = async <T>(env: Env, sql: string, ...b: unknown[]): Promise<T
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 1;
 
 export interface SignOff { signedBy: string | null; signedOn: string | null; problems: Array<{ note: string; on: string; /** The photo they added to it. */ photoId: number | null }>; /** May their photos be shown: null is not asked or not answered. */ show: boolean | null; showBy: "customer" | "member" | null; showOn: string | null; shown: Array<{ where: string; on: string }> }
-export async function signOffOf(env: Env, jobId: number): Promise<SignOff> {
-  const out: SignOff = { signedBy: null, signedOn: null, problems: [], show: null, showBy: null, showOn: null, shown: [] }, rows = await many<{ type: string; on: string; actor_email: string | null; payload_json: string }>(env, `SELECT type, substr(datetime(occurred_at, '+2 hours'), 1, 10) AS "on", actor_email, payload_json FROM eng_event WHERE type IN ('job.signed_off', 'job.signoff_problem', 'job.show_said', 'job.shown') AND json_extract(payload_json, '$.jobId') = ? ORDER BY id`, jobId);
-  for (const r of rows) {
-    const p = JSON.parse(r.payload_json) as { name?: string; note?: string; allowed?: boolean; where?: string; photoId?: number | null };
+/** How every job stands that anybody said anything about. Read once, because the Marketing page asks for all of them. */
+const allSignOffs = (env: Env): Promise<Map<number, SignOff>> => once(env, "sign-offs", async () => {
+  const jobs = new Map<number, SignOff>();
+  for (const r of await many<{ type: string; on: string; actor_email: string | null; payload_json: string }>(env, `SELECT type, substr(datetime(occurred_at, '+2 hours'), 1, 10) AS "on", actor_email, payload_json FROM eng_event WHERE type IN ('job.signed_off', 'job.signoff_problem', 'job.show_said', 'job.shown') ORDER BY id`)) {
+    const p = JSON.parse(r.payload_json) as { jobId: number; name?: string; note?: string; allowed?: boolean; where?: string; photoId?: number | null }, out = jobs.get(p.jobId) ?? nothingSaid(); jobs.set(p.jobId, out);
     if (r.type === "job.signed_off" && out.signedBy === null) { out.signedBy = p.name ?? "The customer"; out.signedOn = r.on; }
     if (r.type === "job.signoff_problem") out.problems.push({ note: p.note ?? "", on: r.on, photoId: p.photoId ?? null });
     if (r.type === "job.show_said") { out.show = p.allowed === true; out.showBy = r.actor_email === null ? "customer" : "member"; out.showOn = r.on; }
     if (r.type === "job.shown") out.shown.push({ where: p.where ?? "", on: r.on });
   }
-  return out;
-}
+  return jobs;
+});
+const nothingSaid = (): SignOff => ({ signedBy: null, signedOn: null, problems: [], show: null, showBy: null, showOn: null, shown: [] });
+export const signOffOf = async (env: Env, jobId: number): Promise<SignOff> => (await allSignOffs(env)).get(jobId) ?? nothingSaid();
 
 /** The finished job a paper belongs to; null when it has none, or the work is not done. */
 export async function workBehind(env: Env, documentId: number): Promise<{ id: number; partyId: number; what: string } | null> {
@@ -83,7 +87,7 @@ const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s), NU
 /** What was done, without the customer's name, a number or a quotation in it. When little is left the words stay general. */
 export function whatToShow(description: string, customer: string): string {
   const theirs = new Set(customer.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length > 1));
-  const left = description.replace(/\([^)]*\)/g, " ").replace(/#?\d+[a-z]?\s+[\p{Lu}][\p{L}]+(?:\s+(?:street|road|st|rd|avenue|ave|drive|lane|close|crescent))?/giu, " ").split(/\s+/).filter((w) => { const bare = w.toLowerCase().replace(/[’']s?$/u, "").replace(/[^\p{L}\p{N}]/gu, ""); return bare && !theirs.has(bare) && !/^#?\d+$/.test(bare); }).join(" ").replace(/\s+(?:for|at|in|of|with|and|the)$/i, "").replace(/^(?:for|at|of|and|the)\s+/i, "").replace(/[,.;:\s]+$/, "").trim();
+  const left = description.replace(/\([^)]*\)/g, " ").replace(/#?\d+[a-z]?\s+[\p{Lu}][\p{L}]+(?:\s+(?:street|road|st|rd|avenue|ave|drive|lane|close|crescent))?/giu, " ").split(/\s+/).reduce<string[]>((kept, w) => { const bare = w.toLowerCase().replace(/[’']s?$/u, "").replace(/[^\p{L}\p{N}]/gu, ""); if (theirs.has(bare)) { if (/^(?:for|at|of|with)$/i.test(kept[kept.length - 1] ?? "")) kept.pop(); } else if (bare && !/^#?\d+$/.test(bare)) kept.push(w); return kept; }, []).join(" ").replace(/\s+(?:for|at|in|of|with|and|the)$/i, "").replace(/^(?:for|at|of|and|the)\s+/i, "").replace(/[,.;:\s]+$/, "").trim();
   return left.length >= 4 ? left : "";
 }
 export function postWords(what: string, days: number): string[] {
