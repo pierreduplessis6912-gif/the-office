@@ -394,23 +394,34 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.shoot();
   },
   '134 finished work': (c) async {
+    // a post is drawn by the phone itself, outside the clock of the test
+    Future<void> drawn() async {
+      for (var i = 0; i < 20 && find.byKey(const Key('post-picture')).evaluate().isEmpty; i++) {
+        await c.t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+        await c.settle();
+      }
+      await c.t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+      await c.settle();
+      expect(find.byKey(const Key('post-picture')), findsOneWidget);
+    }
+
     await c.record('job', 'finished');
     await c.settle(20);
     await c.shoot();
     final post = find.byKey(const Key('finished-post'));
     await c.t.ensureVisible(post);
     await c.tap(post);
-    await c.settle(40);
+    await drawn();
     await c.shoot('a post');
     await c.lower();
     await c.shoot('its words');
     c.t.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(0);
     await c.settle();
     await c.tap(find.byKey(const Key('post-place-1')));
-    await c.settle(40);
+    await drawn();
     await c.shoot('on Instagram');
     await c.tap(find.byKey(const Key('post-place-2')));
-    await c.settle(40);
+    await drawn();
     await c.shoot('a status');
   },
   '128 the weather': (c) async {
