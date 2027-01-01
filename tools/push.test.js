@@ -49,6 +49,13 @@ module.exports = kit.guard('push', async ({ check }) => {
     env.FIREBASE_APP_CONFIG = file('another-project'); check((await look(owner)).available === false, 'two halves of different projects count as not set up');
     env.FIREBASE_APP_CONFIG = file('office-test'); l = await look(owner);
     check(l.available === true && l.on === false && JSON.stringify(l.config) === '{"apiKey":"AIza-test","appId":"1:1234567890:android:abc","senderId":"1234567890","projectId":"office-test"}', `the app is given what it needs (${JSON.stringify(l)})`);
+    {   // the rehearsal app and the real one stand in one file: each deployment gives out its own
+      const was = [env.FIREBASE_APP_CONFIG, env.ENVIRONMENT], two = JSON.parse(was[0]), app = (name, id) => ({ client_info: { mobilesdk_app_id: id, android_client_info: { package_name: name } }, api_key: [{ current_key: 'AIza-test' }] });
+      const P = 'za.co.websitehub.the_office_live'; const idFor = async (where, apps) => { env.FIREBASE_APP_CONFIG = JSON.stringify({ ...two, client: apps }); env.ENVIRONMENT = where; return (await look(owner)).config?.appId ?? null; };
+      const both = [app(`${P}_staging`, 'rehearsal'), app(P, 'real')];
+      const got = [await idFor('production', both), await idFor('staging', both), await idFor('production', [both[0]]), await idFor('staging', [...both].reverse())]; [env.FIREBASE_APP_CONFIG, env.ENVIRONMENT] = was; if (was[1] === undefined) delete env.ENVIRONMENT;
+      check(JSON.stringify(got) === '["real","rehearsal",null,"rehearsal"]', `one file for both apps: each deployment takes its own by name, and none when its own is missing (${JSON.stringify(got)})`);
+    }
     check(!JSON.stringify(l).includes('PRIVATE') && !JSON.stringify(l).includes('gserviceaccount'), 'and never the key');
 
     // ---- phones ----

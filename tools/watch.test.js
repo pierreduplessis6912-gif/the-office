@@ -1,7 +1,11 @@
 // THE OFFICE WATCHES ITSELF (worker/src/watch.ts, docs/decisions/reliability.md "It tells you when something stops"). A failed backup used to be known only to GitHub. The properties: it is told once when it starts, again only after a
 // day, once more when it is over, never to nobody; a business that is new is not told it was never copied; the page says the same; and nothing but plain words leaves for a phone.
 const kit = require('./engine-kit.js');
-module.exports = async function watchTests({ check }) {
+module.exports = async function watchTests(context) {
+  const standIn = global.Response; if (global.__RealResponse) global.Response = global.__RealResponse;   // the umbrella stubs it
+  try { await suite(context); } finally { global.Response = standIn; }
+};
+async function suite({ check }) {
   const W = kit.bundle('watch.ts', 'watch'), H = 3_600_000, T0 = Date.parse('2027-01-02T03:00:00Z'), iso = (t) => new Date(t).toISOString();
   const world = () => {
     const w = kit.makeWorld({ backups: true, businessId: 'eng-a' }), sent = []; let reach = 2;
@@ -39,5 +43,5 @@ module.exports = async function watchTests({ check }) {
     check(r && r.lastAt === iso(T0) && r.kept === 2 && r.oldestAt === '2026-12-20T03:05:00Z' && r.wrong.length === 0, `the page says when, how many copies and how far back (${JSON.stringify(r)})`);
     check((await W.handleBackupDoor(x.w.env, { caps: [] }, T0)).status === 403, 'and only to whoever runs the business');
   }
-};
+}
 if (require.main === module) { let n = 0, f = 0; module.exports({ check: (ok, m) => { n++; if (!ok) { f++; console.log('FAIL', String(m).slice(0, 300)); } } }).then(() => { console.log(`\n${n - f}/${n} correct, ${f} failing`); process.exit(f ? 1 : 0); }).catch((e) => { console.log('crash', e.stack); process.exit(1); }); }

@@ -28,7 +28,7 @@ Only the owner of the accounts can do steps 1 to 4. Never put a file or its cont
 4. `FIREBASE_SERVICE_ACCOUNT` holds the whole text of the second file.
 5. The workflow "Staging model secrets" with action `news-check` says whether both files are right and changes nothing. With action `news-set`, on `engine-phase1`, it puts both on the staging Worker after checking them. Then a staging run with the new app.
 
-Production has an app of its own (`za.co.websitehub.the_office_live`), so it needs its own `google-services.json`: the first app in the file is the one used.
+Production has an app of its own (`za.co.websitehub.the_office_live`), so it must be added to the same Firebase project as a second Android app. The file downloaded after that names both, and each deployment takes its own by name (`appConfig`, `worker/src/push.ts`, 2027-01-01).
 
 ## Not built and not proven
 - Other news (a quote was opened, an invoice is late, somebody else approved). The same door carries it: `tell` in `worker/src/push.ts`.

@@ -72,7 +72,7 @@ jobs:
                   app = files["FIREBASE_APP_CONFIG"]
                   if app["project_info"].get("project_id") != files["FIREBASE_SERVICE_ACCOUNT"]["project_id"]: print("the two files are from different Firebase projects"); sys.exit(1)
                   names = [((c.get("client_info") or {}).get("android_client_info") or {}).get("package_name") for c in app["client"]]
-                  if not names or names[0] != "za.co.websitehub.the_office_live_staging": print("the first app in FIREBASE_APP_CONFIG must be za.co.websitehub.the_office_live_staging, and it is", names[:1]); sys.exit(1)
+                  if "za.co.websitehub.the_office_live_staging" not in names: print("FIREBASE_APP_CONFIG must name za.co.websitehub.the_office_live_staging, and it names", names); sys.exit(1)
               if act == "news-check": print("both files are there, whole, and belong together; nothing was changed"); sys.exit(0)
               for name in WANT:
                   if files: req = urllib.request.Request(base, data=json.dumps({"name": name, "text": json.dumps(files[name], separators=(",", ":")), "type": "secret_text"}).encode(), method="PUT", headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})

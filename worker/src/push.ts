@@ -14,6 +14,9 @@ interface Account { client_email: string; private_key: string; project_id: strin
 export interface AppConfig { apiKey: string; appId: string; senderId: string; projectId: string }
 export interface News { title: string; body: string; open: string; id: number }
 
+/** The names tools/build/android_scaffold.sh gives them (codemagic.yaml, staging.yml). */
+export const REAL_APP = "za.co.websitehub.the_office_live", REHEARSAL_APP = "za.co.websitehub.the_office_live_staging";
+
 const json = (text: string | undefined): Record<string, unknown> | null => { try { const v = JSON.parse(text ?? ""); return typeof v === "object" && v !== null ? v : null; } catch { return null; } };
 const words = (v: unknown): string => (typeof v === "string" ? v : "");
 
@@ -25,7 +28,9 @@ function account(env: Env): Account | null {
 /** What the app needs to ask Google for its own address. Not a secret (it stands in every published app), yet given only to a signed-in person. */
 export function appConfig(env: Env): AppConfig | null {
   const a = account(env), g = json(env.FIREBASE_APP_CONFIG) as { project_info?: Record<string, unknown>; client?: Array<{ client_info?: Record<string, unknown>; api_key?: Array<Record<string, unknown>> }> } | null;
-  const c = Array.isArray(g?.client) ? g!.client[0] : undefined;
+  // One file of Google's can name several apps: the rehearsal app and the real one stand in the same project, and a phone's address belongs to the one it was asked for. Each deployment takes its own by name.
+  const all = Array.isArray(g?.client) ? g!.client : [], named = (x: (typeof all)[number]): string => words((x.client_info?.android_client_info as Record<string, unknown> | undefined)?.package_name);
+  const c = all.find((x) => named(x) === (env.ENVIRONMENT === "staging" ? REHEARSAL_APP : REAL_APP)) ?? (all.some((x) => named(x)) ? undefined : all[0]);
   const out = { apiKey: words(c?.api_key?.[0]?.current_key), appId: words(c?.client_info?.mobilesdk_app_id), senderId: words(g?.project_info?.project_number), projectId: words(g?.project_info?.project_id) };
   return a && out.apiKey && out.appId && out.senderId && out.projectId === a.project_id ? out : null;   // two halves of different projects would never reach a phone
 }
