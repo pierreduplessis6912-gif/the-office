@@ -144,7 +144,7 @@ class _QuotesRoomState extends State<QuotesRoom> with ReloadOnChange<QuotesRoom>
       body = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_sentence(), for (final q in _shown) _row(q)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
         Row(children: [
           ActionChip(key: const Key('quotes-add'), avatar: const Icon(Icons.add), label: const Text('New quotation'), onPressed: _new),
           const Spacer(),

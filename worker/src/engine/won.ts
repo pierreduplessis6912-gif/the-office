@@ -91,6 +91,8 @@ export async function standing(env: Env, id: number): Promise<QuotationSummary> 
   for (let n = 0; q.supersededBy !== null && n < 1000; n++) q = (await quotationSummary(env, q.supersededBy)) ?? q;
   return q;
 }
+/** The day they said yes. */
+export const acceptedOn = async (env: Env, id: number): Promise<string | null> => (await many<{ on_day: string }>(env, "SELECT substr(occurred_at, 1, 10) AS on_day FROM eng_event WHERE type = 'quotation.accepted' AND json_extract(payload_json, '$.documentId') = ? ORDER BY id DESC LIMIT 1", id))[0]?.on_day ?? null;
 export async function jobOf(env: Env, documentId: number): Promise<number | null> {
   const j = (await many<{ job_id: number }>(env, "SELECT job_id FROM eng_job_link WHERE document_id = ?", documentId))[0];
   return j ? Number(j.job_id) : null;

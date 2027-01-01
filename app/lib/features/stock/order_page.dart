@@ -8,13 +8,19 @@ import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
+import '../../core/ui/order_or_local.dart';
 import '../../core/ui/stock_track.dart';
+import '../../data/material.dart' show MaterialApi;
+import '../../data/snag.dart' show keepSnagLocal;
 import '../../data/stock_line.dart';
 import '../../engine/engine_api.dart';
 import '../../slice_model.dart' show randFromMinor;
 
 class _Chose {
   bool off = false;
+
+  /// Got from a shop instead: kept where it is needed, and off this order.
+  PlanRow? local;
   int? supplierId, buyMilli;
 }
 
@@ -106,6 +112,29 @@ class _OrderPageState extends State<OrderPage> {
     unawaited(_work());
   }
 
+  /// A change of mind, here on the last page before it is ordered (Pierre, 2027-01-01). Kept at once for the quotation or the snag it is for; the shelf has no shopping list.
+  Future<void> _local(PlanRow r, bool on) async {
+    final api = widget.api as Object;
+    setState(() => _busy = true);
+    String? why;
+    if (r.snagId != null) {
+      why = await keepSnagLocal(api, r.snagId!, r.itemId, on);
+    } else if (api is MaterialApi) {
+      try {
+        final a = await api.quoteLocal(r.quotationId!, r.itemId, on), b = a.body;
+        why = a.status == 200 ? null : b is Map && b['message'] is String ? b['message'] as String : 'That could not be kept. Try again.';
+      } catch (_) {
+        why = 'That could not be kept. Check your signal and try again.';
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _problem = why;
+    });
+    if (why == null) _change(r, (c) { c.off = on; c.local = on ? r : null; c.buyMilli = null; });
+  }
+
   void _amount(PlanRow r, int by) {
     final holds = r.pack?.holdsMilli ?? 1000, n = (r.packCount ?? (r.buyMilli / 1000).ceil()) + by;
     if (n < 1) return _change(r, (c) => c.off = true);
@@ -131,6 +160,7 @@ class _OrderPageState extends State<OrderPage> {
   }
 
   Widget _row(PlanRow r) {
+    final may = (r.snagId != null || r.quotationId != null) && r.wantMilli > 0;
     final id = _keyOf(r), out = _chose[id]?.off == true, chose = r.pack == null ? amountWords(r.buyMilli, r.buyUnit, null) : amountWords((r.packCount ?? 0) * 1000, '', (name: r.pack!.name, holdsMilli: 1000));
     final why = r.customer == null ? '${r.leftMilli == 0 ? 'None' : amountWords(r.leftMilli, r.unit, null)} left on your shelf' : 'For ${r.customer}, ${amountWords(r.wantMilli, r.unit, null)}${r.keepMilli > 0 ? '. ${amountWords(r.keepMilli, r.unit, null)} more is on your shelf' : ''}';
     return Container(
@@ -145,6 +175,7 @@ class _OrderPageState extends State<OrderPage> {
         else if (r.asks == 'price')
           const Text('No supplier has a price for it, so it is not ordered from here.', style: TextStyle(fontSize: 14, color: OfficeColors.care))
         else ...[
+          if (may) OrderOrLocal(id: id, local: false, busy: _busy || _working, orders: r.supplier.isEmpty ? 'It goes on this order.' : 'From ${r.supplier}.', onPick: (_) => _local(r, true)),
           if (r.netMinor != null) AmountStep(id: id, said: randFromMinor(r.netMinor!), words: chose, onLess: () => _amount(r, -1), onMore: () => _amount(r, 1)),
           if (r.from.length > 1)
             Wrap(spacing: 8, runSpacing: 4, children: [
@@ -162,7 +193,7 @@ class _OrderPageState extends State<OrderPage> {
 
   @override
   Widget build(BuildContext context) {
-    final p = _plan, rows = p?.rows.where((r) => r.wantMilli > 0 || r.off).toList() ?? const <PlanRow>[], off = <String>[for (final s in widget.shelf) _key(null, s.itemId), for (final s in widget.sales) _key(null, s.itemId, _own(s.invoiceId, s.snagId))].where((k) => _chose[k]?.off == true), open = rows.where((r) => r.supplierId == null && !r.off).toList(), missing = _missing;
+    final p = _plan, rows = p?.rows.where((r) => (r.wantMilli > 0 || r.off) && _chose[_keyOf(r)]?.local == null).toList() ?? const <PlanRow>[], off = <String>[for (final s in widget.shelf) _key(null, s.itemId), for (final s in widget.sales) _key(null, s.itemId, _own(s.invoiceId, s.snagId))].where((k) => _chose[k]?.off == true && _chose[k]?.local == null), shop = <PlanRow>[for (final c in _chose.values) if (c.local != null) c.local!], open = rows.where((r) => r.supplierId == null && !r.off).toList(), missing = _missing;
     return PageTag.room('orders', label: 'What to order', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
@@ -182,6 +213,8 @@ class _OrderPageState extends State<OrderPage> {
                 _head(o.supplier, randFromMinor(o.grossMinor)),
                 for (final r in rows.where((r) => r.supplierId == o.supplierId && !r.off)) _row(r),
               ],
+              if (shop.isNotEmpty) _head('On your shopping list'),
+              for (final r in shop) Padding(key: Key('order-local-${_keyOf(r)}'), padding: const EdgeInsets.symmetric(vertical: 11), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text('${plain(r.name)}${r.customer == null ? '' : ', for ${r.customer}'}', style: const TextStyle(fontWeight: FontWeight.w600)), OrderOrLocal(id: _keyOf(r), local: true, busy: _busy || _working, onPick: (_) => _local(r, false))])),
               if (rows.any((r) => r.off) || off.isNotEmpty) _head('Left out'),
               for (final r in rows.where((r) => r.off)) _row(r),
               if (off.isNotEmpty) TextButton(key: const Key('order-shelf-back'), style: TextButton.styleFrom(padding: EdgeInsets.zero, alignment: Alignment.centerLeft), onPressed: () { for (final k in off.toList()) { _chose.remove(k); } unawaited(_work()); }, child: Text('${off.length} for your shelf. Put ${off.length == 1 ? 'it' : 'them'} back')),

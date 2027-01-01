@@ -9,7 +9,7 @@ import { marketingOf } from "./marketing";
 import { claimsWaiting } from "./pay-claims";
 import { offerOf, chosenOn } from "./quote-other";
 import { sharesOf } from "./shares";
-import { checkQuoteInvoice, invoiceQuotation, invoicesOf, jobOf, knownNumber, planQuoteInvoice, standing, usualDeposit, whatWasTaken, type QuoteInvoiceInput } from "./won";
+import { acceptedOn, checkQuoteInvoice, invoiceQuotation, invoicesOf, jobOf, knownNumber, planQuoteInvoice, standing, usualDeposit, whatWasTaken, type QuoteInvoiceInput } from "./won";
 
 export const quotationInvoice: CapabilityContract<QuoteInvoiceInput> = {
   id: "quotation.invoice", heldType: "engine.quotation.invoice", label: "Making an invoice from an accepted quotation", requires: [], permissions: ["invoice.issue"], version: 1, recordsExecution: true,
@@ -48,7 +48,7 @@ export const quotesNext: ReadCapability<NextAsk> = {
     const links = q.status === "open" ? await sharesOf(env, q.id) : [];   // before the yes: how the quote stands with the customer
     const claims = money ? await claimsWaiting(env) : [], pay = may("payment.record", "payment.record");
     return {
-      measure: "quote_next", quotation: { id: q.id, number: no, status: q.status, customerId: q.partyId, customer: who?.name ?? "", currency: q.currency, what, grossMinor: q.grossMinor },
+      measure: "quote_next", quotation: { id: q.id, number: no, status: q.status, customerId: q.partyId, customer: who?.name ?? "", currency: q.currency, what, grossMinor: q.grossMinor, acceptedOn: q.status === "accepted" ? await acceptedOn(env, q.id) : null },
       ...(q.status === "open" ? { asked: { on: q.issuedOn, sent: links.length > 0, opened: links.some((x) => x.opens > 0), saidYes: (await chosenOn(env, q.id)) !== null, options: (await offerOf(env, q.id)).other ? 2 : 1, over: q.validUntil !== null && q.validUntil < today, mayAccept: viewer.available.has("quotation.accept") && viewer.perms.has("quotation.manage") } } : {}),
       percent, noDeposit: q.depositPercent === 0, deposit: deposit === null ? null : { grossMinor: deposit.grossMinor, restMinor: q.grossMinor - deposit.grossMinor }, depositNot: why,
       leftMinor: Math.max(0, left), invoices: money ? await Promise.all(made.map(async (i) => { const s = await sharesOf(env, i.id); return { id: i.id, number: i.number, part: i.part, percent: i.percent, grossMinor: i.grossMinor, outstandingMinor: i.outstandingMinor, credited: i.creditedMinor >= i.grossMinor, sent: s.length > 0, opened: s.some((x) => x.opens > 0), said: ((c) => c && { actionId: c.actionId, on: c.at.slice(0, 10), proof: c.photoId !== null })(claims.find((c) => c.documentId === i.id)) ?? null }; })) : null, started: stands,

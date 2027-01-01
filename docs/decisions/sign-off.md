@@ -19,6 +19,8 @@
 - The letter types are held by the page itself (`worker/src/page-fonts.ts`), so it fetches nothing from anybody else.
 - The owner's phone is told of each. Their yes to showing is on Today under Jobs for two weeks ("Show the work at Mrs Ward?"), and opens the post.
 
+- "The sign off seems to drown in there" (2027-01-01): the message asked for money, showed the work, asked for the sign-off and carried two links. Now one link, the last thing in it, to the finished work; what is still to be paid is said before it, and the invoice is a line with its amount on that page from the first step. Under the link in a chat stands their own finished floor. Once they signed it off, the invoice goes with its own message again.
+
 ## 3. The post
 - It is seen the way each place shows it: on Facebook with its words above, before and after beside each other, and "Ask us for a quote" when the business card is on; on Instagram the finished work large with the one from before behind it, as two pictures; on WhatsApp Status one above the other, with a few words between that can be changed.
 - The pictures are drawn on the phone from the job's photos, and what is seen is exactly what is shared. The words are three to choose from, made from what the work was, without the customer's name or address, and the person can change them. On Facebook and WhatsApp the address of the business card goes with them.

@@ -127,7 +127,7 @@ class _PendingRoomState extends State<PendingRoom> {
       body = Column(children: [for (final r in _rows) _card(r)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
         Row(children: [
           const Expanded(child: Text('Approve', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('pending-refresh'), tooltip: 'Check again', icon: const Icon(Icons.refresh), onPressed: _loading ? null : _load),

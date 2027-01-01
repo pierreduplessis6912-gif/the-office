@@ -66,6 +66,18 @@ export async function documentPicture(m: Pick<PrintModel, "title" | "subtitle" |
   return p.png();
 }
 
+/** Their finished work as the picture under its link: the photo takes the right of it. Given out as a JPEG, because a photo as a PNG is too heavy for a chat app to show. */
+export async function workPicture(b: { name: string; accent: string }, logo: Mark | null, photo: Uint8Array, images: ImagesLike): Promise<Uint8Array | null> {
+  const name = b.name.trim(); if (!Picture.can(name)) return null;
+  const SIDE = 470, wide = CARD.width - SIDE, accent = colour(b.accent), ink = inkOn(accent), p = new Picture(CARD.width, CARD.height, accent);
+  const cut = await images.input(new Blob([photo]).stream()).transform({ width: wide, height: CARD.height, fit: "cover" }).output({ format: "image/png" }), d = await decodePng(new Uint8Array(await cut.response().arrayBuffer())); if (!d) return null;
+  p.image(d, { x: 0, y: 0, width: d.width, height: d.height }, SIDE, 0, wide, CARD.height);
+  const under = await mark(p, await seen(logo, images), !!logo?.pale, name, { solid: true, accent, ink });
+  await column(p, [{ text: "Your finished work", face: "title", size: 62, most: 3, colour: ink, gap: 16 }, ...(name ? [{ text: name, face: "body" as Face, size: 30, most: 2, colour: ink, gap: 0 }] : [])], EDGE, SIDE - EDGE - 36, under + 24, CARD.height - EDGE, true);
+  await pill(p, "See it", WHITE, INK);
+  const o = await images.input(new Blob([await p.png()]).stream()).transform({ width: CARD.width }).output({ format: "image/jpeg" }); return new Uint8Array(await o.response().arrayBuffer());
+}
+
 /** The business card itself, in the look the business chose: the same card the app draws (app/lib/features/card/card_picture.dart), with what a tap does in place of the code to scan. */
 export async function cardPicture(c: BusinessCard, logo: Mark | null, images?: ImagesLike): Promise<Uint8Array | null> {
   if (!Picture.can([c.name, c.headline, c.person, c.role, c.area, c.address].filter(Boolean).join(" "))) return null;

@@ -74,7 +74,7 @@ class _QuotePathListState extends State<QuotePathList> with ReloadOnChange<Quote
     final p = _path;
     return RefreshIndicator(
       onRefresh: _read,
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 24), children: [
         if (p == null)
           Text(_failed ? 'That could not be read. Pull down to try again.' : 'Reading…', key: const Key('path-wait'), style: const TextStyle(color: OfficeColors.quiet))
         else ...[

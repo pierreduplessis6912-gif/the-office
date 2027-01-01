@@ -66,7 +66,7 @@ class _FindPageState extends State<FindPage> {
   Widget build(BuildContext context) => PageTag.room(findRoom(_kind), label: _text.isEmpty ? 'everything recorded' : 'what matches “$_text”', text: _text, child: Scaffold(
         backgroundColor: OfficeColors.daylight,
         body: SafeArea(
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
             Crumb(path: const <String>['Rooms', 'Find'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 14),
             TextField(

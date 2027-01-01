@@ -5,6 +5,7 @@ import '../../core/office_theme.dart';
 import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/ui/approval_here.dart';
+import '../../core/ui/order_or_local.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/find_product.dart';
 import '../../core/ui/stock_track.dart';
@@ -107,7 +108,7 @@ class _SnagPageState extends State<SnagPage> {
           if (n.itemId == null)
             const Text('Not on your list, so it goes on the shopping list', style: _quiet)
           else
-            Align(alignment: Alignment.centerLeft, child: FilterChip(key: Key('need-local-$i'), label: const Text('Get it locally'), selected: n.local, onSelected: _busy ? null : (v) => setState(() => n.local = v))),
+            OrderOrLocal(id: '$i', local: n.local, busy: _busy, orders: 'What is not on your shelf goes on an order, once this is noted.', onPick: (v) => setState(() => n.local = v)),
         ]),
       );
 

@@ -54,7 +54,7 @@ jobs:
           git config user.name "screens-workflow"; git config user.email "noreply@github.com"
           rm -rf /tmp/keep; git fetch -q origin screens 2>/dev/null && git worktree add -q --detach /tmp/keep FETCH_HEAD || (git worktree add -q --detach /tmp/keep && cd /tmp/keep && git checkout -q --orphan screens-new && git rm -rfq . )
           cd /tmp/keep; find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp /tmp/sheets/* . ; cp /tmp/screens/report.json . 2>/dev/null || true
+          cp /tmp/sheets/* . ; cp /tmp/screens/*.json . 2>/dev/null || true
           printf 'Pictures of the screens of %s, made by itself from made-up data (docs/decisions/screens.md). Nothing else belongs on this branch.\n' "${GITHUB_SHA::7}" > README.md
           git add -A; git commit -qm "Screens of ${GITHUB_SHA::7}"; git push -q origin HEAD:refs/heads/screens
       - name: Nothing too wide or too tall, and no page without its picture

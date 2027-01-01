@@ -116,12 +116,12 @@ void main() {
     if (find.byKey(const Key('step-material')).evaluate().isNotEmpty) await _unfold(t, 'material');
     expect(find.text('Get it locally'), findsOneWidget);
     expect(find.byKey(const Key('yes-shopping')), findsNothing);
-    await _tap(t, 'yes-local-1');
+    await _tap(t, 'buy-1-1');
     expect(_words(t, 'yes-need-words-1'), '2 boxes, 4.43 m² to get locally. It is still on order too');
     expect(find.text('Send the shopping list'), findsOneWidget);
     expect(find.text('Got it'), findsNothing, reason: 'no job yet to put it on');
     expect(find.textContaining('Once the job is planned'), findsOneWidget);
-    await _tap(t, 'yes-local-1');
+    await _tap(t, 'buy-1-0');
     expect((api.locals.length, find.byKey(const Key('yes-shopping')).evaluate().length), (0, 0));
   });
 

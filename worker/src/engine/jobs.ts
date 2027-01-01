@@ -99,7 +99,7 @@ export interface TimeEntry { id: number; workedOn: string; minutes: number; rate
 export const timeCostMinor = (minutes: number, rateMinor: number): number => Math.round((minutes * rateMinor) / 60);
 /** What a snag needs (snag-needs.ts): a product, in its own unit, or a few words for what is not on the list; [local]: got from a shop close by instead of ordered. */
 export interface SnagNeed { itemId?: number; words?: string; quantityMilli: number; local?: true }
-export interface Snag { id: number; note: string; open: boolean; /** The day it was noted. */ on: string; needs: SnagNeed[]; /** What somebody has already, by needKey. */ got: string[]; /** The day somebody goes to fix it, and who. */ fixOn: string | null; fixBy: number | null }
+export interface Snag { id: number; note: string; open: boolean; /** The day it was noted. */ on: string; needs: SnagNeed[]; /** What somebody has already, by needKey. */ got: string[]; /** The day somebody goes to fix it, and who. */ fixOn: string | null; fixBy: number | null; /** The day it was put right. */ fixedOn: string | null }
 // What the money tied to a job adds up to, DERIVED from its links: the quotation that stands (not superseded, not reversed), the invoices still in force, what has been allocated to those invoices (payments received),
 // and the expenses still in force. Gross figures (VAT included) throughout, as the documents show them. leftOverMinor is paid less spent: what has actually come in less what has actually gone out for the job.
 export interface JobMoney { quotedMinor: number; invoicedMinor: number; paidMinor: number; spentMinor: number; leftOverMinor: number; linked: number; /** Paid or not, payment says nothing about the work: the only invoices on it were made from the quotation before the work (a deposit, or all of it at once), or its quotation needs material and none was ever booked to the job, so somebody still has to say that the work is done. */ aheadOfWork?: true }
@@ -134,11 +134,11 @@ async function foldJobs(env: Env): Promise<Folded[]> {
     else if (e.type === "job.assigned") f.assigneeId = typeof p.assigneeId === "number" ? p.assigneeId : null;
     else if (e.type === "job.cancelled") { f.cancelled = true; f.reason = e.reason; }
     else if (e.type === "job.completed") f.completed = true;
-    else if (e.type === "job.snag_raised") f.snags.push({ id: e.id, note: typeof p.note === "string" ? p.note : "", open: true, on: e.on, needs: Array.isArray(p.needs) ? p.needs as SnagNeed[] : [], got: [], fixOn: null, fixBy: null });
+    else if (e.type === "job.snag_raised") f.snags.push({ id: e.id, note: typeof p.note === "string" ? p.note : "", open: true, on: e.on, needs: Array.isArray(p.needs) ? p.needs as SnagNeed[] : [], got: [], fixOn: null, fixBy: null, fixedOn: null });
     else if (e.type === "job.snag_changed") { const s = f.snags.find((x) => x.id === p.snagId); if (s) { if (Array.isArray(p.needs)) s.needs = p.needs as SnagNeed[]; if (Array.isArray(p.got)) s.got = [...new Set([...s.got, ...p.got as string[]])]; if (p.on !== undefined) s.fixOn = p.on as string | null; if (p.assigneeId !== undefined) s.fixBy = p.assigneeId as number | null; } }
     else if (e.type === "job.time_logged") f.time.push({ id: e.id, workedOn: typeof p.workedOn === "string" ? p.workedOn : "", minutes: typeof p.minutes === "number" ? p.minutes : 0, rateMinor: typeof p.rateMinor === "number" ? p.rateMinor : 0, costMinor: timeCostMinor(typeof p.minutes === "number" ? p.minutes : 0, typeof p.rateMinor === "number" ? p.rateMinor : 0), workerId: typeof p.workerId === "number" ? p.workerId : null, note: typeof p.note === "string" ? p.note : null, voided: false });
     else if (e.type === "job.time_voided") { const t = f.time.find((x) => x.id === p.timeId); if (t) t.voided = true; }
-    else if (e.type === "job.snag_closed") { const s = f.snags.find((x) => x.id === p.snagId); if (s) s.open = false; }
+    else if (e.type === "job.snag_closed") { const s = f.snags.find((x) => x.id === p.snagId); if (s) { s.open = false; s.fixedOn = e.on; } }
   }
   return [...byCreate.values()].sort((a, b) => a.id - b.id);
 }

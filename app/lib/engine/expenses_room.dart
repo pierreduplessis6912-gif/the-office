@@ -86,7 +86,7 @@ class _ExpensesRoomState extends State<ExpensesRoom> {
       body = Column(children: [for (final e in _rows) _row(e)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
         Row(children: [
           const Expanded(child: Text('Expenses', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('expenses-add'), tooltip: 'Record an expense', icon: const Icon(Icons.add), onPressed: () => setState(() => _adding = true)),

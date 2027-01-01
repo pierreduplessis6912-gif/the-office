@@ -3,6 +3,7 @@ import '../engine/engine_api.dart';
 import '../core/ui/photo_kinds.dart' show DeliveryPhotoApi;
 import 'after_yes.dart';
 import 'job_photos.dart' show JobPhotoApi;
+import 'fault_report.dart' show FaultsApi;
 import 'findings.dart' show FindingsApi;
 import 'jobs_now.dart';
 import 'material.dart';
@@ -12,9 +13,10 @@ import 'quote_path.dart';
 import 'quote_photos.dart';
 import 'quote_said.dart';
 import 'sign_off.dart' show SignOffApi;
+import 'snag.dart' show SnagLocalApi;
 import 'stock_line.dart' show StockLineApi;
 
-mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi, DeliveryPhotoApi, JobPhotoApi, QuotePathApi, JobsNowApi, SignOffApi {
+mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePhotosApi, AfterYesApi, MaterialApi, FindingsApi, StockLineApi, DeliveryPhotoApi, JobPhotoApi, QuotePathApi, JobsNowApi, SignOffApi, SnagLocalApi, FaultsApi {
   /// A POST that only works something out: nothing is recorded, so nothing read before is out of date.
   Future<EngineResponse> askEngine(String path, Map<String, Object?> body);
 
@@ -26,6 +28,16 @@ mixin HttpQuotes implements QuoteDraftApi, QuoteReopenApi, QuoteSaidApi, QuotePh
   Future<EngineResponse> deliveryPhoto(Map<String, Object?> body) => tellEngine('/engine/deliveries/photo', body);
   @override
   Future<EngineResponse> quoteLocal(int quotationId, int itemId, bool local) => tellEngine('/engine/quotes/local', <String, Object?>{'quotationId': quotationId, 'itemId': itemId, 'local': local});
+  @override
+  Future<EngineResponse> snagLocal(int snagId, int itemId, bool local) => tellEngine('/engine/jobs/snag-local', <String, Object?>{'snagId': snagId, 'itemId': itemId, 'local': local});
+  @override
+  Future<EngineResponse> sendFault(Map<String, Object?> report) => tellEngine('/engine/faults', report);
+  @override
+  Future<EngineResponse> faults() => read('/engine/faults');
+  @override
+  Future<EngineResponse> faultPicture(int id) => read('/engine/faults/picture?id=$id');
+  @override
+  Future<EngineResponse> faultState(int id, String state) => tellEngine('/engine/faults/state', <String, Object?>{'id': id, 'state': state});
   @override
   Future<EngineResponse> jobPhoto(Map<String, Object?> body) => tellEngine('/engine/jobs/photo', body);
   @override

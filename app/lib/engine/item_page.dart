@@ -157,7 +157,7 @@ class _ItemPageState extends State<ItemPage> with ReloadOnChange<ItemPage> {
     } else if (_failed || it == null) {
       body = const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('That item could not be read.', key: Key('item-unavailable'))));
     } else {
-      body = ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+      body = ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
         Text(widget.name, key: const Key('item-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
         if (it['sku'] is String) Text(it['sku'] as String, style: const TextStyle(color: Color(0xFF6B625B))),
         ..._card(it),

@@ -11,6 +11,7 @@ import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/days_field.dart';
+import '../../core/ui/person_heading.dart';
 import '../../data/after_yes.dart';
 import '../../data/job_days.dart';
 import '../../data/material.dart' show MadeOrder, Need;
@@ -323,16 +324,15 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
     final owed = y.invoices.fold(0, (t, i) => t + i.outstandingMinor), money = step == YesStep.send || step == YesStep.paid || step == YesStep.said, job = y.job, full = before?.part == 'full', at = after ?? before;
     final ask = askOf(y, step, at), why = whyOf(y, step);
     PathStep one(String id, String name, {required bool done, required bool now, String note = '', Widget? child}) => PathStep(id: id, name: name, done: done && !now, now: now, note: note, ask: now ? ask : null, why: now ? why : null, child: child);
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 96), children: [
-      Text(y.customer, key: const Key('yes-title'), style: officeFigure(size: 29)),
-      const SizedBox(height: 3),
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 2, 20, 24), children: [
+      PersonHeading(api: widget.api, id: y.customerId, name: y.customer, nameKey: const Key('yes-title'), onBack: _read),
       Text('${plain(y.what)}. ${randFromMinor(y.grossMinor)}.', style: const TextStyle(fontSize: 16, color: OfficeColors.quiet)),
       const SizedBox(height: 14),
       MoneyBar(inMinor: (y.grossMinor - y.leftMinor - owed).clamp(0, y.grossMinor), allMinor: y.grossMinor),
       const SizedBox(height: 14),
       PathSteps(go: _button(), steps: [
         one('quote', 'Quote #${y.number}', done: true, now: false, note: y.asked == null || y.asked!.sent ? 'Sent' : 'Made', child: Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('yes-quote'), onPressed: _busy ? null : _openQuote, child: const Text('Open the quote')))),
-        one('yes', 'Said yes', done: y.accepted, now: step == YesStep.yes, child: y.accepted ? null : Wrap(spacing: 4, children: [
+        one('yes', 'Said yes', done: y.accepted, now: step == YesStep.yes, note: y.saidYesOn == null ? '' : dayWords(y.saidYesOn!), child: y.accepted ? Text('They chose ${plain(y.what)}, for ${randFromMinor(y.grossMinor)}.', key: const Key('yes-chose')) : Wrap(spacing: 4, children: [
           TextButton(key: const Key('yes-nudge'), onPressed: _busy ? null : () => _share(y.id), child: Text(y.asked?.sent ?? false ? 'Send it again' : 'Send the quote')),
           if (_next.words != 'Open the quote') TextButton(key: const Key('yes-change'), onPressed: _busy ? null : _openQuote, child: const Text('Change the quote')),
         ])),
@@ -380,7 +380,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
                 ? InvoiceLine(invoice: after, onLook: () => _look(after.id), onSend: () => _share(after.id), onPaid: y.mayPay && !_busy ? () => _paidIn(after) : null)
                 : y.accepted && y.leftMinor > 0 && y.started && y.mayInvoice && step != YesStep.balance ? Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('yes-balance-now'), onPressed: _busy ? null : () => _invoice('balance'), child: const Text('Invoice it now'))) : null),
         // always there, and it holds nothing up (Pierre, 2027-01-01)
-        one('marketing', 'Marketing', done: y.marketing?.shown ?? false, now: false, note: y.marketing?.says ?? 'After the work', child: y.marketing == null ? null : Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('yes-marketing'), onPressed: _busy ? null : _openJob, child: Text(y.marketing!.ready ? 'Make a post' : 'Photos, sign-off and posts')))),
+        one('marketing', 'Marketing', done: y.marketing?.shown ?? false, now: false, note: y.marketing == null ? 'After the work' : y.marketing!.shown ? 'Shown' : y.marketing!.says, child: y.marketing == null ? null : Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [if (y.marketing!.shown) Text(y.marketing!.says, key: const Key('yes-shown-where')), TextButton(key: const Key('yes-marketing'), onPressed: _busy ? null : _openJob, child: Text(y.marketing!.ready ? 'Make a post' : 'Photos, sign-off and posts')))),
       ]),
       if (step == YesStep.done) Padding(padding: const EdgeInsets.only(top: 10), child: _button()),
     ]);

@@ -22,7 +22,7 @@ import { maySayPaid, payPage, sayPaid } from "./engine/pay-door";
 import { warningFor } from "./engine/pay-to";
 import { logCapture } from "./memory";
 import { MOST_BYTES, payHtml, proofKind } from "./pay-page";
-import { finishedWork } from "./engine-work";
+import { finishedWork, workMessage, workPreview } from "./engine-work";
 import { workBehind, type Said } from "./engine/sign-off";
 
 export async function pdfResponse(model: PrintModel, env?: Env): Promise<Response> {
@@ -63,9 +63,10 @@ export async function handlePrintDoor(env: Env, url: URL, member: Member): Promi
     try { const o = await openShareLink(env, made.path); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* the link is worth sending without a picture */ }   // ready before the chat is open
     const sig = await signDocumentPath(env, made.path, CUSTOMER_LINK_TTL_MS);
     const long = `${made.path}?sig=${sig}`, short = await shorten(env, long, made.title, CUSTOMER_LINK_TTL_MS);
-    // the work is done: the same message leads to its photos and the sign-off first, and to the paper after it. The money does not wait for it (Pierre, 2026-12-31)
-    const work = Number.isSafeInteger(about) ? await workBehind(env, about) : null, message = work ? `${made.to.message}\n\nSee the finished work, and tell us if you are happy with it:\n${url.origin}${short ? `${short}/work` : `${long}&work=1`}\n\n${made.title}:` : made.to.message;
-    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, email: made.to.email, message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
+    // the work is done: one link, to its photos and the sign-off, and the paper is on that page (engine-work.ts). The money does not wait for it (Pierre, 2026-12-31)
+    const work = Number.isSafeInteger(about) ? await workMessage(env, about, made.to, made.businessName.trim()) : null, message = work?.message ?? made.to.message;
+    if (work) try { const o = await openShareLink(env, made.path); if (o.status === "ok") await workPreview(env, o.model, about); } catch { /* drawn when it is asked for, then */ }
+    return Response.json({ status: "ok", result: { url: `${url.origin}${work ? short ? `${short}/work` : `${long}&work=1` : short ?? long}`, subject: work?.subject, to: made.to.name, phone: made.to.phone, email: made.to.email, message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
   }
   const asked = parsePrintAsk(url);
   if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });
@@ -87,7 +88,7 @@ export async function handleSignedPrint(env: Env, url: URL): Promise<Response> {
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 function previewCard(model: PrintModel, picture: string): Response {
   const title = model.subtitle ? `${model.title} ${model.subtitle}` : model.title, from = model.business.name.trim();
-  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website">${from ? `<meta property="og:site_name" content="${esc(from)}">` : ""}<meta property="og:image" content="${esc(picture)}"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}"><meta property="og:image:alt" content="${esc(from ? `${title}, ${from}` : title)}"><meta name="twitter:card" content="summary_large_image"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
+  return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(title)}</title><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(from ? `From ${from}. Tap to open it.` : "Tap to open it.")}"><meta property="og:type" content="website">${from ? `<meta property="og:site_name" content="${esc(from)}">` : ""}<meta property="og:image" content="${esc(picture)}"><meta property="og:image:width" content="${CARD.width}"><meta property="og:image:height" content="${CARD.height}"><meta property="og:image:alt" content="${esc(from ? `${title}, ${from}` : title)}"><meta name="twitter:card" content="summary_large_image"></head><body></body></html>`, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store" } });
 }
 
 /** A QUOTATION behind its link is a page they can answer (quote-page.ts): the options and photos, their choice, and the PDF to keep. [short] is the short address it was opened by, so that every part of the page keeps it. */
@@ -138,7 +139,7 @@ export async function handleSharedPage(env: Env, url: URL, userAgent: string | n
   const o = await openShareLink(env, url.pathname, { userAgent: part ? null : userAgent });   // fetching the picture is not the customer opening the document
   if (o.status !== "ok") return Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   if (wantsPicture) {
-    const drawn = await pictureOf(env, url.searchParams.get("work") === "1" ? { ...o.model, title: "Your finished work", subtitle: null, meta: [] } as unknown as PrintModel : o.model);
+    const drawn = (url.searchParams.get("work") === "1" ? await workPreview(env, o.model, o.documentId) : null) ?? await pictureOf(env, url.searchParams.get("work") === "1" ? { ...o.model, title: "Your finished work", subtitle: null, meta: [] } as unknown as PrintModel : o.model);
     return drawn ? new Response(drawn.bytes, { headers: { "Content-Type": drawn.type, "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex, nofollow" } }) : Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
   }
   // the picture WhatsApp shows under a link: what it is and who it is from, never an amount or a name

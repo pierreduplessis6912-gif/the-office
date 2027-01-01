@@ -60,6 +60,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. When a snag speaks up](docs/decisions/snags.md) (new)
 - [4. Said by voice](docs/decisions/snags.md) (new)
 - [5. Not built for snags](docs/decisions/snags.md) (new)
+- [6. What he found on the phone (2027-01-01)](docs/decisions/snags.md) (new)
 
 ### [stock-line](docs/decisions/stock-line.md): Stock on one line: to order, on the way, here, on the job; one order for each supplier, a job loaded at once, and what came back (6 sections, listed 2026-12-29)
 
@@ -592,6 +593,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [Sent twice, done once](docs/decisions/reliability.md) (new)
 - [A lost connection keeps your words](docs/decisions/reliability.md) (new)
 - [What breaks reports itself](docs/decisions/reliability.md) (new)
+- [A fault, reported by a person](docs/decisions/reliability.md) (new)
 
 ### [one-sentence-quote](docs/decisions/one-sentence-quote.md): A new customer and their quote from one sentence, and one approval (5 sections, listed 2026-12-25)
 
@@ -837,6 +839,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [4. The rooms](docs/decisions/finding.md) (new)
 - [5. The first fifty (2026-12-30)](docs/decisions/finding.md) (new)
 - [6. Not carried over](docs/decisions/finding.md) (new)
+- [7. The name leads to the person (2027-01-01)](docs/decisions/finding.md) (new)
 - [1. Why one door](docs/decisions/orb-ask.md) (new)
 - [2. How a sentence travels](docs/decisions/orb-ask.md) (new)
 - [3. What the questions are answered from](docs/decisions/orb-ask.md) (new)
@@ -850,6 +853,7 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [3. What fails when a page is left out](docs/decisions/orb-everywhere.md) (new)
 - [4. Not built yet on pages](docs/decisions/orb-everywhere.md) (new)
 - [5. Opening a page by saying so](docs/decisions/orb-everywhere.md) (new)
+- [6. What the phone found on the one bar (2027-01-01)](docs/decisions/orb-everywhere.md) (new)
 - [1. Two ways the voice comes in](docs/decisions/orb-hearing.md) (new)
 - [2. What changed in the hearing (2026-12-24)](docs/decisions/orb-hearing.md) (new)
 - [3. Voice mode](docs/decisions/orb-hearing.md) (new)

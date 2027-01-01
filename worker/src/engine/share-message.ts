@@ -11,7 +11,7 @@ import { offerOf, optionName } from "./quote-other";
 import { madeOf } from "./quote-reopen";
 import { madeFrom, whatWasTaken } from "./won";
 
-export interface ShareTo { name: string | null; phone: string | null; /** Their own address, for a mail from the person's own mail app. */ email: string | null; message: string }
+export interface ShareTo { name: string | null; phone: string | null; /** Their own address, for a mail from the person's own mail app. */ email: string | null; message: string; /** What is still to be said of the paper when the message is about the finished work, and the paper is one tap away on that page. */ paper: string }
 
 /** What a quotation comes to. With two options there is no one total, so both are said, by name. */
 async function quoted(env: Env, documentId: number): Promise<string> {
@@ -33,5 +33,5 @@ export async function shareMessage(env: Env, member: Member, documentId: number,
   // made from a quotation they said yes to: thank them, and say which part this is
   const made = d.kind === "invoice" ? await madeFrom(env, documentId) : null, q = made && made.part !== "balance" ? await quotationSummary(env, made.quotationId) : null;
   const thanks = q ? `Thank you for choosing ${await whatWasTaken(env, q, await quotationLines(env, q.id))}.\n\n` : "", which = made?.part === "deposit" ? ` for the ${made.percent !== null ? `${made.percent}% ` : ""}deposit` : made?.part === "balance" ? " for the balance" : "";
-  return { name, phone: text("phone"), email: text("email"), message: `Hi${name ? ` ${name}` : ""}\n\n${thanks}Here is ${what}${which}${from}.${more}` };
+  return { name, phone: text("phone"), email: text("email"), message: `Hi${name ? ` ${name}` : ""}\n\n${thanks}Here is ${what}${which}${from}.${more}`, paper: d.kind === "invoice" ? `Your ${what.replace(/ #\d+$/, "")}${which} is on the same page: ${owed! > 0 ? `${amount(owed!)} to pay${due ? (due < today ? `, it was due on ${dayWords(due)}` : `, due on ${dayWords(due)}`) : ""}` : "paid in full, thank you"}.` : "" };
 }

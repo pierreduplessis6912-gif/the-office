@@ -19,9 +19,9 @@ import { sayKnown } from "./findings-known";
 import { checkPhotoAct } from "./quote-photos";
 import { checkLaterPhoto } from "./delivery-photos";
 import { checkJobPhoto, type JobPhotoAct } from "./job-photos";
-import { checkLocal, type LocalInput } from "./local-choice";
+import { checkLocal, checkSnagLocal, type LocalInput } from "./local-choice";
 import { standing } from "./won";
-import { addDeliveryPhoto, setJobPhoto, setLocal } from "./facts";
+import { addDeliveryPhoto, setJobPhoto, setLocal, setSnagLocal } from "./facts";
 import { checkDraftInput } from "./quote-draft";
 import { checkSaidInput, quoteSaid } from "./quote-said";
 import { EngineError } from "./errors";
@@ -408,6 +408,11 @@ async function route(request: Request, env: Env, url: URL, member: Member): Prom
       if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) });
       throw e;
     }
+  }
+  if (request.method === "POST" && path === "/engine/jobs/snag-local") {   // the same choice for what a snag needs
+    const v = checkSnagLocal(await request.json().catch(() => null)); if (!v.ok) return Response.json({ error: "invalid_input", message: v.reason }, { status: 422 });
+    const may = permissionsFor(member.caps); if (!may.has("job.manage")) return Response.json({ error: "not_permitted", message: "Choosing where material comes from needs permission you do not have." }, { status: 403 });
+    try { return Response.json({ status: "ok", result: await setSnagLocal(env, v.value, { actorEmail: member.email, contract: "snag.local.http", contractVersion: 1 }) }); } catch (e) { if (e instanceof EngineError) return Response.json({ error: e.code, message: e.message }, { status: statusFor(e.code) }); throw e; }
   }
   // Photos to show with a quote (quote-photos.ts): what a person says about one is their own act, recorded at once and attributed; it changes no figure.
   if (request.method === "GET" && path === "/engine/jobs/signoff") return answer(await invokeRead(env, member, "job.signoff", { jobId: Number(url.searchParams.get("id")) }));

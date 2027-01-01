@@ -108,7 +108,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     final item = _items.first;
     final h = item.held;
     final said = h.transcript.isEmpty ? null : (h.transcript.startsWith('Added from the ') ? 'Entered on the screen' : h.transcript.startsWith('[from the customer') ? 'The customer pressed this on their quote' : 'You said: “${h.transcript}”');
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 88), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 24), children: [
       if (_said != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(_said!, key: const Key('approve-said'), style: const TextStyle(color: OfficeColors.quiet))),
       DrillCard(children: [
         DrillStory(item.card.title),

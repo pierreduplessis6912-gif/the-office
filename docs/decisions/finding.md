@@ -45,3 +45,6 @@ What needs attention was cut at 50 over all kinds together, so the later kinds a
 
 ## 6. Not carried over
 The earlier app's "keep a voice note as a recording" button. The orb listens and acts on what is said, but the recording itself is not kept from the new home. Not yet decided.
+
+## 7. The name leads to the person (2027-01-01)
+"From here there is no way back to Mr Wards info card." Whose page it is stands at the top as a button to their card, with call, WhatsApp and directions beside it for what is on file (`app/lib/core/ui/person_heading.dart`): on the path from quote to paid, on a job and on a quotation that was made. In a list the row keeps its own tap.

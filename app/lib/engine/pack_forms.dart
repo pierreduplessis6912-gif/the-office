@@ -53,12 +53,12 @@ class _FormShellState extends State<_FormShell> {
       appBar: AppBar(title: Text(widget.title)),
       body: SafeArea(
         child: _sent
-            ? ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+            ? ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
                 Text('Sent', key: Key('$p-sent'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: Text('It is waiting under Approve. Nothing is recorded until you approve it.')),
                 FilledButton(key: Key('$p-done'), onPressed: () => Navigator.of(context).pop(true), child: const Text('Done')),
               ])
-            : ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+            : ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
                 ...widget.fields(() => setState(() => _problem = null)),
                 if (_problem != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_problem!, key: Key('$p-problem'), style: const TextStyle(color: Color(0xFF8A4B08)))),
                 Padding(padding: const EdgeInsets.only(top: 12), child: FilledButton(key: Key('$p-send'), onPressed: _sending ? null : _send, child: Text(_sending ? 'One moment…' : 'Continue'))),

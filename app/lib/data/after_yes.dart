@@ -58,7 +58,11 @@ class AfterYes {
     this.currency = 'ZAR',
     this.asked,
     this.marketing,
+    this.saidYesOn,
   });
+
+  /// The day they said yes.
+  final String? saidYesOn;
 
   /// What was shown of the finished work, in a few words, and whether anything was; null while the work is not done.
   final ({String says, bool shown, bool ready})? marketing;
@@ -129,6 +133,7 @@ AfterYes? parseAfterYes(int status, Object? body) {
     mayInvoice: may is Map && may['invoice'] == true,
     mayJob: may is Map && may['job'] == true,
     mayPay: may is Map && may['pay'] == true,
+    saidYesOn: q['acceptedOn'] is String ? q['acceptedOn'] as String : null,
     currency: text(q['currency']).isEmpty ? 'ZAR' : text(q['currency']),
     marketing: r['marketing'] is Map ? (says: text((r['marketing'] as Map)['badge']), shown: (r['marketing'] as Map)['state'] == 'shown', ready: (r['marketing'] as Map)['state'] == 'ready') : null,
     asked: a is Map ? QuoteAsked(on: text(a['on']), sent: a['sent'] == true, opened: a['opened'] == true, saidYes: a['saidYes'] == true, options: whole(a['options']) ?? 1, over: a['over'] == true, mayAccept: a['mayAccept'] == true) : null,

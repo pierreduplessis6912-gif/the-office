@@ -864,6 +864,8 @@ const MEMBER_OPEN_ROUTES: Array<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^\/engine\/shares$/ },
   { method: "GET", path: /^\/engine\/card$/ },   // any member may see and send the business card: it is made to be handed out; changing it is a held change (business.manage)
   { method: "GET", path: /^\/engine\/card\/photo$/ },   // the photo of the business's own printed card, seen by whoever may send it
+  { method: "GET", path: /^\/engine\/faults(?:\/picture)?$/ },   // any member: what they reported themselves; whoever runs the business sees all of it (fault-reports.ts)
+  { method: "POST", path: /^\/engine\/faults(?:\/state)?$/ },
   { method: "POST", path: /^\/engine\/problem$/ },   // any member: a screen that broke on their phone says so itself; it holds nothing of the business (app-problems.ts)
   { method: "GET", path: /^\/engine\/lesson$/ },   // what a card may teach: answered only to somebody who may approve that card (checked when it runs)
   { method: "GET", path: /^\/engine\/glossary$/ },   // any member: the business's own words
@@ -950,6 +952,7 @@ export const ROUTE_RULES: Array<{ method: string; path: RegExp; anyOf: string[] 
   { method: "GET", path: /^\/engine\/reports\/job-profit$/, anyOf: ["can_know_jobs"] },
   { method: "GET", path: /^\/engine\/jobs\/signoff$/, anyOf: ["can_know_jobs"] },   // what the customer said of finished work
   { method: "POST", path: /^\/engine\/jobs\/show$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },   // whether its photos may be shown, and that they were
+  { method: "POST", path: /^\/engine\/jobs\/snag-local$/, anyOf: ["can_manage_invoices", "can_make_quotes"] },   // whether what a snag needs is ordered or got locally: a plan, no figure
   { method: "GET", path: /^\/engine\/jobs\/week$/, anyOf: ["can_know_jobs"] },   // the week, who is where
   { method: "GET", path: /^\/engine\/weather$/, anyOf: ["can_know_jobs"] },   // the coming days, and the jobs outside the rain falls on
   { method: "GET", path: /^\/engine\/marketing$/, anyOf: ["can_know_jobs"] },   // every finished job and what was shown of it

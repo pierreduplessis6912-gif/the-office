@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
+import '../../core/ui/order_or_local.dart';
 import '../../core/plain_words.dart';
 import '../../data/material.dart' show MadeOrder, Need;
 import '../../data/stock_line.dart' show amountInFull;
@@ -123,9 +124,9 @@ class _MaterialStepsState extends State<MaterialSteps> {
         ),
       ),
       if (n.lack != null && !n.off)
-        Wrap(spacing: 4, children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          OrderOrLocal(id: '${n.itemId}', local: n.local, busy: widget.busy || c.working, orders: n.supplier == null ? 'It goes on an order.' : 'From ${n.supplier}.', onPick: (v) => widget.onLocal(n, v)),
           if (n.local && widget.onGot != null) TextButton(key: Key('yes-got-${n.itemId}'), style: _left, onPressed: widget.busy ? null : () => widget.onGot!(n), child: const Text('Got it')),
-          TextButton(key: Key('yes-local-${n.itemId}'), style: _left, onPressed: widget.busy || c.working ? null : () => widget.onLocal(n, !n.local), child: Text(n.local ? 'Not locally after all' : 'Get it locally')),
         ]),
       if ((open || asks) && !n.off && n.from.length > 1)
         Wrap(spacing: 8, runSpacing: 4, children: [for (final f in n.from) ChoiceChip(key: Key('yes-from-${n.itemId}-${f.id}'), label: Text('${f.name}, ${randFromMinor(f.netMinor)}'), selected: f.id == n.supplierId, onSelected: (_) => c.from(n.itemId, f.id))]),

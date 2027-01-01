@@ -57,7 +57,7 @@ import '../test/stock_line_data.dart';
 final Map<String, Object?> office = jsonDecode(File(Platform.environment['SCREENS_OFFICE'] ?? '/tmp/screens-office.json').readAsStringSync()) as Map<String, Object?>;
 final Map<String, Object?> ids = office['ids']! as Map<String, Object?>;
 final Directory out = Directory(Platform.environment['SCREENS_DIR'] ?? '/tmp/screens')..createSync(recursive: true);
-final List<Map<String, Object?>> report = <Map<String, Object?>>[];
+final List<Map<String, Object?>> report = <Map<String, Object?>>[], nearly = <Map<String, Object?>>[];
 
 /// Asks the engine at once, so that a picture never waits for the clock of a test.
 class _Now extends http.BaseClient {
@@ -149,6 +149,15 @@ class Camera {
       image.dispose();
     });
     _shots++;
+    if (phone.name == 'large') _nearly(file);
+  }
+
+  /// A page that only just does not fit: a thumb's push and there is nothing more to see (Pierre, 2027-01-01: "cant we just make it fit?").
+  void _nearly(String file) {
+    for (final e in find.byType(Scrollable).evaluate()) {
+      final s = (e as StatefulElement).state as ScrollableState;
+      if (s.position.axis == Axis.vertical && s.position.hasContentDimensions && s.position.maxScrollExtent > 0.5 && s.position.maxScrollExtent <= 56 && s.position.viewportDimension > 300) nearly.add(<String, Object?>{'screen': file, 'by': s.position.maxScrollExtent.round()});
+    }
   }
 
   Future<void> room(String key) => _push(pages.house!.go!(OrbGo.room(key, key)));
@@ -797,7 +806,10 @@ void main() {
       await loader.load();
     }
   });
-  tearDownAll(() => File('${out.path}/report.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report)));
+  tearDownAll(() {
+    File('${out.path}/report.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
+    File('${out.path}/nearly.json').writeAsStringSync(const JsonEncoder.withIndent(' ').convert(nearly));
+  });
 
   for (final phone in phones) {
     for (final MapEntry(key: name, value: scene) in scenes.entries) {

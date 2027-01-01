@@ -142,7 +142,7 @@ class _GoesWithPageState extends State<GoesWithPage> {
       body: SafeArea(
         child: along == null
             ? Center(child: Text(_failed ? 'This could not be read just now.' : 'Reading…', key: const Key('goes-with-state')))
-            : ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 96), children: [
+            : ListView(padding: const EdgeInsets.fromLTRB(20, 0, 20, 24), children: [
                 Text('What goes with ${widget.name}?', style: officeFigure(size: 24)),
                 const Padding(padding: EdgeInsets.only(top: 6), child: Text('Every quote with this product brings these along, worked out for the size of the job.', style: TextStyle(color: OfficeColors.quiet, height: 1.4))),
                 TextField(key: const Key('goes-with-waste'), controller: _waste, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Extra for cutting and waste', suffixText: '%')),

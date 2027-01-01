@@ -101,7 +101,7 @@ class _JobsNowListState extends State<JobsNowList> with ReloadOnChange<JobsNowLi
     final n = _now;
     return RefreshIndicator(
       onRefresh: _read,
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 24), children: [
         if (n == null)
           Text(_failed ? 'The jobs could not be read. Pull down to try again.' : 'Reading…', key: const Key('jobs-now-wait'), style: const TextStyle(color: OfficeColors.quiet))
         else ...[

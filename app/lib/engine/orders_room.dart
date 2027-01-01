@@ -88,7 +88,7 @@ class _OrdersRoomState extends State<OrdersRoom> with ReloadOnChange<OrdersRoom>
       body = Column(children: [for (final o in _rows) _row(o)]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
         Row(children: [
           ActionChip(key: const Key('orders-add'), avatar: const Icon(Icons.add), label: const Text('New order'), onPressed: () => setState(() => _adding = true)),
           const Spacer(),

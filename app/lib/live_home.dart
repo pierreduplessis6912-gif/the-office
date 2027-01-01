@@ -66,6 +66,8 @@ import 'features/stock/short_page.dart';
 import 'features/quoting/quote_maker_page.dart';
 import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
+import 'data/fault_report.dart';
+import 'features/faults/faults_page.dart';
 import 'features/settings/pay_accounts_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/setup/import_page.dart';
@@ -102,6 +104,9 @@ class LiveHome {
   StepUp? _stepUp;
   String? _stepUpToken;
 
+  /// Where a fault is reported, while somebody is signed in.
+  FaultsApi? faults;
+
   HttpEngineApi _engine(String base, String token) {
     if (_stepUpToken != token) {
       _stepUp = StepUp(base, token);
@@ -125,10 +130,13 @@ class LiveHome {
     void leave() {
       if (voice.on) voice.flip();
       pages.house = null;
+      faults = null;
+      LastSteps.instance.clear();
       onSignOut();
     }
 
     final rooms = officeRooms(api, summary: _summary, news: _news, onSignOut: leave), go = pageDoor(api, rooms, found);
+    faults = api is FaultsApi ? api as FaultsApi : null;
     pages.house = OrbHouse(
       ask: (page) => OrbAsker.at(api, page.scope).ask,
       speech: _speech,
@@ -241,6 +249,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
       SettingsEntry('Your team', (_) => TeamPage(api: a)),
       SettingsEntry('Memory', (_) => MemoryRoom(api: a), note: 'What The Office remembers'),
       SettingsEntry('Your words', (_) => GlossaryPage(api: a)),
+      if (a is FaultsApi) SettingsEntry('Reported faults', (_) => FaultsList(api: a as FaultsApi), note: 'What is wrong, and how far it is'),
       SettingsEntry('What you can say', (_) => TryItPage(api: a)),
       SettingsEntry('Add a list', (_) => ImportPage(api: a), note: 'Customers, suppliers, products'),
     ]),

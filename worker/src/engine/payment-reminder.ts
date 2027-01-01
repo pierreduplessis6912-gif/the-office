@@ -10,8 +10,8 @@ import { partyProfile } from "./parties";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const dayWords = (iso: string): string => { const [y, m, d] = iso.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
-/** An amount as it goes into a chat. WhatsApp took the "761.34" of R16,761.34 for a telephone number and made a link of it (Pierre's phone, 2026-12-27); a joiner that takes no room, before the cents, keeps the figure one plain word. */
-export const amount = (minor: number): string => String((readable({ aMinor: minor }) as { a: string }).a).replace(/\.(\d\d)$/, "\u2060.$1");
+/** An amount as it goes into a chat. WhatsApp took the "761.34" of R16,761.34 for a telephone number and made a link of it (Pierre's phone, 2026-12-27); a joiner that takes no room, before the cents, was not enough (R3,562.86 still made a link of "562.86", 2027-01-01): what stands after the comma is read as a number of its own. So an amount with cents goes without the comma, in one piece with its R, up to R99999.99; above that it reads too badly, and keeps the joiner. */
+export const amount = (minor: number): string => { const said = String((readable({ aMinor: minor }) as { a: string }).a); return minor % 100 && Math.abs(minor) < 10_000_000 ? said.replace(/,/g, "") : said.replace(/\.(\d\d)$/, "\u2060.$1"); };
 /** At most this many invoices are named one by one; the total always covers them all. */
 export const NAMED = 5;
 

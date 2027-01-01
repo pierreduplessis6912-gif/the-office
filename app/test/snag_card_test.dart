@@ -4,12 +4,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:the_office/core/office_theme.dart';
 import 'package:the_office/data/snag.dart';
 import 'package:the_office/engine/engine_api.dart';
+import 'package:the_office/features/stock/job_story.dart';
 import 'package:the_office/features/stock/order_page.dart';
 import 'package:the_office/features/stock/snag_card.dart';
 
-class _Api extends FixtureEngineApi {
+class _Api extends FixtureEngineApi implements SnagLocalApi {
   _Api() : super(const <String, EngineResponse>{});
   final List<(String, Map<String, Object?>)> sent = <(String, Map<String, Object?>)>[];
+
+  final List<(int, int, bool)> locals = <(int, int, bool)>[];
+  @override
+  Future<EngineResponse> snagLocal(int snagId, int itemId, bool local) async {
+    locals.add((snagId, itemId, local));
+    return const EngineResponse(200, <String, Object?>{'status': 'ok'});
+  }
 
   @override
   Future<EngineResponse> propose(String capability, Map<String, Object?> payload, String transcript) async {
@@ -67,5 +75,46 @@ void main() {
     await t.pump();
     expect(api.sent.single.$1, 'job.snag_close');
     expect(api.sent.single.$2, <String, Object?>{'jobId': 4, 'snagId': 31});
+  });
+
+  testWidgets('order it or get it locally: two choices, changed at once', (t) async {
+    final api = await _show(t, _snag(<String, Object?>{'stands': 'order', 'needs': <Object?>[_need('item:3', 'Trim', 'order')]}));
+    await t.tap(find.byKey(const Key('buy-3-1')));
+    await t.pump();
+    expect(api.locals, [(31, 3, true)]);
+    expect(api.sent, isEmpty, reason: 'a plan, not a fact: no card');
+    final other = await _show(t, _snag(<String, Object?>{'stands': 'order', 'needs': <Object?>[_need('item:3', 'Trim', 'local', more: <String, Object?>{'toBuyMilli': 1000})]}));
+    expect(t.widget<Text>(find.byKey(const Key('buy-says-3'))).data, 'It is on your shopping list, and on no order.');
+    await t.tap(find.byKey(const Key('buy-3-0')));
+    await t.pump();
+    expect(other.locals, [(31, 3, false)]);
+  });
+
+  testWidgets('on order already: cancelled only when nothing else is on it', (t) async {
+    final way = <String, Object?>{'orderId': 9, 'number': 41, 'supplier': 'Midland Supplies'};
+    await _show(t, _snag(<String, Object?>{'stands': 'way', 'needs': <Object?>[_need('item:3', 'Trim', 'way', more: way)]}));
+    await t.tap(find.byKey(const Key('snag-mind-3')));
+    await t.pumpAndSettle();
+    expect(find.text('Open the order'), findsOneWidget);
+    await t.tap(find.byKey(const Key('mind-no')));
+    await t.pumpAndSettle();
+    final api = await _show(t, _snag(<String, Object?>{'stands': 'way', 'needs': <Object?>[_need('item:3', 'Trim', 'way', more: <String, Object?>{...way, 'alone': true})]}));
+    await t.tap(find.byKey(const Key('snag-mind-3')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const Key('mind-yes')));
+    await t.pump();
+    expect(api.sent.single.$1, 'purchase_order.cancel');
+    expect(api.sent.single.$2['orderId'], 9);
+  });
+
+  testWidgets('what was put right stays on the job, and so does every order', (t) async {
+    final fixed = parseFixed(<Object?>[<String, Object?>{'id': 31, 'note': 'Loose strip', 'open': false, 'fixedOn': '2027-01-01', 'fixer': 'Sipho', 'costMinor': 2500, 'used': <Object?>[<String, Object?>{'name': 'Trim', 'unit': 'each', 'quantityMilli': 1000}], 'local': <Object?>['Brass screws']}, <String, Object?>{'id': 32, 'note': 'Open one', 'open': true}]);
+    final orders = parseJobOrders(<Object?>[<String, Object?>{'id': 9, 'number': 41, 'supplier': 'Midland Supplies', 'stands': 'way', 'expectedOn': '2027-01-05', 'snag': 'Loose strip'}]), opened = <int>[];
+    await t.pumpWidget(MaterialApp(theme: officeTheme(), home: Scaffold(body: Column(children: [FixedSnags(snags: fixed), JobOrders(orders: orders, onOpen: opened.add)]))));
+    expect(fixed.length, 1);
+    expect(t.widget<Text>(find.byKey(const Key('fixed-words-31'))).data, 'Put right on 1 Jan 2027 by Sipho\nTrim, 1\nBrass screws, bought locally');
+    expect(t.widget<Text>(find.byKey(const Key('job-order-words-9'))).data, 'On the way, due 5 Jan 2027. For the snag: Loose strip');
+    await t.tap(find.byKey(const Key('job-order-9')));
+    expect(opened, <int>[9]);
   });
 }

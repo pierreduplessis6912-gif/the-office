@@ -62,7 +62,7 @@ module.exports = kit.guard('two options, photos and the customer page', async ({
   const minted = (await (await outer.handlePrintDoor(w.env, new URL(`https://x.example/engine/export/share?record=document/${second}`), owner)).json()).result, short = new URL(minted.url).pathname;
   check(minted.message.endsWith('There are two options:\n\nOption 1: Oak vinyl, R20,562\nOption 2: Ash laminate, R17,020\n\nOpen it to see both and choose the one you like.') && !/The total is/.test(minted.message), `the message says both options by name, and no one total (${JSON.stringify(minted.message)})`);
   const said = kit.bundle('engine/payment-reminder.ts', 'chat-amount').amount;
-  check(said(1676134) === 'R16,761\u2060.34' && said(667000) === 'R6,670' && !/\d{3}\.\d\d/.test(said(1676134)), 'cents in a chat never look like a telephone number');
+  check(said(1676134) === 'R16761.34' && said(667000) === 'R6,670' && said(23495655) === 'R234,956\u2060.55' && !/,\d{3}\.\d\d/.test(said(356286)), 'cents in a chat never look like a telephone number');
   const visit = async (path, init = {}) => { const r = await S.expand(new Request('https://x.example' + path, { ...init, headers: { 'User-Agent': BROWSER, ...(init.headers || {}) } }), w.env); return r ? outer.handleSharedPage(w.env, new URL(r.url), r.headers.get('User-Agent'), { method: r.method, short: r.headers.get('X-Short-Link') }) : null; };
   const opens = async () => (await eng.shares.sharesOf(w.env, second))[0].opens;
   let page = await visit(short), html = await page.text();

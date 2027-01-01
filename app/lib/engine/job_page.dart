@@ -9,6 +9,7 @@ import '../core/page_scope.dart';
 import '../core/records_changed.dart';
 import '../core/ui/job_photos.dart';
 import '../core/ui/paper_button.dart';
+import '../core/ui/person_heading.dart';
 import '../core/ui/where.dart';
 import '../data/after_yes.dart' show AfterYesApi;
 import '../data/job_days.dart';
@@ -19,6 +20,7 @@ import '../data/orb_asker.dart';
 import '../data/sign_off.dart' show SignOffApi;
 import '../features/finished/finished_card.dart';
 import '../features/quoting/after_yes_page.dart';
+import '../features/stock/job_story.dart';
 import '../features/stock/snag_card.dart';
 import '../features/stock/stock_acts.dart';
 import '../slice_model.dart' show randFromMinor;
@@ -117,13 +119,10 @@ class _JobView extends StatelessWidget {
           ),
       ]),
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
           Text(j.description, key: const Key('job-title'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'party', id: j.partyId))),
-            child: _line('Customer', '${j.customer}  ›'),
-          ),
+          PersonHeading(api: api, id: j.partyId, name: j.customer, nameKey: const Key('job-customer'), size: 20, onBack: onChanged),
           _line('Status', j.workDone && j.status == 'open' ? 'Work done, still to fix' : choiceWords(j.status)),
           if (j.place != null || j.site.isNotEmpty) _said('Where', MapAddress(j.place ?? Place(address: j.site), key: const Key('job-address'), note: true)),
           _line('When', j.scheduledOn.isEmpty ? 'No day yet' : jobDaysWords(j.scheduledOn, j.endsOn)),
@@ -143,6 +142,7 @@ class _JobView extends StatelessWidget {
             _heading('OPEN SNAGS'),
             for (final s in j.openSnagList) SnagCard(api: api, jobId: j.id, customer: j.customer, snag: s, onChanged: onChanged),
           ],
+          if (j.fixedSnags.isNotEmpty) FixedSnags(snags: j.fixedSnags),
           if (api is JobPhotoApi) ...[_heading('PHOTOS'), JobPhotos(api: api, jobId: j.id, photos: j.photos, open: j.status != 'cancelled', onChanged: onChanged)],
           if (j.linked > 0) ...[
             _heading('MONEY'),
@@ -151,6 +151,7 @@ class _JobView extends StatelessWidget {
             _line('Paid', randFromMinor(j.paidMinor)),
             _line('Spent', randFromMinor(j.spentMinor)),
             _line('Left over', randFromMinor(j.leftOverMinor)),
+            if (j.fixedSnags.fold(0, (t, s) => t + (s.costMinor ?? 0)) case final int cost when cost > 0) _line('Snags took', '${randFromMinor(cost)} of stock'),
           ],
           if (j.documents.isNotEmpty) ...[
             _heading('DOCUMENTS FOR THIS JOB'),
@@ -164,6 +165,7 @@ class _JobView extends StatelessWidget {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'document', id: d.id))),
               ),
           ],
+          if (j.orders.isNotEmpty) JobOrders(orders: j.orders, onOpen: (id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RecordPage(api: api, kind: 'document', id: id)))),
           if (api is PapersApi) ...[_heading('PAPERS'), PaperShelf(api: api, jobId: j.id)],
           _heading('TIME WORKED'),
           OutlinedButton.icon(key: const Key('job-log-time'), onPressed: () => showLogTimeDialog(context, api, job: j), icon: const Icon(Icons.timer_outlined), label: const Text('Log time')),

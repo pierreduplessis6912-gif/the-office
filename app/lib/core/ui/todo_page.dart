@@ -258,7 +258,7 @@ class _TodoPageState extends State<TodoPage> {
     if (note != null) body.add(Padding(padding: const EdgeInsets.only(top: 18), child: Text('Phone calendar: $note', key: const Key('phone-note'), style: const TextStyle(fontSize: 12, color: OfficeColors.quiet))));
     return PageTag.room('to_do', label: 'the to-do list', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
-      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: body)),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: body)),
     ));
   }
 }

@@ -51,6 +51,7 @@ function checkStructure(files, baseline) {
       const near = src.slice(m.index, m.index + 420).split(/;\n|\n\s*\n|\),\n/)[0], label = near.match(/'[^'\n]*\b(address|site|where)\b[^'\n]*'/i);
       if (label && !/e-?mail|find|search|where they/i.test(near)) problems.push(`R6 ${f} types an address in a plain box (${label[0]}); use WhereField`);
     }
+    if (/fromLTRB\([^()]*, (?:8\d|9\d|1[01]\d)\)/.test(src) && f !== 'main.dart') problems.push(`R7 ${f} leaves an empty strip at the bottom of a page; the bar has its own room (AboveBar), so 24 is enough`);
     const feature = (f.match(/^features\/([^/]+)\//) || [])[1];
     if (feature) for (const m of src.matchAll(/import\s+['"]([^'"]+)['"]/g)) {
       const target = m[1].replace(/^package:[^/]+\//, '');
@@ -103,6 +104,7 @@ module.exports = kit.guard('app structure', async ({ check }) => {
   check(has({ ...base, 'features/a/x.dart': "import '../b/y.dart';\n", 'features/b/y.dart': dart(1) }, 'R4') || has({ ...base, 'features/a/x.dart': "import '../../features/b/y.dart';\n" }, 'R4'), 'R4: one feature importing another is refused');
   check(!has({ ...base, 'features/a/x.dart': "import '../../core/theme.dart';\nimport '../../data/repo.dart';\n" }, 'R4'), 'R4: a feature may use core and data');
   check(has({ ...base, 'engine/another_room.dart': dart(5) }, 'R5'), 'R5: a new file in the flat engine folder is refused');
+  check(has({ ...base, 'features/a/x.dart': 'x(EdgeInsets.fromLTRB(20, 12, 20, 88))\n' }, 'R7') && !has({ ...base, 'features/a/x.dart': 'x(EdgeInsets.fromLTRB(20, 12, 20, 24))\n' }, 'R7'), 'R7: room for the bar is not made twice');
   check(has({ 'engine/big.dart': dart(450), 'engine/ok.dart': dart(10) }, 'BASELINE'), 'a baseline entry for a file that is gone must be removed');
 });
 

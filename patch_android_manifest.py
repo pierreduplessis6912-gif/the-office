@@ -29,6 +29,7 @@ PERMISSIONS = [
     "android.permission.VIBRATE",
     "android.permission.ACCESS_COARSE_LOCATION",   # "I'm there now" on the business details: where the phone is, once, when the owner taps it; never in the background
     "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.DETECT_SCREEN_CAPTURE",   # Android 14 and later: told that a picture was taken of this app, never given the picture ("Something wrong here? Report it", docs/decisions/reliability.md, section 4)
 ]
 
 # Real, exact XML required by flutter_web_auth_2 to catch the
@@ -121,6 +122,51 @@ print("All permissions, the CallbackActivity, and the Impeller flag confirmed pr
 # Real fix, found live: this Flutter version generates settings.gradle
 # as Kotlin DSL (.kts), not the Groovy (.gradle) this originally
 # assumed - checking both real paths rather than hardcoding one.
+# Told when a picture is taken of the app (lib/data/screen_taken.dart listens). The phone tells the activity, so this replaces the empty MainActivity that flutter create makes. What needs Android 14 stands in a class of its own, so an older phone never looks at it.
+MAIN_ACTIVITY = """package PACKAGE
+
+import android.annotation.TargetApi
+import android.app.Activity
+import android.os.Build
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+
+class MainActivity : FlutterActivity() {
+    private var channel: MethodChannel? = null
+    private var watch: ScreenWatch? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "za.co.websitehub.the_office/screen")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (Build.VERSION.SDK_INT >= 34) watch = ScreenWatch(this) { channel?.invokeMethod("taken", null) }.also { it.start() }
+    }
+
+    override fun onStop() {
+        if (Build.VERSION.SDK_INT >= 34) watch?.stop()
+        watch = null
+        super.onStop()
+    }
+}
+
+@TargetApi(34)
+class ScreenWatch(private val of: Activity, taken: () -> Unit) {
+    private val told = Activity.ScreenCaptureCallback { taken() }
+    fun start() = of.registerScreenCaptureCallback(of.mainExecutor, told)
+    fun stop() = of.unregisterScreenCaptureCallback(told)
+}
+"""
+import glob
+activities = glob.glob("android/app/src/main/kotlin/**/MainActivity.kt", recursive=True)
+assert len(activities) == 1, f"expected one MainActivity.kt, found {activities}"
+package = re.search(r"^package\s+([\w.]+)", open(activities[0]).read(), re.M).group(1)
+open(activities[0], "w").write(MAIN_ACTIVITY.replace("PACKAGE", package, 1))
+print(f"MainActivity tells the app when a picture was taken of it ({package}).")
+
 KOTLIN_VERSION = "2.1.0"
 SETTINGS_GRADLE_CANDIDATES = ["android/settings.gradle.kts", "android/settings.gradle"]
 settings_path = next((p for p in SETTINGS_GRADLE_CANDIDATES if os.path.exists(p)), None)

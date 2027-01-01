@@ -97,7 +97,7 @@ class _ItemsPageState extends State<ItemsPage> {
     if (widget.embedded) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body);
     return PageTag.room('attention', label: '${widget.name}: what needs attention', child: Scaffold(
       backgroundColor: OfficeColors.daylight,
-      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: body)),
+      body: SafeArea(child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: body)),
     ));
   }
 }

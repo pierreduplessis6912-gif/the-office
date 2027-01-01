@@ -75,7 +75,7 @@ class _MoneyPageState extends State<MoneyPage> {
     return PageTag.room(_kind, label: 'Money: ${_kinds.firstWhere((k) => k.$1 == _kind).$2}', open: _open && _mayBeOpen, child: Scaffold(
       backgroundColor: OfficeColors.daylight,
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+        child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
           Crumb(path: const <String>['Rooms', 'Money'], onBack: (_) => Navigator.of(context).maybePop()),
           const SizedBox(height: 10),
           ChipLine(at: _kinds.indexWhere((k) => k.$1 == _kind), chips: [

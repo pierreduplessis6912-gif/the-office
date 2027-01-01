@@ -39,9 +39,9 @@ void main() {
     expect(g.allow(_e, _t, inputOpen: false), isTrue);
   });
 
-  Widget app(EmberHub hub) => MaterialApp(
+  Widget app(EmberHub hub, {int? about}) => MaterialApp(
         builder: (context, child) => OrbOverlay(hub: hub, clock: () => _t, child: child ?? const SizedBox.shrink()),
-        home: const PageTag(kind: 'invoice', id: 1, label: 'Invoice #1', child: Scaffold(body: TextField(key: Key('field')))),
+        home: PageTag(kind: about == null ? 'room' : 'invoice', id: about, label: about == null ? 'Jobs' : 'Invoice #1', child: const Scaffold(body: TextField(key: Key('field')))),
       );
 
   testWidgets('an ember brightens the orb and shows one line only when it is tapped; no dialog', (tester) async {
@@ -55,6 +55,15 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('orb-ember-line')), findsOneWidget);
     expect(find.text(_e.evidence), findsOneWidget);
+  });
+
+  testWidgets('never under the name of one customer or paper', (tester) async {
+    await tester.pumpWidget(app(EmberHub()..offer(_e), about: 1));
+    await tester.pump();
+    expect(find.byKey(const Key('orb-ember')), findsNothing);
+    await tester.tap(find.byKey(const Key('orb-button')));
+    await tester.pump();
+    expect(find.byKey(const Key('orb-ember-line')), findsNothing);
   });
 
   testWidgets('"Not now" twice mutes the kind: no glow the third time', (tester) async {

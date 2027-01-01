@@ -78,7 +78,7 @@ class _PayAccountsPageState extends State<PayAccountsPage> {
     const quiet = TextStyle(fontSize: 14, height: 1.4, color: OfficeColors.quiet);
     if (_saved == null) return Padding(padding: const EdgeInsets.all(20), child: _failed ? TextButton(key: const Key('pay-again'), onPressed: _read, child: const Text('That could not be read. Try again.')) : const Text('Reading…', style: quiet));
     final trouble = payTrouble(_now);
-    return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 96), children: [
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 24), children: [
       const Text('Add each account customers may pay into, and choose which papers show it.', style: quiet),
       const SizedBox(height: 12),
       if (_now.isEmpty && _words.isNotEmpty) _box([const Text('Invoices now print this', style: quiet), Text(_words, key: const Key('pay-words'), style: const TextStyle(fontSize: 16, height: 1.4)), const Text('Once you add an account, the accounts are printed instead.', style: quiet)]),

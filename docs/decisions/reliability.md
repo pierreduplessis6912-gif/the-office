@@ -31,3 +31,11 @@ Pierre, 2026-12-25: "prioritize look and feel, user experience and reliabilty ..
 - One row for each kind of problem with how often it happened, in the shared layer, at most 500 kinds.
 - Read with the admin key: `GET /debug/app-problems`; on staging `converse-model-run` with models `problems`.
 - Not covered: nobody is alerted by a message yet, the list has to be looked at. A crash that takes the whole app down before it can send is lost.
+
+## A fault, reported by a person
+Pierre, 2027-01-01: "Report an issue with a screenshot... any screenshots on the app pops up with report a fault?"
+- Android 14 and later tells an app that a picture was taken of it, and never gives the picture. So the app draws its own of the same page (`app/lib/features/faults/fault_catcher.dart`) and never looks among the person's photos. One quiet bar, "Something wrong here? Report it", goes by itself after nine seconds.
+- What goes, and only when they press send: their words (typed or said), the picture with the spot circled, the page, the pages before it, the build, and what the server last refused with its reason.
+- It holds names and amounts, unlike what reports itself. So the picture lies in the business's private vault and the row names its business (`worker/src/fault-reports.ts`); somebody on the team reads their own, whoever runs the business reads all of them and says how far they are. Nothing of it is logged, and nothing of it ever goes into the public repository.
+- Settings, "Reported faults": the list, and the way in on a phone that does not tell. "Share it" hands the picture and the words on through the phone's share screen.
+- The phone's own half is written when the app is built (`patch_android_manifest.py`, MainActivity). Not proven until a real phone tries it. Not built: reading the reports from outside the app, and telling somebody by notification that theirs is fixed.

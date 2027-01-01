@@ -114,7 +114,7 @@ class _InvoicesRoomState extends State<InvoicesRoom> {
       ]);
     }
     return SafeArea(
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
         Row(children: [
           const Expanded(child: Text('Invoices', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600))),
           IconButton(key: const Key('invoices-add'), tooltip: 'Make an invoice', icon: const Icon(Icons.note_add_outlined), onPressed: () => setState(() => _invoicing = true)),

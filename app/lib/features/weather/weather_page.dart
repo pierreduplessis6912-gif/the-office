@@ -71,7 +71,7 @@ class _WeatherPageState extends State<WeatherPage> with ReloadOnChange<WeatherPa
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: _read,
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 88), children: [
+          child: ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 24), children: [
             Crumb(path: const <String>['Back', 'The weather'], onBack: (_) => Navigator.of(context).maybePop()),
             const SizedBox(height: 14),
             if (w == null)

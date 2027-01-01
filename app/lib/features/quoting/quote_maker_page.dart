@@ -12,6 +12,7 @@ import '../../core/records_changed.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/crumb.dart';
 import '../../core/ui/goes_with.dart' show GoesWithPage;
+import '../../core/ui/person_heading.dart' show openPerson;
 import '../../data/after_yes.dart' show AfterYesApi;
 import '../../data/approvable.dart' show Approvable;
 import '../../data/draft_keeper.dart';
@@ -363,12 +364,11 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
             if (opening)
               shut == null ? const Padding(padding: EdgeInsets.all(20), child: Text('Reading…', style: TextStyle(color: OfficeColors.quiet))) : MakerShut(why: shut, onAgain: _m.load, onLook: () => _workspace(instead: true))
             else ...[
-              InkWell(
-                key: const Key('maker-who'),
-                onTap: _forCustomer || made != null ? null : _customer,
+              InkWell(key: const Key('maker-who'),
+                onTap: _forCustomer ? null : made == null ? _customer : who?.id == null ? null : () => openPerson(context, widget.api, who!.id!),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-                  child: Text(who?.name ?? 'Who is it for?', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.care : OfficeColors.ink)),
+                  child: Text(who == null ? 'Who is it for?' : made == null || _forCustomer ? who.name : '${who.name} ›', maxLines: 2, overflow: TextOverflow.ellipsis, style: officeFigure(size: 24, color: who == null ? OfficeColors.care : OfficeColors.ink)),
                 ),
               ),
               if (!typing) MakerStage(at: stage.at, words: stage.words),
@@ -376,7 +376,7 @@ class _QuoteMakerPageState extends State<QuoteMakerPage> with ReloadOnChange<Quo
                 child: Stack(children: [
                   // all of it stays built, so what is typed in the search is not lost when it scrolls away
                   SingleChildScrollView(
-                    padding: EdgeInsets.only(bottom: typing ? 260 : 96),
+                    padding: EdgeInsets.only(bottom: typing ? 260 : 24),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       if (_m.carried) const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 8), child: Text('Carried on from where you left off.', key: Key('maker-carried'), style: TextStyle(fontSize: 14, color: OfficeColors.quiet))),
                       // with the lines, so that on a small phone they do not take the lines' room

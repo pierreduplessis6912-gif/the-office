@@ -7,9 +7,10 @@ import { EngineError } from "./errors";
 import { noteOnJob } from "./facts";
 import { photosOfJob } from "./job-photos";
 import { jobOrThrow } from "./jobs";
-import { isEffective } from "./ledger";
+import { isEffective, outstandingForDocument } from "./ledger";
 import { once } from "./once";
 import { partyProfile } from "./parties";
+import { amount } from "./payment-reminder";
 
 export const SIGNOFF_EVENTS = ["job.signed_off", "job.signoff_problem", "job.show_said", "job.shown"] as const;
 export const MOST_PROBLEMS = 5, MOST_SHOW = 20, MOST_NAME = 80, MOST_NOTE = 200, SHOWN_PHOTOS = 6;
@@ -42,6 +43,8 @@ export async function seenPhotos(env: Env, jobId: number): Promise<{ before: num
   const all = await photosOfJob(env, jobId); return { before: all.find((p) => p.of === "before")?.photoId ?? null, after: all.filter((p) => p.of === "after").slice(-SHOWN_PHOTOS).map((p) => p.photoId) };
 }
 export interface WorkPage { from: string; what: string; to: string; before: boolean; after: number; state: SignOff; review: string | null; /** The business's own words on looking after the work, and its warranty; null when it wrote none. */ care: string | null; warranty: string | null }
+/** What their invoice still asks, for the line that leads to it. */
+export async function owedWords(env: Env, documentId: number): Promise<string> { const owed = await outstandingForDocument(env, documentId); return owed > 0 ? `${amount(owed)} to pay` : "Paid, thank you"; }
 export async function workPage(env: Env, documentId: number, from: string): Promise<WorkPage | null> {
   const j = await workBehind(env, documentId); if (!j) return null; const p = await seenPhotos(env, j.id), own = await businessProfile(env);
   return { from, what: j.what, to: (await partyProfile(env, j.partyId))?.name ?? "", before: p.before !== null, after: p.after.length, state: await signOffOf(env, j.id), review: own.reviewLink ?? null, care: own.careText ?? null, warranty: own.warrantyText ?? null };

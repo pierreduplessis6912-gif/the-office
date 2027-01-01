@@ -31,7 +31,7 @@ import { planLaterPhoto, type LaterPhoto } from "./delivery-photos";
 import { bookBeforeBack, planSourced, takeAssumed, takeStraight } from "./job-ready";
 import { planJobPhoto, type JobPhotoAct } from "./job-photos";
 import { planMaterial } from "./quote-order";
-import { chosenLocal, requireNeeded, type LocalInput } from "./local-choice";
+import { chosenLocal, requireNeeded, type LocalInput, type SnagLocal } from "./local-choice";
 import { backFromJob, loadJob, type JobMaterialInput } from "./job-material";
 import { makeStockOrder, type StockOrderInput } from "./stock-order";
 import { planArrival, requirePhotos, type ArrivalInput } from "./deliveries";
@@ -60,7 +60,7 @@ import { planTimeOff, planTimeOffCancel, type TimeOffInput } from "./capacity";
 import { planAsset, planAssetEdit, planRetire, planService, type AssetInput } from "./assets";
 import { planCase, planCaseAssign, planCaseEdit, planResolve, type CaseInput } from "./cases";
 import { planAdvance, planLead, planLeadEdit, planLose, planWin, type LeadInput } from "./leads";
-import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagChange, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, jobOrThrow, type CompleteInput, type JobInput, type ScheduleInput, type SnagChange, type SnagClose, type SnagInput, type TimeLogInput } from "./jobs";
+import { papersOfQuotation, planAssign, planComplete, planJob, planJobCancel, planLink, planSchedule, planSnagChange, planSnagClose, planSnagRaise, planTimeLog, planTimeVoid, jobOrThrow, openSnagJobs, type CompleteInput, type JobInput, type ScheduleInput, type SnagChange, type SnagClose, type SnagInput, type TimeLogInput } from "./jobs";
 import { planMatches, planStatement, planUnmatch, type MatchInput, type StatementInput } from "./bank";
 import { CHART_TEMPLATE, accountForRole, assertBooksOpen, booksLockDate, planJournal, planJournalReversal, type JournalInput, checkedLines, documentLines, documentPosting, grniAvailable, stockMoveLines, paymentOutLines, paymentOutPosts, planContra, purchaseLines, receiptLines, receiptPosts, refundLines, refundPosts, type PostLine } from "./journal";
 
@@ -995,6 +995,14 @@ export async function setJobPhoto(env: Env, v: JobPhotoAct, ctx: Ctx): Promise<{
 }
 export async function setLocal(env: Env, v: LocalInput, ctx: Ctx): Promise<{ eventId: number | null }> {
   return inTransaction(env, async (tx) => { requireNeeded((await planMaterial(tx, { quotationId: v.quotationId })).rows, v.itemId); return { eventId: (await chosenLocal(tx, v.quotationId)).has(v.itemId) === v.local ? null : await appendEvent(tx, "material.local", ctx, { ...v }) }; });
+}
+
+export async function setSnagLocal(env: Env, v: SnagLocal, ctx: Ctx): Promise<{ eventId: number | null }> {
+  return inTransaction(env, async (tx) => {
+    const s = (await openSnagJobs(tx)).find((x) => x.snag.id === v.snagId); if (!s) throw new EngineError("invalid_state", "That snag is not open any more."); if (!s.snag.needs.some((n) => n.itemId === v.itemId)) throw new EngineError("invalid_input", "That product is not on that snag.");
+    if (s.snag.needs.some((n) => n.itemId === v.itemId && (n.local === true) === v.local)) return { eventId: null };
+    return { eventId: await appendEvent(tx, "job.snag_changed", ctx, { jobId: s.job.id, snagId: v.snagId, needs: s.snag.needs.map((n) => { if (n.itemId !== v.itemId) return n; const { local: _, ...rest } = n; return v.local ? { ...rest, local: true as const } : rest; }) }) };
+  });
 }
 
 /** Pages photographed after the paper was approved: kept with it, in order, as the member's own act. No figure changes. */

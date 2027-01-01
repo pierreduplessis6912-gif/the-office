@@ -63,18 +63,18 @@ class ShareLink {
   final int days;
 
   /// Who it is for, their number when one is saved, and the engine's own words to go with it.
-  final String? to, phone, words, email, fileName;
+  final String? to, phone, words, email, fileName, about;
 
   /// What to check first: other bank details than this customer saw before.
   final String? warning;
-  const ShareLink({required this.url, required this.title, required this.businessName, required this.days, this.to, this.phone, this.words, this.email, this.fileName, this.warning});
+  const ShareLink({required this.url, required this.title, required this.businessName, required this.days, this.to, this.phone, this.words, this.email, this.fileName, this.warning, this.about});
 
   /// Where WhatsApp will open: the customer's own chat, or its list of chats.
   String get opensAt => phone != null ? 'To ${to ?? 'the customer'}, $phone' : 'No number is saved for ${to ?? 'this customer'}, so WhatsApp will ask who to send it to. Add one under Change details on their page.';
 
   /// The same for a mail.
   String get mailsTo => email != null ? 'To ${to ?? 'the customer'}, $email, with the PDF' : 'No email address is saved for ${to ?? 'this customer'}, so you fill it in. Add one under Change details on their page.';
-  String get subject => '$title${businessName.isEmpty ? '' : ' from $businessName'}';
+  String get subject => about ?? '$title${businessName.isEmpty ? '' : ' from $businessName'}';
 
   /// The message that goes with the link.
   String get message => words != null ? '$words\n\n$url' : 'Hi, here is your $title${businessName.isEmpty ? '' : ' from $businessName'}: $url';
@@ -88,7 +88,7 @@ class ShareLink {
     final url = r['url'] is String ? r['url'] as String : '';
     if (url.isNotEmpty || (look && r['title'] is String)) {
       final secs = r['expiresInSeconds'];
-      return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60, to: text(r['to']), warning: text(r['warning']), phone: text(r['phone']), email: mailAddress(text(r['email'])), fileName: text(r['fileName']), words: text(r['message'])), problem: null);
+      return (link: ShareLink(url: url, title: r['title'] is String ? r['title'] as String : 'document', businessName: r['businessName'] is String ? r['businessName'] as String : '', days: secs is int ? (secs / 86400).round() : 60, to: text(r['to']), warning: text(r['warning']), phone: text(r['phone']), email: mailAddress(text(r['email'])), fileName: text(r['fileName']), words: text(r['message']), about: text(r['subject'])), problem: null);
     }
   }
   return (link: null, problem: body is Map && body['message'] is String ? body['message'] as String : 'That could not be shared. Try again.');

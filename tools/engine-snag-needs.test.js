@@ -39,6 +39,8 @@ module.exports = kit.guard('snag needs', async ({ check }) => {
   h = await propose('job.snag_close', { jobId: j1, snagId: s.id }); t = words(await cardOf(h.actionId)); check(/Trim: 1 goes to the job from your stock/.test(t), `putting it right names what goes with it (${t})`);
   await confirm(h.actionId); const cost = (await read('jobs.find', { id: j1, status: 'any' })).jobs[0]; check(await left(trim) === 19000 && await ST.reservedFor(w.env, trim) === 0 && cost.stock.costMinor === 2500 && cost.status === 'done', `the trim is off the shelf and its cost is on the job (${J(cost.stock)})`);
 
+  check(J([cost.snags[0].open, cost.snags[0].fixedOn, cost.snags[0].costMinor, cost.snags[0].used.map((u) => [u.name, u.quantityMilli, u.costMinor]), cost.snags[0].local]) === J([false, T, 2500, [['Trim', 1000, 2500]], ['Brass screws']]), `put right, it stays on the job: when, what went in, what that cost and what was bought (${J(cost.snags)})`);
+
   // a box that is not here: ordered for the snag, late, then here
   const j2 = (await doIt('job.create', { partyId: dube, description: 'Passage', scheduledOn: day(-1) })).jobId; await doIt('job.complete', { jobId: j2 });
   await facts.issueStock(w.env, { itemId: oak, locationId: store, quantityMilli: 20000, issuedOn: T, reason: 'job', jobRef: 'other' }, CTX);
@@ -49,6 +51,13 @@ module.exports = kit.guard('snag needs', async ({ check }) => {
   check(s.stands === 'way' && s.needs[0].supplier === 'Mill Floors' && !l.toOrder.snags.length && l.way.some((x) => x.orderId === o.documentId && x.forWho[0] === 'Mr Dube') && (await att()).length === 0, `on its way it is quiet (${J(s)})`);
   check((await att(day(9)))[0]?.detail.includes('Late: Oak vinyl'), 'and speaks up when nobody brought it');
   await doIt('delivery.arrive', { orderId: o.documentId, receivedOn: T, locationId: store }); s = (await snags(j2))[0]; check(s.stands === 'here' && await ST.reservedFor(w.env, oak) === 2000 && (await att()).length === 1, `what came is kept for it, though the job was marked done (${J(s)})`);
+  const ord = (await read('jobs.find', { id: j2, status: 'any' })).jobs[0].orders;
+  check(ord.length === 1 && ord[0].id === o.documentId && ord[0].supplier === 'Mill Floors' && ord[0].stands === 'here' && ord[0].snag === 'Scratched plank', `the order is on the job, and says what it was for (${J(ord)})`);
+  // to order or to get locally: a choice, changed at once and back again
+  const s5 = (await doIt('job.snag_raise', { jobId: j2, note: 'Dent', needs: [{ itemId: oak, quantityMilli: 6000 }, { words: 'Filler', quantityMilli: 1000 }] })).snagId, pick = (local) => facts.setSnagLocal(w.env, { snagId: s5, itemId: oak, local }, CTX), dent = async () => (await snags(j2)).find((x) => x.id === s5).needs[0];
+  check((await dent()).stands === 'order' && (await pick(true)).eventId && (await dent()).stands === 'local' && (await pick(true)).eventId === null && (await pick(false)).eventId && (await dent()).stands === 'order' && (await snags(j2)).find((x) => x.id === s5).needs.length === 2, 'got locally, and not after all; the rest of what it needs stays');
+  await pick(true); check(!(await read()).toOrder.snags.some((x) => x.snagId === s5), 'chosen so, it is on no order'); check(await pick(true).then(() => facts.setSnagLocal(w.env, { snagId: s5, itemId: glue, local: true }, CTX)).catch((e) => e.code) === 'invalid_input', 'only for what it needs');
+  await doIt('job.snag_change', { jobId: j2, snagId: s5, needs: [] }); await confirm((await propose('job.snag_close', { jobId: j2, snagId: s5 })).actionId);
   // the trim is wanted elsewhere: other things for the snag let go of the box
   await doIt('job.snag_change', { jobId: j2, snagId: s2, needs: [{ itemId: glue, quantityMilli: 1000 }] }); check(await ST.reservedFor(w.env, oak) === 0 && await ST.reservedFor(w.env, glue) === 1000, 'when it needs something else, the first is free again');
   h = await propose('job.snag_close', { jobId: j2, snagId: s2, material: [{ itemId: glue, quantityMilli: 0 }] }); await confirm(h.actionId); check(await left(glue) === 2000 && await ST.reservedFor(w.env, glue) === 0, 'what was not used stays in stock');

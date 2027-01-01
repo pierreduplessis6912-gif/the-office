@@ -31,7 +31,7 @@ const snagOrders = (env: Env): Promise<Array<{ orderId: number; lineNo: number; 
 /** The snag a line of an order is for, or null. */
 export async function forSnag(env: Env, orderId: number, lineNo: number): Promise<{ snagId: number; jobId: number } | null> { return (await snagOrders(env)).find((x) => x.orderId === orderId && x.lineNo === lineNo) ?? null; }
 
-export interface NeedNow { key: string; itemId: number | null; name: string; unit: string; quantityMilli: number; pack: Boxed; stands: "order" | "local" | "way" | "here"; /** Here, on the way and still to be bought, in its own unit. */ hereMilli: number; wayMilli: number; toBuyMilli: number; orderId: number | null; number: number | null; supplier: string | null; expectedOn: string | null; late: boolean; got: boolean }
+export interface NeedNow { key: string; itemId: number | null; name: string; unit: string; quantityMilli: number; pack: Boxed; stands: "order" | "local" | "way" | "here"; /** Here, on the way and still to be bought, in its own unit. */ hereMilli: number; wayMilli: number; toBuyMilli: number; orderId: number | null; number: number | null; /** That order holds nothing else: it can be cancelled for this alone. */ alone: boolean; supplierId: number | null; supplier: string | null; expectedOn: string | null; late: boolean; got: boolean }
 export interface SnagNow { jobId: number; partyId: number; customer: string; what: string; snagId: number; note: string; on: string; fixOn: string | null; fixBy: number | null; fixer: string | null; needs: NeedNow[]; /** Where all of it stands together: none is a snag that needs nothing. */ stands: "none" | "order" | "way" | "here"; late: boolean }
 
 /** Every open snag with what it needs, the oldest first. */
@@ -47,14 +47,14 @@ async function readSnags(env: Env, today: string): Promise<SnagNow[]> {
   return out;
 }
 async function needNow(env: Env, snag: Snag, n: SnagNeed, free: Map<number, number>, today: string): Promise<NeedNow> {
-  const key = needKey(n), got = snag.got.includes(key), i = n.itemId === undefined ? null : await itemProfile(env, n.itemId), base = { key, itemId: i?.id ?? null, name: i?.name ?? n.words ?? "", unit: i?.unit ?? "", quantityMilli: n.quantityMilli, pack: i ? boxOf(i) : null, hereMilli: 0, wayMilli: 0, toBuyMilli: 0, orderId: null as number | null, number: null as number | null, supplier: null as string | null, expectedOn: null as string | null, late: false, got };
+  const key = needKey(n), got = snag.got.includes(key), i = n.itemId === undefined ? null : await itemProfile(env, n.itemId), base = { key, itemId: i?.id ?? null, name: i?.name ?? n.words ?? "", unit: i?.unit ?? "", quantityMilli: n.quantityMilli, pack: i ? boxOf(i) : null, hereMilli: 0, wayMilli: 0, toBuyMilli: 0, orderId: null as number | null, number: null as number | null, alone: false, supplierId: null as number | null, supplier: null as string | null, expectedOn: null as string | null, late: false, got };
   if (got) return { ...base, stands: "here", hereMilli: n.quantityMilli }; if (!i) return { ...base, stands: "local", toBuyMilli: n.quantityMilli };
   const kept = Math.min(n.quantityMilli, (await keptFor(env, snag.id, i.id)).reduce((t, r) => t + r.remainingMilli, 0)); if (!free.has(i.id)) free.set(i.id, await freeOf(env, i.id));
   const more = Math.min(n.quantityMilli - kept, free.get(i.id)!); free.set(i.id, free.get(i.id)! - more); base.hereMilli = kept + more; let open = n.quantityMilli - base.hereMilli;
   for (const o of await snagOrders(env)) {
     if (open <= 0 || o.snagId !== snag.id || !(await isEffective(env, "document", o.orderId))) continue; const l = (await orderProgress(env, o.orderId)).find((x) => x.lineNo === o.lineNo); if (!l || l.itemId !== i.id || l.remainingMilli <= 0) continue;
     const s = await orderSummary(env, o.orderId); if (!s || s.status === "cancelled" || s.status === "closed") continue; const c = Math.min(open, inStockUnit(i, l.unit, l.remainingMilli)); open -= c; base.wayMilli += c;
-    if (base.orderId === null) Object.assign(base, { orderId: o.orderId, number: s.number, expectedOn: s.expectedOn, supplier: (await partyProfile(env, s.supplierId))?.name ?? null, late: s.expectedOn !== null ? s.expectedOn < today : s.orderedOn < nextDay(today, -LATE_DAYS) });
+    if (base.orderId === null) Object.assign(base, { orderId: o.orderId, number: s.number, alone: (await orderProgress(env, o.orderId)).length === 1, supplierId: s.supplierId, expectedOn: s.expectedOn, supplier: (await partyProfile(env, s.supplierId))?.name ?? null, late: s.expectedOn !== null ? s.expectedOn < today : s.orderedOn < nextDay(today, -LATE_DAYS) });
   }
   return { ...base, toBuyMilli: open, stands: open > 0 ? (n.local ? "local" : "order") : base.wayMilli > 0 ? "way" : "here" };
 }

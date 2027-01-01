@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 
 import '../core/request_timings.dart';
-import '../data/import_preview.dart' show Importer;
+import '../data/import_preview.dart' show Importer; import '../data/fault_report.dart' show LastSteps;
 import '../data/orb_asker.dart' show Converser, OfficeAsker;
 import '../data/glossary.dart' show GlossaryWriter;
 import '../data/calendar.dart' show CalendarApi;
@@ -64,9 +64,8 @@ class HttpEngineApi with HttpQuotes implements EngineApi, Converser, OfficeAsker
     Object? body;
     try {
       body = response.bodyBytes.isEmpty ? null : jsonDecode(utf8.decode(response.bodyBytes));
-    } catch (_) {
-      body = null;
-    }
+    } catch (_) { body = null; }
+    LastSteps.instance.answer(response.request?.method ?? '', response.request?.url.path ?? '', response.statusCode, body);
     return EngineResponse(response.statusCode, body);
   }
 

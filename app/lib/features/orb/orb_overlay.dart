@@ -281,9 +281,8 @@ class _OrbOverlayState extends State<OrbOverlay> {
           go();
         };
     return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
+      key: const ValueKey<String>('the-bar'),
+      left: 0, right: 0, bottom: 0,
       child: Directionality(
         textDirection: TextDirection.ltr,
         child: OfficeBar(
@@ -355,12 +354,13 @@ class _OrbOverlayState extends State<OrbOverlay> {
     final keyboard = MediaQuery.of(context).viewInsets.bottom, inputOpen = keyboard > 0;
     if (_open && _within) { _ours = true; } else if (!inputOpen) { _ours = false; }
     if (inputOpen && !_ours) return const SizedBox.shrink();
-    final e = _hub.offered;
-    final glow = e != null && !_open && _hub.gate.allow(e, widget.clock(), inputOpen: false);
+    final e = _hub.offered, here = page.id == null;   // a hint is about the business: never under the name of one customer, job or paper (Pierre's picture, 2027-01-01)
+    final glow = e != null && here && !_open && _hub.gate.allow(e, widget.clock(), inputOpen: false);
     if (glow && !_emberCounted) { _emberCounted = true; _hub.gate.shown(widget.clock()); }
     if (e == null) _emberCounted = false;
+    // a name of its own: when the keyboard comes up the bar goes, and without it the panel would take the bar's place and be made anew, with its box, which drops the keyboard (found on the phone, 2027-01-01)
     return Positioned(
-      right: 16,
+      key: const ValueKey<String>('the-orb'), right: 16,
       left: bar ? 16 : null,
       bottom: 16 + (inputOpen ? keyboard : MediaQuery.paddingOf(context).bottom + (bar ? officeBarHeight : 0)),
       child: Directionality(
@@ -385,7 +385,7 @@ class _OrbOverlayState extends State<OrbOverlay> {
                     onFocusChange: (within) { _within = within; if (mounted) _redraw.poke(); },
                     child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                       _head(page),
-                      Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && _emberCounted) EmberLine(evidence: e.evidence, onDismiss: () => setState(() { _hub.gate.dismissed(e.kind); _hub.clear(); })), _talk(page)]))),
+                      Flexible(child: SingleChildScrollView(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [if (e != null && here && _emberCounted) EmberLine(evidence: e.evidence, onDismiss: () => setState(() { _hub.gate.dismissed(e.kind); _hub.clear(); })), _talk(page)]))),
                       if (_way(page) != null) _box(page),
                     ]),
                   ),

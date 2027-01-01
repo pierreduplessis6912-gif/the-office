@@ -2,12 +2,16 @@
 import { logoBytes } from "./engine-print-logo";
 import type { PrintModel } from "./engine/print";
 import { sayWork } from "./engine/sign-off-door";
-import { readSaid, workPage, workPhoto, type Said } from "./engine/sign-off";
+import { owedWords, readSaid, signOffOf, workBehind, workPage, workPhoto, type Said } from "./engine/sign-off";
 import { officeSite } from "./made-with";
 import { logCapture } from "./memory";
 import { MOST_BYTES, proofKind } from "./pay-page";
 import type { Env } from "./types";
-import { stepOf, workHtml } from "./work-page";
+import { named, stepOf, workHtml } from "./work-page";
+import { keptPicture } from "./kept-picture";
+import type { ImagesLike } from "./logo-prep";
+import { MADE_WITH } from "./made-with";
+import { workPicture } from "./preview-picture";
 
 export interface WorkVisit { method?: string; short?: string | null; form?: () => Promise<FormData>; work?: (documentId: number, said: Said) => void }
 const gone = (): Response => Response.json({ error: "not_found", message: "This page is not available." }, { status: 404 });
@@ -21,6 +25,22 @@ async function keepPhoto(env: Env, f: FormData): Promise<{ id: number | null; tr
   const bytes = new Uint8Array(await file.arrayBuffer()), kind = proofKind(bytes); if (!kind || kind === "pdf") return { id: null, trouble: "That is not a photo. Choose another, or leave it out." };
   const key = `engine-captures/evidence/${Date.now()}-${crypto.randomUUID()}.${kind}`; await env.OFFICE_VAULT.put(key, bytes);
   const id = await logCapture(env, "[what is not right, from the customer's page]", "photo", key); return { id, trouble: id === null ? "That could not be kept just now. Please try again." : null };
+}
+
+/** What goes with the link once the work is done (Pierre, 2027-01-01: "The sign off seems to drown in there"): one link, to their finished work, with the invoice one tap away on that page and what is to be paid said before it. Once they signed it off, or where there is nothing to see, null: the paper's own message goes, with its own link. */
+export async function workMessage(env: Env, documentId: number, to: { name: string | null; paper: string }, from: string): Promise<{ message: string; subject: string } | null> {
+  const w = await workBehind(env, documentId); if (!w || (await signOffOf(env, w.id)).signedBy !== null) return null;
+  const what = named({ what: w.what, to: to.name ?? "" }) ?? "work";
+  return { subject: `Your ${what} is done${from ? `, from ${from}` : ""}`, message: `Hi${to.name ? ` ${to.name}` : ""}\n\nYour ${what} is done. Thank you for choosing ${from || "us"}.\n\n${to.paper ? `${to.paper}\n\n` : ""}See your photos, and tell us if you are happy with it:` };
+}
+/** The picture under that link in a chat: their own finished work, and who did it. Null when there is no photo of it, or it cannot be read here: the ordinary card stands there then. */
+export async function workPreview(env: Env, model: PrintModel, documentId: number): Promise<{ bytes: Uint8Array; type: string } | null> {
+  const images = (env as unknown as { IMAGES?: ImagesLike }).IMAGES, key = images ? await workPhoto(env, documentId, 1) : null, mark = model.brand.logo; if (!images || !key) return null;
+  return keptPicture(env, ["work", MADE_WITH, model.business.name, model.brand.accent, mark?.key, mark?.pale, key], async () => {
+    const photo = await env.OFFICE_VAULT.get(key), logo = mark ? await logoBytes(env, mark.key).catch(() => null) : null; if (!photo) return null;
+    const drawn = await workPicture({ name: model.business.name, accent: model.brand.accent }, mark && logo ? { bytes: logo, format: mark.format, pale: !!mark.pale } : null, new Uint8Array(await photo.arrayBuffer()), images);
+    return drawn && { bytes: drawn, type: "image/jpeg", whole: !mark || !!logo };
+  }).catch(() => null);
 }
 
 export async function finishedWork(env: Env, url: URL, model: PrintModel, documentId: number, shareId: string, visit: WorkVisit): Promise<Response> {
@@ -42,7 +62,7 @@ export async function finishedWork(env: Env, url: URL, model: PrintModel, docume
     }
     trouble ??= "Please say in a few words what is not right.";
   }
-  const nonce = crypto.randomUUID().replace(/-/g, ""), paper = { href: own ?? long, words: model.kind === "quotation" ? "Your quotation" : "Your invoice" };
+  const nonce = crypto.randomUUID().replace(/-/g, ""), paper = { href: own ?? long, words: model.kind === "quotation" ? "Your quotation" : "Your invoice", says: model.kind === "invoice" ? await owedWords(env, documentId) : null };
   const html = workHtml(p, trouble ? "fix" : stepOf(p, shot), at, paper, { accent: model.brand.accent, logo: logo ? { pale: !!logo.pale } : null, contact: model.brand.contact, site: officeSite(env) }, nonce, trouble);
   return new Response(html, { status: trouble ? 422 : 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "Content-Security-Policy": `default-src 'none'; img-src 'self'; font-src data:; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'` } });
 }

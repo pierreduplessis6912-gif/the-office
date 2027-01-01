@@ -23,3 +23,9 @@ Quiet while what it needs is on its way, and while a day is planned. It speaks u
 
 ## 5. Not built for snags
 A photo on the snag itself (photos go on the job), "reported by the customer", telling the customer it is fixed (`claude/MARKETING.md` in the project), choosing who goes from the app (the engine takes it), and what a customer is charged for when the damage is theirs.
+
+## 6. What he found on the phone (2027-01-01)
+- "Once snags are complete it doesnt get logged on the job card, even additional orders, just wondering where it goes?" Nothing was lost, the job's page never said it. Now a snag that was put right stays on the job, with the day, who, what went in, what that cost and what was bought in a shop; every order with something on it for the job is listed with where it stands (its quotation, an invoice of it, or a snag); and what the snags took from stock is a line under Money. Derived (`worker/src/engine/job-card.ts`), nothing new is stored.
+- "the order locally button, it appears before you place the order does nothing, then on the confirmation page if you change your mind you cant". It was one chip that hardly showed it was on. Now two choices beside each other, "Order it" and "Get it locally" (`app/lib/core/ui/order_or_local.dart`), where a snag is noted, on its card, on the page before ordering and on the material after a yes. Like the same choice for a quotation it is a plan, so the tap is kept at once, without a card (`POST /engine/jobs/snag-local`).
+- On order already: the order is cancelled by its ordinary card when nothing else is on it, and the message to the supplier is ready to send. An order that holds other things is never cancelled for one of them; it is opened.
+- "Got it" asks for the slip right after: without it the job looks as if that cost nothing. Not built: typing the amount there instead.

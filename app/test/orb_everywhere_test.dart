@@ -17,6 +17,7 @@ import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/data/orb_reply.dart';
 import 'package:the_office/features/finding/find_page.dart';
 import 'package:the_office/features/money/aged_page.dart';
+import 'package:the_office/features/orb/office_bar.dart';
 import 'package:the_office/features/orb/orb_overlay.dart';
 import 'package:the_office/features/records/record_door.dart';
 import 'package:the_office/live_home.dart';
@@ -71,7 +72,7 @@ void main() {
   late List<(String, Map<String, Object?>?)> asked;
   late List<int> opened;
 
-  Future<void> start(WidgetTester t, {bool ears = true}) async {
+  Future<void> start(WidgetTester t, {bool ears = true, bool bar = false}) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
@@ -88,6 +89,7 @@ void main() {
       open: (_, row) => opened.add(row.open!.id),
     );
     await t.pumpWidget(MaterialApp(theme: officeTheme(), navigatorObservers: <NavigatorObserver>[OrbRoutes(pages)], builder: (_, child) => OrbOverlay(pages: pages, child: child!), home: const Scaffold(body: Text('Home'))));
+    if (bar) pages.bar = BarWays(today: () {}, rooms: () {}, speak: () {}, type: () {}, resting: () => true);
     await t.pump();
   }
 
@@ -296,6 +298,32 @@ void main() {
     expect(asked, isEmpty);
     await go(t, const Scaffold(body: Text('another')));
     expect(find.byKey(const Key('orb-panel')), findsNothing);
+  });
+
+  testWidgets('with the bar there, the keyboard comes up for the orb and stays: the same box, still typed in', (t) async {
+    await start(t, bar: true);
+    await go(t, const Scaffold(body: Text('a page')));
+    expect(find.byType(OfficeBar), findsOneWidget);
+    for (final type in <bool>[true, false]) {
+      await t.tap(type ? find.byKey(const Key('bar-type')) : orb);
+      await settle(t);
+      if (!type) mic.hear('');
+      await settle(t);
+      final box = find.byKey(const Key('orb-typed'));
+      await t.showKeyboard(box);
+      final was = t.state(box);
+      t.view.viewInsets = const FakeViewPadding(bottom: 900);
+      await settle(t);
+      expect(find.byType(OfficeBar), findsNothing, reason: 'the bar makes room for the keyboard');
+      expect(identical(t.state(box), was), isTrue, reason: 'the box is the same one, so the keyboard has something to type in');
+      expect(t.testTextInput.isVisible, isTrue);
+      expect(t.widget<TextField>(box).focusNode!.hasFocus, isTrue);
+      t.view.viewInsets = FakeViewPadding.zero;
+      await settle(t);
+      expect(identical(t.state(box), was), isTrue);
+      await t.tap(find.byKey(const Key('orb-close')));
+      await settle(t);
+    }
   });
 
   testWidgets('with the keyboard up the orb steps aside for the page, and stays for its own box', (t) async {

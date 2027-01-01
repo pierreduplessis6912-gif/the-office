@@ -88,7 +88,7 @@ class _MarketingListState extends State<MarketingList> with ReloadOnChange<Marke
     final m = _all;
     return RefreshIndicator(
       onRefresh: _read,
-      child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 88), children: [
+      child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 24), children: [
         if (m == null)
           Text(_failed ? '${_why ?? 'That could not be read.'} Pull down to try again.' : 'Reading…', key: const Key('marketing-wait'), style: const TextStyle(color: OfficeColors.quiet))
         else ...[
