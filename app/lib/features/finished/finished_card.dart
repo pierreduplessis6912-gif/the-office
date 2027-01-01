@@ -5,6 +5,7 @@ import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
 import '../../core/ui/kept_file.dart';
+import '../../core/ui/rating_link.dart';
 import '../../data/approvable.dart' show HeldEdits;
 import '../../data/sign_off.dart';
 import '../../engine/engine_api.dart';
@@ -87,7 +88,7 @@ class _FinishedCardState extends State<FinishedCard> with ReloadOnChange<Finishe
                 ? Align(alignment: Alignment.centerLeft, child: TextButton(key: const Key('finished-send'), style: TextButton.styleFrom(padding: EdgeInsets.zero), onPressed: () => openShareSheet(context, widget.api, 'document/${s.sendWith}', documentId: s.sendWith), child: const Text('Send it again')))
                 : FilledButton(key: const Key('finished-send'), style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: () => openShareSheet(context, widget.api, 'document/${s.sendWith}', documentId: s.sendWith), child: const Text('Send it to them')),
           ),
-        if (s.reviewLink == null) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Paste your Google rating link once, under Settings, Your business details, and they can rate you on the same page.', key: Key('finished-no-google'), style: TextStyle(fontSize: 14, color: OfficeColors.quiet, height: 1.35))),
+        if (s.reviewLink == null) Padding(padding: const EdgeInsets.only(top: 10), child: RatingSetUp(api: widget.api, onDone: _read)),
         if (post) ...[
           const Divider(height: 28, color: OfficeColors.line),
           Text(s.show == true ? 'You may show it to others' : s.show == false ? 'Not to be shown' : 'May others see it?', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),

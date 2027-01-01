@@ -24,12 +24,15 @@ class FinishedJob {
 }
 
 class Marketing {
-  const Marketing({required this.ready, required this.waiting, required this.shown, required this.readies, required this.waitings, required this.showns, required this.total});
+  const Marketing({required this.ready, required this.waiting, required this.shown, required this.readies, required this.waitings, required this.showns, required this.total, this.rated = true});
   final List<FinishedJob> ready, waiting, shown;
 
   /// How many there are, also when the list is cut.
   final int readies, waitings, showns;
   final Brought total;
+
+  /// Whether the business saved where customers can rate it on Google.
+  final bool rated;
 }
 
 Marketing? parseMarketing(int status, Object? body) {
@@ -42,15 +45,16 @@ Marketing? parseMarketing(int status, Object? body) {
           if (j is Map && j['jobId'] is int)
             FinishedJob(jobId: j['jobId'] as int, customer: '${j['customer'] ?? ''}', what: '${j['what'] ?? ''}', on: '${j['on'] ?? ''}'.isEmpty ? null : '${j['on']}', badge: '${j['badge'] ?? ''}', care: j['care'] == true, post: j['act'] == 'post', words: '${j['words'] ?? 'Open'}', photoId: j['photoId'] is int ? j['photoId'] as int : null, brought: came(j['brought'])),
       ];
-  return Marketing(ready: list(r['ready']), waiting: list(r['waiting']), shown: list(r['shown']), readies: n(c['ready']), waitings: n(c['waiting']), showns: n(c['shown']), total: came(r['total']));
+  return Marketing(ready: list(r['ready']), waiting: list(r['waiting']), shown: list(r['shown']), readies: n(c['ready']), waitings: n(c['waiting']), showns: n(c['shown']), total: came(r['total']), rated: r['rated'] != false);
 }
 
-Future<Marketing?> readMarketing(EngineApi api) async {
+/// What was read, or why not: in the engine's own words when it refuses.
+Future<({Marketing? all, String? why})> readMarketing(EngineApi api) async {
   try {
-    final r = await api.read('/engine/marketing');
-    return parseMarketing(r.status, r.body);
+    final r = await api.read('/engine/marketing'), m = parseMarketing(r.status, r.body), b = r.body;
+    return (all: m, why: m != null ? null : b is Map && b['message'] is String ? b['message'] as String : 'The Office answered with a fault (${r.status}).');
   } catch (_) {
-    return null;
+    return (all: null, why: 'There was no answer. Check your signal.');
   }
 }
 

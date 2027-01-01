@@ -80,6 +80,19 @@ async function rampTo(env: Env, rows: number): Promise<Record<string, unknown>> 
 export interface StartDeps { isEmpty(env: Env, ownerEmail: string): Promise<{ empty: boolean; why?: string }> }
 const normaliseOwner = (email: string): string => email.trim().toLowerCase();
 
+/** Adds to this business's list what the engine has learned since. Nothing is removed. Answers what was added. */
+async function topUp(env: Env): Promise<string[]> {
+  const have = await availabilityOf(env), more = CAPABILITY_IDS.filter((c) => !have.includes(c));
+  if (more.length) await env.OFFICE_DB.prepare("INSERT INTO eng_config (key, value_json) VALUES ('available', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").bind(JSON.stringify([...new Set([...have, ...CAPABILITY_IDS])])).run();
+  return more;
+}
+const upToDate = new WeakSet<object>();
+/** On a rehearsal deployment a business takes on what new code can do by itself, at the first request that code answers. Found 2027-01-01: the staging run asked for it (refresh-available) while the business was still on the old code, was told there was nothing new, and the Marketing page stayed refused on the phone. Never on production, where a new ability is switched on by a person. */
+export async function keepUpToDate(env: Env): Promise<void> {
+  if (env.ENGINE_REHEARSAL !== "1" || upToDate.has(env.OFFICE_DB as object)) return;
+  try { if (await isEngineMode(env)) await topUp(env); upToDate.add(env.OFFICE_DB as object); } catch { /* asked again with the next request */ }
+}
+
 export async function engineAdminRoute(request: Request, env: Env, url: URL, deps?: StartDeps): Promise<Response | null> {
   if (!url.pathname.startsWith("/admin/engine/")) return null;
   if (!env.BUSINESS_ID) return bad("the engine is per business: name one with X-Target-Business", 400);
@@ -119,9 +132,7 @@ export async function engineAdminRoute(request: Request, env: Env, url: URL, dep
         const body = (await request.json().catch(() => null)) as { confirm?: string } | null;
         if (!body || body.confirm !== env.BUSINESS_ID) return bad("confirm must be the business id", 400);
         if (!(await isEngineMode(env))) return bad("this business is not in engine mode, so nothing was done", 409);
-        const have = await availabilityOf(env);
-        await env.OFFICE_DB.prepare("INSERT INTO eng_config (key, value_json) VALUES ('available', ?) ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json").bind(JSON.stringify([...new Set([...have, ...CAPABILITY_IDS])])).run();
-        return Response.json({ added: CAPABILITY_IDS.filter((c) => !have.includes(c)), available: (await availabilityOf(env)).length });
+        return Response.json({ added: await topUp(env), available: (await availabilityOf(env)).length });
       }
       case "POST /ramp": {
         // The memory RAMP (staging only): fill ONE table with marker rows so a snapshot and a restore can be tried at size on a real object. Same conditions as provisioning; it touches the captures table and nothing else.

@@ -5,6 +5,7 @@ import '../../core/office_theme.dart';
 import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
 import '../../core/ui/kept_file.dart';
+import '../../core/ui/rating_link.dart';
 import '../../core/ui/room_page.dart';
 import '../../core/ui/segments.dart';
 import '../../data/approvable.dart' show HeldEdits;
@@ -37,7 +38,7 @@ class _MarketingListState extends State<MarketingList> with ReloadOnChange<Marke
   Marketing? _all;
   bool _failed = false, _chose = false;
   int _at = 0;
-  String? _said;
+  String? _said, _why;
 
   @override
   void initState() {
@@ -49,10 +50,11 @@ class _MarketingListState extends State<MarketingList> with ReloadOnChange<Marke
   void reload() => _read();
 
   Future<void> _read() async {
-    final m = await readMarketing(widget.api);
+    final (all: m, why: why) = await readMarketing(widget.api);
     if (!mounted) return;
     setState(() {
       _failed = m == null;
+      _why = why;
       _all = m ?? _all;
       if (!_chose && m != null) _at = m.readies > 0 ? 0 : m.waitings > 0 ? 1 : m.showns > 0 ? 2 : 0;   // begins where there is something
     });
@@ -88,11 +90,12 @@ class _MarketingListState extends State<MarketingList> with ReloadOnChange<Marke
       onRefresh: _read,
       child: ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 88), children: [
         if (m == null)
-          Text(_failed ? 'That could not be read. Pull down to try again.' : 'Reading…', key: const Key('marketing-wait'), style: const TextStyle(color: OfficeColors.quiet))
+          Text(_failed ? '${_why ?? 'That could not be read.'} Pull down to try again.' : 'Reading…', key: const Key('marketing-wait'), style: const TextStyle(color: OfficeColors.quiet))
         else ...[
           Text(_title(m), key: const Key('marketing-title'), style: officeFigure(size: 29)),
           const SizedBox(height: 4),
           Text(m.total.nothing ? 'Every finished job comes here by itself.' : 'Your posts: ${_came(m.total)}.', key: const Key('marketing-total'), style: const TextStyle(fontSize: 16, color: OfficeColors.quiet, height: 1.35)),
+          if (!m.rated) Padding(padding: const EdgeInsets.only(top: 12), child: RatingSetUp(api: widget.api, onDone: _read)),
           const SizedBox(height: 14),
           Segments(keys: 'marketing', names: <String>['Ready ${m.readies}', 'Not yet ${m.waitings}', 'Shown ${m.showns}'], at: _at, onPick: (i) => setState(() { _chose = true; _at = i; _said = null; })),
           const SizedBox(height: 14),

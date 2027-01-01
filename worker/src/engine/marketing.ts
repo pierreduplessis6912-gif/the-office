@@ -1,6 +1,7 @@
 // MARKETING: EVERY FINISHED JOB, AND WHAT BECAME OF IT (docs/decisions/marketing-page.md). Pierre, 2027-01-01: "I suggest a marketing page, all jobs go there when done, marketing gets a spot on the path as well, even if no marketing was done its still there".
 // A job is here because it is done, and for no other reason: nobody puts it here, and nothing about it holds up the money. Where it stands is DERIVED from its photos, the customer's word and what was posted. What a post brought in is followed from the request on its page to the lead, the customer and their quotations; how often a post was opened is counted outside the engine and added at the door (engine-post.ts).
 import type { Env } from "../types";
+import { businessProfile } from "./business";
 import type { ReadCapability } from "./capabilities";
 import { EngineError } from "./errors";
 import { lastDay, todayHere, nextDay } from "./job-days";
@@ -61,7 +62,7 @@ export const marketingRead: ReadCapability<Record<string, never>> = {
     const all = await finishedJobs(env, todayHere()), came = await brought(env), money = viewer.perms.has("receivables.read"), none: Brought = { asked: 0, quotes: 0, paidMinor: 0 };
     const tell = (b: Brought) => ({ asked: b.asked, quotes: b.quotes, paidMinor: money ? b.paidMinor : null }), total = [...came.values()].reduce((t, b) => ({ asked: t.asked + b.asked, quotes: t.quotes + b.quotes, paidMinor: t.paidMinor + b.paidMinor }), none);
     const of = (state: MarketingState) => all.filter((r) => r.state === state), rows = (state: MarketingState) => of(state).slice(0, SHOWN).map((r) => ({ ...r, brought: tell(came.get(r.jobId) ?? none) }));
-    return { measure: "marketing", counts: { ready: of("ready").length, waiting: of("waiting").length, shown: of("shown").length }, total: tell(total), ready: rows("ready"), waiting: rows("waiting"), shown: rows("shown"), derivedBy: "marketing.finishedJobs" };
+    return { measure: "marketing", counts: { ready: of("ready").length, waiting: of("waiting").length, shown: of("shown").length }, total: tell(total), rated: !!(await businessProfile(env)).reviewLink, ready: rows("ready"), waiting: rows("waiting"), shown: rows("shown"), derivedBy: "marketing.finishedJobs" };
   },
 };
 /** A link for a post may only be made while the customer's yes stands. */

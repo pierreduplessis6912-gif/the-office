@@ -50,6 +50,7 @@ import { isBusinessId, lookupAccessForEmail, normaliseEmail } from "./directory"
 import { answerShort, expand, isShortPath } from "./short-links";
 import { cardOff, expandCard, isCardPath } from "./card-link";
 import { expandPost, isPostPath } from "./post-link";
+import { keepUpToDate } from "./engine/admin";
 import { handleMarketing, handlePostLink, handlePublicPost, isPublicPost } from "./engine-post";
 import { handlePlace } from "./map-place";
 import { handleCardDoor, handleCardPhoto, handlePublicCard, isCardDoor, isCardPhotoDoor, isPublicCard } from "./engine-card";
@@ -527,6 +528,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (url.pathname === "/engine" || url.pathname.startsWith("/engine/")) {
       const engineMember = await getMemberContext(request, env);
       if (!engineMember) return Response.json({ error: "sign in required" }, { status: 401 });
+      await keepUpToDate(env);   // staging only: what new code can do (engine/admin.ts)
       if (isShareRevokeDoor(url.pathname)) return handleShareRevoke(request, env, { email: engineMember.email, caps: engineMember.caps });   // stop a customer link (engine-print.ts)
       if (request.method === "GET" && url.pathname === "/engine/marketing") return handleMarketing(env, { email: engineMember.email, caps: engineMember.caps });   // every finished job, and what was shown of it (engine-post.ts)
       if (request.method === "GET" && url.pathname === "/engine/marketing/link") return handlePostLink(env, url, { email: engineMember.email, caps: engineMember.caps });   // the address in a post (engine-post.ts)

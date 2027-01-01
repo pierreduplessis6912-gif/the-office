@@ -26,3 +26,6 @@
 - Likes and comments, and requests made in a comment: they need Meta's approval of the app.
 - Saying by hand that somebody who phoned came from a post.
 - Opening a job by its customer's name through the orb ("open Koos's job").
+
+## 6. What the first try on the phone found (2027-01-01)
+"Marketing page is empty". The staging run had switched new abilities on before the business itself was on the new code: it was told there was nothing new, and the page was refused. Now new code switches on what it brings at the first request it answers, on staging only; on production a person still does that. The page also says the reason when it cannot be read, in the engine's words.
