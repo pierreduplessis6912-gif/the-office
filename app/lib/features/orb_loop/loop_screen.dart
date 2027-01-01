@@ -362,7 +362,7 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
       case LoopPhase.thinking:
         return ListeningView(key: const ValueKey('listening'), thinking: _c.phase == LoopPhase.thinking, heard: _c.heard, onOrb: _c.speak, mic: _c.speech, voice: _c.voice);
       case LoopPhase.answer:
-        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, asked: _c.heard, voice: _c.voice, mic: _c.speech, listening: _c.again, onVoice: _c.sayIt, onPick: _c.pick, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onSee: widget.go == null ? null : _goTo, onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, {required copy}) => sendLetter(widget.api, letter, message, copy: copy));
+        return AnswerScreen(key: ValueKey(_c.answer), answer: _c.answer!, asked: _c.heard, voice: _c.voice, mic: _c.speech, listening: _c.again, onVoice: _c.sayIt, onPick: _c.pick, onAgain: _c.canSpeak ? _c.speak : _c.rest, onDone: _c.rest, onOpen: widget.found == null ? null : (row) => _open(widget.found!(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label))), onSee: widget.go == null ? null : _goTo, onPrint: (ask) => openPrinted(context, widget.api, ask), onSend: (letter, message, by) => sendLetter(widget.api, letter, message, by));
       case LoopPhase.unclear:
         return UnclearView(key: const ValueKey('unclear'), canSpeak: _c.canSpeak, onTryAgain: _c.speak, onBack: _c.rest, why: _c.why, kept: _c.lost ? _c.heard : null, onSendAgain: _c.sendAgain, onType: _c.deaf ? _c.type : null);
     }
