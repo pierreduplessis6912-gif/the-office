@@ -55,6 +55,8 @@ export interface BusinessJobs {
   consolidate: (env: Env) => Promise<unknown>;
   // The daily snapshot (backup.ts). Run from the hourly alarm when more than BACKUP_EVERY_MS have passed since the last success.
   backup?: (env: Env) => Promise<unknown>;
+  /** After both: is anything not as it should be, and who must hear of it (watch.ts). */
+  watch?: (env: Env) => Promise<unknown>;
 }
 
 export const BACKUP_EVERY_MS = 20 * 3_600_000;
@@ -96,15 +98,14 @@ export function makeBusinessObject(serve: Serve, jobs?: BusinessJobs, options: {
     // failure cannot stop a business's memories for good (and a failing job cannot retry in a tight loop).
     async alarm(): Promise<void> {
       await this.ready;
+      // The next hour is armed BEFORE any work (2027-01-01; it was armed after it). Work that is cut off for its memory or its time never reaches the lines after it, and a business with no next alarm is never copied again.
+      const next = Date.now() + HOUR_MS;
+      await this.state.storage.setAlarm(next);
+      await this.setMeta("next_alarm_at", new Date(next).toISOString()).catch(() => undefined);
       // A failed schema step is retried every hour (a transient failure heals by itself); while it still fails no job runs against a half-migrated database.
       if (this.schemaError) {
         const retried = await this.retrySchema().catch(() => null);
-        if (!retried || retried.error) {
-          const next = Date.now() + HOUR_MS;
-          await this.state.storage.setAlarm(next);
-          await this.setMeta("next_alarm_at", new Date(next).toISOString()).catch(() => undefined);
-          return;
-        }
+        if (!retried || retried.error) return;
       }
       // The hourly job's outcome is RECORDED in the object (health.ts reads it), so a job that fails or stops is visible, not silent.
       const jobStarted = Date.now();
@@ -148,16 +149,21 @@ export function makeBusinessObject(serve: Serve, jobs?: BusinessJobs, options: {
           await this.setMeta("backup_skipped", "").catch(() => undefined);
           const last = Date.parse((await readBackupMeta({ ...this.env, OFFICE_DB: this.db as unknown as D1Database } as Env)).lastSuccessAt ?? "");
           if (!Number.isFinite(last) || Date.now() - last >= BACKUP_EVERY_MS) {
-            const env = scopeBindings({ ...this.env, OFFICE_DB: this.db as unknown as D1Database, BUSINESS_ID: named } as Env, named);
-            try { await jobs.backup(env); await recordBackupResult(env, null); } catch (error) { await recordBackupResult(env, String((error as { message?: string } | null)?.message ?? error).slice(0, 300)); throw error; }
+            const env = scopeBindings({ ...this.env, OFFICE_DB: this.db as unknown as D1Database, SHARED_DB: this.env.OFFICE_DB, BUSINESS_ID: named } as Env, named);   // with the shared register: its own rows there belong to its backup
+            // One that was cut off left no result: it is written down as failed before the next is tried.
+            if (await this.getMeta("backup_started_at")) await recordBackupResult(env, "the last one was cut off before it was finished");
+            await this.setMeta("backup_started_at", new Date().toISOString());
+            try { await jobs.backup(env); await recordBackupResult(env, null); } catch (error) { await recordBackupResult(env, String((error as { message?: string } | null)?.message ?? error).slice(0, 300)); throw error; } finally { await this.setMeta("backup_started_at", ""); }
           }
         }
       } catch (error) {
         console.error(JSON.stringify({ level: "error", message: "a business's daily backup failed", error: String((error as { message?: string } | null)?.message ?? error) }));
-      } finally {
-        const next = Date.now() + HOUR_MS;
-        await this.state.storage.setAlarm(next);
-        await this.setMeta("next_alarm_at", new Date(next).toISOString()).catch(() => undefined);
+      }
+      try {
+        const named = await this.resolveBusinessId();
+        if (jobs?.watch && isBusinessId(named)) await jobs.watch(scopeBindings({ ...this.env, OFFICE_DB: this.db as unknown as D1Database, SHARED_DB: this.env.OFFICE_DB, BUSINESS_ID: named } as Env, named));
+      } catch (error) {
+        console.error(JSON.stringify({ level: "error", message: "a business could not look after itself", error: String((error as { message?: string } | null)?.message ?? error) }));
       }
     }
 
@@ -173,6 +179,10 @@ export function makeBusinessObject(serve: Serve, jobs?: BusinessJobs, options: {
     // and no attempt since). Both now use this one function.
     private async resolveBusinessId(): Promise<string | null> {
       return this.businessId ?? (await this.db.prepare("SELECT value FROM object_meta WHERE key = 'business_id'").first<{ value: string }>())?.value ?? null;
+    }
+
+    private async getMeta(key: string): Promise<string | null> {
+      return (await this.db.prepare("SELECT value FROM object_meta WHERE key = ?").bind(key).first<{ value: string }>())?.value || null;
     }
 
     private async setMeta(key: string, value: string): Promise<void> {

@@ -256,7 +256,15 @@ export interface Fingerprint {
 // `only` restricts a table's hash to the named columns. A RESTORE of an older snapshot verifies with it, using the columns the snapshot recorded: a column added by a migration since the snapshot is then not a
 // difference (the data in the snapshot's columns came back exactly and the new column holds its default), while a changed value in a snapshot column, or a snapshot column that has gone missing, still is.
 // Without it every live column is hashed, as it always was (a migration between two businesses compares whole tables).
-export async function fingerprint(env: Env, only?: Record<string, readonly string[]>): Promise<Fingerprint> {
+// `files: "listed"` takes a file by its name and size instead of reading it. A file never changes once written, and the daily snapshot used to fetch EVERY photo of the business again each night only for this (found 2027-01-01, before a
+// business had many): with thousands of them the night would never have finished. A copy between two places still reads them all.
+/** The same sum over rows that lie in a snapshot: what was written, read back, must give what the database gives. */
+export async function hashRows(pages: Iterable<Record<string, unknown>[]>): Promise<{ count: number; hash: string }> {
+  let acc = 0n, count = 0;
+  for (const page of pages) for (const row of page) { acc = await foldHash(acc, canonical(row)); count++; }
+  return { count, hash: hex64(acc) };
+}
+export async function fingerprint(env: Env, only?: Record<string, readonly string[]>, files: "read" | "listed" = "read"): Promise<Fingerprint> {
   const tables: Fingerprint["tables"] = {};
   for (const name of await listTables(env)) {
     let acc = 0n, count = 0, after = 0;
@@ -284,6 +292,7 @@ export async function fingerprint(env: Env, only?: Record<string, readonly strin
     do {
       const page = await listFiles(env, fCursor);
       for (const o of page.objects) {
+        if (files === "listed") { fAcc = await foldHash(fAcc, `${o.key}\u0000${o.size}`); fCount++; continue; }
         const body = await env.OFFICE_VAULT.get(o.key);
         const bytes = body ? new Uint8Array(await body.arrayBuffer()) : new Uint8Array();
         fAcc = await foldHash(fAcc, `${o.key}\u0000${bytes.length}\u0000${await sha256Hex(bytes)}`);

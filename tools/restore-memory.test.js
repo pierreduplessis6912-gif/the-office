@@ -52,7 +52,7 @@ async function suite({ check, bundleTo }) {
   const firstDelete = events.indexOf('delete');
   check(firstDelete > 0, 'the restore deletes rows, and reads from the backup bucket before it does');
   check(firstDelete > 0 && events.slice(firstDelete).every((e) => !e.startsWith('get:')), 'NO read from the backup bucket happens after the first row is deleted: nothing but the database is touched inside the transaction');
-  const tableReads = events.filter((e) => e.includes('/tables/'));
+  const tableReads = events.filter((e) => e.includes(`/${snap.name}/tables/`));   // the safety snapshot reads back its own parts, which are not these
   check(tableReads.length === snap.tables.length && new Set(tableReads).size === tableReads.length, `each of the ${snap.tables.length} table parts is read from the bucket exactly once (read ${tableReads.length}, ${new Set(tableReads).size} different)`);
 
   // ---- 2b. a part that passes its checksum but will not decompress is refused BEFORE anything is touched ----------------------------------------------------------------------------------------

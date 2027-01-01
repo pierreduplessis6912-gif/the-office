@@ -58,7 +58,7 @@ module.exports = kit.guard('snapshot manifest validation', async ({ check }) => 
   }
 
   // ---- the version ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-  for (const v of [2, 0, '1', null, 'one']) { r = await trial(mut((m) => { m.version = v; })); check(refused(r, /unsupported manifest version/), `version ${JSON.stringify(v)} is refused as unsupported before anything changes`); }
+  for (const v of [3, 0, '1', null, 'one']) { r = await trial(mut((m) => { m.version = v; })); check(refused(r, /unsupported manifest version/), `version ${JSON.stringify(v)} is refused as unsupported before anything changes`); }
   r = await trial(mut((m) => { delete m.version; })); check(refused(r, /unsupported manifest version/), 'a missing version is refused as unsupported');
 
   // ---- tables -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
@@ -105,7 +105,7 @@ module.exports = kit.guard('snapshot manifest validation', async ({ check }) => 
   check(refused(r, /outside|folder/), 'a part inside another SNAPSHOT of the same business is refused too: a snapshot reads only its own folder');
 
   // ---- listing: one bad manifest no longer hides the good ones ---------------------------------------------------------------------------------------------------------------------------------------
-  for (const [label, f] of [['truncated', (t) => t.slice(0, 100)], ['"tables" missing', mut((m) => { delete m.tables; })], ['"notes" missing', mut((m) => { delete m.notes; })], ['version 2', mut((m) => { m.version = 2; })]]) {
+  for (const [label, f] of [['truncated', (t) => t.slice(0, 100)], ['"tables" missing', mut((m) => { delete m.tables; })], ['"notes" missing', mut((m) => { delete m.notes; })], ['version 3', mut((m) => { m.version = 3; })]]) {
     const x = await trial(f);
     const list = Array.isArray(x.listed) ? x.listed : [];
     const g = list.find((s) => s.name === x.good.name), b = list.find((s) => s.name === x.bad.name);

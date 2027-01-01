@@ -313,17 +313,17 @@ class _LoopScreenState extends State<LoopScreen> with WidgetsBindingObserver {
     final api = widget.api, r = widget.rooms;
     _open(RoomsPage(onFind: widget.find == null ? null : _find, rooms: [
       if (r != null) ...[
-        RoomEntry('Jobs', () => _room(r.jobs), icon: Icons.handyman_outlined, note: (_facts.jobs?.isEmpty ?? true) ? 'Now, all of them, who is off' : '${_facts.jobs!.length} today', waits: waitsIn('jobs', _attention)),
+        RoomEntry('Jobs', () => _room(r.jobs), icon: Icons.handyman_outlined, note: (_facts.jobs?.isEmpty ?? true) ? 'Every job' : '${_facts.jobs!.length} today', waits: waitsIn('jobs', _attention)),
         RoomEntry('Quotes', () => _room(r.quotes), icon: Icons.description_outlined, note: 'From quote to paid', waits: waitsIn('quotes', _attention)),
-        RoomEntry('Money', () => _room(r.money), icon: Icons.account_balance_wallet_outlined, note: 'Invoices, bills, bank, books', waits: waitsIn('money', _attention)),
-        RoomEntry('Stock', () => _room(r.stock), icon: Icons.inventory_2_outlined, note: 'Items, orders, deliveries', waits: waitsIn('stock', _attention)),
-        RoomEntry('People', () => _room(r.people), icon: Icons.people_outline, note: 'Customers, suppliers, leads'),
-        RoomEntry('Marketing', () => _room(r.marketing), icon: Icons.campaign_outlined, note: 'Finished jobs, posts, who asked', waits: waitsIn('marketing', _attention)),
+        RoomEntry('Money', () => _room(r.money), icon: Icons.account_balance_wallet_outlined, note: 'Invoices and bills', waits: waitsIn('money', _attention)),
+        RoomEntry('Stock', () => _room(r.stock), icon: Icons.inventory_2_outlined, note: 'Items and orders', waits: waitsIn('stock', _attention)),
+        RoomEntry('People', () => _room(r.people), icon: Icons.people_outline, note: 'Customers, suppliers'),
+        RoomEntry('Marketing', () => _room(r.marketing), icon: Icons.campaign_outlined, note: 'Finished jobs, posts', waits: waitsIn('marketing', _attention)),
       ] else if (api is StockApi)
-        RoomEntry('Stock', _stock, icon: Icons.inventory_2_outlined, note: 'Levels, history, counts'),
-      if (api is PapersApi) RoomEntry('Papers', _papers, icon: Icons.photo_camera_outlined, note: 'A slip, a bill, a delivery note'),
-      if (widget.go != null && r != null) RoomEntry('How is business', () => _goTo(const OrbGo.room('insights', 'How is business')), icon: Icons.show_chart, note: _worth ?? 'What you keep, and why'),
-      if (r != null) RoomEntry('Inbox', () => _room(r.inbox), icon: Icons.mail_outline, note: 'Every message that came in', waits: waitsIn('inbox', _attention)),
+        RoomEntry('Stock', _stock, icon: Icons.inventory_2_outlined, note: 'Levels and counts'),
+      if (api is PapersApi) RoomEntry('Papers', _papers, icon: Icons.photo_camera_outlined, note: 'A slip or a bill'),
+      if (widget.go != null && r != null) RoomEntry('How is business', () => _goTo(const OrbGo.room('insights', 'How is business')), icon: Icons.show_chart, note: _worth ?? 'What you keep'),
+      if (r != null) RoomEntry('Inbox', () => _room(r.inbox), icon: Icons.mail_outline, note: 'What came in', waits: waitsIn('inbox', _attention)),
       if (api is CalendarApi) RoomEntry('Calendar', _calendar),
       if (api is RemindersApi) RoomEntry('To do', () => _ember(EmberKind.todo)),
       RoomEntry('To approve', () => _ember(EmberKind.approve)),

@@ -26,6 +26,13 @@ class PageInfo {
   /// The page of nothing in particular: a form, a notice. The orb is there all the same.
   static const PageInfo business = PageInfo('business', null, 'the business');
 
+  /// What stands above the page, as a person would name it: "Rooms", "Settings", "Invoice 17". Null for the page of nothing in particular.
+  String? get onScreen {
+    if (id == null && kind == business.kind) return null;
+    final s = label == 'everything' ? 'Rooms' : label.startsWith('the ') ? label.substring(4) : label;
+    return s.isEmpty ? null : '${s[0].toUpperCase()}${s.substring(1)}';
+  }
+
   /// Which page this is, so an answer is never left standing on another one.
   String get at => '$kind/$id/${scope?['key'] ?? ''}';
 }

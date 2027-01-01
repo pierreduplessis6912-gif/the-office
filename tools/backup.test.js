@@ -61,12 +61,13 @@ async function backupTests({ check, srcDir }) {
   };
   const meta = (db, key) => db.prepare('SELECT value FROM object_meta WHERE key = ?').get(key)?.value ?? null;
   const fp = (env) => mg.fingerprint(env);
+  const fpListed = (env) => mg.fingerprint(env, undefined, 'listed');   // as a snapshot records it: a file by its name and size
   const withoutFiles = (f) => ({ tables: f.tables, notes: f.notes, sequences: f.sequences });
   const t1 = new Date('2026-10-14T03:05:09Z');
 
   // ---- a snapshot ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   const A = makeBusiness();
-  const before = await fp(A.env);
+  const before = await fpListed(A.env);
   const m1 = await bk.takeSnapshot(A.env, t1);
   const tableCount = (await mg.listTables(A.env)).length;
   check(m1.name === '20261014T030509Z' && m1.complete === true && m1.business === 'zulu-co' && m1.tables.length === tableCount && tableCount >= 40, 'a snapshot is named by its time, is complete, and covers EVERY table the business has (40+)');
@@ -236,46 +237,85 @@ async function backupTests({ check, srcDir }) {
   check(take.indexOf('"manifest.json"') > take.indexOf('files-inventory.json.gz') && take.indexOf('await applyRetention(env)') > take.indexOf('"manifest.json"'), 'in a snapshot the manifest comes after every part, and retention runs only after the new snapshot is complete');
   check(!/DELETE FROM "?\$?\{?(object_meta|admin_audit)/.test(code) && /SKIP_TABLES|listTables/.test(code), 'a restore wipes only the tables the migration helpers list (never the object\'s own bookkeeping or the audit log)');
 
-  // ---- THE SIZE GUARD (docs/decisions/snapshot-size-scoping.md, option 1): a table too large for the object's memory is REFUSED, named, before anything is uploaded ----------------------------------------
+  // ---- NO TABLE IS TOO LARGE (docs/decisions/reliability.md, "A backup that holds for years"): a large one goes up in parts, and comes back whole ---------------------------------------------------------
   {
-    const G = makeBusiness('guard-co');
-    const putsBefore = () => G.backups.puts.length;
-    const big = 'x'.repeat(60_000);
+    const G = makeBusiness('guard-co'), big = 'x'.repeat(60_000);
     const ins = G.db.prepare('INSERT INTO invoices (customer_id, description, amount) VALUES (?, ?, ?)');
-    for (let i = 0; i < 500; i++) ins.run(1, big, i);                                   // about 30 MB in one table: clearly over the 19 MB cap
+    for (let i = 0; i < 500; i++) ins.run(1, big, i);                                   // about 30 MB in one table: refused until 2027-01-01
     const est = await mg.tableSizeEstimate(G.env, 'invoices');
     check(est.rows === 504 && est.estimatedBytes > 27_000_000 && est.estimatedBytes < 33_000_000, 'the size estimate reads a count and a small sample, and is near the real size (about 30 MB)');
     const sizes = await bk.tableSizes(G.env);
     check(sizes[0].table === 'invoices' && sizes[0].estimatedBytes === est.estimatedBytes && sizes.every((t, n) => n === 0 || sizes[n - 1].estimatedBytes >= t.estimatedBytes), 'the table sizes are listed largest first');
-    let refused = null; const before = putsBefore();
-    try { await bk.takeSnapshot(G.env, new Date('2026-10-20T03:00:00Z')); } catch (e) { refused = e; }
-    check(refused && refused.name === 'SnapshotTableTooLarge' && refused.table === 'invoices' && /invoices/.test(refused.message) && /Nothing was uploaded/.test(refused.message), 'a table over the cap is refused with a named error that says which table');
-    check(putsBefore() === before, 'the refusal is BEFORE anything is uploaded: no part, no manifest');
-
-    // an estimate that is too low (small rows first, huge rows after the sample) is still stopped by the real size while reading
-    G.db.exec('DELETE FROM invoices');
-    for (let i = 0; i < 260; i++) ins.run(1, 'tiny', i);
-    for (let i = 0; i < 340; i++) ins.run(1, big, i);
-    const low = await mg.tableSizeEstimate(G.env, 'invoices');
-    check(low.estimatedBytes < 19_000_000 * 1.5, 'setup: the estimate is not clearly over the cap, though the real table is (20.4 MB)');
-    refused = null;
-    try { await bk.takeSnapshot(G.env, new Date('2026-10-20T03:05:00Z')); } catch (e) { refused = e; }
-    check(refused && refused.name === 'SnapshotTableTooLarge' && [...G.backups.m.keys()].every((k) => !k.endsWith('manifest.json')), 'a low estimate is caught by the real size while reading, and no snapshot is recorded');
-
-    // THE REAL FAULT (staging ramp 2026-12-06): a few large OLD rows and many small recent ones must not be refused by an estimate taken from the start alone
+    const was = await fpListed(G.env), m = await bk.takeSnapshot(G.env, new Date('2026-10-20T03:00:00Z')), t = m.tables.find((x) => x.name === 'invoices');
+    const lengths = []; for (const p of [t.part, ...(t.more || [])]) lengths.push(require('zlib').gunzipSync(Buffer.from(G.backups.m.get(p.key).bytes)).length);
+    check(t.rows === 504 && lengths.length >= 7 && lengths.every((n) => n <= 4_100_000) && m.version === 2, `a table of 30 MB goes up in parts of 4 MB at most, and the manifest says version 2 so that older code refuses it (${lengths.length} parts)`);
+    check(m.tables.filter((x) => x.name !== 'invoices').every((x) => x.more === undefined), 'every other table is one part, as before');
+    G.db.exec('DELETE FROM invoices WHERE id > 100');
+    const back = await bk.restoreSnapshot(G.env, m.name, 'guard-co');
+    check(back.ok === true && JSON.stringify((await fpListed(G.env)).tables.invoices) === JSON.stringify(was.tables.invoices), 'and every row of it comes back');
+    const short = JSON.parse(JSON.stringify(m)); short.version = 1;
+    check(!bk.validateManifest(short, 'guard-co', m.name).ok, 'a version 1 manifest may not name further parts');
+    const last = (t.more || [t.part]).slice(-1)[0].key, kept = G.backups.m.get(last); G.backups.m.delete(last);
+    let gone = null; try { await bk.restoreSnapshot(G.env, m.name, 'guard-co'); } catch (e) { gone = e; }
+    check(gone !== null && JSON.stringify((await fpListed(G.env)).tables.invoices) === JSON.stringify(was.tables.invoices), 'a snapshot with one of those parts missing is not restored, and nothing was touched');
+    G.backups.m.set(last, kept);
+    // a few large OLD rows and many small recent ones are not taken for a huge table (staging, 2026-12-06)
     G.db.exec('DELETE FROM invoices');
     for (let i = 0; i < 20; i++) ins.run(1, 'y'.repeat(20_000), i);
     for (let i = 0; i < 20_000; i++) ins.run(1, 'z'.repeat(40), i);
     const mixed = await mg.tableSizeEstimate(G.env, 'invoices');
     check(mixed.estimatedBytes < 19_000_000, `old large rows do not make a small table look huge (estimated ${(mixed.estimatedBytes / 1e6).toFixed(1)} MB, real about 5 MB)`);
-    let okMixed = null; try { okMixed = await bk.takeSnapshot(G.env, new Date('2026-10-20T03:07:00Z')); } catch (e) { okMixed = null; }
-    check(okMixed && okMixed.complete === true, 'and its snapshot is taken');
-
-    // under the cap: unchanged
-    G.db.exec('DELETE FROM invoices');
-    for (let i = 0; i < 20; i++) ins.run(1, big, i);
     const ok = await bk.takeSnapshot(G.env, new Date('2026-10-20T03:10:00Z'));
-    check(ok.complete === true, 'a table under the cap snapshots as before');
+    check(ok.complete === true && m1.version === 1 && m1.tables.every((x) => x.more === undefined), 'a business with no large table has the same manifest as ever');
+  }
+
+  // ---- SOMEBODY WORKS WHILE IT IS TAKEN, AND WHAT WAS WRITTEN IS READ BACK --------------------------------------------------------------------------------------------------------------------------------
+  {
+    const W = makeBusiness('busy-co'), put = W.backups.put; let writes = 1;
+    const working = (when) => { W.backups.put = async (key, ...rest) => { await put(key, ...rest); if (when(key)) W.db.prepare("INSERT INTO characters (name, relationship) VALUES (?, 'x')").run(`New ${Math.random()}`); }; };
+    working((key) => key.includes('/tables/payments') && writes-- > 0);
+    const m = await bk.takeSnapshot(W.env, new Date('2026-10-20T03:00:00Z'));
+    check(m.tables.find((t) => t.name === 'characters').rows === 4 && JSON.stringify(m.fingerprint) === JSON.stringify(await fpListed(W.env)), 'a row written while the snapshot was being taken: it is taken again, and holds the business as it is');
+    working((key) => key.includes('/tables/payments'));
+    let refused = null; try { await bk.takeSnapshot(W.env, new Date('2026-10-20T04:00:00Z')); } catch (e) { refused = e; }
+    check(refused && /characters/.test(refused.message) && !W.backups.m.has('busy-co/20261020T040000Z/manifest.json'), 'if it never comes out whole it is refused, naming the table, and no manifest is written');
+    W.backups.put = async (key, v, ...rest) => put(key, key.includes('/tables/customers') ? new Uint8Array([1, 2, 3]) : v, ...rest);
+    refused = null; try { await bk.takeSnapshot(W.env, new Date('2026-10-20T05:00:00Z')); } catch (e) { refused = e; }
+    check(refused && !W.backups.m.has('busy-co/20261020T050000Z/manifest.json'), 'a part the bucket did not keep as it was given never becomes a backup');
+    W.backups.put = put;
+  }
+
+  // ---- PHOTOS: a listing, not a question for each ---------------------------------------------------------------------------------------------------------------------------------------------------------
+  {
+    const P = makeBusiness('photo-co'); for (let i = 0; i < 250; i++) P.vault.m.set(`photos/${i}.jpg`, { bytes: new Uint8Array([i % 256, 1]), meta: {} });
+    await bk.takeSnapshot(P.env, new Date('2026-10-20T03:00:00Z'));
+    let heads = 0, reads = 0; const head = P.backups.head, get = P.vault.get; P.backups.head = async (k) => { heads++; return head(k); }; P.vault.get = async (k) => { reads++; return get(k); };
+    const m = await bk.takeSnapshot(P.env, new Date('2026-10-21T03:00:00Z'));
+    check(heads === 0 && reads === 0 && m.files.mirroredNow === 0 && m.files.count === 256, `the second night asks for no photo by itself and reads none again (${heads} asked, ${reads} read)`);
+  }
+
+  // ---- WHAT A BUSINESS HAS IN THE SHARED REGISTER -------------------------------------------------------------------------------------------------------------------------------------------------------
+  {
+    const { DatabaseSync } = require('node:sqlite'); const shared = new DatabaseSync(':memory:');
+    shared.exec(`CREATE TABLE businesses (id TEXT PRIMARY KEY, name TEXT); CREATE TABLE directory_members (email TEXT, business_id TEXT, PRIMARY KEY (email, business_id)); CREATE TABLE short_links (code TEXT PRIMARY KEY, target TEXT NOT NULL, expires_at INTEGER NOT NULL);
+      CREATE TABLE card_links (code TEXT PRIMARY KEY, business_id TEXT); CREATE TABLE invitations (id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, email TEXT, UNIQUE (business_id, email));`);
+    const DB = { prepare: (q) => { const s = shared.prepare(q); let b = []; const api = { bind: (...x) => { b = x; return api; }, all: async () => ({ results: s.all(...b).map((r) => ({ ...r })) }), first: async () => { const r = s.get(...b); return r ? { ...r } : null; }, run: async () => ({ meta: { changes: Number(s.run(...b).changes) } }) }; return api; } };
+    const sig = (b) => Buffer.from(JSON.stringify({ b })).toString('base64url') + '.abc';
+    const S = makeBusiness('shared-co'); S.env.SHARED_DB = DB;
+    for (const b of ['shared-co', 'other-co']) {
+      shared.prepare('INSERT INTO businesses VALUES (?, ?)').run(b, b); shared.prepare('INSERT INTO directory_members VALUES (?, ?)').run(`owner@${b}.test`, b); shared.prepare('INSERT INTO card_links VALUES (?, ?)').run(`card-${b}`, b);
+      shared.prepare('INSERT INTO invitations (business_id, email) VALUES (?, ?)').run(b, `new@${b}.test`); shared.prepare('INSERT INTO short_links VALUES (?, ?, ?)').run(`doc-${b}`, `/engine/share/abc/pdf?sig=${sig(b)}`, Date.now() + 1e9);
+    }
+    shared.prepare('INSERT INTO short_links VALUES (?, ?, ?)').run('past', `/engine/share/abc/pdf?sig=${sig('shared-co')}`, 5);
+    const m = await bk.takeSnapshot(S.env, new Date('2026-10-20T03:00:00Z')), text = require('zlib').gunzipSync(Buffer.from(S.backups.m.get(m.shared.part.key).bytes)).toString();
+    check(m.shared.count === 5 && !text.includes('other-co') && !text.includes('past'), 'its sign-ins, invitations, card and document links are in its snapshot: only its own, and no link that has run out');
+    shared.exec("DELETE FROM directory_members; DELETE FROM short_links; DELETE FROM card_links; DELETE FROM invitations; INSERT INTO invitations (business_id, email) VALUES ('other-co', 'later@other.test'); UPDATE businesses SET name = 'changed since'");
+    const r = await bk.restoreSnapshot(S.env, m.name, 'shared-co');
+    const n = (q) => shared.prepare(q).get().n;
+    check(r.ok && r.sharedRowsReturned === 4 && n("SELECT COUNT(*) n FROM directory_members WHERE email = 'owner@shared-co.test'") === 1 && n("SELECT COUNT(*) n FROM short_links WHERE code = 'doc-shared-co'") === 1 && n("SELECT COUNT(*) n FROM invitations WHERE email = 'new@shared-co.test'") === 1, 'a restore puts back what had gone from it');
+    check(n("SELECT COUNT(*) n FROM businesses WHERE name = 'changed since'") === 2 && n('SELECT COUNT(*) n FROM directory_members') === 1 && n("SELECT COUNT(*) n FROM invitations WHERE email = 'later@other.test'") === 1, 'and changes nothing that is there, and nothing of another business');
+    const sr = bundle('shared-rows.ts');
+    check((await sr.returnSharedRows(S.env, 'shared-co', [{ table: 'directory_members', row: { email: 'x@y.test', business_id: 'other-co' } }, { table: 'sessions', row: { id: 'a' } }, { table: 'short_links', row: { code: 'zz', target: `/engine/share/a/pdf?sig=${sig('other-co')}`, expires_at: 9e15 } }])) === 0, 'a row that names another business, or a table that is not on the list, is never written');
   }
 }
 

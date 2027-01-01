@@ -2,6 +2,8 @@
 
 # DECISIONS: snapshot-size-scoping
 
+**Overtaken 2027-01-01:** option 2 (a table in parts) is built and nothing is refused for its size any more: `docs/decisions/reliability.md`, "A backup that holds for years". What follows is the history.
+
 Written 2026-11-09 by the build chat. A SCOPE FOR REVIEW: it authorises nothing and no code. Evidence labels: [C] code read, [T] test, [X] committed staging record, [I] inference, [U] unknown. Background: the memory ramp found the edge (`docs/decisions/engine-foundation.md`, "The memory ramp: the edge was found"): on a real Durable Object a single table of about 108-byte rows snapshots and restores at 170,000 rows (18.4 MB of text) and its SNAPSHOT fails at 180,000 rows (19.5 MB) with Cloudflare error 1101 after under two seconds [X].
 
 ## Why it fails where it does [C]

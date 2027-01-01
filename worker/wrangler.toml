@@ -47,6 +47,10 @@ index_name = "office-memory"
 binding = "CUSTOMER_NOTES"
 id = "5c76e3a5c8f645c29d693ce5577872a1"
 
+# Processor time for one piece of work. The default is 30 seconds; a restore of a business of five years took 20 on a fast machine (2027-01-01), so it gets the most there is. What is not used costs nothing.
+[limits]
+cpu_ms = 300_000
+
 [vars]
 ENVIRONMENT = "production"
 # Times every request that changes something, by kind of call (model, database, ...), and keeps the last 1000 for GET /debug/timings (admin key).

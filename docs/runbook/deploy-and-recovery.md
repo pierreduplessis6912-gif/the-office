@@ -16,7 +16,7 @@ Part of [RUNBOOK.md](../../RUNBOOK.md), split from it on 2026-10-24 without chan
 
 ## 5. Restore from a backup
 
-A snapshot of every table, the notes and an inventory of the files is taken automatically about once a day (when the newest is 20 hours old) into a **separate** bucket (`office-backups`); the newest 14 are kept. Files are mirrored incrementally.
+A snapshot of every table, the notes and an inventory of the files is taken automatically about once a day (when the newest is 20 hours old) into a **separate** bucket (`office-backups`); the newest 14 are kept. Files are mirrored incrementally. Since 2027-01-01 it also holds the business's own rows of the shared register (sign-ins, invitations, card and document links, plan payments); a restore adds the ones that are missing and changes nothing else there. The owner sees the last copy under Settings, Your backup, and gets a notification when a day is missed.
 
 **The easy way: the "Production restore" workflow** (GitHub, Actions, Run workflow). It needs no keys on your phone.
 1. **List first.** Run it with both boxes **empty**: it only lists the snapshots (name, complete or not, rows, files, when) and writes nothing. This is the default, so a mis-tap restores nothing.

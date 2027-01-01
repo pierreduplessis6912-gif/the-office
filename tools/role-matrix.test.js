@@ -927,6 +927,7 @@ async function expect(role, method, path, want) {
   await require('./prod-migration.test.js')({ check, path, fs });
   // Backup and restore of a business's data.
   await require('./backup.test.js')({ check, srcDir });
+  await require('./watch.test.js')({ check });
   // The production workflows for the backups: the bucket, and the daily alert.
   await require('./prod-backup.test.js')({ check, path, fs });
   // Per-business model cost metering and the health report.

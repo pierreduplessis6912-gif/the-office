@@ -68,6 +68,7 @@ import 'features/quoting/quotes_page.dart';
 import 'features/records/record_door.dart';
 import 'data/fault_report.dart';
 import 'features/faults/faults_page.dart';
+import 'features/settings/backup_page.dart';
 import 'features/settings/pay_accounts_page.dart';
 import 'features/settings/settings_page.dart';
 import 'features/setup/import_page.dart';
@@ -160,6 +161,7 @@ RecordDoor homeDoor(EngineApi api) => (kind, id) => switch (kind) {
       'after_yes' => api is AfterYesApi ? AfterYesPage(api: api, quotationId: id) : recordDoorFor(api)('document', id),
       'short' => ShortPage(api: api),
       'show' => ShowWorkPage(api: api, jobId: id),
+      'backup' => RoomPage(name: 'Your backup', from: 'Settings', tabs: [RoomTab('page', 'Your backup', (_) => BackupPage(api: api))]),
       'bank_accounts' => RoomPage(name: 'Where customers pay', from: 'Settings', tabs: [RoomTab('page', 'Where customers pay', (_) => PayAccountsPage(api: api))]),
       _ => recordDoorFor(api)(kind, id),
     };
@@ -250,6 +252,7 @@ OfficeRooms officeRooms(EngineApi api, {required DailySummary summary, PushNews?
       SettingsEntry('Memory', (_) => MemoryRoom(api: a), note: 'What The Office remembers'),
       SettingsEntry('Your words', (_) => GlossaryPage(api: a)),
       if (a is FaultsApi) SettingsEntry('Reported faults', (_) => FaultsList(api: a as FaultsApi), note: 'What is wrong, and how far it is'),
+      SettingsEntry('Your backup', (_) => BackupPage(api: a), note: 'Is everything copied and working'),
       SettingsEntry('What you can say', (_) => TryItPage(api: a)),
       SettingsEntry('Add a list', (_) => ImportPage(api: a), note: 'Customers, suppliers, products'),
     ]),

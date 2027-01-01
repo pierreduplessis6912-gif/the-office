@@ -49,11 +49,16 @@ class _FaultCatcherState extends State<FaultCatcher> {
     super.dispose();
   }
 
-  void _moved() => LastSteps.instance.page(widget.pages.atHome ? 'Today' : widget.pages.current?.label ?? 'a page');
+  String? get _name => widget.pages.atHome ? 'Today' : widget.pages.current?.onScreen;
+
+  void _moved() {
+    final name = _name;
+    if (name != null) LastSteps.instance.page(name);
+  }
 
   Future<void> _taken() async {
     if (widget.api() == null || _shown) return;
-    final page = widget.pages.atHome ? 'Today' : widget.pages.current?.label, facts = LastSteps.instance.facts(page);
+    final page = _name, facts = LastSteps.instance.facts(page);
     Uint8List? png;
     try {
       final image = await (_all.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 1.5);

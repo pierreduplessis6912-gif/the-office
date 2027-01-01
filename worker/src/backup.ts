@@ -6,7 +6,8 @@
 // RESTORE verifies the snapshot's checksums BEFORE it touches anything, first takes a safety snapshot of the current state (so the restore is itself reversible), locks the business to admins while it runs,
 // rebuilds from the snapshot, and then compares the result with the fingerprint recorded at snapshot time. The memory index (derived data held by Cloudflare) is not covered.
 import { atomically } from "./atomic";
-import { compareFingerprints, fingerprint, listFiles, listTables, readNotes, readRows, sequences, tableInfo, tableSizeEstimate, writeNotes, ensureSchema, rowStatements, tablesParentsFirst, type ColumnInfo, type Fingerprint } from "./migration";
+import { compareFingerprints, fingerprint, hashRows, listFiles, listTables, readNotes, readRows, sequences, tableInfo, tableSizeEstimate, writeNotes, ensureSchema, rowStatements, tablesParentsFirst, type ColumnInfo, type Fingerprint } from "./migration";
+import { returnSharedRows, sharedRows, type SharedRow } from "./shared-rows";
 import type { Env } from "./types";
 
 export const KEEP_SNAPSHOTS = 14;
@@ -18,16 +19,19 @@ interface Part {
   sha256: string;
 }
 export interface Manifest {
-  version: 1;
+  /** 2 when a table is in more than one part: code from before that refuses it, rather than bringing back only the first. */
+  version: 1 | 2;
   business: string;
   name: string;
   startedAt: string;
   finishedAt: string;
   complete: true;
-  tables: { name: string; sql: string; columns: ColumnInfo[]; rows: number; part: Part }[];
+  tables: { name: string; sql: string; columns: ColumnInfo[]; rows: number; part: Part; more?: Part[] }[];
   sequences: { name: string; seq: number }[];
   notes: { count: number; part: Part };
   files: { count: number; bytes: number; inventory: Part; mirroredNow: number };
+  /** This business's rows in the register all businesses share (shared-rows.ts). Not in a snapshot from before 2027. */
+  shared?: { count: number; part: Part };
   fingerprint: Fingerprint;
 }
 
@@ -87,17 +91,12 @@ export function* jsonLinePages(text: string, pageSize: number): Generator<Record
   if (page.length > 0) yield page;
 }
 // ---- taking a snapshot -----------------------------------------------------------------------------------------------------------------------------------------------------------
-/** The largest single table a snapshot will take (docs/decisions/snapshot-size-scoping.md, option 1). A real object ran out of memory between 170,000 and 180,000 rows of one table: those rows are 38 to 40 MB as the snapshot writes them (JSON, about 224 bytes each); the ramp's \"18 MB\" counted the data without the column names. The cap is about half of that edge, so a different row shape still has room. */
-export const SNAPSHOT_TABLE_CAP_BYTES = 19_000_000;
-/** A snapshot REFUSED before it could run the object out of memory: named, with the table and its size, so the failure is recorded and read, not a restart nobody explains. */
-/** How far over the cap the ESTIMATE must be before it refuses on its own. */
-const ESTIMATE_MARGIN = 1.5;
-export class SnapshotTableTooLarge extends Error {
-  constructor(readonly table: string, readonly bytes: number) {
-    super(`The backup was refused: the table ${table} is about ${(bytes / 1_000_000).toFixed(1)} MB, over the ${(SNAPSHOT_TABLE_CAP_BYTES / 1_000_000).toFixed(0)} MB one table may be in a snapshot. Nothing was uploaded.`);
-    this.name = "SnapshotTableTooLarge";
-  }
-}
+/** How much of a table goes into one part, as text. A table of any size is written and read a part at a time, so no table can run the object out of memory. Until 2027-01-01 a table was one part, and one over 19 MB was refused: the events of a business with a quote a day come to that in five and a half years, and with three a day in two, after which it would have had no backup at all (docs/decisions/reliability.md). */
+export const PART_TEXT = 4_000_000;
+/** All tables together, as text, above which the health report speaks up: reading, checking and putting back more than this has never been tried. Nothing is ever refused for it. */
+export const SNAPSHOT_WARN_BYTES = 150_000_000;
+/** How often a snapshot is started again when somebody was writing while it was taken. */
+export const SNAPSHOT_TRIES = 3;
 
 /** The tables with their estimated snapshot sizes, largest first: what the guard checks and the health report shows. */
 export async function tableSizes(env: Env): Promise<{ table: string; rows: number; estimatedBytes: number }[]> {
@@ -106,45 +105,72 @@ export async function tableSizes(env: Env): Promise<{ table: string; rows: numbe
   return out.sort((a, b) => b.estimatedBytes - a.estimatedBytes);
 }
 
+interface Taken { tables: Manifest["tables"]; notes: Manifest["notes"]; sequences: Manifest["sequences"]; fingerprint: Fingerprint }
+/** Every table and note as it is now, in parts, and then what the business itself says it holds. */
+async function writeParts(env: Env, bucket: R2Bucket, business: string, name: string): Promise<Taken> {
+  const tables: Manifest["tables"] = [];
+  for (const table of await listTables(env)) {
+    const info = await tableInfo(env, table), parts: Part[] = []; let lines: string[] = [], size = 0, rows = 0;
+    const put = async (): Promise<void> => { parts.push(await putPart(bucket, keyOf(business, name, `tables/${table}${parts.length ? `.${parts.length + 1}` : ""}.jsonl.gz`), lines.join("\n"))); lines = []; size = 0; };
+    for (let after = 0; ;) {
+      const page = await readRows(env, table, after, 500); if (page.last === null) break;
+      for (const row of page.rows) { const line = JSON.stringify(row); if (size && size + line.length > PART_TEXT) await put(); size += line.length + 1; lines.push(line); rows++; }
+      after = page.last;
+    }
+    if (lines.length || !parts.length) await put();
+    tables.push({ name: table, sql: info.sql, columns: info.columns, rows, part: parts[0], ...(parts.length > 1 ? { more: parts.slice(1) } : {}) });
+  }
+  const noteLines: string[] = [];
+  for (let cursor: string | null = null; ;) {
+    const page = await readNotes(env, cursor); for (const e of page.entries) noteLines.push(JSON.stringify(e));
+    cursor = page.cursor; if (!cursor) break;
+  }
+  const notes = { count: noteLines.length, part: await putPart(bucket, keyOf(business, name, "notes.jsonl.gz"), noteLines.join("\n")) };
+  return { tables, notes, sequences: await sequences(env), fingerprint: await fingerprint(env, undefined, "listed") };
+}
+const partsOf = (t: { part: Part; more?: Part[] }): Part[] => [t.part, ...(t.more ?? [])];
+/** What of it does not come back from the bucket as the business has it: empty when all of it does. */
+async function readBack(bucket: R2Bucket, t: Taken): Promise<string[]> {
+  const wrong: string[] = [], live = t.fingerprint.tables;
+  for (const table of t.tables) {
+    const sums: Array<{ count: number; hash: string }> = []; for (const p of partsOf(table)) sums.push(await hashRows(jsonLinePages(await getPart(bucket, p), 200)));
+    const count = sums.reduce((n, x) => n + x.count, 0), hash = (sums.reduce((n, x) => n + BigInt("0x" + x.hash), 0n) & ((1n << 64n) - 1n)).toString(16).padStart(16, "0"), now = live[table.name];
+    if (count !== table.rows || !now || now.count !== count || now.hash !== hash) wrong.push(table.name);
+  }
+  for (const n of Object.keys(live)) if (!t.tables.some((x) => x.name === n)) wrong.push(n);
+  if ((await getPart(bucket, t.notes.part)).split("\n").filter(Boolean).length !== t.fingerprint.notes.count) wrong.push("notes");
+  return wrong;
+}
+/** What is in the mirror already: one listing, where each file used to be asked for by itself every night. */
+async function mirroredKeys(bucket: R2Bucket, business: string): Promise<Set<string>> {
+  const out = new Set<string>();
+  for (let cursor: string | undefined; ;) {
+    const page = await bucket.list({ prefix: `${business}/files/`, ...(cursor ? { cursor } : {}) }); for (const o of page.objects) out.add(o.key);
+    if (!page.truncated) return out; cursor = (page as unknown as { cursor?: string }).cursor;
+  }
+}
+
 export async function takeSnapshot(env: Env, now: Date = new Date(), suffix = ""): Promise<Manifest> {
   const bucket = bucketOf(env), business = businessOf(env);
   const name = snapshotName(now, suffix);
   const startedAt = new Date().toISOString();
-  const tables: Manifest["tables"] = [];
-  // Refuse BEFORE anything is read into memory or uploaded when the estimate says a table is CLEARLY over the cap (an estimate is never allowed to block a backup on its own margin: the real size, read below, decides the rest).
-  const largest = (await tableSizes(env))[0];
-  if (largest && largest.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES * ESTIMATE_MARGIN) throw new SnapshotTableTooLarge(largest.table, largest.estimatedBytes);
-  for (const table of await listTables(env)) {
-    const info = await tableInfo(env, table);
-    const lines: string[] = [];
-    let bytes = 0;
-    for (let after = 0; ;) {
-      const page = await readRows(env, table, after, 500);
-      if (page.last === null) break;
-      for (const row of page.rows) { const line = JSON.stringify(row); bytes += line.length + 1; lines.push(line); }
-      if (bytes > SNAPSHOT_TABLE_CAP_BYTES) throw new SnapshotTableTooLarge(table, bytes);   // the estimate was low: the real size stops it while reading, before the join and the upload
-      after = page.last;
-    }
-    tables.push({ name: table, sql: info.sql, columns: info.columns, rows: lines.length, part: await putPart(bucket, keyOf(business, name, `tables/${table}.jsonl.gz`), lines.join("\n")) });
-  }
-  const noteLines: string[] = [];
-  for (let cursor: string | null = null; ;) {
-    const page = await readNotes(env, cursor);
-    for (const e of page.entries) noteLines.push(JSON.stringify(e));
-    cursor = page.cursor;
-    if (!cursor) break;
-  }
-  const notes = { count: noteLines.length, part: await putPart(bucket, keyOf(business, name, "notes.jsonl.gz"), noteLines.join("\n")) };
+  // Everything is read from the live business while people work in it, so a snapshot can hold half of something. It is READ BACK from the bucket and must give exactly what the database gives afterwards: that finds a write in
+  // between as well as a part that was not kept right. Then it is taken again, and only one that came back whole gets its manifest.
+  let taken = await writeParts(env, bucket, business, name), wrong = await readBack(bucket, taken);
+  for (let n = 1; wrong.length && n < SNAPSHOT_TRIES; n++) { taken = await writeParts(env, bucket, business, name); wrong = await readBack(bucket, taken); }
+  if (wrong.length) throw new Error(`the snapshot does not match the business after ${SNAPSHOT_TRIES} tries (${wrong.slice(0, 3).join("; ")}): it was not kept`);
+  const { tables, notes } = taken;
 
   // Files never change once written, so they are MIRRORED (only the ones not yet in the backup bucket), and the snapshot records an inventory of them.
   const inventory: { key: string; size: number }[] = [];
   let mirroredNow = 0;
+  const mirrored = await mirroredKeys(bucket, business);
   for (let cursor: string | null = null; ;) {
     const page = await listFiles(env, cursor);
     for (const o of page.objects) {
       inventory.push(o);
       const mirror = `${business}/files/${o.key}`;
-      if (!(await bucket.head(mirror))) {
+      if (!mirrored.has(mirror)) {
         const file = await env.OFFICE_VAULT.get(o.key);
         if (file) { await bucket.put(mirror, await file.arrayBuffer(), { httpMetadata: { contentType: file.httpMetadata?.contentType ?? "application/octet-stream" } }); mirroredNow++; }
       }
@@ -152,10 +178,11 @@ export async function takeSnapshot(env: Env, now: Date = new Date(), suffix = ""
     cursor = page.cursor;
     if (!cursor) break;
   }
+  const own = await sharedRows(env, business), ownPart = await putPart(bucket, keyOf(business, name, "shared.jsonl.gz"), own.map((r) => JSON.stringify(r)).join("\n"));
   const manifest: Manifest = {
-    version: 1, business, name, startedAt, finishedAt: "", complete: true, tables, sequences: await sequences(env), notes,
+    version: tables.some((t) => t.more?.length) ? 2 : 1, business, name, startedAt, finishedAt: "", complete: true, tables, sequences: taken.sequences, notes, shared: { count: own.length, part: ownPart },
     files: { count: inventory.length, bytes: inventory.reduce((n, f) => n + f.size, 0), inventory: await putPart(bucket, keyOf(business, name, "files-inventory.json.gz"), JSON.stringify(inventory)), mirroredNow },
-    fingerprint: await fingerprint(env),
+    fingerprint: taken.fingerprint,
   };
   manifest.finishedAt = new Date().toISOString();
   await bucket.put(keyOf(business, name, "manifest.json"), JSON.stringify(manifest), { httpMetadata: { contentType: "application/json" } });   // written LAST: no manifest, no snapshot
@@ -191,7 +218,7 @@ export function validateManifest(raw: unknown, business: string, name: string): 
   const bad = (reason: string): ManifestCheck => ({ status: "unreadable", reason });
   if (!isObject(raw)) return bad("the manifest is not a JSON object");
   if (raw.complete !== true || raw.business !== business || raw.name !== name) return { status: "incomplete" };
-  if (raw.version !== 1) return bad(`unsupported manifest version ${JSON.stringify(raw.version) ?? "(missing)"}`);
+  if (raw.version !== 1 && raw.version !== 2) return bad(`unsupported manifest version ${JSON.stringify(raw.version) ?? "(missing)"}`);
   const folder = keyOf(business, name, "");
   // a part must be read from THIS snapshot's own folder, never from another business's or another snapshot's
   const partProblem = (v: unknown, where: string): string | null => {
@@ -219,6 +246,10 @@ export function validateManifest(raw: unknown, business: string, name: string): 
     }
     if (!isCount(t.rows)) return bad(`${w}.rows is not a row count`);
     const p = partProblem(t.part, `${w}.part`); if (p) return bad(p);
+    if (t.more !== undefined) {
+      if (!Array.isArray(t.more) || raw.version !== 2) return bad(`${w}.more is not a list of parts of a version 2 manifest`);
+      for (const [j, m] of (t.more as unknown[]).entries()) { const q = partProblem(m, `${w}.more[${j}]`); if (q) return bad(q); }
+    }
   }
   if (!Array.isArray(raw.sequences)) return bad("sequences is not an array");
   for (const [i, s] of (raw.sequences as unknown[]).entries()) if (!isObject(s) || typeof s.name !== "string" || !isNumber(s.seq)) return bad(`sequences[${i}] is not {name, seq}`);
@@ -226,6 +257,7 @@ export function validateManifest(raw: unknown, business: string, name: string): 
   { const p = partProblem(raw.notes.part, "notes.part"); if (p) return bad(p); }
   if (!isObject(raw.files) || !isCount(raw.files.count)) return bad("files is missing or has no count");
   { const p = partProblem(raw.files.inventory, "files.inventory"); if (p) return bad(p); }
+  if (raw.shared !== undefined) { if (!isObject(raw.shared) || !isCount(raw.shared.count)) return bad("shared has no count"); const p = partProblem(raw.shared.part, "shared.part"); if (p) return bad(p); }
   const f = raw.fingerprint;
   if (!isObject(f)) return bad("fingerprint is missing");
   if (!isObject(f.tables)) return bad("fingerprint.tables is missing");
@@ -286,6 +318,8 @@ export interface RestoreReport {
   rowsRestored: number;
   notesRestored: number;
   filesRestoredFromMirror: number;
+  /** Sign-ins, links and the like that had gone from the shared register. */
+  sharedRowsReturned: number;
   filesMissingEverywhere: string[];
   differences: string[];
 }
@@ -306,12 +340,14 @@ export async function restoreSnapshot(env: Env, name: string, confirm: string): 
   // 1. Everything the snapshot holds is read and CHECKSUMMED before anything is changed: a damaged snapshot must never be half-applied. What is KEPT is only each table's COMPRESSED bytes (small);
   // each table is also decompressed once here and the text dropped, so a part that will not decompress is found now, not half way through. Holding every table's decompressed text at once,
   // through the safety snapshot below and the apply, is what ran a Durable Object out of memory on 2026-10-28 (staging-co, 41,534 rows); tools/restore-memory.test.js pins it.
-  const tableBytes = new Map<string, Uint8Array>();
+  const tableBytes = new Map<string, Uint8Array[]>();
   for (const t of manifest.tables) {
-    const bytes = await getVerifiedBytes(bucket, t.part);
-    await gunzip(bytes);
-    tableBytes.set(t.name, bytes);
+    const kept = [await getVerifiedBytes(bucket, t.part)];
+    for (const p of t.more ?? []) kept.push(await getVerifiedBytes(bucket, p));
+    for (const bytes of kept) await gunzip(bytes);
+    tableBytes.set(t.name, kept);
   }
+  const own = manifest.shared ? (await getPart(bucket, manifest.shared.part)).split("\n").filter(Boolean).map((l) => JSON.parse(l) as SharedRow) : [];
   const notesText = await getPart(bucket, manifest.notes.part);
   const inventory = JSON.parse(await getPart(bucket, manifest.files.inventory)) as { key: string; size: number }[];
 
@@ -334,9 +370,9 @@ export async function restoreSnapshot(env: Env, name: string, confirm: string): 
       let inserted = 0;
       for (const name of fillOrder) {
         // One table's text at a time, read a page of rows at a time. Nothing but the database is touched in here (no read from the bucket), and nothing outlives its table.
-        const text = await gunzip(tableBytes.get(name) ?? new Uint8Array());
+        const parts = tableBytes.get(name) ?? [];
         tableBytes.delete(name);
-        for (const page of jsonLinePages(text, 200)) {
+        for (const bytes of parts) for (const page of jsonLinePages(await gunzip(bytes), 200)) {
           for (const statement of await rowStatements(tx, name, page)) await statement.run();
           inserted += page.length;
         }
@@ -373,12 +409,13 @@ export async function restoreSnapshot(env: Env, name: string, confirm: string): 
       await env.OFFICE_VAULT.put(f.key, await mirror.arrayBuffer(), { httpMetadata: { contentType: mirror.httpMetadata?.contentType ?? "application/octet-stream" } });
       fromMirror++;
     }
+    const sharedBack = await returnSharedRows(env, business, own);
     // 4. Compare with what the snapshot recorded about itself.
     // (A restore deletes no file, so files ADDED since the snapshot are expected: the file comparison is left out and replaced by the explicit "missing from both" check above.)
     // Hashed over the SNAPSHOT'S columns (migration.ts fingerprint): a column a later migration added is not a difference; a changed value or a missing snapshot column still is.
     const snapshotColumns = Object.fromEntries(manifest.tables.map((t) => [t.name, t.columns.map((c) => c.name)]));
-    const differences = compareFingerprints(manifest.fingerprint, await fingerprint(env, snapshotColumns)).filter((d) => !d.startsWith("files:"));
-    return { ok: differences.length === 0 && missing.length === 0, snapshot: name, safetySnapshot: safety.name, tablesRestored: manifest.tables.length, rowsRestored: rows, notesRestored: notes.length, filesRestoredFromMirror: fromMirror, filesMissingEverywhere: missing, differences };
+    const differences = compareFingerprints(manifest.fingerprint, await fingerprint(env, snapshotColumns, "listed")).filter((d) => !d.startsWith("files:"));
+    return { ok: differences.length === 0 && missing.length === 0, snapshot: name, safetySnapshot: safety.name, tablesRestored: manifest.tables.length, rowsRestored: rows, notesRestored: notes.length, filesRestoredFromMirror: fromMirror, sharedRowsReturned: sharedBack, filesMissingEverywhere: missing, differences };
   } finally {
     await setMeta(env, "restoring", "0");
   }

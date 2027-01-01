@@ -1,4 +1,4 @@
-> **Status:** unaudited. **Verified:** 2026-12-25 (against `tools/sent-once.test.js` and `app/test/sent_once_test.dart`; not on a real phone with a real dropped signal). **Owns:** `worker/src/sent-once.ts`, `worker/src/app-problems.ts`, `app/lib/data/sent_once.dart`, `app/lib/data/problem_report.dart`, `app/lib/core/ui/trouble.dart`.
+> **Status:** unaudited. **Verified:** 2026-12-25 (against `tools/sent-once.test.js` and `app/test/sent_once_test.dart`; not on a real phone with a real dropped signal). **Owns:** `worker/src/watch.ts`, `worker/src/shared-rows.ts`, `app/lib/features/settings/backup_page.dart`, `worker/src/sent-once.ts`, `worker/src/app-problems.ts`, `app/lib/data/sent_once.dart`, `app/lib/data/problem_report.dart`, `app/lib/core/ui/trouble.dart`.
 
 # Reliability: the safety net
 
@@ -39,3 +39,29 @@ Pierre, 2027-01-01: "Report an issue with a screenshot... any screenshots on the
 - It holds names and amounts, unlike what reports itself. So the picture lies in the business's private vault and the row names its business (`worker/src/fault-reports.ts`); somebody on the team reads their own, whoever runs the business reads all of them and says how far they are. Nothing of it is logged, and nothing of it ever goes into the public repository.
 - Settings, "Reported faults": the list, and the way in on a phone that does not tell. "Share it" hands the picture and the words on through the phone's share screen.
 - The phone's own half is written when the app is built (`patch_android_manifest.py`, MainActivity). Not proven until a real phone tries it. Not built: reading the reports from outside the app, and telling somebody by notification that theirs is fixed.
+
+## A backup that holds for years
+Pierre, 2027-01-01, on making The Office ready for his own business: "Okay great lets start getting ready". The daily copy was tried on a made-up business of five years with a quote a day (142,000 rows, 300 photos). It worked that day, and would have let him down in five ways.
+
+| Found | Now |
+|---|---|
+| A table over 19 MB was refused, and with it the whole backup, every day from then on. The events reach that in about five and a half years with a quote a day, in two with three a day. | A table goes up in parts of at most 4 MB of text, so there is no size at which it stops (`PART_TEXT`, `worker/src/backup.ts`). A manifest with parts says version 2, which older code refuses instead of bringing back half. |
+| Every photo was fetched from storage again every night, twice asked for, only to count it. | The mirror is listed once, and a file is counted by its name and size: a file never changes once written. Only new ones are copied. |
+| People work while the copy is made, so it could hold half of something. | What was written is read back from storage and must give exactly what the business has afterwards. If not it is taken again, up to three times, and then refused rather than kept. |
+| The team's sign-ins, invitations, plan payments, the business card, and the short links customers hold live in a register all businesses share, and were in no backup. A restored business would have been complete and closed. | They are in the snapshot (`worker/src/shared-rows.ts`). Going back only ADDS what is missing. It never changes or removes a row, and refuses one that names another business. |
+| A restore of that business took 20 seconds of processor time on a fast machine. The platform stops at 30. | `[limits] cpu_ms = 300000` in `worker/wrangler.toml`, the most there is. The rehearsal deployment writes its own file in `staging.yml` and does not have it yet. |
+
+Measured after: a copy 14 s, a restore 29 s, every row the same. **Not done:** a copy outside Cloudflare (a decision for Pierre); a restore of this size on Cloudflare itself. Held by `tools/backup.test.js`.
+
+## It tells you when something stops
+Until now a failed backup was known to GitHub, by email, for one business. Every hour, after its own work, a business looks after itself (`worker/src/watch.ts`) and tells the phones of whoever runs it when:
+
+- 30 hours went by without a copy;
+- the work it does by itself every hour has failed for more than six hours;
+- three or more requests failed on our side within an hour.
+
+It is said when it starts, once a day while it lasts, and once more when copying works again. No error text goes to a phone. If no phone was reached it is tried again the next hour. The same stands under **Settings, Your backup**, with the last copy, how many are kept and the oldest; a notification opens that page.
+
+The next hour is now armed before any work begins. It was armed afterwards, so work cut off for its memory or its time would have left a business with no next hour, and no copy ever again. A copy that was cut off is written down as failed.
+
+**Not covered:** the whole of Cloudflare being down, when nothing of ours runs. The GitHub check from outside stays for that. Held by `tools/watch.test.js`, `tools/business-object.test.js`, `app/test/backup_page_test.dart`.

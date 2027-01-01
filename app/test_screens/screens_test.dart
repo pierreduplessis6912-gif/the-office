@@ -569,6 +569,12 @@ final Map<String, Scene> scenes = <String, Scene>{
     await c.settle(20);
     await c.shoot('send');
   },
+  '140 your backup': (c) async {
+    await c.room('settings');
+    await c.t.scrollUntilVisible(find.text('Your backup'), 120, scrollable: find.byType(Scrollable).last);
+    await c.tap(find.text('Your backup'));
+    await c.settle(20);
+  },
   '103 where customers pay': (c) async {
     await c.room('settings');
     await c.tap(find.text('Where customers pay'));

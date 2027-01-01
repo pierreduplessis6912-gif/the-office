@@ -61,6 +61,7 @@ import { cardUpdatedPage, cardUpdatePage, plansPage, startPost } from "./plans";
 import { addTeamMember, changeTeamRole, inviteTeamMember, listTeam, revokeTeamInvitation, setTeamMemberStatus, updateTeamProfile } from "./team";
 import { handleSignInExchange, handleStepUpExchange, handleStepUpStart, signedInRedirect, stepUpCallback } from "./signin";
 import { listDevices, revokeAllDevices, revokeDevice } from "./devices";
+import { handleBackupDoor, isBackupDoor, watch } from "./watch";
 import { changesBank, handlePush, isPushDoor, tellBankChanged, tellSaidPaid, tellOfAsk, tellOfWork, tellSaidYes } from "./push";
 import { makeBusinessObject } from "./business-object";
 import { adminTierOf, hashSource, recordAdminCall } from "./admin-gate";
@@ -534,6 +535,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
       if (request.method === "GET" && url.pathname === "/engine/marketing") return handleMarketing(env, { email: engineMember.email, caps: engineMember.caps });   // every finished job, and what was shown of it (engine-post.ts)
       if (request.method === "GET" && url.pathname === "/engine/marketing/link") return handlePostLink(env, url, { email: engineMember.email, caps: engineMember.caps });   // the address in a post (engine-post.ts)
       if (request.method === "GET" && isCardDoor(url.pathname)) return handleCardDoor(env, url, { email: engineMember.email, caps: engineMember.caps });   // the business card and its address (engine-card.ts)
+      if (request.method === "GET" && isBackupDoor(url.pathname)) return handleBackupDoor(env, { caps: engineMember.caps });   // is it copied, and is anything wrong (watch.ts)
       if (isFaultDoor(url.pathname)) return handleFaults(request, env, url, { email: engineMember.email, caps: engineMember.caps });   // what a person says is wrong, with the picture of that page (fault-reports.ts)
       if (url.pathname === "/engine/problem" && request.method === "POST") return handleProblem(request, env);   // a screen that broke says so itself, with nothing of the business in it (app-problems.ts)
       if (request.method === "GET" && url.pathname === "/engine/business/place") return handlePlace(url, { email: engineMember.email, caps: engineMember.caps }, async () => (await businessProfile(env)).mapPin ?? null);   // the spot a pasted map link stands for, and streets while somebody types (map-place.ts, map-suggest.ts)
@@ -4297,7 +4299,7 @@ export async function serveRequest(request: Request, env: Env, ctx: ExecutionCon
   });
 }
 
-export const BusinessObject = makeBusinessObject(serveRequest, { consolidate: runConsolidation, backup: (env) => takeSnapshot(env) });
+export const BusinessObject = makeBusinessObject(serveRequest, { consolidate: runConsolidation, backup: (env) => takeSnapshot(env), watch: (env) => watch(env) });
 
 // The oldest app build still served, shown to the app on /auth/me (nothing when there is no minimum).
 function minBuildField(env: Env): { minAppBuild?: number } {

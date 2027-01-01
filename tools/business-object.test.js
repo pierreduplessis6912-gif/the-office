@@ -213,6 +213,19 @@ async function businessObjectTests({ check, srcDir }) {
   const cmetaBk = (k) => dbCBk.prepare('SELECT value FROM object_meta WHERE key = ?').get(k)?.value ?? null;
   check(failOrderBk.join() === 'consolidate,backup,consolidate,backup' && cmetaBk('last_backup_ok') === '0' && /unreachable/.test(cmetaBk('last_backup_error')) && cmetaBk('last_backup_success_at') === null, 'a FAILED backup is recorded (that it failed, why, and that there has been no success) and is tried again the next hour');
   check(CsBk.alarmSets() === setsBeforeBk + 2 && logged2Bk.length === 2 && /daily backup failed/.test(logged2Bk[0]), 'a failed backup is logged, and the next alarm is still armed');
+  // WORK THAT IS CUT OFF (too much memory or time) never reaches the lines after it: the next hour must already be armed, and the copy that was cut off is written down
+  {
+    const db = new DatabaseSync(':memory:'), S = makeState(db); let cut = true; const watched = [], armed = [];
+    const Cut = bo.makeBusinessObject(serve, { consolidate: async () => { armed.push(S.alarm()); }, backup: async () => { armed.push(S.alarm()); if (cut) await new Promise(() => {}); }, watch: async (e) => { watched.push(e.BUSINESS_ID); } });
+    const first = new Cut(S.state, bucketEnvBk); await first.fetch(named('alpha-co')); const from = Date.now();
+    await Promise.race([first.alarm(), new Promise((r) => setTimeout(r, 30))]);
+    const m = (k) => db.prepare('SELECT value FROM object_meta WHERE key = ?').get(k)?.value ?? null;
+    check(armed.length === 2 && armed.every((t) => t >= from + 3_599_000), 'the next hour is armed before any work begins');
+    check(watched.length === 0 && m('last_backup_ok') === null && m('backup_started_at') !== '', 'a copy that was cut off leaves only the time it began');
+    cut = false; const again = new Cut(S.state, bucketEnvBk); let seen = null; const b = S.state.storage; void b;
+    await again.alarm(); seen = m('last_backup_ok');
+    check(seen === '1' && m('backup_started_at') === '' && watched.join() === 'alpha-co', 'the next hour takes it again, and then the business looks after itself, by its own name');
+  }
   const order2Bk = [];
   const BusinessDBk = bo.makeBusinessObject(serve, { consolidate: async () => { throw new Error('embedding failed'); }, backup: async () => { order2Bk.push('backup'); } });
   const dbDBk = new DatabaseSync(':memory:'); const DsBk = makeState(dbDBk); const objDBk = new BusinessDBk(DsBk.state, bucketEnvBk);

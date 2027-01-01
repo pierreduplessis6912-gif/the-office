@@ -588,12 +588,14 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [8. The picture under a link, and a card that opens when it is tapped](docs/decisions/business-card.md) (new)
 - [9. The picture is ready before the chat is open](docs/decisions/business-card.md) (new)
 
-### [reliability](docs/decisions/reliability.md): Nothing done twice, words kept, and what breaks reports itself (3 sections, listed 2026-12-25)
+### [reliability](docs/decisions/reliability.md): Nothing done twice, words kept, and what breaks reports itself (6 sections, listed 2027-01-01)
 
 - [Sent twice, done once](docs/decisions/reliability.md) (new)
 - [A lost connection keeps your words](docs/decisions/reliability.md) (new)
 - [What breaks reports itself](docs/decisions/reliability.md) (new)
 - [A fault, reported by a person](docs/decisions/reliability.md) (new)
+- [A backup that holds for years](docs/decisions/reliability.md) (new)
+- [It tells you when something stops](docs/decisions/reliability.md) (new)
 
 ### [one-sentence-quote](docs/decisions/one-sentence-quote.md): A new customer and their quote from one sentence, and one approval (5 sections, listed 2026-12-25)
 

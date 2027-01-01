@@ -3,7 +3,7 @@
 import { ensureLocation } from "./location";
 import { SCHEMA_STEPS } from "./schema-steps";
 import { memberUsageToday } from "./limits";
-import { readBackupMeta, SNAPSHOT_TABLE_CAP_BYTES, tableSizes } from "./backup";
+import { readBackupMeta, SNAPSHOT_WARN_BYTES, tableSizes } from "./backup";
 import type { Env } from "./types";
 import { usageSummary } from "./usage";
 
@@ -57,11 +57,11 @@ async function readSkipped(env: Env): Promise<{ at: string; reason: string } | n
   }
 }
 
-/** The largest table against the most one table may be in a snapshot (an estimate, never a full scan), so growth is seen BEFORE a backup is refused. Null if it could not be worked out. */
+/** All tables together against what has been tried for a snapshot (an estimate, never a full scan), and the largest of them, so growth is seen long before it matters. Null if it could not be worked out. */
 async function sizeLine(env: Env): Promise<{ largest: string; estimatedMB: number; capMB: number; overCap: boolean } | null> {
   try {
-    const top = (await tableSizes(env))[0];
-    return top ? { largest: top.table, estimatedMB: Math.round(top.estimatedBytes / 100_000) / 10, capMB: SNAPSHOT_TABLE_CAP_BYTES / 1_000_000, overCap: top.estimatedBytes > SNAPSHOT_TABLE_CAP_BYTES } : null;
+    const all = await tableSizes(env), top = all[0], total = all.reduce((n, t) => n + t.estimatedBytes, 0);
+    return top ? { largest: top.table, estimatedMB: Math.round(total / 100_000) / 10, capMB: SNAPSHOT_WARN_BYTES / 1_000_000, overCap: total > SNAPSHOT_WARN_BYTES } : null;
   } catch { return null; }
 }
 

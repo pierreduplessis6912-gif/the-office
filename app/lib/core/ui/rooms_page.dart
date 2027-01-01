@@ -33,11 +33,11 @@ class RoomsPage extends StatelessWidget {
     // with very large letters one tile takes the whole width, so no word is cut
     final across = MediaQuery.textScalerOf(context).scale(16) > 24 ? 1 : 2;
     final body = <Widget>[
-      if (!embedded) Padding(padding: const EdgeInsets.fromLTRB(2, 18, 2, 18), child: Semantics(header: true, child: Text('Rooms', style: officeFigure(size: 33)))),
-      if (onFind != null) Padding(padding: const EdgeInsets.only(bottom: 18), child: _find()),
+      if (!embedded) Padding(padding: const EdgeInsets.fromLTRB(2, 6, 2, 12), child: Semantics(header: true, child: Text('Rooms', style: officeFigure(size: 30)))),
+      if (onFind != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: _find()),
       for (var i = 0; i < tiles.length; i += across)
         Padding(
-          padding: const EdgeInsets.only(bottom: 11),
+          padding: const EdgeInsets.only(bottom: 10),
           child: IntrinsicHeight(
             child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               for (var k = i; k < i + across; k++) ...[
@@ -91,7 +91,7 @@ class RoomsPage extends StatelessWidget {
             onTap: onFind,
             customBorder: const StadiumBorder(),
             child: Container(
-              constraints: const BoxConstraints(minHeight: 54),
+              constraints: const BoxConstraints(minHeight: 50),
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               child: const Row(children: [Icon(Icons.search, color: OfficeColors.quiet), SizedBox(width: 11), Expanded(child: Text('A name, a number or an amount', style: TextStyle(fontSize: 16, color: OfficeColors.quiet)))]),
             ),
@@ -116,14 +116,14 @@ class _Tile extends StatelessWidget {
           child: InkWell(
             onTap: room.onTap,
             child: Container(
-              constraints: const BoxConstraints(minHeight: 112),
-              padding: const EdgeInsets.fromLTRB(15, 15, 15, 13),
+              constraints: const BoxConstraints(minHeight: 96),
+              padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Icon(room.icon, size: 26, color: OfficeColors.ink), if (room.waits > 0) _Count(room.waits) else const SizedBox(height: 28)]),
-                const SizedBox(height: 14),
+                Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Icon(room.icon, size: 24, color: OfficeColors.ink), if (room.waits > 0) _Count(room.waits) else const SizedBox(height: 28)]),
+                const SizedBox(height: 6),
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(room.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.25)),
-                  if (room.note != null) Text(room.note!, maxLines: 3, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, height: 1.3, color: OfficeColors.quiet)),
+                  if (room.note != null) Text(room.note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.3, color: OfficeColors.quiet)),
                 ]),
               ]),
             ),
