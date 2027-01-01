@@ -117,7 +117,7 @@ void main() {
   });
 
   Future<void> show(WidgetTester t, _Api api, {List<(Uint8List, String, String)>? shared}) async {
-    t.view.physicalSize = const Size(1080, 10800);
+    t.view.physicalSize = const Size(1080, 11400);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     await t.pumpWidget(MaterialApp(
