@@ -6,6 +6,7 @@ import '../../core/orb_answer.dart';
 import '../../core/page_scope.dart';
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/letter_card.dart';
+import '../../core/ui/send_paper.dart';
 import '../../core/ui/weather_days.dart';
 import '../../core/ui/which_one.dart';
 import '../../data/weather.dart' show weatherOf;
@@ -88,6 +89,7 @@ class _OrbAnswerViewState extends State<OrbAnswerView> {
           label: const Text('Show me on the page'),
         ),
       if (a.print != null && house?.print != null && widget.navigator != null) TextButton.icon(key: const Key('orb-print'), onPressed: () => house!.print!(widget.navigator!.context, a.print!), icon: const Icon(Icons.picture_as_pdf_outlined, size: 18), label: Text(a.printWords ?? 'Open as a PDF')),
+      if (a.paper != null && house?.send != null && widget.navigator != null) TextButton.icon(key: const Key('orb-send-paper'), onPressed: () => showLetter(widget.navigator!.context, a.paper!, house!.send!), icon: const Icon(Icons.send_outlined, size: 18), label: Text('Send it to ${a.paper!.to}')),
       if (a.approvals.isEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(a.footer ?? 'These are facts from your records. Nothing has been recorded.', style: grey)),
     ]);
   }

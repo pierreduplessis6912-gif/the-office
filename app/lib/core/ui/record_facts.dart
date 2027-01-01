@@ -1,6 +1,7 @@
 // What a record says about itself (docs/decisions/screens.md): what a person looks for first, and the bookkeeping behind "More details"; and what happened to it, in words. Nothing is left out, only put second.
 import 'package:flutter/material.dart';
 
+import '../../data/mail.dart';
 import '../../data/place.dart';
 import '../../slice_model.dart';
 import '../office_theme.dart';
@@ -22,6 +23,28 @@ const Set<String> _whenNothing = <String>{'creditedMinor', 'unappliedMinor', 'un
 bool isDetail(SliceField f, {required bool person}) =>
     _always.contains(f.key) || (f.key == 'particularsComplete' && f.display == 'true') || (_whenNothing.contains(f.key) && RegExp(r'^R0(\.00)?$').hasMatch(f.display)) || (person && f.key == 'kind');
 
+/// An address that opens a new mail to it, in the person's own mail app.
+class MailAddress extends StatelessWidget {
+  const MailAddress(this.to, {super.key, this.mailer = openMail});
+  final String to;
+  final Mailer mailer;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Write a mail to $to',
+        excludeSemantics: true,
+        child: InkWell(
+          key: const Key('mail-to'),
+          onTap: () async {
+            final messenger = ScaffoldMessenger.maybeOf(context);
+            if (await mailer(to: to, subject: '', words: '') == Mailed.none) messenger?.showSnackBar(const SnackBar(content: Text('No mail app could be opened on this device.')));
+          },
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [Expanded(child: Text(to, style: const TextStyle(fontWeight: FontWeight.w500))), const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.mail_outline, size: 20))])),
+        ),
+      );
+}
+
 class RecordFacts extends StatelessWidget {
   const RecordFacts({super.key, required this.fields, this.person = false, this.more = const <Widget>[]});
   final List<SliceField> fields;
@@ -38,7 +61,7 @@ class RecordFacts extends StatelessWidget {
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 124, child: Text(f.label, style: const TextStyle(color: OfficeColors.quiet))),
           const SizedBox(width: 12),
-          Expanded(child: _places.contains(f.key) ? MapAddress(Place(address: f.key == 'mapPin' ? '' : f.display, pin: _pin)) : Text(shownField(f), style: const TextStyle(fontWeight: FontWeight.w500))),
+          Expanded(child: _places.contains(f.key) ? MapAddress(Place(address: f.key == 'mapPin' ? '' : f.display, pin: _pin)) : f.key == 'email' && mailAddress(f.display) != null ? MailAddress(mailAddress(f.display)!) : Text(shownField(f), style: const TextStyle(fontWeight: FontWeight.w500))),
         ]),
       );
 

@@ -948,6 +948,12 @@ Split on 2026-10-24 from the 7958-line original, which is `git show 95bf743:DECI
 - [4. The link in a post, and who asked](docs/decisions/marketing-page.md) (new)
 - [5. Not built](docs/decisions/marketing-page.md) (new)
 
+### [sending](docs/decisions/sending.md): Sending by WhatsApp, by email or copied (3 sections, listed 2027-01-01)
+
+- [1. What Pierre asked](docs/decisions/sending.md) (new)
+- [2. How a mail goes](docs/decisions/sending.md) (new)
+- [3. Not built](docs/decisions/sending.md) (new)
+
 ### [after-the-yes](docs/decisions/after-the-yes.md): What an accepted quotation still becomes: the deposit, the job, the balance (8 sections, listed 2026-12-27)
 
 - [What was wrong and what he decided (2026-12-27)](docs/decisions/after-the-yes.md) (new)

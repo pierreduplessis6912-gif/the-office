@@ -31,11 +31,11 @@ class AnswerView {
   const AnswerView(this.label, this.headline, this.rows);
 }
 
-/// A message written for somebody else (a reminder to a customer): shown on a card to check and change, and sent only by the person, from their own phone. [record] is the paper a link to it may go with ("document/6").
+/// A message written for somebody else (a reminder to a customer): shown on a card to check and change, and sent only by the person, from their own phone. [record] is the paper a link to it may go with ("document/6"); [print] is a page without a link of its own (a statement), which goes along as a PDF.
 class OrbLetter {
-  const OrbLetter({required this.to, required this.message, this.phone, this.record});
+  const OrbLetter({required this.to, required this.message, this.phone, this.email, this.subject, this.record, this.print});
   final String to, message;
-  final String? phone, record;
+  final String? phone, email, subject, record, print;
 }
 
 /// A page the person asked to have opened: a room or a list by its key (worker/src/engine/page-keys.ts OPENS), or one record.
@@ -59,7 +59,9 @@ class OrbGo {
 typedef GoDoor = Widget? Function(OrbGo go);
 
 /// Hands a letter on as it now reads: to WhatsApp, or to the clipboard. Answers with what happened, in words.
-typedef SendLetter = Future<String> Function(OrbLetter letter, String message, {required bool copy});
+enum SendBy { whatsapp, email, copy }
+
+typedef SendLetter = Future<String> Function(OrbLetter letter, String message, SendBy by);
 
 /// Several fit a name that was said ("Which one do you mean?"): who they are, and the way to go on with what was asked for ([go], put in by the asker). [canBeNew]: it may also be somebody who is not on the books yet.
 class OrbWhich {
@@ -108,6 +110,9 @@ class OrbAnswer {
   /// The message this answer wrote, for the person to send.
   final OrbLetter? letter;
 
+  /// This answer as a paper to send to the person it is about (a statement): offered under it, never in place of it.
+  final OrbLetter? paper;
+
   /// The page this answer is: it is opened at once instead of being read.
   final OrbGo? go;
 
@@ -121,10 +126,10 @@ class OrbAnswer {
   final bool onPage;
   /// The weather, as the engine gave it, to be drawn as days (data/weather.dart).
   final Map<String, Object?>? weather;
-  const OrbAnswer(this.title, this.views, this.notes, {this.weather, this.which, this.words, this.letter, this.go, this.see, this.onPage = false, this.maps = const <({String label, Uri url})>[], this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
+  const OrbAnswer(this.title, this.views, this.notes, {this.weather, this.which, this.words, this.letter, this.paper, this.go, this.see, this.onPage = false, this.maps = const <({String label, Uri url})>[], this.print, this.printWords, this.capability, this.footer, this.held = const <int>[], this.beside = const <String>[], this.approvals = const <Approvable>[]});
 
   OrbAnswer copyWith({OrbWhich? which, String? capability, List<Approvable>? approvals, List<String>? notes, String? words}) =>
-      OrbAnswer(title, views, notes ?? this.notes, weather: weather, which: which ?? this.which, words: words ?? this.words, letter: letter, go: go, see: see, onPage: onPage, maps: maps, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
+      OrbAnswer(title, views, notes ?? this.notes, weather: weather, which: which ?? this.which, words: words ?? this.words, letter: letter, paper: paper, go: go, see: see, onPage: onPage, maps: maps, print: print, printWords: printWords, capability: capability ?? this.capability, footer: footer, held: held, beside: beside, approvals: approvals ?? this.approvals);
 }
 
 /// A sentence asked from the page the orb is on (tapped, typed, later spoken), with the capability that answered the last question here if it was a moment ago: the answer drawn, or null when it could not be read.

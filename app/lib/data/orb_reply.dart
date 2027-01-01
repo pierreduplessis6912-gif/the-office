@@ -80,7 +80,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
   final notes = <String>[];
   final drawn = <String>[];
   String? cap, print, printWords, kept;
-  OrbLetter? letter;
+  OrbLetter? letter, paper;
   OrbGo? see;
   Map<String, Object?>? weather;
   final maps = <({String label, Uri url})>[], places = <String>[];
@@ -108,6 +108,7 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
     views.addAll(a.views);
     print = a.print ?? print;
     letter = a.letter ?? letter;
+    paper = a.paper ?? paper;
     see = a.see ?? see;
     // what was put on the person's list, or a message to send, says so itself: never "nothing has been recorded"
     if (a.letter != null || _map(m['result'])?['measure'] == 'reminders_added') kept = a.footer;
@@ -140,5 +141,5 @@ OrbAnswer? parseConverseReply(int status, Object? body) {
       : waiting
           ? 'Nothing is done until you approve it.'
           : kept ?? 'The figures are from your records; the wording is The Office\'s reading of them. Nothing has been recorded.';
-  return OrbAnswer('The Office', views, notes, weather: weather, words: hasWords && !waiting ? words.trim() : null, letter: letter, see: see, maps: maps, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
+  return OrbAnswer('The Office', views, notes, weather: weather, words: hasWords && !waiting ? words.trim() : null, letter: letter, paper: paper, see: see, maps: maps, print: print, printWords: printWords, capability: cap, footer: footer, held: ids, beside: beside);
 }

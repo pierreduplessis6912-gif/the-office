@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
-import '../../core/orb_answer.dart' show OrbLetter;
+import '../../core/orb_answer.dart' show OrbLetter, SendBy;
 import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
@@ -52,7 +52,7 @@ class _ShortPageState extends State<ShortPage> with ReloadOnChange<ShortPage> {
   }
 
   Future<void> _send(String words) async {
-    final said = await sendLetter(widget.api, OrbLetter(to: '', message: words), words, copy: false);
+    final said = await sendLetter(widget.api, OrbLetter(to: '', message: words), words, SendBy.whatsapp);
     if (mounted && said.isNotEmpty) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(said)));
   }
 

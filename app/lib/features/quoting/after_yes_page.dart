@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/office_theme.dart';
-import '../../core/orb_answer.dart' show OrbLetter;
+import '../../core/orb_answer.dart' show OrbLetter, SendBy;
 import '../../core/page_scope.dart';
 import '../../core/plain_words.dart';
 import '../../core/records_changed.dart';
@@ -156,7 +156,7 @@ class _AfterYesPageState extends State<AfterYesPage> with ReloadOnChange<AfterYe
 
   Future<void> _list() async {
     final y = _y!, words = shoppingWords(<ShortJob>[ShortJob(jobId: y.job?.id ?? 0, customer: y.customer, what: y.what, from: '', started: false, lines: <ShortLine>[for (final n in _material.shopping) ShortLine(of: n.lack!, ordered: false, local: true)])]);
-    final said = await sendLetter(widget.api, OrbLetter(to: '', message: words), words, copy: false);
+    final said = await sendLetter(widget.api, OrbLetter(to: '', message: words), words, SendBy.whatsapp);
     if (mounted) ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(said)));
   }
 

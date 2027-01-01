@@ -8,6 +8,7 @@ import '../../core/ui/chip_group.dart';
 import '../../core/ui/drill_sheet.dart';
 import '../../core/ui/figure.dart';
 import '../../core/ui/letter_card.dart';
+import '../../core/ui/send_paper.dart';
 import '../../core/ui/live_words.dart';
 import '../../core/ui/orb_view.dart';
 import '../../core/ui/room_row.dart';
@@ -130,6 +131,7 @@ class _AnswerScreenState extends State<AnswerScreen> {
             if (!deciding) Text(a.footer ?? _defaultFooter, style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
             const SizedBox(height: 6),
             if (a.print != null && widget.onPrint != null) DrillAction(a.printWords ?? 'Open as a PDF', key: const Key('answer-print'), onTap: () => widget.onPrint!(a.print!)),
+            if (a.paper != null && widget.onSend != null) DrillAction('Send it to ${a.paper!.to}', key: const Key('answer-send-paper'), onTap: () => showLetter(context, a.paper!, widget.onSend!)),
             for (final m in a.maps) DrillAction(m.label, key: ValueKey('answer-map-${m.label}'), onTap: () => openMap(m.url)),
             if (a.see != null && widget.onSee != null) DrillAction('Show me on the page', key: const Key('answer-see'), onTap: () => widget.onSee!(a.see!)),
             if (widget.voice != null) _voiceLine(widget.voice!),

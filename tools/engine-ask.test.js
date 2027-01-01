@@ -133,6 +133,7 @@ module.exports = kit.guard('ask', async ({ check }) => {
   r = await ask('lets send him a reminder', [talk([tool('reminder.add', { items: [{ what: 'send him a reminder' }] }), tool('payment.reminder', {}), words("I've sent him a reminder."), words('The reminder to Dube is ready to check and send.')])], invoicePage);
   const letter = ((r.reads || []).find((x) => x.capability === 'payment.reminder') || {}).result || {};
   check(r.layer === 'conversation' && added(r, 'eng_reminder') === 0 && letter.measure === 'payment_reminder' && letter.record === `document/${invId}` && new RegExp(`Hi ${letter.name}`).test(letter.message) && /friendly reminder that R[\d,]+/.test(letter.message) && !/Minor|undefined|null/.test(letter.message), `"send him a reminder" on an invoice writes to the customer and puts nothing on the person's own list (${JSON.stringify([added(r, 'eng_reminder'), letter])})`);
+  check('email' in letter && /^Reminder: invoice #\d+/.test(letter.subject ?? ''), `a mail of it has an address when there is one, and says what it is about (${JSON.stringify([letter.email, letter.subject])})`);
   check(r.reply && r.reply.text === 'The reminder to Dube is ready to check and send.' && (r.held || []).length === 0, `and it is never said to be sent (${JSON.stringify(r.reply)})`);
   check(Object.keys(r.wrote).filter((t) => added(r, t) > 0).every((t) => ['captures', 'eng_interpretation', 'eng_observation'].includes(t)), 'writing the message records nothing');
   r = await ask('Send Dube a payment reminder', [quick('payment.reminder', { customer: 'Dube' })]);

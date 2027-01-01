@@ -55,7 +55,7 @@ export async function handlePrintDoor(env: Env, url: URL, member: Member): Promi
       const seen = await lookAtShare(env, member, url.searchParams.get("record"));
       if (seen.status !== "ok") return refusal(seen);
       try { const o = await printAsked(env, member, { record: `document/${seen.id}` }); if (o.status === "ok") await pictureOf(env, o.model); } catch { /* drawn when the link is made, then */ }
-      return Response.json({ status: "ok", result: { to: seen.to.name, phone: seen.to.phone, warning: await differs(env, seen.id), title: seen.title, businessName: seen.businessName, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000 } });
+      return Response.json({ status: "ok", result: { to: seen.to.name, phone: seen.to.phone, email: seen.to.email, warning: await differs(env, seen.id), title: seen.title, businessName: seen.businessName, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000 } });
     }
     const about = Number(url.searchParams.get("record")?.split("/")[1]), warning = Number.isSafeInteger(about) ? await differs(env, about) : null;   // before this link is made: it is held against what went out earlier
     const made = await makeShare(env, member, url.searchParams.get("record"), CUSTOMER_LINK_TTL_MS);
@@ -65,7 +65,7 @@ export async function handlePrintDoor(env: Env, url: URL, member: Member): Promi
     const long = `${made.path}?sig=${sig}`, short = await shorten(env, long, made.title, CUSTOMER_LINK_TTL_MS);
     // the work is done: the same message leads to its photos and the sign-off first, and to the paper after it. The money does not wait for it (Pierre, 2026-12-31)
     const work = Number.isSafeInteger(about) ? await workBehind(env, about) : null, message = work ? `${made.to.message}\n\nSee the finished work, and tell us if you are happy with it:\n${url.origin}${short ? `${short}/work` : `${long}&work=1`}\n\n${made.title}:` : made.to.message;
-    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
+    return Response.json({ status: "ok", result: { url: `${url.origin}${short ?? long}`, to: made.to.name, phone: made.to.phone, email: made.to.email, message, shareId: made.shareId, warning, expiresInSeconds: CUSTOMER_LINK_TTL_MS / 1000, title: made.title, businessName: made.businessName, fileName: made.fileName } });
   }
   const asked = parsePrintAsk(url);
   if ("error" in asked) return Response.json({ error: "invalid_payload", message: asked.error }, { status: 422 });

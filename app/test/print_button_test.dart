@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:the_office/core/orb_answer.dart' show OrbLetter;
+import 'package:the_office/core/orb_answer.dart' show OrbLetter, SendBy;
+import 'package:the_office/data/mail.dart';
 import 'package:the_office/engine/engine_api.dart';
 import 'package:the_office/engine/engine_fixtures.dart';
 import 'package:the_office/engine/print_button.dart';
@@ -14,6 +17,21 @@ class _Api extends FixtureEngineApi {
   Future<EngineResponse> read(String path) async {
     asked.add(path);
     return answer;
+  }
+}
+
+/// Answers for both: the customer's link, and the member's own print.
+class _MailApi extends FixtureEngineApi {
+  _MailApi(super.fixtures, {this.phone = '083 123 4567'});
+  final String? phone;
+  final List<String> asked = <String>[];
+
+  @override
+  Future<EngineResponse> read(String path) async {
+    asked.add(path);
+    if (path.startsWith('/engine/export/link')) return const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'url': 'https://x.example/engine/print/abc/pdf?sig=s'}});
+    final look = path.contains('look=1');
+    return EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{if (!look) 'url': 'https://x.example/d/invoice-6-abc', 'title': 'Invoice #6', 'businessName': 'Sample Floors', 'to': 'Nkosi', 'phone': phone, 'email': 'n@k.co.za', 'fileName': 'Invoice-6.pdf', if (!look) 'message': 'Hi Nkosi', 'expiresInSeconds': 5184000}});
   }
 }
 
@@ -36,12 +54,63 @@ void main() {
     const letter = OrbLetter(to: 'Nkosi', message: 'Hi', phone: '0831234567', record: 'document/6');
     final api = _Api(fixtures, const EngineResponse(200, <String, Object?>{'status': 'ok', 'result': <String, Object?>{'url': 'https://x.example/s/abc', 'title': 'Invoice #6'}}));
     Uri? opened;
-    expect(await sendLetter(api, letter, 'Hi Thandi', copy: false, opener: (u) async { opened = u; return true; }), contains('Press send there'));
+    expect(await sendLetter(api, letter, 'Hi Thandi', SendBy.whatsapp, opener: (u) async { opened = u; return true; }), contains('Press send there'));
     expect(api.asked.single, '/engine/export/share?record=document%2F6');
     expect(opened!.queryParameters['text'], 'Hi Thandi\n\nYou can see it here: https://x.example/s/abc');
     String? copied;
-    expect(await sendLetter(_Api(fixtures, const EngineResponse(403, <String, Object?>{})), letter, 'Hi', copy: true, copier: (x) async => copied = x), contains('could not be made'));
+    expect(await sendLetter(_Api(fixtures, const EngineResponse(403, <String, Object?>{})), letter, 'Hi', SendBy.copy, copier: (x) async => copied = x), contains('could not be made'));
     expect(copied, 'Hi');
+  });
+
+  group('by email', () {
+    final paper = Uint8List.fromList('%PDF-1.7 x'.codeUnits);
+
+    test('the address, the words and the name of the file survive the way to a mail app', () {
+      expect(mailUri(to: 'accounts@dube.co.za', subject: 'Invoice #7 & more', words: 'Hi Thandi\n\nR1 + R2').toString(), 'mailto:accounts@dube.co.za?subject=Invoice%20%237%20%26%20more&body=Hi%20Thandi%0A%0AR1%20%2B%20R2');
+      expect(mailUri(to: 'a@b.co').toString(), 'mailto:a@b.co');
+      expect((mailAddress(' a@b.co.za '), mailAddress('a@b'), mailAddress('a@b.co?bcc=x@y.zz'), mailAddress(null)), ('a@b.co.za', null, null, null));
+      expect((pdfName('Invoice #7: Mrs O\'Brien.pdf'), pdfName('../..')), ('Invoice 7 Mrs O Brien.pdf', 'Document.pdf'));
+    });
+
+    test('a reminder goes with its invoice as a PDF, and that is never counted as the customer opening it', () async {
+      final api = _MailApi(fixtures), read = <Uri>[], sent = <String>[];
+      const letter = OrbLetter(to: 'Nkosi', message: 'Hi', email: 'n@k.co.za', subject: 'Reminder: invoice #6', record: 'document/6');
+      final said = await sendLetter(api, letter, 'Please pay', SendBy.email, reader: (u) async { read.add(u); return paper; }, mailer: ({to, required subject, required words, pdf, name, attached}) async { sent.add('$to|$subject|$attached|$name|${pdf == paper}'); return Mailed.open; });
+      expect(said, contains('Press send there'));
+      expect(read.single.toString(), 'https://x.example/engine/print/abc/pdf?sig=s', reason: 'the member\'s own print, not the customer\'s link');
+      expect(sent.single, 'n@k.co.za|Reminder: invoice #6|Please pay\n\nYou can see it here: https://x.example/d/invoice-6-abc\n\nThe PDF is attached.|Invoice-6.pdf|true');
+    });
+
+    test('without the PDF the link still goes, and it says so; without a mail app it says that', () async {
+      final api = _MailApi(fixtures);
+      const letter = OrbLetter(to: 'Nkosi', message: 'Hi', record: 'document/6');
+      expect(await sendLetter(api, letter, 'x', SendBy.email, reader: (_) async => null, mailer: ({to, required subject, required words, pdf, name, attached}) async { expect((to, pdf, words.contains('attached')), (null, null, false)); return Mailed.open; }), contains('could not go with it'));
+      expect(await sendLetter(api, letter, 'x', SendBy.email, reader: (_) async => paper, mailer: ({to, required subject, required words, pdf, name, attached}) async => Mailed.none), contains('No mail app'));
+    });
+
+    test('a statement goes as the PDF itself, by mail or through the share screen', () async {
+      final api = _MailApi(fixtures), shared = <String>[];
+      const letter = OrbLetter(to: 'Dube', message: 'Hi', email: 'd@dube.co.za', subject: 'Statement for Dube', print: 'report=statement&partyId=3');
+      expect(await sendLetter(api, letter, 'Hi Dube', SendBy.email, reader: (_) async => paper, mailer: ({to, required subject, required words, pdf, name, attached}) async { expect((to, subject, words, pdf), ('d@dube.co.za', 'Statement for Dube', 'Hi Dube', paper)); return Mailed.open; }), contains('Press send there'));
+      expect(api.asked.single, '/engine/export/link?format=pdf&report=statement&partyId=3');
+      expect(await sendLetter(api, letter, 'Hi Dube', SendBy.whatsapp, reader: (_) async => paper, sharer: (pdf, words, name) async { shared.add('$words|$name'); return true; }), contains('Choose WhatsApp'));
+      expect(shared.single, 'Hi Dube|Statement for Dube');
+      expect(await sendLetter(api, letter, 'Hi Dube', SendBy.email, reader: (_) async => null, mailer: ({to, required subject, required words, pdf, name, attached}) async => fail('nothing goes without the statement')), contains('Nothing was sent'));
+    });
+
+    testWidgets('the sheet offers it, first when there is an address and no number', (tester) async {
+      final api = _MailApi(fixtures, phone: null), sent = <String>[];
+      await tester.pumpWidget(_host(ShareButton(key: const Key('s'), api: api, record: 'document/7', reader: (_) async => paper, mailer: ({to, required subject, required words, pdf, name, attached}) async { sent.add('$to|$subject|$attached'); return Mailed.open; })));
+      await tester.tap(find.byKey(const Key('s')));
+      await tester.pumpAndSettle();
+      expect(find.text('To Nkosi, n@k.co.za, with the PDF'), findsOneWidget);
+      expect(tester.getTopLeft(find.byKey(const Key('share-email'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('share-whatsapp'))).dy));
+      expect(api.asked.where((a) => a.contains('share') && !a.contains('look=1')), isEmpty, reason: 'looking makes no link');
+      await tester.tap(find.byKey(const Key('share-email')));
+      await tester.pumpAndSettle();
+      expect(sent.single, 'n@k.co.za|Invoice #6 from Sample Floors|Hi Nkosi\n\nhttps://x.example/d/invoice-6-abc\n\nThe PDF is attached.\n\nSample Floors');
+      expect(find.byKey(const Key('share-title')), findsNothing);
+    });
   });
 
   testWidgets('tapping asks the engine for a link and opens exactly that link', (tester) async {

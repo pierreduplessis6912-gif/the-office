@@ -72,21 +72,22 @@ OrbAnswer? _open(_M r) {
 
 /// A message asking a customer to pay, ready to check and send.
 OrbAnswer? _reminder(_M r) {
-  final to = _s(r['name']), message = _s(r['message']), phone = _s(r['phone']), record = _s(r['record']);
+  final to = _s(r['name']), message = _s(r['message']), phone = _s(r['phone']), email = _s(r['email']), subject = _s(r['subject']), record = _s(r['record']);
   if (to.isEmpty || message.isEmpty) return null;
   return OrbAnswer('A reminder to $to', <AnswerView>[
     AnswerView('Unpaid', _r(r['totalMinor']), <AnswerRow>[for (final d in _list(r['invoices'])) AnswerRow('Invoice${d['number'] is int ? ' #${d['number']}' : ''} · ${_s(d['issuedOn'])}', _r(d['outstandingMinor']), open: _ref(d['ref']))]),
-  ], const <String>[], letter: OrbLetter(to: to, message: message, phone: phone.isEmpty ? null : phone, record: record.isEmpty ? null : record), footer: 'Nothing is sent until you send it.');
+  ], const <String>[], letter: OrbLetter(to: to, message: message, phone: phone.isEmpty ? null : phone, email: email.isEmpty ? null : email, subject: subject.isEmpty ? null : subject, record: record.isEmpty ? null : record), footer: 'Nothing is sent until you send it.');
 }
 
 OrbAnswer _statement(_M r) {
-  final id = _ref(r['ref'])?.id, closing = r['closingMinor'];
+  final id = _ref(r['ref'])?.id, closing = r['closingMinor'], who = _s(r['customer']), phone = _s(r['phone']), email = _s(r['email']), print = id == null ? null : 'report=statement&partyId=$id&from=${_s(r['from'])}&to=${_s(r['to'])}';
+  final owes = closing is int && closing > 0 ? ' ${_r(closing)} is outstanding.' : '';
   return OrbAnswer('Statement for ${_s(r['customer'])}', <AnswerView>[
     AnswerView('${_s(r['from'])} to ${_s(r['to'])}', closing is int && closing < 0 ? '${_r(-closing)} in their favour' : '${_r(closing)} due', <AnswerRow>[
       AnswerRow('Brought forward', _r(r['openingMinor'])),
       for (final l in _list(r['lines'])) AnswerRow('${_words(l['what'])}${l['what'] == 'invoice' && l['number'] is int ? ' #${l['number']}' : ''} · ${_s(l['on'])}', l['paidMinor'] is int && (l['paidMinor'] as int) > 0 ? '-${_r(l['paidMinor'])}' : _r(l['chargeMinor']), open: _ref(l['ref'])),
     ]),
-  ], const <String>[], print: id == null ? null : 'report=statement&partyId=$id&from=${_s(r['from'])}&to=${_s(r['to'])}', printWords: 'Open the statement as a PDF');
+  ], const <String>[], print: print, paper: print == null || who.isEmpty ? null : OrbLetter(to: who, message: 'Hi $who\n\nHere is your statement from ${_s(r['from'])} to ${_s(r['to'])}.$owes', phone: phone.isEmpty ? null : phone, email: email.isEmpty ? null : email, subject: 'Statement for $who', print: print), printWords: 'Open the statement as a PDF');
 }
 
 OrbAnswer _sales(_M r) {

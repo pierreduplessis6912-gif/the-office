@@ -1,8 +1,14 @@
-// A message The Office wrote for somebody else (docs/decisions/orb-ask.md, "A reminder to a customer"): the words to check and change, then Send on WhatsApp or Copy. Sending is the person's own act, from their own phone; The Office sends nothing itself.
+// A message The Office wrote for somebody else (docs/decisions/orb-ask.md, "A reminder to a customer"): the words to check and change, then Send on WhatsApp, Email it or Copy. Sending is the person's own act, from their own phone; The Office sends nothing itself.
 import 'package:flutter/material.dart';
 
 import '../office_theme.dart';
 import '../orb_answer.dart';
+
+/// Who it is to, and what is not known of them.
+String _toWhom(OrbLetter l) {
+  final known = <String>[if (l.phone != null) l.phone!, if (l.email != null) l.email!];
+  return known.isEmpty ? 'To ${l.to}. No number or email is saved, so you choose who it goes to.' : 'To ${l.to}, ${known.join(' or ')}';
+}
 
 class LetterCard extends StatefulWidget {
   const LetterCard({super.key, required this.letter, required this.send});
@@ -24,7 +30,7 @@ class _LetterCardState extends State<LetterCard> {
     super.dispose();
   }
 
-  Future<void> _go({required bool copy}) async {
+  Future<void> _go(SendBy by) async {
     final words = _text.text.trim();
     if (_busy) return;
     if (words.isEmpty) {
@@ -35,7 +41,7 @@ class _LetterCardState extends State<LetterCard> {
     setState(() { _busy = true; _said = null; });
     String said;
     try {
-      said = await widget.send(widget.letter, words, copy: copy);
+      said = await widget.send(widget.letter, words, by);
     } catch (_) {
       said = 'That could not be done just now. Try again.';
     }
@@ -49,13 +55,14 @@ class _LetterCardState extends State<LetterCard> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(color: OfficeColors.daylight, borderRadius: BorderRadius.circular(16), border: Border.all(color: OfficeColors.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(widget.letter.phone == null ? 'To ${widget.letter.to}. No number is saved, so WhatsApp will ask who to send it to.' : 'To ${widget.letter.to}, ${widget.letter.phone}', key: const Key('letter-to'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
+          Text(_toWhom(widget.letter), key: const Key('letter-to'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet)),
           TextField(key: const Key('letter-text'), controller: _text, enabled: !_busy, maxLines: null, keyboardType: TextInputType.multiline, style: const TextStyle(fontSize: 15, height: 1.35, color: OfficeColors.ink), decoration: const InputDecoration(border: InputBorder.none, isDense: true)),
-          if (widget.letter.record != null) const Text('A link to the invoice goes with it.', style: TextStyle(fontSize: 12, color: OfficeColors.quiet)),
+          if (widget.letter.record != null || widget.letter.print != null) Text(widget.letter.print != null ? 'The statement goes with it as a PDF.' : 'A link to the invoice goes with it, and by email the invoice itself.', style: const TextStyle(fontSize: 12, color: OfficeColors.quiet)),
           const SizedBox(height: 10),
           Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            FilledButton(key: const Key('letter-send'), onPressed: _busy ? null : () => _go(copy: false), style: FilledButton.styleFrom(backgroundColor: OfficeColors.act, minimumSize: const Size(0, 48)), child: Text(_busy ? 'One moment…' : 'Send on WhatsApp')),
-            TextButton(key: const Key('letter-copy'), onPressed: _busy ? null : () => _go(copy: true), child: const Text('Copy')),
+            FilledButton(key: const Key('letter-send'), onPressed: _busy ? null : () => _go(SendBy.whatsapp), style: FilledButton.styleFrom(backgroundColor: OfficeColors.act, minimumSize: const Size(0, 48)), child: Text(_busy ? 'One moment…' : 'Send on WhatsApp')),
+            OutlinedButton(key: const Key('letter-email'), onPressed: _busy ? null : () => _go(SendBy.email), style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)), child: const Text('Email it')),
+            TextButton(key: const Key('letter-copy'), onPressed: _busy ? null : () => _go(SendBy.copy), child: const Text('Copy')),
           ]),
           if (_said != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_said!, key: const Key('letter-said'), style: const TextStyle(fontSize: 13, color: OfficeColors.quiet))),
         ]),

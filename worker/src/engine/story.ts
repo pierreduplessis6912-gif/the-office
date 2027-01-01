@@ -96,7 +96,7 @@ export async function statement(env: Env, partyId: number, range: { from: string
     if (l.on < range.from) openingMinor = balance; else lines.push({ ...l, balanceMinor: balance });
   }
   const contact = p.contact;
-  return { ref: { kind: "party" as const, id: partyId }, customer: p.name, address: contact.address ?? null, email: contact.email ?? null, vatNumber: contact.vatNumber ?? null, from: range.from, to: range.to, openingMinor, lines, invoicedMinor: lines.reduce((t, l) => t + l.chargeMinor, 0), paidMinor: lines.reduce((t, l) => t + l.paidMinor, 0), closingMinor: balance, measure: "customer_statement" };
+  return { ref: { kind: "party" as const, id: partyId }, customer: p.name, address: contact.address ?? null, email: contact.email ?? null, phone: contact.phone ?? null, vatNumber: contact.vatNumber ?? null, from: range.from, to: range.to, openingMinor, lines, invoicedMinor: lines.reduce((t, l) => t + l.chargeMinor, 0), paidMinor: lines.reduce((t, l) => t + l.paidMinor, 0), closingMinor: balance, measure: "customer_statement" };
 }
 /** What the ledger says the same customer owes now, less the credit they hold: the statement's closing balance must equal it (tools/engine-story.test.js). */
 export async function owedNow(env: Env, partyId: number): Promise<number> { return (await outstandingForParty(env, partyId)).totalMinor - (await unappliedCreditForParty(env, partyId)); }

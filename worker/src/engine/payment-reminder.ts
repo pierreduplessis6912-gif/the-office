@@ -30,7 +30,7 @@ export async function paymentReminder(env: Env, v: { partyId?: number; documentI
   const body = invoices.length === 1
     ? `This is a friendly reminder that ${amount(one.outstandingMinor)} is ${one.partPaid ? "still outstanding" : "unpaid"} on ${name(one)} of ${dayWords(one.issuedOn)}${due(one)}.`
     : `This is a friendly reminder that ${amount(totalMinor)} is outstanding on ${invoices.length} invoices:\n${invoices.slice(0, NAMED).map((x) => `- ${name(x)} of ${dayWords(x.issuedOn)}: ${amount(x.outstandingMinor)}`).join("\n")}${invoices.length > NAMED ? `\n- and ${invoices.length - NAMED} more` : ""}`;
-  const contact = who.contact as { phone?: string };
-  return { measure: "payment_reminder", ref: { kind: "party" as const, id: who.id }, name: who.name, phone: contact.phone ?? null, invoices, totalMinor, record: invoices.length === 1 ? `document/${one.ref.id}` : null,
+  const contact = who.contact as { phone?: string; email?: string };
+  return { measure: "payment_reminder", ref: { kind: "party" as const, id: who.id }, name: who.name, phone: contact.phone ?? null, email: contact.email ?? null, subject: `${invoices.length === 1 ? `Reminder: ${name(one)}` : "Reminder: unpaid invoices"}${from ? ` from ${from}` : ""}`, invoices, totalMinor, record: invoices.length === 1 ? `document/${one.ref.id}` : null,
     message: `Hi ${who.name}\n\n${body}\n\nPlease let us know when we can expect payment. If you have already paid, thank you, and please ignore this message.${from ? `\n\n${from}` : ""}` };
 }

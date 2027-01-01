@@ -205,7 +205,7 @@ void main() {
             'reads': <Object?>[<String, Object?>{'capability': 'payment.reminder', 'result': <String, Object?>{'measure': 'payment_reminder', 'name': 'Nkosi Properties', 'phone': '083 123 4567', 'totalMinor': 1437500, 'record': 'document/6', 'message': 'Hi Nkosi Properties', 'invoices': <Object?>[]}}],
           }),
       open: house.open,
-      send: (letter, message, {required copy}) async { sent.add((message, copy)); return 'WhatsApp is open.'; },
+      send: (letter, message, by) async { sent.add((message, by == SendBy.copy)); return 'WhatsApp is open.'; },
     );
     await go(t, const Scaffold(body: Text('invoice')));
     await t.tap(orb);

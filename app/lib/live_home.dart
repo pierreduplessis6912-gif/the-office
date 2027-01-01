@@ -136,7 +136,7 @@ class LiveHome {
       open: (context, row) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => found(FoundRecord(kind: row.open!.kind, id: row.open!.id, title: row.label)))),
       print: (context, ask) => openPrinted(context, api, ask),
       go: go,
-      send: (letter, message, {required copy}) => sendLetter(api, letter, message, copy: copy),
+      send: (letter, message, by) => sendLetter(api, letter, message, by),
     );
     return WelcomeGate(
       api: api,

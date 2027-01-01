@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/office_theme.dart';
-import '../../core/orb_answer.dart' show OrbLetter;
+import '../../core/orb_answer.dart' show OrbLetter, SendBy;
 import '../../core/ui/approval_here.dart';
 import '../../core/ui/qr_code.dart';
 import '../../data/business_card.dart';
@@ -205,7 +205,7 @@ class _CardPageState extends State<CardPage> {
   /// Its link: a chat draws the card itself under it (worker/src/preview-picture.ts), and tapping the card opens it. A photo in a chat cannot do that.
   Future<void> _send() async {
     final on = _on;
-    if (on != null && !_unsaved(on)) await _sendLink(copy: false);
+    if (on != null && !_unsaved(on)) await _sendLink(SendBy.whatsapp);
   }
 
   /// The card as a photo with a code to scan, for where a link shows no picture; where a picture cannot be shared, the link alone still goes.
@@ -221,14 +221,14 @@ class _CardPageState extends State<CardPage> {
     } catch (_) {}
     if (!mounted) return;
     setState(() => _sending = false);
-    if (!shared) await _sendLink(copy: false);
+    if (!shared) await _sendLink(SendBy.whatsapp);
   }
 
-  Future<void> _sendLink({required bool copy}) async {
-    final url = _on?.url;
+  Future<void> _sendLink(SendBy by) async {
+    final on = _on, url = on?.url;
     if (url == null) return;
-    final words = copy ? url : _words(url);
-    _say(await sendLetter(widget.api, OrbLetter(to: '', message: words), words, copy: copy, opener: widget.opener, copier: widget.copier));
+    final words = by == SendBy.copy ? url : _words(url);
+    _say(await sendLetter(widget.api, OrbLetter(to: '', message: words, subject: on?.name), words, by, opener: widget.opener, copier: widget.copier));
   }
 
   Future<void> _look(String url) async {
@@ -273,7 +273,8 @@ class _CardPageState extends State<CardPage> {
       Wrap(alignment: WrapAlignment.center, spacing: 4, children: [
         TextButton(key: const Key('card-show-code'), onPressed: () => _code(url), child: const Text('Show a code to scan')),
         TextButton(key: const Key('card-send-picture'), onPressed: _sending ? null : _sendPicture, child: Text(_sending ? 'One moment…' : 'Send it as a photo')),
-        TextButton(key: const Key('card-copy'), onPressed: () => _sendLink(copy: true), child: const Text('Copy the link')),
+        TextButton(key: const Key('card-email'), onPressed: () { if (!_unsaved(on)) _sendLink(SendBy.email); }, child: const Text('Email it')),
+        TextButton(key: const Key('card-copy'), onPressed: () => _sendLink(SendBy.copy), child: const Text('Copy the link')),
         TextButton(key: const Key('card-look'), onPressed: () => _look(url), child: const Text('See what they see')),
       ]),
     ]);
