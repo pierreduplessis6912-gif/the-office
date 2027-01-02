@@ -1,4 +1,4 @@
-> **Status:** real. **Verified:** 2027-01-02 (the code and its checks; NOTHING has been built in the new account yet). **Owns:** none.
+> **Status:** real. **Verified:** 2027-01-02 (the code and its checks; staging was built in the new account the same evening, mode live-apk, run 53334309022, passed; the full rehearsal and a test restore there are still to do). **Owns:** none.
 
 # RUNBOOK: kulooma-account
 
