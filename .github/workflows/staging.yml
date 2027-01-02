@@ -323,12 +323,15 @@ jobs:
 
       - name: Set staging's secrets
         working-directory: worker
+        env:
+          GOOGLE_CLIENT_ID: ${{ (inputs.home != 'kulooma' && secrets.GOOGLE_CLIENT_ID) || secrets.KULOOMA_GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ (inputs.home != 'kulooma' && secrets.GOOGLE_CLIENT_SECRET) || secrets.KULOOMA_GOOGLE_CLIENT_SECRET }}
         run: |
           printf '%s' "$STAGING_ADMIN_KEY" | wrangler secret put ADMIN_KEY --config wrangler.staging.toml
           printf '%s' "$STAGING_CONFIRM_KEY" | wrangler secret put ADMIN_CONFIRM_KEY --config wrangler.staging.toml
           printf '%s' "$STAGING_SESSION_SECRET" | wrangler secret put SESSION_SECRET --config wrangler.staging.toml
-          printf '%s' "${{ (inputs.home != 'kulooma' && secrets.GOOGLE_CLIENT_ID) || secrets.KULOOMA_GOOGLE_CLIENT_ID }}" | wrangler secret put GOOGLE_CLIENT_ID --config wrangler.staging.toml
-          printf '%s' "${{ (inputs.home != 'kulooma' && secrets.GOOGLE_CLIENT_SECRET) || secrets.KULOOMA_GOOGLE_CLIENT_SECRET }}" | wrangler secret put GOOGLE_CLIENT_SECRET --config wrangler.staging.toml
+          # Sign-in with Google comes later in a new home: an empty value is left out (an empty secret would stop the run), and the sample app does not use it.
+          for name in GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET; do if [ -n "${!name}" ]; then printf '%s' "${!name}" | wrangler secret put "$name" --config wrangler.staging.toml; else echo "$name is not set for the home $HOME_NAME: left out"; fi; done
 
       - name: Smoke test staging
         id: smoke
