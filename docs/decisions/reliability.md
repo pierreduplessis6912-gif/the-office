@@ -53,6 +53,8 @@ Pierre, 2027-01-01, on making The Office ready for his own business: "Okay great
 
 Measured after: a copy 14 s, a restore 29 s, every row the same. A business four times as busy (7,300 quotes, 561,000 rows, 146 MB of text, in 110 MB of memory): a copy 61 s with 37 s of processor time, a restore 124 s with 89 s, every row the same. So without the longer limit a business of that size would be cut off; the health report warns at 150 MB (`SNAPSHOT_WARN_BYTES`). **Not done:** a copy outside Cloudflare (a decision for Pierre); a restore of this size on Cloudflare itself. Held by `tools/backup.test.js`.
 
+**The notes store shows a change late (2027-01-02).** The first rehearsal in the Kulooma account ended a restore with "notes: 1 in the source, 0 in the target": the note had been deleted by another restore 70 seconds earlier and written back a moment before the check, and Cloudflare's notes store still showed the old state (taken from the timing; the lag itself was not measured). A restore now looks at the notes again for up to two minutes before it believes such a difference (`notesSettle`, `worker/src/backup.ts`). A note that never appears is still a failed restore.
+
 ## It tells you when something stops
 Until now a failed backup was known to GitHub, by email, for one business. Every hour, after its own work, a business looks after itself (`worker/src/watch.ts`) and tells the phones of whoever runs it when:
 

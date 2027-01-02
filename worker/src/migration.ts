@@ -264,6 +264,18 @@ export async function hashRows(pages: Iterable<Record<string, unknown>[]>): Prom
   for (const page of pages) for (const row of page) { acc = await foldHash(acc, canonical(row)); count++; }
   return { count, hash: hex64(acc) };
 }
+/** The notes alone: a restore looks at them again, because the notes store shows a change only after a while (backup.ts, notesSettle). */
+export async function notesFingerprint(env: Env): Promise<Fingerprint["notes"]> {
+  let nAcc = 0n, nCount = 0, cursor: string | null = null;
+  if (env.CUSTOMER_NOTES) {
+    do {
+      const page = await readNotes(env, cursor);
+      for (const e of page.entries) { nAcc = await foldHash(nAcc, `${e.key}\u0000${e.value}`); nCount++; }
+      cursor = page.cursor;
+    } while (cursor);
+  }
+  return { count: nCount, hash: hex64(nAcc) };
+}
 export async function fingerprint(env: Env, only?: Record<string, readonly string[]>, files: "read" | "listed" = "read"): Promise<Fingerprint> {
   const tables: Fingerprint["tables"] = {};
   for (const name of await listTables(env)) {
@@ -279,14 +291,6 @@ export async function fingerprint(env: Env, only?: Record<string, readonly strin
   }
   const seqs: Record<string, number> = {};
   for (const s of await sequences(env)) seqs[s.name] = s.seq;
-  let nAcc = 0n, nCount = 0, cursor: string | null = null;
-  if (env.CUSTOMER_NOTES) {
-    do {
-      const page = await readNotes(env, cursor);
-      for (const e of page.entries) { nAcc = await foldHash(nAcc, `${e.key}\u0000${e.value}`); nCount++; }
-      cursor = page.cursor;
-    } while (cursor);
-  }
   let fAcc = 0n, fCount = 0, fCursor: string | null = null;
   if (env.OFFICE_VAULT) {
     do {
@@ -301,7 +305,7 @@ export async function fingerprint(env: Env, only?: Record<string, readonly strin
       fCursor = page.cursor;
     } while (fCursor);
   }
-  return { tables, sequences: seqs, notes: { count: nCount, hash: hex64(nAcc) }, files: { count: fCount, hash: hex64(fAcc) } };
+  return { tables, sequences: seqs, notes: await notesFingerprint(env), files: { count: fCount, hash: hex64(fAcc) } };
 }
 
 // What differs between two fingerprints (empty means identical). Telemetry and shared-layer tables never appear, and a table only in the target is not a difference.

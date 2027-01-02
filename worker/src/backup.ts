@@ -6,7 +6,7 @@
 // RESTORE verifies the snapshot's checksums BEFORE it touches anything, first takes a safety snapshot of the current state (so the restore is itself reversible), locks the business to admins while it runs,
 // rebuilds from the snapshot, and then compares the result with the fingerprint recorded at snapshot time. The memory index (derived data held by Cloudflare) is not covered.
 import { atomically } from "./atomic";
-import { compareFingerprints, fingerprint, hashRows, listFiles, listTables, readNotes, readRows, sequences, tableInfo, tableSizeEstimate, writeNotes, ensureSchema, rowStatements, tablesParentsFirst, type ColumnInfo, type Fingerprint } from "./migration";
+import { compareFingerprints, fingerprint, hashRows, listFiles, listTables, notesFingerprint, readNotes, readRows, sequences, tableInfo, tableSizeEstimate, writeNotes, ensureSchema, rowStatements, tablesParentsFirst, type ColumnInfo, type Fingerprint } from "./migration";
 import { returnSharedRows, sharedRows, type SharedRow } from "./shared-rows";
 import type { Env } from "./types";
 
@@ -414,12 +414,18 @@ export async function restoreSnapshot(env: Env, name: string, confirm: string): 
     // (A restore deletes no file, so files ADDED since the snapshot are expected: the file comparison is left out and replaced by the explicit "missing from both" check above.)
     // Hashed over the SNAPSHOT'S columns (migration.ts fingerprint): a column a later migration added is not a difference; a changed value or a missing snapshot column still is.
     const snapshotColumns = Object.fromEntries(manifest.tables.map((t) => [t.name, t.columns.map((c) => c.name)]));
-    const differences = compareFingerprints(manifest.fingerprint, await fingerprint(env, snapshotColumns, "listed")).filter((d) => !d.startsWith("files:"));
+    const now = await fingerprint(env, snapshotColumns, "listed"), compare = () => compareFingerprints(manifest.fingerprint, now).filter((d) => !d.startsWith("files:"));
+    let differences = compare();
+    // The notes were written a moment ago. Cloudflare's notes store can go on showing what was there before for a minute or more, so a difference in the notes, and only that, is looked at again before it is believed.
+    for (let i = 0; i < notesSettle.tries && differences.some((d) => d.startsWith("notes:")); i++) { await new Promise((r) => setTimeout(r, notesSettle.waitMs)); now.notes = await notesFingerprint(env); differences = compare(); }
     return { ok: differences.length === 0 && missing.length === 0, snapshot: name, safetySnapshot: safety.name, tablesRestored: manifest.tables.length, rowsRestored: rows, notesRestored: notes.length, filesRestoredFromMirror: fromMirror, sharedRowsReturned: sharedBack, filesMissingEverywhere: missing, differences };
   } finally {
     await setMeta(env, "restoring", "0");
   }
 }
+
+/** How long a restore waits for the notes store to show what was just written: found 2027-01-02 on a real restore ("notes: 1 in the source, 0 in the target", 70 seconds after the same note had been deleted). */
+export const notesSettle = { waitMs: 15_000, tries: 8 };
 
 // What the daily job last did, kept in the object so it can be asked (and so an alert can tell a quiet failure from a healthy night).
 export interface BackupMeta {

@@ -203,6 +203,21 @@ async function backupTests({ check, srcDir }) {
   const lost = await bk.restoreSnapshot(G.env, gs.name, 'zulu-co');
   check(!lost.ok && lost.filesMissingEverywhere.join() === 'voice-notes/3.bin', 'a file missing from BOTH places is reported by name, and the restore does not claim success');
 
+  // ---- the notes store shows a change late (found 2027-01-02, on a real restore in the Kulooma account) --------------------------------------------------------------------------------------
+  bk.notesSettle.waitMs = 0;
+  {
+    const late = async (behind) => {
+      const L = makeBusiness(), snap = await bk.takeSnapshot(L.env, new Date('2027-01-02T03:00:00Z')); L.kv.delete('customer:3');
+      const real = L.env.CUSTOMER_NOTES.list; let wrote = false, looks = 0; const put = L.env.CUSTOMER_NOTES.put;
+      L.env.CUSTOMER_NOTES.put = async (k, v) => { wrote = true; return put(k, v); };
+      L.env.CUSTOMER_NOTES.list = async (o) => { const r = await real(o); if (!wrote) return r; looks++; return looks <= behind ? { ...r, keys: r.keys.filter((k) => !k.name.endsWith('customer:3')) } : r; };
+      return { r: await bk.restoreSnapshot(L.env, snap.name, 'zulu-co'), looks: () => looks };
+    };
+    const soon = await late(3); check(soon.r.ok && soon.r.differences.length === 0 && soon.looks() === 4, 'a note that the store shows a little late is waited for, and the restore is right to say it succeeded');
+    const never = await late(99); check(!never.r.ok && never.r.differences.join() === 'notes: 12 in the source, 11 in the target' && never.looks() === 1 + bk.notesSettle.tries, 'a note that never shows up is still a failed restore, and the waiting ends');
+    const fine = await late(0); check(fine.r.ok && fine.looks() === 1, 'nothing is waited for when the notes are right at once');
+  }
+
   // ---- configuration errors -----------------------------------------------------------------------------------------------------------------------------------------------------------------
   const noBucket = await refuse(() => bk.takeSnapshot({ ...A.env, BACKUPS: undefined }));
   const noBusiness = await refuse(() => bk.takeSnapshot({ ...A.env, BUSINESS_ID: undefined }));
