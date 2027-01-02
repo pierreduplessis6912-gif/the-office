@@ -3928,7 +3928,7 @@ export async function generateDocumentPdf(env: Env, id: number, kind: "invoice" 
 // duplication of the header-drawing code accepted for now rather than
 // a premature shared-helper abstraction; worth revisiting only if a
 // third document type reveals the same repeated pattern.
-export async function generateStatementPdf(env: Env, customerId: number): Promise<Uint8Array> {
+export async function generateStatementPdf(env: Env, customerId: number, origin: string): Promise<Uint8Array> {
   const business = await env.OFFICE_DB.prepare("SELECT * FROM business_profile WHERE id = 1").first<{
     name: string | null;
     trading_as: string | null;
@@ -4042,7 +4042,7 @@ export async function generateStatementPdf(env: Env, customerId: number): Promis
       const actionDict = context.obj({
         Type: "Action",
         S: "URI",
-        URI: PDFString.of(`https://office.websitehub.co.za/invoices/${line.invoiceId}/pdf`),
+        URI: PDFString.of(`${origin}/invoices/${line.invoiceId}/pdf`),
       });
       const linkAnnotDict = context.obj({
         Type: "Annot",

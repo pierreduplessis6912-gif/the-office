@@ -18,7 +18,7 @@ module.exports = async function runPdfContactTests({ check, srcDir }) {
   const rightColumn = (items) => items.filter((x) => x.x >= 390).sort((a, b) => b.y - a.y).map((x) => x.s);
 
   // ---- a quotation, an invoice and a statement show the contact details under the address, phone then email ----
-  { const w = world({ phone: '+27 81 234 5675', email: 'b@x.co' }); const q = rightColumn(await text(await fin.generateDocumentPdf(w.env, w.q, 'quotation'))), inv = rightColumn(await text(await fin.generateDocumentPdf(w.env, w.i, 'invoice'))), st = rightColumn(await text(await fin.generateStatementPdf(w.env, w.id)));
+  { const w = world({ phone: '+27 81 234 5675', email: 'b@x.co' }); const q = rightColumn(await text(await fin.generateDocumentPdf(w.env, w.q, 'quotation'))), inv = rightColumn(await text(await fin.generateDocumentPdf(w.env, w.i, 'invoice'))), st = rightColumn(await text(await fin.generateStatementPdf(w.env, w.id, 'https://office.kulooma.com')));
     const order = (lines) => ['Mr Buitendacht', '22 Haakdoringrug, Arboretum', '+27 81 234 5675', 'b@x.co'].map((x) => lines.findIndex((l) => l.includes(x)));
     const ok = (lines) => order(lines).every((i, k, a) => i >= 0 && (k === 0 || i > a[k - 1]));
     check(ok(q) && ok(inv) && ok(st), 'a quotation, an invoice and a statement each show the name, the address, the phone number and then the email, in that order, in the customer\'s block: ' + JSON.stringify({ q, inv, st })); }
@@ -45,6 +45,6 @@ module.exports = async function runPdfContactTests({ check, srcDir }) {
   { const w = world({ phone: '+27 81 234 5675', email: 'jos\u00e9@x.co' }), v = world({ phone: '+27 81 234 5675', email: '\u4e2d\u6587@x.co' }), z = world({ phone: '+27 81 234 5675', email: 'a\u0007b@x.co' }); const out = [];
     for (const k of [w, v, z]) { try { const b = await fin.generateDocumentPdf(k.env, k.q, 'quotation'); out.push(!!b && (await text(b)).some((x) => /@x\.co/.test(x.s))); } catch (e) { out.push('threw: ' + e.message.slice(0, 60)); } }
     check(out.every((x) => x === true), 'an accented letter, a character the PDF font cannot draw, or a control character in an email never makes the document fail: it is drawn (as "?" where it must be)'); }
-  { const w = world({ phone: '+27 81 234 5675', email: 'b@x.co' }); let n = 0; for (const [id, kind] of [[w.q, 'quotation'], [w.i, 'invoice']]) { const b = await fin.generateDocumentPdf(w.env, id, kind); if (b.length > 1000 && String.fromCharCode(...b.slice(0, 4)) === '%PDF') n++; } const s = await fin.generateStatementPdf(w.env, w.id);
+  { const w = world({ phone: '+27 81 234 5675', email: 'b@x.co' }); let n = 0; for (const [id, kind] of [[w.q, 'quotation'], [w.i, 'invoice']]) { const b = await fin.generateDocumentPdf(w.env, id, kind); if (b.length > 1000 && String.fromCharCode(...b.slice(0, 4)) === '%PDF') n++; } const s = await fin.generateStatementPdf(w.env, w.id, 'https://office.kulooma.com');
     check(n === 2 && String.fromCharCode(...s.slice(0, 4)) === '%PDF', 'all three are still real PDFs'); }
 };

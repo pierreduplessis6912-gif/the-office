@@ -29,8 +29,8 @@ LOCAL_PORT = os.environ.get("LOAD_LOCAL_PORT")
 if LOCAL_PORT:
     if HOST != "127.0.0.1":
         sys.exit("LOAD_LOCAL_PORT works only with LOAD_HOST=127.0.0.1 (it exists for the tests)")
-elif not (HOST.startswith("office-staging.") and HOST.endswith(".websitehub.co.za")):
-    sys.exit("refusing to load test anything but staging (the host must be office-staging.<domain>.websitehub.co.za), got: " + repr(HOST))
+elif HOST not in ("office-staging.websitehub.co.za", "office-staging.kulooma.com"):
+    sys.exit("refusing to load test anything but staging (the host must be office-staging at one of the two homes), got: " + repr(HOST))
 COOKIE_A = os.environ.get("COOKIE_A", "")
 COOKIE_B = os.environ.get("COOKIE_B", "")
 ADMIN_KEY = os.environ.get("ADMIN_KEY", "")

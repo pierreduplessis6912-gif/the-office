@@ -5,6 +5,13 @@ name: Staging model secrets (Moonshot key, and the model route switch)
 on:
   workflow_dispatch:
     inputs:
+      home:
+        description: "Which Cloudflare account: websitehub or kulooma (docs/runbook/kulooma-account.md)"
+        type: choice
+        options:
+          - websitehub
+          - kulooma
+        default: websitehub
       action:
         description: "set, remove or verify (the Moonshot key; verify lists only whether the secret NAME is configured on the staging Worker) | route-set or route-clear (THE MODEL SWITCH, below) | news-check (looks at the two files, changes nothing), news-set or news-remove (notifications to a closed app, docs/decisions/notifications.md)"
         required: true
@@ -23,8 +30,8 @@ jobs:
     timeout-minutes: 10
     env:
       MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API__KEY }}
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ (inputs.home != 'kulooma' && secrets.CF_API_TOKEN) || secrets.KULOOMA_CF_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ (inputs.home != 'kulooma' && secrets.CLOUDFLARE_ACCOUNT_ID) || secrets.KULOOMA_CF_ACCOUNT_ID }}
       FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       FIREBASE_APP_CONFIG: ${{ secrets.FIREBASE_APP_CONFIG }}
       ACTION: ${{ inputs.action }}
@@ -35,6 +42,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json, os, sys, urllib.request, urllib.error
+          if not os.environ["CLOUDFLARE_ACCOUNT_ID"] or not os.environ["CLOUDFLARE_API_TOKEN"]: print("a Cloudflare secret of this home is missing"); sys.exit(1)
           act = os.environ["ACTION"]; acct = os.environ["CLOUDFLARE_ACCOUNT_ID"]; tok = os.environ["CLOUDFLARE_API_TOKEN"]
           base = f"https://api.cloudflare.com/client/v4/accounts/{acct}/workers/scripts/office-staging-api/secrets"
           # THE MODEL SWITCH (worker/src/model-routes.ts, docs/MODEL_ROUTES.md): sets or removes the Worker secret MODEL_ROUTES on the STAGING Worker only. Refused here if the router would not understand it; it takes effect at the next staging deploy. Commits nothing.

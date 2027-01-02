@@ -1453,7 +1453,7 @@ async function handleRequest(request: Request, env: Env, ctx: ExecutionContext, 
     if (url.pathname.match(/^\/customers\/\d+\/statement\/pdf$/) && request.method === "GET") {
       const customerId = Number(url.pathname.split("/")[2]);
       try {
-        const pdfBytes = await generateStatementPdf(env, customerId);
+        const pdfBytes = await generateStatementPdf(env, customerId, url.origin);
         return new Response(pdfBytes, {
           headers: {
             "Content-Type": "application/pdf",

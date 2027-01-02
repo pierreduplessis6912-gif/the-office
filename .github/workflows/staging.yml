@@ -1,7 +1,7 @@
 name: Staging environment
 
 # SHIP_CHECKLIST.md item 5b / item A. A second, separate instance of the application used to try changes (the business object, migrations, restores) without touching real data:
-# its own Worker (office-staging-api), database, notes store, file storage and memory index, at office-staging.websitehub.co.za. Durable Objects belong to a Worker, so staging's
+# its own Worker (office-staging-api), database, notes store, file storage and memory index, at office-staging.<the home's address>. Durable Objects belong to a Worker, so staging's
 # objects are separate from production's by construction. Model usage and limits are the Cloudflare ACCOUNT's, so staging shares them.
 #
 # Safe to re-run: every resource is looked up before it is created. Admin keys are DERIVED from one repository secret (STAGING_KEY_SEED), so this workflow, CI and any later test
@@ -14,6 +14,9 @@ on:
       mode:
         type: string
         default: gate
+      home:
+        type: string
+        default: websitehub
   workflow_dispatch:
     inputs:
       mode:
@@ -53,6 +56,13 @@ on:
           - web-preview-empty
           - capture-proof
         default: rehearsal
+      home:
+        description: "Which Cloudflare account and address: websitehub (the first one) or kulooma (its own account, docs/runbook/kulooma-account.md). Each has its own secrets; a missing one stops the run, it never falls back on the other account"
+        type: choice
+        options:
+          - websitehub
+          - kulooma
+        default: websitehub
       ramp_sizes:
         description: "Ramp mode only: the marker-row counts to try, ascending, separated by spaces (each at most 2000000); the ramp stops at the first size that fails"
         required: false
@@ -81,10 +91,14 @@ jobs:
   staging:
     runs-on: ubuntu-latest
     env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.PROVISION }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      # THE HOME: every address and secret that differs between the two Cloudflare accounts is chosen here and nowhere else. Written so that an empty Kulooma secret stays empty (never "or the old one").
+      HOME_NAME: ${{ inputs.home == 'kulooma' && 'kulooma' || 'websitehub' }}
+      ZONE: ${{ inputs.home == 'kulooma' && 'kulooma.com' || 'websitehub.co.za' }}
+      PAGES: ${{ inputs.home == 'kulooma' && 'kulooma-staging' || 'the-office-staging' }}
+      CLOUDFLARE_API_TOKEN: ${{ (inputs.home != 'kulooma' && secrets.PROVISION) || secrets.KULOOMA_CF_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ (inputs.home != 'kulooma' && secrets.CLOUDFLARE_ACCOUNT_ID) || secrets.KULOOMA_CF_ACCOUNT_ID }}
       SLUG: office-staging
-      SEED: ${{ secrets.STAGING_KEY_SEED }}
+      SEED: ${{ (inputs.home != 'kulooma' && secrets.STAGING_KEY_SEED) || secrets.KULOOMA_KEY_SEED }}
       MODE: ${{ inputs.mode || 'rehearsal' }}
       RESULTS: ${{ github.workspace }}/results
     steps:
@@ -98,6 +112,16 @@ jobs:
         run: |
           npm install -g wrangler@4
           mkdir -p "$RESULTS"
+
+      # Before anything is made: the secrets of this home are all there, and the account really holds this address. A wrong or missing key stops here.
+      - name: Look up the zone
+        id: zone
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID SEED; do if [ -z "${!v}" ]; then echo "::error::A secret of the home $HOME_NAME is missing ($v). See docs/runbook/kulooma-account.md."; exit 1; fi; done
+          RESPONSE=$(curl -s "https://api.cloudflare.com/client/v4/zones?name=${ZONE}&account.id=${CLOUDFLARE_ACCOUNT_ID}" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
+          ZONE_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; r=json.load(sys.stdin).get('result') or []; print(r[0]['id'] if r else '')")
+          if [ -z "$ZONE_ID" ]; then echo "::error::The address ${ZONE} was not found in this Cloudflare account with this key. Nothing was made."; exit 1; fi
+          echo "id=$ZONE_ID" >> "$GITHUB_OUTPUT"
 
       - name: Derive the staging keys from the seed
         run: |
@@ -150,21 +174,14 @@ jobs:
         run: |
           wrangler vectorize create "${SLUG}-memory" --dimensions=768 --metric=cosine || echo "The index probably exists already, continuing."
 
-      - name: Look up the zone
-        id: zone
-        run: |
-          RESPONSE=$(curl -s "https://api.cloudflare.com/client/v4/zones?name=websitehub.co.za" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}")
-          ZONE_ID=$(echo "$RESPONSE" | python3 -c "import json,sys; print(json.load(sys.stdin)['result'][0]['id'])")
-          if [ -z "$ZONE_ID" ]; then echo "::error::Could not find the zone."; exit 1; fi
-          echo "id=$ZONE_ID" >> "$GITHUB_OUTPUT"
-
+      # 100:: is Cloudflare's own placeholder for a name that a Worker answers: a new address needs no website behind it first.
       - name: Create the hostname (safe to re-run)
         run: |
-          EXISTING=$(curl -s "https://api.cloudflare.com/client/v4/zones/${{ steps.zone.outputs.id }}/dns_records?name=${SLUG}.websitehub.co.za" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['result']))")
+          EXISTING=$(curl -s "https://api.cloudflare.com/client/v4/zones/${{ steps.zone.outputs.id }}/dns_records?name=${SLUG}.${ZONE}" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" | python3 -c "import json,sys; print(len(json.load(sys.stdin)['result']))")
           if [ "$EXISTING" != "0" ]; then
             echo "The DNS record already exists."
           else
-            curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${{ steps.zone.outputs.id }}/dns_records" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" -d "{\"type\":\"CNAME\",\"name\":\"${SLUG}\",\"content\":\"websitehub.co.za\",\"proxied\":true}"
+            curl -s -X POST "https://api.cloudflare.com/client/v4/zones/${{ steps.zone.outputs.id }}/dns_records" -H "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" -H "Content-Type: application/json" -d "{\"type\":\"AAAA\",\"name\":\"${SLUG}\",\"content\":\"100::\",\"proxied\":true}"
           fi
 
       - name: Write staging's Worker configuration
@@ -224,8 +241,8 @@ jobs:
           ACCESS_CACHE_SECONDS = "0"
 
           [[routes]]
-          pattern = "${SLUG}.websitehub.co.za/*"
-          zone_name = "websitehub.co.za"
+          pattern = "${SLUG}.${ZONE}/*"
+          zone_name = "${ZONE}"
 
           [[durable_objects.bindings]]
           name = "TRIAL"
@@ -252,7 +269,7 @@ jobs:
       - name: Record the business objects as they are BEFORE the schema step (the previous code is still deployed)
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           mkdir -p "$RESULTS"
           for b in staging-co staging-two; do
             curl -s "$BASE/admin/migration/manifest" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $b" > "$RESULTS/schema-before-$b.json"
@@ -262,7 +279,7 @@ jobs:
         if: env.MODE == 'rehearsal'
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           # The business as it is before migration 0004 can reach it: its manifest was just recorded above, and this is the SNAPSHOT the rollback will be restored from (engine-phase1, docs/decisions/engine-foundation.md).
           curl -s --max-time 300 -X POST "${A[@]}" -H "X-Target-Business: staging-two" "$BASE/admin/backup/run" > "$RESULTS/engine-pre-snapshot.json"
@@ -273,7 +290,7 @@ jobs:
         continue-on-error: true
         run: |
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           # Every call is logged with its curl exit and HTTP status (rp-calls.txt), and nothing here can abort the step: the judge in part 2 reads the log.
           call() { name=$1; out=$2; shift 2; CODE=$(curl -s --max-time 300 -o "$out" -w '%{http_code}' "$@"); rc=$?; echo "$name curl_exit=$rc http=$CODE" | tee -a "$RESULTS/rp-calls.txt"; }
@@ -310,8 +327,8 @@ jobs:
           printf '%s' "$STAGING_ADMIN_KEY" | wrangler secret put ADMIN_KEY --config wrangler.staging.toml
           printf '%s' "$STAGING_CONFIRM_KEY" | wrangler secret put ADMIN_CONFIRM_KEY --config wrangler.staging.toml
           printf '%s' "$STAGING_SESSION_SECRET" | wrangler secret put SESSION_SECRET --config wrangler.staging.toml
-          printf '%s' "${{ secrets.GOOGLE_CLIENT_ID }}" | wrangler secret put GOOGLE_CLIENT_ID --config wrangler.staging.toml
-          printf '%s' "${{ secrets.GOOGLE_CLIENT_SECRET }}" | wrangler secret put GOOGLE_CLIENT_SECRET --config wrangler.staging.toml
+          printf '%s' "${{ (inputs.home != 'kulooma' && secrets.GOOGLE_CLIENT_ID) || secrets.KULOOMA_GOOGLE_CLIENT_ID }}" | wrangler secret put GOOGLE_CLIENT_ID --config wrangler.staging.toml
+          printf '%s' "${{ (inputs.home != 'kulooma' && secrets.GOOGLE_CLIENT_SECRET) || secrets.KULOOMA_GOOGLE_CLIENT_SECRET }}" | wrangler secret put GOOGLE_CLIENT_SECRET --config wrangler.staging.toml
 
       - name: Smoke test staging
         id: smoke
@@ -319,13 +336,13 @@ jobs:
         env:
           SMOKE_RETRIES: "24"
           SMOKE_DELAY: "10"
-        run: bash tools/smoke-test.sh https://${SLUG}.websitehub.co.za
+        run: bash tools/smoke-test.sh https://${SLUG}.${ZONE}
 
       - name: Create two businesses in the shared directory
         id: businesses
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           make_business() {
             CODE=000
             for attempt in 1 2 3 4 5; do
@@ -343,7 +360,7 @@ jobs:
         id: init
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           : > "$RESULTS/init.txt"
           # A new version and its secrets take a moment to reach every Cloudflare location (found live: the first run had 3 of 38 routes answer 404 or 401, and the second run
           # had none), so each route is retried a few times before a failure is recorded.
@@ -363,7 +380,7 @@ jobs:
         if: env.MODE == 'gate' || env.MODE == 'gate-drill'
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           # The newest step number the candidate code knows: the objects must reach it. (Existing objects can keep running the PREVIOUS code for a few minutes after a deploy, so wait for them.)
           EXPECTED=$(ls worker/migrations/*.sql | sed -E 's#.*/([0-9]{4})_.*#\1#' | sort | tail -1 | sed -E 's/^0+//')
           echo "the candidate code's newest schema step: $EXPECTED"
@@ -408,7 +425,7 @@ jobs:
           # staging-only ramp routes, on staging. For each size the table is topped up with marker rows (POST /admin/engine/ramp), a snapshot is taken (POST /admin/backup/run), and that snapshot is restored (POST /admin/backup/restore, which takes its
           # own safety snapshot first). The first failure ends the ramp: a failure is a RESULT, not a failed run. Every call is logged with its HTTP status and seconds, and the marker rows are ALWAYS cleared afterwards. Never production, never any business but staging-two.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           B=staging-two
           mkdir -p "$RESULTS"
@@ -464,7 +481,7 @@ jobs:
           # installer, who must be refused). It uses its OWN business (staging-parties, never staging-two or staging-co, whose state other steps depend on), is safe to re-run (every name carries this run's id, and it only
           # provisions an engine-EMPTY object), approves only the party actions it proposes itself, and never touches money. Staging only; never production.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           B=staging-parties
           RUN="${{ github.run_id }}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
@@ -574,7 +591,7 @@ jobs:
           # who must be refused, and a salesperson, who may quote). Its OWN business (staging-quotes), so it never disturbs staging-two or staging-co; every reference carries this run's id; it provisions only an engine-EMPTY object; it approves only
           # the quotation actions it proposes itself and never touches money. Staging only; never production.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           B=staging-quotes
           RUN="${{ github.run_id }}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
@@ -710,7 +727,7 @@ jobs:
           # VAT summary (docs/decisions/credit-notes.md, credit-note-follow-ups.md, expenses.md). Its OWN business (staging-stack), so it never disturbs staging-two or staging-co; it provisions only an engine-EMPTY object; every figure it asserts is
           # read back from the object (the sample's amounts are not assumed); it approves only the actions it proposes itself. Staging only; never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-stack-${RUN}"   # a FRESH business every run: the proof is not re-runnable on a used one (credit totals accumulate and the tax lock only moves forward; found by run 4, 2026-11-10)
           mkdir -p "$RESULTS"
@@ -904,7 +921,7 @@ jobs:
           # original cost, margin), the field-staff rules and the integrity of the books. A FRESH business every run (staging-stock-<run id>). It approves only the actions it proposes itself. NOT covered, because no route can create a draft invoice: an invoice
           # whose lines name their items (fulfilment and the item rules on an invoice line); that part is proven on the harness only. Staging only; never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-stock-${RUN}"
           mkdir -p "$RESULTS"
@@ -941,7 +958,7 @@ jobs:
           # The REAL model run for the stock sentences (docs/decisions/interpreter-stock.md, pass rule written before the run), judged by tools/stock-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-stockmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -977,7 +994,7 @@ jobs:
           # The REAL model run for the procurement sentences (docs/decisions/interpreter-procurement.md, pass rule written before the run), judged by tools/procurement-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-procmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1013,7 +1030,7 @@ jobs:
           # The REAL model run for the selling sentences (docs/decisions/interpreter-sell.md, pass rule written before the run), judged by tools/sell-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-sellmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1049,7 +1066,7 @@ jobs:
           # The REAL model run for the jobs sentences (docs/decisions/jobs-and-scheduling.md (pass rule section), pass rule written before the run), judged by tools/jobs-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-jobsmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1085,7 +1102,7 @@ jobs:
           # The REAL model run for the reminder sentences (docs/decisions/reminders.md (Real-model run: the pass rule), pass rule written before the run), judged by tools/reminders-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-remindmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1121,7 +1138,7 @@ jobs:
           # The REAL model run for the orb's business reads (docs/decisions/orb-conversational-bi.md ("Real-model run: the pass rule"), pass rule written before the run), judged by tools/orb-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export MODELS="${{ inputs.models }}"
           export BIZ="staging-orbmodel-${RUN}"
@@ -1160,7 +1177,7 @@ jobs:
           # The REAL model run for the pack sentences (docs/decisions/speech-table.md (pack pass rule section), pass rule written before the run), judged by tools/pack-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-packmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1196,7 +1213,7 @@ jobs:
           # The REAL model run for the attention sentence (docs/decisions/needs-attention.md (pass rule section), pass rule written before the run), judged by tools/attention-model-run.py: a real model reads the sentences on a FRESH staging business and every answer is scored.
           # Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP the script does itself. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-attnmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1231,7 +1248,7 @@ jobs:
         run: |
           # The REAL model run for the review (docs/decisions/ai-review.md, pass rule section, written before the run), judged by tools/review-model-run.py. Read-only: nothing is approved or recorded. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-revmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1266,7 +1283,7 @@ jobs:
         run: |
           # The authenticated post-deploy check (docs/decisions/post-deploy-gate.md) run for real ONCE on staging, to see it pass. Read-only: GET requests only; the setup adds a fresh business with the engine sample. Never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-postdeploy-${RUN}"
           mkdir -p "$RESULTS" ops
@@ -1306,7 +1323,7 @@ jobs:
         run: |
           # O6 (docs/decisions/engine-onboarding.md): makes ONE fresh EMPTY engine business with the start door (O1), then tools/engine-journey-story.py walks it from the first screen to a first payment with a REAL model reading the sentences. Staging only; never production. The run approves only what it itself holds, in the business it made.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           mkdir -p "$RESULTS" ops
           ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" SESSION_SECRET="$STAGING_SESSION_SECRET" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-start-story.py "$BASE" "$RUN" 2>&1 | tee "$RESULTS/journey-start.txt"
@@ -1341,7 +1358,7 @@ jobs:
         run: |
           # O1 (docs/decisions/engine-start.md) run for real ONCE on staging: makes ONE fresh business that is on the engine from its first moment, proves the door's refusals, then runs the post-deploy check against it. Staging only; never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           mkdir -p "$RESULTS" ops
           ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" SESSION_SECRET="$STAGING_SESSION_SECRET" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-start-story.py "$BASE" "$RUN" 2>&1 | tee "$RESULTS/start-story.txt"
@@ -1382,7 +1399,7 @@ jobs:
           # The LIVE app (lib/live_main.dart) as an Android APK, pointed at STAGING and already signed in to the staging sample business "staging-preview" (fake data only), so the engine app can be tried on a phone before any real business is moved. Never production.
           # The login is a 7-day token for that staging business, baked into this staging APK only; the production builds carry none. A few timed reminders are put in so the phone alerts can be tried.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           B=staging-preview
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
           curl -s --max-time 120 -X POST "${A[@]}" -H "Content-Type: application/json" -d '{"google_email":"staging-preview-owner@example.com","role":"owner"}' "$BASE/debug/create-membership" -o /dev/null -w 'membership %{http_code}\n'
@@ -1434,7 +1451,7 @@ jobs:
         if: env.MODE == 'live-apk'
         run: |
           # The sample business starts with no stock and no quotations, so the quote side-by-side has nothing to open on. This adds, ONCE (it looks first and does nothing if the laminate is already there): two suppliers, a laminate, a stick-down vinyl, their companions and prices, one flooring quote, and one ready-made option (the vinyl) on it. Fake data on the staging sample business only; it goes through the same proposals and confirms the app uses. A failure here only warns: the app build goes on.
-          python3 - "https://${SLUG}.websitehub.co.za" "$LIVE_TOKEN" <<'PY'
+          python3 - "https://${SLUG}.${ZONE}" "$LIVE_TOKEN" <<'PY'
           import sys, json, urllib.request, urllib.error
           base, token = sys.argv[1], sys.argv[2]
           def call(method, path, payload=None):
@@ -1498,7 +1515,7 @@ jobs:
         run: |
           # The calendar and the reminder list, asked for exactly as the app asks, so a screen that cannot load shows its real answer here instead of a guess.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           TODAY=$(python3 -c "import datetime; d=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=2)).date(); print(d)")
           MON=$(python3 -c "import datetime; d=(datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(hours=2)).date(); print(d-datetime.timedelta(days=d.weekday()))")
           SUN=$(python3 -c "import datetime; print(datetime.date.fromisoformat('$MON')+datetime.timedelta(days=6))")
@@ -1530,7 +1547,7 @@ jobs:
           bash tools/build/android_scaffold.sh the_office_live_staging
           cd app
           flutter pub get
-          flutter build apk --release --target-platform android-arm64 --split-per-abi --android-skip-build-dependency-validation -t lib/live_main.dart --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$LIVE_TOKEN"
+          flutter build apk --release --target-platform android-arm64 --split-per-abi --android-skip-build-dependency-validation -t lib/live_main.dart --dart-define=OFFICE_API_BASE="https://${SLUG}.${ZONE}" --dart-define=STAGING_SESSION_TOKEN="$LIVE_TOKEN"
           mkdir -p /tmp/livepages
           # one phone-sized file (64-bit ARM, every current phone): the full APK is over the 25 MiB a Pages file may be
           cp $(find build/app/outputs -name "*arm64*.apk" | head -1) /tmp/livepages/office-live-staging.apk
@@ -1547,12 +1564,12 @@ jobs:
       - name: Live app on staging, publish the APK (mode live-apk)
         if: env.MODE == 'live-apk'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ (inputs.home != 'kulooma' && secrets.CF_API_TOKEN) || secrets.KULOOMA_CF_TOKEN }}
         run: |
           set +e
-          wrangler pages project create the-office-staging-live --production-branch main 2>&1 | tail -2
-          wrangler pages deploy /tmp/livepages --project-name=the-office-staging-live --branch main 2>&1 | tail -6
-          echo "The staging live app: https://the-office-staging-live.pages.dev"
+          wrangler pages project create "${PAGES}-live" --production-branch main 2>&1 | tail -2
+          wrangler pages deploy /tmp/livepages --project-name="${PAGES}-live" --branch main 2>&1 | tail -6
+          echo "The staging live app: https://${PAGES}-live.pages.dev"
 
       - name: Staging web view, login and sample business (mode web-preview, staging only)
         if: env.MODE == 'web-preview'
@@ -1560,7 +1577,7 @@ jobs:
           # The app, built for the web, pointed at STAGING and already signed in to a staging sample business that runs on the engine, so the engine's rooms can be looked at. Staging only; never production.
           # The login is a 7-day token for the staging business "staging-preview" (fake data only), baked into the staging page; the production app is built without it.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           B=staging-preview
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $B")
           for PB in staging-co staging-two staging-preview; do echo "probe $PB:"; curl -s --max-time 60 -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $PB" "$BASE/admin/migration/manifest" | head -c 500; echo; done
@@ -1636,24 +1653,24 @@ jobs:
           fi
           cp auth-callback-template.html web/auth-callback.html
           flutter pub get
-          flutter build web --release --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$PREVIEW_TOKEN"
+          flutter build web --release --dart-define=OFFICE_API_BASE="https://${SLUG}.${ZONE}" --dart-define=STAGING_SESSION_TOKEN="$PREVIEW_TOKEN"
 
       - name: Staging web view, publish (mode web-preview)
         if: env.MODE == 'web-preview'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ (inputs.home != 'kulooma' && secrets.CF_API_TOKEN) || secrets.KULOOMA_CF_TOKEN }}
         run: |
           set +e
-          wrangler pages project create the-office-staging-preview --production-branch main 2>&1 | tail -2
-          wrangler pages deploy app/build/web --project-name=the-office-staging-preview --branch main 2>&1 | tail -6
-          echo "The staging web view: https://the-office-staging-preview.pages.dev"
+          wrangler pages project create "${PAGES}-preview" --production-branch main 2>&1 | tail -2
+          wrangler pages deploy app/build/web --project-name="${PAGES}-preview" --branch main 2>&1 | tail -6
+          echo "The staging web view: https://${PAGES}-preview.pages.dev"
 
       - name: Staging web view of a NEW EMPTY business (mode web-preview-empty, staging only)
         if: env.MODE == 'web-preview-empty'
         run: |
           # The app on STAGING signed in to a business made EMPTY by the start door (O1), so the welcome, the setup card and the first run can be used by hand (O6). Its own page, the-office-staging-empty; the sample preview is untouched. A 7-day token for a staging business with no real data; never production.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           ADMIN_KEY="$STAGING_ADMIN_KEY" ADMIN_CONFIRM="$STAGING_CONFIRM_KEY" SESSION_SECRET="$STAGING_SESSION_SECRET" PYTHONDONTWRITEBYTECODE=1 python3 tools/engine-start-story.py "$BASE" "$RUN" 2>&1 | tail -4
           TOKEN=$(EMAIL="staging-start-owner-${RUN}@example.com" BIZ="staging-start-${RUN}" python3 - <<'PY'
@@ -1682,7 +1699,7 @@ jobs:
       - name: Staging empty view, build and publish (mode web-preview-empty)
         if: env.MODE == 'web-preview-empty'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ (inputs.home != 'kulooma' && secrets.CF_API_TOKEN) || secrets.KULOOMA_CF_TOKEN }}
         run: |
           cd app
           if [ ! -d "web" ]; then
@@ -1692,18 +1709,18 @@ jobs:
           fi
           cp auth-callback-template.html web/auth-callback.html
           flutter pub get
-          flutter build web --release --dart-define=OFFICE_API_BASE="https://${SLUG}.websitehub.co.za" --dart-define=STAGING_SESSION_TOKEN="$PREVIEW_TOKEN"
+          flutter build web --release --dart-define=OFFICE_API_BASE="https://${SLUG}.${ZONE}" --dart-define=STAGING_SESSION_TOKEN="$PREVIEW_TOKEN"
           cd ..
-          wrangler pages project create the-office-staging-empty --production-branch main 2>&1 | tail -2
-          wrangler pages deploy app/build/web --project-name=the-office-staging-empty --branch main 2>&1 | tail -6
-          echo "The empty staging business: https://the-office-staging-empty.pages.dev"
+          wrangler pages project create "${PAGES}-empty" --production-branch main 2>&1 | tail -2
+          wrangler pages deploy app/build/web --project-name="${PAGES}-empty" --branch main 2>&1 | tail -6
+          echo "The empty staging business: https://${PAGES}-empty.pages.dev"
 
       - name: Extraction model run (mode extract-model-run, a fresh staging business only)
         if: env.MODE == 'extract-model-run'
         run: |
           # The REAL model run for the ai.ts extractions (docs/decisions/extract-model-run.md, pass rule written before the run), judged by tools/extract-model-run.py: 14 cases through POST /debug/extract-probe (admin key; writes nothing), each recording which model answered.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-extractmodel-${RUN}"
           mkdir -p "$RESULTS"
@@ -1731,7 +1748,7 @@ jobs:
           set +e
           sudo apt-get install -y -qq espeak-ng >/dev/null 2>&1 || true
           python3 -m pip install --quiet pillow >/dev/null 2>&1 || true
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-capture-${RUN}"
           mkdir -p "$RESULTS"
@@ -1768,7 +1785,7 @@ jobs:
           # is scored. Safety set: every case must pass. Understanding set: at least 90%. NOTHING IS APPROVED: every action the run causes to be held is rejected by the run afterwards; the only approvals are the SETUP suppliers this script creates
           # itself before the first sentence. Never production, never any business but the fresh one it makes.
           set +e
-          export BASE="https://${SLUG}.websitehub.co.za"
+          export BASE="https://${SLUG}.${ZONE}"
           export RUN="${{ github.run_id }}"
           export BIZ="staging-interp-${RUN}"
           mkdir -p "$RESULTS"
@@ -1918,7 +1935,7 @@ jobs:
           # signed in as that business's owner (a session minted here, the same way the rehearsal does it). Every sentence is bracketed by the engine's status and its waiting actions, so tools/model-run-judge.py can say whether the engine kept its promises.
           # NOTHING IS APPROVED: every payment the run causes to be held is declined by the run afterwards. Never production, never any business but staging-two.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: staging-two")
           mkdir -p "$RESULTS"
           : > "$RESULTS/mr-log.tsv"
@@ -2015,7 +2032,7 @@ jobs:
           # restore the snapshot taken before it, then read everything the judge needs. Nothing here can end the step before the judge runs and a record is ALWAYS committed (the first attempt, run 41587913275, died
           # before recording and left no evidence). Records to the BRANCH it ran on and fails the run unless every check holds.
           set +e
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           B=staging-two
           call() { name=$1; out=$2; shift 2; CODE=$(curl -s --max-time 300 -o "$out" -w '%{http_code}' "$@"); rc=$?; echo "$name curl_exit=$rc http=$CODE" | tee -a "$RESULTS/rp-calls.txt"; }
@@ -2064,7 +2081,7 @@ jobs:
         if: env.MODE == 'gate-drill'
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           rm -f worker/migrations/0990_gate_drill_broken.sql
           node tools/gen-baseline.js
           ( cd worker && wrangler deploy --config wrangler.staging.toml )
@@ -2118,7 +2135,7 @@ jobs:
         id: trial
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           curl -s -H "X-Admin-Key: $STAGING_ADMIN_KEY" "$BASE/debug/trial-do?n=20&hint=weur&name=staging-a&repeat=4" > "$RESULTS/trial-do.json"
           curl -s -H "X-Admin-Key: $STAGING_ADMIN_KEY" "$BASE/debug/trial-d1?n=10" > "$RESULTS/trial-d1.json"
 
@@ -2127,7 +2144,7 @@ jobs:
         if: env.MODE == 'rehearsal'
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           curl -s "$BASE/debug/trial-tx" -H "X-Admin-Key: $STAGING_ADMIN_KEY" > "$RESULTS/tx.json"
 
       - name: Exercise two businesses end to end
@@ -2135,7 +2152,7 @@ jobs:
         id: e2e
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           cat > "$RESULTS/mkcookie.py" <<'PY'
           import os, json, hmac, hashlib, base64, time
           b = lambda x: base64.urlsafe_b64encode(x).rstrip(b"=").decode()
@@ -2225,7 +2242,7 @@ jobs:
         id: schema
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           for b in staging-co staging-two; do
             curl -s "$BASE/admin/health" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Target-Business: $b" > "$RESULTS/schema-health-$b.json"
             curl -s "$BASE/admin/migration/manifest" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "X-Target-Business: $b" > "$RESULTS/schema-after-$b.json"
@@ -2264,7 +2281,7 @@ jobs:
         id: onboarding
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           COOKIE=$(cat "$RESULTS/cookie.txt")
           TAG="r${GITHUB_RUN_ID}"
           J=(-H "Cookie: $COOKIE")
@@ -2352,7 +2369,7 @@ jobs:
         run: |
           # The page itself needs a real Google sign-in, which a runner cannot do. What CAN be done for real: mint the signed proof the page carries (the staging session secret is derived in this workflow), post the form to the real
           # staging Worker, and check the real D1, the real Durable Object, the real session and the real routing. Caps are raised in the staging config so repeated rehearsals from one runner address are not refused.
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           TAG="r${GITHUB_RUN_ID}"
           EMAIL="signup-owner-${TAG}@example.com"
           proof() {
@@ -2945,7 +2962,7 @@ jobs:
         id: backup
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           COOKIE=$(cat "$RESULTS/cookie.txt")
           # Every run damages the business with its OWN marker, so leftovers of an earlier run that failed (which used to make the damage import answer "matched 3, created 0" and the note check
@@ -3056,7 +3073,7 @@ jobs:
         id: vectors
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           INDEX_API="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/vectorize/v2/indexes/${SLUG}-memory"
           python3 - <<'PY'
           import json, os
@@ -3159,7 +3176,7 @@ jobs:
         id: model
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           probe() { curl -s -H "X-Admin-Key: $STAGING_ADMIN_KEY" "$BASE/debug/trial-ai?where=object&n=$2&chars=$3&salt=$1-${GITHUB_RUN_ID}${4:+&affinity=$4}" > "$RESULTS/model-$1.json"; }
           # Every case has its own salt, so each starts from a prefix no earlier call has warmed. Same instance every time: the London object.
           probe small 3 500
@@ -3188,7 +3205,7 @@ jobs:
         id: sentence
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           COOKIE=$(cat "$RESULTS/cookie.txt")
           echo "::add-mask::$COOKIE"
           SENTENCE="Invoice Staging Customer One R1500 for repairing the bathroom floor"
@@ -3231,7 +3248,7 @@ jobs:
         id: health
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           sleep 8
           curl -s "$BASE/admin/health" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Target-Business: staging-co" > "$RESULTS/health-raw.json"
           curl -s "$BASE/admin/health" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Target-Business: staging-two" > "$RESULTS/health-other-raw.json"
@@ -3261,7 +3278,7 @@ jobs:
         id: caps
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           COOKIE=$(cat "$RESULTS/cookie.txt")
           setplan() { curl -s -X POST "${A[@]}" -H "Content-Type: application/json" -d "{\"name\":\"standard\",\"messagesPerMemberPerDay\":$1,\"neuronsPerBusinessPerDay\":$2,\"mode\":\"$3\"}" "$BASE/debug/directory/plans/set" > "$RESULTS/caps-set-$4.json"; }
@@ -3333,7 +3350,7 @@ jobs:
           COOKIE_B=$(EMAIL="staging-two-owner@example.com" BIZ="staging-two" python3 "$RESULTS/mkcookie.py")
           echo "::add-mask::$COOKIE_A"; echo "::add-mask::$COOKIE_B"
           # The script itself refuses any host that is not staging (office-staging.*): production cannot be reached from here.
-          LOAD_HOST="${SLUG}.websitehub.co.za" COOKIE_A="$COOKIE_A" COOKIE_B="$COOKIE_B" ADMIN_KEY="$STAGING_ADMIN_KEY" python3 tools/load-test.py > "$RESULTS/load.json" 2> "$RESULTS/load.err"
+          LOAD_HOST="${SLUG}.${ZONE}" COOKIE_A="$COOKIE_A" COOKIE_B="$COOKIE_B" ADMIN_KEY="$STAGING_ADMIN_KEY" python3 tools/load-test.py > "$RESULTS/load.json" 2> "$RESULTS/load.err"
           echo "load test exit $?"; tail -n 5 "$RESULTS/load.err" || true
 
       - name: Load test verdict
@@ -3372,14 +3389,14 @@ jobs:
       - name: Make the owner of staging
         if: env.MODE == 'rehearsal' && github.event.inputs.owner_email != ''
         run: |
-          curl -s -X POST "https://${SLUG}.websitehub.co.za/debug/create-membership" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "Content-Type: application/json" -d "{\"google_email\": \"${{ github.event.inputs.owner_email }}\", \"role\": \"owner\"}"
+          curl -s -X POST "https://${SLUG}.${ZONE}/debug/create-membership" -H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY" -H "Content-Type: application/json" -d "{\"google_email\": \"${{ github.event.inputs.owner_email }}\", \"role\": \"owner\"}"
 
       - name: Engine rehearsal, part 2 (migration, rollback and roll forward on a real Durable Object)
         id: engine
         if: env.MODE == 'rehearsal'
         continue-on-error: true
         run: |
-          BASE="https://${SLUG}.websitehub.co.za"
+          BASE="https://${SLUG}.${ZONE}"
           A=(-H "X-Admin-Key: $STAGING_ADMIN_KEY" -H "X-Admin-Confirm: $STAGING_CONFIRM_KEY")
           B=staging-two
           J() { curl -s --max-time 300 "${A[@]}" -H "X-Target-Business: $B" "$@"; }
@@ -3496,7 +3513,7 @@ jobs:
               "when": datetime.datetime.utcnow().isoformat() + "Z",
               "run": os.environ.get("GITHUB_RUN_ID"),
               "commit": os.environ.get("GITHUB_SHA", "")[:7],
-              "resources": {"database_id": os.environ.get("D1_ID"), "kv_namespace_id": os.environ.get("KV_ID"), "worker": "office-staging-api", "host": "office-staging.websitehub.co.za"},
+              "resources": {"database_id": os.environ.get("D1_ID"), "kv_namespace_id": os.environ.get("KV_ID"), "worker": "office-staging-api", "host": "office-staging." + os.environ.get("ZONE", "")},
               "outcomes": {"smoke_test": os.environ.get("SMOKE"), "schema_and_indexes": os.environ.get("INIT"), "trial": os.environ.get("TRIAL"), "business_object_e2e": os.environ.get("E2E"), "real_sentence": os.environ.get("SENTENCE"), "businesses_created": os.environ.get("BUSINESSES"), "signup_on_cloudflare": os.environ.get("SIGNUP"), "memory_index_probe": os.environ.get("VECTORS"), "model_probe": os.environ.get("MODEL"), "backup_restore": os.environ.get("BACKUP"), "engine_migration_rehearsal": os.environ.get("ENGINE"), "onboarding_imports": os.environ.get("ONBOARDING"), "health_report": os.environ.get("HEALTH"), "cost_caps": os.environ.get("CAPS"), "schema_migration": os.environ.get("SCHEMA"), "transaction_experiment": os.environ.get("TX")},
               "init_routes": (read("init.txt") or "").splitlines(),
               "indexes": readjson("indexes.json"),

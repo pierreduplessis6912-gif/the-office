@@ -42,3 +42,9 @@ Split on 2026-10-24 from the 558-line original, which is `git show 95bf743:RUNBO
 - [15. Bringing a trial back (convert to a paid plan, or extend)](docs/runbook/customers-and-onboarding.md) (was line 195)
 - [17. Seeing the directory, and a privacy reminder](docs/runbook/customers-and-onboarding.md) (was line 212)
 - [18. Owners managing their own team (server done, no app screen yet)](docs/runbook/customers-and-onboarding.md) (was line 218)
+
+### [kulooma-account](docs/runbook/kulooma-account.md): Kulooma's own Cloudflare account, its secrets, the order of the move (3 sections)
+
+- [19. Two homes: building The Office in Kulooma's own Cloudflare account](docs/runbook/kulooma-account.md)
+- [20. Secrets for the Kulooma home](docs/runbook/kulooma-account.md)
+- [21. The order of the move](docs/runbook/kulooma-account.md)
